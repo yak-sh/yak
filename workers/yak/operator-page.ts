@@ -94,6 +94,7 @@ import {
   versionPath,
 } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
+import { connectAsk } from '@yaks/platform/domain-settings'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import {
   PLATFORM_BACKGROUND,
@@ -903,7 +904,11 @@ export let operatorAnswer = async (
     // Whichever page it is sent from, it goes to the person's conversation.
     let sent = Date.now()
     let received = await operatorDoor(env, space, who, 'receive', {
-      say: String(form.get('say') ?? ''),
+      // A domain typed on Domains is the person's request to connect it
+      // (@yaks/platform/domain-pages `CONNECT`).
+      say: form.has('connect_domain')
+        ? connectAsk(String(form.get('connect_domain')))
+        : String(form.get('say') ?? ''),
       request: {
         channel: 'chat',
         files,

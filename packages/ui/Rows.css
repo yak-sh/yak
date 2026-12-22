@@ -230,7 +230,7 @@
 }
 .Rows_Name-line,
 .Rows_Meta-line,
-:is(.Rows_Main, .Rows_Link) > :is(.Rows_Name, .Rows_Meta):not(.Rows_Name-wrap) {
+:is(.Rows_Main, .Rows_Link) > :is(.Rows_Name, .Rows_Meta):not(.Rows_Name-wrap, .Rows_Meta-wrap) {
   display: block;
   overflow: hidden;
   white-space: nowrap;

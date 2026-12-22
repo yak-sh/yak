@@ -21,7 +21,15 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
-import { apex, APEX_WAYS, attaching, others, ready } from '@yaks/domains/attach'
+import {
+  apex,
+  APEX_WAYS,
+  attaching,
+  bareOf,
+  others,
+  ready,
+} from '@yaks/domains/attach'
+import { type Glanced, nextStep } from '@yaks/domains/zone'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
   type Directory,
@@ -67,19 +75,12 @@ import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
-import { dnsHostOf, relative } from '@yaks/domains/dns-hosts'
+import { dnsHostOf } from '@yaks/domains/dns-hosts'
+import { onlyForwards } from '@yaks/domains/setup'
 import {
-  directionsOf,
-  onlyForwards,
-  setupOf,
-  waitingOn,
-} from '@yaks/domains/setup'
-import {
-  type Answer,
   doh,
   hasMx,
   nearestZone,
-  plain,
   type Reply,
   type Type,
 } from '@yaks/domains/doh'
@@ -197,14 +198,6 @@ export let zoneOf = async (env: Env, host: string) => {
   return nearestZone(names, replies)
 }
 
-// The domain a person registered, when DNS cannot say: `host` itself at an
-// apex, else the name below it that is one.
-let registered = (host: string) => {
-  let l = host.split('.')
-  while (l.length > 2 && !apex(l.join('.'))) l.shift()
-  return l.join('.')
-}
-
 // Whether a record a person adds has arrived: a TXT once ownership stands, any
 // other (the CNAME) once Cloudflare sees the name resolve here.
 let hasArrived = (how: Step[], r: Rec) =>
@@ -251,129 +244,61 @@ let standing = async (env: Env, row: Hostname) => {
 let sought = (env: Env, row: Hostname, now: { records: Rec[] } | null) =>
   now?.records.length ? now.records : records(row.name, env, row.verification)
 
-// The DNS answers a setup's purpose and fix read, asked here for the names
-// they need: each name's records of each type, keyed by the plain name. A
-// lookup that fails is reported and reads as no answer.
-let answersOf = async (
-  env: Env,
-  asks: readonly (readonly [string, readonly Type[]])[],
-): Promise<Record<string, Answer[]>> => {
-  let pairs = asks.flatMap(([name, types]) =>
-    types.map((t) => [name, t] as const)
-  )
-  let replies = await Promise.all(
-    pairs.map(([name, type]) =>
-      lookup(env, name, type).catch((e): Reply =>
-        report(e, 'look up a record', name) ?? { Status: 2 }
-      )
-    ),
-  )
-  let out: Record<string, Answer[]> = {}
-  pairs.forEach(([name], i) => {
-    let key = plain(name)
-    out[key] = [...out[key] ?? [], ...replies[i].Answer ?? []]
-  })
-  return out
-}
+// The domain a hostname is of: the bare name for its `www`, else itself.
+let domainOf = (name: string) => bareOf(name) ?? name
 
-/**
- * How the domain attachment `row` stands, for its setup step
- * (@yaks/platform/blockers `Pointing`): live once its ownership is verified
- * and its certificate active, else what it still waits on in plain words, and
- * the records to add where its DNS is managed, each found or not. The records
- * are `setupOf`'s, given what this look found: the site record once its dns
- * step is done, the ownership TXT once its ownership step is done. Asking
- * Cloudflare also keeps the row's stage, as domain_status does, so the step
- * turns done on its own the moment the domain serves.
- */
-export let pointingOf = async (
-  env: Env,
-  row: Hostname,
-  app?: string,
-): Promise<Pointing> => {
-  let base = { name: row.name, ...app ? { app } : {} }
-  if (row.stage == 'active' && vouchedFor(row)) {
-    return { ...base, live: true, pending: [], records: [], directions: '' }
-  }
-  let [now, where] = await Promise.all([
-    standing(env, row),
-    zoneOf(env, row.name).catch((e) =>
-      report(e, 'look up nameservers', row.name)
-    ),
-  ])
-  // It takes no record, so it asks for nothing and has no step.
-  if (now?.forwards) {
-    return { ...base, live: false, pending: [], records: [], directions: '' }
-  }
-  let zone = where?.zone ?? registered(row.name)
-  let host = where ? dnsHostOf(where.ns) : undefined
-  let given = sought(env, row, now)
-  let site = given.find((r) => r.type == 'CNAME')
-  let proof = given.find((r) => r.type == 'TXT')
-  // DNS is asked for a purpose or a fix only while the site record has not arrived.
-  let answers: Record<string, Answer[]> = site?.found ? {} : await answersOf(
-    env,
-    [
-      [row.name, ['CNAME', 'A', 'AAAA']],
-      [`${row.name}.${zone}`, ['CNAME']],
-    ],
-  )
-  let setup = setupOf({
-    platform: hostApex(env),
-    zone,
-    ...host ? { host } : {},
-    hosts: [{ name: row.name, target: 'origin', found: !!site?.found }],
-    ...proof
-      ? {
-        ownership: {
-          record: proof,
-          of: row.name,
-          found: !!proof.found,
-        },
-      }
-      : {},
-    active: now?.stage == 'active',
-    answers,
-  })
-  return {
-    ...base,
-    live: setup.live,
-    pending: now ? waitingOn(given) : ['Its status is unavailable right now.'],
-    records: setup.records.map(({ purpose, type, name, value, found }) => ({
-      purpose,
-      type,
-      name,
-      value,
-      found,
-    })),
-    directions: directionsOf(
-      zone,
-      host,
-      relative(row.name, zone) == '@',
-    ) + '\n\nRecords are usually found within ' +
-      'minutes and sometimes take a day. This step checks itself off once ' +
-      `${row.name} is live.`,
-    ...setup.provider ? { dns: setup.provider } : {},
-  }
-}
-
-/** How each of `space`'s domain attachments `eids` stands live, by eid;
- * one in the trash, gone or serving nothing left out. */
+/** How each of `space`'s domains stands live for its setup step
+ * (@yaks/platform/blockers `Pointing`), from its attachments `eids`, by the
+ * eid of one of them: a domain's bare name and its `www` are one step. One
+ * connected by its nameservers (`zoned`, ./domain-zone.ts `zonedOf`) says the
+ * one thing left to do and is asked nothing of Cloudflare's hostnames until
+ * its DNS is ours. Any other is advanced by the look, as domain_status does,
+ * so its step turns done the moment it serves. One in the trash, gone or
+ * serving nothing is left out. */
 export let pointings = async (
   env: Env,
   dir: Directory,
   space: Space,
   eids: string[],
+  zoned: Map<string, Glanced> = new Map(),
 ): Promise<Map<string, Pointing>> => {
   let rows = (await dir.hosts(space))
     .filter((h) => eids.includes(h.eid) && !h.trashed && h.serves)
+  let groups = Map.groupBy(rows, (h) => domainOf(h.name))
   return new Map(
-    await Promise.all(rows.map(async (h) =>
-      [
-        h.eid,
-        await pointingOf(env, h, h.serves == space.eid ? undefined : h.serves!),
-      ] as const
-    )),
+    (await Promise.all([...groups].map(async ([domain, of]) => {
+      let first = of.find((h) => h.name == domain) ?? of[0]
+      let glance = zoned.get(domain)
+      // A connected domain is named whole, whichever of its names still waits.
+      let name = glance || of.length > 1 ? domain : first.name
+      let serving = of.find((h) => !h.to) ?? first
+      let base = {
+        name,
+        ...serving.serves == space.eid ? {} : { app: serving.serves! },
+      }
+      let stood = await Promise.all(
+        of.map(async (h) =>
+          glance && !h.verified ? null : await standing(env, h)
+        ),
+      )
+      // A name that only forwards takes no record and is never live itself:
+      // the domain is live once every name that serves is. A bare name still
+      // on its old DNS, forwarding only, is a step all the same: connecting
+      // it is the nameserver switch.
+      let serves = stood.filter((now) => !now?.forwards)
+      let live = serves.length > 0 &&
+        serves.every((now) => now?.stage == 'active')
+      let pointing: Pointing = glance
+        ? {
+          ...base,
+          live,
+          connected: true,
+          said: live ? 'Live.' : glance.said,
+          ...live ? {} : { directions: nextStep(glance, domain) },
+        }
+        : { ...base, live, said: live ? 'Live.' : 'Not live yet.' }
+      return [first.eid, pointing] as const
+    }))).filter((p) => !!p),
   )
 }
 
@@ -625,8 +550,18 @@ export let included = (space: Space) =>
 let statusOf = async (
   env: Env,
   host: Hostname,
+  glance?: Glanced,
 ): Promise<Partial<Domain>> => {
   if (host.trashed) return {}
+  // One connected by its nameservers asks for no record, and nothing of
+  // Cloudflare's hostnames until its DNS is ours (`verified`, ./domain-zone.ts
+  // `attachOwned`): it says where the switch stands.
+  if (glance) {
+    let now = host.verified ? await standing(env, host) : null
+    return now?.stage == 'active' && !now.forwards
+      ? { stage: 'active' }
+      : { stage: 'pending', status: glance.said }
+  }
   let [now, mail] = await Promise.all([
     standing(env, host),
     host.mail ? readMail(env, host.mail) : null,
@@ -662,6 +597,7 @@ let asDomain = async (
   host: Hostname | undefined,
   purchase: Purchase | undefined,
   terms: RenewalTerms,
+  glance?: Glanced,
 ): Promise<Domain> => {
   let view = domainDetails(
     host?.name ?? purchase!.order.name,
@@ -673,7 +609,7 @@ let asDomain = async (
   )
   if (!host && !purchase?.registered) return view
   let [how, when] = await Promise.all([
-    host ? statusOf(env, host) : {},
+    host ? statusOf(env, host, glance) : {},
     purchase?.registered
       ? renewalOf(env, purchase, terms)
       : { renewal: 'Renewal managed by your registrar.' },
@@ -694,6 +630,7 @@ export let ownedDomains = async (
   dir: Directory,
   space: Space,
   apps: DomainApp[],
+  zoned: Map<string, Glanced> = new Map(),
 ) => {
   let [hosts, orders] = await Promise.all([
     dir.hosts(walkTo(space.slug, space.eid)),
@@ -702,8 +639,23 @@ export let ownedDomains = async (
   let terms = await choiceOf(env, space, orders)
   return await Promise.all(
     listings(hosts, orders)
+      // A connected domain is one row: its `www` says nothing its bare name
+      // does not.
+      .filter(({ hostname: h }) =>
+        !h || !bareOf(h.name) ||
+        !zoned.has(bareOf(h.name)!) ||
+        !hosts.some((o) => o.name == bareOf(h.name) && !o.trashed)
+      )
       .map(({ hostname, purchase }) =>
-        asDomain(env, space, apps, hostname, purchase, terms)
+        asDomain(
+          env,
+          space,
+          apps,
+          hostname,
+          purchase,
+          terms,
+          hostname && zoned.get(domainOf(hostname.name)),
+        )
       ),
   )
 }

@@ -15,11 +15,11 @@
  *   yaks.app that nothing can tell is done, done once a person in the space
  *   marks it so (`done`), that mark being the record;
  * - a `hostname` serving the space or one of its apps whose stage is not
- *   `active`, one step each: add its DNS records where its DNS is managed,
- *   read live (`Pointing`). A name bought here, or under one, is no step,
- *   since the platform holds its DNS, nor is a name on the platform's own
- *   zone, nor a bare
- *   domain unless its DNS provider is known to take a record at it.
+ *   `active`, one step each, read live (`Pointing`): where it stands in one
+ *   plain line, and the way to the Operator's conversation, which connects
+ *   it. One connected by its nameservers says the one thing left to do, the
+ *   switch. A name bought here, or under one, is no step, since the platform
+ *   holds its DNS, nor is a name on the platform's own zone.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
@@ -67,7 +67,9 @@ import { type Built, line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
+import { connectAsk } from './domain-settings.ts'
 import {
+  chatPath,
   dashboardPath,
   foreign,
   integrationLogo,
@@ -102,7 +104,7 @@ export type Of =
  * says (`go`) and the page it opens (`href`; none for a step the button does
  * itself, `needRequest`), for a step done outside yaks.app the page it is done
  * on (`link`), the step's own address (`address`, `blockersPath`), what the
- * asker wrote for the person, the DNS records to add for a domain, and the
+ * asker wrote for the person, and the
  * titles of the steps it waits on while it waits. */
 export type Blocker = {
   request: string
@@ -120,34 +122,22 @@ export type Blocker = {
   link?: string
   address: string
   directions?: string
-  records?: Rec[]
   after?: string[]
 }
 
-/** A DNS record as a person adds it. `purpose` says what it is for, in one
- * plain sentence. `found` says it has arrived where its DNS is managed, so
- * the step ticks it off. */
-export type Rec = {
-  type: string
-  name: string
-  value: string
-  purpose?: string
-  found?: boolean
-}
-
-/** A domain attachment as it stands live: its name, the app it serves (none
- * for the space), whether it serves (`live`: ownership verified and its
- * certificate active), what it still waits on in plain words, the records to
- * add as its DNS provider names them, that provider's directions, and the
- * page its records are edited on. */
+/** A domain as it stands live: its name, the app it serves (none for the
+ * space), whether it serves (`live`), where it stands in one plain sentence
+ * (`said`), and for one connected by its nameservers (`connected`,
+ * @yaks/domains/zone) what its owner does next, as Markdown (`directions`).
+ * No record to add is part of it: those are on Domains, for a person who
+ * keeps their own DNS. */
 export type Pointing = {
   name: string
   app?: string
   live: boolean
-  pending: string[]
-  records: Rec[]
-  directions: string
-  dns?: { title: string; page: string }
+  said: string
+  connected?: boolean
+  directions?: string
 }
 
 /** A connection as the space holds it. */
@@ -218,8 +208,8 @@ export type Asked = {
   /** each integration's title, the address of its logo, and itself, by name */
   integrations: Map<string, { title: string; logo?: string; of?: Integration }>
   provider: Provider
-  /** each domain still to be pointed, as it stands, by its hostname's eid:
-   * a step for each with a record to ask for */
+  /** each domain not live yet, as it stands, by its hostname's eid: a step
+   * for each */
   domains?: Map<string, Pointing>
 }
 
@@ -254,15 +244,6 @@ let ORDER: Of[] = [
 
 // Where a step stands in the list: done, can be done now, or waiting.
 let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
-
-// Whether a domain has a record to ask for that points it here, or serves
-// already. At a zone's own name (`@`) DNS allows no CNAME beside the A and MX
-// records the name has, and adding one deletes them: a step there is only for
-// a known provider that takes a record at it (@yaks/domains/dns-hosts `bare`,
-// which the records already reflect). Any other has no step.
-let askable = (d: Pointing) =>
-  d.live ||
-  d.records.some((r) => r.type != 'TXT' && (r.name != '@' || !!d.dns))
 
 /**
  * The space's steps in the order a person reads them: done ones, then the
@@ -408,33 +389,29 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   let needing = [...groups.values()].map((needs) =>
     step(needs[0].of as Of, needs)
   )
-  let pointed = [...asked.domains ?? []].filter(([, d]) => askable(d))
-  let pointing = pointed.map(([eid, d]): Blocker => {
-    let still = !d.live && d.pending.length
-      ? `Still waiting:\n\n${d.pending.map((p) => `- ${p}`).join('\n')}`
-      : undefined
+  let pointing = [...asked.domains ?? []].map(([eid, d]): Blocker => {
     let place = d.app && live.get(d.app) || here
+    // One being connected goes back to its conversation; any other begins
+    // one, asking for it by name.
+    let chat = chatPath(slug)
     return {
       request: eid,
       of: 'domain',
       why: [{
         does: `Makes ${place} open at ${d.name}.`,
-        who: `Someone who can sign in to ${
-          d.dns
-            ? `the ${d.dns.title} account for ${d.name}`
-            : `the account where ${d.name}’s DNS is managed`
-        }.`,
+        who: `Someone who can sign in where ${d.name} was bought.`,
         skipped:
           `${d.name} won’t open ${place}. Its yaks.app address keeps working.`,
       }],
       address: blockersPath(slug, eid),
       unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
-      title: `Add ${d.name}’s DNS records`,
+      title: `Connect ${d.name}`,
       state: d.live ? 'done' : 'unpointed',
-      directions: [still, d.directions].filter(Boolean).join('\n\n'),
-      records: d.records,
-      go: d.dns ? `Open ${d.dns.title}` : 'Open Domains',
-      href: d.dns?.page ?? managePath('domains', slug),
+      directions: d.directions ?? d.said,
+      go: 'Continue with the Operator',
+      href: d.connected
+        ? chat
+        : `${chat}?${new URLSearchParams({ say: connectAsk(d.name) })}`,
     }
   }).sort((a, b) => a.title.localeCompare(b.title))
   let connecting = asked.connections

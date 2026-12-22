@@ -355,7 +355,13 @@ export let personRows = async (
       provider,
       env,
       async (eids) =>
-        (await import('./domains.ts')).pointings(env, dir, space, eids),
+        (await import('./domains.ts')).pointings(
+          env,
+          dir,
+          space,
+          eids,
+          await (await import('./domain-zone.ts')).zonedOf(env, space.eid),
+        ),
     )
     return blockerRows(person, blocked, all)
   }

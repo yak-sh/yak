@@ -28,8 +28,6 @@ import { sidecar } from '@yaks/ux/sidecar'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import { connectionsDoc } from '@yaks/connections/vocab'
-import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import { setupOf } from '@yaks/domains/setup'
 import { domainsDoc } from '@yaks/domains/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { type Bundle, graph, mint } from '@yaks/graph'
@@ -610,15 +608,12 @@ test('a page opened with nothing named leaves the pane shut', () => {
   equal([p.car.state().open, p.pane.hidden], [undefined, true])
 })
 
-// A domain attachment's step, as the host reads it live.
+// A domain's step, as the host reads it live.
 let pointing = (over: Partial<Pointing> = {}): Pointing => ({
   name: 'www.grove.org',
   app: 'give',
   live: false,
-  pending: ['The CNAME record has not been found yet.'],
-  records: [{ type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }],
-  directions: 'Sign in to GoDaddy.',
-  dns: { title: 'GoDaddy', page: 'https://dcc.godaddy.com/control/portfolio' },
+  said: 'Not live yet.',
   ...over,
 })
 let site = (domains: Map<string, Pointing>) =>
@@ -626,56 +621,56 @@ let site = (domains: Map<string, Pointing>) =>
     domains,
   }))
 
-test('a domain is a step until it is live, written for its DNS provider', () => {
+test('a domain is a step until it is live: one plain line and the way to the Operator', () => {
   let [step] = site(new Map([['h', pointing()]]))
   equal(step, {
     request: 'h',
     of: 'domain',
     address: '/grove?blocker=h',
-    title: 'Add www.grove.org’s DNS records',
+    title: 'Connect www.grove.org',
     unblocks: ['Give'],
     why: [{
       does: 'Makes Give open at www.grove.org.',
-      who: 'Someone who can sign in to the GoDaddy account for www.grove.org.',
+      who: 'Someone who can sign in where www.grove.org was bought.',
       skipped:
         'www.grove.org won’t open Give. Its yaks.app address keeps working.',
     }],
     state: 'unpointed',
-    directions:
-      'Still waiting:\n\n- The CNAME record has not been found yet.\n\nSign in to GoDaddy.',
-    records: [{ type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }],
-    go: 'Open GoDaddy',
-    href: 'https://dcc.godaddy.com/control/portfolio',
+    directions: 'Not live yet.',
+    go: 'Continue with the Operator',
+    href: '/grove/operator?say=Connect+www.grove.org+to+this+space',
   })
-  let unknown = site(
-    new Map([['h', pointing({ dns: undefined, app: undefined })]]),
-  )
-  equal([unknown[0].go, unknown[0].href, unknown[0].unblocks], [
-    'Open Domains',
-    '/manage/grove/domains',
-    [],
-  ])
   equal(site(new Map([['h', pointing({ live: true })]]))[0].state, 'done')
   // In the trash or gone, it holds nothing up.
   equal(site(new Map()), [])
 })
 
-test('a domain’s records sit in its pane, each name and value to copy', () => {
-  let doc = html(site(new Map([['h', pointing()]])), true)
-  let pane = doc.getElementById(stepId('h'))!
+test('a domain connected by its nameservers says the switch, and goes back to its conversation', () => {
+  let directions =
+    'Waiting for the nameservers to change at Namecheap.\n\nSign in to Namecheap and replace every nameserver grove.org has with these two.\n\n- `ada.ns.cloudflare.com`\n- `bob.ns.cloudflare.com`'
+  let all = site(
+    new Map([[
+      'h',
+      pointing({ name: 'grove.org', connected: true, directions }),
+    ]]),
+  )
+  equal([all[0].title, all[0].href, all[0].directions], [
+    'Connect grove.org',
+    '/grove/operator',
+    directions,
+  ])
+  let pane = html(all, true).getElementById(stepId('h'))!
   equal(
-    [...pane.querySelectorAll('.Setup_Records .Copy_Text')].map((c) =>
+    [...pane.querySelectorAll('.Setup_Directions code')].map((c) =>
       c.textContent
     ),
-    ['www', 'origin.saas.yaks.app'],
+    ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
   )
+  equal(pane.querySelector('.Setup_Records'), null)
+  equal(/CNAME|apex|ALIAS|flatten|DNS record/i.test(pane.textContent!), false)
   equal(
-    pane.querySelector('.Setup_State, .State')!.textContent,
-    'Not live yet',
-  )
-  equal(
-    pane.querySelector('.Setup_Detail > .Button')!.getAttribute('target'),
-    '_blank',
+    pane.querySelector('.Setup_Detail > .Button')!.textContent,
+    'Continue with the Operator',
   )
 })
 
@@ -685,30 +680,6 @@ test('a domain step’s own address opens it', () => {
   equal(
     doc.querySelector('details[data-blocker][open]')?.id,
     stepId('h'),
-  )
-})
-
-test('a bare domain is a step only where its provider takes a record there', () => {
-  let steps = (ns: string) => {
-    let host = dnsHostOf([ns])
-    let { records, provider } = setupOf({
-      platform: 'yaks.app',
-      zone: 'grove.org',
-      host,
-      hosts: [{ name: 'grove.org', target: 'origin' }],
-      ownership: {
-        record: { type: 'TXT', name: '_check.grove.org', value: 'token' },
-        of: 'grove.org',
-      },
-      answers: {},
-    })
-    return site(new Map([['h', pointing({ records, dns: provider })]])).length
-  }
-  // One that takes it, one that takes none, and one nobody knows.
-  equal(
-    ['ada.ns.cloudflare.com', 'ns51.domaincontrol.com', 'ns1.example.net']
-      .map(steps),
-    [1, 0, 0],
   )
 })
 
@@ -792,54 +763,9 @@ test('a step for each domain serving the space that is not live yet', async () =
   equal(
     all.map((b) => [b.title, b.request]),
     [domains.again, domains.lost, domains.www].map((d) => [
-      `Add ${d.hostname.name}’s DNS records`,
+      `Connect ${d.hostname.name}`,
       d.entity.eid,
     ]),
-  )
-})
-
-test('a domain’s records tick in its pane as they arrive, and say what comes next once all have', () => {
-  let cname = { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }
-  let txt = { type: 'TXT', name: '_cf-custom-hostname.www', value: 'token' }
-  let drawn = (
-    records: { found: boolean; type: string; name: string; value: string }[],
-  ) =>
-    html(site(new Map([['h', pointing({ records })]])), true)
-      .getElementById(stepId('h'))!
-  let some = drawn([{ ...cname, found: true }, { ...txt, found: false }])
-  equal(some.querySelectorAll('.Setup_Check').length, 1)
-  equal(some.querySelector('.Setup_Waiting'), null)
-  let all = drawn([{ ...cname, found: true }, { ...txt, found: true }])
-  equal(
-    all.querySelector('.Setup_Waiting')!.textContent,
-    'We are finishing up. Nothing more to do.',
-  )
-})
-
-test('each record in a domain’s pane says what it is for', () => {
-  let records = [
-    {
-      purpose: 'Makes www.grove.org show your yaks.app site.',
-      type: 'CNAME',
-      name: 'www',
-      value: 'origin.saas.yaks.app',
-    },
-    {
-      purpose: 'Lets yaks.app confirm that you control www.grove.org.',
-      type: 'TXT',
-      name: '_cf-custom-hostname.www',
-      value: 'token',
-    },
-  ]
-  let doc = html(site(new Map([['h', pointing({ records })]])), true)
-  equal(
-    [...doc.querySelectorAll('.Setup_Records .Setup_Name')].map((n) =>
-      n.textContent
-    ),
-    [
-      'Makes www.grove.org show your yaks.app site.',
-      'Lets yaks.app confirm that you control www.grove.org.',
-    ],
   )
 })
 

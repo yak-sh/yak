@@ -492,7 +492,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   equal(done.status, 200, JSON.stringify(done.body))
   equal(
     done.body[0].attachDomain.said,
-    `${host} is attached. Add its DNS records, listed with it under Your domains, where its DNS is managed.`,
+    `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`,
   )
   let [listed] = domainsOf(done.body)
   let challenge = (await domainState(k, host)).ownership_verification!

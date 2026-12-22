@@ -5,8 +5,7 @@
  * top, the next step that can be done opens by itself, and the steps waiting
  * on another sit shut below, saying what they wait on, so the person never
  * rereads the list to find their place. A step opens to why it is asked
- * (@yaks/ui `Reason`), the asker's directions, any records to add elsewhere with their names and values to
- * copy, a link to the page outside yaks.app where it is done, and its
+ * (@yaks/ui `Reason`), the asker's directions, a link to the page outside yaks.app where it is done, and its
  * button, inside its own pane: a link to the page where it is done, or a
  * press that does it there (`NEED`). Each step's name is a link to its own
  * address, so a long press copies or shares it. With nothing left to
@@ -27,7 +26,7 @@ import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
 import { Icon } from '@yaks/ui/Icon'
 import { Reason } from '@yaks/ui/Reason'
-import { Check, Records, Setup } from '@yaks/ui/Setup'
+import { Check, Setup } from '@yaks/ui/Setup'
 import { pane, Sidecar } from '@yaks/ui/Sidecar'
 import { State } from '@yaks/ui/State'
 // @ts-types="@yaks/ui/lucide"
@@ -54,10 +53,6 @@ export let SETUP = 'setup'
 
 /** The name every step's fold shares, so opening one shuts the others. */
 let STEPS = 'blocker-step'
-
-// What a domain's records say once every one has arrived: the domain
-// finishes up until Cloudflare and its certificate agree that it serves.
-let FINISHING = 'We are finishing up. Nothing more to do.'
 
 let STATES: Record<Standing, [tone: string, words: string]> = {
   needed: ['caution', 'Not connected'],
@@ -145,9 +140,6 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
         b.why?.length ? h(Reason, { of: b.why, access: b.access }) : null,
         b.directions
           ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
-          : null,
-        b.records?.length
-          ? h(Records, { of: b.records, finishing: FINISHING })
           : null,
         b.link ? outside(b.link) : null,
         waiting ? null : action(b),

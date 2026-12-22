@@ -23,6 +23,7 @@ import {
   type Connected,
   connected,
   said,
+  sentence,
   type SettlePorts,
   type Zones,
 } from './zone.ts'
@@ -46,9 +47,9 @@ export let apex = (host: string): boolean => {
     (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
 }
 
-// The domain name a www hostname stands for, `herbusiness.com` for
-// `www.herbusiness.com`, or null for any other name.
-let bareOf = (host: string): string | null =>
+/** The domain name a www hostname stands for, `herbusiness.com` for
+ * `www.herbusiness.com`, or null for any other name. */
+export let bareOf = (host: string): string | null =>
   host.startsWith('www.') && apex(host.slice(4)) ? host.slice(4) : null
 
 // A www name takes no mail: its CNAME leaves no room for an MX, and nobody
@@ -481,7 +482,7 @@ export let checkedText = (
   c: Checked,
 ): string =>
   [
-    `${domain} → ${where}. ${c.said}.`,
+    `${domain} → ${where}. ${sentence(c.said)}`,
     c.nameservers.length
       ? `Nameservers to set: ${c.nameservers.join(', ')}. Seen now: ${
         c.seen.join(', ') || 'none'

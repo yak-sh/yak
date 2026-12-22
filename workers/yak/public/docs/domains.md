@@ -364,17 +364,20 @@ TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
 ## The owners' setup step
 
 A domain that is not serving yet is also a step for the space's owners in
-**Finish setting up**, the card on their space's pages: adding its records,
-written for the provider the domain's nameservers belong to (where to click, a
-button to its DNS page, and each record's name and value to copy). Where a name
-already has a CNAME to somewhere else, that record says to change it, and names
-the value it has now. It says what is still pending and checks itself off once
-the domain is live, so a person who attaches a domain for someone else can leave
-the DNS change to them. A domain bought on yaks.app has no step, since its
-records are written for the buyer, and neither does a name under one, whose DNS
-yaks.app holds. Nor does a bare domain (`example.com`), unless its DNS provider
-is one yaks.app knows to take a record there: attach `www.example.com` for the
-step.
+**Finish setting up**, the card on their space's pages, and a row on their
+Domains page. Both say where it stands in one plain line and link to their
+conversation with you. A domain connected with `domain_connect` says the one
+thing left to do: the two nameservers to set, and where. The step checks itself
+off once the domain is live, so a person who connects a domain for someone else
+can leave the change to them. A domain and its `www` are one step. No record
+appears in the step. A person who keeps their own DNS finds every record on
+Domains, under **Set it up myself** on the domain's row. A domain bought on
+yaks.app has no step, since its records are written for the buyer, and neither
+does a name under one, whose DNS yaks.app holds.
+
+On Domains, **Use a domain you own** is one field. What the person types arrives
+in your conversation as "Connect <domain> to this space": answer it with
+`domain_connect`.
 
 ## Adding the records at their DNS provider
 

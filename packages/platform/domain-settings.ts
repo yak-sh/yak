@@ -4,6 +4,10 @@ import { day } from '@yaks/ui/relative'
 import type { Domain, DomainApp } from './domain-pages.ts'
 import { amount } from './price.ts'
 
+/** What a person asks the space's Operator to begin connecting `domain`. */
+export let connectAsk = (domain: string): string =>
+  `Connect ${domain.trim()} to this space`
+
 export type Hostname = {
   eid: string
   name: string

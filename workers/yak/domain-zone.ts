@@ -9,7 +9,15 @@ import { pause } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
 import type { Rec } from '@yaks/domains'
-import type { SettlePorts, Zones } from '@yaks/domains/zone'
+import {
+  type Glanced,
+  glanced,
+  said,
+  sentence,
+  type SettlePorts,
+  type Zones,
+} from '@yaks/domains/zone'
+import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
 import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -159,3 +167,35 @@ export let zonePorts = (env: Env, graph?: Graph): SettlePorts => ({
   zones: zonesOf(env),
   resolve: (name, type) => lookup(env, name, type),
 })
+
+/** Each domain `space` connected by its nameservers, at a glance
+ * (@yaks/domains/zone `glanced`), by name. One that cannot be read just now
+ * is getting ready, and the tracker hears why. */
+export let zonedOf = async (
+  env: Env,
+  space: string,
+): Promise<Map<string, Glanced>> => {
+  let rows = await graphOf(env).read(line`.domain_zone.space=${space}`)
+  let ports = {
+    zones: zonesOf(env),
+    resolve: (name: string, type: Parameters<SettlePorts['resolve']>[1]) =>
+      lookup(env, name, type),
+  }
+  return new Map(
+    await Promise.all(rows.map(async (b) => {
+      let domain = (b.domain_zone as { name: string }).name
+      let glance = await glanced(ports, domain).catch((e): Glanced => {
+        if (!(e instanceof CallError)) {
+          caught(e, { request: 'glance at a connected domain', domain })
+        }
+        return {
+          stands: 'prepare',
+          said: sentence(said('prepare', { domain })),
+          nameservers: [],
+          email: false,
+        }
+      })
+      return [domain, glance] as const
+    })),
+  )
+}

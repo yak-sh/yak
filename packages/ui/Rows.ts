@@ -1,7 +1,8 @@
 /**
  * A list of rows, one `Rows.Item` each, and a `Rows.More` saying what was
  * left out. A row of like things is a `Rows.Main`, a thing's `Rows.Name`
- * over the `Rows.Meta` that describes it, each on one line. `Rows.Status`
+ * over the `Rows.Meta` that describes it, each on one line unless marked
+ * `wrap`. `Rows.Status`
  * and `Rows.Actions` line up across the list. On a narrow list, actions sit
  * below the name unless marked `compact` for a menu or short control.
  * `Status-count` reserves space for a count even while empty, and
@@ -281,7 +282,7 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Rows, Name-wrap, Detail-plain',
+    'Rows, Name-wrap, Meta-wrap, Detail-plain',
     h(
       Rows,
       {},
@@ -295,6 +296,11 @@ export let specimens = (): Specimen[] => [
             Rows.Name,
             { mod: 'wrap' },
             'Community garden membership and seed exchange',
+          ),
+          h(
+            Rows.Meta,
+            { mod: 'wrap' },
+            'Waiting for the nameservers to change at the registrar where the domain was bought.',
           ),
         ),
         h(

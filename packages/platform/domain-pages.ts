@@ -15,15 +15,18 @@ import { Answer } from '@yaks/ux'
 import { copyable, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
-import { managePath } from './routes.ts'
+import { chatPath, managePath } from './routes.ts'
 import { type SpaceChoice, spacePick } from './space-pick.ts'
+
+/** The field of the Operator's door that holds a domain to connect. */
+export let CONNECT = 'connect_domain'
 
 export let domainSections = {
   owned: section('owned-domains', 'Your domains', 'renew transfer'),
   attach: section(
     'domain-attach',
-    'Use a domain you already own',
-    'attach custom',
+    'Use a domain you own',
+    'attach custom connect',
   ),
   find: section('domain-search', 'Find a domain', 'buy register'),
 }
@@ -31,20 +34,19 @@ export let domainSections = {
 export type Domain = {
   name: string
   destination: string
-  dns?: string
-  certificate?: string
   renewal?: string
   chosen?: boolean
   canChoose?: boolean
   payment?: { expires: string; cents: number; extra: number }
+  /** Where it stands, in one plain line, in place of what it opens. */
   status?: string
   canPoint?: boolean
   canTransfer?: boolean
   /** How far its setup has come: serving, waiting on a step, or stuck. */
   stage?: 'active' | 'pending' | 'error'
-  ownership?: string
-  /** The DNS records left to add where its DNS is managed, until it serves
-   * and its mail flows. */
+  /** For a domain whose owner keeps its DNS, the records left to add where
+   * that DNS is managed, until it serves and its mail flows. One connected by
+   * its nameservers has none. */
   records?: DnsRecord[]
   /** What is wrong, in a sentence, while it is stuck. */
   problem?: string
@@ -80,8 +82,8 @@ export type DomainApp = { eid: string; title: string; slug: string }
 export type Note = { words: string; refused?: boolean }
 
 /** What came of each press, by the form it was in: `point:<name>`,
- * `transfer:<name>`, `choose:<name>`, `attach` for attaching a domain
- * already owned, and `search` for the search and its checkouts. */
+ * `transfer:<name>`, `choose:<name>`, and `search` for the search and its
+ * checkouts. */
 export type Notes = Record<string, Note>
 
 // Where a form says what came of it: hidden until something did.
@@ -275,41 +277,68 @@ let setup = (domain: Domain) => [
 let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
 let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
 
+// What a person who keeps their own DNS does, folded away: every record to
+// add. It is the only place a record appears, and a domain with nothing to
+// add has no fold.
+let byHand = (domain: Domain) =>
+  domain.records?.length || domain.problem || domain.hint || domain.mail
+    ? h(
+      More,
+      { mod: 'quiet', 'data-domain-self': '' },
+      h(
+        More.Summary,
+        { 'aria-label': `Set up ${domain.name} myself` },
+        'Set it up myself',
+      ),
+      h(More.Body, null, ...setup(domain)),
+    )
+    : null
+
+/** A domain's row for the space `space`: its name, where it stands in one
+ * plain line, and until it is live the way back to the Operator's
+ * conversation. */
 export let ownedDomain = (
-  path: string,
+  space: string,
   domain: Domain,
   apps: DomainApp[],
   checkout = false,
   notes: Notes = {},
   spaces: SpaceChoice[] = [],
 ) => {
+  let path = managePath('domains', space)
   let app = apps.find((a) => a.eid == domain.destination)
   let destination = domain.destination == 'space'
     ? 'Opens this space'
     : app
     ? app.title || app.slug
     : 'Unattached'
+  let waiting = domain.stage == 'pending' || domain.stage == 'error'
   return h(
     Rows.Item,
     { as: 'li', id: domain.name, 'data-owned-domain': '' },
     h(
       Rows.Main,
       null,
-      h(Rows.Name, null, domain.name),
+      h(Rows.Name, { mod: 'wrap' }, domain.name),
       h(
         Rows.Meta,
+        { mod: 'wrap', 'data-domain-standing': '' },
+        domain.status || (waiting ? 'Not live yet.' : destination),
+      ),
+      waiting && h(
+        Rows.Meta,
         null,
-        domain.status || destination,
+        h(
+          'a',
+          { href: chatPath(space), 'data-domain-continue': '' },
+          'Continue with the Operator',
+        ),
       ),
     ),
     h(
       Rows.Detail,
       { mod: 'plain' },
-      domain.ownership && h(Rows.Meta, null, `Ownership · ${domain.ownership}`),
-      domain.dns && h(Rows.Meta, null, `DNS · ${domain.dns}`),
-      domain.certificate &&
-        h(Rows.Meta, null, `Certificate · ${domain.certificate}`),
-      ...setup(domain),
+      byHand(domain),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),
       domain.canChoose && h(
@@ -406,61 +435,47 @@ export type DomainPage = {
   spaces?: SpaceChoice[]
 }
 
-// A domain bought elsewhere, attached to an app here: its name and the app,
-// then the records to add, which its row under Your domains lists.
-let attachCard = (
-  space: string,
-  apps: DomainApp[],
-  page: DomainPage,
-  first = apps[0]?.eid ?? 'space',
-) =>
+// A domain bought elsewhere: its name begins the person's conversation with
+// the space's Operator, which connects it. The form is sent to the door the
+// dashboard's ask box uses (./dashboard-view.ts), and that
+// door makes the name a request (./domain-settings.ts `connectAsk`).
+let attachCard = (space: string, page: DomainPage) =>
   h(
     Card,
     {
       id: domainSections.attach.id,
       title: domainSections.attach.title,
-      subtitle:
-        'Keep it at the registrar you bought it from, and add the DNS records shown here.',
     },
     page.canBuy
       ? h(
         Form,
         {
           method: 'post',
-          action: managePath('domains', space),
-          'data-domain-attach': '',
+          action: managePath('operator', space),
+          enctype: 'multipart/form-data',
+          'data-operator-start': '',
+          'data-domain-connect': '',
         },
+        hidden('page', managePath('domains', space)),
         h(
           Form.Field,
           null,
           h(Form.Label, { for: 'attach-domain' }, 'Domain'),
-          h(Field, {
-            id: 'attach-domain',
-            name: 'attach_domain',
-            placeholder: 'e.g. oakmeadow.com or www.oakmeadow.com',
-            autocomplete: 'off',
-            maxLength: 253,
-            spellcheck: false,
-            required: true,
-          }),
-        ),
-        h(
-          Form.Field,
-          null,
-          h(Form.Label, { for: 'attach-app' }, 'Opens'),
           h(
             Form.Line,
             null,
-            h(
-              Select,
-              { id: 'attach-app', name: 'destination' },
-              apps.map((a) => option(a.eid, a.title || a.slug, first)),
-              option('space', 'This space, with every app', first),
-            ),
-            h(Button, { type: 'submit', mod: 'go' }, 'Attach'),
+            h(Field, {
+              id: 'attach-domain',
+              name: CONNECT,
+              placeholder: 'e.g. oakmeadow.com',
+              autocomplete: 'off',
+              maxLength: 253,
+              spellcheck: false,
+              required: true,
+            }),
+            h(Button, { type: 'submit', mod: 'go' }, 'Connect'),
           ),
         ),
-        noted(page.notes?.attach, 'data-domain-message'),
       )
       : h(
         Notice,
@@ -502,7 +517,7 @@ export let domainsPage = (
           { as: 'ul' },
           page.domains.map((d) =>
             ownedDomain(
-              path,
+              space,
               d,
               apps,
               page.checkout,
@@ -513,7 +528,7 @@ export let domainsPage = (
         )
         : h(Card.Sub, null, 'This space has no domains yet.'),
     ),
-    attachCard(space, apps, page),
+    attachCard(space, page),
     h(
       Card,
       {

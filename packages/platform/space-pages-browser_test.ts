@@ -238,43 +238,31 @@ test('a domain pointed or offered to a space picked is written as its act, and w
   ])
 })
 
-test('a domain already owned is attached to the app picked, and what it came to said', async () => {
+test('a domain already owned is one field sent to the Operator’s door, which the page leaves for', () => {
   let { root, g, submit } = bound({
     on: 'domains',
     rows: held({
       apps: [{ eid: 'app-recipes', slug: 'recipes', title: 'Recipes' }],
     }),
-    answer: said('oak.test is attached.'),
   })
-  let form = root.querySelector('[data-domain-attach]')!
-  form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value =
-    ' Oak.test '
-  submit(form)
-  await tick()
-  equal(acts(g), [[{
-    attachDomain: {
-      space: SPACE,
-      name: 'Oak.test',
-      destination: 'app-recipes',
-    },
-  }]])
-  equal(shown(root, '[data-domain-message]'), ['oak.test is attached.'])
-  equal(form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value, '')
-})
-
-test('a domain attachment the door refuses is said where Attach was pressed', async () => {
-  let { root, submit } = bound({
-    on: 'domains',
-    answer: refused('oak.yaks.app is on yaks.app, which is ours.'),
-  })
-  let form = root.querySelector('[data-domain-attach]')!
-  form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value =
-    'oak.yaks.app'
-  submit(form)
-  await tick()
-  equal(shown(root, '[data-domain-message]'), [
-    'oak.yaks.app is on yaks.app, which is ours.',
-  ])
+  let form = root.querySelector('[data-domain-connect]')!
+  equal(
+    [
+      form.getAttribute('action'),
+      form.hasAttribute('data-operator-start'),
+      [...form.querySelectorAll('[name]')].map((f) => f.getAttribute('name')),
+      form.querySelector('button[type=submit]')!.textContent,
+    ],
+    ['/manage/ada/operator', true, ['page', 'connect_domain'], 'Connect'],
+  )
+  equal(root.querySelector('#domain-attach select'), null)
+  equal(
+    /DNS|record/i.test(root.querySelector('#domain-attach')!.textContent!),
+    false,
+  )
+  // The page's script leaves the form to the browser: nothing is written.
+  equal(submit(form), true)
+  equal(acts(g), [])
 })
 
 test('without the Plus plan, attaching a domain says so instead of asking for one', () => {
@@ -282,7 +270,7 @@ test('without the Plus plan, attaching a domain says so instead of asking for on
     on: 'domains',
     rows: held({ s: settings({ included: false }) }),
   })
-  equal(root.querySelector('[data-domain-attach]'), null)
+  equal(root.querySelector('[data-domain-connect]'), null)
   equal(
     root.querySelector('#domain-attach')!.textContent!.includes('Plus plan'),
     true,
@@ -323,8 +311,26 @@ let pending = domain({
   ],
 })
 
-test('a domain setting up lists each record to add, its name and value each copied', () => {
+test('a domain setting up by hand keeps every record under Set it up myself, each name and value copied', () => {
   let { root } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+  let row = root.querySelector('[data-owned-domain]')!
+  let fold = row.querySelector('details[data-domain-self]')!
+  equal(fold.hasAttribute('open'), false)
+  equal(fold.querySelector('summary')!.textContent, 'Set it up myself')
+  // No record is anywhere but in the fold.
+  equal(
+    root.querySelectorAll('[data-domain-records]').length,
+    fold.querySelectorAll('[data-domain-records]').length,
+  )
+  equal(
+    [
+      row.querySelector('[data-domain-standing]')!.textContent,
+      row.querySelector('[data-domain-continue]')!.textContent,
+      row.querySelector('[data-domain-continue]')!.getAttribute('href'),
+    ],
+    ['Not live yet.', 'Continue with the Operator', '/ada/operator'],
+  )
+  equal(/Ownership ·|DNS ·|Certificate ·/.test(row.textContent!), false)
   let records = root.querySelector('[data-domain-records]')!
   equal(
     [...records.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
@@ -344,6 +350,45 @@ test('a domain setting up lists each record to add, its name and value each copi
   )
   equal(records.textContent!.includes('Not found yet'), true)
   equal(records.textContent!.includes('Found'), true)
+})
+
+test('a domain connected by its nameservers is one plain line and the way to the Operator, with no record', () => {
+  let { root } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [
+        domain({
+          name: 'oak.test',
+          stage: 'pending',
+          status: 'Waiting for the nameservers to change at Namecheap.',
+        }),
+        domain({ name: 'live.test', stage: 'active', destination: 'space' }),
+      ],
+    }),
+  })
+  let [waiting, live] = root.querySelectorAll('[data-owned-domain]')
+  equal(
+    [
+      waiting.querySelector('[data-domain-standing]')!.textContent,
+      waiting.querySelector('[data-domain-continue]')!.textContent,
+      waiting.querySelector('[data-domain-self]'),
+      waiting.querySelector('[data-domain-records]'),
+    ],
+    [
+      'Waiting for the nameservers to change at Namecheap.',
+      'Continue with the Operator',
+      null,
+      null,
+    ],
+  )
+  equal(
+    [
+      live.querySelector('[data-domain-standing]')!.textContent,
+      live.querySelector('[data-domain-continue]'),
+      live.querySelector('[data-domain-self]'),
+    ],
+    ['Opens this space', null, null],
+  )
 })
 
 test('a domain whose mail is still being set up says so where its records will be', () => {

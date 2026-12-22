@@ -53,6 +53,7 @@ import { personRows } from './side.ts'
 import { admin } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { hostname } from '@yaks/domains/attach'
+import { zonedOf } from './domain-zone.ts'
 
 // The space `eid` and its owner `person`, when they own it or are the
 // platform's admin; none, and its lines are answered with nothing.
@@ -116,7 +117,13 @@ let pageRows = async (
   if (page == 'domains') {
     return domainRows(
       space.eid,
-      await ownedDomains(env, dir, space, all),
+      await ownedDomains(
+        env,
+        dir,
+        space,
+        all,
+        await zonedOf(env, space.eid),
+      ),
     )
   }
   let [lines, hosts] = await Promise.all([
@@ -477,7 +484,7 @@ export let spaceApply = async (
       done(
         b,
         'attachDomain',
-        `${host} is attached. Add its DNS records, listed with it under Your domains, where its DNS is managed.`,
+        `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`,
       )
     } else if (b.checkDomain) {
       // Answering the space's domains advances each one not live yet.

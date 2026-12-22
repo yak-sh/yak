@@ -255,6 +255,78 @@ export let said = (
   }[stands]
 }
 
+/** `words` as a sentence: ended with a period, unless one ends it already
+ * (a registrar named "Namecheap, Inc."). */
+export let sentence = (words: string): string =>
+  words.endsWith('.') ? words : `${words}.`
+
+/** A connected domain at a glance: where it stands and that in a sentence,
+ * the nameservers to set, its registrar where known, and whether it has
+ * email. */
+export type Glanced = {
+  stands: Stands
+  said: string
+  nameservers: string[]
+  registrar?: string
+  email: boolean
+}
+
+/** Glance at a connected domain: its zone, the nameservers DNS answers, and
+ * whether DNSSEC is on and it takes mail. It changes nothing and compares no
+ * records, so it is cheap enough for a page that asks again and again;
+ * {@link checked} is the full look. `host` says the site already answers at
+ * it; without it a switched domain stands at `finishing`. */
+export let glanced = async (
+  p: Pick<ZonePorts, 'resolve' | 'zones'>,
+  name: string,
+  host = false,
+): Promise<Glanced> => {
+  let domain = plain(name)
+  let [zone, ns, ds, mx] = await Promise.all([
+    p.zones.standing(domain),
+    p.resolve(domain, 'NS'),
+    p.resolve(domain, 'DS'),
+    p.resolve(domain, 'MX'),
+  ])
+  let now = stands({
+    zone,
+    live: read(ns, domain, 'NS').map((r) => r.content),
+    lacking: [],
+    dnssec: (ds.Answer ?? []).some((a) => a.type == NUMBER.DS),
+    host,
+  })
+  return {
+    stands: now,
+    said: sentence(said(now, { domain, registrar: zone?.registrar })),
+    nameservers: zone?.nameservers ?? [],
+    ...zone?.registrar ? { registrar: zone.registrar } : {},
+    email: hasMx(mx),
+  }
+}
+
+/** What the person who owns a connected domain does next, as Markdown: where
+ * it stands in a sentence, and under it the one thing to do while it waits on
+ * them. Nothing here is a record to add. */
+export let nextStep = (g: Glanced, name: string): string => {
+  let domain = plain(name)
+  let at = g.registrar ? `to ${g.registrar}` : `where ${domain} was bought`
+  let line = g.said
+  if (g.stands == 'dnssec') {
+    return `${line}\n\nSign in ${at} and turn DNSSEC off for ${domain}. ` +
+      `Left on, ${domain} stops answering once its nameservers change.`
+  }
+  if (g.stands != 'switch') return line
+  return [
+    line,
+    `Sign in ${at} and replace every nameserver ${domain} has with these two.`,
+    g.nameservers.map((n) => `- \`${n}\``).join('\n'),
+    ...g.email
+      ? [`${domain}’s email keeps working. Its mail records were copied first.`]
+      : [],
+    'The change is usually seen within minutes and can take a day.',
+  ].join('\n\n')
+}
+
 /** What preparing a domain reaches outside through. */
 export type ZonePorts = {
   resolve: Resolve

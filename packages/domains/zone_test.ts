@@ -5,8 +5,10 @@ import type { Answer, Resolve } from './doh.ts'
 import type { Rec } from './mod.ts'
 import {
   connected,
+  glanced,
   kept,
   lacking,
+  nextStep,
   room,
   said,
   type Standing,
@@ -189,6 +191,51 @@ test('a person reads where it stands in one plain sentence', () => {
     'Waiting for the nameservers to change',
   )
   equal(said('live', about), 'Live')
+})
+
+test('a glance says where a domain stands and the one thing its owner does next', async () => {
+  let zones = (z?: Standing) =>
+    ({ standing: () => Promise.resolve(z) }) as unknown as ZonePorts['zones']
+  let named = { ...zone, registrar: 'Namecheap' }
+  let waiting = await glanced(
+    { resolve: dns(...ada), zones: zones(named) },
+    'Ada.com.',
+  )
+  equal(waiting, {
+    stands: 'switch',
+    said: 'Waiting for the nameservers to change at Namecheap.',
+    nameservers: zone.nameservers,
+    registrar: 'Namecheap',
+    email: true,
+  })
+  let step = nextStep(waiting, 'ada.com')
+  equal(
+    step,
+    [
+      'Waiting for the nameservers to change at Namecheap.',
+      'Sign in to Namecheap and replace every nameserver ada.com has with these two.',
+      '- `ada.ns.cloudflare.com`\n- `bob.ns.cloudflare.com`',
+      'ada.com’s email keeps working. Its mail records were copied first.',
+      'The change is usually seen within minutes and can take a day.',
+    ].join('\n\n'),
+  )
+  equal(/apex|CNAME|flatten|ALIAS/i.test(step), false)
+  let locked = await glanced(
+    { resolve: dns(...ada, signed), zones: zones(zone) },
+    'ada.com',
+  )
+  equal(
+    nextStep(locked, 'ada.com').split('\n\n')[1],
+    'Sign in where ada.com was bought and turn DNSSEC off for ada.com. Left on, ada.com stops answering once its nameservers change.',
+  )
+  let none = await glanced({ resolve: dns(...ada), zones: zones() }, 'ada.com')
+  equal(nextStep(none, 'ada.com'), 'Getting ada.com ready.')
+  let done = await glanced(
+    { resolve: dns(...ada), zones: zones({ ...zone, active: true }) },
+    'ada.com',
+    true,
+  )
+  equal(nextStep(done, 'ada.com'), 'Live.')
 })
 
 // A provider's account in memory, saying each thing it was asked to do, and a

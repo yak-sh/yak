@@ -9,8 +9,9 @@
  * through the graph like any other change),
  * Restore writes `restoreBinned`, and a domain's Save, Make included domain
  * and Offer transfer write `pointDomain`, `chooseDomain` and `offerDomain`,
- * each saying what it came to where it was pressed. Attach writes
- * `attachDomain` for a domain the person already owns; while any domain is
+ * each saying what it came to where it was pressed. A domain the person
+ * already owns is typed into a form the Operator's door takes, which the
+ * page leaves for; while any domain is
  * still setting up, the page asks how far it has come (`checkDomain`) every
  * `CHECKS`, and its records and status move as it does. Domains made from
  * the space's names are asked for as the page opens (`domainSuggestions`):
@@ -62,8 +63,13 @@ import {
 /** A space's Settings, Domains or Trash view. */
 export let VIEW = '[data-view="space-page"]'
 
-// The rows the page carried for its first paint stay as they are.
-let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
+// The rows the page carried for its first paint stay as they are, and a fold
+// the person opened stays open as the page draws again.
+let KEPT = {
+  leave: (n: Node) => (n as Element).localName == 'script',
+  keeps: (e: Element, name: string) =>
+    e.localName == 'details' && name == 'open',
+}
 
 /** Draw `root` again from the rows `held`; nothing until each is in. */
 export let drawSpace = (
@@ -302,10 +308,6 @@ export let bindSpace = (
       e.preventDefault()
       return await buy(form, e)
     }
-    if (form.matches('[data-domain-attach]')) {
-      e.preventDefault()
-      return await attach(form, e)
-    }
     let fields = valuesOf(form)
     let mine = DOMAIN_WRITES.find(([field]) => field in fields)
     if (!mine) return
@@ -371,28 +373,6 @@ export let bindSpace = (
     } catch {
       say('logo', no, true)
     }
-  }
-  // A domain already owned, attached to the app picked; it arrives under
-  // Your domains with the records to add.
-  let attach = async (form: HTMLFormElement, e: Event) => {
-    let { attach_domain: name = '', destination = '' } = valuesOf(form)
-    let pressed = result(doc, e)
-    let began = performance.now()
-    let button = form.querySelector<HTMLButtonElement>('button[type=submit]')!
-    button.disabled = true
-    unsay('attach')
-    say('attach', 'Attaching…')
-    try {
-      await act('attach', {
-        entity: { eid: mint() },
-        attachDomain: { space, name: name.trim(), destination },
-      }, 'attachDomain')
-      form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value = ''
-    } catch (error) {
-      say('attach', (error as Error).message, true)
-    }
-    button.disabled = false
-    pressed?.drawn(performance.now() - began)
   }
   // Buy opens the payment provider's checkout, which the page leaves for.
   let buy = async (form: HTMLFormElement, e: Event) => {

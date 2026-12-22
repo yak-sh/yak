@@ -95,14 +95,6 @@
           "$id": "urn:uuid:6ad1600b-7e60-40e4-b888-5db468b4e9df",
           "type": "string"
         },
-        "dns": {
-          "$id": "urn:uuid:d8873736-f9c0-47f2-9e8d-6bc7be9477ff",
-          "type": "string"
-        },
-        "certificate": {
-          "$id": "urn:uuid:15387c17-d06f-4e7e-b03b-1d74c7345326",
-          "type": "string"
-        },
         "renewal": {
           "$id": "urn:uuid:d67dd884-4c37-4633-8e2d-6931ef53ee23",
           "type": "string"
@@ -139,10 +131,6 @@
             "pending",
             "error"
           ]
-        },
-        "ownership": {
-          "$id": "urn:uuid:022fd34c-60e1-4433-a310-a22d0df2ebca",
-          "type": "string"
         },
         "records": {
           "$id": "urn:uuid:efa14094-742b-48c3-8b27-9707e9f41d9a",

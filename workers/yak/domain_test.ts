@@ -24,7 +24,6 @@ import {
   attached,
   client,
   connector,
-  dnsCname,
   dnsMx,
   dnsNs,
   dnsTxt,
@@ -663,9 +662,9 @@ test('plan settings preserves its destination through sign-in', async () => {
   }
 })
 
-// An attached domain's records are a step for the space's owners, written for
-// the DNS provider the domain's nameservers name, and the step checks itself
-// off once the domain is live.
+// An attached domain is a step for the space's owners: one plain line and the
+// way to the Operator, with no record in it. The step checks itself off once
+// the domain is live.
 test('an attached domain is an owner’s setup step until it is live', async () => {
   let k = await kernel()
   let jeff13 = unique('jeff13')
@@ -694,31 +693,16 @@ test('an attached domain is an owner’s setup step until it is live', async () 
     let { name, value } = (await domainState(k, host)).ownership_verification!
     assertObjectMatch(step, {
       of: 'domain',
-      title: `Add ${host}’s DNS records`,
+      title: `Connect ${host}`,
       unblocks: ['site'],
       state: 'unpointed',
-      go: 'Open GoDaddy',
-      href: 'https://dcc.godaddy.com/manage/dns',
-      records: [
-        {
-          purpose: `Makes ${host} show your yaks.app site.`,
-          type: 'CNAME',
-          name: 'www',
-          value: 'origin.saas.yaks.app',
-        },
-        {
-          purpose: `Lets yaks.app confirm that you control ${host}.`,
-          type: 'TXT',
-          name: name.replace(`.${zone}`, ''),
-          value,
-        },
-      ],
+      directions: 'Not live yet.',
+      go: 'Continue with the Operator',
     })
-    assertStringIncludes(
-      step.directions!,
-      'The TXT record has not been found yet.',
+    assert(
+      !/CNAME|TXT|record/i.test(JSON.stringify(step)),
+      JSON.stringify(step),
     )
-    assertStringIncludes(step.directions!, 'Domain Portfolio')
     // Attached again, it is still one step: nothing asks for its bare name.
     await connector(k, owner.cookie).tool('domain_attach', {
       space: jeff13,
@@ -733,11 +717,11 @@ test('an attached domain is an owner’s setup step until it is live', async () 
   }
 })
 
-// A domain's records tick as they arrive (T-8306): the CNAME once Cloudflare
-// sees the name resolve here, the TXT once ownership is proven, and the step
-// is done once the domain serves. Read the way the page reads it, through
-// /query.
-test('a domain’s records tick as they arrive, and the step is done once live', async () => {
+// A domain's records tick as they arrive (T-8306), on Domains under Set it up
+// myself: the CNAME once Cloudflare sees the name resolve here, the TXT once
+// ownership is proven, and the step is done once the domain serves. Read the
+// way the page reads it, through /query.
+test('a domain’s records tick on Domains as they arrive, and the step is done once live', async () => {
   let k = await kernel()
   let jeff13 = unique('jeff13')
   let zone = unique('ourchurch') + '.org'
@@ -752,33 +736,26 @@ test('a domain’s records tick as they arrive, and the step is done once live',
       app: 'site',
       hostname: host,
     })
-    let steps = async () =>
-      blockersHeld(
-        await (await reach(
-          k,
-          owner,
-          `/query?q=${encodeURIComponent(blockers(space))}`,
-        )).json(),
-        space,
-      )
+    let rows = async (line: string) =>
+      await (await reach(k, owner, `/query?q=${encodeURIComponent(line)}`))
+        .json()
     let ticks = async () =>
-      (await steps())[0].records!.map((r) => [r.type, r.found])
+      domainsOf(await rows(spaceDomains(space)))
+        .find((d) => d.name == host)!.records!
+        .filter((r) => !r.mail).map((r) => [r.type, !!r.arrived])
     let { name, value } = (await domainState(k, host)).ownership_verification!
     // Cloudflare has not seen the name resolve here: neither record has arrived.
     await domainState(k, host, { status: 'pending' })
     assertEquals(await ticks(), [['CNAME', false], ['TXT', false]])
-    // A name already pointing elsewhere is changed, not given a second record.
-    await dnsCname(k, host, `${zone}.`)
-    assertEquals(
-      (await steps())[0].records![0].purpose,
-      `Change the record for ${host} from ${zone} to origin.saas.yaks.app.`,
-    )
     // The name resolves here: the CNAME has arrived, the TXT has not.
     await domainState(k, host, { status: 'active' })
     assertEquals(await ticks(), [['CNAME', true], ['TXT', false]])
     // The TXT record arrives: ownership stands and the domain serves, so done.
     await dnsTxt(k, name, value)
-    assertObjectMatch((await steps())[0], { state: 'done' })
+    assertObjectMatch(
+      blockersHeld(await rows(blockers(space)), space)[0],
+      { state: 'done' },
+    )
   } finally {
     await k.stop()
   }
@@ -853,9 +830,8 @@ test('a domain its provider dropped is set up again by the next look, once for e
   }
   // Its people are shown the new one, and it goes live on it.
   let { name, value } = await held()
-  for (let { records } of [await look.step(), await look.page()]) {
-    assertEquals(records!.find((r) => r.type == 'TXT')!.value, value)
-  }
+  let { records } = await look.page()
+  assertEquals(records!.find((r) => r.type == 'TXT')!.value, value)
   await dnsTxt(k, name, value)
   assertObjectMatch(await look.step(), { state: 'done' })
 })
