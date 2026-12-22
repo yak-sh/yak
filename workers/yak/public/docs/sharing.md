@@ -96,11 +96,12 @@ properties only by the platform (<https://yaks.app/docs/selling.md>), and
 `deliver`, the request to send an email, only by owners and editors
 (<https://yaks.app/docs/mail.md>). A component you declare in `vocab.json` can
 set the same kind of limit: `"floor": "person"` accepts writes only from someone
-signed in, `"floor": "editor"` only from owners and editors, and `"pace": "1s"`
-accepts one write per second from each writer
-(<https://yaks.app/docs/components.md>, "Write permissions and rate limits:
-`floor` and `pace`"). The same `floor` in the manifest's `blob` says who may
-upload a file (<https://yaks.app/docs/files.md>, "Upload and read permissions").
+signed in (or from a visitor in their own private copy), `"floor": "editor"`
+only from owners and editors, and `"pace": "1s"` accepts one write per second
+from each writer (<https://yaks.app/docs/components.md>, "Write permissions and
+rate limits: `floor` and `pace`"). The same `floor` in the manifest's `blob`
+says who may upload a file (<https://yaks.app/docs/files.md>, "Upload and read
+permissions").
 
 ### Signed-out ownership in open apps
 
@@ -585,10 +586,11 @@ and the page's client hears it on any request the page made, so a page already
 open watches the new store at once. The sample itself is never written. The
 store is reached by that browser alone: no member of the app, no other visitor,
 and not the same person in another browser. The visitor is its editor, and the
-seed rows are theirs to change. Their uploads are kept apart from the app's.
-They still cannot write `deliver` (send email), `using` or `builder` (ask the
-space's models, unless the app's `vocab.json` says `"models": "open"`), and a
-component with `"floor": "person"` needs them signed in.
+seed rows are theirs to change. A signed-out visitor can write components with
+`"floor": "person"` in their copy. These writes identify the browser, not a
+signed-in person. Their uploads are kept apart from the app's. They still cannot
+write `deliver` (send email), `using` or `builder` (ask the space's models,
+unless the app's `vocab.json` says `"models": "open"`).
 
 **The bar.** Every page served to a stranger wears a one-line bar: "Try it. This
 copy is yours, so nobody else sees what you change, and it is kept for 90 days.

@@ -372,6 +372,7 @@ export let appGuard = (
     app,
     vocab,
     instrument: instrumentEid,
+    instrumentFloor: visit,
     floors: floorsOf(manifest, visit),
     within: WITHIN,
     ...standing,

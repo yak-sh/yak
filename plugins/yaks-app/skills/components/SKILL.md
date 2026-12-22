@@ -609,9 +609,10 @@ client to change a line once a second:
           "properties": { "level": { "type": "string" } } } } }
 
 `floor` is the minimum a writer must hold, whatever the app's access: `person`
-is anyone signed in; `viewer`, `editor` and `owner` require that role on the app
-or a higher one. A write that adds, changes or removes the component by anyone
-below the floor is refused, naming the component:
+requires sign-in except in the visitor’s [own private copy](sharing.md);
+`viewer`, `editor` and `owner` require that role or a higher one. A write that
+adds, changes or removes the component by anyone below the floor is refused,
+naming the component:
 
     someone signed out may not write line in <app> — only someone signed in may: sign in first
 

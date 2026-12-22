@@ -78,6 +78,9 @@ export type Guard = Where & {
   /** Current standing vouched by the receiving boundary. Null is an
    * authoritative absence; undefined asks the stored roster. */
   level?: (who: Viewer, writer: Actor) => Level | null | undefined
+  /** Let an instrument with a vouched writing level satisfy a `person` write
+   * floor. Only enable this in a store private to that instrument. */
+  instrumentFloor?: boolean
   /** Canonical identity of a vouched instrument, including stored identities
    * retained while a host migrates its attribution. Defaults to exact eids. */
   instrument?: Instrument
@@ -276,7 +279,8 @@ export let guarding = (where: Guard): Hook => {
   return (bundles, tx) => {
     if (!bundles.length) return bundles
     let who = actorOf(bundles)
-    let vouched = where.level?.(who, writerOf(bundles))
+    let writer = writerOf(bundles)
+    let vouched = where.level?.(who, writer)
     return after(
       vouched === undefined ? levelOn(tx, who, where.app, where) : vouched,
       (level) =>
@@ -286,19 +290,25 @@ export let guarding = (where: Guard): Hook => {
             if (!writes(level) && !edits(mode!, level)) {
               throw new Denied(who, where.app, 'editor')
             }
-            let comp = short(floors, who, level, bundles)
+            let principal = who ?? (where.instrumentFloor &&
+                writes(vouched ?? null)
+              ? writer.via ?? null
+              : null)
+            let comp = short(floors, principal, level, bundles)
             if (comp) {
               throw new Denied(who, where.app, floors[comp], 'write', comp)
             }
-            let via = writerOf(bundles).via
+            let via = writer.via
             let deleted = bundles.filter(dead).map((b) => b.entity.eid)
             let protectedComps = deleted.length
-              ? floored.filter((name) => !stands(who, level, floors[name]))
+              ? floored.filter((name) =>
+                !stands(principal, level, floors[name])
+              )
               : []
             return after(
               protectedComps.length ? tx.get(deleted, protectedComps) : [],
               (rows) => {
-                let comp = short(floors, who, level, rows)
+                let comp = short(floors, principal, level, rows)
                 if (comp) {
                   throw new Denied(who, where.app, floors[comp], 'write', comp)
                 }

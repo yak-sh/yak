@@ -441,6 +441,7 @@ test('a declared floor of person is anyone signed in', () => {
   let s = opened()
   let e = assertThrows(() => as(s, null, line('l1'))) as Denied
   assertEquals([e.need, e.comp], ['person', 'line'])
+  denied(() => as(s, { via: browsers.main }, line('l1')))
   as(s, ids.kim, line('l1'))
   assertEquals((s.read('.line') as Bundle[]).length, 1)
 })

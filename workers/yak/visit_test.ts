@@ -8,7 +8,7 @@ import {
 import { test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { client, connector, fresh, signIn, txt, vocabFile } from './probe.ts'
+import { client, connector, fresh, signIn, txt } from './probe.ts'
 import { meta } from './speaks.ts'
 import { GRANT, SELF } from './dispatch.ts'
 import {
@@ -47,7 +47,19 @@ await agent.tool('app_files', {
   app: 'notes',
   files: [
     { path: 'index.html', content: '<h1>Notes</h1>' },
-    { path: 'vocab.json', content: vocabFile({ note: { title: txt } }) },
+    {
+      path: 'vocab.json',
+      content: JSON.stringify({
+        $defs: {
+          note: { properties: { title: txt } },
+          visitor_line: {
+            component: true,
+            properties: { text: txt },
+            floor: 'person',
+          },
+        },
+      }),
+    },
     {
       path: 'worker.js',
       content:
@@ -138,10 +150,15 @@ let outBefore = await titles(out)
 let outFirst = await out.post([{
   entity: { eid: '$o' },
   note: { title: 'Out' },
+  visitor_line: { text: 'Hello' },
 }])
+let outFirstStatus = outFirst.status
 let outMoved = outFirst.headers.get(MOVED)
 await outFirst.body?.cancel()
 let outAfter = await titles(out)
+let outLines = await out.get('q=.visitor_line%20%3Fcreated')
+let otherLines = await nobody.get('q=.visitor_line%20%3Fcreated')
+let ownerLines = await owner.get('q=.visitor_line%20%3Fcreated')
 let [outSeed] = await out.get('q=.note.title=Sample')
 let outEdit = await out.post([{
   entity: { eid: outSeed.entity.eid },
@@ -555,11 +572,22 @@ test('the sample is not the app’s store', () => {
 test('signed out, a browser reads the sample and its first write gives it a store', () => {
   assertEquals(meOut.writes, true)
   assertEquals(outBefore, ['Sample'])
+  assertEquals(outFirstStatus, 200)
   assertEquals(outMoved, '1')
   assertEquals(outAfter, ['Out', 'Sample'])
   assertEquals(outEditStatus, 200)
   assertEquals(nobodyRows, ['Sample'])
   assertEquals(ownerAfter, ['Owner only', 'Sample'])
+})
+
+test('a signed-out visitor writes a person-floored component with only a browser byline', () => {
+  assertEquals(outLines.length, 1)
+  assertEquals(outLines[0].visitor_line, { text: 'Hello' })
+  let created = outLines[0].created as { by?: string; via?: string }
+  assert(created.via)
+  assert(!created.by)
+  assertEquals(otherLines, [])
+  assertEquals(ownerLines, [])
 })
 
 test('a visitor holds no level at the app’s own doors: no key, no budget', () => {
