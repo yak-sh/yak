@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { Unsent } from '@yaks/host/senders'
-import { Blocked, sender as configured } from '@yaks/phone'
+import { Blocked, segments, sender as configured } from '@yaks/phone'
 import { heard, numbers, provider as telnyxProvider, telnyx } from './mod.ts'
 
 let ANA = '+12695550142'
@@ -51,6 +51,19 @@ test("telnyx sends from its profile's number, as RCS with an SMS fallback when g
   await telnyx({ key: 'k', profile: 'yaks.app', tollFree: true, fetch: fake })
     .send({ to: ANA, text: 'Hi' })
   assertEquals(posted[0].body.from, FREE)
+})
+
+test('telnyx sends a long text cut to the ten segments carriers join', async () => {
+  posted.length = 0
+  refuse = ''
+  let text = 'word '.repeat(400)
+  await sender.send({ to: ANA, text })
+  await sender.send({ to: ANA, text, agent: 'agent-1' })
+  let { sms_fallback } = posted[1].body as { sms_fallback: { text: string } }
+  for (let sent of [posted[0].body.text as string, sms_fallback.text]) {
+    assertEquals([segments(sent), sent.endsWith('word...')], [10, true])
+  }
+  posted.length = 0
 })
 
 test('a sender says the number people text to reach it', async () => {

@@ -11,6 +11,7 @@ import type { Texter } from '@yaks/host/senders'
 import { usage } from '@yaks/platform/numbers'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
+import { fitted, segments } from '@yaks/phone'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { charge, onHold } from './model-spend.ts'
@@ -21,31 +22,13 @@ import { refuse } from '@yaks/tools/arguments'
  * $0.004) on top, and our share (@yaks/platform/numbers `usage`). */
 export let PER_SEGMENT = usage(0.008)
 
-/**
- * How many segments a carrier sends `text` as: 160 characters in one, 153 in
- * each of several, or 70 and 67 when it needs more than GSM's characters.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { segments } from './text-spend.ts'
- * equal(segments('Prayer meeting at 7.'), 1)
- * equal(segments('a'.repeat(161)), 2)
- * equal(segments('🙏'.repeat(71)), 2)
- * ```
- */
-export let segments = (text: string) => {
-  let gsm = /^[\n\r\x20-\x7e£¥èéùìòÇØøÅåÄÖÑÜäöñüà§¿¡]*$/.test(text)
-  let [one, each] = gsm ? [160, 153] : [70, 67]
-  let n = gsm ? text.length : [...text].length
-  return n <= one ? 1 : Math.ceil(n / each)
-}
-
 /** The dollars `text` costs, sent or received. */
 export let costOf = (text: string) => segments(text) * PER_SEGMENT
 
 /**
- * The dollars sending `text` costs: its segments, to each number it reaches,
- * since a group text is carried to everyone in it.
+ * The dollars sending `text` costs: its segments, at most the ten (@yaks/phone
+ * `fitted`) unless it is a group's MMS, to each number it reaches, since a
+ * group text is carried to everyone in it.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -55,7 +38,9 @@ export let costOf = (text: string) => segments(text) * PER_SEGMENT
  * ```
  */
 export let sentCost = (text: { text: string; group?: string[] }) =>
-  costOf(text.text) * (1 + (text.group?.length ?? 0))
+  text.group?.length
+    ? costOf(text.text) * (1 + text.group.length)
+    : costOf(fitted(text.text))
 
 /** Whether `error` is a text refused for the space's budget (`charged`). */
 export let unpaid = (error: unknown) =>

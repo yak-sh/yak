@@ -48,6 +48,10 @@ type Sender = {
 }
 ```
 
+`segments(text)` counts the segments a carrier sends a text as, and
+`fitted(text)` cuts one to the ten (`MOST`) carriers join, for a provider's
+sender to use.
+
 These are @yaks/host's portable `Texter`, so a host can lend one. `from`, where
 the provider can say it, answers the number texts go from when a text names
 none, which is the number people text to reach the sender. A sender resolves

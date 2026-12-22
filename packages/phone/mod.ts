@@ -42,6 +42,7 @@ export {
 } from './text.ts'
 export { type Replies, replies } from './replies.ts'
 export { type Stash, stash } from './stash.ts'
+export { fitted, MOST, segments } from './segments.ts'
 export { arrivalEid, confirmation, kept, settled } from './received.ts'
 export { replyEid, replyText, returnPath } from './reply.ts'
 export { owed, sending, type Texting } from './send.ts'

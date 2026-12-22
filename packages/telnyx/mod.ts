@@ -10,6 +10,7 @@ import {
   Blocked,
   type Caller,
   Denied,
+  fitted,
   type Heard,
   type Line,
   type Numbers,
@@ -116,8 +117,10 @@ let profileOf = async (call: ReturnType<typeof requester>, profile: string) => {
 
 /**
  * A {@link Sender} over Telnyx's messaging API. A text with an `agent` goes
- * as RCS, falling back to SMS from `from` on a phone without it. Refusals
- * reject as {@link requester} says.
+ * as RCS, falling back to SMS from `from` on a phone without it. An SMS,
+ * the fallback too, is cut to the segments carriers join into one text
+ * (@yaks/phone `fitted`); a group's MMS is not. Refusals reject as
+ * {@link requester} says.
  */
 export let telnyx = (
   { key, profile, tollFree, api = TELNYX.api, fetch: given }: Telnyx,
@@ -154,9 +157,9 @@ export let telnyx = (
           agent_message: { content_message: { text } },
           // The fallback's shape is from Telnyx's RCS guide's prose; no
           // example of it was found.
-          sms_fallback: { from: sender, text },
+          sms_fallback: { from: sender, text: fitted(text) },
         })
-        : await call('/messages', { from: sender, to, text })
+        : await call('/messages', { from: sender, to, text: fitted(text) })
       return said.data?.id ? { id: String(said.data.id) } : {}
     },
   }
