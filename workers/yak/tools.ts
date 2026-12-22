@@ -3549,9 +3549,10 @@ let UNVETTED = (space: Space) =>
 
 // A publication's source and completed build travel together, named by their
 // shas, so an install copies no bytes. The copy earns its own history, and its
-// uploaded blobs and store data stay its own. It lands in a draft of its own,
-// which the release after it takes, so a draft the installer holds is
-// neither released with it nor written over.
+// uploaded blobs and store data stay its own. An update lands in a draft of
+// its own, which the release after it takes, so a draft the installer holds is
+// neither released with it nor written over. An install releases its files
+// with no draft, and lands here only when that release fails.
 let copied = async (
   ctx: Ctx,
   from: Files,
@@ -9351,14 +9352,15 @@ let OURS: Row[] = [
         who = current.who
         app = current.app!
       }
-      let onto = { space, app }
-      let { wrote, draft } = await copied(ctx, source, onto, who, said.change)
-      if (ctx.reopen) {
-        let current = await reacquire(ctx, space, app)
-        space = current.space
-        app = current.app!
-        who = current.who
+      let { change } = said
+      if (change) {
+        await r2RawObjects(ctx.env.BLOBS).put(
+          addressed(change.sha),
+          change.bytes,
+        )
       }
+      let files = change ? { ...source, [change.path]: change.sha } : source
+      let wrote = own(Object.keys(files))
       // A release of the copy, in the installer's own space: the components
       // its vocab.json declares planted in its store, its tools listed under
       // its slug, its worker.js uploaded as its own script.
@@ -9372,9 +9374,23 @@ let OURS: Row[] = [
           preserve: true,
           accepted,
           message,
-          draft,
+          files,
         },
-      )
+      ).catch(async (error) => {
+        // The files go straight into the release, with no draft between
+        // (T-8452). One that failed before it went live leaves them in a
+        // draft, so app_deploy can finish the copy.
+        try {
+          ctx.dir.reread()
+          let left = await ctx.dir.appAt(eid)
+          if (left && !left.app.version) {
+            await copied(ctx, source, left, who, change)
+          }
+        } catch (e) {
+          caught(e, { tool: 'app_install', space: space.slug, app: app.slug })
+        }
+        throw error
+      })
       if (definitions.length) {
         let rows = definitions.map((
           { entity, app_role, app_ability, doc },

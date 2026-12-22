@@ -294,6 +294,54 @@ test('deploy reload marks survive recording, and pointer notices follow the comm
   assertEquals((await f.history())[0].version, 3)
 })
 
+test('an install releases with no draft, and one whose release fails keeps its files in a draft to deploy', async () => {
+  await using scenario = installing('install-draft-secret')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.kept(1, 'Soup')
+  await call(f.ctx, 'app_publish', {
+    ...f.args,
+    name: 'draft-recipes',
+    about: 'Recipes',
+  })
+  await owned(f.ctx, 'bo', 'Bo')
+  let install = (as: string, dir = f.dir) =>
+    call({ ...f.ctx, dir }, 'app_install', {
+      space: 'bo',
+      name: 'draft-recipes',
+      as,
+    })
+  let copy = async (slug: string) => {
+    f.dir.reread()
+    let app = (await f.dir.app((await f.dir.space('bo'))!, slug))!
+    return [app.version ?? 0, (await f.dir.drafts(app)).length]
+  }
+  await install('whole')
+  assertEquals(await copy('whole'), [1, 0])
+
+  let blocked = new Proxy(f.dir, {
+    get: (dir, key) =>
+      key == 'stamp'
+        ? (...args: Parameters<Directory['stamp']>) => {
+          if (args[0].entities.some((e) => e.deploy)) {
+            throw new Error('record refused')
+          }
+          return dir.stamp(...args)
+        }
+        : Reflect.get(dir, key),
+  }) as Directory
+  await assertRejects(() => install('cut', blocked), Error, 'record refused')
+  assertEquals(await copy('cut'), [0, 1])
+  let cut = { space: 'bo', app: 'cut' }
+  await call(f.ctx, 'app_deploy', { ...cut, message: 'Finish the copy.' })
+  assertEquals(await copy('cut'), [1, 0])
+  let page = await call(f.ctx, 'app_files', {
+    ...cut,
+    op: 'read',
+    path: 'index.html',
+  })
+  assertEquals(page.text.includes('<h1>Soup</h1>'), true)
+})
+
 for (let mode of ['network', 'non-ok']) {
   let history = await (async () => {
     await using scenario = platform('reload-secret')
