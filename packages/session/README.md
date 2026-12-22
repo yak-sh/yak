@@ -323,13 +323,15 @@ property, and `statusComputed` the same rule for @yaks/ram's `computed`, so
 `.session.status=running` answers alike in memory. A stop remains effective
 until new input resumes the transcript; late model replies and tool results can
 be recorded without admitting more work. An unanswered call from the newest
-model request keeps a transcript `running` regardless of later entries.
-Otherwise, input/result means `pending`, ask/call means `running`, output means
-`settled`, stop means `stopped`, a provider's error beside an interrupted ask
-means `pending` (the pool asks again), and exception, an error beside a
-completed ask, three consecutive errors, or one error coded `limit` (`LIMIT`, a
-request refused at a ceiling, which asking again would meet too) means `failed`.
-No entries means `empty`. There is no separate `input` component.
+model request keeps a transcript `running` regardless of later entries. In a
+transcript with no request, as one only a harness recorded, the calls that count
+are those made since the newest input. Otherwise, input/result means `pending`,
+ask/call means `running`, output means `settled`, stop means `stopped`, a
+provider's error beside an interrupted ask means `pending` (the pool asks
+again), and exception, an error beside a completed ask, three consecutive
+errors, or one error coded `limit` (`LIMIT`, a request refused at a ceiling,
+which asking again would meet too) means `failed`. No entries means `empty`.
+There is no separate `input` component.
 
 Besides `session.ended`, one mark on the session's row bears on it: a session a
 process of its own runs (@yaks/process `process` with no `exit` yet, as a

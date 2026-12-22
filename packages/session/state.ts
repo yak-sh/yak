@@ -276,7 +276,10 @@ let entriesSay = (entries: Bundle[]): TranscriptStatus => {
   let control = all.findLast((b) => ['input', 'stop'].includes(kindOf(b) ?? ''))
   if (kindOf(control ?? newest) == 'stop') return 'stopped'
   let asked = all.findLast((b) => kindOf(b) == 'ask')
-  let turn = all.filter((b) => !asked || seqOf(b) >= seqOf(asked))
+  // With no ask, as in a transcript only a harness recorded, the turn starts at
+  // the newest input: a call left unanswered before it is nobody's any more.
+  let since = asked ?? all.findLast((b) => kindOf(b) == 'input')
+  let turn = all.filter((b) => !since || seqOf(b) >= seqOf(since))
   // A background call's Pending answers the provider protocol, but only its
   // result answers the work. Unlike legacy synchronous calls, background calls
   // can outlive many asks, and asks while they run only for something new.

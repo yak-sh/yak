@@ -552,6 +552,23 @@ let shapes: [string, Bundle[], TranscriptStatus][] = [
     entry(2, { attempt: { by: S } }),
     said(3, S),
   ], 'running'],
+  ['with no ask, a call before the newest input is not open', [
+    input(1),
+    entry(2, { call: { to: T } }),
+    input(3),
+    said(4, S),
+  ], 'settled'],
+  ['with no ask, a model chosen before the newest turn still owes it', [
+    request(1),
+    said(2, S),
+    input(3),
+  ], 'pending'],
+  ['with no ask, a refusal naming older words leaves their call behind', [
+    input(1),
+    entry(2, { call: { to: T }, execution: {} }),
+    input(3),
+    entry(4, { refusal: {}, output: { source: 'e1' } }),
+  ], 'failed'],
   ['nothing', [], 'empty'],
   ['a request', [request(1)], 'pending'],
   // Nothing here asked the runner: a harness runs it, and its hooks record

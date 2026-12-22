@@ -158,3 +158,40 @@ test('an ended unanswered ask stops without reading its history', async () => {
   let few = await stoppedBrief(), many = await stoppedLong()
   ok(many < few * 1.2, `${few} VM steps at 10 outputs, ${many} at 1000`)
 })
+
+// A harness's transcript with no ask, 60 turns of the person's words, two
+// entries of work and a reply: the work is a call and its result, or prose.
+let recorded = async (calls: boolean) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab, { derived: sessionDerived(vocab) })
+  s.install()
+  let g = graph({ storage: s, vocab })
+  let prose = { content: { body: 'prose' }, output: { source: 'chat' } }
+  await g.apply([
+    { entity: { eid: 'chat' }, session: {} },
+    ...Array.from({ length: 60 }, (_, n) =>
+      [
+        { content: { body: `words ${n}` } },
+        calls ? { call: {} } : prose,
+        calls ? { result: { call: `e${4 * n + 2}` } } : prose,
+        prose,
+      ].map((row, i) => ({
+        entity: { eid: `e${4 * n + i + 1}` },
+        entry: { session: 'chat', seq: 4 * n + i + 1 },
+        ...row,
+      }))).flat(),
+  ], { trusted: true })
+  await g.get(['chat'], ['session'])
+  return async () => {
+    let before = steps()
+    let [row] = await g.get(['chat'], ['session'])
+    equal((row.session as { status: string }).status, 'settled')
+    return steps() - before
+  }
+}
+let prosed = await recorded(false), called = await recorded(true)
+
+test('a transcript with no ask does not pay for its earlier calls', async () => {
+  let plain = await prosed(), worked = await called()
+  ok(worked < plain * 1.2, `${plain} VM steps of prose, ${worked} of calls`)
+})

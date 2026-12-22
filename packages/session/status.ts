@@ -12,6 +12,8 @@
 // run 14 minutes early (T-35230). So an open call — one the newest ask made
 // that no result answers — outranks the newest entry, and it is the same set
 // `react` runs next, so the status and the step cannot disagree.
+// With no ask, as in a transcript only a harness recorded, the open calls are
+// the ones made since the newest input.
 //   an open call  → running   a tool owes an answer, whatever landed after
 //   input, result → pending   the model owes a turn
 //   ask, call     → running   a model or a tool owes an answer
@@ -939,9 +941,19 @@ export let sessionStatus = {
       ],
     })
     let anchor = at('anchor')
+    // With no ask there is no request a refusal could name, and the turn
+    // starts at the newest input (`control_seq`, unless a stop follows it,
+    // which answers by itself).
+    let askless = (then: Expr, otherwise: Expr) =>
+      iff(isNull(anchor('asked')), then, otherwise)
     let start = fn(
       'min',
-      fn('coalesce', anchor('asked_seq'), lit(0)),
+      fn(
+        'coalesce',
+        anchor('asked_seq'),
+        askless(anchor('control_seq'), lit(null)),
+        lit(0),
+      ),
       fn(
         'coalesce',
         anchor('control_seq'),
@@ -950,7 +962,7 @@ export let sessionStatus = {
       ),
       fn(
         'coalesce',
-        op('+', anchor('refused_seq'), lit(1)),
+        askless(lit(null), op('+', anchor('refused_seq'), lit(1))),
         anchor('newest_seq'),
       ),
     )
@@ -1340,11 +1352,30 @@ export let sessionStatus = {
       ),
       where: or(isNull(f('input_seq')), gt(col('seq', 'r'), f('input_seq'))),
     }))
-    // Before the first ask, a model selection on the original request still
-    // makes a later input owed by this runner. Once asked, the turn itself is
-    // the proof of service and no historical request is read, unless it was
-    // read from a harness's file: that harness answers its own transcript.
-    let owed = iff(f('served'), lit('pending'), lit('running'))
+    // Before the first ask, a model selection on an earlier request still
+    // makes a later input owed by this runner, so with no ask and none in the
+    // turn it is sought from the transcript's start, only when the verdict
+    // comes down to who owes. Once asked, the turn itself is the proof of
+    // service, unless it was read from a harness's file: that harness answers
+    // its own transcript.
+    let chosen = declared('using')
+      ? exists(select({
+        cols: [lit(1)],
+        from: table('entry', 'u'),
+        joins: [{
+          ...cross(table('using', 'selected')),
+          on: eq(col('entity', 'u'), col('entity', 'selected')),
+        }],
+        where: and(
+          mine('u'),
+          not(marks(probed('u'), cancellation(col('entity', 'u'))).passive),
+        ),
+      }))
+      : lit(false)
+    let owed = when([
+      [f('served'), lit('pending')],
+      [and(isNull(f('a_seq')), chosen), lit('pending')],
+    ], lit('running'))
     // Once these branches decline, only nonterminal answers remain. A test
     // for stopped/failed needs none of the historical progress census below.
     let verdict = (rest: Expr) =>
