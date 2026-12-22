@@ -487,8 +487,9 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
     PURGER: {
       idFromName: () => 'purger',
       get: () => ({
-        purge: async (_, wait) => {
-          if (held && wait) {
+        // A first release waits for its purge to be acknowledged.
+        purge: async () => {
+          if (held) {
             purges++
             await spread.promise
           }
