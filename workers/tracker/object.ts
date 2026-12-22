@@ -48,7 +48,8 @@ import {
   printOf,
   schema,
 } from '@yaks/sqlite'
-import { col, type Driver, eq, render, select, table, val } from '@yaks/sql'
+import { tables } from '@yaks/sqlite/physical'
+import { type Driver, render } from '@yaks/sql'
 import {
   reserveTrace,
   TRACE_CEILING,
@@ -307,15 +308,11 @@ export class Tracker extends Durable {
   #mailReady = false
   #traceStorage = () => {
     let sql = this.#sql(), kept = meta(sql)
-    let tables = sql.query(select({
-      cols: [col('name')],
-      from: table('sqlite_schema'),
-      where: eq(col('type'), val('table')),
-    })).map((row) => String(row.name))
+    let names = tables(sql)
       .filter((name) => !reserved(name) && name != '__miniflare_do_name')
-    let marked = tables.includes('server_meta') &&
+    let marked = names.includes('server_meta') &&
       kept.get('trace-ready') == TRACE_READY
-    if (!marked && tables.some((name) => name != 'server_meta')) {
+    if (!marked && names.some((name) => name != 'server_meta')) {
       throw Error('tracker trace schema requires ordinary installation')
     }
     let saved = storage(this.ctx.storage, vocab, {
@@ -594,12 +591,7 @@ export class Tracker extends Durable {
         // failed installation may have billed writes and cannot refund it.
         this.ctx.storage.transactionSync(() => {
           let sql = this.#sql()
-          let exists = sql.query(select({
-            cols: [col('name')],
-            from: table('sqlite_schema'),
-            where: eq(col('name'), val('server_meta')),
-          })).length
-          if (!exists) sql.query(metaDdl)
+          if (!tables(sql).includes('server_meta')) sql.query(metaDdl)
           let held = traceBudget(kept.get('trace-budget'))
           if (!held) throw Error('invalid trace reservations')
           next = reserveTrace(

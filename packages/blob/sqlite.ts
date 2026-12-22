@@ -27,6 +27,7 @@ import {
   among,
   and,
   array,
+  catalogue,
   col,
   type Derived,
   eq,
@@ -176,11 +177,7 @@ export let sqliteBlobs = (
       return db.atomic(() => {
         // Tables are raised by their first write, so an absent one holds no bytes.
         let tables = new Set(
-          db.query(select({
-            cols: [col('name')],
-            from: table('sqlite_master'),
-            where: eq(col('type'), val('table')),
-          })).map((r) => String(r.name)),
+          catalogue(db).filter((o) => o.type == 'table').map((o) => o.name),
         )
         let named = held.filter(({ comp }) => tables.has(comp))
         db.query(dropSql(shas, named, layout))

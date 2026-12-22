@@ -14,12 +14,10 @@ export let copyFile = (to: string, slug: string): Target => {
   let path = `${dir}/store.db`
   let sql
   try {
-    sql = open(path, { wal: false })
     // A private file, published only once whole, needs no commit to reach the
     // disk: a commit a page and an ANALYZE a table each waited on an fsync,
-    // a quarter of a copy's time. Neither pragma stays with the file.
-    sql.query({ t: 'pragma', name: 'synchronous', value: 'off' })
-    sql.query({ t: 'pragma', name: 'journal_mode', value: 'memory' })
+    // a quarter of a copy's time.
+    sql = open(path, { scratch: true })
   } catch (error) {
     fs.removeSync(dir, { recursive: true })
     throw error

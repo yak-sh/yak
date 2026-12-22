@@ -49,6 +49,9 @@ let CACHE = 64 * 1024 * 1024
  * the one writer that bounded minute to finish. A writer held longer is a
  * performance failure, not a reason for every other process to wait forever.
  *
+ * `scratch` is for a private file that is published only once whole, such as
+ * a copy being made: no commit waits for the disk, so a crash loses the file.
+ *
  * ```ts
  * import { open } from '@yaks/sqlite/db'
  *
@@ -59,7 +62,7 @@ let CACHE = 64 * 1024 * 1024
  */
 export let open = (
   path: string,
-  opts: { readOnly?: boolean; wal?: number | false } = {},
+  opts: { readOnly?: boolean; wal?: number | false; scratch?: boolean } = {},
 ): Opened => {
   if (opts.readOnly) return reader(path)
   // A file's directory, made when absent. A name with none (`graph.db`, a
@@ -98,7 +101,10 @@ export let open = (
     // elsewhere. It starts that way rather than leaving WAL once written:
     // SQLite refuses to leave WAL while another connection holds the file,
     // as the checkpoint thread's does, at once and past any busy timeout.
-    if (opts.wal === false) set('journal_mode', 'delete')
+    if (opts.scratch) {
+      set('synchronous', 'off')
+      set('journal_mode', 'memory')
+    } else if (opts.wal === false) set('journal_mode', 'delete')
     else logged(d, path, opts.wal ?? WAL)
   }
   return d
