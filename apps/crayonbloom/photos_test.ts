@@ -137,6 +137,19 @@ test('a saved book claims only approved uploads and deletes the originals on app
   equal(data.book.approval.choice, APPROVE)
 })
 
+test('deleting a book deletes the photos it was drawn from', async () => {
+  let { request, app, draft, post, upload } = fixture()
+  let id = (await (await post('save', {
+    style: crypto.randomUUID(),
+    prompt: 'A cat catches a kite.',
+  })).json()).entity.eid
+  let { group, attachment, references } = await upload(draft)
+  equal((await post('photos', { id, references })).status, 200)
+  equal((await post('delete', { id })).status, 200)
+  equal((await readPhoto(app, group, attachment)).status, 404)
+  equal((await request('studio/book?id=' + id)).status, 403)
+})
+
 let chatFixture = async () => {
   let f = fixture()
   let { db, g, post, request } = f
