@@ -56,9 +56,13 @@ export type Rows = { read: number; written: number }
  * of work names what it read ({@link heaviest}). */
 export type Meter = Rows & { shapes?: Group }
 
-/** An empty meter, keeping the shapes of its statements when `named`. */
+/** An empty meter, keeping the shapes of its statements when `named`, each
+ * long enough to show its condition: cut at 240, a heavy drain's line lost
+ * the `where` that tells which code sent it (bug 39d70e26). */
 export let meter = (named = false): Meter =>
-  named ? { read: 0, written: 0, shapes: group() } : { read: 0, written: 0 }
+  named
+    ? { read: 0, written: 0, shapes: group(SHOWN) }
+    : { read: 0, written: 0 }
 
 /** The `n` statements that read the most rows under a named meter, by shape:
  * the 0.5M rows a cold Operator's first socket frame read named none (bug
@@ -115,9 +119,9 @@ export let FAR = 100
 // A statement costing fewer rows than this is counted and never named: its
 // shape is not rendered for the tally.
 let NAMED = 1_000
-// How much of a scan's shape its report keeps: the whole of what a reader's
-// screen puts before the statement's own condition and order. Cut at 240, a
-// screened page's report named only its screen (bug 766b671e).
+// How much of a shape a scan's report and a named meter keep: the whole of
+// what a reader's screen puts before the statement's own condition and order.
+// Cut at 240, a screened page's report named only its screen (bug 766b671e).
 let SHOWN = 12_000
 let HOUR = 3_600_000
 

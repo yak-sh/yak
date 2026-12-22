@@ -32,13 +32,16 @@ export type Group = {
   total: Cost
   other: Cost
   shapes: Map<string, Entry>
+  /** How many characters of each statement's shape it keeps. */
+  shown: number
 }
 
 let empty = (): Cost => ({ calls: 0, rowsRead: 0, rowsWritten: 0 })
-export let group = (): Group => ({
+export let group = (shown = 240): Group => ({
   total: empty(),
   other: empty(),
   shapes: new Map(),
+  shown,
 })
 let add = (to: Cost, from: Cost) => {
   to.calls += from.calls
@@ -82,7 +85,7 @@ export let tally = (into: Group, sample: Sample, limit: number) => {
       }
     }
     if (into.shapes.size < limit) {
-      entry = { ...empty(), id: key, shape: sample.shape.slice(0, 240) }
+      entry = { ...empty(), id: key, shape: sample.shape.slice(0, into.shown) }
       into.shapes.set(key, entry)
     }
   }

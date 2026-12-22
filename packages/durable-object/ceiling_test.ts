@@ -633,3 +633,20 @@ test('a named meter names many small statements of one shape', async () => {
     read: 400_000,
   }])
 })
+
+test('a named meter keeps a statement past its columns', async () => {
+  let { c } = bound()
+  let m = meter(true)
+  let shape = `select ${'"column", '.repeat(100)}"eid" from "entry" where ?`
+  await c.metered(
+    () =>
+      c.count({
+        shape: () => shape,
+        rowsRead: 20_000,
+        rowsWritten: 0,
+        returned: 1,
+      }),
+    m,
+  )
+  equal(heaviest(m), [{ shape, calls: 1, read: 20_000 }])
+})
