@@ -1,13 +1,41 @@
 # @yaks/inspect
 
-Inspect views show how a graph is made: its entities, vocabulary components,
-packages, properties, query rows and map. They draw through the host's shared
+Inspect views: graph entities, vocabulary components, packages, properties,
+query rows and the map, drawn through the host's shared
 [@yaks/render](../render) registry, in browsers and terminals.
 
-A **view** is a registration selected for a bundle, with declared queries and a
-renderer. The host supplies `Io`: answers, edits, references, page state and
-navigation. Inspect owns the reading; [@yaks/browse](../browse) owns the app,
-sidebar and history stack.
+## Terms
+
+[Entity, component, bundle](../graph/README.md#data-model) are @yaks/graph's and
+a [vocabulary](../vocab/README.md#vocabulary) is @yaks/vocab's.
+
+- A **view** is a registration selected for a bundle, with the queries it needs
+  and a renderer (`View`).
+- An **ask** is one query a view needs, by the name its answer is read under; an
+  **answer** is its rows, count or refusal (`Asks`, `Answer`).
+- A **host** is what a browser or terminal supplies once: the vocabulary, the
+  answers, the writes, links and names (`Host`). It is not the host of
+  [@yaks/host](../host).
+- **Io** is a view's way out: the host's functions, other views, asks and page
+  state (`Io`).
+- The **page graph** is the small graph holding the inspector's own state, never
+  the graph it inspects (`front`).
+
+Inspect owns the reading; [@yaks/browse](../browse) owns the app, sidebar and
+history stack.
+
+## Example
+
+`inspectViews()` (`@yaks/inspect/views`) loads the views a host registers.
+
+```ts
+import { inspectViews } from '@yaks/inspect/views'
+import { equal } from '@yaks/testing'
+
+const all = await inspectViews()
+equal(all.some((v) => v.view === 'Inspect.Query'), true)
+equal(all.some((v) => v.view === 'Inspect.Map'), true)
+```
 
 ## Views
 
@@ -22,17 +50,10 @@ sidebar and history stack.
 | `Inspect.Note`                                  | a note under a heading, selected through the registry                                      |
 | `Tile`, `Inline`                                | vocabulary entities (`_kind` among them) in any screen that asks for them                  |
 
-The `/views` facet contributes `inspectViews()`, which loads `all` when a host
-asks for inspector views. Hosts adapt `View.Render` to their query and edit
-interfaces; `asks` declares which answers the renderer needs.
+Hosts adapt `View.Render` to their query and edit interfaces; `asks` declares
+which answers the renderer needs.
 
-```ts
-import { inspectViews } from '@yaks/inspect/views'
-let all = await inspectViews()
-import { equal } from '@yaks/testing'
-equal(all.some((v) => v.view === 'Inspect.Query'), true)
-equal(all.some((v) => v.view === 'Inspect.Map'), true)
-```
+## Past versions
 
 `Past` reads an entity as it was: what it held just after one of its
 transactions, rebuilt from its history, or, for a deleted entity, what it held
@@ -40,10 +61,43 @@ last, with when and by whom it was deleted. It is never edited, and its history
 opens each moment's version through the host's `past(eid, tx)` door, as an
 entity's own History does wherever the host has one.
 
+```ts
+import { version, versions } from '@yaks/inspect'
+import { equal } from '@yaks/testing'
+
+// One entity's recorded changes, oldest first: written, edited, then deleted.
+const history = versions([
+  { tx: 't1', comp: 'doc', value: { title: 'Draft' } },
+  { tx: 't2', comp: 'doc', value: { title: 'Final' } },
+  { tx: 't3', comp: 'entity', value: null },
+])
+equal(version(history, 't1')?.held, { doc: { title: 'Draft' } })
+equal(history.at(-1)?.deleted, true)
+// With no transaction named: the last version before it was deleted.
+equal(version(history)?.held, { doc: { title: 'Final' } })
+```
+
+## Editing, notes and tables
+
 Inspect pages are read until the reader asks to edit. Values use @yaks/ux
 editing; changes are emitted as bundles. Notes are comments and tasks about the
 entity and heading where they were left. Page-only table order, paging, editing
 and refusal state use the `/front` vocabulary.
+
+A **note** is a comment on an entity that is also an open task. `note` builds
+the batch that leaves one and `notesOf` the query that reads them.
+
+```ts
+import { note } from '@yaks/inspect'
+import { equal } from '@yaks/testing'
+
+const [left] = note('t1', 'T-1', 'Facts', 'Say who owns it')
+equal(left.comment, { target: 't1' })
+equal(left.doc, {
+  title: 'T-1 · Facts: Say who owns it',
+  body: 'Say who owns it',
+})
+```
 
 A table's sortable heading is a button: pressing it runs the rows by that
 column, again the other way, then as they came, and `aria-sort` and an arrow say
@@ -68,6 +122,8 @@ stand (@yaks/ux's `Edit.Text`). An open row is no drag handle: selecting its
 text, clicking into it and typing never pick it up. @yaks/topic's page draws its
 lists with it.
 
+It draws into a mounted page, so this sketch is not run:
+
 ```ts ignore
 h(Held, {
   io,
@@ -89,6 +145,8 @@ it is only read. Where typing is what a page is for (`click`), one click types
 into it and it says so under the pointer. `Held`'s rows and @yaks/persona's
 pages draw their documents' bodies with it.
 
+It draws into a mounted page, so this sketch is not run:
+
 ```ts ignore
 h(Words, { io, e, comp: 'doc', prop: 'body' })
 ```
@@ -105,6 +163,8 @@ returns the function's value and whether every read was answered (`ready`).
 @yaks/persona's Markdown view composes a persona this way, with the code the
 server composes it with.
 
+It is a hook, so it runs only inside a mounted view:
+
 ```ts ignore
 let { value, ready } = useReading(io, (r) => voice(vocab)(wear(r, vocab)(eid)))
 ```
@@ -120,9 +180,34 @@ and `each` do.
 | `./views` | `inspectViews()` loads query-backed registrations               |
 | `./front` | page-only state vocabulary                                      |
 
-The `inspector(registry, host)` adapter mounts registrations supplied by a host.
-Browse uses its own shared registry instead; it never creates a second registry
-for Inspect.
+## Mounting views
+
+`inspector(registry, host)` turns a host into the door every view in a registry
+is drawn through. Browse uses its own shared registry instead; it never creates
+a second one for Inspect.
+
+```ts
+import { type Host, inspector } from '@yaks/inspect'
+import { docs } from '@yaks/inspect/front'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+// A host with no views and nothing to answer: every door is still there.
+const front = {
+  vocab: loadVocab(docs),
+  mutate: () => {},
+  watch: () => ({ value: [], subscribe: () => () => {} }),
+  ent: () => undefined,
+}
+const host = {
+  vocab: front.vocab,
+  front,
+  edits: false,
+  useAnswers: () => ({}),
+} as unknown as Host
+const door = inspector({ views: [] } as never, host)
+equal(typeof door.Door, 'function')
+```
 
 ## Limits
 
