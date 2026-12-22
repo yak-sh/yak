@@ -815,9 +815,10 @@ file containing that word. For a nullable input, `--clear <field>` supplies JSON
 yak task update T-42 --clear blocked --clear priority
 ```
 
-`yak apply` accepts a JSON array or newline-delimited JSON. For streamed input,
-it groups bundles into batches of 50; `--dry-run` validates and reports the
-result while rolling back the transaction.
+`yak apply <path>` reads a file holding a JSON array or newline-delimited JSON;
+`-`, or no argument, reads stdin. For streamed input, it groups bundles into
+batches of 50; `--dry-run` validates and reports the result while rolling back
+the transaction.
 
 `yak graph apply --restore` accepts supplied server-owned values, including
 historical `at`, `by` and `via`, in the local graph a config names. Admission,

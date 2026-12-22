@@ -109,11 +109,24 @@ let applied = async (
   let asked = (bundles: unknown) =>
     tool.run({ bundles, ...(dry ? { check: true } : {}) }, c)
   if (args.bundles) return await asked(args.bundles)
-  // This is already the body: `@path` is read from that file and `-` from
-  // stdin for every argument value of every subcommand (args.ts `inflate`), so
-  // what arrives here is the bundles themselves. Given no argument at all,
-  // read stdin.
-  let body = typeof args.file == 'string' ? args.file : await c.reads.stdin()
+  // The positional is a path, read here. `@path` and `-` are read for every
+  // argument value of every subcommand before this runs (args.ts `inflate`),
+  // so a value that opens with `{` or `[`, or is empty, is already the
+  // bundles. Given no argument at all, read stdin.
+  let said = typeof args.path == 'string' ? args.path : undefined
+  let text = said?.trim() ?? ''
+  let body: string
+  if (said == undefined) body = await c.reads.stdin()
+  else if (!text || text.startsWith('{') || text.startsWith('[')) body = said
+  else {
+    try {
+      body = await c.reads.file(said)
+    } catch (error) {
+      if (!disk.isNotFound(error)) throw error
+      c.note(`yak apply: no file at ${said}`)
+      return 2
+    }
+  }
   let code = 0
   for (let bundles of chunks(bundlesIn(body))) {
     code = await asked(bundles) || code
@@ -493,7 +506,10 @@ export let own: Command[] = [
       type: 'object',
       additionalProperties: false,
       properties: {
-        file: { type: 'string', description: '@file, or - for stdin' },
+        path: {
+          type: 'string',
+          description: 'a file of bundles; - reads stdin',
+        },
         bundles: {
           type: 'array',
           description: 'one batch of bundles, inline',
@@ -504,7 +520,7 @@ export let own: Command[] = [
         },
       },
     },
-    positional: ['file'],
+    positional: ['path'],
     destructive: true,
     run: applied,
   },

@@ -8,6 +8,7 @@ import { line } from '@yaks/query'
 import { human } from '@yaks/id'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
+import type { Reads } from './args.ts'
 import { cli } from './run.ts'
 import { cached, remember, tokenFor } from './store.ts'
 import { own, YAK } from './main.ts'
@@ -22,7 +23,7 @@ type Call = { name: string; arguments: Record<string, unknown> }
 // no graph of its own whatever this box keeps.
 let ran = async (
   argv: string[],
-  o: { token?: string; refusing?: boolean } = {},
+  o: { token?: string; refusing?: boolean; reads?: Reads } = {},
 ): Promise<{ calls: Call[]; said: string[]; kept: string | null }> => {
   let home = Deno.makeTempDirSync()
   let calls: Call[] = []
@@ -34,7 +35,7 @@ let ran = async (
       env: (name) =>
         name == 'YAKS_HOME' ? home : name == 'YAKS_TOKEN' ? o.token : undefined,
       host: 'yaks.test',
-      reads: { file: () => '', stdin: () => '' },
+      reads: o.reads ?? { file: () => '', stdin: () => '' },
       out: (l) => said.push(l),
       note: (l) => said.push(l),
       ask: (method, params) => {
@@ -83,6 +84,35 @@ test('a dry run is the tool’s check, and nothing else moves', async () => {
   assert(Array.isArray(dry.arguments.bundles))
   let { calls: [wet] } = await ran(['apply', '--bundles', bundles])
   assertEquals(wet.arguments.check, undefined)
+})
+
+// `yak apply <path>` reads the file; `@path` and `-` are read before the
+// command runs, so their text arrives as the bundles themselves.
+test('apply reads a path, an @file and stdin as the same bundles', async () => {
+  let reads: Reads = {
+    file: (path) => {
+      if (path != 'one.ndjson') throw new Deno.errors.NotFound(path)
+      return '{"doc":{"title":"One"}}\n{"doc":{"title":"Two"}}\n'
+    },
+    stdin: () => '[{"doc":{"title":"One"}},{"doc":{"title":"Two"}}]',
+  }
+  let want = [{ doc: { title: 'One' } }, { doc: { title: 'Two' } }]
+  for (let argv of [['one.ndjson'], ['@one.ndjson'], ['-'], []]) {
+    let { calls } = await ran(['apply', ...argv], { reads })
+    assertEquals(calls.map((c) => c.arguments.bundles), [want], argv.join())
+  }
+})
+
+test('apply on a path that is not there says so, and applies nothing', async () => {
+  let { calls, said } = await ran(['apply', 'absent.ndjson'], {
+    reads: {
+      file: (path) => {
+        throw new Deno.errors.NotFound(path)
+      },
+      stdin: () => '',
+    },
+  })
+  assertEquals([calls, said], [[], ['yak apply: no file at absent.ndjson']])
 })
 
 // `init` starts a graph where there was none: a config that opens, naming a
