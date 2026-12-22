@@ -238,6 +238,29 @@ test('another subscription replaces the plan only when its standing is better', 
   assert(!stale(plan({ status: 'past_due' }), plan({ id: 'sub_2' }), standing))
 })
 
+test('a plan held with no subscription yields only to a subscription that holds a plan', () => {
+  let NOW = Date.parse(AT)
+  let given = row({
+    tier: 'pro',
+    subscription: '',
+    customer: '',
+    status: '',
+    method: 'invoice',
+    until: new Date(NOW + 86_400_000).toISOString(),
+    at: AT,
+  })
+  // A Stripe event never downgrades it to free while its period runs...
+  for (let status of ['canceled', 'incomplete', 'unpaid']) {
+    assert(stale(given, plan({ status }, LATER), standing, NOW), status)
+  }
+  // ...and a subscription that starts replaces it.
+  assert(!stale(given, plan({ tier: 'pro' }, LATER), standing, NOW))
+  // Once its period is over it is a free plan like any other row.
+  let over = NOW + 2 * 86_400_000
+  assert(!stale(given, plan({ status: 'canceled' }, LATER), standing, over))
+  assert(!stale(given, plan({}, LATER), standing, over))
+})
+
 test('a first plan is never stale', () => {
   assert(!stale(null, plan(), standing))
   assertEquals(Object.keys(moved(null, plan())).length, 9)

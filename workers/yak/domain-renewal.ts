@@ -7,7 +7,7 @@ import {
   remaining,
   RENEWAL_WINDOW,
 } from '@yaks/domains'
-import { domainCredit } from '@yaks/platform/plans'
+import { domainCredit, planTier } from '@yaks/platform/plans'
 import { amount, perUnit } from '@yaks/platform/price'
 import { managePath } from '@yaks/platform/routes'
 import { day } from '@yaks/ui/relative'
@@ -27,7 +27,7 @@ import { deliverUpdate } from './support-reply.ts'
 type Purchase = Awaited<ReturnType<Directory['domainOrders']>>[number]
 
 export let creditOf = async (env: Env, { plan }: Space) => {
-  let tier = plan?.tier ?? null
+  let tier = planTier(plan, env.CLOCK?.now() ?? Date.now())
   let monthly = domainCredit(tier, 'month')
   let yearly = domainCredit(tier, 'year')
   if (monthly == yearly) return monthly
@@ -140,8 +140,8 @@ let grandfather = async (
 ) => {
   if (
     purchase.order.renewalTerms || purchase.courtesy || !on ||
-    !space.plan || !domainCredit(space.plan.tier, 'year') ||
-    domainCredit(space.plan.tier, 'month') || await creditOf(env, space)
+    !space.plan || !domainCredit(planTier(space.plan), 'year') ||
+    domainCredit(planTier(space.plan), 'month') || await creditOf(env, space)
   ) return purchase
   let courtesy = { expires, space: space.eid }
   await mark(dir, purchase, 'domain_courtesy', courtesy)

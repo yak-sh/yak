@@ -349,6 +349,9 @@ let planCard = (
         `Your plan runs until ${day(plan.ends)} and then stops renewing.`,
       )
       : null,
+    plan.through
+      ? h('p', null, `Your plan runs through ${day(plan.through)}.`)
+      : null,
     plan.free
       ? h(
         'p',

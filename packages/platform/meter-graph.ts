@@ -20,7 +20,7 @@ import {
   used,
   usesFreeBudget,
 } from './meter.ts'
-import { paid } from './plans.ts'
+import { paid, planTier } from './plans.ts'
 import { dollars, unaffordable } from './standing.ts'
 
 let props = (c: unknown): Record<string, unknown> =>
@@ -124,7 +124,7 @@ let spend = (row: Bound, space: ReturnType<typeof meteredOf> | null) => {
       props(trend),
       spent,
       Date.parse(Now.at),
-      paid(space && r.plan?.tier),
+      paid(space && planTier(r.plan, Date.parse(Now.at))),
       at ? Date.parse(String(at)) : undefined,
     ),
     // Only what it spent: the cap is its owner's, and `billed` the sweep's.

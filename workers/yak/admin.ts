@@ -78,7 +78,7 @@ import {
   testIs,
 } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { paid } from '@yaks/platform/plans'
+import { paid, planTier } from '@yaks/platform/plans'
 import { type Tally, tally } from '@yaks/platform/trial'
 import {
   budget,
@@ -1714,7 +1714,7 @@ let spendingPage = async (
     slug: r.space!.slug,
     test: !!r.space!.test,
     tier: spaceOf(r).tier ?? 'free',
-    paying: paid(r.plan?.tier),
+    paying: paid(planTier(r.plan, now)),
     month: budget(spaceOf(r)).spent,
     trend: r.trend,
   }))

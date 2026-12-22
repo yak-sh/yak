@@ -21,6 +21,7 @@ import {
   paid,
   PAST_RATE,
   planName,
+  planTier,
   PRO,
   PRO_GRANT,
   SPACES,
@@ -262,13 +263,18 @@ export let planned = (
  */
 export let billing = (
   space: Metered & {
-    plan?: { tier?: Tier | null; ending?: string | null } | null
+    plan?: {
+      tier?: Tier | null
+      subscription?: string | null
+      until?: string | null
+      ending?: string | null
+    } | null
     comped?: string | null
   },
   now: Date = new Date(),
   payer?: { name: string; email: string } | null,
 ): string => {
-  let free = !paid(space.plan?.tier ?? null) && space.comped &&
+  let free = !paid(planTier(space.plan, now.getTime())) && space.comped &&
       Date.parse(space.comped) > now.getTime()
     ? space.comped
     : null

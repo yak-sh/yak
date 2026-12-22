@@ -78,6 +78,7 @@ import {
   FILES,
   paid,
   planName,
+  planTier,
   STORES_MORE,
   type Tier,
 } from '@yaks/platform/plans'
@@ -167,8 +168,17 @@ export let planOf = (sub: Subscription, at: string, stands: Stands): Plan => ({
 // An event that must not be applied. The two rules in the header, in order:
 // a subscription already ended is never revived, and otherwise an event older
 // than the one that wrote the row is dropped.
-export let stale = (now: Plan | null, next: Plan, stands: Stands) => {
+// A plan held with no subscription, given for a period (D-517), is the
+// platform's word and not the provider's: while it gives a paid tier, only a
+// subscription that holds a plan of its own replaces it.
+export let stale = (
+  now: Plan | null,
+  next: Plan,
+  stands: Stands,
+  clock: number = Date.now(),
+) => {
   if (!now) return false
+  if (!now.subscription && paid(planTier(now, clock))) return !paid(next.tier)
   if (now.subscription && now.subscription != next.subscription) {
     return strength(next, stands) <= strength(now, stands)
   }
@@ -335,7 +345,7 @@ export let freeThrough = (
   tier: Tier = 'plus',
   now = Date.now(),
 ) => {
-  if (paid(space.plan?.tier)) return null
+  if (paid(planTier(space.plan, now))) return null
   let comped = space.comped && Date.parse(space.comped) > now
     ? space.comped
     : null
@@ -350,8 +360,14 @@ let sold = (lent: Plans, tier: Want['tier']): Per[] =>
 
 let alreadyPaid = (space: Space, free: string | null) =>
   space.comp?.trial
-    ? paid(space.plan?.tier)
+    ? paid(planTier(space.plan))
     : paid(space.tier) && !free && !space.trialing
+
+// The day a plan held with no subscription runs through, while it holds.
+let heldThrough = (plan: Plan | null, now: number) =>
+  plan && !plan.subscription && plan.until && paid(planTier(plan, now))
+    ? { through: plan.until }
+    : {}
 
 export let planCard = (
   lent: Plans,
@@ -364,6 +380,7 @@ export let planCard = (
   return {
     tier: space.tier ?? 'free',
     ends: space.plan?.ending ?? '',
+    ...heldThrough(space.plan, now.getTime()),
     known: !!space.plan?.customer,
     ...(free ? { free } : {}),
     ...(space.comp?.trial

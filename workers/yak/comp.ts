@@ -4,7 +4,7 @@ import * as dirPart from './directory.ts'
 import type { Comp } from '@yaks/platform/comp'
 import { directory, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { tierOf } from '@yaks/platform/plans'
+import { planTier, tierOf } from '@yaks/platform/plans'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { granted } from './billing.ts'
@@ -68,7 +68,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     comp,
     tier: tierOf(
       space,
-      space.plan?.tier ?? null,
+      planTier(space.plan),
       space.comped,
       Date.now(),
       comp,

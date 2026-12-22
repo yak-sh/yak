@@ -43,6 +43,8 @@ export type Want = { tier: 'plus' | 'pro'; per: Per }
 export type PlanCard = {
   tier: Tier
   ends: string
+  /** the day a plan given for a period, with no subscription, runs through */
+  through?: string
   known: boolean
   /** the day the Plus plan given free runs through, while it does */
   free?: string

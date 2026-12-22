@@ -14,6 +14,7 @@ import {
   monthlyBudget,
   paid,
   PAST_RATE,
+  planTier,
   type Spend,
   STARTER,
   type Tier,
@@ -197,7 +198,7 @@ export let trialRow = (r: Pick<MeteredRow, 'plan_trial'>): Trial | null =>
  * `trialing`. */
 export let meteredOf = (r: MeteredRow, now: number = Date.now()): Metered => {
   let space = r.space!
-  let tier = r.plan?.tier ?? null
+  let tier = planTier(r.plan, now)
   let trial = trialRow(r)
   let comped = r.comped?.until ?? null
   let without = tierOf(space, tier, comped, now, r.comp)

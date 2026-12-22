@@ -37,6 +37,41 @@ export let planName = (tier: Tier | null | undefined): string =>
 export let paid = (tier: Tier | null | undefined): boolean =>
   tier == 'plus' || tier == 'pro'
 
+/** The tier a space's `plan` row gives now. A plan with a subscription gives
+ * the tier its provider last derived. One held with no subscription, given
+ * for a period, gives its tier until that period runs out and the free plan
+ * after: read against the clock, so nothing is stored when it ends.
+ *
+ * ```ts
+ * import { planTier } from '@yaks/platform/plans'
+ * import { equal } from '@yaks/testing'
+ *
+ * let held = { tier: 'pro', until: '2027-12-21T00:00:00.000Z' } as const
+ * equal(planTier(held, Date.parse('2027-12-20T23:59:59.000Z')), 'pro')
+ * equal(planTier(held, Date.parse('2027-12-21T00:00:00.000Z')), 'free')
+ * equal(planTier(held, Date.parse('2028-01-01T00:00:00.000Z')), 'free')
+ * equal(planTier({ ...held, subscription: 'sub_1' }, Date.parse('2028-01-01')), 'pro')
+ * equal(planTier({ tier: 'plus' }, 0), 'plus')
+ * equal(planTier(null, 0), null)
+ * ```
+ */
+export let planTier = (
+  plan:
+    | {
+      tier?: Tier | null
+      subscription?: string | null
+      until?: string | null
+    }
+    | null
+    | undefined,
+  now: number = Date.now(),
+): Tier | null =>
+  plan?.tier == null
+    ? null
+    : !plan.subscription && plan.until && Date.parse(plan.until) <= now
+    ? 'free'
+    : plan.tier
+
 // Spaces the platform comps. `yak` holds its own directory, whose requests
 // serve every space. `yourname` is its shopfront, with the example apps every
 // home page links to. Neither has app/data or visitor ceilings (`ceilings`

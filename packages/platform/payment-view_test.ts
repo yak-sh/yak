@@ -60,6 +60,12 @@ test('a paying space keeps its billing portal and can compare its next plan', ()
   )
 })
 
+test('a plan given for a period says the day it runs through, and offers no checkout', () => {
+  let at = billing({ tier: 'pro', through: '2027-12-21T00:00:00.000Z' })
+  has(at.textContent!, 'Your plan runs through Dec 21st, 2027.')
+  equal(at.querySelector('[data-door="checkout"]'), null)
+})
+
 test('a space on the Plus plan free says through when, and offers to keep it after', () => {
   let at = billing({
     tier: 'plus',
