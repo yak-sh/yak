@@ -5,13 +5,14 @@ and a feed that carries every commit to the other processes that opened the same
 store. Install the journal plugin on the same database connection as the graph
 so its records commit or roll back with the changes they describe.
 
-A **bundle** is one entity's components as a JSON object. A **batch** is a list
-of bundles applied in one transaction, normally one `graph.apply()` call. The
-journal represents a recorded transaction as a `Batch`, identified by its
-increasing `seq`. The **host** is the process that opened the graph, such as
-`yak serve` or a CLI command.
-
-See the [graph architecture](../graph/ARCHITECTURE.md) for the write phases.
+A **transaction** is one [batch](../graph/README.md#data-model) applied at once,
+normally one `graph.apply()` call. The journal numbers each one with an
+increasing `seq` and keeps, for each, what it changed. A **history** is one
+entity's recorded transactions, and an **undo** applies a transaction's inverse.
+The **feed** is a short-lived table of what each commit wrote, read by the other
+processes on the store; a **follower** reads it from a cursor. The other terms
+are those of [@yaks/graph](../graph/README.md#data-model) and
+[@yaks/host](../host/README.md).
 
 ## Install
 
@@ -20,14 +21,14 @@ deno add jsr:@yaks/journal
 # or: npx jsr add @yaks/journal
 ```
 
-## What it is for
+## When to use it
 
 Use the journal to inspect who changed an entity and its previous values,
 reverse a recorded transaction, or consume committed changes incrementally.
 History starts when recording is enabled; earlier state cannot be reconstructed
 unless it was imported into the journal.
 
-## What it records
+## Recorded tables
 
 | Table            | Contents                                                         |
 | ---------------- | ---------------------------------------------------------------- |
@@ -81,7 +82,7 @@ requires that callback to use the graph's active transaction on the same
 connection. A separate unrelated database connection does not provide that
 guarantee.
 
-## What it leaves out
+## Unrecorded components
 
 A component its vocabulary declares `journal: false` (@yaks/vocab) is not
 recorded: a process's own bookkeeping rather than anyone's data, such as the
@@ -152,13 +153,45 @@ such component (no @yaks/vocab, or a component since removed) a change has no
 `entity` for a deletion. `tx` refers to the `_tx` entity, and `target`, `by` and
 `via` to entities of the graph.
 
-A scoped read (a person's on yaks.app, or the API's on the box) sees a change
-when its scope admits the change's target and the component it wrote, and a
-transaction when it sees one of its changes. A deleted entity is judged as its
-history last told it was (`_change`'s `held`, @yaks/sql `ghostly`): a scope sees
-it, its history and its existence, when it would have seen it then. A deleted
-memory's history reads for whoever saw the memory, and a deleted draft stays
-hidden from everyone but its author.
+A scoped read sees a change when its scope admits the change's target and the
+component it wrote, and a transaction when it sees one of its changes. A deleted
+entity is judged as its history last told it was (`_change`'s `held`, @yaks/sql
+`ghostly`): a scope sees it, its history and its existence, when it would have
+seen it then. A deleted memory's history reads for whoever saw the memory, and a
+deleted draft stays hidden from everyone but its author.
+
+```ts
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { backed, ddl, journal } from '@yaks/journal'
+import { logFor } from '@yaks/journal/graph'
+import { journalDoc } from '@yaks/journal/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    page: { component: true, properties: { title: { type: 'string' } } },
+  },
+}, journalDoc])
+let driver = open(':memory:')
+let store = storage(driver, vocab, { backed: backed(vocab) })
+store.install()
+for (let s of ddl(vocab)) driver.query(s)
+let j = logFor({ storage: { statements: statements(driver) }, vocab })
+let g = graph({ storage: store, vocab, plugins: [journal(j, vocab)] })
+
+g.apply([{ entity: { eid: 'p1' }, page: { title: 'Kickoff' } }])
+g.apply([{ entity: { eid: 'p1' }, page: { title: 'Retro' } }])
+
+let changes = store.read('._change.target=p1')
+equal(
+  changes.map((b) => (b._change as { value: unknown }).value),
+  [{ title: 'Kickoff' }, { title: 'Retro' }],
+)
+equal(store.read('._tx').length, 2)
+```
 
 So history is asked in the query grammar, at every door: `._change.target=T-5`
 is an entity's history, oldest first, and `._change.target=T-5&.limit=20` its
@@ -208,7 +241,7 @@ preserving transaction order, timestamps and recorded values. It leaves ordinary
 graph references unchanged. A missing source is a no-op. `$prune` refuses while
 journal references remain, so repair history before pruning the source.
 
-## In a server
+## Plugin configuration
 
 Add the package to a compatible `yak` plugin configuration:
 
@@ -279,10 +312,43 @@ set false:
   yak branch merge 1 --pick '[{"eid":"<eid>","comp":"doc","prop":"title","take":"branch"}]'
   ```
 
-Naming neither is the journal before versions: attribution, with every value as
-a `journal_field` row.
+`merge(g)(id, picks)` is that merge in code, over a graph whose storage keeps
+branches. `merged(vocab, changes, picks)` is the decision alone: the bundles to
+write, or the conflicts left to pick.
 
-## What it keeps
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { merged } from '@yaks/journal'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    page: { component: true, properties: { title: { type: 'string' } } },
+  },
+}])
+let changes = [{
+  eid: 'p1',
+  comp: 'page',
+  fork: { title: 'Draft' },
+  branch: { title: 'Branch title' },
+  main: { title: 'Main title' },
+}]
+
+let unpicked = merged(vocab, changes)
+equal(unpicked.conflicts.map((c) => c.prop), ['title'])
+equal(unpicked.bundles, [])
+
+let picked = merged(vocab, changes, [
+  { eid: 'p1', comp: 'page', prop: 'title', take: 'branch' },
+])
+equal(picked.conflicts, [])
+equal(picked.bundles[0].page, { title: 'Branch title' })
+```
+
+Options that name neither aspect record attribution and every value, as
+`journal_field` rows.
+
+## Daily size measurements
 
 Once a UTC day, the duty `@yaks/journal/service` measures the store's file and
 keeps the day in a `kept{day, at, bytes, free, tables, changes, file}` row: the
@@ -320,7 +386,7 @@ equal([history(tuesday), changes(tuesday)], [2_470_000, 20_000])
 equal(perChange(monday, tuesday), 147)
 ```
 
-## What it returns
+## History and undo
 
 Here the host lends the journal a statement capability over the same storage as
 the graph. The SQLite adapter binds it to an in-memory database.
@@ -402,13 +468,41 @@ where the graph keeps them. A follower pages through the feed from a cursor,
 keeps what someone else wrote, and reads its values from the graph in one `get`
 (`filled(heard, read)`):
 
-```ts ignore
-let f = feedOf({ rows }) // writes as a fresh host; feeder(f) is its plugin
-let next = follow(f) // from the feed's tip
-// …another host commits…
-let heard = next() // [{ seq, wrote: [{ entity: { eid: 'p1' }, page: ['title'] }] }]
-filled(heard.map((h) => h.wrote), (eids, comps) => store.get(eids, comps))
-// [[{ entity: { eid: 'p1' }, page: { title: 'Hi' } }]]
+```ts
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { feedDdl, feeder, feedOf, filled, follow } from '@yaks/journal'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    page: { component: true, properties: { title: { type: 'string' } } },
+  },
+}])
+let driver = open(':memory:')
+let store = storage(driver, vocab)
+store.install()
+for (let s of feedDdl()) driver.query(s)
+let rows = statements(driver).query
+let mine = feedOf({ rows }) // each feedOf writes as a host of its own
+let theirs = feedOf({ rows })
+let next = follow(mine) // from the feed's tip
+let other = graph({ storage: store, vocab, plugins: [feeder(theirs)] })
+
+other.apply([{ entity: { eid: 'p1' }, page: { title: 'Hi' } }])
+
+let heard = next()
+equal(heard.map((h) => h.wrote.map((w) => [w.entity.eid, w.page])), [
+  [['p1', ['title']]],
+])
+let [read] = filled(
+  heard.map((h) => h.wrote),
+  (eids, comps) => store.get(eids, comps),
+) as { page?: unknown }[][]
+equal(read[0].page, { title: 'Hi' })
+equal(next(), [])
 ```
 
 A follower reads the values as the graph holds them when it looks, not as the
