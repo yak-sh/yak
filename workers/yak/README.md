@@ -104,6 +104,14 @@ runs only the providers its own config composes; any other runs in the store.
 `serving` provider that has one (@yaks/model `Native`, Workers AI's binding),
 each call held to the space's budget (metered.ts `metered`).
 
+A transcript turn's payer is chosen as it is asked (meter.ts `Keys`). Where the
+app holds a connection through the integration config.ts `ownKeys` names for the
+provider, a member's turn goes on that key through the app's egress: its
+reservation is marked `own`, which keeps the receipt and neither checks nor
+spends the space's budget. Every other turn is on the platform's key and budget,
+and on the free plan asks only the cheaper models (@yaks/platform/plans
+`FREE_OUTPUT`).
+
 The kernel deploys once; `yak-sandbox` names a stable sandbox toolchain image by
 registry reference. The live Worker's assets carry the CLI workspace, compressed
 and addressed by its source hash. A sandbox's `yak` fetches the live launcher

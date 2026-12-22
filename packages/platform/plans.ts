@@ -259,6 +259,11 @@ export let BUDGET: Record<Tier, number> = {
   pro: 35,
 }
 
+/** The most a model yaks.app pays for may list on the free plan, in dollars
+ * per million output tokens: Luna, Haiku, Terra and the Flash models are
+ * within it. A paid plan, or a key of the app's own, asks any model. */
+export let FREE_OUTPUT: number = 5
+
 /** The included support channel, where a plan provides one. */
 export let PLAN_SUPPORT: Partial<Record<Tier, 'email'>> = { pro: 'email' }
 

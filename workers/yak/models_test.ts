@@ -418,7 +418,7 @@ for (let [dollars, claimed] of [[0.2, false], [0.1, true]] as const) {
   })
 }
 
-test('hosted text calls reserve and settle against the visitor share and the space budget', async () => {
+test("a visitor's hosted text call spends the space's budget, and a member's on the app's own key doesn't", async () => {
   let { v, dispatched, quiet } = await hosted({ guests: true })
   cleanup(v.close)
   let original = globalThis.fetch
@@ -484,7 +484,7 @@ test('hosted text calls reserve and settle against the visitor share and the spa
     }
     let guest = await ask(null)
     assert(guest <= visiting(await v.spent()).limit)
-    let owner = await ask(ADA)
+    await ask(ADA)
     assertEquals(posts, 2)
     assertEquals(dispatched.length, 2)
     let meter = (await v.spent()).meter!
@@ -492,7 +492,7 @@ test('hosted text calls reserve and settle against the visitor share and the spa
     assert(meter.models <= MONTH)
     assertAlmostEquals(
       await sourceTotal(v.env, (await v.spent()).eid, 'openrouter'),
-      guest + owner,
+      guest,
     )
   } finally {
     globalThis.fetch = original
@@ -500,7 +500,7 @@ test('hosted text calls reserve and settle against the visitor share and the spa
 })
 
 test('a hosted call the executor never ran frees its hold an hour on', async () => {
-  let { v, quiet } = await hosted()
+  let { v, quiet } = await hosted({ guests: true })
   cleanup(v.close)
   let original = globalThis.fetch
   globalThis.fetch = (() =>
@@ -518,7 +518,8 @@ test('a hosted call the executor never ran frees its hold an hour on', async () 
   v.env.MODEL!.submit = () => Promise.reject(new Error('isolate reset'))
   try {
     let before = (await v.spent()).meter!.models
-    await v.send('/apply', asking(crypto.randomUUID(), 'vendor/text'))
+    let rows = asking(crypto.randomUUID(), 'vendor/text')
+    await v.send('/apply', rows, null, crypto.randomUUID())
     await quiet()
     assert((await v.spent()).meter!.models > before)
     await expired(v.env, new Date(Date.now() + CALL + 1))
@@ -528,8 +529,8 @@ test('a hosted call the executor never ran frees its hold an hour on', async () 
   }
 })
 
-test('a connected hosted model refuses unbounded speech before provider submission', async () => {
-  let { v, dispatched, quiet } = await hosted()
+test("speech no price bounds is refused on the space's budget before provider submission", async () => {
+  let { v, dispatched, quiet } = await hosted({ guests: true })
   cleanup(v.close)
   let original = globalThis.fetch
   let posts = 0
@@ -546,10 +547,14 @@ test('a connected hosted model refuses unbounded speech before provider submissi
     }))
   }) as typeof fetch
   try {
-    let session = crypto.randomUUID()
-    await v.send('/apply', asking(session, SEED))
+    let session = crypto.randomUUID(), via = crypto.randomUUID()
+    await v.send('/apply', asking(session, SEED), null, via)
     await quiet()
-    let [failed] = await v.landed(`.entry.session=${session}&.refusal&*`)
+    let [failed] = await v.landed(
+      `.entry.session=${session}&.refusal&*`,
+      null,
+      via,
+    )
     assertEquals((failed.refusal as Comp).code, 'limit')
     assertEquals(posts, 0)
     assertEquals(dispatched, [])
@@ -1128,6 +1133,110 @@ test('a space past its budget is told so, and the transcript rests', async () =>
   assertEquals(v.asked.length, 0)
 })
 
+for (let hosted of [false, true]) {
+  test(`the free plan buys cheaper models only, and the app's own key buys any at no cost to the space${hosted ? ', hosted' : ''}`, async () => {
+    let usage = { input_tokens: 100, output_tokens: 10 }
+    let bought: string[] = [], theirs: (string | null)[] = []
+    let answer = (model: string) =>
+      new Response(
+        [{
+          type: 'response.output_item.done',
+          item: {
+            type: 'message',
+            content: [{ type: 'output_text', text: 'aye' }],
+          },
+        }, {
+          type: 'response.completed',
+          response: {
+            id: 'own-1',
+            model,
+            status: 'completed',
+            usage: {
+              ...usage,
+              input_tokens_details: { cache_write_tokens: 0 },
+            },
+          },
+        }].map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+        { headers: { 'content-type': 'text/event-stream' } },
+      )
+    let astra = 'gpt-6.3-astra'
+    let v = await vale(() => ({}), {
+      env: {
+        OPENAI_MODELS_KEY: 'models-key',
+        VAULT: d1() as unknown as D1Like,
+        VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))),
+        // yaks.app's transport: its catalogue, and nothing bought.
+        MODEL_FETCH: (input, init) => {
+          let req = new Request(input, init)
+          if (req.method != 'GET') bought.push(req.url)
+          return Promise.resolve(
+            req.url.endsWith('/v1/models')
+              ? Response.json({ data: [{ id: astra }] })
+              : new Response('1,050,000 context window'),
+          )
+        },
+      },
+    })
+    cleanup(v.close)
+    // The executor's transport, which its grants put the app's key on.
+    let run = hosted
+      ? executing(v.env, v.settled, (input, init) => {
+        let req = new Request(input, init)
+        theirs.push(req.headers.get('authorization'))
+        return Promise.resolve(answer(astra))
+      })
+      : undefined
+    let ask = async () => {
+      let session = crypto.randomUUID()
+      let rows = asking(session, astra)
+      rows[1].using = { model: 'astra' }
+      assertEquals((await v.send('/apply', rows)).status, 200)
+      await (run?.quiet() ?? v.settled())
+      return await v.read(`.entry.session=${session}&*`)
+    }
+    let refused = (await ask()).find((r) => r.refusal)!
+    assertEquals((refused.refusal as Comp).code, 'limit')
+    assert(String(said(refused)).includes('Connect your own key'))
+    assertEquals([bought, theirs], [[], []])
+
+    let c = ctxOf(v.env, { person: ADA, role: 'owner' })
+    let space = (await v.dir.space('ada'))!
+    let integrations = await install(
+      c.graph.read,
+      seeds().filter((integration) => integration.name == 'openai-api'),
+    )
+    if (integrations.length) await v.dir.stamp({ entities: integrations })
+    let [connection] = await c.graph.apply(
+      await need(c.graph.read, {
+        owner: space.eid,
+        app: v.app.eid,
+        integration: 'openai-api',
+      }),
+    )
+    await connect(c, connection.entity.eid, { key: 'sk-proj-own' })
+    // The app's egress, where its connection's key goes on.
+    let original = globalThis.fetch
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      theirs.push(new Request(input, init).headers.get('authorization'))
+      return Promise.resolve(answer(astra))
+    }) as typeof fetch
+    let rows: Bundle[]
+    try {
+      rows = await ask()
+    } finally {
+      globalThis.fetch = original
+    }
+    assert(rows.some((r) => said(r) === 'aye'))
+    // Refused calls never reached the executor; the one on their key did.
+    assertEquals(run?.dispatched.length, hosted ? 1 : undefined)
+    assertEquals([bought, theirs], [[], ['Bearer sk-proj-own']])
+    // What it cost is kept on the ask; the space neither held nor spent it.
+    let cost = rows.find((r) => r.ask)!.cost as Comp
+    assertEquals(cost.dollars, weigh(listPrice(astra)!, usage))
+    assertEquals((await v.spent()).meter?.models ?? 0, 0)
+  })
+}
+
 // These cases ask the model or its HTTP door directly. A transcript uses
 // the stored provider identities, while these calls resolve providers from
 // the bindings and need no app deploy.
@@ -1199,6 +1308,13 @@ test('a family follows newly catalogued releases and charges their price', async
     },
   })
   cleanup(v.close)
+  // Astra is beyond what the free plan pays for.
+  await v.dir.stamp({
+    entities: [{
+      entity: { eid: (await v.dir.space('ada'))!.eid },
+      plan: { tier: 'plus' },
+    }],
+  })
   let session = crypto.randomUUID()
   let asked = async (rows: Bundle[]) => {
     let res = await v.send('/apply', rows)

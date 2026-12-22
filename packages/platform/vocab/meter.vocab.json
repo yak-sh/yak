@@ -8,6 +8,11 @@
       "wire": false,
       "type": "object",
       "properties": {
+        "own": {
+          "$id": "urn:uuid:8da4fd73-127e-4b1c-8199-bcaeb950f68f",
+          "type": "boolean",
+          "description": "The call is on the app's own key, whose account pays: it holds and spends nothing of the space's budget."
+        },
         "space": {
           "$id": "urn:uuid:ccc82b4d-1e0c-4f80-91f9-b5c197a5678e",
           "type": "string",
@@ -67,6 +72,11 @@
       "type": "object",
       "description": "A call's hold settled at an estimate, nothing having measured it, and whom it was held for. A measured cost arriving later replaces the estimate on the same space's month.",
       "properties": {
+        "own": {
+          "$id": "urn:uuid:93144b3d-25d0-4743-9ab0-c7ffb5ba208d",
+          "type": "boolean",
+          "description": "The call is on the app's own key, whose account pays: it holds and spends nothing of the space's budget."
+        },
         "space": {
           "$id": "urn:uuid:74641908-be38-4320-8d8d-bf81f6caa5ad",
           "type": "string",

@@ -856,14 +856,40 @@ A GPT Image call holds twice what OpenAI's calculator says its image costs (the
 largest size and `max` quality when unset) and is charged what OpenAI reports it
 used: a 1024x1024 `low` image is about $0.025.
 
-Every platform call is charged at its model's price against that budget, which
-belongs to the space the app is in. What one space spends never counts against
-another. The Operator and app voice calls spend it too. `app_list` shows what
-each space spent.
+Every call on yaks.app's key is charged at its model's price against that
+budget, which belongs to the space the app is in. What one space spends never
+counts against another. The Operator and app voice calls spend it too.
+`app_list` shows what each space spent.
 
 `bytedance-seed/seed-audio-1-0` uses the app's connected OpenRouter account.
 OpenRouter bills that account for generated audio at its published rate; it does
 not spend the space's yaks.app budget.
+
+### Which text models the Free plan pays for
+
+On the Free plan, a transcript's turn on yaks.app's key asks a text model listed
+at up to $5 per million output tokens, such as the `luna` and `claude-haiku`
+families. A dearer one, such as `sol`, `claude-sonnet` or `astra`, is refused
+with `refusal { code: 'limit' }`. The Plus plan and the Pro plan ask any model,
+within their budget.
+
+### Your own API key
+
+Connect an API key to the app and its members' transcript turns go on that key
+instead: the provider bills that account, the space's budget is neither checked
+nor spent, and the Free plan's model limit doesn't apply. Call
+`store_connection_need` for the app with one of these integrations, and paste
+the key on the space's connections page:
+
+| `using.provider` | integration  |
+| ---------------- | ------------ |
+| `openai`         | `openai-api` |
+| `anthropic`      | `anthropic`  |
+| `openrouter`     | `openrouter` |
+
+A visitor's turn still counts against the visitors' share of the space's budget:
+to OpenAI or Anthropic it goes on yaks.app's key, and to OpenRouter on yours.
+`./api/ai/run` and speech are unchanged by these connections.
 
 A call that starts under the budget finishes even if it goes over. The next one
 is refused: the transcript gets a `refusal { code: 'limit' }` entry whose

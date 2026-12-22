@@ -50,8 +50,8 @@ import { lending } from './inference.ts'
 import { whoseOf } from './app-whose.ts'
 import { modelInputs } from './model-inputs.ts'
 import { sharing } from './shown.ts'
-import { bare, connection, served } from './providers.ts'
-import { names, planting } from './provider-names.ts'
+import { bare, capped, connection, owned, ownKey, served } from './providers.ts'
+import { names, planting, plugged } from './provider-names.ts'
 import { images, privateModels, serving } from './config.ts'
 import { privateImages, privateImagesReady } from './private-images.ts'
 import { audienceOf, chatTools } from '@yaks/platform/visitor-chat'
@@ -376,7 +376,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     let [row] = await at.graph.get([identityEid('model', [name])])
     return row?.price as Price | undefined
   }
-  let metering = (name: string, model: Model) =>
+  let metering = (name: string, model: Model, config = serving) =>
     accounted(
       at.env,
       payer(app),
@@ -385,7 +385,28 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       (req) => whoseOf(at, req.conversation),
       name,
       modelResults(at.graph),
+      {
+        // Private photos go on the customer projects' credentials only.
+        theirs: config == serving ? () => theirs(name) : undefined,
+        capped: capped(env, name, config),
+      },
     )
+  // Each provider on the app's own key, sent out through its egress.
+  let owns = new Map<string, Model>()
+  let theirs = async (name: string) => {
+    let key = await ownKey(at.env, app, name)
+    if (!key) return
+    let held = owns.get(name + '|' + key)
+    if (held) return held
+    let { plug } = plugged(env, serving).find((p) => p.names.includes(name))!
+    let model = served(env, (p) => ({
+      ...lent(at)(p),
+      fetch: leaving(at.env, app, true),
+      key: () => Promise.resolve(key),
+    }), { plugins: [owned(plug, key)] })[name]
+    owns.set(name + '|' + key, model)
+    return model
+  }
   // Every build of the app runs its model calls in this store's isolate.
   let held = sharing()
   let models: Record<string, Model> = {}
@@ -430,7 +451,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       )
     }
     let { openai } = served(env, lent(at), privateModels)
-    let model = metering('openai', openai)
+    let model = metering('openai', openai, privateModels)
     let resolve = providerResolver(
       at.graph,
       { openai: model },

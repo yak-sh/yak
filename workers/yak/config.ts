@@ -671,6 +671,15 @@ export let serving: Config = {
   ],
 }
 
+/** The integration whose connection pays for an app transcript's calls of
+ * each `serving` provider, in place of yaks.app's key (providers.ts
+ * `ownKey`). OpenAI's is its API key, never the ChatGPT sign-in. */
+export let ownKeys: Record<string, string> = {
+  openrouter: 'openrouter',
+  openai: 'openai-api',
+  anthropic: 'anthropic',
+}
+
 /** The names a yaks app already asks `./api/ai/run` and its worker's `AI`
  * binding for, each the OpenAI model of matching ability that answers it:
  * GPT-6 Luna for chat with tools and for pictures, GPT-6.1 Terra for GLM's

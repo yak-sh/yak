@@ -42,9 +42,10 @@ import type { Stored } from './graph.ts'
 import { CALL, countedMedia } from './meter.ts'
 import { whoseOf } from './app-whose.ts'
 import { monthOf } from '@yaks/platform/meter'
-import { reservation, reserved } from './model-spend.ts'
+import { PlanError, reservation, reserved } from './model-spend.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { frozen as freeze, granted } from './providers.ts'
+import { capped, frozen as freeze, granted, ownKey } from './providers.ts'
+import { outputTokens } from './model-tokens.ts'
 import { names } from './provider-names.ts'
 import { privateModels, serving } from './config.ts'
 import { reread } from './model-inputs.ts'
@@ -61,6 +62,8 @@ type PrivateRequest = FrozenRequest & {
   input?: number
   /** Sent on the customer projects' credentials, as order photos are */
   confidential?: true
+  /** Sent on the app's own key, which its account pays for */
+  own?: true
 }
 let configOf = (frozen: Pick<PrivateRequest, 'confidential'>) =>
   frozen.confidential ? privateModels : serving
@@ -248,6 +251,11 @@ export let lending = async (
         // Retries never replace the first frozen request. A reservation may
         // have committed before the object-write acknowledgement was lost.
         if (!await read(at.env, job.request)) {
+          let who = await whoseOf(at, req.conversation)
+          // Whose key: as an inline call's (meter.ts `Keys`).
+          let theirs = who.visitor || confidential
+            ? undefined
+            : await ownKey(at.env, at.app!, provider)
           let [model] = await at.graph.get([String((ask.ask as Comp).to)])
           // Frozen as the request can be billed, so the hold and the charge
           // weigh it alike.
@@ -263,15 +271,28 @@ export let lending = async (
             provider,
             req.model,
             config,
+            theirs,
           )
           // A request priced by the call is quoted by its model alone, as
           // an inline call is (meter.ts `accounted`).
-          let own = lent?.quote?.(req, 0) !== undefined
+          let priced = lent?.quote?.(req, 0) !== undefined
           let prior = await reservation({ STORE: at.env.STORE! }, call)
           // Held at `input` tokens, the request's bound where none is given.
           let holding = async (input?: number) => {
             let weigh = (remaining: number) =>
-              own
+              theirs
+                // Their account bills it: only the output limit is asked for.
+                ? {
+                  tokens: priced
+                    ? lent!.quote!(req, Infinity)?.tokens ?? 0
+                    : outputTokens(
+                      req.listing ?? { context },
+                      req.tokens,
+                      context ? requestBound(req, context) : 0,
+                    ),
+                  dollars: 0,
+                }
+                : priced
                 ? lent!.quote!(req, remaining) ?? null
                 : quoted(req, price, context, remaining, input)
             let quote = prior
@@ -283,7 +304,11 @@ export let lending = async (
                 call,
                 {
                   source: provider,
-                  ...await whoseOf(at, req.conversation),
+                  ...who,
+                  own: !!theirs,
+                  listed: !priced && price && capped(at.env, provider, config)
+                    ? { model: req.model, output: price.output }
+                    : undefined,
                   ...expiring(),
                 },
               )).value
@@ -299,14 +324,14 @@ export let lending = async (
           // request carrying an image) is held to the provider's own count,
           // as an inline call is (meter.ts `inputOf`), and the executor's
           // claim weighs that count again.
-          let countable = !own && !!lent?.count && !!context
+          let countable = !priced && !theirs && !!lent?.count && !!context
           let input: number | undefined
           let quote: Affordable
           try {
             quote = await holding()
           } catch (error) {
             if (!countable || !(error instanceof ModelError)) throw error
-            if (error.code != 'limit') throw error
+            if (error.code != 'limit' || error instanceof PlanError) throw error
             input = Math.min(context!, await lent!.count!(req))
             quote = await holding(input)
           }
@@ -321,7 +346,8 @@ export let lending = async (
             price,
             context,
             ...input == null ? {} : { input },
-            ...own ? { quote } : {},
+            ...priced && !theirs ? { quote } : {},
+            ...theirs ? { own: true as const } : {},
             ...confidential ? { confidential: true as const } : {},
           }
           await bucket(at.env).put(job.request, JSON.stringify(frozen))
@@ -423,8 +449,10 @@ export let hosting = (env: Bindings): Kernel => ({
     }
     try {
       let hold = matching(prior, found.space.eid)
-      let quote = weighed(frozen, context, hold.dollars)
-      if (quote?.tokens != desired) {
+      // A call on the app's own key holds no dollars to weigh it against.
+      if (
+        !hold.own && weighed(frozen, context, hold.dollars)?.tokens != desired
+      ) {
         throw new ModelError(
           'limit',
           'This call does not match its model budget reservation',
@@ -463,14 +491,17 @@ export let hosting = (env: Bindings): Kernel => ({
   grants: async (job): Promise<Grant[]> => {
     let { frozen } = await authenticated(env, job)
     let { name, key } = frozen.provider
-    let own = key
+    let apps = key
       ? await authorized(egressOf({ ...env, STORE: env.STORE! }, frozen.app), {
         app: frozen.app,
         person: null,
         level: 'owner',
       }, [key])
       : []
-    return [...own, ...await granted(env, name, configOf(frozen))]
+    return [
+      ...apps,
+      ...frozen.own ? [] : await granted(env, name, configOf(frozen)),
+    ]
   },
   read: async (job, source) => {
     let { frozen, found } = await authenticated(env, job)
@@ -508,7 +539,9 @@ export let hosting = (env: Bindings): Kernel => ({
     if (!cost && reply && hold) {
       cost = charged(reply, price, hold.dollars)
     }
-    if (!cost && budgetRefusal(receipt.failure) && hold) {
+    // Nothing is owed for a call the budget refused, or one the app's own
+    // account was billed for.
+    if (!cost && hold && (hold.own || budgetRefusal(receipt.failure))) {
       cost = { dollars: 0, reported: false }
     }
     if (cost) {

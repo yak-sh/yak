@@ -14,6 +14,7 @@ import {
   type Plug,
   type Reveal,
   revealed,
+  used,
 } from '@yaks/host/config'
 import { KEY, known, resolve } from '@yaks/connections'
 import type { Grant } from '@yaks/egress'
@@ -25,7 +26,7 @@ import {
   type Spending,
 } from '@yaks/model'
 import { sentinel } from '@yaks/secrets'
-import { answering, providing, serving } from './config.ts'
+import { answering, ownKeys, providing, serving } from './config.ts'
 import { plugged, setting } from './provider-names.ts'
 import { ctxOf } from './connections.ts'
 import { vaultOf } from '@yaks/platform/vault'
@@ -149,6 +150,11 @@ export let credentials = (env: object, plug: Plug): string[] =>
 export let bare = (plug: Plug): boolean =>
   !named(plug, 'secret').length && !named(plug, 'binding').length
 
+/** Whether yaks.app's key pays for `provider`'s calls, which the free plan
+ * holds to its cheaper models: a provider named bare is the app's own. */
+export let capped = (env: object, provider: string, config: Config): boolean =>
+  !bare(serves(env, provider, config).plug)
+
 /** The sentinel of the app's connection to `integration`, which egress
  * exchanges for its key on the way to the integration's hosts, refused where
  * the app has none. */
@@ -185,6 +191,31 @@ let serves = (env: object, name: string, config: Config) => {
 let standing = async (env: Partial<Env>, name: string) =>
   sentinel(await vaultOf(env).salt(), 'hosted-inference:' + name)
 
+/** The sentinel of the app's connection whose key pays for `provider`'s
+ * calls (config.ts `ownKeys`), or none: yaks.app's key pays. */
+export let ownKey = async (
+  env: Partial<Env>,
+  app: string,
+  provider: string,
+): Promise<string | undefined> => {
+  let integration = ownKeys[provider]
+  if (!integration || !hasStore(env)) return
+  let link = await resolve(ctxOf(env), app, integration)
+  return link?.sentinels[KEY.name]
+}
+
+/** A provider's plugin on the app's own key: each credential of the
+ * platform's its options name replaced by `key`, a connection's sentinel. */
+export let owned = (plug: Plug, key: string): Plug => ({
+  use: used(plug),
+  with: Object.fromEntries(
+    Object.entries(given(plug)).map(([name, v]) => [
+      name,
+      v && typeof v == 'object' && 'secret' in v ? key : v,
+    ]),
+  ),
+})
+
 /** An app's provider as the hosted executor is handed it (workers/model
  * `FrozenRequest`): its options with each credential of the platform's a
  * sentinel and each setting as it is, and for the app's own provider its
@@ -197,9 +228,11 @@ export let frozen = async (
   name: string,
   model: string,
   config: Config = serving,
+  theirs?: string,
 ): Promise<{ name: string; key: string; with: Options }> => {
   env = await keyed(env)
   let { plug, facet } = serves(env, name, config)
+  if (theirs) plug = owned(plug, theirs)
   let paid = credentials(env, plug)
   if (!bare(plug) && named(plug, 'secret').length && !paid.length) {
     throw new ModelError('unbound', `yaks.app holds no key for ${name}`)
@@ -216,7 +249,7 @@ export let frozen = async (
   let picked = facet?.modelOptions?.(options, model) ?? options
   return {
     name,
-    key: bare(plug) ? await connection(env, app, name) : '',
+    key: theirs ?? (bare(plug) ? await connection(env, app, name) : ''),
     with: JSON.parse(JSON.stringify(picked)),
   }
 }

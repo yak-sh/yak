@@ -15,6 +15,7 @@ import {
   FILE_PRICE,
   FILES,
   filesCeiling,
+  FREE_OUTPUT,
   letters,
   LIMITED,
   type Limited,
@@ -152,6 +153,23 @@ export let unaffordable = (
     : `What is left of ${space.slug}'s model and voice budget this month is ` +
       `too little for this call. ${plans(space, {})}`
 }
+
+/** Why yaks.app's key will not pay for `model`, which lists `output` dollars
+ * per million output tokens, in this space, or null to go ahead. */
+export let beyondPlan = (
+  space: Metered,
+  model: string,
+  output: number,
+  visitor: boolean = false,
+): string | null =>
+  paid(space.tier) || output <= FREE_OUTPUT ? null : visitor
+    // A visitor hears nothing of plans that are not theirs to buy.
+    ? `This app asks ${model}, which it cannot answer you with here`
+    : `${model} is not a ` +
+      `model ${planName(space.tier)} pays for: it asks those listed at up to ` +
+      `$${FREE_OUTPUT} per million output tokens, such as the luna and ` +
+      `claude-haiku families. Connect your own key for it on ${space.slug}'s ` +
+      `connections page. ${plans(space, {})}`
 
 /** What stops this spend in this space, or null to go ahead. */
 export let refusedSpend = (

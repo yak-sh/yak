@@ -325,6 +325,17 @@ let inputOf = async (
  * started it (model-spend.ts `Paying`). */
 export type Whose = { visitor?: string; person?: string }
 
+/** Whose key an app transcript's call goes on. */
+export type Keys = {
+  /** the provider on the app's own key, where it connected one: that account
+   * pays for a member's call, and the space's budget is neither asked nor
+   * spent. A visitor's call never goes on it, so their share bounds it. */
+  theirs?: () => Promise<Model | undefined>
+  /** yaks.app's key pays for the rest, which the free plan holds to its
+   * cheaper models (@yaks/platform/standing `beyondPlan`) */
+  capped?: boolean
+}
+
 /** A hosted provider spends from the same space budget as every other door.
  * Costs are supplied by the adapter, never guessed from media JSON. A call
  * `whose` names a visitor for is held to their share as well, and counted
@@ -340,6 +351,7 @@ export let accounted = (
   whose?: (req: Parameters<Model>[0]) => Promise<Whose>,
   source?: string,
   results?: ModelResults,
+  keys?: Keys,
 ): Model => {
   let recover = async (call: string) => {
     if (!model.recover) {
@@ -410,10 +422,10 @@ export let accounted = (
         )
       }
       // A request priced by the call is quoted by its model alone.
-      let own = model.quote?.(req, 0) !== undefined
+      let priced = model.quote?.(req, 0) !== undefined
       let [{ info, listed }, { visitor, person }] = await Promise.all([
         (async () => {
-          let info = own
+          let info = priced
             ? undefined
             : req.listing ?? await model.info?.(req.model)
           let listed = reached(
@@ -434,7 +446,8 @@ export let accounted = (
         : standard
       let window = info?.context ??
         (tariff && Object.values(tariff).every((p) => p == 0) ? 0 : undefined)
-      let unbounded = !own && unboundable(req, tariff, window)
+      let theirs = visitor ? undefined : await keys?.theirs?.()
+      let unbounded = !priced && !theirs && unboundable(req, tariff, window)
       if (unbounded) throw new ModelError('limit', unbounded)
       let call = req.call ?? mint()
       // What may be held at `input` tokens. A quote on the request's bound
@@ -442,7 +455,20 @@ export let accounted = (
       // left (so a call beside it still fits), is none, and the provider
       // counts.
       let quoting = (input: number, bound: boolean) => (remaining: number) => {
-        if (own) return model.quote!(req, remaining) ?? null
+        // Their account bills it: only the output limit is asked for.
+        if (theirs) {
+          return {
+            tokens: priced
+              ? model.quote!(req, Infinity)?.tokens ?? 0
+              : outputTokens(
+                info,
+                req.tokens,
+                window ? requestBound(req, window) : 0,
+              ),
+            dollars: 0,
+          }
+        }
+        if (priced) return model.quote!(req, remaining) ?? null
         // What the provider's own tools may add is reserved beside it.
         let extra = model.hosted
         let held = input + (extra?.input ?? 0)
@@ -471,17 +497,26 @@ export let accounted = (
             visitor,
             person,
             source,
-            likely: own ? undefined : likely(req, tariff!, Infinity),
+            own: !!theirs,
+            listed: keys?.capped && !priced && tariff
+              ? { model: req.model, output: tariff.output }
+              : undefined,
+            likely: priced || theirs
+              ? undefined
+              : likely(req, tariff!, Infinity),
             until: new Date(Date.now() + CALL),
           },
         )
       // Held at the request's bound, which needs no round trip; only a space
       // that cannot afford it waits for the provider's count.
-      let countable = !own && !!model.count && window! > 0
+      let countable = !priced && !theirs && !!model.count && window! > 0
       reached('reserving', null)
       let hold: Awaited<ReturnType<typeof holding>>
       try {
-        hold = await holding(own ? 0 : requestBound(req, window!), countable)
+        hold = await holding(
+          priced || theirs ? 0 : requestBound(req, window!),
+          countable,
+        )
       } catch (error) {
         if (!countable || !(error instanceof BudgetError)) throw error
         reached('counting', null)
@@ -494,7 +529,7 @@ export let accounted = (
       let requestedAt = Date.now()
       let reply: Awaited<ReturnType<Model>>
       try {
-        reply = await model({
+        reply = await (theirs ?? model)({
           ...req,
           call,
           tokens: hold.value.tokens,
@@ -560,7 +595,7 @@ export let accounted = (
           if (said) await hold.settle(said.dollars, false)
           else {
             await hold.estimate(
-              own ? hold.value.dollars : likely(
+              priced || theirs ? hold.value.dollars : likely(
                 req,
                 tariff!,
                 hold.value.dollars,

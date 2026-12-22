@@ -10,7 +10,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { ModelError } from '@yaks/model'
 import { left, monthOf } from '@yaks/platform/meter'
 import { BudgetError } from '@yaks/platform/operator-wait'
-import { tooManyCalls, unaffordable } from '@yaks/platform/standing'
+import { beyondPlan, tooManyCalls, unaffordable } from '@yaks/platform/standing'
 import {
   directoryOf,
   META_STORE,
@@ -25,6 +25,8 @@ import { reached, valuesOnly } from '@yaks/workerd/hops'
 
 type Env = { STORE: Namespace }
 export type Kind = 'models' | 'realtime' | 'texts'
+/** A model the space's plan doesn't pay for: no smaller hold would change it. */
+export class PlanError extends ModelError {}
 export type Hold = {
   space: string
   month: string
@@ -34,6 +36,9 @@ export type Hold = {
   source?: string
   /** a visitor's call, held against their share of the budget as well */
   visitor?: boolean
+  /** on the app's own key, whose account pays: the receipt is kept and the
+   * space's budget is neither asked nor spent */
+  own?: boolean
   /** the person whose work it is, for the admin's watching of each person's
    * use (`work_spend`); none for work no person started */
   person?: string
@@ -46,6 +51,11 @@ export type Paying = {
   what?: Kind
   source?: string
   visitor?: string
+  own?: boolean
+  /** a text model yaks.app's key pays for, and what it lists per million
+   * output tokens, which the free plan caps (@yaks/platform/standing
+   * `beyondPlan`) */
+  listed?: { model: string; output: number }
   /** the person whose work the call is: the one in the Operator conversation,
    * or the app's caller. None for work no person started (a sweep, an app's
    * own automation). Billing is the space's either way. */
@@ -98,11 +108,12 @@ let held = (row: Bundle | undefined) =>
 let guessed = (row: Bundle | undefined) =>
   row?.model_estimate as Omit<Hold, 'dollars'> | undefined
 let paidBy = (
-  { space, month, what, source, visitor, person }: Omit<Hold, 'dollars'>,
+  { space, month, what, source, visitor, person, own }: Omit<Hold, 'dollars'>,
 ) => ({
   space,
   month,
   what,
+  ...own ? { own } : {},
   ...source ? { source } : {},
   ...visitor ? { visitor } : {},
   ...person ? { person } : {},
@@ -151,7 +162,7 @@ let finish = async (
     let at = (receipt?.created as Comp | undefined)?.at
     // Last month's reservation stays in last month's reading. A late answer
     // must never reset this month's counters or free this month's dollars.
-    let spends = meter?.month == paying.month && delta
+    let spends = !paying.own && meter?.month == paying.month && delta
       ? [{
         entity: { eid: paying.space },
         $was: guard(space, 'meter', ['month']),
@@ -246,6 +257,8 @@ export let reserved = async <T extends { dollars: number }>(
     what = 'models',
     source,
     visitor,
+    own,
+    listed,
     person,
     now = new Date(),
     likely,
@@ -268,9 +281,11 @@ export let reserved = async <T extends { dollars: number }>(
       : null
     let many = tally && tooManyCalls(reading, tally.calls)
     if (many) throw new ModelError('limit', many)
-    let value = quote(left(reading, now, !!visitor))
+    let value = quote(own ? Infinity : left(reading, now, !!visitor))
     let fits = !!value && Number.isFinite(value.dollars) && value.dollars >= 0
-    let no = unaffordable(
+    let plan = listed &&
+      beyondPlan(reading, listed.model, listed.output, !!visitor)
+    let no = own ? null : plan || unaffordable(
       reading,
       what,
       fits ? value!.dollars : Infinity,
@@ -279,12 +294,13 @@ export let reserved = async <T extends { dollars: number }>(
     )
     if (no) {
       // The caller's reading may be older than a settlement that freed
-      // dollars; a fresh one decides.
+      // dollars, or an upgrade; a fresh one decides.
       if (attempt == 0) {
         reading = await spaceNow(env, space.eid)
         continue
       }
-      throw new BudgetError(no)
+      // Funds don't change which models a plan pays for.
+      throw plan ? new PlanError('limit', no) : new BudgetError(no)
     }
     try {
       let reservation = {
@@ -302,6 +318,7 @@ export let reserved = async <T extends { dollars: number }>(
               what,
               ...source ? { source } : {},
               ...visitor ? { visitor: true } : {},
+              ...own ? { own: true } : {},
               ...person ? { person } : {},
               ...until
                 ? {
@@ -312,7 +329,7 @@ export let reserved = async <T extends { dollars: number }>(
             },
           },
           ...tally ? [tally.more] : [],
-          {
+          ...own ? [] : [{
             entity: { eid: space.eid },
             spend: {
               month,
@@ -322,7 +339,7 @@ export let reserved = async <T extends { dollars: number }>(
               ...person ? { person } : {},
               held: true,
             },
-          },
+          }],
         ],
       }
       // Holding budget changes the reservation and the meter, not who can
