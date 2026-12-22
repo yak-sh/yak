@@ -136,7 +136,11 @@ await g.apply([
   order, then the rest by priority (none after every priority), then work an
   open task `requires` before work nothing waits on, then oldest first. A board
   that says `.order=queue` is a default order with hand placement on top: set
-  `filed.rank` to move an item up, clear it to return it to the default.
+  `filed.rank` to move an item up, clear it to return it to the default. It also
+  ranks `.order=quiet`, what matters that was left alone: the longest since it
+  was written to, commented on, or anything it `requires` was written to, where
+  each priority step and serving a goal (a `satisfies` edge leaves it) count as
+  30 more days.
 - `@yaks/project/tools`: `runs(host, options)` supplies the two checks above;
   `options.through` chooses containment relation tags.
 - `@yaks/project/views`: `destinations`, the Projects and Saved searches pages a

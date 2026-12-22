@@ -1,4 +1,5 @@
 // `.order=queue`: hand-ranked work first, then priority, blocking and age.
+// `.order=quiet`: the longest left alone, with a head start for importance.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { loadVocab, type PropSchema } from '@yaks/vocab'
@@ -24,6 +25,9 @@ let vocab = loadVocab({
       to: { type: 'string', ref: 'entity' },
     }),
     requires: comp({}),
+    satisfies: comp({}),
+    updated: comp({ at }),
+    comment: comp({ target: { type: 'string', ref: 'entity' } }),
   },
 })
 
@@ -78,5 +82,65 @@ test('.order=queue: ranked first, then priority, blocking work, oldest', () => {
   assertEquals(
     found(`${asks} .order=queue .limit=3 .after=p0`),
     order.slice(3, 6),
+  )
+})
+
+test('.order=quiet: longest left alone, sooner for priority and goals', () => {
+  let db = open(':memory:')
+  using _close = { [Symbol.dispose]: () => db.close() }
+  let store = storage(db, vocab, { extend: extend() })
+  store.install()
+  // `d` days after the start of October.
+  let on = (d: number) => new Date(Date.UTC(2026, 9, d)).toISOString()
+  let task = (eid: string, priority: number, d: number) => ({
+    entity: { eid },
+    doc: { title: eid },
+    filed: { priority },
+    created: { at: on(1) },
+    updated: { at: on(d) },
+  })
+  let link = (eid: string, rel: string, from: string, to: string) => ({
+    entity: { eid },
+    edge: { from, to },
+    [rel]: {},
+  })
+  store.tx((tx) =>
+    tx.patch([
+      task('p1-left', 1, 2),
+      task('p1-fresh', 1, 80),
+      task('p0', 0, 45),
+      task('p2-forgotten', 2, -40),
+      task('pilot', 1, 25),
+      task('talked-about', 1, 2),
+      task('milestone', 1, 2),
+      task('step', 1, 70),
+      { entity: { eid: 'goal' } },
+      link('s1', 'satisfies', 'pilot', 'goal'),
+      link('r1', 'requires', 'milestone', 'step'),
+      {
+        entity: { eid: 'c1' },
+        comment: { target: 'talked-about' },
+        created: { at: on(75) },
+      },
+    ])
+  )
+  assertEquals(
+    store.read('.filed .order=quiet').map((b) => b.entity.eid),
+    [
+      'p2-forgotten', // -40 + 60 = 20
+      'pilot', // 25 + 30 - 30 = 25
+      'p1-left', // 2 + 30 = 32
+      'p0', // 45
+      'step', // 100
+      'milestone', // its step moved on 70: 100
+      'talked-about', // 75 + 30
+      'p1-fresh', // 80 + 30
+    ],
+  )
+  assertEquals(
+    store.read('.filed .order=quiet .limit=2 .after=pilot').map((b) =>
+      b.entity.eid
+    ),
+    ['p1-left', 'p0'],
   )
 })

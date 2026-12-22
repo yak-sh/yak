@@ -12,7 +12,7 @@ import type { Plugin } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import { projects } from './plugin.ts'
 
-export { extend, QUEUE } from './queue.ts'
+export { extend, QUEUE, QUIET } from './queue.ts'
 
 /** The project work is filed under, the filing, and the board over it. */
 export let plugins = (
