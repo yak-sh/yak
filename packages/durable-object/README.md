@@ -49,7 +49,10 @@ hour (`WINDOWS`). Two conditions are reported as they happen:
   with the shape; the ratio alone does not establish which indexes the engine
   used.
 - `Runaway`: the object's statements together passed a window's rows. It is
-  reported once for that window, with the costliest shapes.
+  reported once for that window, with the costliest shapes. Its `fault` names
+  the costliest statement, so a different one running away on the same object is
+  a different bug; when statements too small or too many to name spent more, it
+  names none.
 
 A host names where the reports go once, before its first driver:
 `bounded(ctx.storage, { report, refuse })`. Every driver over that storage

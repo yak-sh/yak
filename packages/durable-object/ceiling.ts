@@ -46,7 +46,15 @@
 // unkept loses less than half a window.
 
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { type Cost, finish, type Group, group, id, tally } from './profile.ts'
+import {
+  type Cost,
+  type Entry,
+  finish,
+  type Group,
+  group,
+  id,
+  tally,
+} from './profile.ts'
 
 /** Rows read and written, as a meter adds them up ({@link Ceiling.metered}). */
 export type Rows = { read: number; written: number }
@@ -204,7 +212,8 @@ export let stopped = (error: unknown): error is Stopped =>
   typeof (error as { retry?: { after?: unknown } }).retry?.after == 'number'
 
 /** What a report is filed under: `fault` groups its occurrences on one bug
- * for a runaway, and `tags` name the statement. The host adds which object.
+ * by the statement that scanned or ran away, and `tags` name it. The host adds
+ * which object to a runaway's.
  * A scan is a warning: the statement ran, but read more than expected. */
 export type Told = {
   fault: string
@@ -329,6 +338,12 @@ let amount = (c: Cost, k: Kind) => k == 'read' ? c.rowsRead : c.rowsWritten
 let unnamed = (s: Span, k: Kind) =>
   `${rows(amount(s.all.other, k))} rows ${k} by statements too small or ` +
   `too many to name`
+// The statement a runaway is filed under, so another one that runs away on the
+// same object is a bug of its own: the costliest this instance saw, by the key
+// a scan has. None when the rows it cannot name outweigh it, since a statement
+// that spent less than they did is not what ran away.
+let culprit = (s: Span, k: Kind, top?: Entry) =>
+  top && amount(top, k) >= amount(s.all.other, k) ? `|${top.id}` : ''
 let earlier = (s: Span, k: Kind) =>
   `${rows(s.earlier[k])} rows ${k} before this instance began`
 
@@ -353,7 +368,7 @@ let span = (ms: number) => ms >= HOUR ? `${ms / HOUR} h` : `${ms / 60_000} min`
  * equal(said.map((s) => s.split('|')[0]), ['Scan scan'])
  * c.admit(false)
  * ran(900_000, 900_000)
- * equal(said.at(-1), 'Runaway runaway|read')
+ * equal(said.at(-1)?.startsWith('Runaway runaway|read|'), true)
  * equal((await throws(() => c.admit(false))) instanceof Stopped, true)
  * equal(c.free(() => (c.admit(true), 'kept')), 'kept')
  * equal(c.stopped(), 60_000)
@@ -692,7 +707,7 @@ export let ceiling = (
                 : ''),
           ),
           {
-            fault: `runaway|${k}`,
+            fault: `runaway|${k}${culprit(s, k, top[0])}`,
             level: 'error',
             tags: {
               rows: String(n),

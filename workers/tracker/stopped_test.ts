@@ -149,10 +149,9 @@ let endedKept = [
 ]
 
 test('a report to a stopped tracker comes back on the queue when its window ends', () => {
-  equal(
-    (runaway.body[0].error as { fault?: string }).fault,
-    'runaway|written|' + platform,
-  )
+  let { fault } = runaway.body[0].error as { fault: string }
+  ok(fault.startsWith('runaway|written|'))
+  ok(fault.endsWith('|' + platform))
   equal((runaway.body[0].error as { level: string }).level, 'error')
   equal(stoppedSaid, ['ack', 'ack'])
   equal(setBack, [

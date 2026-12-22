@@ -195,10 +195,10 @@ export class Tracker extends Durable {
   ) {
     // A statement of this tracker's that scans, and the tracker past the rows
     // it may read or write, told where the statement ran: a scan is a warning
-    // keyed by statement, a runaway a bug keyed by scope. Past a window it takes
-    // no statement until the window ends: a door answers how long to wait,
-    // intake is delivered again then (./queue.ts), and the alarm comes back
-    // then for the work it owes.
+    // keyed by statement, a runaway a bug keyed by statement and scope. Past a
+    // window it takes no statement until the window ends: a door answers how
+    // long to wait, intake is delivered again then (./queue.ts), and the alarm
+    // comes back then for the work it owes.
     super(ctx)
     this.#windows = windows
     this.scope = ctx.id.name ?? platform

@@ -477,6 +477,48 @@ test('a written runaway names what wrote, never statements that only read', () =
   ]])
 })
 
+// The faults told when each group of statements passes a minute of its own.
+let faults = (
+  ...minutes: [shape: string, rows: number, times?: number][][]
+) => {
+  let at = 0, told: string[] = []
+  let c = ceiling({
+    windows: [{ ms: 60_000, read: 1_000_000, written: 1_000 }],
+    now: () => at,
+    report: (_, { fault }) => told.push(fault),
+  })
+  for (let minute of minutes) {
+    for (let [shape, rowsRead, times = 1] of minute) {
+      for (let i = 0; i < times; i++) {
+        c.count({
+          shape: () => shape,
+          rowsRead,
+          rowsWritten: 0,
+          returned: rowsRead,
+        })
+      }
+    }
+    at += 60_000
+  }
+  return told
+}
+
+test('a runaway is filed under the statement that ran away', () => {
+  let [a, again, b] = faults(
+    [['small', 2_000], ['a', 2_000_000]],
+    [['a', 1_500_000]],
+    [['a', 5_000], ['b', 2_000_000]],
+  )
+  ok(a.startsWith('runaway|read|'))
+  equal(again, a)
+  ok(b.startsWith('runaway|read|'))
+  ok(b != a)
+})
+
+test('a runaway of statements too small to name is filed under none', () => {
+  equal(faults([['a', 5_000], ['tiny', 999, 1_000]]), ['runaway|read'])
+})
+
 // A ceiling whose rows past a window are bought, and what it was asked.
 let paying = (
   answer: (kind: string, rows: number) => true | string | Error,

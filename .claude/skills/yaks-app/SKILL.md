@@ -480,7 +480,7 @@ A query that works on the box can be refused in a store.
   files a `Scan` bug, one for each statement shape, tagged with the shape and
   the object. An object past 50 million rows read or 100,000 written in a minute
   (200 million and 500,000 in an hour) files a `Runaway` bug for that object
-  with its costliest shapes. Cloudflare has no spend cap and its budget alerts
+  and its costliest statement, with its costliest shapes. Cloudflare has no spend cap and its budget alerts
   arrive a day late, so these are how a cost is seen. No statement's condition
   goes without an index (the owner, verbatim: "no scanning tables. and no
   scanning _all_ tables"): the fix for a `Scan` bug is an index or a different
