@@ -5,7 +5,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { as, col, insert, isNull, lit, scan, select, val } from '@yaks/sql'
 import { open as checkpointing } from './checkpoint_worker.ts'
-import { open } from './db.ts'
+import { filled, open } from './db.ts'
 
 let value = (v: number) => select({ cols: [as(val(v), 'value')] })
 
@@ -207,3 +207,20 @@ let scratch = () => {
   let sql = open(':memory:')
   return { ...sql, [Symbol.dispose]: sql.close }
 }
+
+test('a WAL past its mark is seen through a symlink to the file', () => {
+  let dir = Deno.makeTempDirSync()
+  Deno.mkdirSync(`${dir}/disk`)
+  Deno.writeFileSync(`${dir}/disk/graph.db`, new Uint8Array())
+  Deno.symlinkSync(`${dir}/disk/graph.db`, `${dir}/link.db`)
+  let sql = open(`${dir}/link.db`)
+  try {
+    sql.query({ t: 'create table', name: 't', cols: [{ name: 'x' }] })
+    let size = Deno.statSync(`${dir}/disk/graph.db-wal`).size
+    assert(filled(sql, size)())
+    assert(!filled(sql, size + 1)())
+  } finally {
+    sql.close()
+    Deno.removeSync(dir, { recursive: true })
+  }
+})

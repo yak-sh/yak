@@ -104,6 +104,23 @@ export let open = (
   return d
 }
 
+/** Whether this database's WAL file holds `wal` bytes. SQLite keeps it beside
+ * the file it opened, which a symlink's own name is not: the box's graph is
+ * opened through one, and a WAL looked for beside the link was never found, so
+ * nothing was checkpointed and it grew past 14 GB (T-8874). */
+export let filled = (d: Driver, wal: number): () => boolean => {
+  let main = d.query({ t: 'pragma', name: 'database_list' })
+    .find((r) => r.name == 'main')
+  let log = `${main!.file}-wal`
+  return () => {
+    try {
+      return io.statSync(log).size >= wal
+    } catch {
+      return false
+    }
+  }
+}
+
 // WAL mode with WAL's crash-safe pairing `synchronous = normal`, a WAL of `wal`
 // bytes, and its checkpoints on ./checkpoint.ts's thread.
 let logged = (d: Opened, path: string, wal: number) => {
@@ -132,14 +149,7 @@ let logged = (d: Opened, path: string, wal: number) => {
   // size, read after a statement that committed.
   set('wal_autocheckpoint', 0)
   let checkpoints = checkpoint(path)
-  let log = `${path}-wal`
-  let full = () => {
-    try {
-      return io.statSync(log).size >= wal
-    } catch {
-      return false
-    }
-  }
+  let full = filled(d, wal)
   let query = d.query
   d.query = (s) => {
     let rows = query(s)
