@@ -149,6 +149,10 @@ let space = (name: string, note: string, logo?: string) =>
 let LOGO =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e8b04a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23b4462b'/%3E%3C/svg%3E"
 
+// A space's logo in a Select's box. A drawn initial is visible text, so
+// beside the name it would read "SStudio", words its label does not hold.
+let logo = h(Identity.Avatar, { as: 'img', mod: 'small', src: LOGO, alt: '' })
+
 let sorts = [
   h(Select.Option, { 'aria-selected': 'true' }, 'Recent'),
   h(Select.Option, { mod: 'hover' }, 'Name'),
@@ -160,10 +164,14 @@ let spaces = [
   h(Select.Option, { mod: 'hover' }, space('Craft & Concept', 'Ember')),
 ]
 
+// A box's name holds the words it shows (WCAG 2.5.3): what it chooses,
+// then what is chosen.
 let open = (
   scheme?: 'light' | 'dark',
   button: unknown[] = [h(Select.Value, {}, 'Recent')],
   options: unknown[] = sorts,
+  label = 'Sort: Recent',
+  list = 'Sort',
 ) =>
   h(
     'div',
@@ -179,7 +187,7 @@ let open = (
     h(
       Menu.Fold,
       { open: true },
-      h(Select.Button, { 'aria-label': 'Sort' }, ...button as never[]),
+      h(Select.Button, { 'aria-label': label }, ...button as never[]),
       // Drawn in place: Select.List is a popover, shown only once opened.
       h(
         Menu,
@@ -187,7 +195,7 @@ let open = (
           mod: 'below',
           role: 'listbox',
           className: 'Select_List',
-          'aria-label': 'Sort',
+          'aria-label': list,
         },
         ...options as never[],
       ),
@@ -216,7 +224,7 @@ let controls = (height?: string) =>
         h(
           Select.Button,
           { 'aria-label': 'Change space: Studio' },
-          h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'S'),
+          logo,
           h(Select.Value, {}, 'Studio'),
         ),
       ),
@@ -255,7 +263,7 @@ export let specimens = (): Specimen[] => [
       h(
         Select.Button,
         { 'aria-label': 'Change space: Studio' },
-        h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'S'),
+        logo,
         h(Select.Value, {}, 'Studio'),
       ),
     ),
@@ -264,10 +272,13 @@ export let specimens = (): Specimen[] => [
   ['Select, open, dark', open('dark')],
   [
     'Select, open, spaces',
-    open('light', [
-      h(Identity.Avatar, { as: 'img', mod: 'small', src: LOGO, alt: '' }),
-      h(Select.Value, {}, 'Studio'),
-    ], spaces),
+    open(
+      'light',
+      [logo, h(Select.Value, {}, 'Studio')],
+      spaces,
+      'Change space: Studio',
+      'Spaces',
+    ),
   ],
   [
     'Space picker with a scrollable list',

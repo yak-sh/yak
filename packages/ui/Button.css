@@ -58,6 +58,13 @@
     cursor: progress;
     pointer-events: none;
   }
+  /* Pressed, the face darkens; the ink moves toward the text so it still
+     reads at AA on it. A filled press (Button-go) darkens its fill instead. */
+  &:not(.Button-go):active:not(:disabled, [aria-busy='true'], [aria-pressed='true']),
+  &.Button:not(.Button-go)[data-example='active'] {
+    --button-color: color-mix(in srgb, var(--ink, var(--button-ink)) 60%,
+      var(--text));
+  }
   :where([data-yak-kit]) &[aria-pressed='true'] {
     --button-line: var(--accent);
     --button-fill: color-mix(in srgb, var(--accent) 15%, var(--bg));
