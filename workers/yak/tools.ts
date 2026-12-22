@@ -8373,6 +8373,15 @@ let OURS: Row[] = [
           listing.seats,
         )
         : listing.seats
+      // A space named without a seat in the listing (the admin's standing)
+      // has its apps and people read for it.
+      let seated = new Set(listing.seats.map((s) => s.space.eid))
+      if (seats.some((s) => !seated.has(s.space.eid))) {
+        listing = await ctx.dir.listingIn(
+          seats.map((s) => ({ seat: '', own: false, ...s })),
+          ctx.person,
+        )
+      }
       let held = new Set(seats.map((s) => s.space.eid))
       let whole = listing.apps.filter((a) => held.has(a.space))
       let exact = named == null ? whole : whole.filter((a) => a.slug == named)
@@ -8452,7 +8461,9 @@ let OURS: Row[] = [
       let tunneled = (s: (typeof seats)[number]) =>
         s.role == 'owner' && !!s.space.tunnel && !s.space.tunnelTrashed
       let chief = seats.some(tunneled) && await admin(ctx)
-      for (let { space, role } of seats) {
+      for (let { space, role, ...seat } of seats) {
+        // The admin reading a space they hold no seat in (tool.ts `seatIn`).
+        let borrowed = 'administrative' in seat
         let mine = every.filter((a) => a.space == space.eid)
         let them = gathered.get(space.eid)
         let apps = mine.filter((a) => !a.trashed)
@@ -8548,12 +8559,18 @@ let OURS: Row[] = [
             }
             : {},
           standing: standingOf(space, alive, now, ctx.env, hold),
-          ...chief && tunneled({ space, role }) ? { machine: true } : {},
+          ...chief && !borrowed && tunneled({ space, role })
+            ? { machine: true }
+            : {},
         })
         let home = apps.find((a) => a.home)
         lines.push(
           `${space.slug} — ${at}${home ? ` opens ${home.title}` : ''} — you ` +
-            `are ${an(role)} ${role}${
+            `${
+              borrowed
+                ? 'are the platform admin, with no seat in it'
+                : `are ${an(role)} ${role}`
+            }${
               space.trashed
                 ? ` — in the trash: ${
                   spaceRestoreHint(space.slug, role == 'owner')
@@ -8633,8 +8650,11 @@ let OURS: Row[] = [
       return {
         text: lines.join('\n'),
         value: { spaces },
-        // Only one space in hand has an unseen channel to append to.
-        space: seats.length == 1 ? seats[0]!.space : undefined,
+        // Only one space in hand has an unseen channel to append to, and only
+        // a member's: the admin reading it takes none of its news.
+        space: seats.length == 1 && !('administrative' in seats[0]!)
+          ? seats[0]!.space
+          : undefined,
       }
     },
   },

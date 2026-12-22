@@ -548,6 +548,12 @@ export let noApp = async (
       (slug == 'operator' || spaceRead
         ? ` ${ownStore(spaceRead ? String(slug) : space.slug).trimEnd()}`
         : '') +
+      (retained && here.some((a) => a.trashed)
+        ? ` In the trash: ${
+          here.filter((a) => a.trashed).slice(0, SHOWN)
+            .map((a) => `${a.slug} (eid ${a.eid})`).join(', ')
+        }.`
+        : '') +
       ` ${appList(space.slug)} lists active app slugs and trash eids.` +
       (retained
         ? ' Use an active app slug or the eid listed for a deleted app.'
@@ -1174,13 +1180,22 @@ export let spaceBin = (ctx: Ctx, args: Args) =>
 
 // A listing already has the caller's seats. Look up addresses it lacks,
 // including former slugs, and reuse its seats for the refusal's alternatives.
-export let seatIn = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
+// The platform's admin stands as an owner where they hold no seat (`roleIn`),
+// marked `administrative` so an answer can say the seat is not theirs.
+export let seatIn = async (
+  ctx: Ctx,
+  slug: string,
+  seats?: Seat[],
+): Promise<(Pick<Seat, 'space' | 'role'> & { administrative?: true })[]> => {
   let seat = seats?.find((s) => s.space.slug == slug)
   if (seat) return [seat]
   let space = await named(ctx, slug, seats)
   let role = await ctx.dir.role(space, ctx.person)
-  if (!role) throw await notMember(ctx, space, seats)
-  return [{ space, role }]
+  if (role) return [{ space, role }]
+  if (await admin(ctx)) {
+    return [{ space, role: 'owner', administrative: true }]
+  }
+  throw await notMember(ctx, space, seats)
 }
 
 // The caller's seat and the app are two directory reads with nothing between

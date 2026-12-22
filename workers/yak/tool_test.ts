@@ -237,3 +237,11 @@ test('a read naming a space as its app says it is a space and how to read it', a
     ],
   )
 })
+
+test('a miss by a tool that reads the trash names what is in it', async () => {
+  let space = { eid: 's', slug: 'checks' } as Space
+  let apps = [{ eid: 'e1', space: 's', slug: 'give', slugs: [], trashed: 'x' }]
+  let ctx = { dir: {}, person: 'p' } as unknown as Ctx
+  let miss = await noApp(ctx, space, 'D-1', apps as unknown as App[], true)
+  assert(miss.detail?.includes('In the trash: give (eid e1).'), miss.detail)
+})

@@ -466,6 +466,20 @@ test('the platform admin trashes and restores an app without a seat', async () =
     let admin = connector(k, k.owner.cookie)
     let outsider = await k.account()
     let stranger = connector(k, outsider.cookie)
+    // The admin lists a space they hold no seat in; a stranger does not.
+    let listed = await admin.answer('app_list', { space })
+    assertEquals(
+      (listed.value as { spaces: Listed[] }).spaces.map((s) =>
+        s.apps.map((a) => a.slug)
+      ),
+      [[at.app]],
+    )
+    assertStringIncludes(listed.text, 'you are the platform admin')
+    await assertRejects(
+      () => stranger.tool('app_list', { space }),
+      Error,
+      'not a member',
+    )
     let directory = meta(k)
     let [parent] = await directory.query(`.space.slug=${space}`)
     let [held] = await directory.query(
