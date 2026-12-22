@@ -438,6 +438,41 @@ equal(await (await ask('secret')).text(), 'abc')
 equal((await ask('wrong')).status, 401)
 ```
 
+## Text helpers
+
+```ts
+import {
+  chain,
+  linked,
+  mentioned,
+  reading,
+  recounted,
+  type Said,
+  since,
+} from '@yaks/chat'
+import { equal } from '@yaks/testing'
+
+let author = { id: '7', name: 'Ann' }
+let at = '2026-01-02T10:00:00Z'
+let one: Said = { id: '1', room: 'r', author, at, text: 'is it done?' }
+let two: Said = { ...one, id: '2', reply_to: '1', text: 'well?' }
+
+// A room read back, a line each, and what came after the bot's last answer.
+equal(recounted([one]), '[2026-01-02 10:00] (message 1) Ann: is it done?')
+equal(since([one, two], '1'), [two])
+// The messages a reply answers, oldest first.
+equal(await chain(two, async (id) => id == '1' ? one : undefined), [one])
+
+// A reply's links and names, written as the platform writes them.
+equal(linked('[docs](https://a.example)'), 'docs (https://a.example)')
+equal(
+  mentioned('@Ann, done', [{ name: 'Ann', account: '7' }], (a) => `<@${a}>`),
+  '<@7>, done',
+)
+// Which ids a path of a platform's API names.
+equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
+```
+
 ## Exports
 
 | Import               | What it offers                                                     |
