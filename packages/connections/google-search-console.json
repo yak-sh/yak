@@ -13,6 +13,9 @@
     "email",
     "https://www.googleapis.com/auth/webmasters"
   ],
+  "scope_labels": {
+    "https://www.googleapis.com/auth/webmasters": "See and manage the account’s Search Console sites"
+  },
   "params": {
     "access_type": "offline",
     "prompt": "consent"

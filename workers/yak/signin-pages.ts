@@ -3,6 +3,8 @@
 // off a sign-in, allowing an agent in and closing a space. Apart from pages.ts,
 // so a page that only serves a space never compiles the sign-in's phone
 // numbers or the connector's words (T-148886).
+import { reasonFor, type Why } from '@yaks/connections/why'
+import { Reason } from '@yaks/ui/Reason'
 import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
 import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
@@ -791,6 +793,10 @@ export let askConnect = (at: {
   refused: boolean
   /** the app's own address, to go back to */
   back: string
+  /** why the app asks, in its maker's words */
+  why?: Why
+  /** what connecting asks for, in plain words */
+  access?: string[]
   say?: string
   no?: boolean
 }, env: Host = {}) =>
@@ -825,8 +831,19 @@ export let askConnect = (at: {
             ),
           )
           : null,
-        empty: at.on && !at.keyed,
+        empty: at.on && !at.keyed && at.held && !at.refused,
       },
+      !at.held || at.refused
+        ? h(Reason, {
+          of: [reasonFor(at.why, {
+            app: at.app,
+            service: at.face.title,
+            keyed: at.keyed,
+            each: true,
+          })],
+          access: at.access,
+        })
+        : null,
       howTo(at.face, !at.held || at.refused),
       said(at.say, at.no),
       !at.on

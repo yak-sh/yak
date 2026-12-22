@@ -206,6 +206,7 @@ test('connections: the space’s ask of each person offers nothing to connect, a
           account: '',
           title: '',
           lacking: [],
+          access: [],
           keyed: true,
           hosts: [],
           about: null,
@@ -268,6 +269,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
     account: '',
     title: '',
     lacking: [],
+    access: [],
     keyed: true,
     hosts: [],
     about: null,
@@ -409,6 +411,7 @@ let added = (held: Held, listed = false) => ({
   account: '',
   title: '',
   lacking: [],
+  access: [],
   keyed: true,
   hosts: ['api.weather.test'],
   about: {
@@ -896,16 +899,14 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
     apps: [used({ title: 'Ada Website' })],
   })
   let connect = needed.dialog.querySelector('button[value="signin"]')!
-  assertStringIncludes(
-    connect.closest('.Form_Line')!.textContent!,
-    'Connect Weather to give Ada Website access through the account you choose.',
-  )
+  let reason = connect.closest('.Form_Line')!.previousElementSibling!
+  assertStringIncludes(reason.textContent!, 'Lets Ada Website use Weather.')
   assertEquals(needed.dialog.querySelector('.Modal_Actions'), null)
   let main = needed.dialog.querySelector('.Modal_Main')!
   let advanced = fold(main, 'Advanced')
   assertStringIncludes(main.firstElementChild!.textContent!, 'Local forecasts')
   assertStringIncludes(
-    connect.closest('.Form_Line')!.previousElementSibling!.textContent!,
+    reason.previousElementSibling!.textContent!,
     'Website · Documentation',
   )
   assertStringIncludes(

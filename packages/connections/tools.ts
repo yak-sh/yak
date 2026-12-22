@@ -9,6 +9,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { list, need } from './connections.ts'
 import { ABOUT, type About } from './integrations.ts'
+import { whyFrom } from './why.ts'
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -35,6 +36,7 @@ export let runs = (): Runs => ({
       binding: args.binding == null ? undefined : str(args.binding),
       separate: args.separate == true,
       direct: args.direct == null ? undefined : args.direct == true,
+      why: whyFrom(args.why),
       task: args.task == null ? undefined : str(args.task),
       keep: Array.isArray(args.keep) ? args.keep : undefined,
       ...about(args),

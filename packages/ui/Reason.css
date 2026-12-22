@@ -1,0 +1,19 @@
+/* Why a person is asked: each question small and muted over its answer, so
+   the answers read first at any width. */
+.Reason {
+  display: grid;
+  gap: var(--half-gap);
+  margin: 0;
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.Reason_Key {
+  color: var(--muted);
+}
+.Reason_Value {
+  margin: 0;
+}
+.Reason_Access {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}

@@ -6,7 +6,7 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as draw } from 'react-dom/server'
-import { type Entry, Records, specimens } from './Setup.ts'
+import { type Entry, Records, Setup, specimens } from './Setup.ts'
 
 let found: Entry = {
   purpose: 'Point www.grove.org at yaks.app.',
@@ -89,4 +89,12 @@ test('a question offers its choices as radios, each note under its words', () =>
     doc.querySelector('.Choices_Item .Setup_Choice .Choices_Note')!.textContent,
     'Recommended',
   )
+})
+
+test('a step’s mark is its service’s logo, an image', () => {
+  let { document } = parseHTML(
+    `<body>${draw(h(Setup.Mark, { src: 'https://x.test/logo.svg' }))}</body>`,
+  )
+  let img = document.querySelector('img.Logo_Mark.Setup_Mark')
+  equal(img?.getAttribute('src'), 'https://x.test/logo.svg')
 })

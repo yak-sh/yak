@@ -62,7 +62,7 @@
           "$id": "urn:uuid:24b792a7-7936-48ef-b903-3dc6aca9b7d3",
           "type": "object",
           "additionalProperties": { "type": "string" },
-          "description": "the permissions a reconnect would add, in words for the person signing in, keyed by OAuth scope"
+          "description": "what each OAuth scope lets an app do, in words for the person signing in, each a verb phrase (See your calendars), keyed by scope; scopes that say one thing may share its words"
         },
         "scope_separator": {
           "$id": "urn:uuid:bec544d7-450b-426a-b940-269167642252",
@@ -609,13 +609,36 @@
       "properties": {},
       "description": "the relation on a link from a task to the connection it asks a person for: the task shows the box the key is pasted in while the connection is needed, and is completed once the key is given, kept and checked"
     },
+    "why": {
+      "$id": "urn:uuid:d0cb4254-bff8-426a-a448-743fee3e8d01",
+      "component": true,
+      "type": "object",
+      "description": "Why a person is asked to do something, in their words, written by whoever asks and worn by the ask itself: an app's `uses` link to a connection it needs, or a host's own request. The card the person acts from shows it. What access a sign-in asks for is never written here, since it is read off the scopes requested",
+      "properties": {
+        "does": {
+          "$id": "urn:uuid:8f215b66-1a5a-4e92-8e16-64aa498a494a",
+          "type": "string",
+          "description": "what the app does with it, in the person's terms: Copies the Page's new posts to the website's News page"
+        },
+        "who": {
+          "$id": "urn:uuid:3a7a6840-3b4c-4a87-bd55-1adf15b2133d",
+          "type": "string",
+          "description": "who should do it and with which account, by name where known: Someone who manages the Loved First Page on Facebook"
+        },
+        "skipped": {
+          "$id": "urn:uuid:19051991-d8e9-4341-aac0-ee0978246067",
+          "type": "string",
+          "description": "what happens if nobody does it: The News page shows only stories written on the website"
+        }
+      }
+    },
     "connection_need": {
       "tool": true,
       "destructive": false,
       "noun": "connection",
       "verb": "need",
       "title": "Say an app needs a connection",
-      "description": "Say that an app or a task needs an outside service: an integration by name, and the scopes it asks for. It makes a connection with no credential, owned by a space or a person, which shows them what to connect; no key or token ever passes through this tool. For a service with no built integration, name it and give the hosts its key may be sent to, and a custom integration is made for it, owned by the asking space; give it instructions too, markdown for a person and their agent saying how to get the key (where to sign up, which page issues it, what to paste), and a title, tagline and site. Its owner asking again with any of those changes them. The owner may correct its hosts until a credential has been saved. If the hosts were left empty, the owner may still name them once afterward. Give fields when creating a custom integration that needs more than one value, such as a username and password. An existing integration supplies its own fields. A built integration also supplies its own hosts and description. With each, every person who uses the app connects their own instead, and the owner connects nothing. An app that already uses a connection through that integration is answered with it. With separate: true, the binding identifies a separate shared connection through that integration. Returns the applied bundles: JSON objects with entity ids and the components written, followed by the integration the connection goes through, its instructions among it, to walk the person through getting the key. Asked for a task, the task shows the person the box the key is pasted in, and is completed once the key is given, kept where keep says and checked.",
+      "description": "Say that an app or a task needs an outside service: an integration by name, and the scopes it asks for. It makes a connection with no credential, owned by a space or a person, which shows them what to connect; no key or token ever passes through this tool. Say why with it: what the app does with the connection, who should connect it and what happens if they skip it. For a service with no built integration, name it and give the hosts its key may be sent to, and a custom integration is made for it, owned by the asking space; give it instructions too, markdown for a person and their agent saying how to get the key (where to sign up, which page issues it, what to paste), and a title, tagline and site. Its owner asking again with any of those changes them. The owner may correct its hosts until a credential has been saved. If the hosts were left empty, the owner may still name them once afterward. Give fields when creating a custom integration that needs more than one value, such as a username and password. An existing integration supplies its own fields. A built integration also supplies its own hosts and description. With each, every person who uses the app connects their own instead, and the owner connects nothing. An app that already uses a connection through that integration is answered with it. With separate: true, the binding identifies a separate shared connection through that integration. Returns the applied bundles: JSON objects with entity ids and the components written, followed by the integration the connection goes through, its instructions among it, to walk the person through getting the key. Asked for a task, the task shows the person the box the key is pasted in, and is completed once the key is given, kept where keep says and checked.",
       "input": {
         "app": {
           "type": "string",
@@ -690,6 +713,24 @@
         "direct": {
           "type": "boolean",
           "description": "hand the app's code the key itself rather than a sentinel, for a key it must sign with; only for a pasted key"
+        },
+        "why": {
+          "type": "object",
+          "description": "why the person should connect it, shown on the card they connect it from. Always give all three, true of what the app does today, in plain words with no code or scope names",
+          "properties": {
+            "does": {
+              "type": "string",
+              "description": "what the app does with it, in the person's terms: Copies the Page's new posts to the website's News page"
+            },
+            "who": {
+              "type": "string",
+              "description": "who should do it and with which account, by name where known: Someone who manages the Loved First Page on Facebook"
+            },
+            "skipped": {
+              "type": "string",
+              "description": "what happens if nobody does it: The News page shows only stories written on the website"
+            }
+          }
         },
         "instructions": {
           "type": "string",

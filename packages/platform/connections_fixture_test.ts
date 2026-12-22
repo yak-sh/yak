@@ -46,6 +46,7 @@ export let shown = (
   about: null,
   listed: false,
   scopes: [],
+  access: [],
   lacking: [],
   apps: [],
   binding: name.toUpperCase(),

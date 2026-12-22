@@ -232,12 +232,12 @@ test('a connected account names the additional permission on its card and in its
   let calendar = shown('Calendar')
   calendar.keyed = false
   calendar.face.scopeLabels = {
-    tasks: 'permission to manage your tasks',
+    tasks: 'Manage your tasks',
   }
   calendar.lacking = ['tasks']
   let state = connections({ list: [calendar], open: calendar.integration })
   let root = page(undefined, state)
-  let hint = 'Reconnect to grant permission to manage your tasks.'
+  let hint = 'Reconnect so apps can manage your tasks.'
   for (let selector of ['.Cards .Card', 'dialog .Modal_Body:not([hidden])']) {
     equal(root.querySelector(selector)?.textContent?.includes(hint), true)
   }

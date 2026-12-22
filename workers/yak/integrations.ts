@@ -245,7 +245,7 @@ export let said = (all: Rated[], words: string, env: Host = {}) =>
             }`
             : '  connected with a key the person pastes'
           : `  connected by signing in to ${i.title || i.name}`,
-        `  add it: store_connection_need(app, integration: '${i.name}') in ` +
+        `  add it: store_connection_need(app, integration: '${i.name}', why) in ` +
         `a space of theirs, or ${addAt(env, i.name)}`,
       ].filter(Boolean).join('\n')
     ).join('\n\n') +

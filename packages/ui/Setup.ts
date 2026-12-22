@@ -7,7 +7,8 @@
  * address where it has one, so a long press copies or shares it) over a `Note`
  * of how it stands (a `State`) and what it holds up or waits on (`Unblocks`),
  * two lines at most, and a chevron saying it opens; open, its `Detail` holds
- * the asker's `Directions`, inset under the name and smaller, any `Records` to
+ * why it is asked (a `Reason`), the asker's `Directions`, inset under the
+ * name and smaller, any `Records` to
  * type in somewhere else, a `Button` to the page elsewhere where the step is
  * done, and the `Button` that does the step, inside the step's own pane.
  * Opening one step shuts the others (their shared `name`), and a step opens and
@@ -48,6 +49,7 @@ import { Dot } from './Dot.ts'
 import { Logo } from './Logo.ts'
 import { Notice } from './Notice.ts'
 import { Pairs } from './Pairs.ts'
+import { facebook, Reason } from './Reason.ts'
 import { State } from './State.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -497,6 +499,21 @@ export let specimens = (): Specimen[] => (group = 0, [
         ],
         true,
         'Connect',
+      ),
+    ]),
+  ],
+  [
+    'Setup, a step saying why',
+    card(true, [
+      step(
+        'Connect Facebook',
+        'Needed by Grove Website',
+        ['caution', 'Not connected'],
+        true,
+        'Connect',
+        undefined,
+        false,
+        h(Reason, facebook),
       ),
     ]),
   ],

@@ -31,6 +31,11 @@ export type Standing = {
   reason: string
 }
 
+/** Whether a person connects it by pasting a key rather than signing in:
+ * one with no token endpoint and no broker to sign in through. */
+export let keyed = (i: Pick<Integration, 'token' | 'broker'>): boolean =>
+  !i.token && !i.broker
+
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
 

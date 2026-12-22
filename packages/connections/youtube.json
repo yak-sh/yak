@@ -11,6 +11,9 @@
   "scopes": [
     "https://www.googleapis.com/auth/youtube.readonly"
   ],
+  "scope_labels": {
+    "https://www.googleapis.com/auth/youtube.readonly": "See the account’s YouTube channel, videos and playlists"
+  },
   "params": {
     "access_type": "offline",
     "prompt": "consent"

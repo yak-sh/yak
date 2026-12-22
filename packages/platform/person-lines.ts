@@ -160,6 +160,7 @@ let DIRECTORY_VIEWS = [
   // mark that a step outside yaks.app is done (blockers).
   'need',
   'directions',
+  'why',
   'done',
   // A space's domains and phone numbers (space-pages).
   'hostname',
@@ -233,6 +234,7 @@ export let personChanges = (bundles: Bundle[]) => {
         'answered',
         'refused',
         'uses',
+        'why',
         'mcp_server',
         'app_permission',
       ].some((key) => key in b)

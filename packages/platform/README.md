@@ -152,6 +152,9 @@ A step is one thing. The test is: can this be completed in isolation?
   numbered list.
 - A step that can only be done after another names it in `need.requires`. It
   shows as waiting, saying what it waits on, until that step is done.
+- `why{does, who, skipped}` (@yaks/connections) says what the step is for, who
+  should do it and what happens if they skip it. Write all three on every need;
+  a `marked` step has no reason of its own to fall back on.
 - `directions{body}` carries only what has no completion of its own: open a
   page, sign in, which value goes in which box. It never points at a control
   ("choose Set up payments below"): the step's own button, inside its pane, does
@@ -206,6 +209,11 @@ yaks.app:
       "title": "Apply for nonprofit pricing",
       "link": "https://support.stripe.com/questions/nonprofit-pricing-program",
       "requires": "$pay"
+    },
+    "why": {
+      "does": "Lowers the fee Stripe takes from each donation.",
+      "who": "Someone who can sign in to the church's Stripe account.",
+      "skipped": "Donations still arrive, at Stripe's standard fee."
     },
     "directions": {
       "body": "Sign in to the church's Stripe account first."

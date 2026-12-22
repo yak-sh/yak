@@ -142,6 +142,7 @@ let connectionPage = (open?: string) =>
         account: '',
         title: '',
         lacking: [],
+        access: [],
         keyed: true,
         hosts: ['api.weather.test'],
         face: {

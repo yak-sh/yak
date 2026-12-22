@@ -27,6 +27,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Standing, VisitorPolicy } from '@yaks/connections'
+import type { Why } from '@yaks/connections/why'
 import type { Tier } from './plans.ts'
 import type { Shown as RemoteServer } from '@yaks/connections/mcp'
 
@@ -51,7 +52,7 @@ export type Face = {
   connects?: 'key' | 'signin' | 'client'
   visitors?: VisitorPolicy
   broker?: string
-  /** the permissions a reconnect would add, keyed by OAuth scope */
+  /** what each OAuth scope lets an app do, a verb phrase, by scope */
   scopeLabels?: Record<string, string>
   site: string
   /** its integration's name, which a logo kept elsewhere is served by */
@@ -99,6 +100,8 @@ export type Using = {
   anyone: boolean
   /** the space's side of an ask each person answers with their own */
   each: boolean
+  /** why it asks, in the asker's words */
+  why?: Why
   /** the calls it made through it this month (@yaks/egress `calls`) */
   calls: number
   /** the most calls a month it may make, or null for no limit */
@@ -143,6 +146,9 @@ export type Shown = {
    * or built */
   listed: boolean
   scopes: string[]
+  /** what connecting it asks for, in plain words (@yaks/connections/why
+   * `accessOf`) */
+  access: string[]
   /** the scopes its integration now asks for that it lacks: signing in again
    * would give it them */
   lacking: string[]

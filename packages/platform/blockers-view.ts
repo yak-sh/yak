@@ -4,8 +4,8 @@
  * and the pane opens on each step with what it holds up and how it stands. Done steps sit checked and shut at the
  * top, the next step that can be done opens by itself, and the steps waiting
  * on another sit shut below, saying what they wait on, so the person never
- * rereads the list to find their place. A step opens to the asker's
- * directions, any records to add elsewhere with their names and values to
+ * rereads the list to find their place. A step opens to why it is asked
+ * (@yaks/ui `Reason`), the asker's directions, any records to add elsewhere with their names and values to
  * copy, a link to the page outside yaks.app where it is done, and its
  * button, inside its own pane: a link to the page where it is done, or a
  * press that does it there (`NEED`). Each step's name is a link to its own
@@ -26,6 +26,7 @@ import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
 import { Icon } from '@yaks/ui/Icon'
+import { Reason } from '@yaks/ui/Reason'
 import { Check, Records, Setup } from '@yaks/ui/Setup'
 import { pane, Sidecar } from '@yaks/ui/Sidecar'
 import { State } from '@yaks/ui/State'
@@ -142,6 +143,7 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
       h(
         Setup.Detail,
         null,
+        b.why?.length ? h(Reason, { of: b.why, access: b.access }) : null,
         b.directions
           ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
           : null,

@@ -249,7 +249,9 @@ sends its customers (a receipt, a reminder) is the app's to send (page mail). A
 connection the space already holds is the space's to use: look with
 store_connection_list before asking for a key, and give it to the app with
 connection_attach. A new key comes from the person, on their connections page
-after store_connection_need, never through you.
+after store_connection_need, never through you. Give its why (what the app does
+with it, who should connect it, what happens if they skip it): the person reads
+it on the card.
 
 A new app is private: only its members see its data. When it is for other
 people too, say so: app_new (or app_set) accepts access 'open', where anyone

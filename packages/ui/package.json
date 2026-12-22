@@ -52,6 +52,7 @@
     "./Dot": "./Dot.ts",
     "./Dock": "./Dock.ts",
     "./Sidecar": "./Sidecar.ts",
+    "./Reason": "./Reason.ts",
     "./Setup": "./Setup.ts",
     "./Loading": "./Loading.ts",
     "./Transcript": "./Transcript.ts",

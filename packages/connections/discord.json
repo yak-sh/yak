@@ -12,6 +12,10 @@
     "bot",
     "identify"
   ],
+  "scope_labels": {
+    "bot": "Add a bot to the server you choose",
+    "identify": "See the account’s Discord name and picture"
+  },
   "params": {
     "permissions": "2832883223227456"
   },

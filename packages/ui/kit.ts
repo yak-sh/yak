@@ -70,6 +70,7 @@ import * as errorNotice from './ErrorNotice.ts'
 import * as palette from './Palette.ts'
 import * as layer from './Layer.ts'
 import * as dock from './Dock.ts'
+import * as reason from './Reason.ts'
 import * as setup from './Setup.ts'
 import * as sidecar from './Sidecar.ts'
 import * as shares from './Shares.ts'
@@ -232,6 +233,7 @@ let modules = {
     Panes: panes,
     Layer: layer,
     Dock: dock,
+    Reason: reason,
     Setup: setup,
     Sidecar: sidecar,
     Overlay: overlay,

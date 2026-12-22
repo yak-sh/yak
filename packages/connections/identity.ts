@@ -9,6 +9,9 @@ export let INTEGRATION = 'integration'
 export let CONNECTION = 'connection'
 export let USES = 'uses'
 export let ASKS = 'asks'
+/** Why a person is asked, worn by whatever asks: an app's `uses` link, or a
+ * host's own request (./why.ts). */
+export let WHY = 'why'
 /** The mark on a connection whose brokered grant is held for the account
  * that approved it (@yaks/connections `settle`). */
 export let APPROVING = 'approving'

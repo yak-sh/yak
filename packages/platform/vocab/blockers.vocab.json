@@ -50,6 +50,22 @@
           "$id": "urn:uuid:4a37469a-085d-4854-a37f-344ac665c315",
           "type": "string"
         },
+        "why": {
+          "$id": "urn:uuid:81f835de-36da-497b-998b-79ac48d4182b",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "why the person is asked, one {app, does, who, skipped} for each app that asks (@yaks/connections/why), the asker's words or what holds of any such step"
+        },
+        "access": {
+          "$id": "urn:uuid:876d5565-449e-41a2-9ea7-482b01a5ff24",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "for a connection, what connecting it asks for, in plain words, read off the scopes requested"
+        },
         "directions": {
           "$id": "urn:uuid:08ffa381-5437-4fb7-bd14-c3dd0046c4b7",
           "type": "string"

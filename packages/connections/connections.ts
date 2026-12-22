@@ -108,10 +108,12 @@ import {
   integrationEid,
   REFUSED,
   USES,
+  WHY,
 } from './identity.ts'
 import { through } from './graph.ts'
 import { holds, marksFor, probeOf, refusedFor } from './answers.ts'
 import { pasted } from './paste.ts'
+import { type Why, whyOf } from './why.ts'
 import { loginFields } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
@@ -154,6 +156,8 @@ export type Need = About & {
   separate?: boolean
   /** hand the app's code the key itself rather than a sentinel */
   direct?: boolean
+  /** why the app asks, in the words the person connecting it reads */
+  why?: Why
   /** the task that asks a person for the key, linked to it by `asks` */
   task?: Eid
   /** where else the key goes once it is given, besides the vault */
@@ -418,6 +422,10 @@ export let bindingOf = (integration: string): string =>
   integration.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^(?=\d)/, '_')
     .slice(0, 64)
 
+// The asker's reason, as its link wears it.
+let worn = (why: Why | undefined): Record<string, Why> =>
+  why ? { [WHY]: why } : {}
+
 // The link from an app, saying what its code reads the connection by,
 // whether each person connects their own, and whether visitors call out
 // through it where that was said.
@@ -430,9 +438,11 @@ let linked = (
     each?: boolean
     separate?: boolean
     anyone?: boolean
+    why?: Why
   },
 ): Bundle => ({
   ...link(app, USES, to),
+  ...worn(u.why),
   [USES]: {
     binding: u.binding,
     ...u.direct ? { direct: true } : {},
@@ -522,7 +532,11 @@ let movedUses = async (read: Read, from: Eid[], to: Eid): Promise<Bundle[]> => {
     let app = far(l, 'to')
     if (kept.has(app)) continue
     kept.add(app)
-    moved.push({ ...link(app, USES, to), [USES]: comp(l, USES) })
+    moved.push({
+      ...link(app, USES, to),
+      [USES]: comp(l, USES),
+      ...worn(whyOf(l)),
+    })
   }
   return moved
 }
@@ -678,7 +692,13 @@ let asked = async (
       `a key each person connects is theirs, and is never handed to the app`,
     )
   }
-  let u = { binding, direct: !!a.direct, each: a.each, separate: a.separate }
+  let u = {
+    binding,
+    direct: !!a.direct,
+    each: a.each,
+    separate: a.separate,
+    why: a.why,
+  }
   // Said again of one that stands, it is its owner's change to make.
   let retold = [
     ...i && Object.keys(about).length ? await set(read, a) : [],
@@ -711,7 +731,7 @@ let asked = async (
         )
       }
     }
-    let said = a.binding != null || a.direct != null
+    let said = a.binding != null || a.direct != null || !!a.why
     let patch = {
       ...a.binding != null ? { binding: a.binding } : {},
       ...a.direct != null ? { direct: a.direct || null } : {},
@@ -726,6 +746,7 @@ let asked = async (
         ? [{
           ...link(a.app!, USES, used.connection.entity.eid),
           [USES]: patch,
+          ...worn(a.why),
         }]
         : [],
       ...retold,
@@ -851,6 +872,7 @@ export let carry = async (
         binding: typeof u.binding == 'string' ? u.binding : undefined,
         direct: u.direct == true,
         separate: u.separate == true,
+        why: whyOf(l),
       })
     }
   }
@@ -1097,6 +1119,7 @@ export let attach = async (
       direct: false,
       separate: u.separate == true,
       anyone: a.anyone ?? (typeof u.anyone == 'boolean' ? u.anyone : undefined),
+      why: whyOf(old?.link),
     }),
   ]
 }
@@ -2242,6 +2265,7 @@ let reasked = async (b: Bundle, was: Bundle[], owners?: Owners) => {
         binding: u.binding,
         ...u.separate ? { separate: true } : {},
       },
+      ...worn(whyOf(l)),
     })
   }
   return out

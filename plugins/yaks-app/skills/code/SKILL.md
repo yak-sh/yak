@@ -798,7 +798,10 @@ What they do not guarantee:
 ## API keys and connections
 
     store_connection_need(app, owner: space, integration: 'ESV',
-      hosts: ['api.esv.org'])
+      hosts: ['api.esv.org'], why: {
+        does: 'Shows the text of each Bible passage on the sermon pages.',
+        who: 'Anyone who can sign up for a free key at api.esv.org.',
+        skipped: 'Sermon pages name the passage without its text.' })
     store_connection_list()  → what is connected in the selected space, and to which apps
 
 Look first with `store_connection_list`: a connection the space already holds,
@@ -815,6 +818,12 @@ response. Never ask the person to paste a key to you, and never invent one. The
 app reads it by its **binding**: the integration's name in capitals (`ESV`), or
 the `binding` you give. Set `separate: true` and give each request its own
 `binding` when the app needs several credentials through the same integration.
+
+Say `why` each time, in the person's words, since the card they connect it from
+shows it: `does`, what the app does with the connection today; `who`, who should
+connect it and with which account, by name where you know it; and `skipped`,
+what happens if nobody does. What access a sign-in asks for is added by
+yaks.app, read off the scopes requested, so ask only for scopes the app uses.
 
 The person can also do all of it on that page without you: **Add a key** with
 the service's name and the hosts it may be sent to, then, under the connection,

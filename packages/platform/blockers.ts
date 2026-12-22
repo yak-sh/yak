@@ -32,6 +32,12 @@
  * where), never pointing at a control, since the step's own button does its
  * action.
  *
+ * Every step says why (`why`): what it is for, who should do it and what
+ * happens if it is skipped, in the words of the `why{does, who, skipped}` its
+ * asker left on the app's `uses` link or the need, and for each part left out
+ * what holds of any step of its kind. A connection's says what access it asks
+ * for too, read off the scopes requested (@yaks/connections/why).
+ *
  * Each step's state is computed from those rows each time (`blockersOf`), so
  * a step is done the moment what fulfils it arrives, and a request is never
  * marked done by a flag (M-59035). A done need stays in the list, checked,
@@ -50,7 +56,15 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
-import { holds } from '@yaks/connections/answers'
+import { holds, keyed } from '@yaks/connections/answers'
+import type { Integration } from '@yaks/connections'
+import {
+  accessOf,
+  type Reason,
+  reasonFor,
+  type Why,
+  whyOf,
+} from '@yaks/connections/why'
 import { bareOf } from '@yaks/domains/attach'
 import type { Forwarding } from '@yaks/domains/setup'
 import { derivedEid } from '@yaks/graph/identity'
@@ -102,6 +116,10 @@ export type Blocker = {
   title: string
   logo?: string
   unblocks: string[]
+  /** why the person is asked, one for each app that asks */
+  why?: Reason[]
+  /** what connecting a connection asks for, in plain words */
+  access?: string[]
   state: Standing
   go: string
   href?: string
@@ -146,12 +164,21 @@ export type Held = {
   held: boolean
   /** its service refused the credential it holds */
   refused: boolean
+  /** what it asks for, where the asker named it */
+  scopes?: string[]
+  /** the account it was connected as */
+  account?: string
   directions?: string
 }
 
 /** An app's link to a connection it calls out through (`uses`), `each` when
  * every person who uses the app connects their own. */
-export type Use = { app: string; connection: string; each?: boolean }
+export type Use = {
+  app: string
+  connection: string
+  each?: boolean
+  why?: Why
+}
 
 /** A `need` row of the space, and whether a person marked it done. */
 export type Need = {
@@ -164,6 +191,7 @@ export type Need = {
   title?: string
   link?: string
   done?: boolean
+  why?: Why
 }
 
 /** What the payment provider is called, what it calls bank debits, and the
@@ -193,8 +221,8 @@ export type Asked = {
   lent: string[]
   /** each space a need names, its title by eid */
   spaces: Map<string, string>
-  /** each integration's title and the address of its logo, by name */
-  integrations: Map<string, { title: string; logo?: string }>
+  /** each integration's title, the address of its logo, and itself, by name */
+  integrations: Map<string, { title: string; logo?: string; of?: Integration }>
   provider: Provider
   /** each domain still to be pointed, as it stands, by its hostname's eid:
    * a step for each with a record to ask for */
@@ -322,6 +350,13 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       : n.of
     groups.set(key, [...groups.get(key) ?? [], n])
   }
+  let here = asked.space.title || slug
+  // Why each app asks for a need, `usual` for what its own words leave out.
+  let whys = (needs: Need[], usual: (app: string) => Why) =>
+    reasons(needs.map((n) => {
+      let app = n.app ? live.get(n.app)! : here
+      return { app, ...usual(app), ...n.why }
+    }))
   let step = (of: Of, needs: Need[]): Blocker => {
     let [first] = needs
     let base = {
@@ -341,6 +376,13 @@ export let blockersOf = (asked: Asked): Blocker[] => {
           ? { directions: [due, base.directions].filter(Boolean).join('\n\n') }
           : {},
         title: begun ? `Finish ${provider} setup` : `Set up ${provider}`,
+        why: whys(needs, (app) => ({
+          does:
+            `Lets ${app} take payments. ${provider} handles each payment and sends the money to your bank account.`,
+          who:
+            `Someone who can give ${provider} the legal and bank details of whoever is paid.`,
+          skipped: `${app} can’t take payments.`,
+        })),
         state,
         go: begun ? 'Continue setup' : 'Set up payments',
         href: managePath('selling', slug),
@@ -350,6 +392,11 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       return {
         ...base,
         title: `Turn on ${asked.provider.bankDebit ?? 'bank debits'}`,
+        why: whys(needs, (app) => ({
+          does: `Lets people pay ${app} straight from a bank account.`,
+          who: `Someone who can sign in to the ${provider} account.`,
+          skipped: 'People can still pay by card.',
+        })),
         state: seller?.bankDebit || seller?.house ? 'done' : 'off',
         go: 'Open payment methods',
         href: asked.provider.methods ?? managePath('selling', slug),
@@ -357,11 +404,16 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     }
     if (of == 'donation_loan') {
       let to = first.borrower ?? ''
+      let name = asked.spaces.get(to) ?? 'a space'
       return {
         ...base,
-        title: `Share your donation account with ${
-          asked.spaces.get(to) ?? 'a space'
-        }`,
+        title: `Share your donation account with ${name}`,
+        why: whys(needs, () => ({
+          does:
+            `Lets ${name} take donations, which go to ${here}’s ${provider} account.`,
+          who: `An owner of ${here}.`,
+          skipped: `${name} can’t take donations through ${here}.`,
+        })),
         state: asked.lent.includes(to) ? 'done' : 'ungranted',
         go: 'Share account',
       }
@@ -369,6 +421,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     return {
       ...base,
       title: first.title?.trim() || 'Finish this step',
+      ...first.why ? { why: whys(needs, () => ({})) } : {},
       state: first.done ? 'done' : 'unmarked',
       go: 'Mark done',
       ...first.link ? { link: first.link } : {},
@@ -382,9 +435,20 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     let still = !d.live && d.pending.length
       ? `Still waiting:\n\n${d.pending.map((p) => `- ${p}`).join('\n')}`
       : undefined
+    let place = d.app && live.get(d.app) || here
     return {
       request: eid,
       of: 'domain',
+      why: [{
+        does: `Makes ${place} open at ${d.name}.`,
+        who: `Someone who can sign in to ${
+          d.dns
+            ? `the ${d.dns.title} account for ${d.name}`
+            : `the account where ${d.name}’s DNS is managed`
+        }.`,
+        skipped:
+          `${d.name} won’t open ${place}. Its yaks.app address keeps working.`,
+      }],
       address: blockersPath(slug, eid),
       unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
       title: adding(d.name),
@@ -403,6 +467,16 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     return {
       request,
       of: 'forward',
+      why: [{
+        does: `Sends people who type ${f.name} to ${www}.`,
+        who: `Someone who can sign in to ${
+          f.dns
+            ? `the ${f.dns.title} account for ${f.name}`
+            : `the account where ${f.name}’s DNS is managed`
+        }.`,
+        skipped:
+          `People who type ${f.name} without www won’t be sent to ${www}.`,
+      }],
       address: blockersPath(slug, request),
       unblocks: f.app && live.has(f.app) ? holdsUp([live.get(f.app)!]) : [],
       title: `Send ${f.name} to ${www}`,
@@ -426,9 +500,9 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     .flatMap((c): Blocker[] => {
       let using = asked.uses.filter((u) =>
         u.connection == c.eid && !u.each && live.has(u.app)
-      ).map((u) => live.get(u.app)!)
+      )
       if (!using.length) return []
-      let unblocks = holdsUp(using)
+      let unblocks = holdsUp(using.map((u) => live.get(u.app)!))
       let face = asked.integrations.get(c.integration)
       let verb = c.held ? 'Reconnect' : 'Connect'
       return [{
@@ -438,6 +512,15 @@ export let blockersOf = (asked: Asked): Blocker[] => {
         title: `${verb} ${face?.title ?? c.integration}`,
         ...face?.logo ? { logo: face.logo } : {},
         unblocks,
+        why: reasons(using.map((u) =>
+          reasonFor(u.why, {
+            app: live.get(u.app)!,
+            service: face?.title ?? c.integration,
+            account: c.account,
+            keyed: !!face?.of && keyed(face.of),
+          })
+        )),
+        ...face?.of ? { access: accessOf(face.of, c.scopes ?? []) } : {},
         state: c.held ? 'broken' : 'needed',
         go: verb,
         href: `${managePath('connections', slug)}#${encodeURIComponent(c.eid)}`,
@@ -470,6 +553,11 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     .sort(([a, i], [b, j]) => place(a) - place(b) || rank(a) - rank(b) || i - j)
     .map(([b]) => b)
 }
+
+// One reason for each app asking, in the order their steps name them.
+let reasons = (all: Reason[]): Reason[] =>
+  [...new Map(all.map((r) => [JSON.stringify(r), r])).values()]
+    .sort((a, b) => (a.app ?? '').localeCompare(b.app ?? ''))
 
 let unique = (titles: string[]) => [...new Set(titles)].sort()
 
@@ -530,8 +618,8 @@ export let blockersRead = async (
   let [roster, held, links, asks, loans, serving, orders] = await Promise.all([
     known,
     read(line`.connection.owner=${space.eid}&?directions&?secret&?refused`),
-    read(line`.edge.from.app.space=${space.eid}&.uses`),
-    read(line`.need.space=${space.eid}&?directions&?done`),
+    read(line`.edge.from.app.space=${space.eid}&.uses&?why`),
+    read(line`.need.space=${space.eid}&?directions&?why&?done`),
     read(line`.donation_loan.lender=${space.eid}`),
     known.then((all) => {
       let live = all.flatMap((a) => a.trashed ? [] : [a.eid])
@@ -539,13 +627,20 @@ export let blockersRead = async (
     }),
     read(line`.domain_order.space=${space.eid}&!domain_refused`),
   ])
-  let connections = held.map((b): Held => ({
-    eid: b.entity.eid,
-    integration: String(comp<Held>(b, 'connection').integration),
-    held: holds(b),
-    refused: !!b.refused,
-    ...body(b) ? { directions: body(b) } : {},
-  }))
+  let connections = held.map((b): Held => {
+    let c = comp<
+      { integration: string; scopes: string[]; account: string; title: string }
+    >(b, 'connection')
+    return drop({
+      eid: b.entity.eid,
+      integration: String(c.integration),
+      held: holds(b),
+      refused: !!b.refused,
+      scopes: c.scopes,
+      account: c.title || c.account,
+      directions: body(b),
+    })
+  })
   let needs = asks.map((b): Need => {
     let need = comp<Need>(b, 'need')
     return drop({
@@ -557,6 +652,7 @@ export let blockersRead = async (
       title: need.title,
       link: need.link,
       directions: body(b),
+      why: whyOf(b),
       done: b.done ? true : undefined,
     })
   })
@@ -619,6 +715,7 @@ export let blockersRead = async (
         app: String(edge.from),
         connection: String(edge.to),
         each: !!comp<{ each: boolean }>(b, 'uses').each,
+        why: whyOf(b),
       }
     }),
     needs,
@@ -631,12 +728,14 @@ export let blockersRead = async (
       String(comp<{ slug: string }>(b, 'space').slug),
     ])),
     integrations: new Map(faces.map((b) => {
-      let i = comp<
-        { name: string; title: string; logo: string; image: string }
-      >(b, 'integration')
+      let i = comp<Integration>(b, 'integration')
       let name = String(i.name)
       let logo = integrationLogo({ name, logo: i.logo, image: i.image }, host)
-      return [name, { title: i.title || name, ...logo ? { logo } : {} }]
+      return [name, {
+        title: i.title || name,
+        ...logo ? { logo } : {},
+        of: i as Integration,
+      }]
     })),
     provider,
     domains,

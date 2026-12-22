@@ -1,3 +1,4 @@
+import { accessOf, whyOf } from '@yaks/connections/why'
 import { appReads } from '@yaks/platform/app-authority'
 import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 import {
@@ -879,6 +880,7 @@ export let connectionsOf = async (
       direct: u.direct == true,
       anyone: visitorsAllowed(visitorPolicy(i), u.anyone),
       each: u.each == true,
+      why: whyOf(l),
       calls: spent(l, month),
       cap: capOf(l),
       lends: typeof u.lends == 'number' ? u.lends : null,
@@ -916,6 +918,7 @@ export let connectionsOf = async (
         listed: !!i?.built ||
           listed.has(integrationEid(String(c.integration))),
         scopes: strs(c.scopes).length ? strs(c.scopes) : i?.scopes ?? [],
+        access: accessOf(i, strs(c.scopes)),
         lacking: i && holds(b) ? lacking(i, strs(c.scopes)) : [],
         apps: to.map((link) => usingOf(link, i)),
         binding: bindingOf(String(c.integration)),
@@ -2424,8 +2427,14 @@ export let own: Answer = async (
       owner: who.person!,
       each: true,
     })
+    // The app's ask, which says why it wants one.
+    let [ask] = await c.graph.read(
+      line`.entity.eid=${edgeEid(app.eid, USES, asked.entity.eid)}&.${USES}&*`,
+    )
     return askConnect({
       app: app.title,
+      why: whyOf(ask),
+      access: accessOf(i, strs(comp(asked, CONNECTION).scopes)),
       face: await faceOf(integration, i, await instructionsOf(env, i)),
       keyed: keyed(i),
       on: !keyed(i) || vaulted(env),

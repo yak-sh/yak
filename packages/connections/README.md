@@ -109,6 +109,14 @@ them.
   connection holds no key or its service refused the one it holds, and is
   completed once a key is given, checked and kept (see A key asked of a person,
   below).
+- `why{does, who, skipped}` on that `uses` link is the asker's reason, in the
+  words of the person who connects it: what the app does with the connection,
+  who should connect it and with which account, and what happens if nobody does.
+  `connection_need` takes it, and it stays on the link as the connection is
+  given, replaced or copied. `@yaks/connections/why` draws from it: `reasonFor`
+  fills each part left out with what holds of any app asking, and `accessOf`
+  says what access a sign-in asks for, read off the scopes requested and the
+  integration's `scope_labels`, never off the asker's words.
 - `uses{anyone, each, binding, direct, cap}` is the relation on an
   [@yaks/edge](../edge) link from an app to the connection it calls out through.
   Only a caller holding a level on the app may call out through it, unless

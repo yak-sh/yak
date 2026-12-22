@@ -37,10 +37,12 @@ import { Logo } from '@yaks/ui/Logo'
 import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
+import { Reason } from '@yaks/ui/Reason'
 import { Rows } from '@yaks/ui/Rows'
 import { Search } from '@yaks/ui/Search'
 import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
+import { reasonFor } from '@yaks/connections/why'
 import { Answer, Save, SENT } from '@yaks/ux'
 import { matches } from '@yaks/ux/search'
 import {
@@ -357,11 +359,15 @@ let credentialFields = (face: Face, id: string) => [
 
 let APP_NAMES = new Intl.ListFormat('en', { type: 'conjunction' })
 
+let lowered = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
+
 // What a connection lacking scopes its integration now asks for says.
 let widerAccess = (c: Shown) => {
   let labels = c.lacking.map((scope) => c.face.scopeLabels?.[scope])
   return labels.every((label): label is string => !!label)
-    ? `Reconnect to grant ${APP_NAMES.format(labels)}.`
+    ? `Reconnect so apps can ${
+      APP_NAMES.format([...new Set(labels)].map(lowered))
+    }.`
     : 'Reconnect to grant full access.'
 }
 
@@ -590,26 +596,37 @@ let connection = (
     : null
   let { connecting } = is
   let needsReconnect = is.needs
-  let purpose = c.apps.length
-    ? `Connect ${c.face.title} to give ${
-      APP_NAMES.format(c.apps.map((app) => app.title))
-    } access through the account you choose.`
+  // Why the apps waiting on it ask, over what connects it.
+  let waited = open && !ask ? c.apps.filter((a) => a.borrower == null) : []
+  let why = waited.length
+    ? h(Reason, {
+      of: waited.map((a) =>
+        reasonFor(a.why, {
+          app: a.title,
+          service: c.face.title,
+          account: as,
+          keyed: c.keyed,
+          each: c.each,
+        })
+      ),
+      access: c.access,
+    })
+    : null
+  let purpose = why
+    ? null
     : c.own
     ? `Sign in to ${c.face.title} to use your own account.`
     : `Connect ${c.face.title} so you can grant apps access.`
+  let prompt = connecting
+    ? purpose
+    : usable(c) && c.lacking.length
+    ? widerAccess(c)
+    : 'Sign in again to restore this connection.'
   let connect = connecting || needsReconnect
     ? h(
       Form.Line,
       null,
-      h(
-        Section.Sub,
-        null,
-        connecting
-          ? purpose
-          : c.lacking.length
-          ? widerAccess(c)
-          : 'Sign in again to restore this connection.',
-      ),
+      prompt ? h(Section.Sub, null, prompt) : null,
       sending(connecting ? signin : reconnect, true, false),
     )
     : null
@@ -944,6 +961,7 @@ let connection = (
       tucked ? sending(disconnect, false) : null,
       ...overview(c.face),
       resources(c.face),
+      why,
       connect,
       notice,
       as && usable(c)
@@ -1992,6 +2010,8 @@ export let connectionsView = (
         ? widerAccess(one)
         : one.mailbox
         ? mailboxLine(one, spaceName)
+        : !usable(one) && one.apps.some((a) => a.why?.does)
+        ? one.apps.find((a) => a.why?.does)!.why!.does
         : one.apps.length
         ? `For ${one.apps.map((a) => a.title).join(', ')}`
         : one.face.tagline,

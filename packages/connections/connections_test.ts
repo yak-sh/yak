@@ -2538,3 +2538,27 @@ test('a Discord that will not say who added its bot still connects the server', 
   assertEquals(server.stood, 'held')
   assertEquals(accounts, [])
 })
+
+test('an app’s reason stays on its link as the connection is given, replaced and copied', async () => {
+  let { g, c, needs } = await setup()
+  let why = {
+    does: 'Texts each guest a reminder.',
+    who: 'Whoever runs the front desk.',
+    skipped: 'Guests get no reminder.',
+  }
+  let worn = async (app: string) =>
+    (await g.read(line`.edge.from=${app}&.uses&*`)).map((l) => of(l, 'why'))
+  let eid = await needs({ integration: 'texts', why })
+  assertEquals(await worn('app'), [why])
+  await g.apply(
+    await carry(g.read, { source: 'app', app: 'other', owner: 'ann' }),
+  )
+  assertEquals(await worn('other'), [why])
+  await connect(c, eid, { key: 'first' })
+  await disconnect(c, eid)
+  assertEquals(await worn('app'), [why])
+  // Asked again, a new reason replaces the old and the link keeps its binding.
+  let again = { ...why, skipped: 'Guests are called instead.' }
+  await needs({ integration: 'texts', why: again })
+  assertEquals(await worn('app'), [again])
+})

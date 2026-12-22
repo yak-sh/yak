@@ -205,7 +205,8 @@ export let el = <P extends Props = Props>(
   if (d.look) {
     return h(d.look, {
       ...props,
-      as: d.tag,
+      // Left out where nothing names one, so the part's own element stands.
+      ...d.tag ? { as: d.tag } : {},
       className: names,
       elRef,
       href,

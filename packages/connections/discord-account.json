@@ -11,6 +11,9 @@
   "scopes": [
     "identify"
   ],
+  "scope_labels": {
+    "identify": "See the account’s Discord name and picture"
+  },
   "userinfo": "https://discord.com/api/users/@me",
   "account": "id",
   "account_title": "global_name",

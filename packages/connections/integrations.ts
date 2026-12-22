@@ -35,6 +35,7 @@ import discordAccount from './discord-account.json' with { type: 'json' }
 import discordBot from './discord-bot.json' with { type: 'json' }
 import slack from './slack.json' with { type: 'json' }
 import elevenlabs from './elevenlabs.json' with { type: 'json' }
+import { keyed } from './answers.ts'
 import facebook from './facebook.json' with { type: 'json' }
 import googleCalendar from './google-calendar.json' with { type: 'json' }
 import googleDrive from './google-drive.json' with { type: 'json' }
@@ -211,9 +212,7 @@ let SEEDS: Integration[] = [
  * read here with no graph, for a host that only needs to know them. */
 export let seeds = (): Integration[] => SEEDS
 
-/** Whether a person connects it by pasting a key rather than signing in:
- * one with no token endpoint and no broker to sign in through. */
-export let keyed = (i: Integration): boolean => !i.token && !i.broker
+export { keyed }
 
 /** The policy for older rows and catalog entries before they are added. */
 export let visitorPolicy = (i?: Integration): VisitorPolicy => {

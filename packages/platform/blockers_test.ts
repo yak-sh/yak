@@ -634,6 +634,12 @@ test('a domain is a step until it is live, written for its DNS provider', () => 
     address: '/grove?blocker=h',
     title: 'Add www.grove.org’s DNS records',
     unblocks: ['Give'],
+    why: [{
+      does: 'Makes Give open at www.grove.org.',
+      who: 'Someone who can sign in to the GoDaddy account for www.grove.org.',
+      skipped:
+        'www.grove.org won’t open Give. Its yaks.app address keeps working.',
+    }],
     state: 'unpointed',
     directions:
       'Still waiting:\n\n- The CNAME record has not been found yet.\n\nSign in to GoDaddy.',
@@ -709,7 +715,7 @@ test('a bare domain is a step only where its provider takes a record there', () 
 let words = loadVocab([
   edgeDoc,
   secretsDoc,
-  pick(connectionsDoc, ['connection', 'uses', 'refused']),
+  pick(connectionsDoc, ['connection', 'uses', 'refused', 'why']),
   pick(platformDoc, ['app', 'space', 'hostname']),
   pick(directoryDoc, ['trashed', 'donation_loan']),
   needsJson as VocabDoc,
@@ -879,5 +885,59 @@ test('each record in a domain’s pane says what it is for', () => {
       'Makes www.grove.org show your yaks.app site.',
       'Lets yaks.app confirm that you control www.grove.org.',
     ],
+  )
+})
+
+test('a connection step says why in the asker’s words, and what access is asked for', () => {
+  let facebook = {
+    name: 'facebook',
+    title: 'Facebook',
+    hosts: [],
+    broker: { name: 'nango', integration: 'facebook', managed: true },
+    scopes: ['email', 'read'],
+    scope_labels: { read: 'Read the Page’s posts', post: 'Post to the Page' },
+  }
+  let of = (why?: { does: string }) =>
+    blockersOf(asked({
+      connections: [{
+        ...gmail('unheld'),
+        integration: 'facebook',
+        scopes: ['read', 'post'],
+      }],
+      uses: [{ app: 'mail', connection: 'c', why }],
+      integrations: new Map([['facebook', {
+        title: 'Facebook',
+        of: facebook,
+      }]]),
+    }))
+  let [said] = of({ does: 'Copies the Page’s posts to the news.' })
+  equal(said.why!.map((r) => r.does), ['Copies the Page’s posts to the news.'])
+  equal(said.access, [
+    'See the account’s email address',
+    'Read the Page’s posts',
+    'Post to the Page',
+  ])
+  let doc = html([said], true)
+  let pane = doc.querySelector('.Setup_Detail')!.textContent!
+  for (let words of [said.why![0].skipped!, ...said.access!]) {
+    equal(pane.includes(words), true)
+  }
+  // An ask nobody gave a reason still answers each question.
+  let [bare] = of()
+  equal(
+    [bare.why![0].does, bare.why![0].who, bare.why![0].skipped].every(Boolean),
+    true,
+  )
+})
+
+test('every step yaks.app knows how to tell is done says why', () => {
+  let all = blockersOf(asked({
+    needs: grove,
+    connections: [gmail('unheld')],
+    uses: [{ app: 'mail', connection: 'c' }],
+  }))
+  equal(
+    all.filter((b) => !b.why?.length).map((b) => b.of),
+    ['marked'],
   )
 })

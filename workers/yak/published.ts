@@ -13,6 +13,7 @@
 //
 // The release that publishes a new listing replaces LISTING with the tools it
 // lists and deletes every translation whose name it no longer carries.
+import { whyOf } from '@yaks/connections/why'
 import { line } from '@yaks/query'
 import {
   connect,
@@ -432,6 +433,23 @@ let CONNECTIONS: Row[] = [
         image: str(
           'for a custom integration: a public HTTPS icon URL, fetched and stored by yaks.app; omit to use the site icon',
         ),
+        why: {
+          type: 'object',
+          description: 'why the person should connect it, shown on the card ' +
+            'they connect it from. Always give all three, true of what the ' +
+            'app does today, in plain words with no code or scope names',
+          properties: {
+            does: str(
+              "what the app does with it: Copies the Page's new posts to the website's News page.",
+            ),
+            who: str(
+              'who should connect it and with which account, by name where known: Someone who manages the Grove Church Page on Facebook.',
+            ),
+            skipped: str(
+              'what happens if nobody does: The News page shows only stories written on the website.',
+            ),
+          },
+        },
         scopes: {
           type: 'array',
           items: { type: 'string' },
@@ -487,6 +505,11 @@ let CONNECTIONS: Row[] = [
         anyone: visitorsAllowed(policy, original.anyone),
       }
       let how = howTo(await instructionsOf(ctx.env, integration))
+      // An ask nobody gave a reason shows only what is true of any app.
+      let reason = connected || whyOf(l)
+        ? ''
+        : ' The card the person connects it from has no reason of its own ' +
+          'yet: call connection_need again with why {does, who, skipped}.'
       if (u.each) {
         let at = `https://${space.slug}.${apex(ctx.env)}/${app.slug}`
         return {
@@ -496,7 +519,8 @@ let CONNECTIONS: Row[] = [
             `${encodeURIComponent(integrationOf(b))}, where the platform ` +
             `draws the Connect button. The page reads their sentinel as ` +
             `${u.binding} from ./api/env and sends the call through ` +
-            './api/fetch?url=…; only they call out through it.' + how,
+            './api/fetch?url=…; only they call out through it.' + reason +
+            how,
         }
       }
       return {
@@ -519,7 +543,7 @@ let CONNECTIONS: Row[] = [
             : policy == 'never'
             ? ' Only app members may use this integration.'
             : ' Only app members may use this connection until its owner allows visitors under Advanced.') +
-          (connected ? '' : how),
+          reason + (connected ? '' : how),
       }
     },
   },

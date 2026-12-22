@@ -16,6 +16,9 @@
   "scopes": [
     "https://mail.google.com/"
   ],
+  "scope_labels": {
+    "https://mail.google.com/": "Read, send and delete the account’s email"
+  },
   "params": {
     "access_type": "offline",
     "prompt": "consent"

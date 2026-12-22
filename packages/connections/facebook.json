@@ -12,6 +12,13 @@
     "managed": true
   },
   "scopes": ["email", "pages_show_list", "pages_read_engagement"],
+  "scope_labels": {
+    "pages_show_list": "See which Pages the account manages",
+    "pages_read_engagement": "Read the Page’s posts, photos, videos, events and follower details",
+    "pages_manage_posts": "Create, edit and delete posts on the Page",
+    "instagram_basic": "See the profile and posts of the Instagram account linked to the Page",
+    "instagram_content_publish": "Publish posts to that Instagram account"
+  },
   "hosts": ["graph.facebook.com"],
   "categories": ["marketing", "social"],
   "userinfo": "https://graph.facebook.com/v27.0/me?fields=email"

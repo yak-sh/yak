@@ -15,6 +15,9 @@
   "scopes": [
     "https://www.googleapis.com/auth/drive"
   ],
+  "scope_labels": {
+    "https://www.googleapis.com/auth/drive": "See, edit, create and delete the account’s Google Drive files"
+  },
   "params": {
     "access_type": "offline",
     "prompt": "consent"

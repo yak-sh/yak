@@ -20,6 +20,15 @@
     "brandtemplate:content:read",
     "asset:read"
   ],
+  "scope_labels": {
+    "profile:read": "See the account’s Canva profile",
+    "design:meta:read": "See the account’s designs",
+    "design:content:read": "See the account’s designs",
+    "design:content:write": "Create designs in the account",
+    "brandtemplate:meta:read": "See the account’s brand templates",
+    "brandtemplate:content:read": "See the account’s brand templates",
+    "asset:read": "See the account’s uploaded images and videos"
+  },
   "hosts": [
     "api.canva.com"
   ],
