@@ -4,7 +4,8 @@ import { storeName } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { grantEid } from '@yaks/platform/app-writes'
 import { COPY } from './relocate-paths.ts'
 import { cleared } from './sample.ts'
 import { ledgerOf } from './visit.ts'
@@ -22,7 +23,8 @@ let births = {}
  * loser's copy is emptied. A browser someone is signed in on is theirs before
  * the copy is made (`claim`, the way attribution.ts `claimed` writes it at
  * sign-in), so what they make there is claimed from its first write, and no
- * sweep takes it for nobody's.
+ * sweep takes it for nobody's. Their editor grant is stored in the copy
+ * before the edge exposes it, even if the first write never commits.
  */
 export let born = (
   env: Env,
@@ -58,7 +60,30 @@ let bear = async (
   )
   if (!copy.ok) throw new Error(`visit copy: ${await copy.text()}`)
   await copy.body?.cancel()
+  if (by) await grantEditor(env, visit.store, app.eid, by)
   let kept = await settled(l, via, app.eid, visit)
   if (kept.store != visit.store) await cleared(env, visit.store)
   return kept
+}
+
+// Scope the grant to the published app, as the write vouch does. Installing
+// keeps the row in the same store but does not grant standing on the new app.
+let grantEditor = async (
+  env: Env,
+  store: string,
+  app: string,
+  person: string,
+) => {
+  try {
+    await metaOf(storeOf(env.STORE, store), KERNEL).apply([
+      { entity: { eid: person }, person: {} },
+      {
+        entity: { eid: grantEid(app, person) },
+        grant: { app, person, access: 'editor' },
+      },
+    ])
+  } catch (error) {
+    await cleared(env, store)
+    throw error
+  }
 }

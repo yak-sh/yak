@@ -9,7 +9,9 @@ import { test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { client, connector, fresh, signIn, txt } from './probe.ts'
-import { meta } from './speaks.ts'
+import { meta, storeOf } from './speaks.ts'
+import { metaOf } from '@yaks/platform/meta'
+import { line } from '@yaks/query'
 import { GRANT, SELF } from './dispatch.ts'
 import {
   adopt,
@@ -112,8 +114,23 @@ let ownerPage = await page(owner.headers)
 let ownerMe = await (await k.at(host, '/notes/api/who', {
   headers: owner.headers,
 })).json()
+let grants = async (store: string, person: string) =>
+  (await metaOf(storeOf(env.STORE, store)).query(
+    line`.grant.person=${person}`,
+    { trusted: true },
+  )).map(({ entity, grant }) => ({ eid: entity.eid, grant }))
+// A rehearsal makes the visit but does not commit a write or mirror a vouch.
+let checked = await k.at(host, '/notes/api/apply?check=1', {
+  method: 'POST',
+  headers: ada.headers,
+  body: JSON.stringify([{ entity: { eid: '$test' }, note: { title: 'Test' } }]),
+})
+let checkedStatus = checked.status
+let firstMoved = checked.headers.get(MOVED)
+await checked.body?.cancel()
+let [{ visit: adaVisit }] = await visits(ledgerOf(env), { by: adaIn.person })
+let bornGrants = await grants(adaVisit.store, adaIn.person)
 let first = await ada.post([{ entity: { eid: '$n' }, note: { title: 'Mine' } }])
-let firstMoved = first.headers.get(MOVED)
 await first.body?.cancel()
 let adaAfter = await titles(ada)
 let sample = (await titles(bo)).join()
@@ -214,6 +231,8 @@ let atDoors = {
 
 let vias = (await meta(env).query('.visit')).length
 let app = (await dir.app((await dir.space('owner'))!, 'notes'))!
+let sampleGrants = await grants(app.demo!.store, adaIn.person)
+let sourceGrants = await grants(app.store!, adaIn.person)
 
 // The app's worker, as the shim runs it: it reads the store as the app and
 // its page as the visitor, each through the kernel with the grant it was
@@ -332,6 +351,9 @@ let adopted = client(
   kept.pathname.split('/')[1],
   adaIn.cookie,
 )
+let adoptedSpace = (await dir.space(kept.hostname.split('.')[0]))!
+let adoptedApp = (await dir.app(adoptedSpace, kept.pathname.split('/')[1]))!
+let retainedGrants = await grants(adoptedApp.store!, adaIn.person)
 let adoptedRows = await titles(adopted)
 let adoptedWrite = await adopted.post([
   { entity: { eid: '$k' }, note: { title: 'Kept' } },
@@ -539,6 +561,20 @@ test('two writes at once make one store', () => {
 
 test('a signed-in stranger’s store is theirs from its first write', () => {
   assertEquals(boClaimed, 1)
+})
+
+test('birth records a signed-in visitor’s editor grant only in their store', () => {
+  assertEquals(checkedStatus, 200)
+  assertEquals(bornGrants.map((row) => row.grant), [
+    { app: app.eid, person: adaIn.person, access: 'editor' },
+  ])
+  assertEquals(sampleGrants, [])
+  assertEquals(sourceGrants, [])
+})
+
+test('adoption keeps the visit’s editor grant without granting it on the new app', () => {
+  assertEquals(adoptedApp.store, adaVisit.store)
+  assertEquals(retainedGrants, bornGrants)
 })
 
 test('the app’s worker reads the store its stranger is served from', () => {
