@@ -872,3 +872,82 @@ test('connected clients end an idle connection once its window passes on their c
     4,
   ])
 })
+
+test('a catalogue gives what a slow server last offered, and never past a changed setting, a new credential or lost reach', async () => {
+  let { host, person, failures } = await setup()
+  let f = fixture('Read me first.')
+  let rows = new Map<string, string>(), work: Promise<void>[] = []
+  let gate = Promise.resolve(), refusing = false
+  let fetcher: typeof fetch = async (input, init) => {
+    await gate
+    return refusing
+      ? new Response(null, { status: 401 })
+      : f.fetcher(input, init)
+  }
+  let seat: Seat = 'owns'
+  let space = mint()
+  // A new isolate each time: no connection is held, only the rows.
+  let cold = () =>
+    remoteCommands(person, {
+      ...host,
+      space,
+      seat: () => Promise.resolve(seat),
+      listings: {
+        get: (k) => rows.get(k),
+        set: (k, v) => void rows.set(k, v),
+        retain: (w) => void work.push(w),
+        wait: 0,
+      },
+    }, { fetch: fetcher })
+  let said = async () => {
+    let { commands, instructions } = await cold().catalogue()
+    return [
+      commands.map((c) => c.description.split('] ')[1] ?? c.name),
+      instructions.map((t) => t.text),
+    ]
+  }
+  let { server } = await cold().configure({
+    name: 'Books',
+    url: 'https://books.test/mcp',
+  })
+  let first = [['Publish a mockup'], ['Read me first.']]
+  assertEquals(await said(), first)
+  assertEquals(rows.size, 1)
+
+  f.describe('Publish it anew')
+  let open = Promise.withResolvers<void>()
+  gate = open.promise
+  assertEquals(await said(), first)
+  open.resolve()
+  await Promise.all(work)
+  let shut = Promise.withResolvers<void>()
+  gate = shut.promise
+  assertEquals(await said(), [['Publish it anew'], ['Read me first.']])
+
+  // Reach is read each time, whatever is kept.
+  seat = null
+  assertEquals(await said(), [[], []])
+  seat = 'owns'
+  shut.resolve()
+  await Promise.all(work)
+
+  // Listed under other settings, it is not offered.
+  await cold().set(server, { allow: [] })
+  assertEquals((await said())[0], [])
+  await cold().set(server, { allow: ['publish_mockup'] })
+  assertEquals((await said())[0], ['Publish it anew'])
+
+  // The sign-in it asks for is kept as its tools are, until it is given.
+  refusing = true
+  await said()
+  await Promise.all(work)
+  let slow = Promise.withResolvers<void>()
+  gate = slow.promise
+  assertEquals(await said(), [['sign_in'], []])
+  slow.resolve()
+  await Promise.all(work)
+  refusing = false
+  await cold().give(server, 'k-1')
+  assertEquals(await said(), [['Publish it anew'], ['Read me first.']])
+  assertEquals(failures, [])
+})

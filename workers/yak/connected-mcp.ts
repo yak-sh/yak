@@ -11,6 +11,7 @@ import { manageAt } from '@yaks/platform/routes'
 import {
   type Ask,
   type ConnectedClients,
+  type Listings,
   type Offered,
   type RemoteCommand,
   remoteCommands,
@@ -61,6 +62,7 @@ let serversOf = (
   asking?: Calling,
   every = false,
   clients?: ConnectedClients,
+  listings?: Listings,
 ) =>
   remoteCommands(person, {
     ...ctxOf(env, who),
@@ -81,6 +83,7 @@ let serversOf = (
       : {},
     ...every ? { every } : {},
     clients,
+    listings,
     measureCall: (run) => spanned('mcp_call', run),
     report: (e) => caught(e, { request: 'connected MCP' }),
     signIn: space
@@ -104,6 +107,7 @@ let commands = async (
   asking?: Calling,
   space?: string,
   clients?: ConnectedClients,
+  listings?: Listings,
 ) =>
   serversOf(
     ctx.env,
@@ -116,6 +120,7 @@ let commands = async (
     asking,
     !!ctx.app,
     clients,
+    listings,
   )
 /** A person's servers in `space` as its connections page shows and changes
  * them: that page is at the platform's address, which no credential narrowed
@@ -346,9 +351,10 @@ export let connectedCatalogue = async (
   ctx: Ctx,
   asking?: Calling,
   clients?: ConnectedClients,
+  listings?: Listings,
 ): Promise<{ tools: GraphTool[]; instructions: Promise<string> }> => {
   let { commands: listed, instructions } =
-    await (await commands(ctx, asking, undefined, clients))
+    await (await commands(ctx, asking, undefined, clients, listings))
       .catalogue()
   let said = instructionsOf(ctx, instructions)
   said.catch(() => {})

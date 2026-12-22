@@ -18,7 +18,7 @@ import { line } from '@yaks/query'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { after, type Clock, system } from '@yaks/fp'
+import { after, type Clock, system, within } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Step } from '@yaks/tools/title'
 import {
@@ -87,9 +87,24 @@ type Host = Ctx & {
   every?: boolean
   /** A caller that owns an isolate can keep its connected clients there. */
   clients?: ConnectedClients
+  /** Where each server's last offer outlives the isolate. */
+  listings?: Listings
   /** Observe the SDK call, including any work its token callback performs. */
   measureCall?: <T>(run: () => Promise<T>) => Promise<T>
 }
+/** Where a host keeps what each server last offered (its tools, or the sign-in
+ * it asks for), as text by key, so a catalogue read by a new isolate need not
+ * wait on a slow server: past `wait` ms (300 by default) it gives the kept
+ * offer, and `retain` holds the live read that replaces it. An offer conveys
+ * no authority: which servers are reached is read each time, and every call
+ * checks its own. */
+export type Listings = {
+  get: (key: string) => string | undefined
+  set: (key: string, value: string) => void
+  retain: (work: Promise<void>) => void
+  wait?: number
+}
+let LISTING_WAIT = 300
 /** A person's seat in a space, as the servers reached there ask it: one who
  * owns it, one who writes there, one who only reads, or none. */
 export type Seat = 'owns' | 'writes' | 'reads' | null
@@ -993,26 +1008,83 @@ export let remoteCommands = (
     (await Promise.all((await servers()).map((s) => instructions(s)))).flat()
   // The tool declarations and the server's words share one initialization.
   // Keep the same separate outcomes for a listing or an instruction failure.
+  type Offer = [RemoteCommand[], Told[]]
+  let offering = (
+    s: Reached,
+    tools: () => Promise<Listed>,
+    text: () => Promise<string | undefined>,
+  ): Promise<Offer> => Promise.all([listing(s, tools), instructions(s, text)])
+  let keptAt = (s: Reached) =>
+    `mcp listing ${JSON.stringify([person, whose(s), s.id])}`
+  // What an offer was made under: the server's settings, and whether its
+  // connection held a good credential. Under anything else it is not offered
+  // again, so a sign-in asked for is gone once the person has signed in.
+  let under = async (s: Reached) => {
+    let held = s.server.machine
+      ? undefined
+      : await pick(host.graph.read, whose(s), integration(s.id))
+    return JSON.stringify([s.label, s.server, holds(held), !!held?.refused])
+  }
+  let recalled = (s: Reached, now: string): Offer | undefined => {
+    try {
+      let said = host.listings?.get(keptAt(s))
+      let was = said
+        ? JSON.parse(said) as { under: string; offer: Offer }
+        : null
+      return was?.under == now ? was.offer : undefined
+    } catch (e) {
+      host.report(e)
+    }
+  }
+  let keep = (s: Reached, now: string, offer: Offer) => {
+    try {
+      let next = JSON.stringify({ under: now, offer })
+      if (host.listings?.get(keptAt(s)) != next) {
+        host.listings?.set(keptAt(s), next)
+      }
+    } catch (e) {
+      host.report(e)
+    }
+  }
+  // What the server offers now, and whether that stands until something
+  // changes: its tools do, and so does the sign-in it asks for. Any other
+  // failure may pass, and leaves what was kept.
+  let asking = async (
+    s: Reached,
+  ): Promise<{ offer: Offer; stands: boolean }> => {
+    let signing = (e: unknown, [[first]]: Offer) =>
+      challenged(s, e) && first?.name == 'sign_in'
+    try {
+      return await using(s, async (c) => {
+        let tools = c.list(), text = c.instructions()
+        let [offer, failure] = await Promise.all([
+          offering(s, () => tools, () => text),
+          Promise.all([tools, text]).then(() => null, (error) => ({ error })),
+        ])
+        return { offer, stands: !failure || signing(failure.error, offer) }
+      })
+    } catch (error) {
+      let failed = () => Promise.reject(error)
+      let offer = await offering(s, failed, failed)
+      return { offer, stands: signing(error, offer) }
+    }
+  }
   let catalogue = async () => {
     let all = await servers()
+    let { listings } = host
     let found = await Promise.all(all.map(async (s) => {
-      try {
-        return await using(s, (c) =>
-          Promise.all(
-            [
-              listing(s, () => c.list()),
-              instructions(s, () => c.instructions()),
-            ] as const,
-          ))
-      } catch (error) {
-        let failed = () => Promise.reject(error)
-        return await Promise.all(
-          [
-            listing(s, failed),
-            instructions(s, failed),
-          ] as const,
-        )
-      }
+      let asked = asking(s)
+      if (!listings) return (await asked).offer
+      asked.catch(() => {})
+      let now = await under(s)
+      let was = recalled(s, now)
+      let live = asked.then(({ offer, stands }) => {
+        if (stands) keep(s, now, offer)
+        return offer
+      })
+      if (!was) return await live
+      listings.retain(live.then(() => {}, host.report))
+      return await within(live, listings.wait ?? LISTING_WAIT) ?? was
     }))
     return {
       commands: distinctCommands(all, found.flatMap(([tools]) => tools)),

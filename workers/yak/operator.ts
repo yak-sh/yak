@@ -2179,6 +2179,10 @@ export let operating = (
   }
   let reader = options.reader ?? readerOf(env)
   let clients = connectedClients()
+  // What each person's servers last listed, kept in the store for whichever
+  // conversation asks next: a new conversation, a changed channel or a deploy
+  // on a cold isolate waited 0.6 to 1.4 s on every server (bug 52444713).
+  let listings = store.marks && { ...store.marks, retain }
   let workFor = (session: string) =>
     recallHop(
       PLATFORM_STORE,
@@ -2199,7 +2203,12 @@ export let operating = (
       PLATFORM_STORE,
       `operator catalogue ${session}`,
       () =>
-        connectedCatalogue(here, operatorAsking(store, eid, session), clients),
+        connectedCatalogue(
+          here,
+          operatorAsking(store, eid, session),
+          clients,
+          listings,
+        ),
     )
   // What a subscription watches, read as the person its wake is set for:
   // over the space through their reach, as their graph_query reads it, or
