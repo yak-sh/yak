@@ -1048,7 +1048,9 @@ let clock: WindowClock = {
 }
 
 /** First samples leave immediately. Each app/fault window keeps only its latest
- * repeat sample, whose hits count reaches every sink and downstream grouping. */
+ * repeat sample, whose hits count reaches every sink and downstream grouping.
+ * Warnings and errors of one fault keep separate windows, since only an error
+ * opens a bug. */
 export let coalesce = (
   sink: Sink,
   options: { window?: number; clock?: WindowClock } = {},
@@ -1092,6 +1094,7 @@ export let coalesce = (
       str(comp(row, 'during').app),
       faultOf(row),
       rerunOf(row),
+      str(comp(row, 'error').level) == 'warning',
     ])
     let window = windows.get(key)
     // A delayed timer must not hold the next window's first occurrence.

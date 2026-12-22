@@ -287,6 +287,7 @@ import {
   sockets,
   type Wire,
 } from '@yaks/durable-object'
+import { unserved } from '@yaks/durable-object/resets'
 import type { Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -1355,6 +1356,9 @@ export class Store extends Durable {
   // Why this object's schema would not stand, when it would not. The rows are
   // as they were: the boot ran in one transaction and it unwound.
   #refused: string | null = null
+  // When a store the runtime failed as it started (`#failed`) may start again.
+  // Null for one whose schema refused, which waits for fixed code.
+  #startAgain: number | null = null
   // The releases this incarnation could not select (`#select`). The store
   // serves the one before, and tries one again only as fixed code, which
   // arrives as the next incarnation.
@@ -1641,6 +1645,15 @@ export class Store extends Durable {
   #expires: Expiry | undefined
 
   async #ensureStarted(request?: Request): Promise<void> {
+    // The refusal stands until the new start has built the graph (`#open`),
+    // so nothing meanwhile reads a store half started.
+    if (
+      this.#refused && this.#startAgain != null &&
+      this.#now() >= this.#startAgain
+    ) {
+      this.#startAgain = null
+      this.#started.forget()
+    }
     await this.#started.run(() =>
       tallying(this.#pending, async () => {
         try {
@@ -1820,6 +1833,7 @@ export class Store extends Durable {
         let heard = new Map(request ? this.#heard(request) : [])
         for (let [key, value] of heard) this.#put(key, value)
         this.#build()
+        this.#refused = null
         told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
       }))
     if (!this.#refused && this.#get('copied') != null) await this.#forgiven()
@@ -4494,6 +4508,8 @@ export class Store extends Durable {
   // so the object comes back for it rather than dropping it. A minute is the
   // same floor @yaks/wake's Deno loop caps its sleep at.
   static RETRY = 60_000
+  /** How long a store refuses after the runtime failed its start. */
+  static RESTART = 5_000
 
   // Point the alarm at an instant, in ms since the epoch: the object's clock
   // (@yaks/durable-object `clock`) keeps an alarm already set sooner, since
@@ -4970,10 +4986,14 @@ export class Store extends Durable {
     },
     // Writes the log still holds are replayed first, which is what makes the
     // replay need nobody after a deploy. A refused store only comes back for
-    // them.
+    // them, or to start again after the runtime failed its start.
     replay: this.#own(async () => {
       let kept = waiting(this.#sql)
-      if (this.#refused) return kept ? this.#now() + Store.RETRY : null
+      if (this.#refused) {
+        return kept || this.#startAgain != null
+          ? this.#now() + Store.RETRY
+          : null
+      }
       if (kept) await this.#log.mend()
       return null
     }, () => !this.#dormant),
@@ -6333,6 +6353,12 @@ export class Store extends Durable {
       message = (e instanceof Error ? e.message : String(e)) || message
     } catch { /* a thrown value need not be printable */ }
     this.#refused = message
+    // The runtime failing a call the start made (its serving copy's object
+    // moving, bug e1871a99) says nothing of the schema. The store refuses for
+    // a moment, keeping the writes it is sent, and then starts again: held
+    // off, so the works of one alarm do not each spend a start's retries.
+    let passing = opaque(e) || unserved(e)
+    this.#startAgain = passing ? this.#now() + Store.RESTART : null
     // A refused store answers nothing, so it is a defect, not an answer:
     // the tracker hears it named by the store.
     let store = ''
@@ -6340,7 +6366,10 @@ export class Store extends Durable {
       store = this.#get('name') ?? ''
     } catch { /* a store too broken to read its own name */ }
     defect(e, { request: 'schema', store })
-    console.warn('store: schema refused', this.#refused)
+    console.warn(
+      passing ? 'store: start failed' : 'store: schema refused',
+      this.#refused,
+    )
   }
 
   /**

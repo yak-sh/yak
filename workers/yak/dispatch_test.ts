@@ -1314,9 +1314,13 @@ test('a read the runtime keeps refusing is sent until one answers', async () => 
   )
   assertEquals([out!.status, await out!.text()], [200, 'icon'])
   assertEquals([sent.length, paused.length], [5, 4])
-  // Each refusal the retry absorbed is filed as the platform's, not the app's.
+  // Each refusal the retry absorbed is the platform's warning, not the app's
+  // break and not a bug.
   assertEquals(kept().length, 0)
   assert(shared().length >= 1)
+  assert(
+    shared().every((r) => (r.error as { level: string }).level == 'warning'),
+  )
 })
 
 test("a runtime failure is the platform's, never the app's break", async () => {
@@ -1334,7 +1338,11 @@ test("a runtime failure is the platform's, never the app's break", async () => {
   assertEquals([out!.status, sent.length, paused.length], [500, 5, 4])
   assertEquals(kept().length, 0)
   assert(shared().length >= 1)
-  let tags = (shared()[0].error as { tags: Record<string, unknown> }).tags
+  let failed = shared().map((r) =>
+    r.error as { level: string; tags: Record<string, unknown> }
+  ).filter((e) => e.level == 'error')
+  assertEquals(failed.length, 1)
+  let { tags } = failed[0]
   assertEquals([tags.space, tags.app, tags.source], [
     'jeff',
     'recipes',

@@ -95,7 +95,13 @@ import { WORKER } from '@yaks/platform/files'
 import { shownVersion } from '@yaks/platform/app-recovery'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { Busy } from '@yaks/tools/errors'
-import { background, caught, refused, reported } from '@yaks/workerd/defects'
+import {
+  background,
+  caught,
+  defect,
+  refused,
+  reported,
+} from '@yaks/workerd/defects'
 import { modules } from '@yaks/esbuild'
 import { elapsed } from '@yaks/workerd/hops'
 import {
@@ -992,16 +998,17 @@ let called = <T>(
       // 4d11ab2c). A resend at once can meet the same refusal (bug e1871a99),
       // so a read is sent again until one answers (`retrying`). The caller's
       // deadline ends the resends, and the last refusal answers: a timeout
-      // would blame the app. Each refusal is the platform's failure, filed as
-      // it comes. A write keeps its one send.
+      // would blame the app. That one is filed as the platform's failure
+      // (`workerBreak`). One a resend followed is a warning: the digest counts
+      // it, and it opens no bug. A write keeps its one send.
       let worker = {
         fetch: (out: Request) =>
           retrying(send, out, time, started + ms, (e) =>
-            caught(e, {
+            defect(e, {
               request: `worker ${req.method} ${new URL(req.url).pathname}`,
               space: space.slug,
               app: app.slug,
-            })),
+            }, { level: 'warning' })),
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend an unanswered read within the page's original

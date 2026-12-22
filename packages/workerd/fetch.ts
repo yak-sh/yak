@@ -149,10 +149,11 @@ export let resending = async (
 
 /** Send a read again, pausing between sends (`retried`), while the runtime
  * refuses it inside itself with only a reference (`opaque`), until one answers.
- * Each refusal goes to `report` as it comes. When the next pause, and a send
- * as long as the last one, would reach `until` (ms since the epoch), the last
- * refusal answers instead, so the caller does not time out on a read the
- * runtime already failed. A write keeps its one send. */
+ * Each refusal a resend follows goes to `report`. When the next pause, and a
+ * send as long as the last one, would reach `until` (ms since the epoch), the
+ * last refusal is thrown instead, so the caller does not time out on a read
+ * the runtime already failed. A write keeps its one send. A refusal thrown is
+ * the caller's to report. */
 export let retrying = (
   send: (req: Request) => Promise<Response>,
   req: Request,
@@ -160,21 +161,19 @@ export let retrying = (
   until: number,
   report: (error: Error) => void,
 ): Promise<Response> => {
-  let last: Error | undefined
+  let last: Error
   let took = 0
   let sendOnce = () => {
     let at = time.now()
     return send(req).catch((e) => {
       took = time.now() - at
-      if (opaque(e)) {
-        last = e
-        report(e)
-      }
+      if (opaque(e)) last = e
       throw e
     })
   }
   return retried(sendOnce, readable(req), opaque, async (next) => {
     if (time.now() + next + took >= until) throw last
+    report(last)
     await jittered(time)(next)
   })
 }

@@ -209,10 +209,10 @@ test('a read with no room for another pause answers its refusal', async () => {
     (e) => reported.push(e),
   ).then(() => null, (e: unknown) => e)
   assertEquals(failed, refused)
-  assertEquals([sent, paused.length, reported.length], [1, 0, 1])
+  assertEquals([sent, paused.length, reported.length], [1, 0, 0])
 })
 
-test('a write refused by the runtime is sent once and reported once', async () => {
+test('a write refused by the runtime is sent once and thrown to its caller', async () => {
   let { time, paused, clock: pacing } = paced()
   let sent = 0, reported: Error[] = []
   let refused = refusal()
@@ -228,5 +228,5 @@ test('a write refused by the runtime is sent once and reported once', async () =
     (e) => reported.push(e),
   ).then(() => null, (e: unknown) => e)
   assertEquals(failed, refused)
-  assertEquals([sent, paused.length, reported.length], [1, 0, 1])
+  assertEquals([sent, paused.length, reported.length], [1, 0, 0])
 })

@@ -165,6 +165,18 @@ test('normalization and explicit faults collapse within their own app', async ()
   equal(records.length, 5)
 })
 
+test('an error goes at once inside the window of a warning of its fault', async () => {
+  let ticks = clock()
+  let levels: unknown[] = []
+  let sink = coalesce((rows) => {
+    levels.push(comp(rows[0], 'error').level)
+  }, { clock: ticks.time })
+  await sink(capture(broken, { sink, level: 'warning' }))
+  await sink(capture(broken, { sink, level: 'error' }))
+  equal(levels, ['warning', 'error'])
+  await sink.close()
+})
+
 test('intake preserves the count on a flood sample', async () => {
   let rows = capture('missing table', { sink: () => {} })
   rows[0].error = { ...comp(rows[0], 'error'), hits: 130_000 }

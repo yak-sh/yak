@@ -3,7 +3,7 @@
 // doors: what the object remembers rewritten into the one shape a deploy takes
 // now, a schema that moves re-cut and refilled, and a schema that will not
 // stand refused at every door and heard by the tracker.
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import type { Wire } from '@yaks/durable-object'
@@ -29,11 +29,14 @@ import {
 } from '@yaks/sqlite'
 import { mem } from '../../packages/sqlite/testing.ts'
 import { ddl as journalDdl } from '@yaks/journal'
+import type { ServingCopyDoor } from './directory-copy.ts'
+import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { loadVocab } from '@yaks/vocab'
 import { documented, respelled, unholed, unworded } from './migrate.ts'
 import { passed } from './store-schema.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { ServingCopy } from '@yaks/platform/serving-copy'
 import { db, keep, slot } from './testing.ts'
 import { appWords, storeWords } from './vocab.ts'
 
@@ -141,10 +144,10 @@ test('a Store retires an old build identity index on its next schema wake', asyn
 })
 
 // A Store over the object, as a new incarnation, driven through its own doors.
-let newer = (ctx: State, name: string) => {
+let newer = (ctx: State, name: string, env: Partial<Env> = {}) => {
   let store = new Store(
     ctx as unknown as ConstructorParameters<typeof Store>[0],
-    {} as never,
+    env as never,
   )
   let door = (path: string, init: RequestInit = {}, app?: string) => {
     let req = new Request(`http://store${path}`, init)
@@ -751,6 +754,86 @@ test('a raw index creation failure still refuses a store', async () => {
   }
   let now = newer(ctx, PLATFORM_STORE)
   await refused(now, 'index creation failed')
+})
+
+// The runtime can refuse the call a start makes to its serving copy, in words
+// that say nothing of the schema (bug e1871a99).
+test('a start the runtime failed is made again, by a request or the alarm', async () => {
+  for (let by of ['request', 'alarm']) {
+    let ctx = state()
+    let before = newer(ctx, 'ada/vale')
+    assertEquals(
+      (await before.apply(
+        [{ entity: { eid: ONE }, doc: { title: 'Oak' } }],
+        APP,
+      ))
+        .status,
+      200,
+    )
+    // An app whose copy has been read fences each start.
+    keep(ctx, 'app-copy-revision', '0')
+    let time = clock(), moving = true, begins = 0
+    let core = new ServingCopy({
+      persistence: { read: () => undefined, write: () => {} },
+      clock: time,
+    })
+    let copy = {
+      begin: (floor?: number) => {
+        begins++
+        return moving
+          ? Promise.reject(
+            Object.assign(new Error('internal error; reference = moving'), {
+              overloaded: true,
+            }),
+          )
+          : Promise.resolve(core.begin(floor))
+      },
+      revision: () => Promise.resolve(core.revision),
+      settle: (at: number, to: number) => Promise.resolve(core.settle(at, to)),
+      finish: (at: number) => Promise.resolve(core.finish(at)),
+      put: (...args: Parameters<ServingCopy['put']>) =>
+        Promise.resolve(core.put(...args)),
+      get: (key: string) => Promise.resolve(core.get(key)),
+    } as unknown as ServingCopyDoor
+    let now = newer(ctx, 'ada/vale', {
+      CLOCK: time,
+      SERVING_COPY: { idFromName: (name: string) => name, get: () => copy },
+    } as Partial<Env>)
+    let settled = async <T>(work: Promise<T>) => {
+      let done = false
+      work.then(() => done = true, () => done = true)
+      while (!done) await time.advance(100)
+      return work
+    }
+    let read = (headers: Record<string, string> = {}) =>
+      settled(
+        now.door(`/query?q=${encodeURIComponent('.doc')}`, {
+          headers: { 'x-yak-policy': '1', ...headers },
+        }, APP),
+      )
+    // A first read can be answered without a start (`#plain`); this one asks
+    // for a release the store has not selected, which needs one.
+    if (by == 'request') {
+      assertEquals((await read({ 'x-yak-release': 'next' })).status, 503)
+    } else await settled(now.store.alarm())
+    let tried = begins
+    assert(tried > 1)
+    // Asked again at once, it refuses without another start's retries.
+    assertEquals((await read()).status, 503)
+    assertEquals(begins, tried)
+    if (by == 'alarm') {
+      // Nobody has to ask for the store: its alarm comes back for it.
+      let at = await ctx.storage.getAlarm()
+      assert(at != null && at > time.now(), 'the alarm was not armed')
+    }
+    moving = false
+    await time.advance(Store.RESTART)
+    if (by == 'alarm') await settled(now.store.alarm())
+    let answer = await read()
+    assertEquals(answer.status, 200, by)
+    let rows = await answer.json() as Bundle[]
+    assertEquals(rows.map((r) => r.entity.eid), [ONE])
+  }
 })
 
 // Rehearse a platform wake after a shipped component left the vocabulary.
