@@ -82,8 +82,22 @@ export let extend = (
     : []
 }
 
+/** A phrase search ({@link meaning}), and the vector it ranks words by. */
+export type Phrase = {
+  (
+    words: string,
+    opts?: Pick<MeaningOpts, 'limit' | 'floor' | 'vector'> & {
+      within?: string
+    },
+  ): Promise<Hit[]>
+  /** undefined while there is no embedder to ask */
+  embed: (words: string) => Promise<Float32Array | undefined>
+}
+
 /** A phrase search over this graph's vectors, among what the `within` filter
- * line admits where one is given (the storage's `screen` compiles it). Resolve
+ * line admits where one is given (the storage's `screen` compiles it). `embed`
+ * answers the vector it ranks words by, so several searches of the same words
+ * embed them once, each given it as `vector`. Resolve
  * options and the rows they name on every call: the service may have started
  * embedding after a key or a provider arrived, without a new host or a new
  * search function. */
@@ -99,23 +113,21 @@ export let meaning = (
     embedders?: Lent
   },
   options: Options = {},
-): (
-  words: string,
-  opts?: Pick<MeaningOpts, 'limit' | 'floor'> & { within?: string },
-) => Promise<Hit[]> => {
+): Phrase => {
   let db = statements(host.storage)
   let among = (within: string) => {
     let screen = host.storage.screen
     if (!screen) throw new Error('this storage cannot narrow a search')
     return () => screen(within)
   }
+  let current = () => ready(host.vocab, options, host.graph, host.embedders)
   let find = async (
     words: string,
-    opts: Pick<MeaningOpts, 'limit' | 'floor'> & { within?: string },
-  ) => {
+    opts: NonNullable<Parameters<Phrase>[1]>,
+  ): Promise<Hit[]> => {
     let { within, ...rest } = opts
     let at = context()
-    let now = await ready(host.vocab, options, host.graph, host.embedders)
+    let now = await current()
     let embedder = now.embedder
     return embedder
       ? await scope(at, () =>
@@ -136,16 +148,37 @@ export let meaning = (
   // A span on the graph's channel, so the statements a search runs and its
   // embedding request are seen where the graph's own reads are: a read that
   // runs long names the step it is in (@yaks/cli read_activity.ts).
-  return (words, opts = {}) => {
+  let spanned = <T>(
+    kind: 'query' | 'phase',
+    name: string,
+    run: () => Promise<T>,
+    counts?: (value: T) => Record<string, number>,
+  ): Promise<T> => {
     let c = peek(host.graph)
-    if (!c) return find(words, opts)
-    return during(
-      c.begin({ kind: 'query', name: 'meaning', package: '@yaks/embedding' }),
-      () => find(words, opts),
-      'ok',
-      (hits) => ({ rows: hits.length }),
-    )
+    if (!c) return run()
+    let span = c.begin({ kind, name, package: '@yaks/embedding' })
+    return during(span, run, 'ok', counts)
   }
+  let embed = async (words: string): Promise<Float32Array | undefined> => {
+    let at = context()
+    let { embedder } = await current()
+    return embedder &&
+      await scope(
+        at,
+        () =>
+          spanned('phase', 'embed', async () => await embedder.embed(words)),
+      )
+  }
+  return Object.assign(
+    (words: string, opts: NonNullable<Parameters<Phrase>[1]> = {}) =>
+      spanned(
+        'query',
+        'meaning',
+        () => find(words, opts),
+        (hits) => ({ rows: hits.length }),
+      ),
+    { embed },
+  )
 }
 
 /** Hold this graph's vectors in memory before the first search asks for them

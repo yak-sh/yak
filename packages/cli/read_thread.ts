@@ -67,7 +67,12 @@ type Call =
   | {
     op: 'hits' | 'meaning'
     words: string
-    opts?: { limit?: number; within?: string; signal?: AbortSignal }
+    opts?: {
+      limit?: number
+      within?: string
+      vector?: Float32Array
+      signal?: AbortSignal
+    }
   }
   | {
     op: 'said'

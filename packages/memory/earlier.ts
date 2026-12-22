@@ -171,6 +171,19 @@ let theirs = (
   return line`(${sub(joined(kinds, '|'))})`
 }
 
+// `meaning` for the searches of one subject: its `words` are embedded once, by
+// the first search, and every search ranks by that vector.
+let once = (
+  meaning: Meaning | undefined,
+  words: string,
+): Meaning | undefined => {
+  let embed = meaning?.embed
+  if (!meaning || !embed) return meaning
+  let vector: ReturnType<typeof embed> | undefined
+  return async (_, opts) =>
+    await meaning(words, { ...opts, vector: await (vector ??= embed(words)) })
+}
+
 // The rows among `line` nearest `words` in meaning and at least `floor`
 // similar, nearest first; undefined where meaning answered nothing at all. A
 // meaning that failed fails the recall, for its caller to report.
@@ -315,10 +328,11 @@ export async function earlierAnswer(
   g: Graph,
   options: Asked,
 ): Promise<RecallAnswer> {
-  let { person, words, before, meaning } = options
+  let { person, words, before } = options
   if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
     return emptyRecall()
   }
+  let meaning = once(options.meaning, words)
   let tokens = keywords(words)
   let subject = lifecycleSubject(words)
   if (tokens.length < 2 && !subject) return emptyRecall()
@@ -595,17 +609,18 @@ export function bearing(
     !Number.isFinite(Date.parse(before))
   ) return Promise.resolve(none)
   let fresh = (b: Bundle) => !holds(options.held)(b)
+  let ranking = once(meaning, words)
   let found = async (): Promise<Bearing> => {
     let name = await named(g, person, options.name)
     let [rows, settled] = await Promise.all([
       nearest(
         g,
-        meaning,
+        ranking,
         words,
         theirs(g, { person, name }),
         floor,
       ),
-      decided(g, words, before, meaning, Math.max(floor, FLOOR), false),
+      decided(g, words, before, ranking, Math.max(floor, FLOOR), false),
     ])
     return {
       said: quotes(

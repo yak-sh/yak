@@ -132,6 +132,31 @@ test('a meaning that fails rejects the recall, and leaves no read unheard', asyn
   equal(failed, 2)
 })
 
+test('a recall embeds its words once for all of its searches', async () => {
+  let embedded: string[] = [], ranked: unknown[] = []
+  let vector = new Float32Array([1])
+  let meaning = Object.assign(
+    (_: string, o?: { vector?: Float32Array }) => (
+      ranked.push(o?.vector),
+        Promise.resolve([{ entity: 'input', similarity: .9, excerpt: '' }])
+    ),
+    {
+      embed: (words: string) => (
+        embedded.push(words), Promise.resolve(vector)
+      ),
+    },
+  )
+  await earlier(g, {
+    person: 'person',
+    name: 'Ada',
+    words: 'immutable attachments',
+    before: '2026-02-01T00:00:00Z',
+    meaning,
+  })
+  equal(embedded, ['immutable attachments'])
+  equal(ranked.length > 1 && ranked.every((v) => v == vector), true)
+})
+
 let lexicalReads = 0
 let semanticAnswer = await earlier({
   ...g,

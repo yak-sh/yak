@@ -18,6 +18,7 @@ import { add } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { extend, meaning, plugins, schema } from './graph.ts'
 import { TABLE } from './ddl.ts'
+import { hashEmbedder } from './embedder.ts'
 import { mem, none, shop, stocked } from './testing.ts'
 import { record } from '@yaks/trace'
 
@@ -109,6 +110,28 @@ test('a phrase search runs its steps and their statements under its span', async
   let steps = ['embed', 'rank', 'excerpts'].map((name) => span(name).parent)
   assertEquals(steps, steps.map(() => span('meaning').id))
   assert(spans.some((s) => s.kind == 'sql' && s.parent == span('rank').id))
+})
+
+test('words embedded once rank every search given their vector', async () => {
+  let asked: string[] = [], counted = hashEmbedder()
+  let embedders = {
+    counted: () => ({
+      model: counted.model,
+      embed: (text: string) => (asked.push(text), counted.embed(text)),
+    }),
+  }
+  let find = meaning(
+    { storage: { statements: db }, vocab: shop, graph: none, embedders },
+    { embedder: { provider: 'counted', model: 'asked' } },
+  )
+  let vector = await find.embed('dragon')
+  let shared = await Promise.all([
+    find('dragon', { vector }),
+    find('dragon', { vector }),
+  ])
+  assertEquals(asked, ['dragon'])
+  let alone = await find('dragon')
+  assertEquals(shared, [alone, alone])
 })
 
 // A storage's filter line, here a list of entity names: what it admits is its

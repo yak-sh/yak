@@ -148,13 +148,16 @@ Its `extend()` export registers the `.near` compiler; its `meaning()` factory is
 the host's `meaning` (@yaks/host), which resolves the current embedder on each
 search, so a key arriving later is used without rebuilding the host, and ranks
 among what a `within` filter line admits, compiled by the storage's `screen`.
-`@yaks/embedding/service` is the plugin's service, held by one process per
-graph: it sweeps the queue, takes the next batch at once while work is left, and
-looks again after `after` once the queue is empty. The graph write does not
-await embedding. The service stops when its signal aborts, and a pass the host
-ended leaves its work queued. A pass that fails reports to the host's `report`
-(the box's tracker) as a yaks.app store's drain does (`drained`, `failed`,
-below), tagged `{ package: '@yaks/embedding', step: 'embedding pass' }`.
+Its `embed` answers the words' vector: a caller with several searches of the
+same words embeds them once and passes each the `vector`, as a recall does
+([@yaks/memory](../memory)). `@yaks/embedding/service` is the plugin's service,
+held by one process per graph: it sweeps the queue, takes the next batch at once
+while work is left, and looks again after `after` once the queue is empty. The
+graph write does not await embedding. The service stops when its signal aborts,
+and a pass the host ended leaves its work queued. A pass that fails reports to
+the host's `report` (the box's tracker) as a yaks.app store's drain does
+(`drained`, `failed`, below), tagged
+`{ package: '@yaks/embedding', step: 'embedding pass' }`.
 
 Options:
 

@@ -124,11 +124,16 @@ export type MeaningHit = {
 
 /** Words → the entities nearest them in meaning, closest first, at most
  * `limit` of them. `within` is a filter line naming the entities a hit must be
- * among; its directives are ignored. */
-export type Meaning = (
-  words: string,
-  opts?: { limit?: number; within?: string },
-) => Promise<MeaningHit[]>
+ * among; its directives are ignored. A caller asking several searches of the
+ * same words embeds them once with `embed`, where the index offers it, and
+ * gives each the `vector`. */
+export type Meaning = {
+  (
+    words: string,
+    opts?: { limit?: number; within?: string; vector?: Float32Array },
+  ): Promise<MeaningHit[]>
+  embed?: (words: string) => Promise<Float32Array | undefined>
+}
 
 /** `<plugin>/tools` — the functions behind its `tool: true` declarations,
  * keyed by tool name.

@@ -109,7 +109,9 @@ clock the graph and the tool runner keep, each its own when it is absent.
 `Binding.ready` lends graph-dependent capabilities before effect factories run.
 `Host.meaning` ranks words by meaning among what a filter line admits: the index
 a plugin's graph facet offers, or one the binding lends in `Binding.host`, never
-both. `Binding.search` combines the host's text search with it.
+both. A caller asking several searches of the same words embeds them once with
+`meaning.embed`, where the index offers it, and gives each the `vector`.
+`Binding.search` combines the host's text search with it.
 
 ## Storage capabilities
 

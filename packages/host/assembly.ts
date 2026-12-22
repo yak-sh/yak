@@ -769,7 +769,15 @@ export let assemble = (
         )
       }
       // A host with a reader searches through it too, where it searches at all.
-      meant = meanings[0] && (lent.reader?.meaning ?? meanings[0])
+      // Words are still embedded here, so searches the reader runs on separate
+      // threads can share one vector.
+      let own = meanings.at(0), read = lent.reader?.meaning
+      meant = own && read
+        ? Object.assign(
+          (...asked: Parameters<Meaning>) => read(...asked),
+          { embed: own.embed },
+        )
+        : own
       let loads = graphs.flatMap(([r, options]) =>
         r.preload ? [r.preload(host, options)] : []
       )

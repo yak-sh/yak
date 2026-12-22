@@ -50,6 +50,8 @@ export type MeaningOpts = {
    * (@yaks/sql `Screen`): asked for once the words are embedded, so it is
    * compiled against the rows the search then reads */
   screen?: Screen
+  /** the words' vector, where the caller has embedded them already */
+  vector?: Float32Array
 }
 
 /** A short piece of the text that made an entity's vector. */
@@ -96,7 +98,8 @@ export let meaning = async (
       absentFrom(v, tablesIn(db)),
     )
     : undefined
-  let vector = await phase(at, 'embed', () => embedder.embed(words))
+  let vector = opts.vector ??
+    await phase(at, 'embed', () => embedder.embed(words))
   let found = phase(at, 'rank', () =>
     nearest(db, vector, {
       model: embedder.model,
