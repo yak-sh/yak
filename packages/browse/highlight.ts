@@ -1,4 +1,4 @@
-import type {} from 'highlight.js'
+import type { LanguageFn } from 'highlight.js'
 // Code highlighting is one tokenizer with two faces: safe HTML for a raw
 // source view and classed runs for Markdown's code, in the browser and the
 // terminal alike. Highlight.js emits only escaped text and
@@ -85,7 +85,10 @@ let grammars = () => {
       vbnet,
       wasm,
     })
-  ) hljs.registerLanguage(name, grammar)
+    // highlight.js 11 grammars put a RegExp $pattern inside `keywords`, which its
+    // published Language type does not allow; the cast is the one place that gap is
+    // bridged, so the grammar modules stay as they ship.
+  ) hljs.registerLanguage(name, grammar as unknown as LanguageFn)
 }
 
 export type Token = { text: string; classes: string[] }
