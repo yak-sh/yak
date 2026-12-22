@@ -11,7 +11,7 @@ import { fromBase64url, toBase64url } from '@yaks/fp'
 import { mailboxId, mailboxQuery } from '@yaks/platform/gmail-mailbox'
 import { line } from '@yaks/query'
 import { counting } from '../../packages/d1/testing.ts'
-import { connecting, connectionsOf } from './connections.ts'
+import { connecting, connectionsOf, ownConnections } from './connections.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { rfc822 } from './probe.ts'
@@ -411,6 +411,35 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
     !(await meta(env).query(line`.entity.eid=${mailboxId(space.eid)}&?wake`))[0]
       ?.wake,
   )
+})
+
+test('an owner’s Operator takes the space’s mailbox over its other Gmail accounts, and their own first', async () => {
+  await using m = await connected()
+  let { env, dir, space, person } = m
+  let gmail = async () =>
+    (await ownConnections(env, { person, dir }, space)).get('gmail')?.entity.eid
+  let [box] = await meta(env).query(mailboxQuery(space.eid), { trusted: true })
+  let first = (box.gmail_mailbox as { connection: string }).connection
+  let [held] = await meta(env).query(line`.entity.eid=${first}&.connection&*`, {
+    trusted: true,
+  })
+  // A later account of the space, then chosen as its mailbox.
+  let later = crypto.randomUUID(), own = crypto.randomUUID()
+  let address = 'menno@workspace.example'
+  let like = (eid: string, owner: string) => ({
+    entity: { eid },
+    connection: { ...held.connection as object, owner, account: address },
+    secret: { value: (held.secret as { value: string }).value },
+  })
+  await meta(env).apply([like(later, space.eid)], KERNEL)
+  assertEquals(await gmail(), first)
+  await meta(env).apply([{
+    entity: { eid: mailboxId(space.eid) },
+    gmail_mailbox: { connection: later, address },
+  }], KERNEL)
+  assertEquals(await gmail(), later)
+  await meta(env).apply([like(own, person)], KERNEL)
+  assertEquals(await gmail(), own)
 })
 
 test('every member’s Operator sends through the active Gmail mailbox', async () => {

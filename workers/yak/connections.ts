@@ -1420,28 +1420,33 @@ export let addingAt = (env: Env, space: string, i: Integration) =>
   )
 
 // The connections of `owners` among `held`, in their order, and for each
-// owner one its service has not refused before one it has.
-let ranked = (held: Bundle[], owners: string[]) =>
+// owner the one `preferred` says first, then one its service has not refused
+// before one it has.
+let ranked = (
+  held: Bundle[],
+  owners: string[],
+  preferred: (b: Bundle) => boolean = () => false,
+) =>
   held
     .filter((b) => owners.includes(String(comp(b, CONNECTION).owner)))
     .sort((a, b) =>
       owners.indexOf(String(comp(a, CONNECTION).owner)) -
         owners.indexOf(String(comp(b, CONNECTION).owner)) ||
+      Number(preferred(b)) - Number(preferred(a)) ||
       Number(!!a[REFUSED]) - Number(!!b[REFUSED])
     )
 
 /** A person's own connected connection through each integration, held for
  * them by an agent working in `space` (the Operator), by the integration's
  * name: theirs, or else that space's when they own it, one its service has
- * not refused first. One read of every
- * connection both owners hold, which a request asks once (lib/hops.ts
- * `recall`). */
+ * not refused first. Of a space's Gmail accounts, the one it chose as its
+ * mailbox comes first once connected as that address. */
 export let ownConnections = async (
   env: Env,
   ctx: Pick<Asking, 'person' | 'dir'>,
   space: Pick<Space, 'eid'>,
 ): Promise<Map<string, Bundle>> => {
-  let [role, rows] = await Promise.all([
+  let [role, rows, [chosen]] = await Promise.all([
     ctx.dir.role(space, ctx.person),
     meta(env).query(
       line`.${CONNECTION}.owner=${[
@@ -1449,10 +1454,12 @@ export let ownConnections = async (
         space.eid,
       ]}&.${SECRET}.value&*`,
     ),
+    meta(env).query(mailboxQuery(space.eid)),
   ])
   let owners = role == 'owner' ? [ctx.person, space.eid] : [ctx.person]
+  let box = gmailMailboxOf(chosen)
   let first = new Map<string, Bundle>()
-  for (let b of ranked(rows, owners)) {
+  for (let b of ranked(rows, owners, (b) => !!box && mailboxReady(box, b))) {
     let name = String(comp(b, CONNECTION).integration)
     if (!first.has(name)) first.set(name, b)
   }
