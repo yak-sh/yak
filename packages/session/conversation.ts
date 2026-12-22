@@ -419,6 +419,19 @@ export let readable = (value: unknown, depth = 0): Node => {
     return h(More.Value, {}, cut(String(value), 600))
   }
   if (depth > 2) return h(More.Value, {}, '…')
+  // A plain list reads as its lines.
+  if (
+    value instanceof Array && value.length &&
+    value.every((v) => v != null && typeof v != 'object')
+  ) {
+    let rest = value.length - 12
+    return h(
+      More.Value,
+      {},
+      value.slice(0, 12).map((v) => cut(String(v), 600)).join('\n') +
+        (rest > 0 ? `\nand ${rest} more` : ''),
+    )
+  }
   let list = Array.isArray(value)
     ? value.map((v, i) => [String(i + 1), v] as const)
     : Object.entries(value)

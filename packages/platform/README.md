@@ -973,7 +973,7 @@ module that draws them and a `-browser` module that runs it in the browser.
 - Operator chat: `operator-talk`, `operator-talk-browser`, `operator-chat`,
   `operator-corner`, `operator-conversation`, `operator-conversation-browser`,
   `operator-conversation-picture`, `operator-opening-browser`, `operator-box`,
-  `operator-box-browser`, `operator-box-lift`, `operator-draw`,
+  `operator-box-browser`, `operator-box-lift`, `operator-draw`, `operator-step`,
   `operator-render`, `operator-rows`, `operator-aside`, `operator-early-draft`,
   `operator-drafts`, `operator-drafts-browser`, `operator-panel`,
   `operator-panel-view`, `operator-panel-browser`, `operator-voice`,

@@ -108,6 +108,7 @@ export let WORN = [
   'AppShell',
   'IconButton',
   'Pairs',
+  'Diff',
   'Stack',
 ]
 

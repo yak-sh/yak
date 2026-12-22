@@ -835,7 +835,9 @@ is how T-161675 measured 80 of them.
   A member who encounters a problem sees progress in the app and on its card.
   Use `repairStatus` in app-errors.ts for that person's active repair or
   verified fix. Keep code, traces, counts, IDs and test output with the
-  Operator, including on deploy, in chat and in Updates. Ask the person for
+  Operator, including on deploy, in chat and in Updates. A step the person
+  opens in chat is the exception: it shows what the call did, its files and
+  diffs included (`operator-step.ts`). Ask the person for
   action only when needed, in one plain sentence.
 - An HTTP handler still awaiting its response after 60 seconds reports to the
   tracker once, with its route and pending named I/O waits
