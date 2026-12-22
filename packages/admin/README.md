@@ -312,9 +312,15 @@ authorizes those visits with its OAuth grant. The remote browser receives a
 short-lived cookie scoped to `/admin`, or for a look, the owner's ten-minute
 read-only sign-in that the kernel records (workers/yak/look.ts). The service
 never follows redirects and strips credential headers and plaintext credential
-echoes from responses. Unix ownership isolates the record from the ordinary
-agent user; a user with unrestricted sudo can still read it. Removing that
-host-wide privilege is a separate administrative change.
+echoes from responses.
+
+The forwarder does not check who calls it. Any process on the box, a test run or
+a package's install script included, can send a request through `127.0.0.1:5176`
+and have it signed as the platform admin, within the paths `forward.ts` allows.
+Unix ownership keeps the credentials out of agents' files, logs and environment,
+but it is not a boundary against agents: they have unrestricted sudo, so they
+can read the record or become any user a socket would admit. A credential that
+agents must not be able to use belongs off the box.
 
 ## Space comps
 
