@@ -6,13 +6,13 @@ tools provided by graph plugins. Use `mcp()` for an HTTP request handler. The
 protocol is implemented here (`protocol()`), with no MCP SDK and no validation
 library beyond the JSON Schema checks @yaks/vocab already makes.
 
-A **bundle** is one entity's components as a JSON object, identified by
-`entity.eid`. A **batch** is a list of bundles applied in one transaction. MCP
-arguments are JSON objects; graph data and tool results use bundles. The HTTP
-server never expands `@path` arguments or reads a caller-named file. Local file
-input belongs to the client: the `yak` CLI reads `@path` before sending a call,
-and `yak mcp --host <host>` supplies the same local file support to stdio MCP
-clients.
+Graph data and tool results are [bundles](../graph/README.md#data-model), and a
+[tool](../graph/README.md#tools) is the graph's. A **handler** answers one HTTP
+request (`Handler`), and the **roster** is the list of tool names a server
+lists. MCP arguments are JSON objects. The HTTP server never expands `@path`
+arguments or reads a caller-named file. Local file input belongs to the client:
+the `yak` CLI reads `@path` before sending a call, and `yak mcp --host <host>`
+supplies the same local file support to stdio MCP clients.
 
 ## Install
 
@@ -43,6 +43,7 @@ import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
 import { toolsDoc } from '@yaks/tools'
 import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([toolsDoc, {
   $defs: {
@@ -58,7 +59,31 @@ let vocab = loadVocab([toolsDoc, {
   },
 }])
 let shop = graph({ vocab, storage: ram(vocab) })
-if (import.meta.main) Deno.serve({ port: 8000 }, mcp({ graph: shop }))
+let handler = mcp({ graph: shop })
+// `Deno.serve(handler)` serves it; a request can also be handed to it directly.
+let call = async (name: string, args: unknown) => {
+  let params = { name, arguments: args }
+  let body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params }
+  let response = await handler(
+    new Request('http://shop.test/mcp', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  )
+  return (await response.json()).result
+}
+await call('graph_apply', {
+  bundles: [{ entity: { eid: 'b1' }, book: { title: 'Dune', price: 12 } }],
+})
+let found = await call('graph_query', { q: '.book.price<20' })
+equal(found.structuredContent.result[0].book, { title: 'Dune', price: 12 })
+
+// A refusal is a tool result with `isError`.
+let refused = await call('graph_apply', {
+  bundles: [{ entity: { eid: 'b2' }, film: {} }],
+})
+equal(refused.isError, true)
+equal((await handler(new Request('http://shop.test/mcp'))).status, 405)
 ```
 
 This example permits unauthenticated access and loses its data when the process
@@ -80,7 +105,7 @@ Deno.serve((request) =>
 )
 ```
 
-## The plugin: `/mcp` as a route
+## The `/mcp` route
 
 `@yaks/mcp/routes` is the same handler as one `Route` at `/mcp`, so a host
 composed from a config gets it by listing this package
@@ -144,10 +169,9 @@ records `session{fallback}` instead, for a door that trusts the host's perimeter
 graph when that host loaded the session vocabulary.
 
 A calling application that owns its own MCP session protocol can leave
-`sessions` unset. The yaks.app connector does this today: it uses
-`Mcp-Session-Id` for streams and cached tool rosters, while its tools span app
-stores and no graph owns a connector transcript. The mount leaves that
-application's header and storage alone.
+`sessions` unset. For example, a connector whose tools span several stores can
+use `Mcp-Session-Id` for streams and cached rosters itself. The mount leaves
+that application's header and storage alone.
 
 The route composes the generic graph vocabulary's top-level `instructions` with
 each loaded vocabulary document's instructions in document order and sends them
@@ -196,7 +220,7 @@ its registration and execution are awaited.
 when the tool declares a nonempty title. It does not invent a title for tools
 without one.
 
-## The five graph tools
+## Generic graph tools
 
 The generic tools are declared and implemented in `@yaks/graph`. `core()` adapts
 their input schemas to the graph vocabulary and this server's options. The
@@ -262,7 +286,7 @@ every such name said at once. `kind` is a declared kind in full beside the index
 entries of the components it is shown with. An application-supplied `guide`
 callback adds documentation links to the markdown.
 
-## What a call returns
+## Tool results
 
 Successful calls return the same answer in two forms:
 
@@ -307,7 +331,7 @@ A recorded failure carries a `refusal` or `exception` component and sets
 `isError`. Errors caught before a recorded answer is available can return only
 error text and `isError`, without `structuredContent`.
 
-## The schema describes, the server decides
+## Input validation
 
 `graph_apply`'s input schema is the generic bundle: an array of objects, each
 with `entity: {eid}` and open components. It is the same over every vocabulary,
@@ -317,7 +341,7 @@ components and properties this graph declares. The graph refuses an undeclared
 component or property and a value of the wrong type, and its refusal points the
 caller to `graph_schema`.
 
-## A tool list goes stale
+## Tool list changes
 
 Clients may cache tool lists. `roster(opts)` returns the names a server lists;
 `rosterVersion(names, release)` hashes those names and an optional release ID.
@@ -331,6 +355,18 @@ tool result. The lookup starts alongside the tool. The result appends a `Notice`
 tracks each client's previous list and updates it in `said` so a notice can
 survive a result it missed. A release change without a tool-name change changes
 the version but produces no notice.
+
+```ts
+import { rosterLine, rosterVersion } from '@yaks/mcp'
+import { equal } from '@yaks/testing'
+
+let was = ['graph_apply', 'graph_query']
+let now = ['graph_query', 'shelve']
+equal(rosterVersion(was), rosterVersion(was.toReversed()))
+equal(rosterVersion(was) == rosterVersion(now), false)
+equal(rosterLine(was, was), undefined)
+equal(rosterLine(was, now)?.includes('new: shelve; gone: graph_apply'), true)
+```
 
 A call whose arguments ask `timing: true` (graph_query declares it) is answered
 with a `timing` line beside its result: `Options.timing`, the host's
@@ -353,7 +389,7 @@ assertEquals(translated('graph_apply', { change: [] }), { bundles: [] })
 New components automatically appear in `graph_schema`, and `graph_apply` writes
 them. A new component therefore does not require a new tool.
 
-## The person's own words
+## The `person_said` argument
 
 An assistant in somebody else's client (ChatGPT, Claude.ai) is the only place
 the words of the person it works for exist: a server sees its tool calls, never
@@ -364,6 +400,41 @@ is taken out of its arguments before the tool sees them, recorded or checked,
 and handed to `personSaid` beside the call's bundle (its `$actor` the identity
 the server authenticated), which the call never waits for; a failure goes to
 `report`. Without `personSaid` nothing is listed or taken.
+
+```ts
+import { graph } from '@yaks/graph'
+import { mcp } from '@yaks/mcp'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([toolsDoc])
+let said: string[] = []
+let handler = mcp({
+  graph: graph({ vocab, storage: ram(vocab) }),
+  authenticate: () => ({ by: 'ada' }),
+  personSaid: (words, { call }) => {
+    said.push(`${(call.$actor as { by: string }).by}: ${words}`)
+  },
+})
+let params = {
+  name: 'graph_query',
+  arguments: { q: '.call', person_said: 'what did I ask for?' },
+}
+await handler(
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params,
+    }),
+  }),
+)
+equal(said, ['ada: what did I ask for?'])
+```
 
 ## Authentication and write attribution
 
@@ -399,7 +470,7 @@ routing must inspect and validate them and select the graph before passing the
 request to this handler. `scope` alone does not implement tenant selection or
 isolation.
 
-## Plugins bring tools
+## Plugin tools
 
 A graph plugin can contribute tools, and `Options.tools` adds tools directly.
 The list is ordered: generic tools, plugin tools, then explicitly supplied
@@ -443,7 +514,7 @@ advertised security schemes globally or per tool, unless the tool defines its
 own. These schemes describe authentication to clients; the application enforces
 it.
 
-## When a server offers more than tools
+## Resources, prompts and methods
 
 The HTTP entrypoint awaits `extend(server, exchange)` and then
 `skills(server, exchange)` after registering tools, passing the method of that
