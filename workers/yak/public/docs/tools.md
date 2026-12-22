@@ -152,8 +152,8 @@ app passed as a separate argument rather than joined into the command's name.
     command { name: 'log_run', args: { who: 'Ada', miles: 5 } }
 
 `args` holds the command's own arguments, named as `commands` lists them. Pass
-`app` beside them only when two apps you can reach have a command with the same
-name.
+`app` beside them when two apps you can reach have a command with the same name,
+or when the app is one you use as [its customer](#a-customers-assistant).
 
 An app page can ask `GET ./api/commands` for its own commands. The response is
 an object keyed by command name, with each command's `description`, `input`,
