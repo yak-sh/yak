@@ -107,6 +107,8 @@ test('what deletes, overwrites, cancels or revokes says it destroys', () => {
       'app_transfer',
       'app_secret_set',
       'app_secret_remove',
+      'secret_set',
+      'secret_remove',
       'store_load',
       'store_restore',
       'sandbox_ship',

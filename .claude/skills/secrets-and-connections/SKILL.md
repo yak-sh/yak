@@ -378,10 +378,14 @@ grants one the space already has. What app builders read is the guide's
 - `direct: true` hands the worker the key itself, for a key it must sign with
   (a request signature, SigV4). Only a pasted key shared by everyone
   may be direct.
-- `app_secret_set`, `app_secret_list` and `app_secret_remove` are translations
-  kept for the published listing (M-37853, workers/yak/published.ts):
-  `app_secret_set` makes a direct connection named for the binding. New work
-  uses `connection_need`. T-34353 is the open problem with a tool that takes a
+- `secret_set`, `secret_list` and `secret_remove` keep a key of an app's own
+  (workers/yak/connection-tools.ts): `secret_set` makes a direct connection
+  named for the binding. At a terminal they are `yak secret set <name> --app
+  <space/app>`, `yak secret list --app` and `yak secret remove <name> --app`,
+  the value pasted at a hidden prompt or piped in. `app_secret_set`,
+  `app_secret_list` and `app_secret_remove` are the names the directory
+  listed, kept as translations onto them (M-37853, workers/yak/published.ts).
+  Where the person should paste the key themselves, use `connection_need`. T-34353 is the open problem with a tool that takes a
   key as an argument.
 - The write log never keeps a write that carries a value (workers/yak/writes.ts
   `keyed`, @yaks/secrets `carries`).

@@ -556,7 +556,7 @@ let modeFixture = async () => {
     },
   ], KERNEL)
   let run = (person: string, name: string, args: Record<string, unknown>) =>
-    PUBLISHED.find((t) => t.name == name)!.run(
+    [...TOOLS, ...PUBLISHED].find((t) => t.name == name)!.run(
       { env: s.p.env, dir: s.dir, person },
       { space: s.space.slug, app: app.slug, ...args },
     )
@@ -570,7 +570,7 @@ let modeFixture = async () => {
   return { ...s, app, editor, run }
 }
 
-for (let name of ['connection_need', 'app_secret_set']) {
+for (let name of ['connection_need', 'app_secret_set', 'secret_set']) {
   let s = await modeFixture()
   test(`${name} cannot make an owner's sentinel connection direct for an editor`, async () => {
     await assertRejects(
@@ -1483,9 +1483,9 @@ test(
   },
 )
 
-test(
-  'the secret tools the directory listed keep a key the worker reads as itself, name it, and forget it',
-  async () => {
+// Under the names they have now, and the ones the directory listed.
+for (let prefix of ['', 'app_']) {
+  test(`${prefix}secret_set, list and remove keep a key the worker reads as itself, name it, and forget it`, async () => {
     let s = await setup()
     await s.at.apply([{
       entity: { eid: '$app' },
@@ -1501,33 +1501,36 @@ test(
     let app = (await s.dir.app(s.space, 'notes'))!
     let ctx = { env: s.p.env, dir: s.dir, person: s.person }
     let run = async (name: string, args: Record<string, unknown> = {}) =>
-      (await PUBLISHED.find((t) => t.name == name)!.run(ctx, {
-        space: 'ada',
-        app: 'notes',
-        ...args,
-      })).text
+      (await [...TOOLS, ...PUBLISHED].find((t) => t.name == prefix + name)!.run(
+        ctx,
+        {
+          space: 'ada',
+          app: 'notes',
+          ...args,
+        },
+      )).text
     let env = () => envOf(ctxOf(s.p.env), app.eid)
 
     assertStringIncludes(
-      await run('app_secret_set', { name: 'WEATHER_KEY', value: 'sk-w' }),
+      await run('secret_set', { name: 'WEATHER_KEY', value: 'sk-w' }),
       'WEATHER_KEY is set',
     )
     assertEquals(await env(), { WEATHER_KEY: 'sk-w' })
     // Set again, the name keeps its one connection and takes the new value.
-    await run('app_secret_set', { name: 'WEATHER_KEY', value: 'sk-w2' })
+    await run('secret_set', { name: 'WEATHER_KEY', value: 'sk-w2' })
     assertEquals(await env(), { WEATHER_KEY: 'sk-w2' })
-    assertStringIncludes(await run('app_secret_list'), 'notes: WEATHER_KEY')
+    assertStringIncludes(await run('secret_list'), 'notes: WEATHER_KEY')
 
     assertStringIncludes(
-      await run('app_secret_remove', { name: 'WEATHER_KEY' }),
+      await run('secret_remove', { name: 'WEATHER_KEY' }),
       'no longer reads env.WEATHER_KEY',
     )
     assertEquals(await env(), {})
-    assertEquals(await run('app_secret_list'), 'ada/notes has no secrets')
+    assertEquals(await run('secret_list'), 'ada/notes has no secrets')
     // Read by no app now, the key is kept for the person to forget.
     assertEquals((await ctxOf(s.p.env).graph.read('.connection')).length, 1)
-  },
-)
+  })
+}
 
 // Everything the list is drawn from is asked by the walk to the space, its
 // address or the caller's seats, beside admitting the caller (tool.ts

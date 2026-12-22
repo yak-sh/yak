@@ -1,7 +1,40 @@
 // Terminal command declarations. Authorization loads only when one runs.
 // `yak secret set <name>` and `yak auth <name> --key` are the same code
-// (./auth_command.ts `keep`).
+// (./auth_command.ts `keep`). Given `--app <space/app>`, a `secret` verb keeps
+// the key for that app on the host instead, by calling the host's tool of the
+// same name.
 import type { CliCommand } from '@yaks/cli/host'
+
+type Context = Parameters<CliCommand['run']>[2]
+
+let APP = {
+  type: 'string',
+  description:
+    "keep it for this app on the host (<space>/<app>) rather than in this box's vault",
+}
+
+// The host's tool of the same name, called with the words this command was
+// given. A value already read here is handed on as the host schema's own
+// `secret: true` read, so it is never a word on any line.
+let onHost = async (
+  context: Context,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<number> => {
+  let { toolCall, printed } = await import('@yaks/cli')
+  let { app, value, ...rest } = args
+  let words = Object.entries(rest).map(([k, v]) => `--${k}=${v}`)
+  let reads = value == null ? context.reads : {
+    ...context.reads,
+    hidden: undefined,
+    stdin: () => String(value),
+  }
+  let answer = await toolCall(context.ask, name, words, {
+    app: String(app),
+    reads,
+  })
+  return printed(context, null, name, answer)
+}
 
 export let commands: CliCommand[] = [{
   name: 'auth',
@@ -30,7 +63,7 @@ export let commands: CliCommand[] = [{
   noun: 'secret',
   verb: 'set',
   description:
-    "Keep a key in this box's vault under a name. The value is pasted at a hidden prompt or piped in, never typed on the command line.",
+    "Keep a key in this box's vault, or with --app for an app on the host, under a name. The value is pasted at a hidden prompt or piped in, never typed on the command line.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -38,10 +71,12 @@ export let commands: CliCommand[] = [{
     properties: {
       name: { type: 'string', description: 'the name the key is kept under' },
       value: { type: 'string', secret: true, description: 'the key' },
+      app: APP,
     },
   },
   positional: ['name'],
   run: async (args, host, context) => {
+    if (args.app) return onHost(context, 'secret_set', args)
     let { keep } = await import('./auth_command.ts')
     await keep(host, context, String(args.name), context.as, String(args.value))
     context.out(
@@ -55,8 +90,13 @@ export let commands: CliCommand[] = [{
   verb: 'list',
   description:
     "List the names this box's vault keeps a key or a sign-in under. Names only: no value is read back.",
-  inputSchema: { type: 'object', additionalProperties: false, properties: {} },
-  run: async (_args, host, context) => {
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { app: APP },
+  },
+  run: async (args, host, context) => {
+    if (args.app) return onHost(context, 'secret_list', args)
     let names = await (await import('./auth_command.ts')).kept(host)
     context.out(
       names.length ? names.join('\n') : "Nothing is kept in this box's vault.",
@@ -75,10 +115,12 @@ export let commands: CliCommand[] = [{
     required: ['name'],
     properties: {
       name: { type: 'string', description: 'the name the key is kept under' },
+      app: APP,
     },
   },
   positional: ['name'],
   run: async (args, host, context) => {
+    if (args.app) return onHost(context, 'secret_remove', args)
     let { remove } = await import('./auth_command.ts')
     let n = await remove(host, String(args.name), context.as)
     context.out(

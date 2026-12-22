@@ -16,26 +16,21 @@
 import { whyOf } from '@yaks/connections/why'
 import { line } from '@yaks/query'
 import {
-  connect,
   CONNECTION,
   holds,
   INTEGRATION,
   known,
-  need,
-  type Read,
-  used,
   USES,
   visitorPolicy,
   visitorsAllowed,
 } from '@yaks/connections'
 import type { Bundle, Comp, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
-import { barred, connectionsOf, ctxOf, holdOf, pageOf } from './connections.ts'
+import { connectionsOf, ctxOf, pageOf } from './connections.ts'
 import type { Using } from '@yaks/platform/connections-page'
 import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
-import { vaulted } from '@yaks/platform/vault'
 import { APP, type Ctx, inApp, inSpace, SPACE, type Tool } from './tool.ts'
-import { refuse, str, text } from '@yaks/tools/arguments'
+import { str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import { call, recover, sandboxJob } from './tools.ts'
 import type { Supply } from '@yaks/builders'
@@ -117,11 +112,6 @@ let NAME = str(
     'and underscores, not starting with a digit',
 )
 
-// The shared links an app's worker reads a name through.
-let linksOf = async (read: Read, app: string) =>
-  (await read(line`.edge.from=${app}&.${USES}&*`))
-    .filter((l) => !comp(l, USES).each)
-
 let shellArgs = (args: Record<string, unknown>) => {
   let secs = Number(args.timeout ?? 0)
   return {
@@ -160,8 +150,9 @@ let ROWS: Row[] = [
     run: (ctx, args) => call(ctx, 'sandbox_shell', shellArgs(args)),
     recover: (ctx, args) => recover(ctx, 'sandbox_shell', shellArgs(args)),
   },
-  // A secret is a connection now: a key of the app's own, handed to its
-  // worker as itself under the secret's name (connection_need `direct`).
+  // The secret tools under the names they were listed with, before they
+  // became secret_set, secret_list and secret_remove (connection-tools.ts):
+  // the same arguments, answered by the same code.
   {
     name: 'app_secret_set',
     destructive: true,
@@ -176,43 +167,7 @@ let ROWS: Row[] = [
       },
       required: ['app', 'name', 'value'],
     },
-    run: async (ctx, args) => {
-      let { space, app, who } = await inApp(ctx, args, true)
-      let name = text(args.name, 'name')
-      let value = text(args.value, 'value')
-      if (!vaulted(ctx.env)) {
-        throw refuse(
-          'unavailable',
-          'Saving connection keys is currently unavailable.',
-        )
-      }
-      let c = ctxOf(ctx.env, who)
-      let asked = await need(c.graph.read, {
-        owner: space.eid,
-        app: app.eid,
-        integration: name,
-        binding: name,
-        direct: true,
-      }).catch((e) => {
-        throw refuse('arguments', e instanceof Error ? e.message : String(e))
-      })
-      // An app that uses a connection by that name already is answered with
-      // it, which takes a new key only where it is this space's or the
-      // caller's own.
-      let eid = asked.find((b) => !b.edge && !b[INTEGRATION])!.entity.eid
-      let [held] = await c.graph.read(line`.entity.eid=${eid}&.${CONNECTION}`)
-      let refused = held &&
-        barred('key', await holdOf(ctx.env, space, who, held, app.eid))
-      if (refused) throw refuse('access', refused)
-      await c.graph.apply(asked)
-      await connect(c, eid, { key: value })
-      return {
-        space,
-        text:
-          `${space.slug}/${app.slug}: ${name} is set. Once the app updates, worker.js reads ` +
-          `it as env.${name}, and nothing can read it back`,
-      }
-    },
+    run: (ctx, args) => call(ctx, 'secret_set', args),
   },
   {
     name: 'app_secret_list',
@@ -222,24 +177,8 @@ let ROWS: Row[] = [
       properties: { space: SPACE, app: APP },
       required: ['app'],
     },
-    run: async (ctx, args) => {
-      let { space, app } = await inApp(ctx, args)
-      let names = (await used(ctxOf(ctx.env), app.eid))
-        .filter((r) => !comp(r.link, USES).each)
-        .map((r) => String(comp(r.link, USES).binding))
-      return {
-        space,
-        text: names.length
-          ? `${space.slug}/${app.slug}: ${names.join(', ')} — worker.js ` +
-            'reads each as env.NAME; no value is ever answered'
-          : `${space.slug}/${app.slug} has no secrets`,
-      }
-    },
+    run: (ctx, args) => call(ctx, 'secret_list', args),
   },
-  // The name's link goes, and only the link: the key stays the space's
-  // connection, for app_secret_set or connection_attach to hand back, and a
-  // person moves it to private trash on their Connections page. Retained
-  // versions can be restored there, or purged through their confirmation page.
   {
     name: 'app_secret_remove',
     destructive: true,
@@ -253,26 +192,7 @@ let ROWS: Row[] = [
       },
       required: ['app', 'name'],
     },
-    run: async (ctx, args) => {
-      let { space, app, who } = await inApp(ctx, args, true)
-      let name = text(args.name, 'name')
-      let c = ctxOf(ctx.env, who)
-      let link = (await linksOf(c.graph.read, app.eid))
-        .find((l) => comp(l, USES).binding == name)
-      if (link) {
-        await c.graph.apply([{
-          entity: { eid: link.entity.eid },
-          tombstone: {},
-        }])
-      }
-      return {
-        space,
-        text:
-          `${space.slug}/${app.slug}: once updated, worker.js no longer reads ` +
-          `env.${name}. The key is kept: connection_list shows it, and the ` +
-          'person forgets it on their connections page',
-      }
-    },
+    run: (ctx, args) => call(ctx, 'secret_remove', args),
   },
 ]
 

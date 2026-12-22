@@ -2167,7 +2167,7 @@ sandbox_exec:
     openpyxl, python-pptx, pandas and Pillow; pandoc, poppler-utils and
     LibreOffice headless (Writer, Calc, Impress).
     Documentation: https://yaks.app/docs/sandbox.
-app_secret_set:
+secret_set:
   title: Set a worker secret
   step:
     doing: 'Saving a secret key for %{app}…'
@@ -2182,7 +2182,7 @@ app_secret_set:
     the confirmation page. New work uses connection_need, where the person pastes the key on
     their connections page rather than in this chat. Returns the name and a
     confirmation, never the value. Documentation: https://yaks.app/docs/code.
-app_secret_list:
+secret_list:
   title: List worker secrets
   step:
     doing: 'Checking the secret keys of %{app}…'
@@ -2194,7 +2194,7 @@ app_secret_list:
     says the same with each connection's service and how it stands.
     Documentation:
     https://yaks.app/docs/code.
-app_secret_remove:
+secret_remove:
   title: Remove a worker secret
   step:
     doing: 'Removing a secret key from %{app}…'
@@ -2207,6 +2207,40 @@ app_secret_remove:
     their connections page. Pass the name, not its value. Returns a removal
     confirmation. Documentation: https://yaks.app/docs/code.
 
+app_secret_set:
+  title: Set a worker secret (listed name)
+  step:
+    doing: 'Saving a secret key for %{app}…'
+    done: 'Saved a secret key for %{app}'
+    icon: edit
+  description: >-
+    The name secret_set was listed under, with the same arguments: give the
+    app's worker a key it reads as env.NAME, kept in the vault, which no tool
+    reads back. New work calls secret_set. Returns the name and a
+    confirmation, never the value. Documentation: https://yaks.app/docs/code.
+app_secret_list:
+  title: List worker secrets (listed name)
+  step:
+    doing: 'Checking the secret keys of %{app}…'
+    done: 'Checked the secret keys of %{app}'
+    icon: list
+  description: >-
+    The name secret_list was listed under, with the same arguments: the names
+    the app's worker reads as env.NAME from a connected key. Values are never
+    returned, by this tool or any other. New work calls secret_list.
+    Documentation: https://yaks.app/docs/code.
+app_secret_remove:
+  title: Remove a worker secret (listed name)
+  step:
+    doing: 'Removing a secret key from %{app}…'
+    done: 'Removed a secret key from %{app}'
+    icon: delete
+  description: >-
+    The name secret_remove was listed under, with the same arguments: stop the
+    app's worker reading env.NAME. Only the app's use of the key goes; the key
+    stays the space's connection. Pass the name, not its value. New work calls
+    secret_remove. Returns a removal confirmation. Documentation:
+    https://yaks.app/docs/code.
 builder_supply:
   title: Supply a builder artifact
   step:

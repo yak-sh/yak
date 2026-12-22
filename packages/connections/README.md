@@ -811,6 +811,16 @@ yak secret list
 yak secret remove openrouter
 ```
 
+Given `--app <space/app>`, the same three verbs keep the key for that app on
+yaks.app instead, by calling the host's `secret_set`, `secret_list` and
+`secret_remove` tools. The app's worker reads it as `env.NAME`.
+
+```sh
+yak secret set WEATHER_KEY --app ada/notes
+yak secret list --app ada/notes
+yak secret remove WEATHER_KEY --app ada/notes
+```
+
 `list` prints the names that hold a credential, with the account where one is
 named, and never a value. `remove` is `disconnect`: the connection goes to the
 trash and can be restored. `--as <account>` names which account `set` replaces

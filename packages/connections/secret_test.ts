@@ -96,3 +96,54 @@ test('auth --key keeps a pasted key as secret set does', async () => {
     await host.close()
   }
 })
+
+test('secret verbs given --app call the host tool of the same name, the value never a word', async () => {
+  let calls: unknown[] = []
+  let tools = [{
+    name: 'secret_set',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        app: { type: 'string' },
+        name: { type: 'string' },
+        value: { type: 'string', secret: true },
+      },
+      required: ['app', 'name', 'value'],
+    },
+  }, {
+    name: 'secret_list',
+    inputSchema: {
+      type: 'object',
+      properties: { app: { type: 'string' } },
+      required: ['app'],
+    },
+  }]
+  let ask = (method: string, params?: unknown) => {
+    if (method == 'tools/list') return Promise.resolve({ tools })
+    calls.push(params)
+    return Promise.resolve({ content: [{ type: 'text', text: 'done' }] })
+  }
+  let said: string[] = []
+  let context = {
+    ask,
+    reads: { file: () => '', stdin: () => '', hidden: () => 'typed' },
+    out: (line: string) => said.push(line),
+    note: (line: string) => said.push(line),
+  } as unknown as Parameters<Run>[2]
+  let host = undefined as unknown as Parameters<Run>[1]
+  let named = (name: string) => commands.find((c) => c.name == name)!
+  equal(
+    await named('secret_set').run(
+      { name: 'WEATHER_KEY', value: 'sk-w', app: 'ada/notes' },
+      host,
+      context,
+    ),
+    0,
+  )
+  equal(await named('secret_list').run({ app: 'ada/notes' }, host, context), 0)
+  equal(calls, [{
+    name: 'secret_set',
+    arguments: { app: 'ada/notes', name: 'WEATHER_KEY', value: 'sk-w' },
+  }, { name: 'secret_list', arguments: { app: 'ada/notes' } }])
+  equal(said, ['done', 'done'])
+})
