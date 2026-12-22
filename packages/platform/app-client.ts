@@ -79,16 +79,16 @@ let accepted = (bundles: Bundle[]): Receipt => {
   return { ok: true, aliases: { ...aliases }, bundles: [...rows.values()] }
 }
 
-// Whether this browser holds a vault for this app, under anyone. One that
-// cannot list its databases answers yes, but for a sandboxed page, whose
-// opaque origin keeps none.
-let keptHere = async (scope: string) => {
-  if (globalThis.origin == 'null') return false
+// The vaults this browser holds for this app, under anyone; `null` when it
+// cannot list them. A sandboxed page's opaque origin keeps none.
+let vaultsHere = async (scope: string): Promise<string[] | null> => {
+  if (!globalThis.indexedDB || globalThis.origin == 'null') return []
   try {
-    let all = await indexedDB.databases()
-    return all.some((db) => db.name?.startsWith(`yaks-local:${scope}:`))
+    return (await indexedDB.databases()).flatMap(({ name }) =>
+      name?.startsWith(`yaks-local:${scope}:`) ? [name] : []
+    )
   } catch {
-    return true
+    return null
   }
 }
 
@@ -125,6 +125,8 @@ export let appClient = (opts: Options) => {
   let sending = new AbortController()
   // Set while rows this browser kept are still on their way into the page.
   let restoring: Promise<void> | undefined
+  // The rows any vault here keeps, when they could be read.
+  let kept: Set<Eid> | undefined
   let closed = false
   let engine: Engine | undefined
   let documents: Promise<Words> | undefined
@@ -222,7 +224,19 @@ export let appClient = (opts: Options) => {
       ) as Promise<typeof import('./_client-schema.js')>
       : undefined
     let validator = schema ? await schema : undefined
-    let holds = !!globalThis.indexedDB && await keptHere(opts.url)
+    let storage = () =>
+      import(new URL(CLIENT_MODULES.vault, import.meta.url).href) as Promise<
+        typeof import('./_client-vault.js')
+      >
+    let vaults = await vaultsHere(opts.url)
+    let holds = vaults?.length !== 0
+    // Read without waiting for who is signed in: a write to none of these rows
+    // has nothing to wait for.
+    if (vaults?.length) {
+      kept = await storage().then((s) => s.keptEids(vaults)).catch(() =>
+        undefined
+      )
+    }
     if (closed) {
       throw new Error('client is closed')
     }
@@ -230,12 +244,10 @@ export let appClient = (opts: Options) => {
       ? [validator.admitSchema(vocab, { replica: true })]
       : []
     let vault = globalThis.indexedDB
-      ? lazyVault(async () => {
-        let storage = await import(
-          new URL(CLIENT_MODULES.vault, import.meta.url).href
-        ) as typeof import('./_client-vault.js')
-        return storage.appVault(opts.url, owner)
-      }, holds)
+      ? lazyVault(
+        async () => (await storage()).appVault(opts.url, owner),
+        holds,
+      )
       : false
     current = replica(vocab, plugins, {
       url: opts.url,
@@ -557,12 +569,15 @@ export let appClient = (opts: Options) => {
     applying++
     try {
       let bundles = input as Bundle[]
-      // A row the page does not hold may be one this browser keeps, and a
-      // patch that does not repeat `local` would go to the store, so it waits
-      // for the vault. Nothing is delivered before who is signed in is known.
+      // A patch to a row this browser keeps that does not repeat `local` would
+      // go to the store, so it waits for the vault. Nothing is delivered before
+      // who is signed in is known.
       if (
         restoring &&
-        bundles.some((b) => b?.entity?.eid && !page.ent(b.entity.eid))
+        bundles.some((b) =>
+          b?.entity?.eid && !page.ent(b.entity.eid) &&
+          (kept?.has(b.entity.eid) ?? true)
+        )
       ) await restoring
       if (
         server || bundles.some((b) =>

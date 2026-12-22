@@ -29,3 +29,12 @@ export let appVault = (
     clear: async () => (await vault).disk.clear(),
   }
 }
+
+/** The rows these vaults keep, whoever's they are.
+ * @param {string[]} names
+ * @returns {Promise<Set<string>>}
+ */
+export let keptEids = async (names) => {
+  let rows = await Promise.all(names.map((name) => idb({ name }).load()))
+  return new Set(rows.flat().map((row) => row.eid))
+}
