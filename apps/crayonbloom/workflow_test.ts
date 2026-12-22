@@ -185,6 +185,24 @@ test('a parent’s ask is briefed, drawn and kept by the workflow’s steps', as
   assertEquals(prompts[0].includes('A dragon rolling out dough'), true)
   assertEquals((await p.read(`.entity.eid=${book}&.draw_ask`)).length, 0)
 
+  // A check's take holds a verdict and no picture, so one step acts on it.
+  let build = crypto.randomUUID(), take = crypto.randomUUID()
+  await send('/apply', [{
+    entity: { eid: page },
+    scene_review: { book, image: 'a'.repeat(64), prompt: 'Check it' },
+  }])
+  await send('/apply', [
+    { entity: { eid: build }, build: { for: page, inputs: 'check' } },
+    { entity: { eid: take }, built: { build, inputs: 'check' } },
+  ])
+  let asked = async () =>
+    (await rows('.call&?call')).filter((row) =>
+      (row.call as { args?: { take?: string } }).args?.take == take
+    )
+  await until(async () => (await asked()).length, { label: 'the check read' })
+  for (let i = 0; i < 4; i++) await rows('.step_due')
+  assertEquals((await asked()).length, 1)
+
   // A brief the worker cannot answer tells the parent to draw again.
   down = true
   assertEquals((await press('retry', { page })).status, 200)

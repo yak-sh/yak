@@ -784,7 +784,7 @@
       "body": "A scene or cover a builder drew is sent to be checked; a single page or character sheet is kept."
     },
     "step": {
-      "match": "$take .built.artifact=$art, built.build=$build; $build .build.for=$target; $target .drawing",
+      "match": "$take .built.artifact, built.artifact=$art, built.build=$build; $build .build.for=$target; $target .drawing",
       "write": [
         {
           "entity": { "eid": "$c" },
