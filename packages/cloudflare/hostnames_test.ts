@@ -1,22 +1,28 @@
 // The custom hostname a person's domain is served by (hostnames.ts): the
-// requests made of Cloudflare, and the reading an agent is given back.
+// requests made of Cloudflare, and the reading a host is given back.
 //
 // The three payloads below are not invented. They were recorded from the live
 // account on 2026-09-03 by attaching `probe.example.com` to the yaks.app
 // zone, adding the CNAME, and reading the custom hostname back as it came up:
 // creation, the minute the record had not propagated, and active. `steps()`
-// has to tell those three apart well enough for an agent to say what the
-// person is waiting on, so the test holds it to the bytes Cloudflare sends.
+// has to tell what has arrived from what is still waited on, so the test holds
+// it to the bytes Cloudflare sends.
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import {
+  assertEquals,
+  assertObjectMatch,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import {
   type Custom,
   custom,
   provision,
-  reading,
   release,
+  revive,
   stageOf,
   steps,
+  stuck,
 } from './hostnames.ts'
 
 let zone = { zone: 'zone', token: 'a-token' }
@@ -55,17 +61,10 @@ let state = (c: Custom) =>
     `${s.step}:${s.state}`
   )
 
-test('the three moments a person waits through read differently', () => {
-  assertEquals(state(MADE), [
-    'dns:waiting',
-    'validation:waiting',
-    'certificate:waiting',
-  ])
-  assertEquals(state(WAITING), [
-    'dns:waiting',
-    'validation:waiting',
-    'certificate:waiting',
-  ])
+test('nothing reads as done until Cloudflare says so', () => {
+  let waits = ['dns:waiting', 'validation:waiting', 'certificate:waiting']
+  assertEquals(state(MADE), waits)
+  assertEquals(state(WAITING), waits)
   assertEquals(state(LIVE), [
     'dns:done',
     'validation:done',
@@ -75,16 +74,8 @@ test('the three moments a person waits through read differently', () => {
   assertEquals(stageOf(steps(WAITING, true)), 'pending')
   assertEquals(stageOf(steps(LIVE, true)), 'active')
   assertEquals(stageOf(steps(LIVE)), 'pending')
-  // Same stage, different sentence: `pending` twice over is exactly what
-  // made an agent guess, so the words have to disagree. Cloudflare's own
-  // are handed on, because they are more specific than ours.
-  let said = (c: Custom) => steps(c, true)[1].said
-  assert(said(MADE) != said(WAITING), said(MADE))
-  assertEquals(
-    said(WAITING),
-    'custom hostname does not CNAME to this zone — it is not added, or ' +
-      'not propagated yet',
-  )
+  // No hostname at Cloudflare at all is a wait too, not an error.
+  assertEquals(stageOf(steps(null, true)), 'pending')
 })
 
 test('the certificate step is read apart from the hostname', () => {
@@ -98,45 +89,94 @@ test('the certificate step is read apart from the hostname', () => {
     stageOf(steps({ ...LIVE, ssl: { status: 'pending_issuance' } }, true)),
     'pending',
   )
-  // A certificate authority that refused says why, and the why is what the
-  // person needs — a caa record is theirs to fix.
-  let caa = steps({
-    ...LIVE,
-    ssl: {
-      status: 'pending_validation',
-      validation_errors: [{ message: 'caa_error: pki.goog' }],
-    },
-  }, true)
-  assertEquals(caa[3].state, 'error')
-  assertEquals(caa[3].said, 'caa_error: pki.goog')
-  assertEquals(stageOf(caa), 'error')
 })
 
-test('a word Cloudflare has not shown us yet is said, not assumed', () => {
-  // Never `done` on a guess: an unknown word waits, carrying itself.
+test('a word Cloudflare has not shown us yet is never read as done', () => {
   let odd = steps({ ...LIVE, status: 'pending_migration' }, true)
   assertEquals(odd[2].state, 'waiting')
-  assertEquals(odd[2].said, 'Cloudflare says pending migration')
   // Every timeout says the same thing, and the list of them grows.
   let out = steps({ ...LIVE, ssl: { status: 'issuance_timed_out' } }, true)
   assertEquals(out[3].state, 'error')
   assertEquals(stageOf(out), 'error')
-  // And the two ends of giving up are named with the verb that fixes them.
   for (let status of ['moved', 'deleted', 'blocked']) {
     assertEquals(stageOf(steps({ ...LIVE, status }, true)), 'error')
   }
-  assert(/attach/.test(steps({ ...LIVE, status: 'moved' }, true)[2].said))
 })
 
-test('the lines an agent reads out say the order of the wait', () => {
-  let said = reading(steps(WAITING, true)).split('\n')
-  assertEquals(said.length, 4)
-  assert(said[1].startsWith('… dns:'), said[1])
-  assertEquals(
-    reading(steps(LIVE, true)).split('\n').filter((l) => l[0] == '✓')
-      .length,
-    4,
+// A domain whose own CAA record refuses the certificate.
+let CAA: Custom = {
+  ...LIVE,
+  ssl: {
+    status: 'pending_validation',
+    validation_errors: [{ message: 'caa_error: pki.goog' }],
+  },
+}
+
+test('what Cloudflare is stuck on is told in its own words', () => {
+  assertEquals(stageOf(steps(CAA, true)), 'error')
+  assertStringIncludes(stuck(CAA)!, 'caa_error: pki.goog')
+  assertStringIncludes(stuck({ ...LIVE, status: 'blocked' })!, 'blocked')
+  // It stays blocked whether or not the record is there.
+  assertStringIncludes(stuck({ ...WAITING, status: 'blocked' })!, 'blocked')
+  assertStringIncludes(
+    stuck({ ...LIVE, ssl: { status: 'issuance_timed_out' } })!,
+    'issuance_timed_out',
   )
+  // Nothing is stuck while it comes along, nor once it was dropped: that one
+  // is set up again.
+  let fine = [
+    MADE,
+    WAITING,
+    LIVE,
+    { ...LIVE, status: 'moved' },
+    { ...LIVE, status: 'deleted' },
+  ]
+  for (let c of fine) assertEquals(stuck(c), undefined)
+})
+
+test('a live hostname stays live while its certificate is replaced', () => {
+  let stage = (c: Partial<Custom>) =>
+    stageOf(steps({ ...LIVE, ...c }, true, true))
+  // Refused, the next one is for the tracker to hear of (`stuck`), and the one
+  // it serves with still stands.
+  for (
+    let ssl of [
+      { status: 'pending_validation' },
+      { status: 'pending_deployment' },
+      { status: 'validation_timed_out' },
+      CAA.ssl,
+    ]
+  ) assertEquals(stage({ ssl }), 'active')
+  // That ends when the certificate runs out, or when Cloudflare stops serving
+  // the hostname.
+  assertEquals(stage({ ssl: { status: 'expired' } }), 'error')
+  assertEquals(stage({ status: 'moved' }), 'error')
+  assertEquals(stage({ status: 'pending' }), 'pending')
+})
+
+test('a record that has not arrived is a wait, whatever comes of it', () => {
+  // Cloudflare's sentences for a name that does not point here yet (its error
+  // codes page), beside a certificate refused because of it.
+  for (
+    let said of [
+      'Custom hostname does not CNAME to this zone.',
+      'None of the A or AAAA records are owned by this account and the ' +
+      'pre-generated ownership validation token was not found.',
+      'This account and the pre-generated ownership validation token was not ' +
+      'found.',
+    ]
+  ) {
+    let c = { ...WAITING, ssl: CAA.ssl, verification_errors: [said] }
+    assertEquals(stageOf(steps(c, true)), 'pending')
+    assertEquals(stuck(c), undefined)
+  }
+  // One the platform has to fix is not a wait.
+  let ours = {
+    ...WAITING,
+    verification_errors: ['Zone does not have a fallback origin set.'],
+  }
+  assertEquals(steps(ours)[1].state, 'error')
+  assertStringIncludes(stuck(ours)!, 'fallback origin')
 })
 
 // ── The account API, against the exchange the live zone answered ───────────
@@ -222,20 +262,79 @@ test('detaching gives the hostname back, and says if there was none', async () =
   assertEquals(asked.map((c) => c.method), ['GET'])
 })
 
-test('a refusal from Cloudflare is answered in its own words', async () => {
-  let said = ''
-  try {
-    await recorded(
-      () =>
-        Response.json({
-          success: false,
-          errors: [{ code: 1406, message: 'duplicate custom hostname found.' }],
-          result: null,
-        }, { status: 409 }),
-      () => provision(zone, 'probe.example.com'),
+test('a call Cloudflare refuses fails in its words, with no status of its own', async () => {
+  let why = await assertRejects(
+    () =>
+      recorded(
+        () => refusing('duplicate custom hostname found.'),
+        () => provision(zone, 'probe.example.com'),
+      ),
+    Error,
+    'cloudflare: duplicate custom hostname found.',
+  )
+  // A status under 500 would read as a refusal of the person who asked.
+  assertEquals('status' in why, false)
+})
+
+// ── A hostname Cloudflare dropped ──────────────────────────────────────────
+
+let refusing = (message: string) =>
+  Response.json(
+    { success: false, errors: [{ message }], result: null },
+    { status: 409 },
+  )
+
+test('a hostname Cloudflare no longer has is asked for anew', async () => {
+  let { out, calls } = await recorded(
+    () => ok(MADE),
+    () => revive(zone, MADE.hostname, null),
+  )
+  assertEquals(calls.map((c) => c.method), ['POST'])
+  assertEquals(out, MADE)
+})
+
+test('one it says moved or deleted starts over, and is not released', async () => {
+  for (let status of ['moved', 'deleted']) {
+    let { out, calls } = await recorded(
+      () => ok(MADE),
+      () => revive(zone, MADE.hostname, { ...MADE, status }),
     )
-  } catch (e) {
-    said = (e as Error).message
+    assertEquals(calls.map((c) => [c.method, c.url]), [
+      ['PATCH', `${AT}/${MADE.id}`],
+    ])
+    // Cloudflare asks for the method and type the hostname was made with.
+    assertObjectMatch(JSON.parse(calls[0].body), {
+      ssl: { method: 'http', type: 'dv' },
+    })
+    assertEquals(out, MADE)
   }
-  assertEquals(said, 'cloudflare: duplicate custom hostname found.')
+})
+
+test('a hostname that serves or still waits is left alone', async () => {
+  for (let found of [LIVE, MADE, WAITING, { ...LIVE, status: 'blocked' }]) {
+    let { out, calls } = await recorded(
+      () => ok(null),
+      () => revive(zone, MADE.hostname, found),
+    )
+    assertEquals(calls, [])
+    assertEquals(out, found)
+  }
+})
+
+test('two people looking at once share the hostname one of them was given', async () => {
+  let { out } = await recorded(
+    (r) => r.method == 'POST' ? refusing('taken') : ok([MADE]),
+    () => revive(zone, MADE.hostname, null),
+  )
+  assertEquals(out, MADE)
+  // With nobody given it, the refusal is thrown in Cloudflare's words.
+  await assertRejects(
+    () =>
+      recorded(
+        (r) => r.method == 'POST' ? refusing('not allowed') : ok([]),
+        () => revive(zone, MADE.hostname, null),
+      ),
+    Error,
+    'cloudflare: not allowed',
+  )
 })

@@ -89,7 +89,6 @@ import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { gateway, type HostRoute } from './gateway.ts'
-import { Stale } from '@yaks/graph/errors'
 import * as apps from './apps.ts'
 import { sealed } from '@yaks/platform/kept'
 import { apex } from '@yaks/platform/host'
@@ -226,7 +225,7 @@ let settling = async (
     // No CF_ZONE/CF_HOSTNAMES_TOKEN, or Cloudflare itself unreachable: the
     // cached stage above (or `pending`, where there is none at all) still
     // says something true, just without the per-step detail.
-    if (!(e instanceof Stale)) caught(e, { request: 'domain settling' })
+    caught(e, { request: 'domain settling' })
   }
   return stage == 'active' ? null : provisioning(host, stage, env)
 }

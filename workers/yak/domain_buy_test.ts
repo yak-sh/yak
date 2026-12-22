@@ -287,7 +287,9 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
 
   let listing = await read(path)
   ok(listing.includes('Unattached'), listing)
-  ok(listing.includes('Certificate'), listing)
+  // Its site's record is written in the name's own zone, which is ours, so
+  // the page asks the person for none.
+  ok(!listing.includes('origin.saas.'), listing)
   ok(listing.includes('$10.44 to renew at the registrar'), listing)
   equal(await k.dir.serves(name), null)
   let point = (destination: string) =>

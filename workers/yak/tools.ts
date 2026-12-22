@@ -295,7 +295,8 @@ import {
 } from './domains.ts'
 import { find as findDomains } from '@yaks/domains'
 import { APEX_WAYS, domainTools } from '@yaks/domains/attach'
-import { type Custom, reading } from '@yaks/cloudflare/hostnames'
+import type { Custom } from '@yaks/cloudflare/hostnames'
+import { reading } from '@yaks/domains/setup'
 import { placed, readMail, setUp } from './domain-mail.ts'
 import { subdomainBox, subdomainMail } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
@@ -4954,8 +4955,13 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       challenge: (custom) => custom.ownership_verification ?? {},
       records: (host, challenge) => domainRecords(host, env, challenge),
       refresh: async (row, custom) => {
-        let { how, stage, records } = await refresh(env, row, custom)
-        return { read: how && reading(how), stage, records }
+        let { stage, records } = await refresh(env, row, custom)
+        return {
+          // No records where the attachment was gone by then.
+          read: records.length ? reading(records, stage == 'active') : null,
+          stage,
+          records,
+        }
       },
       mail: {
         place: (host) => placed(env, host),

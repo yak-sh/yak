@@ -118,11 +118,30 @@ export type Attached = {
   mail: MailDomain | null
 }
 
+// How long an attach has, from writing its row, to be given its hostname.
+let ATTACHING = 60_000
+
+/** Whether domain_attach is still at work on `row`. It writes the row before it
+ * asks the provider for the hostname, so one written moments ago with no
+ * challenge yet is not one the provider dropped, and a look that asked for it
+ * would take it from under the attach. A row left that way for longer was cut
+ * off, and the next look finishes it. */
+export let attaching = (
+  row: {
+    stage: string | null
+    at?: string | null
+    verification?: { value?: string } | null
+  },
+  now: number,
+): boolean =>
+  row.stage == 'pending' && !row.verification?.value &&
+  now - Date.parse(row.at ?? '') < ATTACHING
+
 /** A space or an app of it. */
 export type Named = { eid: string; slug: string; trashed?: unknown }
 
 /** How far a custom hostname has come, as the host read it from its
- * provider: the steps as lines (null when the provider no longer has it),
+ * provider: its setup as lines (null when the attachment was gone by then),
  * its stage, and the records a person adds. */
 export type Reading = {
   read: string | null
@@ -168,7 +187,8 @@ export type Opened<
   /** the ownership challenge `k` was given */
   challenge: (k: K) => Record<string, unknown>
   records: (host: string, challenge: Record<string, unknown>) => Line[]
-  /** read `row` from its provider, keeping its stage; `k` as just read */
+  /** read `row` from its provider, `k` as just read, keeping its stage and
+   * setting up again one the provider dropped */
   refresh: (row: R, k: K | null) => Promise<Reading>
   mail: {
     place: (host: string) => Promise<MailDomain>
@@ -295,17 +315,36 @@ let noMail = (host: string) =>
 let dmarc = (mail: string) =>
   `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
 
-// Why a mail domain has no records to show yet, and the verb that finishes it.
+// A failure at the provider is the host's to look into: its tracker hears the
+// provider's words, and the caller only that it did not work. A refusal of the
+// call itself is the caller's to read, and is thrown on.
+let failing = (
+  p: {
+    space: Named
+    caught: (error: unknown, about: Record<string, string>) => void
+  },
+  tool: string,
+) =>
+(error: unknown): null => {
+  if (error instanceof CallError) throw error
+  p.caught(error, { tool, space: p.space.slug })
+  return null
+}
+
+// What mail with no records to show yet is waiting on, and the call that
+// answers them. Why is the host's to hear, in its tracker.
 let unready = (host: string, mail: string, m: Mail) =>
-  `Mail at ${mail} is not set up yet: ${
-    m.waiting ?? m.failed ?? 'its provider does not hold it'
-  }. domain_attach(hostname: '${host}') again sets it up and answers its ` +
-  'records.'
+  m.absent
+    ? `Mail at ${mail} is not set up. domain_attach(hostname: '${host}') ` +
+      'again sets it up and answers its records.'
+    : `Mail at ${mail} is still being set up. ` +
+      `domain_status(hostname: '${host}') answers its records once they are ` +
+      'ready.'
 
 // Where a domain's mail is, said once it is decided: beside any mail the
 // domain already takes, or below its CNAME, which leaves no room for an MX.
-let mailAt = (host: string, mail: string, via: string) =>
-  `Mail is at ${mail}, carried by ${via}` +
+let mailAt = (host: string, mail: string) =>
+  `Mail is at ${mail}` +
   (mail == host
     ? ''
     : apex(host)
@@ -344,6 +383,16 @@ export let domainTools = <
         // left out, it is the space's (T-34596).
         let p = await open(ctx, args, 'owner', args.app != null)
         let { space, app } = p
+        // What the provider answers about `name`, or a refusal in plain words.
+        let asked = <T>(answer: Promise<T>): Promise<T> =>
+          answer.catch((e) => {
+            failing(p, 'domain_attach')(e)
+            throw refuse(
+              'unavailable',
+              `${name} could not be attached right now. Try again in a few ` +
+                'minutes.',
+            )
+          })
         // A hostname on our own zone is not a domain anybody brought: every
         // space already answers at one.
         let ours = p.ours(name)
@@ -400,8 +449,8 @@ export let domainTools = <
         // whose mail could not be set up then is set up now.
         if (mine) {
           let custom = (mine.stage == 'error' || mine.trashed) &&
-              !await p.custom(name)
-            ? await p.provision(name)
+              !await asked(p.custom(name))
+            ? await asked(p.provision(name))
             : null
           let verification = custom ? p.challenge(custom) : {}
           // Not serving yet, its records are a step for the space's owners.
@@ -435,7 +484,7 @@ export let domainTools = <
                 serving(name, app, to)
               }\n\n${
                 mail
-                  ? `${mailAt(name, mail.name, mail.via)} ${
+                  ? `${mailAt(name, mail.name)} ${
                     mailboxes(mail.name, space, app, await p.apps())
                   }`
                   : noMail(name)
@@ -483,7 +532,7 @@ export let domainTools = <
         }])
         let custom
         try {
-          custom = await p.provision(name)
+          custom = await asked(p.provision(name))
         } catch (e) {
           await p.apply([{ entity: { eid }, tombstone: {} }]).catch((why) =>
             p.caught(why, { tool: 'domain_attach', space: space.slug })
@@ -501,7 +550,7 @@ export let domainTools = <
         // Mail in the same list as the web, so the person adds them at once.
         let m = mail ? await p.mail.setUp(mail) : null
         let mailed = mail && m
-          ? `${mailAt(name, mail.name, mail.via)} ${
+          ? `${mailAt(name, mail.name)} ${
             m.records.length
               ? `The records from ${m.records[0].name} on are its own. `
               : unready(name, mail.name, m) + ' '
@@ -518,8 +567,8 @@ export let domainTools = <
             [...recs, ...m?.records ?? []].map(recordLine).join('\n') +
             '\n\n' + (apex(name) ? p.apexHelp : '') +
             `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
-            'day; the certificate is issued within minutes of the record ' +
-            `resolving. domain_status(hostname: '${name}') says where it is.` +
+            'day. The domain is live within minutes of its records being ' +
+            `found. domain_status(hostname: '${name}') says where it is.` +
             `\n\n${steps(name)}`,
           space,
         }
@@ -577,7 +626,7 @@ export let domainTools = <
             }. ${them}\n${dmarc(mail.name)}`
           }
           if (!m.records.length) {
-            return `${m.failed ? '✗' : '…'} mail: ${
+            return `${m.absent ? '✗' : '…'} mail: ${
               unready(name, mail.name, m)
             }`
           }
@@ -608,25 +657,20 @@ export let domainTools = <
           // into this space, so no app here is the space's own form and never
           // a row we cannot read.
           let app = apps.find((a) => a.eid == row.serves) ?? null
-          // A row whose hostname the provider no longer has is the one state
-          // nothing else can explain, and not one a person can wait out: say
-          // the verb that fixes it.
-          let { read, stage, records: recs } = await p.refresh(
-            row,
-            await p.custom(row.name),
-          )
+          let now = await p.custom(row.name).then((k) => p.refresh(row, k))
+            .catch(failing(p, 'domain_status'))
+          let live = (now ?? row).stage == 'active'
           lines.push(
-            `${row.name} → ${place(space, app)}` +
-              (stage == 'active' ? ' — live.' : '.') +
-              ` ${serving(row.name, app, row.to)}` +
-              '\n' +
-              (read ??
-                '✗ Cloudflare no longer has this hostname — domain_attach ' +
-                  'with this hostname repairs its attachment') +
-              (stage == 'active'
-                ? ''
-                : '\n' + recs.map(recordLine).join('\n')) +
-              '\n' + await mailStatus(row.name, row.mail, app),
+            [
+              `${row.name} → ${place(space, app)}${live ? ' — live.' : '.'} ` +
+              serving(row.name, app, row.to),
+              now
+                ? now.read ?? 'It was detached while it was being checked.'
+                : 'Its status is unavailable right now. Try again in a few ' +
+                  'minutes.',
+              ...now && !live ? now.records.map(recordLine) : [],
+              await mailStatus(row.name, row.mail, app),
+            ].join('\n'),
           )
         }
         return { text: lines.join('\n\n'), space }

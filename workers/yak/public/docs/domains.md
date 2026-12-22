@@ -104,10 +104,10 @@ A paid order that cannot be registered is refunded in full.
   instead of serving the place itself. Attaching an attached domain again sets
   `to`, finishes its mail if that could not be set up before, and restores an
   attachment from the trash. Only an owner may attach a domain.
-- `domain_status(hostname?)` — reports what each domain points at, how far
-  provisioning has progressed, as the four steps that can be outstanding
-  (described below), and which of its mail records have arrived. Omit `hostname`
-  to list every domain in the space.
+- `domain_status(hostname?)` — reports what each domain points at, which of its
+  two web records have been found (see "Provisioning status" below), and which
+  of its mail records have arrived. Omit `hostname` to list every domain in the
+  space.
 - `domain_detach(hostname)` — moves the attachment to the trash. The shared
   hostname, certificate and mail domain stay held. The app keeps its data, files
   and `<space>.yaks.app` address. `domain_attach` restores the attachment.
@@ -297,25 +297,27 @@ once their DNS is on Cloudflare.
 
 ## Provisioning status
 
-`domain_status` reports four steps, each `done`, `waiting` or `error`, because
-each step waits on a different party:
+`domain_status` says which of the two web records have been found, and whether
+the domain is live:
 
-- **ownership** — whether the ownership TXT record matches this attachment.
-  Waiting means the person must add the exact TXT name and value the tool gives.
-- **dns** — whether the CNAME resolves to yaks.app. Waiting means the person has
-  not added it yet, or it has not propagated. The ownership TXT record and CNAME
-  are the two records the person adds.
-- **validation** — whether Cloudflare has accepted the hostname as one yaks.app
-  may serve. It completes after dns.
-- **certificate** — whether the HTTPS certificate is issued. This step can still
-  be running after the records have propagated, and it needs no action from
+- **TXT record** — found once DNS answers the exact name and value the tool
+  gives for this attachment. Until then, the person adds it.
+- **CNAME record** — found once the domain resolves to yaks.app. Until then, the
+  person has not added it yet, or it has not propagated.
+- **Finishing up** — both records are found, and yaks.app is putting the domain
+  live. Its HTTPS certificate is issued in this time. It needs no action from
   anybody.
 
-So "your CNAME hasn't propagated yet" and "the certificate is still issuing" are
-different answers, and the tool reports which one applies. Tell the person the
-one it reports in plain words. Visitors see that setup is still in progress or
-that the domain could not connect. A step in `error` carries Cloudflare's
-explanation for the Operator in `domain_status`.
+Tell the person which record is still missing, or that yaks.app is finishing up,
+in plain words. Visitors see that setup is still in progress or that the domain
+could not connect.
+
+yaks.app checks again whenever a visitor reaches the domain, whenever somebody
+opens its Domains page or its setup step, and whenever `domain_status` is
+called. When the records stay missing for a week or more, the next check sets
+the domain up again, and its TXT record can have a new value. So give the person
+the records `domain_status` answers at that moment, never ones kept from an
+earlier answer.
 
 Timing: DNS propagation usually takes minutes and can take a day, depending on
 the old record's TTL. The certificate is usually issued a few minutes after
@@ -326,12 +328,13 @@ than changing anything.
 
 - **A CAA record on their domain.** A CAA record lists which certificate
   authorities may issue certificates for the domain, and the one yaks.app uses
-  has to be on the list. The certificate step reports this.
+  has to be on the list. Look for one when both records are found and the domain
+  is still not live an hour later.
 - **Another record at the same name.** DNS forbids a CNAME beside an A, AAAA or
   another CNAME at one name. An old A record at `www` pointing at a site they
   replaced years ago has to be deleted, not left alongside.
-- **The domain is in somebody else's Cloudflare account, on hold.** The error
-  says so. Only that account's owner can remove the hold.
+- **The domain is in somebody else's Cloudflare account, on hold.** Only that
+  account's owner can remove the hold.
 - **An old custom hostname from a previous platform.** If they moved from
   another site builder, the hostname may still be registered there, and that
   registration keeps taking precedence. They have to remove it at the old

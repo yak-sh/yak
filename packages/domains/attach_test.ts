@@ -1,10 +1,11 @@
-import { test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import {
   apex,
   type Attached,
+  attaching,
   domainTools,
   hostname,
   type Named,
@@ -178,4 +179,45 @@ test('detach trashes first, and only a trashed domain asks to be purged', async 
       .text,
     'www.example.com purge page',
   )
+})
+
+test('an attachment is left to its own attach, for as long as one takes', () => {
+  let at = '2026-12-22T15:00:00.000Z'
+  let after = (seconds: number) => Date.parse(at) + seconds * 1000
+  let row = { stage: 'pending', verification: {}, at }
+  equal(attaching(row, after(5)), true)
+  equal(attaching(row, after(600)), false)
+  // One already given its challenge, or serving, is past being attached.
+  let given = { ...row, verification: { value: 'token' } }
+  equal(attaching(given, after(5)), false)
+  equal(attaching({ ...row, stage: 'active' }, after(5)), false)
+})
+
+test('a provider that fails is heard by the tracker in its words, and by the caller in plain ones', async () => {
+  let heard: unknown[] = []
+  let why = new Error('provider: token refused')
+  let fails = () => Promise.reject(why)
+  let { p } = opened([{
+    eid: 'host',
+    name: 'www.example.com',
+    serves: 'space',
+    to: null,
+    stage: 'pending',
+    mail: null,
+  }])
+  let down = tools({
+    ...p,
+    custom: fails,
+    provision: fails,
+    caught: (e) => void heard.push(e),
+  })
+  let { text } = await down.domain_status({})
+  assert(text.includes('www.example.com'), text)
+  let refused = await assertRejects(
+    () => down.domain_attach({ hostname: 'www.example.org' }),
+    CallError,
+  )
+  assertEquals(heard, [why, why])
+  let said = text + refused.message
+  assert(!said.includes('token refused'), said)
 })

@@ -40,10 +40,13 @@ repository's.
   (`{zone, token, api?}`), the way a person's own domain is served: `custom`
   looks one up by its name (never a stored id), `provision` asks for one with an
   HTTP-validated certificate, and `release` gives one back, answering whether
-  there was one. `steps(custom, owned)` reads how far it has come (ownership,
-  DNS, validation, certificate) in words an agent can say to the person,
-  `stageOf` sums them as `active`, `pending` or `error`, and `reading` writes
-  them as lines.
+  there was one. `revive(zone, host, found)` sets up again one Cloudflare
+  dropped, and answers any other as it was found. `steps(custom, owned, live)`
+  reads how far it has come (ownership, DNS, validation, certificate), each step
+  `done`, `waiting` or `error`, and `stageOf` sums them as `active`, `pending`
+  or `error`. One that is `live` stays done while its certificate is replaced.
+  The words a person reads about a step are the host's. `stuck(custom)` is what
+  Cloudflare says of a hostname it cannot bring up, for the host's tracker.
 - `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
   secret on a Worker script, which deploys its current version again with it.
   Cloudflare never answers a secret's value back.

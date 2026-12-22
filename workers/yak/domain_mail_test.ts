@@ -11,6 +11,7 @@ import {
   attached,
   connector,
   dnsMx,
+  domainDropped,
   domainState,
   fresh,
   type Kernel,
@@ -48,7 +49,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
 
     // No MX: mail is at the domain, and its records follow the web's.
     let said = await attach(bare)
-    assertStringIncludes(said, `Mail is at ${bare}, carried by resend.`)
+    assertStringIncludes(said, `Mail is at ${bare}.`)
     assertStringIncludes(said, `  CNAME  ${bare}  →`)
     assertStringIncludes(
       said,
@@ -95,21 +96,19 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
       [bare, `mail.${taken}`, `mail.${below}`, legacy].sort(),
     )
 
-    // A lost provider attachment is repaired without releasing its shared name.
+    // One its provider dropped is set up again by the next look, and its shared
+    // name is never released.
     let space = (await k.dir.space(ada))!
     let original = (await k.dir.hosts(space)).find((h) => h.name == bare)!
-    let custom = await domainState(k, bare)
-    await (await fetch(`${k.cloudflare}/${custom.id}`, { method: 'DELETE' }))
-      .body?.cancel()
+    await domainDropped(k, bare)
     assert(!await attached(k, bare))
-    assertStringIncludes(
-      await status(bare),
-      'domain_attach with this hostname repairs',
-    )
-    let repaired = await attach(bare)
+    let repaired = await status(bare)
     assert(await attached(k, bare))
     assertStringIncludes(repaired, `  CNAME  ${bare}  →`)
-    assertStringIncludes(repaired, '  TXT  ')
+    assertStringIncludes(
+      repaired,
+      (await domainState(k, bare)).ownership_verification!.value,
+    )
     assertEquals(
       (await k.dir.hosts(space)).find((h) => h.name == bare)!.eid,
       original.eid,

@@ -35,7 +35,6 @@ import { type Directory, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { chooseDomain } from './domain-renewal.ts'
 import {
-  checkDomains,
   domainOffers,
   domainSuggestions,
   included,
@@ -419,7 +418,7 @@ export let spaceApply = async (
         `${host} is attached. Add its DNS records, listed with it under Your domains, where its DNS is managed.`,
       )
     } else if (b.checkDomain) {
-      await checkDomains(env, dir, space).catch(refused)
+      // Answering the space's domains advances each one not live yet.
       moved.add('domains')
     } else if (b.chooseDomain) {
       let { name } = b.chooseDomain as { name: string }

@@ -7,6 +7,7 @@
 // another name — front page at `/`, every app at `/<app>/`. The hostname is the
 // key, so two spaces cannot both claim it.
 import { BROWSER_UA } from './report-testing.ts'
+import { refresh } from './domains.ts'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -17,6 +18,7 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
+import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {
   attach,
   attached,
@@ -25,6 +27,7 @@ import {
   dnsCname,
   dnsNs,
   dnsTxt,
+  domainDropped,
   domainState,
   kernel,
   meta,
@@ -533,15 +536,13 @@ test(
         await (await k.at(herbusiness104, '/')).text(),
         'Our recipes',
       )
-      // Ownership is a receipt: removing its TXT record and a certificate
-      // transition do not make a verified attachment need a fresh proof.
+      // Ownership is a receipt: a verified attachment whose TXT record is gone
+      // needs no fresh proof once its provider serves it again.
       await dnsTxt(k, appRecord.name)
-      await domainState(k, herbusiness104, {
-        ssl: { status: 'pending_deployment' },
-      })
+      await domainState(k, herbusiness104, { status: 'pending' })
       await agent.tool('domain_status', { space: jeff12 })
       assertEquals((await k.at(herbusiness104, '/')).status, 503)
-      await domainState(k, herbusiness104, { ssl: { status: 'active' } })
+      await domainState(k, herbusiness104, { status: 'active' })
       assertEquals((await k.at(herbusiness104, '/')).status, 200)
       let legacy = unique('legacy') + '.com'
       await attach(k, legacy)
@@ -553,9 +554,9 @@ test(
         },
       }])
       assertEquals((await k.at(legacy, '/')).status, 200)
-      await domainState(k, legacy, { ssl: { status: 'pending_deployment' } })
+      await domainState(k, legacy, { status: 'pending' })
       await agent.tool('domain_status', { space: jeff12, hostname: legacy })
-      await domainState(k, legacy, { ssl: { status: 'active' } })
+      await domainState(k, legacy, { status: 'active' })
       assertEquals((await k.at(legacy, '/')).status, 200)
 
       // Attached again with `to`, a domain sends its visitors to the other,
@@ -793,4 +794,208 @@ test('a domain’s records tick as they arrive, and the step is done once live',
   } finally {
     await k.stop()
   }
+})
+
+// A www domain attached to a space's app, and each way somebody looks at it: a
+// visitor, its owners in Finish setting up and on the Domains page, and the
+// connector. `kept` is its row, and `held` the challenge its provider holds it
+// to.
+let watched = async () => {
+  let k = await kernel()
+  let slug = unique('jeff14')
+  let host = `www.${unique('ourchurch')}.org`
+  let owner = await seed(k, [{ slug, apps: ['site'] }])
+  let space = owner.eids[slug]
+  await onPlus(k, space)
+  let agent = connector(k, owner.cookie)
+  await agent.tool('domain_attach', {
+    space: slug,
+    app: 'site',
+    hostname: host,
+  })
+  let rows = async (line: string) =>
+    await (await reach(k, owner, `/query?q=${encodeURIComponent(line)}`)).json()
+  return {
+    k,
+    host,
+    kept: async () =>
+      (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!,
+    held: async () => (await domainState(k, host)).ownership_verification!,
+    look: {
+      visitor: async () => await (await k.at(host, '/')).text(),
+      step: async () =>
+        blockersHeld(await rows(blockers(space)), space)
+          .find((b) => b.of == 'domain')!,
+      page: async () =>
+        domainsOf(await rows(spaceDomains(space)))
+          .find((d) => d.name == host)!,
+      status: () =>
+        agent.tool('domain_status', { space: slug, hostname: host }),
+    },
+  }
+}
+
+// What the tracker was told that holds `words`.
+let heard = (k: Awaited<ReturnType<typeof kernel>>, words: string) =>
+  k.reported.filter((r) => JSON.stringify(r.exception ?? null).includes(words))
+
+let dropped = await watched()
+
+test('a domain its provider dropped is set up again by the next look, once for each drop', async () => {
+  let { k, host, kept, held, look } = dropped
+  let challenge = async () => (await kept()).verification?.value
+  let gone = () => domainDropped(k, host)
+  let says = (status: string) => () => domainState(k, host, { status })
+  for (
+    let [drop, see] of [
+      [gone, look.visitor],
+      [says('moved'), look.step],
+      [says('deleted'), look.page],
+      [gone, look.status],
+    ]
+  ) {
+    let was = await challenge()
+    await drop()
+    await see()
+    let now = await challenge()
+    assert(now && now != was)
+    // Seen again, it waits on the same challenge.
+    await see()
+    assertEquals([await challenge(), (await held()).value], [now, now])
+  }
+  // Its people are shown the new one, and it goes live on it.
+  let { name, value } = await held()
+  for (let { records } of [await look.step(), await look.page()]) {
+    assertEquals(records!.find((r) => r.type == 'TXT')!.value, value)
+  }
+  await dnsTxt(k, name, value)
+  assertObjectMatch(await look.step(), { state: 'done' })
+})
+
+let twice = await watched()
+
+test('two who look at once are each shown the records the domain waits on', async () => {
+  let { k, host, kept, held, look } = twice
+  // Both read the domain before either kept what it found.
+  let row = await kept()
+  let found = await domainState(k, host, { status: 'moved' })
+  for (let who of ['the first', 'the second']) {
+    let { records } = await refresh(k.env, row, found)
+    assertEquals(
+      records.find((r) => r.type == 'TXT')?.value,
+      (await held()).value,
+      who,
+    )
+  }
+  // The next look keeps the one its provider holds it to.
+  await look.page()
+  assertEquals((await kept()).verification?.value, (await held()).value)
+})
+
+let unwilling = await watched()
+
+test('a domain that cannot be set up again reads as waiting, and the tracker hears why', async () => {
+  let { k, host, kept, look } = unwilling
+  let refusal = unique('this name is held elsewhere')
+  await domainDropped(k, host, refusal)
+  let page = await look.page()
+  let step = await look.step()
+  assertEquals([page.stage, step.state], ['pending', 'unpointed'])
+  let shown = JSON.stringify([page, step, await look.status()])
+  assert(!shown.includes(refusal), shown)
+  assertObjectMatch(heard(k, refusal)[0], {
+    error: { tags: { hostname: host } },
+  })
+  // Once the provider takes it again, the next look sets it up.
+  let was = (await kept()).verification?.value
+  await domainDropped(k, host)
+  await look.page()
+  assert((await kept()).verification?.value != was)
+})
+
+let blocked = await watched()
+
+test('a domain stuck at its provider reads as waiting, and the tracker hears its words once', async () => {
+  let { k, host, look } = blocked
+  let why = unique('held by another account')
+  await domainState(k, host, { status: 'blocked', verification_errors: [why] })
+  let page = await look.page()
+  let step = await look.step()
+  assertEquals([page.stage, step.state], ['pending', 'unpointed'])
+  let shown = JSON.stringify([page, step, await look.status()])
+  assert(!shown.includes(why), shown)
+  await k.flushReports()
+  assertEquals(
+    heard(k, why).map((r) => (r.error as { hits?: number }).hits ?? 1),
+    [1],
+  )
+})
+
+// One that is live, its certificate due to be replaced.
+let renewing = await (async () => {
+  let domain = await watched()
+  let { name, value } = await domain.held()
+  await dnsTxt(domain.k, name, value)
+  await domain.look.page()
+  return domain
+})()
+
+test('a live domain keeps serving while its certificate is replaced, and the tracker hears of one refused', async () => {
+  let { k, host, look } = renewing
+  let served = async () => (await k.at(host, '/')).status
+  let was = await served()
+  assert(was != 503, String(was))
+  let why = unique('refused by the authority')
+  for (let validation_errors of [[], [{ message: why }]]) {
+    await domainState(k, host, {
+      ssl: { status: 'pending_validation', validation_errors },
+    })
+    assertEquals((await look.page()).stage, 'active')
+    await look.status()
+    assertEquals(await served(), was)
+  }
+  assert(heard(k, why).length)
+})
+
+// A space on the Plus plan with no domain yet.
+let undomained = await (async () => {
+  let k = await kernel()
+  let slug = unique('jeff15')
+  let { cookie, eids } = await seed(k, [{ slug, apps: [] }])
+  await onPlus(k, eids[slug])
+  return { k, slug, space: eids[slug], agent: connector(k, cookie) }
+})()
+
+test('a domain its provider refuses is not attached, and only the tracker hears its words', async () => {
+  let { k, slug, agent } = undomained
+  let host = `www.${unique('ourchurch')}.org`
+  let refusal = unique('this name is held elsewhere')
+  await domainDropped(k, host, refusal)
+  let why = await assertRejects(() =>
+    agent.tool('domain_attach', { space: slug, hostname: host })
+  ) as Error
+  assert(!why.message.includes(refusal), why.message)
+  assert(heard(k, refusal).length)
+  assertEquals(await meta(k).query(`.hostname.name=${host}`), [])
+})
+
+test('a domain still being attached is left to its attach, and one cut off is finished by a look', async () => {
+  let { k, space } = undomained
+  // Whether a look asks for the hostname of a row written `ago`.
+  let asked = async (ago: number) => {
+    let name = unique('ourchurch') + '.org'
+    await meta(k).apply([{
+      hostname: {
+        name,
+        serves: space,
+        stage: 'pending',
+        verification: {},
+        at: new Date(Date.now() - ago).toISOString(),
+      },
+    }])
+    await (await k.at(name, '/')).body?.cancel()
+    return await attached(k, name)
+  }
+  assertEquals(await asked(0), false)
+  assertEquals(await asked(3_600_000), true)
 })

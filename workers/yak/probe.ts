@@ -1209,6 +1209,8 @@ export let cloudflare = (
   }
   logs.set(log, logbook)
   let held = new Map<string, Custom>()
+  // Hostnames refused when asked for, and what is said of each.
+  let refusals = new Map<string, string>()
   let dns = new Map<string, string[]>()
   // The records written in the platform's own zone (zone.ts), by their id.
   let zone = new Map<string, Record<string, unknown> & { id: string }>()
@@ -1396,6 +1398,13 @@ export let cloudflare = (
       if (custom) Object.assign(custom, over)
       return ok(custom ?? null)
     }
+    if (url.pathname == '/probe/dropped') {
+      let { hostname, refusal } = await req.json()
+      held.delete(hostname)
+      refusals.delete(hostname)
+      if (refusal) refusals.set(hostname, refusal)
+      return ok(null)
+    }
     if (url.pathname == '/dns-query') {
       let name = url.searchParams.get('name') ?? ''
       let type = url.searchParams.get('type') ?? 'TXT'
@@ -1456,6 +1465,13 @@ export let cloudflare = (
     if (req.method == 'POST') {
       let made = async () => {
         let { hostname } = await req.json() as { hostname: string }
+        let message = refusals.get(hostname)
+        if (message) {
+          return Response.json(
+            { success: false, errors: [{ message }] },
+            { status: 403 },
+          )
+        }
         let custom: Custom = {
           id: crypto.randomUUID(),
           hostname,
@@ -1471,6 +1487,22 @@ export let cloudflare = (
         return ok(custom)
       }
       return made()
+    }
+    // Editing a hostname starts its validation over. Cloudflare does not
+    // document whether the challenge stays; a new one here holds the platform
+    // to whatever the answer says.
+    if (req.method == 'PATCH' && url.pathname.includes('/custom_hostnames/')) {
+      let id = url.pathname.split('/').pop()
+      let custom = [...held.values()].find((c) => c.id == id)
+      if (!custom) return new Response(null, { status: 404 })
+      return ok(Object.assign(custom, {
+        status: 'pending',
+        ssl: { status: 'initializing' },
+        ownership_verification: {
+          ...custom.ownership_verification,
+          value: crypto.randomUUID(),
+        },
+      }))
     }
     if (req.method == 'DELETE') {
       let id = url.pathname.split('/').pop()
@@ -1601,6 +1633,21 @@ export let domainState = async (
     body: JSON.stringify({ hostname, over }),
   })
   return (await response.json()).result
+}
+
+/** Drops `hostname` at the kernel's Cloudflare stand-in, as Cloudflare does
+ * once it has not pointed here for a while: it is listed no more. Asked for
+ * again, it is refused with `refusal` where one is given. */
+export let domainDropped = async (
+  k: Pick<Kernel, 'cloudflare'>,
+  hostname: string,
+  refusal?: string,
+) => {
+  let response = await fetch(`${k.cloudflare}/probe/dropped`, {
+    method: 'POST',
+    body: JSON.stringify({ hostname, refusal }),
+  })
+  await response.body?.cancel()
 }
 
 /** Whether the kernel's stand-in for Cloudflare holds `hostname` attached. */

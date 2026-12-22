@@ -1,7 +1,8 @@
 /**
  * What a person sets up for a domain, as pure functions over what the host
  * found: each record's line, what it is for or what to change, in a sentence a
- * person can read, and whether a domain name already sends its visitors to www.
+ * person can read, what the domain still waits on, and whether a domain name
+ * already sends its visitors to www.
  *
  * @module
  */
@@ -65,6 +66,32 @@ export let lined = <R extends Rec & { found?: boolean }>(
         : purposeOf(platform, name, r.type),
     }
   }))
+
+/** A record a person adds, by its type, and whether it has been found. */
+export type Sought = { type: string; found?: boolean }
+
+/** What a domain still needs from its owner, in the words they read: each
+ * record not found yet, and nothing once every one is. */
+export let waitingOn = (records: Sought[]): string[] =>
+  records.filter((r) => !r.found)
+    .map((r) => `The ${r.type} record has not been found yet.`)
+
+/** What its owner reads once every record is found, until the domain is live:
+ * what is left is ours to do. */
+export let FINISHING: string = 'We are finishing up. Nothing more to do.'
+
+/** A domain's setup in lines an assistant can read out: each record, found or
+ * not, and, once every one is found and until it is `live`,
+ * {@link FINISHING}. */
+export let reading = (records: Sought[], live: boolean): string => {
+  let missing = waitingOn(records)
+  return [
+    ...records.filter((r) => r.found)
+      .map((r) => `✓ The ${r.type} record has been found.`),
+    ...missing.map((m) => `… ${m}`),
+    ...missing.length || live ? [] : [`… ${FINISHING}`],
+  ].join('\n')
+}
 
 // The hops a redirect is followed through while it stays on the domain name,
 // as http → https does, and how long one may take to answer.

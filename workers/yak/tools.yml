@@ -1398,8 +1398,8 @@ domain_status:
     done: 'Checked %{hostname}'
     icon: look
   description: >-
-    Check where a hostname points and which DNS, ownership, hostname validation
-    and certificate steps remain. Also see whether mail provisioning is
+    Check where a hostname points, which of its DNS records have been found, and
+    whether it is live. Also see whether mail provisioning is
     pending, which mail records are available, and which mail records the
     provider has verified. Omit hostname to check every custom domain in the
     space. Documentation is at https://yaks.app/docs/domains.

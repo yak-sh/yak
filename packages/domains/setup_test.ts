@@ -3,6 +3,7 @@ import { mint } from '@yaks/graph/mint'
 import type { Answer, Reply, Resolve } from './doh.ts'
 import { dnsHostOf } from './dns-hosts.ts'
 import {
+  FINISHING,
   forwarded,
   forwardingOf,
   lined,
@@ -10,8 +11,10 @@ import {
   mailChoices,
   planned,
   purposeOf,
+  reading,
   setupOf,
   target,
+  waitingOn,
 } from './setup.ts'
 
 test('each record says what it is for, in one plain sentence', () => {
@@ -339,5 +342,33 @@ test('a record proxied at Cloudflare shows addresses, not the name, and says so'
   equal(
     setup.records[0].fix,
     'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).',
+  )
+})
+
+let sought = (cname: boolean, txt: boolean) => [
+  { type: 'CNAME', found: cname },
+  { type: 'TXT', found: txt },
+]
+
+test('what a domain waits on names each record not found yet', () => {
+  let named = (cname: boolean, txt: boolean) => {
+    let said = waitingOn(sought(cname, txt))
+    return ['CNAME', 'TXT'].filter((t) => said.some((s) => s.includes(t)))
+  }
+  equal(named(false, false), ['CNAME', 'TXT'])
+  equal(named(true, false), ['TXT'])
+  equal(named(false, true), ['CNAME'])
+  equal(waitingOn(sought(true, true)), [])
+})
+
+test('the lines read out mark what is found and what is waited on', () => {
+  let marks = (cname: boolean, txt: boolean, live = false) =>
+    reading(sought(cname, txt), live).split('\n').map((l) => l[0]).join('')
+  equal(marks(false, false), '……')
+  equal(marks(true, false), '✓…')
+  equal(marks(true, true, true), '✓✓')
+  equal(
+    reading(sought(true, true), false).split('\n').at(-1),
+    `… ${FINISHING}`,
   )
 })

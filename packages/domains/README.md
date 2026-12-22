@@ -92,6 +92,8 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 - `apex(host)` says whether a name is a domain's apex, where DNS allows no
   CNAME, and `APEX_WAYS` what to do there.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
+- `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
+  A look at the domain leaves asking for its hostname to that attach.
 - `bareOf(host)`: the domain name a `www` host stands for. A `www` host takes no
   mail, so attaching one sets none up.
 
@@ -174,6 +176,24 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
 - `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
   directions for the provider the nameservers name, its DNS page, and whether it
   is done, asked only once `live` says www serves.
+- `waitingOn(records)`: a sentence for each record (`{type, found}`) not found
+  yet, and none once every one is.
+- `reading(records, live)`: the same as lines an assistant can read out. Once
+  every record is found, and until the domain is live, the last line is
+  `FINISHING`: what is left is the platform's to do.
+
+```ts
+import { FINISHING, reading, waitingOn } from '@yaks/domains/setup'
+import { equal } from '@yaks/testing'
+equal(waitingOn([{ type: 'CNAME', found: true }, { type: 'TXT' }]), [
+  'The TXT record has not been found yet.',
+])
+equal(
+  reading([{ type: 'CNAME', found: true }], false),
+  `✓ The CNAME record has been found.\n… ${FINISHING}`,
+)
+```
+
 - `purposeOf` is the sentence each record carries; `lined` (above) replaces it
   with a change line where the name already holds another value.
 
