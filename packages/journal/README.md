@@ -583,7 +583,7 @@ reversible changes returns `[]`.
   retained entity row keeps references valid after deletion.
 - Components declared `journal: false`, including the `created` and `updated`
   stamps, are not restored by undo ("Undo", above), and an entity holding only
-  them has no history ("What it leaves out", above).
+  them has no history ("Unrecorded components", above).
 - An optional `log({ cas })` configuration records selected text by a reference
   to a content store. Supply its lookup layout, selection function and writer;
   this is not enabled automatically by `plugins(host)`.

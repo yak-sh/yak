@@ -40,7 +40,7 @@ posts what it catches to `POST /api/report`, @yaks/tracker's report `door` as
 yaks.app's pages have it: a verified bot's render is dropped, the app's pages
 together may report 30 breaks a minute, and each break goes to the host's
 `report` as the configured person's, with the release its page named, tagged
-`entrypoint: browser report` and the page's path. A box whose config names a
+`entrypoint: browser report` and the page's path. A host whose config names a
 tracker spool files them as bugs.
 
 `POST /web/apply` attributes writes to the configured person using the API's

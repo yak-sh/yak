@@ -23,7 +23,10 @@ deno add jsr:@yaks/mcp
 
 ## Use
 
-The application supplies an initialized graph and, optionally, authentication:
+The application supplies an initialized graph and, optionally, authentication.
+
+It opens a network port and imports an application module, so it does not run
+here:
 
 ```ts ignore
 import { mcp } from '@yaks/mcp'
@@ -91,7 +94,10 @@ exits. Choose a persistent storage adapter and an authentication policy for an
 application that needs them.
 
 The HTTP handler answers every request passed to it; it does not select a path.
-To mount it beside the graph's HTTP API:
+To mount it beside the graph's HTTP API.
+
+It opens a network port and imports an application module, so it does not run
+here:
 
 ```ts ignore
 import { api } from '@yaks/api'
@@ -478,8 +484,13 @@ tools. Set `core: false` when the application already supplies the generic
 tools. A tool whose `surfaces` leaves out `mcp`, such as `serve`, is neither
 listed nor callable here.
 
-```ts ignore
-import { argsOf, type Plugin } from '@yaks/graph'
+```ts
+import { argsOf, graph, type Plugin } from '@yaks/graph'
+import { mcp } from '@yaks/mcp'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
 
 let shelf: Plugin = {
   name: 'shelf',
@@ -498,7 +509,29 @@ let shelf: Plugin = {
   }],
 }
 
-graph.use(shelf)
+let status = { type: 'string' }
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: { component: true, type: 'object', properties: { status } },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+shop.use(shelf)
+await shop.apply([{ entity: { eid: 'b1' }, book: { status: 'sold' } }])
+
+let params = { name: 'shelve', arguments: { book: 'b1' } }
+await mcp({ graph: shop })(
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params,
+    }),
+  }),
+)
+equal((await shop.read('.book'))[0].book, { status: 'shelved' })
 ```
 
 A tool is `run(call, graph)`: the call's bundle, carrying its validated
@@ -524,7 +557,9 @@ one exchange. A host can leave out what that exchange never reads: a
 (`server.prompt`, whose optional fourth argument lists the values an argument
 may take, so the server declares `completions` and answers
 `completion/complete`), capabilities (`server.capable`) and methods of the
-host's own (`server.handle`):
+host's own (`server.handle`).
+
+It needs an application's own graph and login, so it does not run here:
 
 ```ts ignore
 mcp({
@@ -565,9 +600,11 @@ modern request is answered in JSON, and stops when its caller hangs up.
 
 ## Repository skills
 
-The box route offers the checkout's skills without copying them into another
+The `/mcp` route offers the checkout's skills without copying them into another
 store. Discovery exposes descriptions; prompts load instructions explicitly. The
 same snapshot supplies prompts, resources and the MCP Skills extension.
+
+It needs an application's own graph and login, so it does not run here:
 
 ```ts ignore
 import { attachSkills } from '@yaks/mcp/skills'
@@ -582,11 +619,11 @@ let agents = mcp({
 
 Supply an explicit repository id for graph-backed skills, or a `cwd` for a
 read-only checkout view. No scope means no skills: it never exposes every
-repository in a shared graph. The box's `/mcp` facet uses its process checkout.
-Local changes and deletions appear on the next consuming request without a graph
-import. HTTP discovery advertises the Skills capabilities. Each request for
-skills, resources or prompts reads a fresh immutable snapshot. Graph-backed
-documents are rendered by the shared persona codec.
+repository in a shared graph. The `@yaks/mcp/routes` route uses its process's
+checkout. Local changes and deletions appear on the next consuming request
+without a graph import. HTTP discovery advertises the Skills capabilities. Each
+request for skills, resources or prompts reads a fresh immutable snapshot.
+Graph-backed documents are rendered by the shared persona codec.
 
 A host with another file store can supply a callback instead of graph/checkout
 options. It returns `{ scope, files }`, where `files` maps repository-relative
