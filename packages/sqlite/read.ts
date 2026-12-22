@@ -66,6 +66,7 @@ import {
   screen,
   type Select,
   select,
+  type Selection,
   setOf,
   type Source,
   sourceScreen,
@@ -195,7 +196,7 @@ export let screened = (
   vocab: Vocab,
   query: Query,
   opts: BindOpts = {},
-): Raw | null =>
+): Selection | null =>
   screen(
     ast(query),
     readingVocab(driver, vocab),

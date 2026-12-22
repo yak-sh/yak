@@ -318,3 +318,14 @@ test('shared storage holds no copy until every vector has its codes', () => {
   heal(db, N)
   assertEquals(hold(db, model)?.size, N)
 })
+
+test('a screen whose ids its store holds is ranked among them, and not read', () => {
+  let db = corpus()
+  let ids = new Set([3, 40, 77])
+  let within = {
+    ...render(select({ cols: [col('no_such_column')], from: table('entity') })),
+    held: (most = Infinity) => ids.size > most ? null : ids,
+  }
+  let hits = nearest(db, queries[0], { model, limit: 5, floor: -1, within })
+  assertEquals(new Set(hits.map((h) => h.owner)), ids)
+})

@@ -15,8 +15,8 @@ import {
   lit,
   member,
   not,
-  type Raw,
   select,
+  type Selection,
   type Statements,
   sub,
   table,
@@ -210,13 +210,15 @@ export let FEW = 5000
  * relative to a corpus of `corpus` vectors (an eighth of it); null for a
  * broader screen. Reading a sparse screen whole is one statement on its own
  * indexes, cheaper than reading unrelated vector payloads or asking it of
- * each candidate, even when it has outgrown {@link FEW}. */
+ * each candidate, even when it has outgrown {@link FEW}. A store that holds
+ * them in memory (@yaks/sql `Selection.held`) is asked for those. */
 export let few = (
   db: Statements,
-  within: Raw,
+  within: Selection,
   corpus: number,
-): Set<number> | null => {
+): ReadonlySet<number> | null => {
   let limit = Math.max(FEW, Math.floor(corpus / 8))
+  if (within.held) return within.held(limit)
   let ids = db.query(select({
     cols: [col('id', 's')],
     from: from(within, 's'),
@@ -235,7 +237,7 @@ export let WIDEN = 8
 export let candidates = (
   db: Statements,
   query: Float32Array,
-  opts: { model: string; need: number; within?: Raw },
+  opts: { model: string; need: number; within?: Selection },
 ): number[] | null => {
   let c = conn(db)
   if (!c) return null

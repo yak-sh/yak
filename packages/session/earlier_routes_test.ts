@@ -45,6 +45,7 @@ let memory = {
   entity: { eid: 'kept' },
   memory: {},
   doc: { title: 'Keep attachments in files' },
+  created: { at: '2026-01-01T00:00:00Z' },
 }
 let hits = (entity: string) =>
   Promise.resolve([{ entity, similarity: .9, excerpt: '' }])

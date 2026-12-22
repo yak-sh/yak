@@ -68,6 +68,11 @@ export type Selection = Raw & {
    * whole before it joins any of them: no owner ID seeks the relation, and
    * only `probe` tests one owner without reading them all. */
   whole?: boolean
+  /** The owner IDs it admits, from the memory of the store that compiled it
+   * and current as of its compiling: null where there are more than `most`.
+   * Absent where the store holds none. The set is the store's own, good until
+   * the next statement runs. */
+  held?: (most?: number) => ReadonlySet<number> | null
 }
 
 /** Test one owner without enumerating an iterable selection when the compiler

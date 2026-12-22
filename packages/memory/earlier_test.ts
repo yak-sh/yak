@@ -170,16 +170,24 @@ test('lexical fallback searches bounded individual terms and deduplicates their 
   equal(fallbackAnswer.split('input ·').length, 2)
 })
 
+let created = { at: '2026-01-05T00:00:00Z' }
 let kept: Bundle[] = [{
   entity: { eid: 'm', num: 7, prefix: 'M' },
   memory: {},
   doc: { title: 'Attachments are immutable files' },
+  created,
 }, {
   entity: { eid: 'd', num: 9, prefix: 'T' },
   decision: {},
   decided: { choice: 'blobs' },
   doc: { title: 'Where do attachments live?' },
-}, { entity: { eid: 'far', num: 3 }, memory: {}, doc: { title: 'Unrelated' } }]
+  created,
+}, {
+  entity: { eid: 'far', num: 3 },
+  memory: {},
+  doc: { title: 'Unrelated' },
+  created,
+}]
 let asked: string[] = []
 let recall = (floor?: number) =>
   earlier({
@@ -455,12 +463,14 @@ test('a design is ranked beside the decisions, nearest first, with its verdict o
     design: {},
     proposed: {},
     doc: { title: 'Printing a book through Lulu' },
+    created,
   }, {
     entity: { eid: 'n', num: 4, prefix: 'D' },
     design: {},
     proposed: {},
     decided: { verdict: 'declined' },
     doc: { title: 'Print in house' },
+    created,
   }]
   let rows = await decided(
     {
@@ -489,6 +499,40 @@ test('a design is ranked beside the decisions, nearest first, with its verdict o
     'Attachments are immutable files',
     'Print in house → declined',
   ])
+})
+
+test('what was kept after the words is left out, by lines that are the same at every prompt', async () => {
+  let memories = Array.from({ length: 9 }, (_, i): Bundle => ({
+    entity: { eid: `k${i}` },
+    memory: {},
+    created: { at: `2026-01-0${i + 1}T00:00:00Z` },
+  }))
+  let lines: string[] = []
+  let kept = async (before: string) =>
+    (await decided(
+      {
+        ...g,
+        get: (ids: string[]) =>
+          Promise.resolve(memories.filter((b) => ids.includes(b.entity.eid))),
+      } as unknown as Graph,
+      'attachments',
+      before,
+      (_, { within = '' } = {}) => {
+        lines.push(within)
+        return Promise.resolve(
+          within.includes('.memory')
+            ? memories.map((b, i) => ({
+              entity: b.entity.eid,
+              similarity: .8 + i / 100,
+              excerpt: '',
+            })).reverse()
+            : [],
+        )
+      },
+    )).map((b) => b.entity.eid)
+  equal(await kept('2026-01-04T00:00:00Z'), ['k2', 'k1', 'k0'])
+  equal((await kept('2026-02-01T00:00:00Z')).length, 6)
+  equal(lines.slice(0, 2), lines.slice(2))
 })
 
 test('a recall that runs out of its wait names the parts still pending', async () => {

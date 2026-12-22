@@ -53,8 +53,8 @@ import {
   erect,
   idOf,
   literals,
-  type Raw,
   type Row,
+  type Selection,
   sourceScreen,
   type Stmt,
   worn,
@@ -464,7 +464,7 @@ export type Store = {
   /** a query → a statement selecting the ids of the entities it admits, as
    * this store compiles its reads (./read.ts `screened`); null for a query
    * with nothing to narrow by */
-  screen: (query: Query, opts?: BindOpts & ReadOpts) => Raw | null
+  screen: (query: Query, opts?: BindOpts & ReadOpts) => Selection | null
   /** these entities as they stand, carrying the components `comps` names or
    * every one, read in a unit that takes no write lock */
   get: (eids: Eid[], comps?: string[], opts?: BindOpts & ReadOpts) => Bundle[]

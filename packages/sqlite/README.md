@@ -357,6 +357,16 @@ an entity selected neither before nor after leaves the answer as it was. So does
 a removal of an entity the answer selected neither alive nor buried. A write the
 store does not see whole (raw SQL) moves the counts alone.
 
+A read-only store over a file holds the ids a `screen` admits as well, lent as
+the statement's `held()`, so a search asked again among the same entities does
+not read them all again (./screens.ts). The next ask tests only the entities the
+file's log names since, by the screen's own probe. It holds the last 16 screens,
+each only where the screen tells an entity by its own rows: a path through a
+reference, a reference to a number or a name, a computed value, words, or a time
+phrase is read every time, as is one asked with options of its own. A screen is
+read whole again after the schema moves, or past 16,384 writes. A writing store
+holds none, since it could roll back what it had tested.
+
 ## API
 
 `storage(driver, vocab, base?)` returns a synchronous `Store`:

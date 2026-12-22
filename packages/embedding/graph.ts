@@ -20,7 +20,7 @@
 
 import type { Graph, Plugin } from '@yaks/graph'
 import type { Reply } from '@yaks/tools'
-import type { Derived, Extension, Raw } from '@yaks/sql'
+import type { Derived, Extension, Selection } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { semantic } from './compile.ts'
 import { type Statements, statements, type Stmt } from '@yaks/sql'
@@ -91,7 +91,7 @@ export let meaning = (
   host: {
     storage: {
       statements?: Statements
-      screen?: (query: string) => Raw | null
+      screen?: (query: string) => Selection | null
     }
     vocab: Vocab
     graph: Pick<Graph, 'get'>

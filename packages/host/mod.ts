@@ -11,7 +11,7 @@ import type {
 } from '@yaks/graph'
 import type { Search } from '@yaks/graph/tools'
 import type { Vocab } from '@yaks/vocab'
-import type { Derived, Raw, Row, Statements, Stmt } from '@yaks/sql'
+import type { Derived, Row, Selection, Statements, Stmt } from '@yaks/sql'
 import type {
   Authenticate,
   Filter,
@@ -121,7 +121,7 @@ export interface Host {
     /** a filter line → a statement selecting the ids of the entities it
      * admits (@yaks/sqlite `screen`): what a search beside the graph is
      * narrowed by */
-    screen?: (query: string) => Raw | null
+    screen?: (query: string) => Selection | null
     migrations?: MigrationMonitor
     checks?: {
       storage: () => Finding[]

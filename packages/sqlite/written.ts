@@ -173,6 +173,31 @@ export let newest = (driver: Driver): number =>
     }))[0].seq,
   )
 
+/** The ids of the entities written after the seq `at`, as the log keeps them:
+ * one since pruned is among them. `undefined` where the log can't say, as
+ * {@link since}, or where it holds more than `most` writes since. */
+export let wrote = (
+  driver: Driver,
+  at: number,
+  most: number,
+): Set<number> | undefined => {
+  let rows = driver.query(select({
+    cols: [col('seq'), col('entity')],
+    from: table(WRITTEN),
+    where: ge(col('seq'), val(at)),
+    order: [col('seq')],
+    limit: lit(most + 2),
+  }))
+  if (at ? Number(rows[0]?.seq) != at : Number(rows[0]?.seq ?? 1) != 1) {
+    return undefined
+  }
+  let after = at ? rows.slice(1) : rows
+  if (after.length > most || after.some((r) => r.entity == null)) {
+    return undefined
+  }
+  return new Set(after.map((r) => Number(r.entity)))
+}
+
 /** The eids of the entities written after the seq `at`, and the newest seq
  * read; `undefined` where the log can't say: the rows after `at` were pruned
  * (or `at` is past what it holds), or one names no entity standing (one since

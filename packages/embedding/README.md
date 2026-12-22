@@ -406,6 +406,9 @@ SQLite searches scan the corpus with sqlite-vector. Candidates are rescored from
 their current float vectors before the final cut. Missing codes or mixed models
 use the ordinary float reader for a selective screen.
 
+A screen whose store holds its ids (@yaks/sql `Selection.held`, a read-only
+@yaks/sqlite store's) is ranked among those, without reading the screen.
+
 Supply `semantic(db, space, { rank })` with a `Rank` implementation to use
 another ranking; it receives the same screen.
 

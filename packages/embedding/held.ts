@@ -66,6 +66,7 @@ import {
   op,
   type Raw,
   select,
+  type Selection,
   type Statements,
   table,
   tally,
@@ -649,7 +650,7 @@ export let ranked = (
   db: Statements,
   h: Held,
   query: Float32Array,
-  opts: { limit: number; floor: number; without?: number; within?: Raw },
+  opts: { limit: number; floor: number; without?: number; within?: Selection },
 ): Near[] => {
   // A shared copy folded its changes in as it was held.
   let fresh = h.shared

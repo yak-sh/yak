@@ -19,7 +19,7 @@ import { called } from '@yaks/graph/hit'
 import type { Host } from '@yaks/host'
 import { and, eq, present } from '@yaks/query'
 import { became, type Reply } from '@yaks/tools'
-import { bearing, clip, type Held, SAID, titleOf } from './earlier.ts'
+import { bearing, clip, type Held, SAID, screens, titleOf } from './earlier.ts'
 
 /** How long a write's answer waits for what was said before, in
  * milliseconds: as long as it waits for its neighbours (@yaks/embedding
@@ -52,6 +52,19 @@ let held = async (host: Host, via?: Eid): Promise<Held | undefined> => {
     : []
   let since = cuts.map((b) => str(part(b, 'created').at)).sort().at(-1)
   return { via, since }
+}
+
+/** Read into memory the ids a prompt's recall ranks among, so the first prompt
+ * a process answers waits on no screen read whole. Nothing where the graph has
+ * no person or no meaning, or its storage holds no ids. */
+export let preload = (host: Host): () => Promise<void> => async () => {
+  let configured = host.config.person
+  if (!configured || !host.meaning || !host.storage.screen) return
+  let person = (await host.graph.address([configured])).get(configured) ??
+    configured
+  for (let line of await screens(host.graph, person)) {
+    host.storage.screen(line)?.held?.()
+  }
 }
 
 /** The reply: for each entity the call's write made, the person's nearest

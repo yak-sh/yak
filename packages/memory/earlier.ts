@@ -469,6 +469,36 @@ export let QUOTED = .65
  * beside every write. */
 export let SAID = Infinity
 
+// The filter lines memories, and what was decided or designed, are among. They
+// do not ask for what was kept before `before`: `decided` leaves out the rest,
+// so each line is the same at every prompt and a reader holds the ids it
+// admits (@yaks/sqlite ./screens.ts) instead of reading them for each.
+let keeps = (g: Graph): { memories?: Built; settled?: Built } => {
+  let has = (c: string) => !!g.vocab.comp(c)
+  let sound = sub(has('quarantined') ? line` !quarantined` : line``)
+  let settled = [
+    ...has('decision') && has('decided') ? [line`.decision .decided`] : [],
+    ...has('design') ? [line`.design`] : [],
+  ]
+  return {
+    ...has('memory') ? { memories: line`.memory${sound}` } : {},
+    ...settled.length
+      ? { settled: line`(${sub(joined(settled, '|'))})${sound}` }
+      : {},
+  }
+}
+
+/** Every filter line a prompt's recall of `person` ranks among, for a process
+ * that reads what they admit into memory before the first prompt. */
+export let screens = async (g: Graph, person: string): Promise<Built[]> => {
+  let { memories, settled } = keeps(g)
+  return [
+    theirs(g, { person, name: await named(g, person) }),
+    ...memories ? [memories] : [],
+    ...settled ? [settled] : [],
+  ]
+}
+
 /** The memories, answered decisions and designs nearest the words in
  * meaning, nearest first: what was already kept, settled or proposed on the
  * subject, at least `floor` similar. A design is offered whether it is
@@ -486,36 +516,43 @@ export async function decided(
 ): Promise<Bundle[]> {
   if (!meaning || !words.trim()) return []
   let has = (c: string) => !!g.vocab.comp(c)
-  let at = line`.created.at<${before}${
-    sub(has('quarantined') ? line` !quarantined` : line``)
-  }`
-  let ask = (within: Built, limit: number) => meaning(words, { within, limit })
-  let settled = [
-    ...has('decision') && has('decided') ? [line`.decision .decided`] : [],
-    ...has('design') ? [line`.design`] : [],
-  ]
+  let lines = keeps(g)
+  // Asked for room beyond what is listed, since those kept after `before` are
+  // ranked too and left out once read.
+  let ask = async (within: Built, most: number) =>
+    (await meaning(words, { within, limit: 4 * most }))
+      .filter((h) => h.similarity >= floor)
+      .map((h) => ({ ...h, most, within }))
   // One search at a time: a reader answers two reads at once (@yaks/cli
   // read_thread.ts), and the earlier-words search beside these has the other
   // lane. Asked together, the second took the lane that search gave up, and
   // the words it had ranked at 418 ms were still waiting to be read at 700
   // (T-7729).
   let hits = [
-    ...memories && has('memory')
-      ? await ask(line`(${sub(at)}) .memory`, 6)
-      : [],
-    ...settled.length
-      ? await ask(line`(${sub(at)}) (${sub(joined(settled, '|'))})`, 3)
-      : [],
+    ...memories && lines.memories ? await ask(lines.memories, 6) : [],
+    ...lines.settled ? await ask(lines.settled, 3) : [],
   ]
-  let ids = hits.filter((h) => h.similarity >= floor)
-    .sort((a, b) => b.similarity - a.similarity).map((h) => h.entity)
-  if (!ids.length) return []
-  let rows = await g.get(
-    ids,
-    ['doc', 'content', 'created', 'memory', 'decision', 'decided', 'design']
-      .filter(has),
+  if (!hits.length) return []
+  let rows = new Map(
+    (await g.get(
+      [...new Set(hits.map((h) => h.entity))],
+      ['doc', 'content', 'created', 'memory', 'decision', 'decided', 'design']
+        .filter(has),
+    )).map((b) => [b.entity.eid, b]),
   )
-  return ids.flatMap((eid) => rows.filter((b) => b.entity.eid == eid))
+  let listed = new Map<Built, number>()
+  return hits.filter((h) => {
+    let b = rows.get(h.entity)
+    if (
+      !b || !(Date.parse(String(part(b, 'created').at)) < Date.parse(before))
+    ) {
+      return false
+    }
+    let n = (listed.get(h.within) ?? 0) + 1
+    listed.set(h.within, n)
+    return n <= h.most
+  }).sort((a, b) => b.similarity - a.similarity)
+    .map((h) => rows.get(h.entity)!)
 }
 
 /** What the agent that wrote something already holds: what its session wrote

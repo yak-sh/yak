@@ -9,7 +9,8 @@ import { grown, indexed, standing, tabled } from './ddl.ts'
 import { checks } from './check.ts'
 import { migrations } from './migration.ts'
 import { statements } from './statements.ts'
-import { screened } from './read.ts'
+import { ast, screened } from './read.ts'
+import { screens } from './screens.ts'
 import { options, reader } from './reader.ts'
 import { unit } from './unit.ts'
 import { plan } from './plan.ts'
@@ -33,6 +34,7 @@ export let storage = (
   let opts = options(driver, vocab, base)
   let sql = statements(driver)
   let graves = burying(driver, vocab)
+  let screening = screens(driver, vocab, base.derived)
   let refuse = (): never => {
     throw new Refused('a read-only store cannot write')
   }
@@ -61,7 +63,15 @@ export let storage = (
     ],
     grown: () => grown(vocab, standing(driver, vocab)),
     print: () => plan(vocab, base.derived, !!driver.file).print,
-    screen: (q, o) => screened(driver, vocab, q, { ...opts(), ...o }),
+    screen: (q, o) => {
+      let compile = () => screened(driver, vocab, q, { ...opts(), ...o })
+      // One reader's sight, or a moment of their own, is compiled alone.
+      return o || base.visibility || base.eids ? compile() : screening(
+        typeof q == 'string' ? q : JSON.stringify(q),
+        ast(q),
+        compile,
+      )
+    },
     bindings: (matches, bundles, covers) =>
       unit(
         driver,
