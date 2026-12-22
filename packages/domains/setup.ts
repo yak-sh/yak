@@ -271,15 +271,11 @@ export type Hosting = { name: string; target: string; active?: boolean } | {
   to: string
 }
 
-/** A Domain Connect link the caller found and passed in. */
-export type Connect = { url: string }
-
 /** What a person does to set a domain up: the provider's name and page, the
  * records to add with their standing, the forwarding steps where the domain
  * name takes no record, and whether the site is live. */
 export type Setup = {
   provider?: { title: string; page: string }
-  connect?: Connect
   records: Entry[]
   forward?: string
   waiting?: string
@@ -292,7 +288,6 @@ export type SetupInput = {
   host?: DnsHost
   hosts: Hosting[]
   answers: Record<string, Answer[]>
-  connect?: Connect
 }
 
 // The three things a site record's DNS answers can say, when they say why the
@@ -348,10 +343,9 @@ export let onlyForwards = (
  * domain name takes no record, and whether the site is live. The records carry
  * relative names, as the provider takes them, so nothing here asks DNS for one:
  * `answers` holds what DNS answered for each name asked, keyed by the full name,
- * and is the only DNS this reads. `connect` is the Domain Connect link the
- * caller found; nothing here looks one up. */
+ * and is the only DNS this reads. */
 export let setupOf = (
-  { platform, zone, host, hosts, answers, connect }: SetupInput,
+  { platform, zone, host, hosts, answers }: SetupInput,
 ): Setup => {
   let at = (name: string): Answer[] => answers[plain(name)] ?? []
   let reached = (name: string, token: string): boolean =>
@@ -420,7 +414,6 @@ export let setupOf = (
     : undefined
   return {
     ...host ? { provider: { title: host.title, page: host.page(zone) } } : {},
-    ...connect ? { connect } : {},
     records,
     ...forward ? { forward } : {},
     ...live ? {} : {

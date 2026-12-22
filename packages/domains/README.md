@@ -135,17 +135,17 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   `mail.<domain>`, then none.
 - `target(eid)`: the token a hostname's site record points at: the 32 hex digits
   of its row's eid, dashes removed.
-- `setupOf({ platform, zone, host, hosts, answers, connect? })`: the setup for a
-  domain. Each record carries its `purpose`, type, name and value, whether DNS
-  has it (`found`), and a `fix` where DNS says why it is not there. The site
-  record is a CNAME from the name to `<target>.saas.<platform>`. Where the
-  domain name takes a record, that record is at `@`; where the provider only
-  forwards, the forwarding steps come as `forward`. A provider not in the table
-  gets the generic steps. `connect` is passed in; nothing here looks one up. A
-  bare name is found where its apex answers the addresses www answers. `live`
-  needs each site hostname's stage `active` as well as its record found; until
-  both, `waiting` says which. The records carry relative names, so `setupOf`
-  asks DNS for none; `lined` asks for the full names it is given.
+- `setupOf({ platform, zone, host, hosts, answers })`: the setup for a domain.
+  Each record carries its `purpose`, type, name and value, whether DNS has it
+  (`found`), and a `fix` where DNS says why it is not there. The site record is
+  a CNAME from the name to `<target>.saas.<platform>`. Where the domain name
+  takes a record, that record is at `@`; where the provider only forwards, the
+  forwarding steps come as `forward`. A provider not in the table gets the
+  generic steps. A bare name is found where its apex answers the addresses www
+  answers. `live` needs each site hostname's stage `active` as well as its
+  record found; until both, `waiting` says which. The records carry relative
+  names, so `setupOf` asks DNS for none; `lined` asks for the full names it is
+  given.
 - `fix`: exactly three sentences, each from what DNS answered: the name was
   typed in full, so the record landed at `www.<domain>.<domain>`; another record
   still holds the name; at Cloudflare the record is proxied, so DNS answers with
@@ -204,104 +204,3 @@ equal(
 
 - `purposeOf` is the sentence each record carries; `lined` (above) replaces it
   with a change line where the name already holds another value.
-
-## Domain Connect (`./connect`)
-
-[Domain Connect](https://github.com/Domain-Connect/spec) lets a person approve
-DNS records at the DNS provider that already runs their domain, and that
-provider writes them. `./connect` is the protocol's logic. It finds the
-provider, checks that the provider offers a **template**, and builds the **apply
-URL** that asks the person to approve it. The host supplies the DNS lookups and
-the GET as `Ports`, and the signing key as a `CryptoKey`, so the module reaches
-no network and no store.
-
-A **zone** is a domain whose DNS is managed, such as `ada.com`. A **template**
-is a named set of records that its provider knows by a `providerId` and a
-`serviceId`. A **group** is the part of a template that an apply URL chooses, by
-its `groupId`.
-
-```ts
-import { discover, offered, SITE } from '@yaks/domains/connect'
-import { equal } from '@yaks/testing'
-
-// A zone whose `_domainconnect` record names Cloudflare's settings. A TXT
-// answer comes back in quotes, so JSON.stringify adds them here.
-let ports = {
-  resolve: async () => [
-    JSON.stringify('api.cloudflare.com/client/v4/dns/domainconnect'),
-  ],
-  fetch: async (url: string) =>
-    url.endsWith('/settings')
-      ? Response.json({
-        providerId: 'cloudflare.com',
-        providerDisplayName: 'Cloudflare',
-        urlSyncUX: 'https://dash.cloudflare.com/domainconnect',
-        urlAPI: 'https://api.cloudflare.com/client/v4/dns/domainconnect',
-      })
-      : new Response(null, { status: 200 }),
-}
-
-let settings = await discover(ports, 'example.com')
-equal(settings?.title, 'Cloudflare')
-equal(await offered(ports, settings!, SITE), true)
-```
-
-- `discover(ports, zone)` answers the zone's provider as a `Settings`: its
-  `providerId`, its `title` (the display name, else the provider's name), and
-  the `urlSyncUX` and `urlAPI` the protocol runs from. It answers `undefined`
-  when there is nothing to ask: no `_domainconnect` record; a value that is not
-  a plain host with an optional path, which is refused before anything is
-  fetched; a settings answer that fails; or settings without an `https`
-  `urlSyncUX` and `urlAPI`.
-- `offered(ports, settings, template)` answers whether the provider's API
-  answers 2xx for the template. The spec reads a 2xx as the provider offering
-  the template, and a 404 as not.
-- `applyUrl(settings, template, { domain, host, groupId, vars }, key)` builds
-  the apply URL at the provider's `urlSyncUX`. `key` is the private half of an
-  RSA signing key for `RSASSA-PKCS1-v1_5` with `SHA-256`. `groupId` is required,
-  so the URL sets up only the groups it names. The query is `domain`, then
-  `host`, `groupId` and the variables given, each percent-encoded. The URL ends
-  `&key=_dcpubkeyv1&sig=<signature>`. `sig` is the signature of the query before
-  them. `_dcpubkeyv1` is the TXT record, under the template's
-  `syncPubKeyDomain`, that holds the public half.
-- `SITE` is yaks.app's site template, by its `providerId` and `serviceId`, read
-  from `templates/yaks.app.site.json`.
-
-Building an apply URL needs the signing key, which the host holds, so this
-example does not run:
-
-```ts ignore
-import { applyUrl, SITE } from '@yaks/domains/connect'
-
-// `settings` comes from `discover`, and `key` is the private half of the key.
-let url = await applyUrl(
-  settings!,
-  SITE,
-  { domain: 'example.com', groupId: 'site', vars: { target: '3f9c1e' } },
-  key,
-)
-```
-
-### The site template
-
-`templates/yaks.app.site.json` has three groups. An apply URL's `groupId` picks
-the groups it applies.
-
-- `site` points `www` at `%target%.saas.yaks.app`. `target` is the token that
-  names the domain's attachment. The fixed suffix confines it to names under
-  `saas.yaks.app`.
-- `bare` redirects the zone's own name to `https://www.%domain%` with a
-  `REDIR301` record.
-- `mail` sets up the domain's mail through Resend, with the five records
-  Resend's own template uses: the DKIM key, two send names, the inbound MX and
-  link tracking. The caller passes the values Resend gives for the domain, under
-  the names in the template's `variableDescription`.
-
-Every record is `essential: OnApply`.
-
-### Limits
-
-- The asynchronous (OAuth) flow is not implemented.
-- The apply URL has no `redirect_uri`.
-- A 2xx from `offered` says the provider offers the template. It does not say
-  the records were written.
