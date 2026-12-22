@@ -299,6 +299,19 @@ export let queryRefusal = async (
       corrections: false,
     }
   }
+  // What a chat connection hears is kept where it is heard.
+  if (
+    at == PLATFORM_STORE &&
+    /^chat_(account|message|private|room)$/.test(word ?? '')
+  ) {
+    return explain(
+      `.${word} rows are in the store of each app that uses a chat connection, ` +
+        `and in the space's Operator store, not in ${PLATFORM_STORE}. ` +
+        `For an app, send q: ".${word}" with app: "<space slug>/<app slug>". ` +
+        'For the Operator, add self: true in that space’s Operator. Platform ' +
+        `admins can use yak admin query <space slug> '.${word}' --operator.`,
+    )
+  }
   if (word == 'expand') {
     let fields = at == PLATFORM_STORE
       ? '.member&.fields=member.space.space.slug'

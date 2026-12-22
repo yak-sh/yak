@@ -192,6 +192,19 @@ test('graph_query refusals in a checks app speak its words', async () => {
       true,
     )
 
+    let account = await assertRejects(
+      () => directory('.chat_account&*'),
+      Error,
+      'rows are in the store of each app',
+    )
+    assertStringIncludes(account.message, 'self: true')
+    assertEquals(
+      JSON.parse(
+        await agent.tool('graph_query', { app: 'checks', q: '.chat_account' }),
+      ),
+      [],
+    )
+
     let expand = await assertRejects(
       () => directory('.member .expand=member.space'),
       Error,
