@@ -418,7 +418,7 @@ import {
   sub,
   whole as wholeLine,
 } from '@yaks/query'
-import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
+import { loadVocab, type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
@@ -3573,7 +3573,7 @@ export class Store extends Durable {
       (name, prop) => this.#rows(name, prop),
     )
     contract(this.#sql, [...changed.dropped, ...changed.retyped])
-    return JSON.stringify(changed.doc)
+    return JSON.stringify(vocabFormat.write(changed.doc))
   }
 
   // A deploy prepares declarations in this store before the directory moves
@@ -5590,7 +5590,7 @@ export class Store extends Durable {
         () => contract(this.#sql, [...dropped, ...retyped]),
       )
       if (no) return no
-      let said = JSON.stringify(doc)
+      let said = JSON.stringify(vocabFormat.write(doc))
       if (this.#slots.said(id) != said) {
         let left: Error[] = []
         this.#tx(() => {
@@ -9337,7 +9337,7 @@ export class Store extends Durable {
           stageDeclaration(
             request,
             'vocab',
-            JSON.stringify(doc),
+            JSON.stringify(vocabFormat.write(doc)),
             (key, value) =>
               this.#releasing(() => this.#put(key as Word, value)),
           )
@@ -9346,7 +9346,7 @@ export class Store extends Durable {
           await this.#releasing(() =>
             this.#mutateApp('declare vocabulary', () =>
               this.#atomic(() => {
-                let declared = JSON.stringify(doc)
+                let declared = JSON.stringify(vocabFormat.write(doc))
                 stageDeclaration(
                   request,
                   'vocab',

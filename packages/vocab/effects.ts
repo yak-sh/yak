@@ -9,6 +9,7 @@
 // It is a name and a few lists of strings, so this loader has no dependencies
 // and is exported from `mod.ts`, like `rulesIn`.
 
+import { current } from './format.ts'
 import type { VocabDoc } from './types.ts'
 
 /**
@@ -85,7 +86,7 @@ let strings = (v: unknown): string[] | undefined =>
  * skips effect entries; this skips everything else.
  */
 export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
-  let docs = Array.isArray(input) ? input : [input]
+  let docs = current(input)
   let out: EffectDecl[] = []
   let seen = new Set<string>()
   let resources = new Map<string, number>()

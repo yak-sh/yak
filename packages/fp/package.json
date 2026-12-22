@@ -5,10 +5,14 @@
   "exports": {
     ".": "./mod.ts",
     "./imports": "./imports.ts",
+    "./lens": "./lens.ts",
     "./progress": "./progress.ts"
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./lens": [
       "browser"
     ],
     "./progress": [

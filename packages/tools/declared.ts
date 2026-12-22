@@ -65,6 +65,7 @@ import {
   type ToolDefinition,
   toolGrammar,
 } from '@yaks/vocab/tools'
+import { vocabFormat } from '@yaks/vocab'
 import { CallError } from './args.ts'
 import type { Floor } from './access.ts'
 export { mayCall } from './access.ts'
@@ -239,6 +240,12 @@ export let parseTools = (
         `${file} is not JSON — ${TOOLS_EXAMPLE}`,
       )
     }
+  }
+  try {
+    source = vocabFormat.read(source)
+  } catch (error) {
+    let why = (error as Error).message.replace(/^Lens: /, '')
+    throw new CallError('arguments', `${file}: ${why}`)
   }
   let wrong: string[] = []
   let out: Tools = {}

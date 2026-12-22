@@ -111,6 +111,10 @@ let shapes = new Map<string, Shape>()
 let fixedShapes = new Map<string, Shape>()
 let SHAPES = 16
 
+// The text of a declaration that declares nothing, whatever steps it says it
+// holds.
+let BARE = /^\{("\$defs":\{\})?(,?"\$speaks":\{[^{}]*\})?\}$/
+
 // Whether a store is one of the platform's own two rather than an app's.
 export let ownStore = (name: string) =>
   name == PLATFORM_STORE || name == GIT_STORE
@@ -123,8 +127,7 @@ export let shapeOf = (
   // Neither the directory nor the git object graph is an app: each speaks its
   // own words whatever it holds, so its name is the whole key.
   let own = ownStore(name)
-  let fixed = own || declared == null || declared == '{}' ||
-    declared == '{"$defs":{}}'
+  let fixed = own || declared == null || BARE.test(declared)
   let kept = !own && versioned
   let key = (own ? name : fixed ? 'app' : `app ${declared}`) +
     (kept ? ' versions' : '')

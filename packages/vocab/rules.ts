@@ -14,6 +14,7 @@
 // is what a rule gives an entity of the kind that lacks the component, so it
 // reads as one, `.design, +!proposed`, named for the kind and the component.
 
+import { current } from './format.ts'
 import type { KindDecl } from './kinds.ts'
 import type { VocabDoc } from './types.ts'
 
@@ -99,7 +100,7 @@ let completing = (kind: string, d: KindDecl): RuleDecl[] => {
  * ```
  */
 export let rulesIn = (input: VocabDoc | VocabDoc[]): RuleDecl[] => {
-  let docs = Array.isArray(input) ? input : [input]
+  let docs = current(input)
   let out: RuleDecl[] = []
   let seen = new Set<string>()
   for (let doc of docs) {

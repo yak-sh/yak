@@ -1,6 +1,12 @@
 import { equal, ok, test, throws } from '@yaks/testing'
-import { document, type DocumentLens, type Json, type Op } from './document.ts'
-import tools from './tools.fixture.json' with { type: 'json' }
+import {
+  document,
+  type DocumentLens,
+  format,
+  type Json,
+  type Op,
+} from './lens.ts'
+import tools from './lens.fixture.json' with { type: 'json' }
 
 let frozen = new WeakSet<object>()
 let freeze = <T>(value: T): T => {
@@ -314,7 +320,7 @@ test('JSON prototype names stay ordinary keys through paths and scatter in both 
 })
 
 test('JSON timestamp chains translate only the ordered suffix and reverse it', async () => {
-  let { documentChain } = await import('./document.ts')
+  let { documentChain } = await import('./lens.ts')
   let early = 20261003140000, late = 20261004102000
   let steps: { step: number; ops: Op[] }[] = [
     { step: late, ops: [{ rename: { from: 'name', to: 'heading' } }] },
@@ -329,4 +335,60 @@ test('JSON timestamp chains translate only the ordered suffix and reverse it', a
   ok(documentChain(steps, late).put(current) === current)
   steps[0].ops[0] = { rename: { from: 'broken', to: 'bad' } }
   equal(suffix.put({ name: 'Cake' }), current)
+})
+
+let notes = format('notes', [
+  { step: 20261003140000, ops: [{ rename: { from: 'title', to: 'name' } }] },
+  { step: 20261004102000, ops: [{ rename: { from: 'name', to: 'heading' } }] },
+])
+let current = { notes: '2026-10-04T10:20:00Z' }
+
+test('a format runs the steps a document does not hold, and says which it now does', () => {
+  equal(notes.read<object>({ title: 'Cake' }), {
+    heading: 'Cake',
+    $speaks: current,
+  })
+  let held = {
+    name: 'Cake',
+    $speaks: { notes: '2026-10-03T14:00Z', other: 'kept' },
+  }
+  equal(notes.read<object>(held), {
+    heading: 'Cake',
+    $speaks: { ...current, other: 'kept' },
+  })
+  let old = { title: 'Cake' }
+  ok(notes.read(old) === notes.read(old))
+})
+
+test('a format leaves alone what no step changes, and what is newer than it', () => {
+  for (
+    let doc of [
+      { heading: 'Cake' },
+      { title: 'Cake', $speaks: current },
+      { title: 'Cake', $speaks: { notes: '2027-01-01T00:00Z' } },
+    ]
+  ) ok(notes.read(doc) === doc)
+  equal(notes.write<object>({ heading: 'Cake' }), {
+    heading: 'Cake',
+    $speaks: current,
+  })
+})
+
+test('a format refuses a $speaks that names no moment', async () => {
+  await throws(() => notes.read({ $speaks: { notes: 'soon' } }), 'timestamp')
+})
+
+test('in changes only the children its where names, and says which refused', async () => {
+  let lens = document([{
+    in: {
+      path: '*',
+      where: { tool: true },
+      ops: [{ rename: { from: 'a', to: 'b' } }],
+    },
+  }])
+  equal(lens.put({ x: { tool: true, a: 1 }, y: { a: 2 } }), {
+    x: { tool: true, b: 1 },
+    y: { a: 2 },
+  })
+  await throws(() => lens.put({ x: { tool: true, a: 1, b: 2 } }), 'x: ')
 })

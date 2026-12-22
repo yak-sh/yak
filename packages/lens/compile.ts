@@ -9,8 +9,7 @@ import {
   viewDependencies,
 } from './view.ts'
 import { schema } from './schema.ts'
-import { history } from './steps.ts'
-import { document, type DocumentLens, type Json } from './document.ts'
+import { document, type DocumentLens, history, type Json } from '@yaks/fp/lens'
 import {
   and,
   every,

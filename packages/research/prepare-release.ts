@@ -11,6 +11,7 @@ import {
   personProfilePage,
 } from './ancestry-profile.ts'
 import { manifest } from './manifest.ts'
+import { vocabFormat } from '@yaks/vocab'
 import { ancestryReview } from './ancestry-review.ts'
 import { researchApp, researchPage } from './ancestry-research-page.ts'
 
@@ -114,12 +115,12 @@ export let researchReviewFiles = async (shell: string): Promise<File[]> => {
   let read = fromRelease(shell)
   return await Promise.all([
     patchFile(read, 'vocab.json', (vocab) => {
-      let live = JSON.parse(vocab)
+      let live = vocabFormat.read(JSON.parse(vocab))
       live.$defs.research_lookup = manifest().$defs!.research_lookup
       for (let name of Object.keys(live.$defs)) {
         if (name.startsWith('research_review_')) delete live.$defs[name]
       }
-      return JSON.stringify(live, null, 2) + '\n'
+      return JSON.stringify(vocabFormat.write(live), null, 2) + '\n'
     }),
     {
       path: 'seed/research-review.json',
@@ -211,7 +212,11 @@ export let releaseFiles = async (
     .map((file) => ({ ...file, path: 'map/' + file.path }))
   let vocab = {
     path: 'vocab.json',
-    content: JSON.stringify(manifest(app === 'ancestry'), null, 2) + '\n',
+    content: JSON.stringify(
+      vocabFormat.write(manifest(app === 'ancestry')),
+      null,
+      2,
+    ) + '\n',
   }
   if (app === 'history') {
     return [

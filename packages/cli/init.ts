@@ -13,7 +13,7 @@
 // one line added to `plugins` later. Pure data: yak.ts writes it and opens the
 // graph it names.
 
-import type { Config } from './config.ts'
+import { type Config, configFormat } from './config.ts'
 
 /** The plugins a new graph starts with, each a bare `@yaks/…` name the CLI
  * resolves from its own release (./config.ts `located`). */
@@ -49,12 +49,13 @@ export let STARTER = [
 
 /** The config a new graph starts from, its database beside it on disk, and
  * `person` the one who works in it. */
-export let starter = (person: string): Config => ({
-  db: 'yak.db',
-  plugins: [...STARTER],
-  numbers: true,
-  person,
-})
+export let starter = (person: string): Config =>
+  configFormat.write<Config>({
+    db: 'yak.db',
+    plugins: [...STARTER],
+    numbers: true,
+    person,
+  })
 
 /** `yak init --force`'s config: the starter at this release, keeping `old`'s
  * graph (`db`) and person, with a line for each other value of `old` it
@@ -78,6 +79,9 @@ export let refreshed = (
   }
   let fresh = config as Record<string, unknown>
   let replaced = Object.entries(old).flatMap(([key, was]) => {
+    // What the file says it holds is its writer's to say, not a choice of
+    // the person's that a rewrite could lose.
+    if (key == '$speaks') return []
     let now = fresh[key]
     if (JSON.stringify(was) == JSON.stringify(now)) return []
     if (key == 'plugins' && Array.isArray(was)) {

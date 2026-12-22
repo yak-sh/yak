@@ -29,6 +29,7 @@ equal(tally('status')([{ status: 'open' }, { status: 'open' }]), { open: 2 })
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/fp`          | All functions, `Fn` (a function of any shape), `Table` (see [Dispatch](#dispatch)), `Clock`, with `system` (see [Waits](#waits)), and `Kept`, `Hold` and `Scope` (see [Shared reads](#shared-reads)) |
 | `@yaks/fp/imports`  | `importing`, `imported`, `watchImports`: observable module loading                                                                                                                                   |
+| `@yaks/fp/lens`     | `document`, `documentChain`, `format`, `history`, `timestamp`: reversible changes between versions of a JSON document (see [Old documents](#old-documents))                                          |
 | `@yaks/fp/progress` | `progress`: turn saved work markers and caller-provided messages into the status a person sees                                                                                                       |
 
 `@yaks/fp/imports` supplies the module-loading boundary: `importing(specifier)`
@@ -383,6 +384,34 @@ let failing = sharing(kept, 'f', () => Promise.reject(new Error('down')))
 await failing.catch(() => {})
 equal(await sharing(kept, 'f', read), 'page 4')
 ```
+
+## Old documents
+
+A JSON format declares each change it makes as a lens step, named by the moment
+it was made (`YYYYMMDDHHMMSS`), in the package that owns the format. Its reader
+runs an older document forward, so the code after it only sees the current
+shape. A document says which steps it holds in a top-level `$speaks` map,
+package to ISO 8601 timestamp; one with no entry was written before any step. A
+reader stamps what it changed, and a writer writes through `write`, which stamps
+every document.
+
+```ts
+import { format } from '@yaks/fp/lens'
+import { equal } from '@yaks/testing'
+
+let recipes = format('@acme/recipes', [{
+  step: 20261003140000,
+  ops: [{ rename: { from: 'title', to: 'name' } }],
+}])
+let $speaks = { '@acme/recipes': '2026-10-03T14:00:00Z' }
+equal(recipes.read<object>({ title: 'Cake' }), { name: 'Cake', $speaks })
+equal(recipes.write<object>({ name: 'Pie' }), { name: 'Pie', $speaks })
+```
+
+The operations are tabled in [@yaks/lens](../lens), which adds the graph's
+adapters. A document whose `$speaks` is newer than the reader's steps is left as
+it is. A landed step never changes; a new one is stamped later than every step
+before it.
 
 ## Limits
 

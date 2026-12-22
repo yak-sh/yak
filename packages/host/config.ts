@@ -3,6 +3,12 @@ import type { FacetName } from './facets.ts'
 import { CallError } from '@yaks/tools/errors'
 import { prefixes } from '@yaks/id'
 import type { Vocab } from '@yaks/vocab'
+import { type Format, format } from '@yaks/fp/lens'
+
+/** The changes `yak.json` has made, each a lens step its reader runs an older
+ * file through. A change to {@link Config}'s shape adds its step here; there
+ * has been none that a reader has to translate. */
+export let configFormat: Format = format('@yaks/host', [])
 /** The options a config passes to one plugin, given to each of that plugin's
  * exported factories as the second argument, after the host. A value written
  * `{"secret": "NAME"}` is that secret's value, read every time it is accessed
@@ -26,6 +32,8 @@ export type Configured = [string, Options, string[]?, FacetName[]?]
 
 /** A config file: where the graph lives, and what reads and writes it. */
 export type Config = {
+  /** the last change of this format the file holds ({@link configFormat}) */
+  $speaks?: Record<string, string>
   /** Systemd unit templates rolled by `yak restart`. A worker selects its
    * entry with `yak work --process <unit>`; omitted roles takes all duties
    * except those explicitly excluded. Optional entries roll only if active. */

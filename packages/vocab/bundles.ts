@@ -31,6 +31,7 @@
 // (`minLength`) — rides verbatim in `keywords`, so nothing a document says is
 // lost on the way through.
 
+import { vocabFormat } from './format.ts'
 import { type Kind, type KindDecl, kindsIn } from './kinds.ts'
 import { metaDoc } from './meta.ts'
 import { idOf } from './namespace.ts'
@@ -202,6 +203,7 @@ export let toBundles = (
   derive: (sentence: string) => string,
   vocab?: Vocab,
 ): Bundle[] => {
+  doc = vocabFormat.read(doc)
   let compFields = columns('_comp', OWN)
   let propFields = columns('_prop', [...OWN, 'comp', 'ord', 'required'])
   let effectFields = columns('_effect', OWN)

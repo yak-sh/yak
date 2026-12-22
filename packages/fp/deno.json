@@ -1,1 +1,8 @@
-{}
+{
+  "publish": {
+    "exclude": [
+      "**/*_test.ts",
+      "lens.fixture.json"
+    ]
+  }
+}

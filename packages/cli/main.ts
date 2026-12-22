@@ -44,7 +44,7 @@ import { appStray, appTools } from './commands.ts'
 import { cli, type Command, type Ctx, helpTool, type Opts } from './run.ts'
 import { listed } from './platform.ts'
 import { closeAccounts, personal } from './accounts.ts'
-import { configPath, names, ownConfig, read } from './config.ts'
+import { configFormat, configPath, names, ownConfig, read } from './config.ts'
 import { naming, personOf, refreshed, starter } from './init.ts'
 import { command as launchCommand } from '@yaks/process/command'
 import * as held from './held.ts'
@@ -192,7 +192,7 @@ let init = async (
   let graph = (db: string) => db.startsWith('/') ? db : `${dir}/${db}`
   let old: Record<string, unknown> | undefined
   try {
-    old = JSON.parse(disk.readTextFileSync(path))
+    old = configFormat.read(JSON.parse(disk.readTextFileSync(path)))
   } catch (error) {
     if (!(error instanceof disk.errors.NotFound)) throw error
   }

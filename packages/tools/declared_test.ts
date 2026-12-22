@@ -91,7 +91,7 @@ let badGrammar = [
   { positional: ['missing'] },
   { positional: ['who...', 'miles'] },
   { input: { ...club.log_run.input, miles: { ...NUMBER, short: 'many' } } },
-  { options: { positional: ['who'] } },
+  { options: { other: ['who'] } },
   { forward: 'miles' },
 ].map((bad) => {
   try {

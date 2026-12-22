@@ -14,6 +14,7 @@ import {
   storable,
   type Vocab,
   type VocabDoc,
+  vocabFormat,
 } from '@yaks/vocab'
 import { docs as lensDocs } from '@yaks/lens/vocab'
 import { url } from './host.ts'
@@ -160,7 +161,8 @@ export let withoutJoin = (source: string, file: string): string => {
   if (!source.trim()) return source
   let { join, ...words } = (read(source, file) ?? {}) as VocabDoc
   if (join === undefined) return source
-  return file.endsWith('.json') ? JSON.stringify(words, null, 2) : yaml(words)
+  let kept = vocabFormat.write(words)
+  return file.endsWith('.json') ? JSON.stringify(kept, null, 2) : yaml(kept)
 }
 
 /**
@@ -295,7 +297,9 @@ export let repairManifest = (source: string): string => {
     throw refuse('arguments', 'repair_vocab must be a JSON document')
   }
   if (
-    !object(doc) || Object.keys(doc).length != 1 || !object(doc.$defs) ||
+    !object(doc) ||
+    Object.keys(doc).filter((k) => k != '$speaks').length != 1 ||
+    !object(doc.$defs) ||
     !Object.keys(doc.$defs).length ||
     Object.values(doc.$defs).some((def) =>
       !object(def) || !object(def.properties) ||
@@ -351,17 +355,24 @@ export let repairManifest = (source: string): string => {
  * store's vocabulary holds components alone.
  */
 export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
-  let held = source
-  if (typeof held == 'string') {
+  let said = source
+  if (typeof said == 'string') {
     try {
-      held = held.trim() ? read(held, file) : {}
+      said = said.trim() ? read(said, file) : {}
     } catch (e) {
       throw refuse('arguments', `${(e as Error).message} — ${EXAMPLE}`)
     }
   }
-  if (held == null) held = {}
-  if (!object(held)) {
+  if (said == null) said = {}
+  if (!object(said)) {
     throw refuse('arguments', `${file} is an object — ${EXAMPLE}`)
+  }
+  let held: Record<string, unknown>
+  try {
+    held = vocabFormat.read(said)
+  } catch (error) {
+    let why = (error as Error).message.replace(/^Lens: /, '')
+    throw refuse('arguments', `${file}: ${why}`)
   }
   let off = typeof held.tools == 'boolean' ? held.tools : undefined
   if (held.local !== undefined && typeof held.local != 'boolean') {
@@ -412,7 +423,7 @@ export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
       k != 'join' && k != 'packages' && k != 'local'
     ),
   )
-  let keys = Object.keys(body)
+  let keys = Object.keys(body).filter((k) => k != '$speaks')
   if (
     ('components' in body && !('$defs' in body)) ||
     (keys.length && !keys.some((k) => k.startsWith('$')))

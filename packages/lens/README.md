@@ -1,10 +1,12 @@
 # @yaks/lens
 
 Pure, compiled changes between JSON document versions. `document(ops)` gives
-`put` (old to current) and `get` (current to old). Graph batches add patch and
-read-view semantics through `compile(rows, speaks)`, plus `ask` for old query
-ASTs, `schema` for old vocabulary declarations, and `find` for stored rows still
-carrying old properties. This package owns the private
+`put` (old to current) and `get` (current to old); it, `documentChain`,
+`history` and `timestamp` are [@yaks/fp/lens](../fp), below the packages whose
+formats declare changes, and this package re-exports them. Graph batches add
+patch and read-view semantics through `compile(rows, speaks)`, plus `ask` for
+old query ASTs, `schema` for old vocabulary declarations, and `find` for stored
+rows still carrying old properties. This package owns the private
 `_lens{package, step, ops}` declarations and the graph plugin.
 
 ## Terms
@@ -93,6 +95,9 @@ equal(lens.put(old), {
 })
 ```
 
+A change to the vocabulary's own declaration format is one of these steps: see
+[@yaks/vocab](../vocab), "Older documents".
+
 ## What each op can invert
 
 Inverse domains are explicit. Add/remove cannot reconstruct arbitrary removed
@@ -100,14 +105,17 @@ data: removing a value different from its declared default refuses. Concat
 requires strings and a separator between multiple variable parts, and refuses
 values containing that separator; literals allow reversible prefixes/suffixes.
 `append: true` consumes the last matching array entry on inverse, so an ordinary
-positional without a rest suffix remains unchanged. Scatter requires existing
-destination objects and unique gathered keys; `key: 'value'` turns
-`{n: 'limit'}` into `input.limit.short: 'n'`. Conflicting destinations refuse.
-Empty containers survive moves. Inverses canonicalize omitted defaults and empty
-maps/lists rather than inventing metadata to distinguish equivalent empty
-declarations. Hoist/plunge destinations must be strictly shallower/deeper; paths
-cannot contain their own source. Array index moves address the resulting array
-after source consumption; `in` is useful for transforming array entries.
+positional without a rest suffix remains unchanged; `absorb: true` with it drops
+what the list already says for a joined part. `in` takes `where`, the values a
+child holds for its operations to apply, and names the child that refused.
+Scatter requires existing destination objects and unique gathered keys;
+`key: 'value'` turns `{n: 'limit'}` into `input.limit.short: 'n'`. Conflicting
+destinations refuse. Empty containers survive moves. Inverses canonicalize
+omitted defaults and empty maps/lists rather than inventing metadata to
+distinguish equivalent empty declarations. Hoist/plunge destinations must be
+strictly shallower/deeper; paths cannot contain their own source. Array index
+moves address the resulting array after source consumption; `in` is useful for
+transforming array entries.
 
 ## Steps and timestamps
 
@@ -120,9 +128,10 @@ timestamp; inserting an earlier step would change what an existing timestamp
 means.
 
 For JSON file formats, `documentChain(steps, speaks)` compiles that suffix. An
-omitted `speaks` (or zero) means before all changes. `history(steps).version`
-returns the current timestamp, or zero for an empty history. `document(ops)`
-remains the primitive for one operation list.
+omitted `speaks` (or zero) means before all changes. A file format that says in
+the document which steps it holds is `format(name, steps)` of @yaks/fp/lens.
+`history(steps).version` returns the current timestamp, or zero for an empty
+history. `document(ops)` remains the primitive for one operation list.
 
 ```ts
 import { documentChain, history, type Op } from '@yaks/lens'

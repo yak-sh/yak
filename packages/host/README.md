@@ -49,6 +49,11 @@ equal(stopped(), true)
 | `@yaks/host/documents`, `@yaks/host/keywords` | Shared intrinsic declarations and vocabulary keywords                                                                                                                                       |
 | `@yaks/host/anatomy`                          | Composition evidence, projected when read                                                                                                                                                   |
 
+A config file is a format with lens steps (`configFormat` of
+`@yaks/host/config`, see [@yaks/fp/lens](../fp)): the reader runs an older
+`yak.json` forward, so only the current `Config` shape is read. A change to that
+shape ships as a step there.
+
 ## Assembly
 
 A role selects the facets its process serves: `graph` loads vocabulary and graph

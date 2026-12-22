@@ -5,15 +5,9 @@
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
-import {
-  appTools,
-  generated,
-  index,
-  readTools,
-  withKinds,
-} from './app-commands.ts'
+import { generated, index, readTools, withKinds } from './app-commands.ts'
 import { manifest as appDoc } from './manifest.ts'
-import { filled, schemaOf } from '@yaks/tools/declared'
+import { filled, parseTools, schemaOf } from '@yaks/tools/declared'
 
 let box = {
   $defs: {
@@ -285,7 +279,7 @@ let old = {
 
 test('kept app declarations translate their grammar without changing input requirements', () => {
   let manifest = { $defs: { note: { tool: true, ...old } } }
-  let tool = appTools(manifest).note
+  let tool = parseTools(manifest).note
   assertEquals(tool.positional, ['title...'])
   assertEquals(tool.input.limit, { type: 'integer', short: 'n' })
   assertEquals(schemaOf(tool), {
@@ -315,7 +309,7 @@ test('legacy declarations are checked before their grammar is translated', () =>
     }]
   ) {
     assertThrows(
-      () => appTools({ $defs: { note: { tool: true, ...old, options } } }),
+      () => parseTools({ $defs: { note: { tool: true, ...old, options } } }),
       Error,
     )
   }

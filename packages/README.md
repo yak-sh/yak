@@ -394,10 +394,11 @@ grouped approximately by function, **not** by dependency order.
   interfaces typing at once lose nothing; `desk()` is an interface's side, typed
   into at once and kept across a reload.
 
-- **[@yaks/lens](./lens)** — reversible JSON document operations, including
-  bundle patches. Private `_lens{package, step, ops}` rows compile vocabulary
-  changes into writes, old read views, queries, and rows still to move; the
-  graph plugin translates at generic read and write boundaries.
+- **[@yaks/lens](./lens)** — reversible JSON document operations (from
+  @yaks/fp/lens), including bundle patches. Private `_lens{package, step, ops}`
+  rows compile vocabulary changes into writes, old read views, queries, and rows
+  still to move; the graph plugin translates at generic read and write
+  boundaries.
 
 - **[@yaks/tools](./tools)** — Share provider catalogs, discovery and schemas
   through one tool registry. Run functions that accept and return bundles,
@@ -812,7 +813,9 @@ grouped approximately by function, **not** by dependency order.
   the ones before it: `compose`, a `pipe` that stops on nil, `when` dispatch
   tables, copy-tweak-return (`beget`, `update`, `defaults`), `tally`, `fold`,
   and `cmp` and `bsearch` for order. Its `./imports` boundary observes module
-  loading. The package has no dependencies.
+  loading. Its `./lens` holds reversible JSON document changes and the steps a
+  file format declares to read its older documents. The package has no
+  dependencies.
 - **[@yaks/logic](./logic)** — a relational runtime in the miniKanren manner:
   unification over lists and objects (`splat` for a run of items), relations
   that answer from whichever arguments are bound, constraints deferred until

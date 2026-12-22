@@ -754,9 +754,9 @@ its callers use. Three documents only point at another package's words:
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
   back and the eid it holds
 - `app-commands`: an app's commands as its release declares them: `commandsOf`,
-  its manifest's own (`appTools`, the old grammar a kept release still writes
-  translated, and `readTools` for a store's kept ones) with the two each kind is
-  worth (`withKinds`, `kindsOf`, `generated`), and `index`, each kind in a line
+  its manifest's own (and `readTools` for a store's kept ones, each read through
+  @yaks/vocab's older documents) with the two each kind is worth (`withKinds`,
+  `kindsOf`, `generated`), and `index`, each kind in a line
 - `app-command`: running one for a caller through the acts its host lends
   (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
   commands a caller can discover; `workerReply`, the app worker's answer as a

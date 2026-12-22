@@ -10,6 +10,7 @@
 // instance of the format, and a small app is a smaller instance of the same
 // format.
 
+import { current } from './format.ts'
 import type {
   Assoc,
   CompInfo,
@@ -1294,7 +1295,7 @@ export let loadVocab = (
   input: VocabDoc | VocabDoc[],
   keywords: Keywords[] = [],
 ): Vocab => {
-  let docs = Array.isArray(input) ? input : [input]
+  let docs = current(input)
   let at = [...docs, KEYWORDS, ...keywords].reduce((at: Loaded, key) => {
     let next = at.next.get(key)
     if (!next) at.next.set(key, next = { next: new WeakMap() })

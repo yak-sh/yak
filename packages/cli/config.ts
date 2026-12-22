@@ -19,6 +19,7 @@ import { runtimePath } from './runtime.ts'
 
 export type { Config, Options, Plug } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host'
+import { configFormat } from '@yaks/host/config'
 import type { Eid, Graph } from '@yaks/graph'
 
 /** Where a machine keeps the config for its own graph. */
@@ -76,7 +77,7 @@ let near = (spec: string, base: URL): string =>
       : spec,
   )
 
-export { given, used } from '@yaks/host/config'
+export { configFormat, given, used } from '@yaks/host/config'
 export {
   exported,
   located,
@@ -119,7 +120,7 @@ export let read = (path: string): Config => {
   let base = new URL(path, `file://${system.cwd()}/`)
   let said: unknown
   try {
-    said = JSON.parse(disk.readTextFileSync(base))
+    said = configFormat.read(JSON.parse(disk.readTextFileSync(base)))
   } catch (e) {
     throw new Error(`${path}: ${(e as Error).message}`)
   }

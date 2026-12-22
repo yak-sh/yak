@@ -230,6 +230,9 @@ export type Namespace = { id?: string; label?: string }
 // validate it; this is just enough shape for the reader.
 export type VocabDoc = {
   $id?: string
+  /** the last change of this format the document holds, by package
+   * (./format.ts); none said means it was written before them all */
+  $speaks?: Record<string, string>
   $vocabulary?: Record<string, boolean>
   title?: string
   /** instructions this vocabulary contributes to an agent's MCP handshake */

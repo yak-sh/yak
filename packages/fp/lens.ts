@@ -1,6 +1,12 @@
+// Reversible changes between versions of a JSON document, and the formats that
+// declare them. JSON documents have no graph vocabulary, storage or effects;
+// @yaks/lens adds the graph's adapters. It lives here, below both, so that
+// @yaks/vocab can read an old vocabulary document with it.
 import { history } from './steps.ts'
 
-/** JSON documents have no graph vocabulary, storage or effects. */
+export * from './steps.ts'
+
+/** Any JSON value. */
 export type Json = null | boolean | number | string | Json[] | {
   [key: string]: Json
 }
@@ -22,6 +28,9 @@ export type Op =
       separator?: string
       /** Append the joined string to a list; inverse consumes its last item. */
       append?: boolean
+      /** With `append`, drop what the list already says for a joined part:
+       * the joined string says it now. */
+      absorb?: boolean
     }
   }
   | {
@@ -33,7 +42,14 @@ export type Op =
       key?: 'name' | 'value'
     }
   }
-  | { in: { path: Path; ops: readonly Op[] } }
+  | {
+    in: {
+      path: Path
+      /** Only the children holding these values, by key. */
+      where?: { readonly [key: string]: Json }
+      ops: readonly Op[]
+    }
+  }
 export type DocumentLens = {
   put: <T extends Json>(value: T) => Json
   get: <T extends Json>(value: T) => Json
@@ -168,7 +184,8 @@ let operation = (op: Op): Run => {
     let spec = op.concat,
       to = path(spec.to),
       separator = spec.separator ?? '',
-      append = spec.append
+      append = spec.append,
+      absorb = spec.absorb
     if (!spec.from.length) fail('concat needs parts')
     let parts = spec.from.map((p) =>
       constant(p) ? { value: p.value } : { path: path(p) }
@@ -210,10 +227,13 @@ let operation = (op: Op): Run => {
         if (held !== absent && !Array.isArray(held)) {
           fail('concat append needs an array')
         }
-        return write(out, to, [
-          ...(held === absent ? [] : held as Json[]),
-          joined,
-        ]) as Json
+        let list = held === absent ? [] : held as Json[]
+        if (absorb) {
+          list = list.filter((v) =>
+            !values.some((said, i) => 'path' in parts[i] && said === v)
+          )
+        }
+        return write(out, to, [...list, joined]) as Json
       }
       let held = read(doc, to)
       if (held === absent) return doc
@@ -295,16 +315,26 @@ let operation = (op: Op): Run => {
   }
   if ('in' in op) {
     let parts = path(op.in.path), child = document(op.in.ops)
+    let where = Object.entries(op.in.where ?? {})
+    let wanted = (doc: Json) => where.every(([k, v]) => same(read(doc, [k]), v))
     let visit = (doc: Json, rest: string[], backwards: boolean): Json => {
-      if (!rest.length) return backwards ? child.get(doc) : child.put(doc)
+      if (!rest.length) {
+        if (!wanted(doc)) return doc
+        return backwards ? child.get(doc) : child.put(doc)
+      }
       let [head, ...tail] = rest
       if (doc === null || typeof doc != 'object') return doc
       let keys = head == '*' ? Object.keys(doc) : [head]
       let out: Json = doc
       for (let key of keys) {
         let value = read(out, [key])
-        if (value !== absent) {
+        if (value === absent) continue
+        try {
           out = write(out, [key], visit(value, tail, backwards)) as Json
+        } catch (error) {
+          // Name the child that refused: `$defs.note: …`.
+          let why = (error as Error).message.replace('Lens: ', '')
+          fail(head == '*' ? `${key}: ${why}` : why)
         }
       }
       return out
@@ -333,3 +363,83 @@ export let documentChain = (
   speaks = 0,
 ): DocumentLens =>
   document(history(steps, speaks).remaining.flatMap(({ ops }) => [...ops]))
+
+/** One change to a JSON format, named by the moment it was made. */
+export type Step = { step: number; ops: readonly Op[] }
+
+/** A JSON format and the changes it has made. */
+export type Format = {
+  /** The document in the current shape: the value given where no step has
+   * anything to change in it. */
+  read: <T>(doc: T) => T
+  /** The document as a writer writes it: current, and saying so in
+   * `$speaks`. */
+  write: <T>(doc: T) => T
+}
+
+type Said = { $speaks?: { [name: string]: unknown } }
+
+// `$speaks` says a moment as ISO 8601, a step as its digits.
+let stepAt = (said: unknown, name: string): number => {
+  if (said === undefined) return 0
+  let at = typeof said == 'string' ? new Date(said) : undefined
+  if (!at || Number.isNaN(at.valueOf())) {
+    return fail(`$speaks ${name} is not a timestamp: ${JSON.stringify(said)}`)
+  }
+  return Number(at.toISOString().replace(/\D/g, '').slice(0, 14))
+}
+let moment = (step: number): string =>
+  String(step).replace(
+    /^(....)(..)(..)(..)(..)(..)$/,
+    '$1-$2-$3T$4:$5:$6Z',
+  )
+
+/** The format `name` (its package) declares: a document's `$speaks[name]` is
+ * the last step it holds, and one that says none was written before them all.
+ * A document from newer code is left as it is.
+ *
+ * ```ts
+ * import { format } from '@yaks/fp/lens'
+ * import { equal } from '@yaks/testing'
+ *
+ * let notes = format('notes', [
+ *   { step: 20261003140000, ops: [{ rename: { from: 'name', to: 'title' } }] },
+ * ])
+ * equal(notes.read<object>({ name: 'Cake' }), {
+ *   title: 'Cake',
+ *   $speaks: { notes: '2026-10-03T14:00:00Z' },
+ * })
+ * ```
+ */
+export let format = (name: string, steps: readonly Step[]): Format => {
+  let { version } = history(steps)
+  let lenses = new Map<number, DocumentLens>()
+  // One translation per document value, so a reader keyed by the document it
+  // loaded (@yaks/vocab `loadVocab`) is keyed by one.
+  let seen = new WeakMap<object, unknown>()
+  let claimed = <T>(doc: T): T => {
+    let { $speaks } = doc as Said
+    if (stepAt($speaks?.[name], name) >= version) return doc
+    return { ...doc, $speaks: { ...$speaks, [name]: moment(version) } }
+  }
+  let forward = <T>(doc: T): T => {
+    let said = stepAt((doc as Said).$speaks?.[name], name)
+    if (said >= version) return doc
+    let lens = lenses.get(said)
+    if (!lens) lenses.set(said, lens = documentChain(steps, said))
+    let next = lens.put(doc as Json) as T
+    return next === doc ? doc : claimed(next)
+  }
+  let read = <T>(doc: T): T => {
+    if (!version || !doc || typeof doc != 'object' || Array.isArray(doc)) {
+      return doc
+    }
+    let kept = seen.get(doc)
+    if (kept === undefined) seen.set(doc, kept = forward(doc))
+    return kept as T
+  }
+  return {
+    read,
+    write: <T>(doc: T): T => version ? claimed(read(doc)) : doc,
+  }
+}

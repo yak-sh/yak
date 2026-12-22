@@ -86,6 +86,17 @@ rule and effect entries and unmarked scalar schemas. An unmarked entry with
 `type: 'object'` or `properties` throws: it looks like a component whose marker
 was omitted.
 
+### Older documents
+
+The format's own changes are lens steps (format.ts, `vocabFormat`), and every
+reader of a document (`loadVocab`, `toolsIn`, `rulesIn`, `effectsIn`,
+`toBundles`) runs them first. So a document written in an older shape loads as
+the current one, and no reader handles both. `$speaks` says which steps a
+document holds (`{"@yaks/vocab": "2026-10-02T19:43:29Z"}`); `$schema` stays the
+JSON Schema meta-schema. Code that writes a document writes
+`vocabFormat.write(doc)`. A change to the format ships as a step in the same
+change.
+
 ### Bytes
 
 A byte-valued property declares JSON Schema's binary content annotation:

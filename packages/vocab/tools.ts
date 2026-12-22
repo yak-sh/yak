@@ -1,5 +1,6 @@
 /** JSON Schema validation for portable tool arguments, and the tool
  * declarations a vocabulary carries. Compiled once per schema. */
+import { current } from './format.ts'
 import { type OutputUnit, type Schema, Validator } from '@cfworker/json-schema'
 import { timeInstant } from './time.ts'
 import type { ToolArgs } from './infer.ts'
@@ -722,7 +723,7 @@ export let toolsSaid = (input: VocabDoc | VocabDoc[]): ToolDefinition[] =>
 // Every `$defs` entry marked `tool: true`, by name; a name declared twice is
 // refused.
 let entries = (input: VocabDoc | VocabDoc[]): [string, Entry][] => {
-  let docs = Array.isArray(input) ? input : [input]
+  let docs = current(input)
   let out: [string, Entry][] = []
   let seen = new Set<string>()
   for (let doc of docs) {
