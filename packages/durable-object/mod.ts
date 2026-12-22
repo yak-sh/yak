@@ -150,6 +150,8 @@ export {
   type Refused,
   replaced,
   retried,
+  STALLED,
+  stalled,
   starved,
   vacating,
 } from './resets.ts'

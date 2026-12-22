@@ -25,6 +25,7 @@ import {
   killed,
   opaque,
   retried,
+  stalled,
   starved,
   unserved,
 } from './resets.ts'
@@ -519,9 +520,9 @@ export let received = async (r: Response): Promise<Response> =>
 let rebuildable = (init: RequestInit | Request) =>
   init instanceof Request ? !init.body : !(init.body instanceof ReadableStream)
 
-/** What `resending` is told: `report` hears a kill for the object's limits or
- * a refusal for memory, the failures no retry should hide, with the path
- * that met it; `settled` may answer a call whose resends ran
+/** What `resending` is told: `report` hears a kill for the object's limits, a
+ * refusal for memory or a start that stalled, the failures no retry should
+ * hide, with the path that met it; `settled` may answer a call whose resends ran
  * out, in place of its last failure; `wait` waits out each pause
  * (`retried`). */
 export type Resend = {
@@ -583,7 +584,7 @@ export let resending = (door: Door, o: Resend = {}): Door => {
             await thrown(await door(path, init, once), readOnly),
           )
         } catch (e) {
-          if (killed(e) || starved(e)) o.report?.(e, path)
+          if (killed(e) || starved(e) || stalled(e)) o.report?.(e, path)
           throw e
         }
       },

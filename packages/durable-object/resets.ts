@@ -255,6 +255,24 @@ export let untouched = (e: unknown): boolean =>
 export let killed = (e: unknown): boolean =>
   e instanceof Error && LIMITS.test(e.message)
 
+/** What an object restarts itself with when a call its start waits on never
+ * answers. A caller sends its call again on these words (`evicted`), to an
+ * instance that asks afresh. */
+export let STALLED = 'Durable Object reset because its start stalled'
+
+/**
+ * The object gave up on its own start (`STALLED`). What the stalled instance
+ * sends can be stuck too, its report included, so whoever called it reports
+ * these words before trying again.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals([stalled(new Error(STALLED)), evicted(new Error(STALLED))], [true, true])
+ * assertEquals(stalled(new Error('Network connection lost.')), false)
+ * ```
+ */
+export let stalled = (e: unknown): boolean => says(e, [STALLED])
+
 /**
  * The object's SQLite refused a statement for memory. The engine also says
  * this when a statement's program passes its step limit, which no wait cures,

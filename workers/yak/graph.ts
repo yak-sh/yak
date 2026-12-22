@@ -287,7 +287,7 @@ import {
   sockets,
   type Wire,
 } from '@yaks/durable-object'
-import { unserved } from '@yaks/durable-object/resets'
+import { STALLED, unserved } from '@yaks/durable-object/resets'
 import type { Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -701,6 +701,10 @@ let SLOW_TOLD = 5_000
 let CONFIRM_WAIT = 'apply_confirm_wait'
 // How many of those waits the object remembers, for `covered`.
 let CONFIRMED = 64
+// How long a start waits on the bucket for a pending rewind before the object
+// restarts (`#readRewind`). A healthy read takes under a second, and is asked
+// again after one (@yaks/blob `HEDGE`); a caller's read waits 10 s in all.
+let REWIND_WAIT = 5_000
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -9025,7 +9029,7 @@ export class Store extends Durable {
   #rewindOf(name: string) {
     let bucket = this.#bind.BLOBS
     return bucket && name && storeKind(name) == 'app'
-      ? handoff(bucket, name)
+      ? handoff(bucket, name, clockOf(this.#time))
       : null
   }
 
@@ -9033,9 +9037,31 @@ export class Store extends Durable {
   #restored = once()
 
   #pendingRewind(name: string) {
-    return this.#rewindRead ??= this.#rewindOf(name)?.read().catch((error) => {
+    return this.#rewindRead ??= this.#readRewind(name)?.catch((error) => {
       this.#rewindRead = undefined
       throw error
+    })
+  }
+
+  // The start never goes on without this answer: a rewind it missed would lose
+  // the sales it has to put back. An instance's bucket reads can hang while
+  // the next instance's answer at once, so one still waiting after REWIND_WAIT
+  // restarts the object, in words its callers send again on. The door reports
+  // it, since a report sent from here can hang with the reads. Live, both
+  // reads and the report hung for over a minute while the object's answers and
+  // its calls to other objects went out (bug 9e9b3e3e, 2026-12-22 14:53 UTC).
+  #readRewind(name: string) {
+    let reading = this.#rewindOf(name)?.read()
+    if (!reading) return
+    return within(
+      reading.then((held) => ({ held })),
+      REWIND_WAIT,
+      clockOf(this.#time),
+    ).then((read) => {
+      if (read) return read.held
+      console.warn('yak store stalled', JSON.stringify({ store: name }))
+      this.#ctx.abort?.(STALLED)
+      throw new Error(STALLED)
     })
   }
 

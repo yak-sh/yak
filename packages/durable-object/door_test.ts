@@ -11,7 +11,7 @@ import {
   stubOf,
   WHOLE,
 } from './door.ts'
-import { backoff } from './resets.ts'
+import { backoff, STALLED } from './resets.ts'
 import { type Answer, namespace } from './testing.ts'
 
 // Every door here records the pauses between a call's sends and the failures
@@ -172,6 +172,14 @@ test('a refusal for memory or a kill is reported, and memory is never asked agai
     ['/query?q=.doc out of memory: SQLITE_NOMEM'],
     ['/apply Durable Object exceeded its CPU time limit and was reset.'],
   ])
+})
+
+test('a start that stalled is reported, and its call sent again', async () => {
+  for (let failure of [new Error(STALLED), said(STALLED)]) {
+    let d = door([failure, 'answered'])
+    assertEquals(await (await d.store('/apply', post)).text(), 'answered')
+    assertEquals(d.reported, [`/apply ${STALLED}`])
+  }
 })
 
 test('an answer a restart cuts off is sent again, read or handed on', async () => {

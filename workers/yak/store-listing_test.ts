@@ -2,7 +2,8 @@ import { faults } from '@yaks/api'
 import { aside, keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
-import { equal, ok, test } from '@yaks/testing'
+import { STALLED } from '@yaks/durable-object/resets'
+import { clock, equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
 import { Store } from './graph.ts'
 import { slotsOf } from './store-schema.ts'
@@ -120,6 +121,29 @@ test('a waking store says the words it borrows while its bucket reads hang', asy
   await ctx.settled()
   equal(await (await open().fetch(request('/uses'))).json(), uses)
   equal(await (await open().fetch(request('/uses', next))).json(), staged)
+  await ctx.settled()
+})
+
+test('a start whose bucket reads hang restarts the store, never serving past a rewind', async () => {
+  let { ctx, open, request, expected, owner } = await cookbook()
+  using _db = ctx.storage
+  let time = clock(Date.now())
+  let hung = open({
+    ...testVersion('listing'),
+    CLOCK: time,
+    BLOBS: { get: () => new Promise(() => {}) },
+  } as unknown as ReturnType<typeof testVersion>)
+  let answer = hung.fetch(request('/vocab', owner)).then(
+    async (r) => [r.status, (await r.json()).message],
+    (e) => [500, e.message],
+  )
+  await time.advance(4_000)
+  equal(ctx.pitr.aborts, 0)
+  await time.advance(2_000)
+  equal(await answer, [500, STALLED])
+  equal(ctx.pitr.aborts, 1)
+  let next = await open().fetch(request(listing, owner))
+  equal([next.status, await next.text()], [200, expected])
   await ctx.settled()
 })
 
