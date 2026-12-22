@@ -97,6 +97,17 @@ let answerOf = async <T>(res: Response, signal?: AbortSignal): Promise<T> => {
   }
 }
 
+// Why Google refused, where it says: an error object, or a list of one.
+let reasonOf = async (res: Response, signal?: AbortSignal) => {
+  type Refused = { error?: { message?: string } }
+  try {
+    let said = await answerOf<Refused | Refused[]>(res, signal)
+    return [said].flat()[0]?.error?.message
+  } catch {
+    signal?.throwIfAborted()
+  }
+}
+
 /** A model serving Gemini text and image requests, Veo video requests and
  * Lyria music requests on the service account's project. */
 export let vertex = (options: Options): Model => {
@@ -124,8 +135,12 @@ export let vertex = (options: Options): Model => {
       redirect: 'manual',
     })
     if (!res.ok) {
-      await res.body?.cancel()
-      throw refusal(res.status)
+      // A 400 is about the caller's own request, so its reason is theirs to
+      // read; any other names the platform's project.
+      let said = res.status == 400
+        ? await reasonOf(res, req.signal)
+        : void await res.body?.cancel()
+      throw refusal(res.status, said)
     }
     return res
   }

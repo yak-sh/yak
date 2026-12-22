@@ -364,6 +364,20 @@ test('Vertex direct text limits output to the host budget before buying', async 
   equal(settled, [0.000008, false])
 })
 
+test('Vertex says why a request was refused, and names no project', async () => {
+  let status = 400
+  let f = fixture(() =>
+    Response.json([{ error: { message: 'Prompt too long' } }], { status })
+  )
+  await throws(
+    () => f.model(ask(FLASH)),
+    'Vertex AI refused the request (HTTP 400): Prompt too long',
+  )
+  status = 403
+  let error = await f.model(ask(FLASH)).catch((e) => e)
+  equal(error.message, 'Vertex AI refused the request (HTTP 403)')
+})
+
 test('Vertex sends no model request when the service account is unconfigured', async () => {
   let f = fixture(() => Response.error())
   f.keyed.key = ''
