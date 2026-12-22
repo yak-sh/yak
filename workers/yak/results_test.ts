@@ -223,6 +223,27 @@ test("a code_mode receipt's call id read as a kept result says it names a call",
   ok(error.message.includes('names a tool call'), error.message)
 })
 
+test('a kept result is read by the start of its id', async () => {
+  let start = '#' + scalar.id.replaceAll('-', '').slice(0, 10)
+  equal(await readResult(g, start, person), 'private text')
+})
+
+test('a miscopied id is answered with the kept id that begins the same', async () => {
+  let last = scalar.id.endsWith('0') ? '1' : '0'
+  let slipped = scalar.id.slice(0, -1) + last
+  let error = await assertRejects(
+    () => readResult(g, slipped, person),
+    CallError,
+  )
+  equal(error.code, 'arguments')
+  ok(error.message.includes(scalar.id), error.message)
+  let other = await assertRejects(
+    () => readResult(g, slipped, crypto.randomUUID()),
+    CallError,
+  )
+  equal(other.code, 'missing')
+})
+
 test('a public result query cannot discover private results', async () => {
   let publicly = (id: string) =>
     assertRejects(

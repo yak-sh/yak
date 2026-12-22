@@ -1,6 +1,7 @@
 import { snapshot } from '@yaks/context'
 import type { Bundle, Graph, Tool } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { starting } from '@yaks/id/graph'
 import { structured, texts } from '@yaks/tools/result'
 import { imagesIn, valueIn } from '@yaks/tools/value'
 import { refuse } from '@yaks/tools/arguments'
@@ -42,7 +43,7 @@ export let keepResult = async (
 /**
  * The refusal of a kept result the scope read does not hold, naming `where`
  * it looked: a result is kept in the space (or app, or catalogue) of the call
- * that kept it, and code_mode's `results.read` reads only code_mode's own.
+ * that kept it.
  * `found` is where else the caller's spaces were searched for it: the call
  * that reads it there, or null where none keeps it.
  *
@@ -73,6 +74,15 @@ export let missingResult = (
         "tool's), or run that call again.",
   )
 
+/** A miss inside an Operator, whose reads take no other scope: its own store is
+ * the only place to look, so the id or the call is what there is to change. */
+export let unheld = (id: string) =>
+  refuse(
+    'missing',
+    `No kept result here has the id ${id}. Copy the id from the summary that ` +
+      'named it, or run the call that made it again.',
+  )
+
 /** Whether `reader` keeps the result `id` in this graph: what a refusal asks
  * of each of the caller's spaces to say where a result is. */
 export let holdsResult = async (g: Graph, id: string, reader: string) => {
@@ -92,15 +102,46 @@ let receiptRead = () =>
       'return whole came back as a summary, and its id reads it.',
   )
 
+type Output = { reader?: string; body: string }
+
+let bare = (id: string) =>
+  id.replace(/^#/, '').replaceAll('-', '').toLowerCase()
+
+// The reader's results whose ids start as `id` does. A model retypes a long id
+// with a slip (`…6d6d…` for `…686d…`), and a short handle is an id's start.
+let alike = async (g: Graph, id: string, reader: string) => {
+  let hex = bare(id)
+  if (!/^[0-9a-f]{8,}$/.test(hex)) return []
+  let rows = await g.get(await starting(g, hex.slice(0, 8)), ['context_output'])
+  return rows.filter((r) =>
+    (r.context_output as Output | undefined)?.reader == reader
+  )
+}
+
+// The result an id names none of exactly: the one it is the start of, or a
+// refusal giving the ids that begin the same.
+let near = async (g: Graph, id: string, reader: string) => {
+  let found = await alike(g, id, reader)
+  if (found.length == 1 && bare(found[0].entity.eid).startsWith(bare(id))) {
+    return found[0]
+  }
+  if (found.length) {
+    throw refuse(
+      'arguments',
+      `No kept result has the id ${id}. Kept here and starting the same: ` +
+        `${found.map((r) => r.entity.eid).join(', ')}.`,
+    )
+  }
+}
+
 export let readResult = async (
   g: Graph,
   id: string,
   person: string,
 ): Promise<unknown> => {
   let [row] = await g.get([id], ['context_output', 'call'])
-  let output = row?.context_output as
-    | { reader?: string; body: string }
-    | undefined
+  let held = row?.context_output || row?.call ? row : await near(g, id, person)
+  let output = held?.context_output as Output | undefined
   // A public result scope cannot discover results kept for another reader.
   if (
     !output?.reader || person.startsWith('public:') && output.reader != person

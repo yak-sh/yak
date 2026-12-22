@@ -75,6 +75,11 @@ test('Operator narrows a kept query with jq and reads it inside code mode', asyn
   })
   equal(read.error, undefined)
   equal(read.value, { rows: 30, last: 10_000 })
+  let unknown = mint()
+  let missed = await run('code_mode', {
+    script: `return await results.read(${JSON.stringify(unknown)})`,
+  })
+  ok(missed.error.includes(unknown), missed.error)
 })
 
 test('Operator keeps extension tool results at its loop and realtime model boundaries', async () => {
