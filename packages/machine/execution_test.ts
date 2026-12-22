@@ -192,10 +192,30 @@ let read = await Promise.all(
   [0, 3, 5].map((from) => here.output(printed, from)),
 )
 let unknown = await here.output(mint(), 0)
+// A receipt written before output was capped: one line past what a read takes.
+let long = mint()
+await g.apply([{
+  entity: { eid: long },
+  process: { workspace, command: 'grep', cwd: '/repo' },
+}])
+await Deno.mkdir(`${receipts}/${workspace}/${long}`, { recursive: true })
+await Deno.writeTextFile(
+  `${receipts}/${workspace}/${long}/output`,
+  'x'.repeat(700_000) + 'end',
+)
+let ending = await here.tail(long, Number.MAX_SAFE_INTEGER)
 await Deno.remove(receipts, { recursive: true })
 test('a command output reads from any byte on, as it was printed', () => {
   equal(read, [bytes, bytes.subarray(3), new Uint8Array()])
   equal(unknown, new Uint8Array())
+})
+
+// Two greps still printing, on their way to 8.8 GB and 4.5 GB, were read whole
+// by each wait on them (bug 4510d16c).
+test('the end of a long output is read, never the whole of it', () => {
+  equal(ending.length, 1)
+  equal(ending[0].length, 512 * 1024)
+  ok(ending[0].endsWith('xend'))
 })
 
 let held = await Deno.makeTempDir()

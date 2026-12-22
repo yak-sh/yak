@@ -80,10 +80,11 @@ Deno.test('drain reports full targets and effect ids until the pool stops', asyn
   assert(lines[0].includes('[runs: effect-id]'))
   running = false
   // A pass can remain pending even when all handlers have finished.
-  await until(() => lines.length >= 2, { label: 'the winding-down report' })
-  assertEquals(
-    lines.at(-1),
-    'winding down — waiting on effects pool pass (no handlers running)',
+  await until(
+    () =>
+      lines.at(-1) ==
+        'winding down — waiting on effects pool pass (no handlers running)',
+    { label: 'the winding-down report' },
   )
   stopped.resolve()
   await pending
