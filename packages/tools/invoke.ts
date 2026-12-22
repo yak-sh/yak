@@ -10,7 +10,7 @@ import { CallError, parsed, resolved, validated } from './args.ts'
 import { Busy, Interrupted } from './errors.ts'
 import { actionable, exceptionOf } from './fault.ts'
 import { MOST } from './result.ts'
-import { said } from './said.ts'
+import { said, TOLD } from './said.ts'
 
 /** What a call cut off before its arguments were finished (`cut`) is
  * answered: nothing ran, and how its writer, a model, fits it in a reply. */
@@ -156,6 +156,10 @@ export let invoke = async (
     )
     if (!tool.applied) made = signed(made, actor)
     measured(made, opts.most ?? MOST)
+    // Words for the caller alone are no part of the batch a branch or a
+    // rehearsal applies; `land` hands them back unwritten.
+    let told = made.filter((b) => b.entity.eid == TOLD)
+    let batch = made.filter((b) => b.entity.eid != TOLD)
     // A rehearsal: `check: true` to a tool that writes runs the write's
     // every phase and rolls it back, so the answer is the batch as a kept
     // write would have returned it, or the refusal it would have met. It
@@ -173,20 +177,20 @@ export let invoke = async (
       : undefined
     if (branch !== undefined) {
       let check = args.check === true
-      let wrote = await host.apply(made, { branch, ...check ? { check } : {} })
+      let wrote = await host.apply(batch, { branch, ...check ? { check } : {} })
       answered = await land(
-        check ? [...wrote, said(call, CHECKED)] : wrote,
+        [...told, ...wrote, ...check ? [said(call, CHECKED)] : []],
         'done',
         false,
       )
     } else if (!tool.readOnly && !tool.applied && args.check === true) {
-      let rehearsed = await g.apply(made, { check: true })
-      let reported = made.length > 0 &&
-        made.every((b) =>
+      let rehearsed = await g.apply(batch, { check: true })
+      let reported = batch.length > 0 &&
+        batch.every((b) =>
           b.entity.eid[0] == '$' && (b.output as Comp | undefined)?.source == id
         )
       answered = await land(
-        reported ? rehearsed : [...rehearsed, said(call, CHECKED)],
+        [...told, ...rehearsed, ...reported ? [] : [said(call, CHECKED)]],
         'done',
         false,
       )

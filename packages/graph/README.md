@@ -1152,6 +1152,13 @@ missing implementation. Its lazy form fetches implementations on first call.
 `graphDoc`. The `graph_apply` implementation returns proposed bundles for the
 runner to apply. `search` is included only when `seams.search` is supplied.
 
+A value for a computed property, such as a `status` read from marks, is not
+written. The rest of the call is, and the answer carries a line naming the
+property and, for a status, the patch that gives it:
+`task.status was not
+written: it is computed. To make it read "done", write
+{"completed":{},"cancelled":null}.`
+
 ### Field and relationship edits
 
 `graph_apply` combines `bundles`, `q`, `edits`, the `id` and `text` shorthand,

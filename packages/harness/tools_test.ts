@@ -263,6 +263,54 @@ test('a session’s graph check reads as a check once, its $name beside the eid 
   assertEquals(checked, { alias: '$t', minted: true, checked: 1, kept: 0 })
 })
 
+// A task whose computed status is set through graph_apply: as a check, for
+// real, and then with the patch the answer names.
+let closed = await (async () => {
+  let h = await harness()
+  let apply = graphTools(h.g).find((t) => t.name == 'graph_apply')!
+  await h.g.apply([{ entity: { eid: 't1' }, task: {}, doc: { title: 'old' } }])
+  let set = async (set: Record<string, unknown>, check = false) =>
+    wordsOf(await apply.run({ edits: [{ id: 't1', set }], check }))
+  let done = async () => (await h.g.read('.task.status=done')).length
+  let asked = { 'task.status': 'done', 'doc.title': 'new' }
+  let check = await set(asked, true)
+  let wrote = await set(asked)
+  let [task] = await h.g.get(['t1'])
+  let before = await done()
+  let line = wrote.split('\n')[0]
+  let named = JSON.parse(line.slice(line.indexOf('{'), -1))
+  let marked = await set(named)
+  let out = {
+    check,
+    line,
+    title: (task.doc as Comp).title,
+    before,
+    marked,
+    after: await done(),
+    kept: (await h.g.read('.content&*')).filter((b) => b.entity.eid == '$told')
+      .length,
+  }
+  h.close()
+  return out
+})()
+
+test('graph_apply says a computed status was not written, and names the patch that is', () => {
+  let { line, title, before, after, kept } = closed
+  assert(line.startsWith('task.status was not written'), line)
+  assertEquals({ title, before, after, kept }, {
+    title: 'new',
+    before: 0,
+    after: 1,
+    kept: 0,
+  })
+})
+
+test('a check says it too, and a write of the marks says nothing', () => {
+  assert(closed.check.includes(closed.line), closed.check)
+  assert(closed.check.includes('Checked: nothing was written'), closed.check)
+  assert(!closed.marked.includes('not written'), closed.marked)
+})
+
 // A session reading two ids through graph_show, one of them miscopied: what
 // its transcript records for the call.
 let gone = mint()

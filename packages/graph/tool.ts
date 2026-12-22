@@ -15,6 +15,10 @@ import { after, each, same } from '@yaks/fp'
 import { merged } from './gather.ts'
 import { and, eq, limit, or, order, present, text, want } from '@yaks/query'
 
+/** The eid of words for the caller alone: a runner hands a bundle under it
+ * back with the answer and never writes it (@yaks/tools `told`). */
+export let TOLD = '$told'
+
 let part = (call: Bundle, comp: string): Comp | undefined =>
   call[comp] as Comp | undefined
 

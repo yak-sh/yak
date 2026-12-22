@@ -2,6 +2,8 @@
 // call it answers.
 
 import type { Bundle } from '@yaks/graph'
+import { TOLD } from '@yaks/graph/call'
+export { TOLD }
 
 /** What a tool says as its answer: `body`, lines joined by newlines, in a
  * bundle whose `output.source` is the call. */
@@ -10,9 +12,6 @@ export let said = (call: Bundle, body: string | string[]): Bundle => ({
   content: { body: typeof body == 'string' ? body : body.join('\n') },
   output: { source: call.entity.eid },
 })
-
-/** The eid of words {@link told} to the caller alone. */
-export let TOLD = '$told'
 
 /** Words for the caller alone, such as a credential a tool just minted: the
  * runner hands them back with the answer and never writes them, neither as a

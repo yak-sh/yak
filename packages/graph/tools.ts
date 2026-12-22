@@ -57,10 +57,11 @@ import { named } from './projection.ts'
 import { alive, type Bundle, comps, TOMBSTONE } from './bundle.ts'
 import type { Graph } from './graph.ts'
 import type { Tool } from './plugin.ts'
-import { argsOf, type NamedTool, referenced, toolName } from './tool.ts'
+import { argsOf, type NamedTool, referenced, TOLD, toolName } from './tool.ts'
 import { minted } from './mint.ts'
 import { declared, graphDoc, MOST, queryPages } from './vocab.ts'
 import { formed } from './admit.ts'
+import { unwritten } from './unwritten.ts'
 import { Refused, SHOW_MISSING } from './errors.ts'
 import {
   type Guide,
@@ -439,6 +440,23 @@ export let shownWith = (
   output: { source: call.entity.eid },
 }]
 
+/** A batch to write, with a line for the caller about each computed property
+ * it gives a value ({@link unwritten}). The line is never written. */
+export let noted = (
+  batch: Bundle[],
+  call: Bundle,
+  vocab: Graph['vocab'],
+): Bundle[] => {
+  let lines = unwritten(batch, vocab)
+  return lines.length
+    ? [...batch, {
+      entity: { eid: TOLD },
+      content: { body: lines.join('\n') },
+      output: { source: call.entity.eid },
+    }]
+    : batch
+}
+
 // The branch a call reads on, where it names one.
 let on = (args: Record<string, unknown>) =>
   typeof args.branch == 'number' ? { branch: args.branch } : undefined
@@ -550,7 +568,7 @@ export let runs = (seams: Seams = {}): Runs => {
       }
       let batch = bundles === undefined ? [] : formed(bundles, true)
       if (q !== undefined) batch = [...batch, ...queryPatch(graph, q)]
-      if (!editing) return batch
+      if (!editing) return noted(batch, call, graph.vocab)
 
       let changes = (edits ?? []) as Edit[]
       if (id !== undefined) {
@@ -571,7 +589,9 @@ export let runs = (seams: Seams = {}): Runs => {
             edited(g, changes, batch),
             linked(g, (links ?? []) as Link[]),
           ])
-        ).then(([patches, edges]) => [...batch, ...patches, ...edges])
+        ).then(([patches, edges]) =>
+          noted([...batch, ...patches, ...edges], call, graph.vocab)
+        )
     },
     // The one concession to typing by hand is the query line:
     // `.book.status=shelved` is the grammar @yaks/query owns, so this takes it as a string, and each
