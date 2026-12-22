@@ -36,10 +36,14 @@ export let sheet = (c: Colors): Sheet => ({
   'Badge-call': { fg: c.text, bg: c.caution, bold: true },
 })
 
-/** One, a count past a hundred, one on a button's corner, a plain count, one
- * that opens what waits, and pills of words. */
+/** A digit is a circle, two digits a pill, and a count past a hundred a
+ * longer one; one on a button's corner, a plain count, one that opens what
+ * waits, and pills of words. */
 export let specimens = (): Specimen[] => [
   ['Badge', h(Badge, {}, '3')],
+  ['Badge, one digit', h(Badge, {}, '1')],
+  ['Badge, two digits', h(Badge, {}, '10')],
+  ['Badge, 99+', h(Badge, {}, '99+')],
   ['Badge, many', h(Badge, {}, '128')],
   [
     'Badge-corner on a button',

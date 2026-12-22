@@ -1,8 +1,11 @@
 /* How many wait: a number on a pill in the colour of what needs the person,
-   as tall as the line it sits in. */
+   as tall as the line it sits in. A single digit is as wide as it is tall, a
+   circle; two or more digits widen the pill past that minimum, with padding
+   either side. The figures are tabular, so 10 and 11 take the same room. */
 .Badge {
   display: inline-block;
-  box-sizing: border-box; /* one digit is a circle: as wide as it is tall */
+  box-sizing: border-box; /* min-width and height both count the padding */
+  height: 1.4em;
   min-width: 1.4em;
   padding: 0 .35em;
   border-radius: 99px;
@@ -30,12 +33,12 @@
   display: none;
 }
 /* Worn on the top right corner of what holds it (a button, a card), taking
-   none of its room; Surface.css lays it over the holder's outline. */
+   none of its room; Surface.css lays it over the holder's outline. It keeps
+   the pill's own size, so a corner circle is as round as one anywhere else. */
 .Badge-corner {
   position: absolute;
   top: -.25rem;
   right: -.25rem;
-  min-width: 1.1rem;
 }
 /* How many there are: the number alone, in the muted colour, no pill. */
 .Badge-quiet {
