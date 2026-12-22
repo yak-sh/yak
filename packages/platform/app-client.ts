@@ -1,3 +1,4 @@
+import type { Vault } from '@yaks/client'
 import type { Client } from '@yaks/client/replica'
 import {
   type Bundle,
@@ -9,7 +10,13 @@ import {
 import { composed, comps, dead } from '@yaks/graph/bundle'
 import { isAlias, mint, minted } from '@yaks/graph/identity'
 import { type Clock, same } from '@yaks/fp'
-import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
+import {
+  asksPage,
+  type Fetch,
+  type Frame,
+  type SyncOpts,
+  WriteRefused,
+} from '@yaks/sync'
 import { stringify } from '@yaks/vocab/wire'
 import { appOutbox } from './app-outbox.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
@@ -72,6 +79,36 @@ let accepted = (bundles: Bundle[]): Receipt => {
   return { ok: true, aliases: { ...aliases }, bundles: [...rows.values()] }
 }
 
+// Whether this browser holds a vault for this app, under anyone. One that
+// cannot list its databases answers yes.
+let keptHere = async (scope: string) => {
+  try {
+    let all = await indexedDB.databases()
+    return all.some((db) => db.name?.startsWith(`yaks-local:${scope}:`))
+  } catch {
+    return true
+  }
+}
+
+// The vault, fetched only by a page with something to keep: this browser
+// already holds rows for the app (`holds`), or the page writes one.
+let lazyVault = (open: () => Promise<Vault>, holds: boolean): Vault => {
+  let held: Promise<Vault> | undefined
+  let vault = () =>
+    held ??= open().catch((error) => {
+      held = undefined
+      throw error
+    })
+  return {
+    load: async () => holds ? (await vault()).load() : [],
+    save: async (rows) => (await vault()).save(rows),
+    drop: async (eids) => {
+      if (holds || held) await (await vault()).drop(eids)
+    },
+    clear: async () => (await vault()).clear(),
+  }
+}
+
 // The browser address supplies credentials, release, query spelling and JSON
 // envelope. All graph state and delivery live in the same client as a replica.
 export let appClient = (opts: Options) => {
@@ -84,6 +121,8 @@ export let appClient = (opts: Options) => {
       throw error
     })
   let sending = new AbortController()
+  // Set while rows this browser kept are still on their way into the page.
+  let restoring: Promise<void> | undefined
   let closed = false
   let engine: Engine | undefined
   let documents: Promise<Words> | undefined
@@ -164,7 +203,7 @@ export let appClient = (opts: Options) => {
     ])
     if (closed) throw new Error('client is closed')
     engine = runtime
-    let { replica, loadVocab, durableOf, syncOf } = runtime
+    let { replica, loadVocab } = runtime
     let vocab = loadVocab(docs)
     let needsSchema =
       docs.some((doc) =>
@@ -175,30 +214,27 @@ export let appClient = (opts: Options) => {
           )
         )
       ) || vocab.all.some((comp) => vocab.def(comp)?.constraints?.length)
-    let ownsRows = globalThis.indexedDB &&
-      vocab.all.some((comp) =>
-        syncOf(vocab, comp) === 'none' && durableOf(vocab, comp) === 'forever'
-      )
     let schema = needsSchema
       ? import(
         new URL(CLIENT_MODULES.schema, import.meta.url).href
       ) as Promise<typeof import('./_client-schema.js')>
       : undefined
-    let local = ownsRows
-      ? import(
-        new URL(CLIENT_MODULES.vault, import.meta.url).href
-      ) as Promise<typeof import('./_client-vault.js')>
-      : undefined
-    let [validator, storage] = schema || local
-      ? await Promise.all([schema, local])
-      : []
+    let validator = schema ? await schema : undefined
+    let holds = !!globalThis.indexedDB && await keptHere(opts.url)
     if (closed) {
       throw new Error('client is closed')
     }
     let plugins = validator
       ? [validator.admitSchema(vocab, { replica: true })]
       : []
-    let vault = storage ? storage.appVault(opts.url, owner) : false
+    let vault = globalThis.indexedDB
+      ? lazyVault(async () => {
+        let storage = await import(
+          new URL(CLIENT_MODULES.vault, import.meta.url).href
+        ) as typeof import('./_client-vault.js')
+        return storage.appVault(opts.url, owner)
+      }, holds)
+      : false
     current = replica(vocab, plugins, {
       url: opts.url,
       connect: opts.connect,
@@ -230,6 +266,11 @@ export let appClient = (opts: Options) => {
         })
       },
     })
+    if (holds) {
+      restoring = current.ready.catch(() => {}).then(() => {
+        restoring = undefined
+      })
+    }
     current.wire!.onPending(() => {
       for (let fn of pendingListeners) fn()
     })
@@ -420,7 +461,14 @@ export let appClient = (opts: Options) => {
     let group = active.get(line) ?? new Set()
     group.add(handle)
     active.set(line, group)
-    if (current) open(current)
+    if (asksPage(line)) {
+      // Only this page answers for its own rows: the store is not asked, and
+      // nothing is drawn until this browser's rows are back.
+      void start().then(async (page) => {
+        await page.ready.catch(() => {})
+        open(page)
+      }).catch(first.reject)
+    } else if (current) open(current)
     else {
       if (!filling.has(line)) {
         let answer = opts.read(query)
@@ -494,6 +542,16 @@ export let appClient = (opts: Options) => {
     update()
     return Object.assign(watching.close, { ready: watching.first })
   }
+  // The wait for this browser's rows is bounded: who is signed in names the
+  // vault, and a slow answer holds no write for long.
+  let restored = (restoring: Promise<void>) =>
+    new Promise<void>((done) => {
+      let cancel = opts.clock.after(2000, () => done())
+      void restoring.then(() => {
+        cancel()
+        done()
+      })
+    })
   let applying = 0
   let write = async (
     patches: Patch | Patch[],
@@ -507,24 +565,47 @@ export let appClient = (opts: Options) => {
     applying++
     try {
       let bundles = input as Bundle[]
+      // A row the page does not hold may be one this browser keeps, and a
+      // patch to it is the store's until it is back.
+      if (
+        restoring &&
+        bundles.some((b) => b?.entity?.eid && !page.ent(b.entity.eid))
+      ) await restored(restoring)
+      if (
+        server || bundles.some((b) =>
+          typeof b?.entity?.eid !== 'string' ||
+          comps(b).some(([, values]) =>
+            Object.values(values ?? {}).some(isFieldOp)
+          )
+        ) ||
+        bundles.every((b) => !dead(b) && !comps(b).length && !b.$was)
+      ) {
+        // Page-only rows never go to the store, whichever way the rest goes.
+        // A new one is named here, since no store will name it.
+        bundles = bundles.map((b) =>
+          b.local && !b.entity?.eid
+            ? { ...b, entity: { ...b.entity, eid: mint() } }
+            : b
+        )
+        let own = page.pageOnly(bundles.filter((b) => b?.entity?.eid))
+        let [mine, theirs] = [true, false].map((is) =>
+          bundles.filter((b) => own.has(b?.entity?.eid) === is)
+        )
+        let sent = theirs.length || !mine.length
+          ? await page.wire!.submit(theirs, key)
+          : []
+        return accepted(
+          mine.length ? [...sent, ...await page.mutate(mine)] : sent,
+        )
+      }
       return accepted(
-        await (
-          server || bundles.some((b) =>
-              typeof b?.entity?.eid !== 'string' ||
-              comps(b).some(([, values]) =>
-                Object.values(values ?? {}).some(isFieldOp)
-              )
-            ) ||
-            bundles.every((b) => !dead(b) && !comps(b).length && !b.$was)
-            ? page.wire!.submit(bundles, key)
-            : page.mutate(bundles, {
-              key,
-              optimistic: (key == null || !page.wire!.pending().some((entry) =>
-                entry.key === key
-              )) &&
-                !bundles.some((b) => isAlias(b.entity.eid) || modelNamed(b)),
-            })
-        ),
+        await page.mutate(bundles, {
+          key,
+          optimistic: (key == null || !page.wire!.pending().some((entry) =>
+            entry.key === key
+          )) &&
+            !bundles.some((b) => isAlias(b.entity.eid) || modelNamed(b)),
+        }),
       )
     } catch (error) {
       if (error instanceof WriteRefused) {
@@ -591,12 +672,13 @@ export let appClient = (opts: Options) => {
     subscribe,
     apply,
     query: async (query = '') => {
-      if (applying || outbox.syncing()) {
-        let line = opts.line(query)
+      let line = opts.line(query)
+      let mine = asksPage(line)
+      if (mine || applying || outbox.syncing()) {
         let known = [...active.get(line) ?? []].find((w) => w.ready)
         if (known) return known.reduced ?? known.value
         let plan = current && planFor(line, current)
-        if (plan?.test && !plan.projected) {
+        if (mine || plan?.test && !plan.projected) {
           let watching = watch(query)
           try {
             return await watching.first

@@ -165,6 +165,12 @@ The vocabulary owns
 and `durableOf` are re-exported from that package. This package selects
 components for each transport:
 
+An entity wearing `local{}` (declared by `localWords`) is page-only: none of its
+components leave this node, however they sync elsewhere, and no frame from the
+server changes it. `pageOnly` tests a row for the mark, `pageOnlyIn` lists the
+page-only entities a list of writes names, and `asksPage` says whether a query
+asks for them (`.local`).
+
 | Helper                    | Result                                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
 | `outbound(vocab, name)`   | Whether the component leaves this node (`sync` is not `none`).                                     |

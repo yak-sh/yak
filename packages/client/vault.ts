@@ -30,8 +30,8 @@ import type { Bundle, Comp, Eid, Graph, Plugin } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
 import { recover, removed, type Trashed } from './vault-trash.ts'
-import type { Vocab } from '@yaks/vocab'
-import { ECHO, local, replicate } from '@yaks/sync'
+import { durableOf, type Vocab } from '@yaks/vocab'
+import { ECHO, local, pageOnly, replicate } from '@yaks/sync'
 
 // The components this file is responsible for: the ones no server sends, and
 // which the vocabulary declares outlive the tab.
@@ -145,24 +145,23 @@ export let stash = (seed: Saved[] = []): Vault => {
   }
 }
 
-/** The browser-owned components a bundle has, by name. */
+/** The browser-owned components a bundle has, by name. On a page-only row
+ * (@yaks/sync `pageOnly`) that is every one of them that lasts forever, since
+ * no server will send any of it back. */
 export let localComps = (
   b: Bundle,
   vocab: Vocab,
-): Record<string, Comp> =>
-  Object.fromEntries(
+): Record<string, Comp> => {
+  let page = pageOnly(vocab, b)
+  return Object.fromEntries(
     comps(b).flatMap(([name, comp]) =>
-      comp && vaulted(vocab, name) ? [[name, comp]] : []
+      comp &&
+        (page ? durableOf(vocab, name) == 'forever' : vaulted(vocab, name))
+        ? [[name, comp]]
+        : []
     ),
   )
-
-// Whether a committed transaction is any of the vault's business: it named a
-// browser-owned component, or it deleted an entity that may have had one.
-let concerns = (bundles: Bundle[], vocab: Vocab) =>
-  bundles.some((b) =>
-    b[KEPT] === undefined &&
-    (dead(b) || comps(b).some(([name]) => vaulted(vocab, name)))
-  )
+}
 
 /**
  * Keep a graph's browser-owned components in a vault. Registers an `effect`
@@ -217,14 +216,27 @@ export let keep = (graph: Graph, vault: Vault): Kept => {
         if (!hydrated) {
           for (let b of bundles) {
             if (
-              dead(b) ||
+              dead(b) || pageOnly(graph.vocab, b) ||
               comps(b).some(([name]) => vaulted(graph.vocab, name))
             ) loading.add(b.entity.eid)
           }
         }
-        return concerns(bundles, graph.vocab)
-          ? after(write(bundles), () => bundles)
-          : bundles
+        // The vault's business: a write naming a browser-owned component, a
+        // deletion, whose row may be kept, and any write to a page-only row.
+        // Only the last needs the row read.
+        let wrote = bundles.filter((b) => b[KEPT] === undefined)
+        let named = (b: Bundle) =>
+          dead(b) || comps(b).some(([name]) => vaulted(graph.vocab, name))
+        let rest = wrote.filter((b) => !named(b))
+        return after(graph.get(rest.map((b) => b.entity.eid)), (rows) => {
+          let page = new Set(
+            rows.filter((b) => pageOnly(graph.vocab, b)).map((b) =>
+              b.entity.eid
+            ),
+          )
+          let ours = wrote.filter((b) => named(b) || page.has(b.entity.eid))
+          return ours.length ? after(write(ours), () => bundles) : bundles
+        })
       },
     },
   }

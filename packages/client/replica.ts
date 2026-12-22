@@ -29,14 +29,18 @@ import { comps, dead } from '@yaks/graph/bundle'
 import { own } from '@yaks/graph/declared'
 import { substitute } from '@yaks/graph/identity'
 import type { Vocab } from '@yaks/vocab'
-import { syncOf } from '@yaks/vocab'
+import { loadVocab, syncOf } from '@yaks/vocab'
 import { nameOf } from '@yaks/alias'
 import { type Query, ram } from '@yaks/ram'
 import {
   asking,
+  asksPage,
   type Connect,
   type Fetch,
+  localWords,
   outward,
+  pageOnly as ownRow,
+  pageOnlyIn,
   type Report,
   stays,
   type Sync,
@@ -170,6 +174,9 @@ export type Client = {
   /** one entity, whole, by id — `undefined` if this client has never held
    * it. A deleted entity comes back with a `tombstone` component. */
   ent: (eid: Eid) => Bundle | undefined
+  /** The page-only entities a list of writes names: those it marks
+   * `local{}`, and those this page already holds marked. */
+  pageOnly: (bundles: Bundle[]) => Set<Eid>
   /** Show edits locally at once, then resolve with the server-applied bundles
    * after its rules and stamps. Reject with WriteRefused on deliberate refusal
    * or WriteUnknown when acceptance is unknown. Local-only writes stay local.
@@ -200,12 +207,19 @@ export type ClientWatchOpts = WatchOpts & {
 // An acknowledged write waits for admission; a name also needs its identity
 // resolved by the store. Browser-owned components wait for that answer and
 // then follow the resolved eid.
-let submission = (vocab: Vocab, bundles: Bundle[], held: boolean) => {
+let submission = (
+  vocab: Vocab,
+  bundles: Bundle[],
+  held: boolean,
+  pages: Client['pageOnly'],
+) => {
   if (!held && (!vocab.comp('alias') || !bundles.some(nameOf))) return null
+  let page = pages(bundles)
   // The shorthand is consumed by the store's normalize hook. Admission still
   // checks every other field before anything leaves this page.
   admit(bundles.map((b) => nameOf(b) ? { ...b, alias: {} } : b), vocab)
   let sent = bundles.flatMap((b) => {
+    if (page.has(b.entity.eid)) return []
     let name = nameOf(b)
     let out = outward([asking(b, null)], vocab)[0]
     return out || name
@@ -216,14 +230,22 @@ let submission = (vocab: Vocab, bundles: Bundle[], held: boolean) => {
       : []
   })
   let local = bundles.flatMap((b) => {
+    if (page.has(b.entity.eid)) return [b]
     if (dead(b)) return []
     let own = Object.fromEntries(
       comps(b).filter(([name]) => syncOf(vocab, name) != 'server'),
     )
     return Object.keys(own).length ? [{ entity: b.entity, ...own }] : []
   })
-  return { sent, local }
+  // With nothing to send, the write is the local graph's alone.
+  return sent.length ? { sent, local } : null
 }
+
+// Every page's vocabulary has the `local{}` mark, whatever it was loaded from.
+let marking = (vocab: Vocab): Vocab =>
+  vocab.comp('local')
+    ? vocab
+    : loadVocab([...vocab.docs, localWords], vocab.keywords)
 
 // Which declared rules a page runs. Its own (@yaks/graph `own`) run on every
 // batch. Any other rule is the server's, since only the server holds the
@@ -265,6 +287,7 @@ export let replica = (
 ): Client => {
   // A bound the client could never keep is refused before anything is built.
   retentionLimit(opts.retention)
+  vocab = marking(vocab)
   // `adopt`: entity numbers come from the server, not from this map.
   let store = ram(vocab, { adopt: true, number: true })
   let g = graph({
@@ -333,8 +356,9 @@ export let replica = (
   // different queries into one.
   let watch = (query: string, o: ClientWatchOpts = {}): Watch => {
     if (closed) throw new Error('client is closed')
-    let remote = !!wire && o.remote !== false
-    let server = o.evaluate === 'server'
+    let mine = asksPage(query) && syncOf(g.vocab, 'local') == 'none'
+    let remote = !!wire && o.remote !== false && !mine
+    let server = o.evaluate === 'server' && !mine
     if (server && !remote) {
       throw new Error('server evaluation requires a remote watch')
     }
@@ -364,7 +388,9 @@ export let replica = (
           server
             ? cache.answer(id)
             : local!.value.filter((b) =>
-              cache.includes(id, b.entity.eid) || stays(vocab, b)
+              cache.includes(id, b.entity.eid) || stays(vocab, b) ||
+              // A row cut to what the query names no longer shows its mark.
+              ownRow(vocab, store.tx((tx) => tx.get([b.entity.eid]))[0])
             )
         let value = (opts.signal ?? (<T>(value: T) => ({ value })))(read())
         let reduced = (opts.signal ?? (<T>(value: T) => ({ value })))(
@@ -535,13 +561,23 @@ export let replica = (
     cache.touch(rows.map((b) => b.entity.eid))
     return rows
   }
+  let pageOnly: Client['pageOnly'] = (bundles) => {
+    let held = new Map(
+      store.tx((tx) => tx.get(bundles.map((b) => b.entity.eid)))
+        .map((b) => [b.entity.eid, b]),
+    )
+    return pageOnlyIn(
+      bundles.map((b) => asking(b, held.get(b.entity.eid) ?? null)),
+      g.vocab,
+    )
+  }
   return {
     get vocab() {
       return g.vocab
     },
     extend: (next) => {
       if (closed) throw new Error('client is closed')
-      if (!g.extend(next)) return false
+      if (!g.extend(marking(next))) return false
       vocab = g.vocab
       seen.refresh()
       return true
@@ -559,6 +595,7 @@ export let replica = (
     watch,
     readOnce,
     read: readOnce,
+    pageOnly,
     ent: (eid) => {
       cache.touch([eid])
       return store.tx((tx) => tx.get([eid]))[0]
@@ -568,7 +605,8 @@ export let replica = (
         (opts.key != null && opts.optimistic !== true)
       let claim
       try {
-        claim = wire && submission(vocab, bundles, held)
+        claim = wire &&
+          submission(g.vocab, bundles, held, pageOnly)
       } catch (error) {
         if (wire && retryWrites) {
           return wire.refuse(bundles, error, opts.key)

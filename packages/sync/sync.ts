@@ -47,7 +47,7 @@ import {
   WriteRefused,
   WriteUnknown,
 } from './outbound.ts'
-import { outward, relayed, syncOf } from './tier.ts'
+import { outward, pageOnlyIn, relayed, syncOf } from './tier.ts'
 import { durableOutbox, type OutboxStore, type Pending } from './outbox.ts'
 import { pacer } from './pace.ts'
 import { type Mine, saying } from './saying.ts'
@@ -346,8 +346,17 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
           // admits only server components, so its accepted answer cannot carry
           // the page/peer half. Apply that half now through the ordinary graph
           // hooks: page values stay local and peer values use their socket.
+          // A page-only entity's write is the page's whole, deletion included.
+          let page = pageOnlyIn(bundles, graph.vocab)
           let companions = held
-            ? bundles.flatMap((b) => {
+            ? bundles.flatMap((b): Bundle[] => {
+              if (page.has(b.entity.eid)) {
+                return [
+                  dead(b)
+                    ? { entity: b.entity, $delete: true }
+                    : { entity: b.entity, ...Object.fromEntries(comps(b)) },
+                ]
+              }
               if (dead(b)) return []
               let own = Object.fromEntries(
                 comps(b).filter(([name]) =>
@@ -476,10 +485,14 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       prepare: (bundles, tx) => {
         if (bundles.some(echoed) || !bundles.some((b) => b.$was)) return bundles
         return after(holding(bundles, tx), (was) => {
-          if (bundles.every((b) => !b.$was || was.has(b.entity.eid))) {
-            return bundles
-          }
-          send(touched(bundles, was), true)
+          let asked = touched(bundles, was)
+          let page = pageOnlyIn(asked, graph.vocab)
+          if (
+            bundles.every((b) =>
+              !b.$was || was.has(b.entity.eid) || page.has(b.entity.eid)
+            )
+          ) return bundles
+          send(asked, true)
           return []
         })
       },
@@ -490,7 +503,8 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
           let asked = touched(bundles, was)
           // A delete waits for the server: the whole list is sent as it
           // stands, and none of it is applied here until the response is.
-          if (bundles.some(dead)) {
+          let page = pageOnlyIn(asked, graph.vocab)
+          if (asked.some((b) => dead(b) && !page.has(b.entity.eid))) {
             send(asked, true)
             return []
           }

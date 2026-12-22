@@ -25,19 +25,30 @@ import { replicate } from './mark.ts'
 import type { Mine } from './saying.ts'
 import type { Frame } from './socket.ts'
 import { type Coverage, covers } from './coverage.ts'
-import { outbound, stored, syncOf } from './tier.ts'
+import { outbound, pageOnly, stored, syncOf } from './tier.ts'
 
 // A patch that removes an entity's server-owned components, leaving its local
 // state alone. The entity is then invisible to every query, which is what "no
 // longer in the set" looks like locally.
 let bare = (graph: Graph, b: Bundle): Bundle[] => {
-  if (dead(b)) return [] // already tombstoned; nothing left to remove
+  // Already tombstoned, or the page's own: nothing of a server's to remove.
+  if (dead(b) || pageOnly(graph.vocab, b)) return []
   let out: Bundle = { entity: { eid: b.entity.eid } }
   for (let [name] of comps(b)) {
     if (outbound(graph.vocab, name)) out[name] = null
   }
   return comps(out).length ? [out] : []
 }
+
+// What a frame says, but for the entities this page keeps to itself: a
+// page-only row is never changed by a server.
+let theirs = (graph: Graph, bundles: Bundle[]) =>
+  after(graph.get(bundles.map((b) => b.entity.eid)), (held) => {
+    let page = new Set(
+      held.filter((b) => pageOnly(graph.vocab, b)).map((b) => b.entity.eid),
+    )
+    return page.size ? bundles.filter((b) => !page.has(b.entity.eid)) : bundles
+  })
 
 // A saved peer snapshot can lag this node's own paced relay. It initializes
 // a reader, but cannot move a writer back behind what it is already saying.
@@ -92,7 +103,10 @@ export let land = (
       ? []
       : coverage
       ? snapshot(graph, bundles, { coverage, mine })
-      : replicate(graph, incoming(graph, bundles, mine)),
+      : after(
+        theirs(graph, incoming(graph, bundles, mine)),
+        (rows) => replicate(graph, rows),
+      ),
     (applied) => {
       for (const update of frame.transient ?? []) live.receive(update)
       return after(
@@ -147,10 +161,14 @@ export let hear = (
     }
     if (comps(out).length) said.push(out)
   }
-  let landed = () => said.length ? replicate(graph, said) : []
+  let landed = () =>
+    said.length
+      ? after(theirs(graph, said), (rows) => replicate(graph, rows))
+      : []
   if (!frame.reset || !frame.bundles?.length) return landed()
   return after(graph.get(frame.bundles.map((b) => b.entity.eid)), (held) => {
     for (let b of held) {
+      if (pageOnly(graph.vocab, b)) continue
       let eid = b.entity.eid
       let out: Bundle = { entity: { eid } }
       for (let [name] of comps(b)) {
@@ -209,7 +227,9 @@ export let snapshot = (
     (held) => {
       let previous = new Map(held.map((b) => [b.entity.eid, b]))
       let mine = opts.mine ?? none
-      let patches = incoming(graph, bundles, mine).map((b) => {
+      let patches = incoming(graph, bundles, mine).filter((b) =>
+        !pageOnly(graph.vocab, previous.get(b.entity.eid))
+      ).map((b) => {
         if (dead(b)) return b
         let out: Bundle = { entity: b.entity }
         let scope = opts.coverage?.[b.entity.eid] ?? true

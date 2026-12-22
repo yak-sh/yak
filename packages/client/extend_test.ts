@@ -63,8 +63,9 @@ test('an incompatible vocabulary leaves client state and admission unchanged', (
   let incompatible = loadVocab({
     $defs: { ...next.docs[0].$defs, doc: { ...doc, sync: 'server' } },
   })
+  let was = c.vocab
   equal(c.extend(incompatible), false)
-  ok(c.vocab === base)
+  ok(c.vocab === was)
   equal(c.vocab.comp('Note'), undefined)
   c.mutate([{ entity: { eid: 'page' }, doc: { title: 'Soup' } }])
   equal(c.ent('page')?.doc, { title: 'Soup' })

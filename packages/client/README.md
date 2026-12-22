@@ -422,6 +422,42 @@ graph. Patches therefore preserve other fields, removed components disappear
 from persistence, and deleted entities are dropped. Loading stored data does not
 overwrite edits or deletions made while loading was in progress.
 
+### Page-only entities
+
+`sync` belongs to a component, and `local{}` overrides it for one entity: an
+entity wearing it is page-only, whatever else it wears. So the same component is
+synced on one entity and kept in this browser on another:
+
+```ts
+import { client } from '@yaks/client'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+const vocab = loadVocab({
+  $defs: {
+    seen: { component: true, properties: { x: { type: 'number' } } },
+  },
+})
+const page = client(vocab, [], { vault: false, wireVault: false })
+await page.mutate([{ entity: { eid: 'spot' }, local: {}, seen: { x: 4 } }])
+equal(page.readOnce('.seen&.local').length, 1)
+page.close()
+```
+
+Every page's vocabulary has `local`, and a server needs nothing. On a page-only
+entity:
+
+- Nothing is sent to the server or peers, deletion included, and nothing the
+  server sends changes it.
+- Its `durable: forever` components are kept by the `Vault`.
+- A watch on `.local` is answered by the page alone, so it is ready offline. A
+  query the server evaluates (`.limit`, `.fields`) shows page-only rows only
+  when it asks for `.local`.
+
+Give an entity the mark in the write that makes it. Adding it to an entity the
+server already holds stops this page syncing it, and leaves the server's copy as
+it was.
+
 ### Where it is stored
 
 In environments with IndexedDB, `idb()` is the default local `Vault`. Its

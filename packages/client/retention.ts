@@ -26,6 +26,7 @@ import {
   hear,
   land,
   outbound,
+  pageOnly,
   type Replica,
   snapshot,
   stored,
@@ -349,7 +350,8 @@ export let retention = (
       known.delete(eid)
       transient(graph).forget([eid])
       let row = held(eid)
-      if (!row || dead(row)) continue
+      // A page-only row is no server's copy: it is never unloaded.
+      if (!row || dead(row) || pageOnly(graph.vocab, row)) continue
       let patch: Bundle = { entity: row.entity }
       for (let [name] of comps(row)) {
         if (outbound(graph.vocab, name)) patch[name] = null
@@ -404,7 +406,7 @@ export let retention = (
         continue
       }
       let b = held(eid)
-      if (!b || dead(b)) continue
+      if (!b || dead(b) || pageOnly(graph.vocab, b)) continue
       let cuts: Bundle = { entity: b.entity }
       let rest: Bundle = { entity: b.entity }
       let gone: [string, string?][] = []
@@ -454,14 +456,15 @@ export let retention = (
     stage(current)
     for (let eid of eids) {
       let b = held(eid)
-      let wire = b && !dead(b)
+      let cached = b && !dead(b) && !pageOnly(graph.vocab, b)
+      let wire = cached
         ? Object.fromEntries(
           // What the server keeps: a relayed value lives as long as a
           // connection, so it is never written to disk.
-          comps(b).filter(([name]) => stored(graph.vocab, name)),
+          comps(b!).filter(([name]) => stored(graph.vocab, name)),
         )
         : {}
-      if (b && !dead(b) && (Object.keys(wire).length || known.has(eid))) {
+      if (cached && (Object.keys(wire).length || known.has(eid))) {
         pending.gone.delete(eid)
         pending.saved.set(eid, {
           eid,
@@ -488,8 +491,12 @@ export let retention = (
         if (opts.localOnly && !bundles.some(echoed)) return bundles
         for (let eid of eids) {
           loading?.add(eid)
-          let components = comps(held(eid) ?? { entity: { eid } })
-          if (
+          let row = held(eid) ?? { entity: { eid } }
+          let components = comps(row)
+          if (pageOnly(graph.vocab, row)) {
+            known.delete(eid)
+            inactive.delete(eid)
+          } else if (
             !components.length ||
             components.some(([name]) => outbound(graph.vocab, name))
           ) known.add(eid)

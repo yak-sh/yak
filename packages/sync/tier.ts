@@ -23,12 +23,88 @@
 // provenance the stamping phase wrote are the local graph's own conclusions,
 // and the server will reach the same ones from the same patch.
 
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
-import { durableOf, saveOf, type Sync, syncOf, type Vocab } from '@yaks/vocab'
+import { parse } from '@yaks/query/core'
+import {
+  durableOf,
+  saveOf,
+  type Sync,
+  syncOf,
+  type Vocab,
+  type VocabDoc,
+} from '@yaks/vocab'
 import { asked, before, ruled } from './mark.ts'
 
 export { durableOf, type Sync, syncOf }
+
+/** The `local{}` mark, declared: an entity wearing it is page-only, whatever
+ * else it wears. A page's graph loads it beside its vocabulary
+ * (@yaks/client); a server never needs it, since it is never told of one. */
+export let localWords: VocabDoc = {
+  $defs: {
+    local: {
+      component: true,
+      type: 'object',
+      sync: 'none',
+      journal: false,
+      properties: {},
+      description:
+        "this entity is the page's own: nothing on it is sent to a server or peers, whatever components it wears, and no server frame changes it",
+    },
+  },
+}
+
+/**
+ * Whether a row is page-only: it wears the `local` mark, so every component on
+ * it stays on this node, however that component syncs on other entities. A
+ * vocabulary's own synced `local` is an ordinary component and marks nothing.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { localWords, outward, pageOnly } from '@yaks/sync'
+ * let v = loadVocab([localWords, { $defs: {
+ *   seen: { component: true, properties: { x: { type: 'number' } } },
+ * } }])
+ * let spot = { entity: { eid: 's' }, local: {}, seen: { x: 1 } }
+ * equal(pageOnly(v, spot), true)
+ * equal(outward([{ ...spot, $sent: { before: null } }], v), [])
+ * ```
+ */
+export let pageOnly = (vocab: Vocab, b: Bundle | null | undefined): boolean =>
+  b?.local != null && syncOf(vocab, 'local') == 'none'
+
+/** The page-only entities a list of writes names: those it gives the mark, and
+ * those that wore it before the write. */
+export let pageOnlyIn = (bundles: Bundle[], vocab: Vocab): Set<Eid> =>
+  new Set(
+    bundles.flatMap((b) =>
+      pageOnly(vocab, b) || pageOnly(vocab, before(b)) ? [b.entity.eid] : []
+    ),
+  )
+
+/**
+ * Whether a query asks for page-only rows, `.local`, which this node alone can
+ * answer: no server is asked it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { asksPage } from '@yaks/sync'
+ * equal(asksPage('.seen&.local'), true)
+ * equal(asksPage('.seen&!local'), false)
+ * ```
+ */
+export let asksPage = (query: string): boolean => {
+  if (!query.includes('local')) return false
+  try {
+    return parse(query).clauses.some((c) =>
+      c.kind == 'pred' && c.op == '!' && c.path.join('.') == 'local'
+    )
+  } catch {
+    return false // whoever answers the query refuses one it cannot read
+  }
+}
 
 /** Whether a component's writes leave this node at all — a `sync: none`
  * component is never sent anywhere. */
@@ -91,6 +167,7 @@ let stampsOnly = (vocab: Vocab, name: string, held: Comp | null) =>
  * ```
  */
 export let stays = (vocab: Vocab, b: Bundle): boolean => {
+  if (pageOnly(vocab, b)) return true
   let held = comps(b)
   return held.some(([name]) => !outbound(vocab, name)) &&
     held.every(([name, c]) =>
@@ -106,9 +183,10 @@ let leaving = (
   vocab: Vocab,
   sync: Sync,
   marks: boolean,
-): Bundle[] =>
-  bundles.flatMap((b) => {
-    if (!asked(b)) return []
+): Bundle[] => {
+  let page = pageOnlyIn(bundles, vocab)
+  return bundles.flatMap((b) => {
+    if (!asked(b) || page.has(b.entity.eid)) return []
     let out: Bundle = { entity: { eid: b.entity.eid } }
     if (marks && b.$was) out.$was = b.$was
     if (marks && dead(b)) out.$delete = true
@@ -125,6 +203,7 @@ let leaving = (
     }
     return comps(out).length || out.$delete ? [out] : []
   })
+}
 
 /**
  * One committed list of bundles, reduced to what the server should be told —
@@ -188,13 +267,17 @@ let undo = (
  * optimistically — it waits for the server (sync.ts), so there is never a
  * tombstone to lift.
  */
-export let inverse = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
-  bundles.flatMap((b) => {
+export let inverse = (bundles: Bundle[], vocab: Vocab): Bundle[] => {
+  let page = pageOnlyIn(bundles, vocab)
+  return bundles.flatMap((b) => {
     let was = before(b)
     let wrote = asked(b) ? outward([b], vocab)[0] : b
-    if (was === undefined || !wrote || dead(b)) return []
+    if (was === undefined || !wrote || dead(b) || page.has(b.entity.eid)) {
+      return []
+    }
     return undo(b.entity.eid, comps(wrote), was)
   })
+}
 
 /**
  * What the write's rules guessed about the components the server keeps, put
@@ -202,10 +285,12 @@ export let inverse = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
  * replaces the guess, so the guess is undone just before the answer lands. A
  * rule's `sync: none` components are the page's own, and stay.
  */
-export let guessed = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
-  bundles.flatMap((b) => {
+export let guessed = (bundles: Bundle[], vocab: Vocab): Bundle[] => {
+  let page = pageOnlyIn(bundles, vocab)
+  return bundles.flatMap((b) => {
     let was = before(b)
-    if (!ruled(b) || was === undefined) return []
+    if (!ruled(b) || was === undefined || page.has(b.entity.eid)) return []
     let kept = comps(b).filter(([name]) => stored(vocab, name))
     return undo(b.entity.eid, kept, was)
   })
+}

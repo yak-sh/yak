@@ -252,13 +252,14 @@ So model it as if the code did not exist:
   change) becomes a rule, an effect or a subscription (M-39551).
 - The page's own state is a UX component (CamelCase, `sync: none`) on an entity
   the page names; a person's settings and drafts are theirs, synced (M-59093).
+- An entity the page keeps to itself (a signed-out visitor's spot) wears the
+  same components as any other, plus `local{}`, which stops all of it syncing
+  (packages/client/README.md). No `page_` copy of a word is needed.
 
 When the graph cannot say what the model needs, that is the finding, and minting
-around it would hide it. For instance, `sync` is declared per component
-(packages/client/README.md), so a word cannot stay on the page for some entities
-and sync for others; a model that needs that has found a platform gap. It gets
-filed and fixed in the package that owns it (M-41238), and the model says which
-gap it hit.
+around it would hide it. A model that needs something the graph cannot express
+has found a platform gap. It gets filed and fixed in the package that owns it
+(M-41238), and the model says which gap it hit.
 
 The model goes on the task before building (each component `comp{prop, …}`,
 the entity it sits on, who writes and reads it, what replaces the code), so it

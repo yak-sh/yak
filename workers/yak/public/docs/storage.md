@@ -48,6 +48,30 @@ rest. A relay-only write returns once the client accepts it for delivery.
 `sync: none` components and local persistence use the `@yaks/client` graph
 client.
 
+### A row this browser keeps: `local`
+
+An entity wearing `local: {}` stays in this browser, whatever components it
+wears, so one component serves a row in the store and a row for a signed-out
+visitor. Every page has `local` without declaring it in `vocab.json`.
+
+```js ignore
+import { apply, subscribe } from './api/client.js'
+
+let eid = crypto.randomUUID()
+await apply({ entity: { eid }, local: {}, seen: { x: 4, z: 9 } })
+await apply({ entity: { eid }, seen: { x: 5 } })
+subscribe('.seen&.local', (rows) => console.log(rows))
+```
+
+- Nothing on the row is sent to the store or to other pages, deletion included.
+- Its `durable: forever` components are kept in IndexedDB across reloads. Each
+  signed-in person has their own rows, and so does a signed-out visitor.
+- Ask for these rows with `.local`. The page answers it alone, without asking
+  the store. A query with `.limit` or `.fields` shows them only when it asks for
+  `.local`.
+- Set `local` in the write that makes the entity. A row the store already holds
+  keeps its stored copy.
+
 ## How long a value is kept: `durable`
 
 **`durable`** says how long a value lives, to the place responsible for keeping

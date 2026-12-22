@@ -101,12 +101,16 @@ export {
   type WireOpts,
 } from './socket.ts'
 export {
+  asksPage,
   durableOf,
   guessed,
   inverse,
   local,
+  localWords,
   outbound,
   outward,
+  pageOnly,
+  pageOnlyIn,
   stays,
   stored,
   syncOf,

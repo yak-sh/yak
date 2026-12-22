@@ -13,6 +13,9 @@
 //            a relayed value,
 //            keeping the last value when its writer disconnects
 //
+// A page can also keep one whole entity to itself, whatever it wears, with the
+// `local{}` mark (@yaks/sync `localWords`).
+//
 // `sync` and `durable` are independent. A cursor position is `sync: peers,
 // durable: connection` — everybody watching sees it, nobody stores it, and it
 // goes away with the tab that wrote it. A saved draft is `sync: none, durable:
