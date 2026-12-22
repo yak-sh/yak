@@ -1,17 +1,99 @@
 # @yaks/egress
 
-Calls going out with a credential the caller never holds. An app is handed a
-sentinel for each connection it uses ([@yaks/connections](../connections)), and
-puts it wherever the service wants its key or token: a header, either half of a
-Basic credential (`curl -u`), the query, the body. The egress sends the request
-on with the credential in the sentinel's place, verbatim. A credential kept as
-several fields (an access key ID and a secret key) has a sentinel for each, and
-each is swapped for its own field alone.
+Calls going out with a credential the caller never holds: each sentinel swapped
+for its connection's key, for an allowed caller and a host its integration
+names. A [sentinel](../secrets/README.md) is the stand-in string an app is given
+for a credential, and [integration and connection](../connections/README.md) are
+@yaks/connections' terms.
+
+An app is handed a sentinel for each connection it uses, and puts it wherever
+the service wants its key or token: a header, either half of a Basic credential
+(`curl -u`), the query, the body. The **egress**, this package, sends the
+request on with the credential in the sentinel's place, verbatim. A credential
+kept as several fields (an access key ID and a secret key) has a sentinel for
+each, and each is swapped for its own field alone.
 
 It serves no route. A host authenticates the caller and hands each call to
 `forward`, in-process or from an outbound Worker.
 
-## The verb
+## A call
+
+```ts
+import {
+  connect,
+  connectionsDoc,
+  install,
+  need,
+  resolve,
+} from '@yaks/connections'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { provisionalDoc } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { ramVault, secrets, secretsDoc } from '@yaks/secrets'
+import { equal, throws } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { counting, egressDoc, forward, type Host } from '@yaks/egress'
+
+// A graph in memory holding connections, with a vault for their credentials.
+let kinds = { $defs: { app: { component: true }, space: { component: true } } }
+let vocab = loadVocab(
+  [kinds, edgeDoc, secretsDoc, provisionalDoc, connectionsDoc, egressDoc],
+  [edgeKeywords],
+)
+let vault = ramVault()
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [
+    secrets(vault, (b) => g.apply(b, { trusted: true }), vocab),
+    edges(vocab),
+    counting(),
+  ],
+})
+let sent: Request[] = []
+let host: Host = {
+  graph: { read: g.read, apply: (b) => g.apply(b, { trusted: true }) },
+  vault,
+  fetch: (input, init) => {
+    sent.push(new Request(input, init))
+    return Promise.resolve(new Response('ok'))
+  },
+  defer: (work) => void work(),
+}
+
+// The app asks for a connection, and the space's owner pastes a key.
+await g.apply(
+  await install(g.read, [{ name: 'texts', hosts: ['api.example'] }]),
+  { trusted: true },
+)
+await g.apply([
+  { entity: { eid: 'space' }, space: {} },
+  { entity: { eid: 'app' }, app: {} },
+])
+let asked = await g.apply(
+  await need(g.read, { owner: 'space', app: 'app', integration: 'texts' }),
+)
+let connection = asked.find((b) => b.connection)!.entity.eid
+await connect(host, connection, { key: 'sk-live' })
+
+// The app's code holds only the sentinel.
+let key = (await resolve(host, 'app', 'texts'))!.sentinels.key
+let caller = { app: 'app', level: 'viewer' as const, person: null }
+let call = (url: string) =>
+  forward(
+    host,
+    caller,
+    new Request(url, { headers: { authorization: `Bearer ${key}` } }),
+  )
+
+await call('https://api.example/send')
+equal(sent[0].headers.get('authorization'), 'Bearer sk-live')
+await throws(() => call('https://evil.example/send'), 'is sent only to')
+equal(sent.length, 1)
+```
+
+## Forwarding a request: `forward`
 
 `forward(host, {app, level, person}, request)` returns the service's response.
 `host` is @yaks/connections' `Ctx` (the graph, which holds every integration,
@@ -43,6 +125,21 @@ Before a sentinel is swapped:
 Anything else throws `Refused` (`Capped`, for a link at its cap), and nothing is
 sent. A request carrying no sentinel goes out as it came.
 
+`sentinelsIn(url, headers, body?)` lists the sentinels a request carries, found
+as the egress finds them, so a host can tell whether a call uses a connection.
+
+```ts
+import { SENTINEL } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+import { sentinelsIn } from '@yaks/egress'
+
+let key = SENTINEL + 'A'.repeat(43)
+let headers: [string, string][] = [
+  ['authorization', 'Basic ' + btoa(`user:${key}`)],
+]
+equal(sentinelsIn('https://api.example/', headers), [key])
+```
+
 A host that sends through a connection itself, as a pool of tools runs a
 connection's `request` or a built-in integration's tool for an app's code, asks
 the same of the call with `admit(host, caller, connection)`: it throws `Refused`
@@ -70,6 +167,8 @@ event into the link's `calls` inside that write's own transaction, so two calls
 at once both count and nobody sends a sum back. A new month starts the count
 over, and a count for a month already over arrives too late to count. A call
 refused is not counted, and one asked again after a refresh is counted once.
+`spent(link, month)` reads a month's count, `capOf(link)` the link's cap, and
+`monthOf(time)` the month a time falls in.
 
 A link's `cap` (@yaks/connections `uses`) is the most calls a month it may make.
 At it, the egress throws `Capped`, naming the connection's owner, its
@@ -93,7 +192,7 @@ let [link] = await g.get(['link'])
 equal([spent(link, '2026-10'), spent(link, '2026-11')], [0, 1])
 ```
 
-## A grant from a trusted host
+## Grants
 
 A **grant** is a credential and the destinations a trusted host authorized for
 one call: `{sentinel, value, hosts}`. `grants(ctx, caller, sentinels)`
