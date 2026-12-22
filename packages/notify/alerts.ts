@@ -359,6 +359,37 @@ export type Teller<D> = Senders<D> & {
 let said = ({ subject, words }: Note) =>
   subject ? `${subject}\n\n${words}` : words
 
+/** The most UTF-16 units a text alert's words take before they are cut short
+ * with a link to the whole. Carriers join at most ten segments into one text
+ * (Telnyx refuses more, 40302), 67 units each once the words need more than
+ * GSM's characters, as a sign-off's dash does: 670 in all, which leaves room
+ * for the link, the sign-off and the longer sign-in links a host makes of
+ * links. */
+export let TEXT_MOST = 160
+
+/**
+ * `words` as a text alert says them: whole when they fit in `most` UTF-16
+ * units, else cut at a word before it and ended with an ellipsis.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { shortened } from '@yaks/notify/alerts'
+ * equal(shortened('Fixed.'), 'Fixed.')
+ * equal(shortened('one two three', 10), 'one two…')
+ * equal(shortened('🙏'.repeat(400)).length <= 160, true)
+ * ```
+ */
+export let shortened = (words: string, most = TEXT_MOST): string => {
+  if (words.length <= most) return words
+  let cut = ''
+  for (let c of words) {
+    if (cut.length + c.length > most - 1) break
+    cut += c
+  }
+  let space = cut.search(/\s\S*$/)
+  return `${(space > cut.length / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
 /** An alert sent along `route`: the way that took it, or the rows writing
  * the letter that carries it. When every browser allowed is gone, the chat
  * platform will not take it, or no phone can text yet, it goes the way they
@@ -397,10 +428,17 @@ export let tell = async <D>(
     )
   }
   if (route.by == 'text') {
-    let words = said(note)
+    // Cut short, it links to the whole: where it is answered, or where it
+    // opens.
+    let whole = said(note), words = shortened(whole)
+    let link = note.answer
+      ? `Answer it here: ${note.answer}`
+      : words != whole && note.open
+      ? `Read it all: ${note.open}`
+      : ''
     let sent = await host.text(
       route.to,
-      note.answer ? `${words}\n\nAnswer it here: ${note.answer}` : words,
+      link ? `${words}\n\n${link}` : words,
       note,
     )
     if (sent) return route.by
