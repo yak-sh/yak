@@ -33,9 +33,31 @@ repository's.
   (price and whether a name can be registered now, in cents), `register` (sent
   once, charged to the account's default payment method), `registration` (its
   workflow, null where never asked), `renewing` (the domain's `auto_renew`,
-  which is how renewal happens) and `zone` (the account's zone for a name, made
-  where there is none). `answered(response)` in `./api` reads the
-  `{success, errors, result}` envelope every call answers.
+  which is how renewal happens) and `zone` (from `./zones`).
+  `answered(response)` in `./api` reads the `{success, errors, result}` envelope
+  every call answers, and `replied(response)` keeps a paged list's `result_info`
+  beside it.
+- `./zones`: zones and their records, on any account. With
+  `{account, token, api?, fetch?}`: `zone(a, name)` is the id of the account's
+  zone for a name, made `full` where there is none; `standing(a, name)` reads it
+  as
+  `{id, status, name_servers, original_name_servers, original_registrar,
+  created_on}`,
+  or null; `counts(a)` is `{pending, active}`; `pending(a)` lists the pending
+  zones, oldest first. By a zone's id, with any token allowed on it:
+  `removed(a, id)` deletes it, answering whether there was one; `scanned(a, id)`
+  asks for Cloudflare's quick scan, waits while it finds more and adds what it
+  found to the zone (`accepted(a, id)` adds what a scan has found so far);
+  `listed(a, id)` is every record; `dnssec(a, id)` is `{status, ds?}`. With
+  `{zone, token, api?, fetch?}`: `written(z, records)` writes each record not
+  already there and `unwritten(z, records)` removes each that is, a record named
+  by its type, name and content and never by a stored id. The scan looks only at
+  common names (the apex, `www`, `mail` and the like), so its caller compares
+  the zone with live DNS afterwards. Cloudflare's limits, read 2026-12-22: 25
+  zones added per 10 minutes; past 50 zones, an account with more pending zones
+  than active ones is blocked from adding more; a pending zone on the Free plan
+  is deleted after 28 days; 200 records in a Free zone; 1,200 API requests per 5
+  minutes.
 - `./hostnames`: Cloudflare for SaaS custom hostnames on one zone
   (`{zone, token, api?}`), the way a person's own domain is served: `custom`
   looks one up by its name (never a stored id), `provision` asks for one with an
