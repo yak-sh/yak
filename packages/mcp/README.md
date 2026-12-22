@@ -606,8 +606,9 @@ Bad tool arguments and rejected batches return tool error text with `isError`.
 Legacy HTTP transport responses include 405 for methods other than POST, 400 for
 malformed JSON or anything other than one JSON-RPC request or notification, 401
 for `Unauthorized`, and 202 for notifications. Request arrays are rejected.
-Other thrown errors use [@yaks/api](../api/README.md#refusals)'s status mapping:
-a refusal is answered with its status, and a failure (500) is thrown on to the
+Other thrown errors use
+[@yaks/api](../api/README.md#refusals-and-request-reports)'s status mapping: a
+refusal is answered with its status, and a failure (500) is thrown on to the
 host, whose watch answers and reports it (@yaks/api `served`). A modern request
 whose envelope or standard headers are wrong is answered without a defect; a
 protocol handler's own failure goes to the `report` option with no call.

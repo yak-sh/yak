@@ -363,7 +363,7 @@ what is past it, rather than loading it:
 | A published file's request (workers/yak public-files.ts)              | none: it streams                                   | the space’s available storage                         |
 | Words framed in place (workers/yak operator-page.ts)                  | drawn as a page                                    | 1 MiB; longer ones stream as text                     |
 | A Durable Object's answer (@yaks/durable-object `received`)           | sent again if a restart cuts it off                | `WHOLE`, 1 MiB; a larger one streams                  |
-| An outbound call's body (@yaks/egress, @yaks/connections)             | secrets substituted, sent again on an OAuth retry  | none yet: T-2794                                      |
+| An outbound call's body (@yaks/egress, @yaks/connections)             | secrets substituted, sent again on an OAuth retry  | none yet                                              |
 | A store's sandbox `/apply` or a form's fields                         | parsed as rows                                     | the store's own limits; files go through `./api/blob` |
 | A body read in a box's tools (git packs, npm tarballs, model weights) | parsed whole by their libraries                    | the box's memory, not a Worker's                      |
 | A fixed sample sentence spoken (workers/yak speech.ts `sampled`)      | kept and served as one MP3                         | one sentence of audio                                 |

@@ -1040,8 +1040,9 @@ an outside CLI keeps that runner when heal's config changes.
 
 ### Tiers and the default model
 
-A **tier** (`model.grade`: `small`, `mid`, `strong` or `frontier`) names a
-strength of model, for a request that names no model.
+A request that names no model can name a
+[tier](../model/README.md#routing-a-default): `small`, `mid`, `strong` or
+`frontier`.
 
 A native session can request a tier with `--tier small|mid|strong|frontier`. Use
 `--kind design` for design, planning, strategy, UI, or prose for a person.
@@ -1300,14 +1301,14 @@ gets no host checkout. The plugin's `isolation` option says what the sandbox is:
   "use": "@yaks/harness",
   "with": {
     "isolation": {
-      "dir": "/home/yaks/.yak/isolated",
+      "dir": "/home/me/.yak/isolated",
       "limits": { "cpuQuota": 200, "memoryMax": 4294967296, "tasksMax": 512 },
-      "binds": ["/home/linuxbrew", "/home/yaks/.cache/deno"],
+      "binds": ["/home/linuxbrew", "/home/me/.cache/deno"],
       "env": {
         "PATH": "/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin",
-        "DENO_DIR": "/home/yaks/.cache/deno"
+        "DENO_DIR": "/home/me/.cache/deno"
       },
-      "source": "/home/yaks/code/tasks",
+      "source": "/home/me/code/app",
       "setup": {
         "install": "deno task deps:install --cached-only --quiet",
         "warm": "deno task deps:install --node-modules-dir=none --quiet"

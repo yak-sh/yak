@@ -370,7 +370,7 @@ longer serves. The `source-map-retention` lifecycle rule expires them after 30
 days.
 
 The sandbox tools use the Cloudflare provider in
-[@yaks/machine](../../packages/machine/README.md#cloudflare-containers).
+[@yaks/sandbox](../../packages/sandbox/README.md#cloudflare-containers).
 `sandbox.ts` checks allowances, supplies the caller's scoped grant, and counts
 container seconds; the provider owns container RPCs and lifecycle. Grants and
 the meter remain platform concerns.

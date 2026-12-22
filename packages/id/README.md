@@ -8,13 +8,13 @@ durable identity.
 ## Human ids
 
 A **human id** is a prefix and a number joined by a hyphen, such as `B-7`. A
-**prefix** is the letter a [kind](../vocab/README.md#kinds) declares, such as
-`prefix: 'B'`, and names a **series**: each prefix counts its own numbers in a
-store, so `B-7` and `A-7` are two entities. The store keeps the pair as
-`entity{prefix, num}`, fixed when the entity is first numbered. A row numbered
-before series had letters keeps only `num`; it prints with the prefix its
-components declare (`seriesOf`). Only a declared prefix numbers an entity: one
-whose components declare none is not numbered.
+**prefix** is the letter a [kind](../vocab/README.md#kinds-and-status) declares,
+such as `prefix: 'B'`, and names a **series**: each prefix counts its own
+numbers in a store, so `B-7` and `A-7` are two entities. The store keeps the
+pair as `entity{prefix, num}`, fixed when the entity is first numbered. A row
+numbered before series had letters keeps only `num`; it prints with the prefix
+its components declare (`seriesOf`). Only a declared prefix numbers an entity:
+one whose components declare none is not numbered.
 
 A **short handle** is `#` followed by the first ten characters of the eid, with
 dashes removed and letters lowercased, such as `#a3f19c024b`. It is what

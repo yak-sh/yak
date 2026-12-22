@@ -20,7 +20,7 @@ deno add jsr:@yaks/durable-object jsr:@yaks/graph jsr:@yaks/vocab jsr:@yaks/api
 ## Terms
 
 [Bundle, batch](../graph/README.md#data-model) and
-[storage](../graph/README.md#storage) are @yaks/graph's. This package adds:
+[storage](../graph/README.md#data-model) are @yaks/graph's. This package adds:
 
 - An **object** is one Durable Object: a named instance of a class, with its own
   SQLite database and alarm. A **stub** is a caller's handle on one.

@@ -14,7 +14,7 @@ within its kind by construction.
   holds, such as `isbn`, `email` or `alias`. The application declares its tags
   with `key: true`; this package declares only `key`.
 - A **key kind** is the name a tag is known by, usually the tag's own name. It
-  is unrelated to a vocabulary's [kind](../vocab/README.md#kinds).
+  is unrelated to a vocabulary's [kind](../vocab/README.md#kinds-and-status).
 - The **holder** of a value is the entity its key's `of` names.
 
 ## Install

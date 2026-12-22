@@ -207,8 +207,8 @@ equal(options.key, 'k2')
 
 ## Storage capabilities
 
-`Host.storage` is [graph storage](../graph/README.md#storage), not a particular
-backend. SQL-backed storage may offer a
+`Host.storage` is [graph storage](../graph/README.md#data-model), not a
+particular backend. SQL-backed storage may offer a
 [statement capability](../sql/README.md#statement-capability) for indexes beside
 the graph. It also may offer bound storage diagnostics and a migration monitor.
 A plugin needing an absent capability reports that fact rather than guessing a

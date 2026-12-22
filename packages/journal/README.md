@@ -5,13 +5,13 @@ and a feed that carries every commit to the other processes that opened the same
 store. Install the journal plugin on the same database connection as the graph
 so its records commit or roll back with the changes they describe.
 
-A **transaction** is one [batch](../graph/README.md#data-model) applied at once,
-normally one `graph.apply()` call. The journal numbers each one with an
-increasing `seq` and keeps, for each, what it changed. A **history** is one
-entity's recorded transactions, and an **undo** applies a transaction's inverse.
-The **feed** is a short-lived table of what each commit wrote, read by the other
-processes on the store; a **follower** reads it from a cursor. The other terms
-are those of [@yaks/graph](../graph/README.md#data-model) and
+The journal numbers each [transaction](../graph/README.md#data-model), normally
+one `graph.apply()` call, with an increasing `seq` and keeps, for each, what it
+changed. A **history** is one entity's recorded transactions, and an **undo**
+applies a transaction's inverse. The **feed** is a short-lived table of what
+each commit wrote, read by the other processes on the store; a **follower**
+reads it from a cursor. The other terms are those of
+[@yaks/graph](../graph/README.md#data-model) and
 [@yaks/host](../host/README.md).
 
 ## Install

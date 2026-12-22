@@ -47,7 +47,7 @@ another site hosts and serves tiles for. The package ships two as JSON
 (`TILES`):
 
 - `protomaps` (`TILES_DEFAULT`): Protomaps' daily planet build, about 140 GB,
-  zoom 0 to 15, served by yaks.app from its own bucket (D-482, T-3944).
+  zoom 0 to 15, served by yaks.app from its own bucket.
 - `openfreemap`: OpenFreeMap's public Liberty style, drawn in their look.
 
 A **geocoder** is `geocoder{name, title, search, interval, attribution}`: the

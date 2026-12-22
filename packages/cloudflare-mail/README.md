@@ -159,7 +159,7 @@ equal(vouched(verdict, 'ada@elsewhere.example'), false)
 ## In a config
 
 Listed in a config, the package lends its host the sender named `cloudflare`,
-which [@yaks/mail](../mail/README.md#named-transports) selects with
+which [@yaks/mail](../mail/README.md#choosing-a-sender-by-name) selects with
 `sender: {"via": "cloudflare"}`. Its options are `account` and `token`, and
 `base` and `fetch`. The sender reads them at every letter, and until both are
 set a letter waits.

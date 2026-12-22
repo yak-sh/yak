@@ -12,8 +12,8 @@ and a **press** is someone pressing a button on a bot's message. Discord's own
 words: the [**Gateway**](https://discord.com/developers/docs/events/gateway) is
 the websocket a bot holds open, and the only way it hears messages; an
 **intent** is a class of events a bot asks the Gateway for; a **server** is what
-Discord's API calls a guild; a **room** is a channel, thread or direct
-conversation.
+Discord's API calls a guild; a channel, thread or direct conversation is each a
+[room](../chat/README.md).
 
 `discord` is the `Platform` this package gives: `gateway(token)` is the
 Gateway's handshake, heartbeat and resume as @yaks/chat's pure `Socket` steps,

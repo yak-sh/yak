@@ -228,9 +228,9 @@ export type ApplyOpts = {
    * is skipped: stored values are kept without validation or ref resolution.
    * `trusted` alone still admits a new write strictly. */
   replica?: boolean
-  /** the batch removes values whose life ended (@yaks/vocab `expire`):
-   * nothing keeps them for history, so a plugin holding a copy of one, such
-   * as @yaks/blob's bytes, lets it go. Refused unless `trusted` is true. */
+  /** the batch removes values whose life ended (@yaks/vocab `expire`), and
+   * plugin hooks are told, letting a plugin that holds a copy of one release
+   * it. Refused unless `trusted` is true. */
   expiring?: boolean
   /** the batch's moment, ISO-8601: what every stamp in it uses and its rules
    * compare relative times against (default: the graph's clock as the apply

@@ -165,11 +165,12 @@ starts nothing: that run gets the instruction, and the answer says so.
 - With no provider and no model, spawn picks the newest model of the tier on a
   verified Claude or Codex subscription, the one furthest under its weekly pace.
 
-A **tier** is a model's grade (`model.grade`: `small`, `mid`, `strong`,
-`frontier`), named with `--tier` (`--grade` is another spelling). With none, the
-kind of work (`--work`) says it: `design` (design, planning, strategy, UI and
-prose a person reads) asks `frontier`, and `code`, the default, asks `strong`.
-`design` selects Claude, with Opus available when Fable's weekly cap is full.
+A [tier](../model/README.md#routing-a-default) (`small`, `mid`, `strong`,
+`frontier`) is named with `--tier` (`--grade` is another spelling). With none,
+the kind of work (`--work`) says it: `design` (design, planning, strategy, UI
+and prose a person reads) asks `frontier`, and `code`, the default, asks
+`strong`. `design` selects Claude, with Opus available when Fable's weekly cap
+is full.
 
 The run gets the newest model of that grade its provider serves, the one whose
 `serves` edge is newest (@yaks/model/route `newest`), so a new model takes its
