@@ -51,6 +51,11 @@
     --history-fade-bottom: 2rem;
   }
 }
+/* In flow the page scrolls, not this history, so it does not scroll itself:
+   its Newest must stick to the page, not to this box. */
+.Transcript_History-flow {
+  overflow: visible;
+}
 .Transcript_History:not(.Transcript_History-flow) {
   mask-image: linear-gradient(
     to bottom,
