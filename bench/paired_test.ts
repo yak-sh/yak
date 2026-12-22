@@ -6,6 +6,7 @@ import {
   type Collection,
   compare,
   type Judgement,
+  linkDependencies,
 } from './paired.ts'
 
 // One sitting's round medians (wall), and their CPU times where given.
@@ -317,5 +318,26 @@ test('separated rounds need the same sample count as paired rounds', () => {
     let reference = run(Array(count).fill(1))
     let current = run(Array(count).fill(3))
     equal(verdict(reference, current), count < 6 ? 'same' : 'slower')
+  }
+})
+
+// pnpm keeps a package's own dependencies beside it, so a copy of an older
+// revision without them cannot import that package.
+test("a copy gets each package's own dependencies, never a workspace one", async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    let installed = `${dir}/root/packages/git/node_modules`
+    await Deno.mkdir(`${installed}/jsonc-parser`, { recursive: true })
+    await Deno.mkdir(`${installed}/@yaks`)
+    await Deno.mkdir(`${dir}/copy/packages/git`, { recursive: true })
+    await Deno.writeTextFile(`${dir}/root/packages/README.md`, '')
+    await Deno.writeTextFile(`${dir}/copy/packages/README.md`, '')
+    await linkDependencies(`${dir}/root`, `${dir}/copy`)
+    let linked = await Array.fromAsync(
+      Deno.readDir(`${dir}/copy/packages/git/node_modules`),
+    )
+    equal(linked.map((e) => e.name), ['jsonc-parser'])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
   }
 })

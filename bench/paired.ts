@@ -454,6 +454,46 @@ let walked = async (root: string, dir = ''): Promise<string[]> => {
 
 /** Every export the packages at `root` declare, in deno.json or
  * package.json, mapped to its file. */
+let listed = async (dir: string): Promise<Deno.DirEntry[]> => {
+  try {
+    return await Array.fromAsync(Deno.readDir(dir))
+  } catch (error) {
+    if (
+      error instanceof Deno.errors.NotFound ||
+      error instanceof Deno.errors.NotADirectory
+    ) return []
+    throw error
+  }
+}
+
+/** pnpm installs a package's own dependencies beside it, so a copy of an older
+ * revision needs them linked in under each package it has. Workspace packages
+ * (`@yaks`) are left out: the copy's import map names its own source. */
+export let linkDependencies = async (root: string, target: string) => {
+  for (let parent of ['packages', 'workers']) {
+    let theirs = new Set(
+      (await listed(`${target}/${parent}`)).map((e) => e.name),
+    )
+    for (let entry of await listed(`${root}/${parent}`)) {
+      let { name } = entry
+      if (!entry.isDirectory || !theirs.has(name)) continue
+      let from = `${root}/${parent}/${name}/node_modules`
+      let to = `${target}/${parent}/${name}/node_modules`
+      let installed = (await listed(from)).filter((e) =>
+        e.name != '@yaks' && !e.name.startsWith('.')
+      )
+      if (installed.length) await Deno.mkdir(to, { recursive: true })
+      for (let e of installed) {
+        await Deno.symlink(`${from}/${e.name}`, `${to}/${e.name}`).catch(
+          (error) => {
+            if (!(error instanceof Deno.errors.AlreadyExists)) throw error
+          },
+        )
+      }
+    }
+  }
+}
+
 let manifests = async (root: string): Promise<Record<string, string>> => {
   let exports: Record<string, string> = {}
   for (let parent of ['packages', 'workers']) {
@@ -643,6 +683,7 @@ let collectAt = async (
         .catch((e) => {
           if (!(e instanceof Deno.errors.AlreadyExists)) throw e
         })
+      await linkDependencies(root, target)
       // Generators enumerate tracked sources. A private index makes this
       // archive self-contained without a managed worktree or a live checkout.
       await command(target, 'git', ['init', '-q'])
