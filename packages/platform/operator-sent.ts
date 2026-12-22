@@ -108,9 +108,29 @@ let stored = async (g: Graph, person: string, eid: string) => {
   return author == person ? row : undefined
 }
 
-// What a send's result says of a text too long to go whole (`text.cut`).
+/** How many days the link to the whole of a text that went cut to fit stays
+ * open after the text was sent. Then the link says it has expired. */
+export let WHOLE_DAYS = 30
+
+/** Whether the link to a text's whole, sent at `sent` (ISO), has closed by
+ * `now` (epoch ms).
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { WHOLE_DAYS, wholeExpired } from '@yaks/platform/operator-sent'
+ * let sent = '2026-12-01T12:00:00.000Z'
+ * let closes = Date.parse(sent) + WHOLE_DAYS * 24 * 60 * 60_000
+ * equal(wholeExpired(sent, closes - 1), false)
+ * equal(wholeExpired(sent, closes), true)
+ * ```
+ */
+export let wholeExpired = (sent: string, now: number): boolean =>
+  now >= Date.parse(sent) + WHOLE_DAYS * 24 * 60 * 60_000
+
+// What a send's result says of a text too long to go whole (`text.cut`), and
+// how long the link to the whole stays open.
 let CUT = 'Too long for one text: it goes cut to fit, and ends with a link ' +
-  'where they read the whole of it.'
+  `to the whole, which stays open for ${WHOLE_DAYS} days after it is sent.`
 
 let receipt = (row: Bundle) => {
   let { to, from } = row.text as Comp

@@ -1,9 +1,11 @@
 import { line as ql } from '@yaks/query'
 import { answer as atApex } from './apex.ts'
-import { wholeOf } from './text-whole.ts'
+import { wholeDoor, wholeOf } from './text-whole.ts'
+import { WHOLE_DAYS } from '@yaks/platform/operator-sent'
+import { wholed } from '@yaks/platform/routes'
 import { markOf } from '@yaks/mail/sent'
 import { base64 } from './bytes.ts'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assertAlmostEquals,
   assertEquals,
@@ -612,6 +614,7 @@ let heardPage = await wholeOf(f.served.g, heardRow.entity.eid)
 texted.splice(0)
 test('a text_send cut to fit ends with a link to the whole, and says so', () => {
   assertStringIncludes(longSend.cut, 'cut to fit')
+  assertStringIncludes(longSend.cut, `${WHOLE_DAYS} days`)
   assertStringIncludes(longText.text, '...\n\nAll of it: ')
   assertEquals(longText.text.includes('That is all.'), false)
   assertEquals(longPage.status, 200)
@@ -621,6 +624,30 @@ test('a text_send cut to fit ends with a link to the whole, and says so', () => 
 })
 test('the link to a whole text reads no text that arrived', () => {
   assertEquals(heardPage, null)
+})
+test('a link to the whole of a cut text stays open for WHOLE_DAYS after it was sent, then says it has expired', async () => {
+  let day = 24 * 60 * 60_000
+  let sentAt = Date.parse(String((longRow.delivered as { at: string }).at))
+  let path = new URL(longText.text.match(/All of it: (\S+)$/)![1]).pathname
+  let at = wholed(path)!
+  let open = await wholeDoor(
+    new Request(`https://yaks.app${path}`),
+    f.env,
+    at,
+    clock(sentAt + WHOLE_DAYS * day - 1),
+  )
+  let closed = await wholeDoor(
+    new Request(`https://yaks.app${path}`),
+    f.env,
+    at,
+    clock(sentAt + WHOLE_DAYS * day),
+  )
+  assertEquals(open.status, 200)
+  assertStringIncludes(await open.text(), 'That is all.')
+  assertEquals(closed.status, 410)
+  let gone = await closed.text()
+  assertStringIncludes(gone, 'This link has expired.')
+  assertStringIncludes(gone, 'to send it again.')
 })
 
 answer = LONG

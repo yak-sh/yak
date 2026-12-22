@@ -188,8 +188,9 @@ For the Operator's own `text_send` and `phone_send`, the Operator can check
 remains a draft or delivery already started.
 
 An Operator's text too long to go whole is cut to fit and ends with a link to
-the whole message, which opens without signing in. The send's result tells the
-Operator it was cut.
+the whole message. The link opens without signing in for 30 days after the text
+is sent; after that it says it has expired and who to ask. The send's result
+tells the Operator it was cut and how long the link stays open.
 
 ## What a text costs
 
