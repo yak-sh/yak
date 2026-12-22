@@ -86,6 +86,8 @@ let answer: ModelResult = {
 let interrupted = await fixture()
 let replayed = await fixture(true)
 let raced = await fixture(true)
+let streamedRace = await fixture(true)
+let lateStream = await fixture(true)
 let reordered = await fixture()
 let stopped = await fixture(true)
 let passive = await fixture(true)
@@ -336,6 +338,89 @@ test('result work completes while the original provider return is held, and inli
   assertEquals((await f.g.read('.answer')).length, 1)
   assertEquals(purchases, 1)
 })
+
+// Result work delivers a saved reply while the step that streamed its call
+// still waits on the provider. `late` holds the streamed call's write until
+// that delivery has read the calls and is about to commit.
+let streamedOnce = async (
+  f: Awaited<ReturnType<typeof fixture>>,
+  late = false,
+) => {
+  let landed = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let saved = Promise.withResolvers<void>()
+  let returned = Promise.withResolvers<void>()
+  if (!late) release.resolve()
+  let call = {
+    kind: 'call' as const,
+    id: 'streamed-call',
+    name: 'read',
+    args: '{}',
+  }
+  let reply = { ...answer.reply, items: [call] }
+  type Args = Parameters<typeof f.g.apply>
+  let streaming = {
+    ...f.g,
+    apply: async (...args: Args) => {
+      let streamed = args[0].some((b) => b.call)
+      if (streamed) await release.promise
+      let rows = await f.g.apply(...args)
+      if (streamed) landed.resolve()
+      return rows
+    },
+  }
+  let delivering = {
+    ...f.g,
+    apply: async (...args: Args) => {
+      if (args[0].some((b) => (b.attempt as Comp | undefined)?.by === null)) {
+        release.resolve()
+        await landed.promise
+      }
+      return await f.g.apply(...args)
+    },
+  }
+  let served: Model = Object.assign(async (req: Parameters<Model>[0]) => {
+    req.onCall!(call)
+    if (!late) await landed.promise
+    await f.results.save(req.call!, { reply })
+    saved.resolve()
+    await returned.promise
+    return reply
+  }, { result: f.results.read })
+  f.fx.handle({
+    session_result: runner({ ...f, g: delivering }, served).session_result,
+  })
+  let inline = react(streaming, f.session, {
+    model: served,
+    tools: [{
+      name: 'read',
+      description: 'read',
+      parameters: { type: 'object', properties: {} },
+      run: () => 'read',
+    }],
+    streaming: true,
+    asyncTools: true,
+  })
+  await saved.promise
+  try {
+    await f.fx.work(f.g)
+    assertEquals(((await requests(f))[0].attempt as Comp).state, 'completed')
+  } finally {
+    release.resolve()
+    returned.resolve()
+  }
+  await inline
+  assertEquals(
+    (await f.g.read('.call&*')).map((b) => (b.call as Comp).id),
+    ['streamed-call'],
+  )
+}
+
+test('a call streamed before its saved result is delivered is recorded once', () =>
+  streamedOnce(streamedRace))
+
+test('a call whose stream lands as its saved result is delivered is recorded once', () =>
+  streamedOnce(lateStream, true))
 
 test('reordered saved text replaces its own streamed item by id', async () => {
   let f = reordered

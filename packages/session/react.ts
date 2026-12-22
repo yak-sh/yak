@@ -1427,8 +1427,15 @@ export let react = async (
       attempt: { by: null },
       interrupted: { code: UNANCHORED },
     }, [line({ notice: {}, [OUTPUT]: { source: ask.entity.eid } }, e.message)])
-  let callLine = (ask: Bundle, item: ToolCall, args: Comp | undefined) =>
-    line({
+  // A call is named by its ask and the provider's id for it: the stream, the
+  // reply and a saved result's delivery may each record it, and all of them
+  // write one row, so its tool runs once.
+  let callLine = (
+    ask: Bundle,
+    item: ToolCall,
+    args: Comp | undefined,
+  ): Bundle => ({
+    ...line({
       [CALL]: {
         to: toolEid(item.name),
         name: item.name,
@@ -1437,7 +1444,11 @@ export let react = async (
         source: ask.entity.eid,
       },
       ...deps.asyncTools ? { tool_async: {} } : {},
-    }, args ? undefined : item.args)
+    }, args ? undefined : item.args),
+    ...item.id
+      ? { entity: { eid: derivedEid(`call ${ask.entity.eid} ${item.id}`) } }
+      : {},
+  })
   let complete = async (
     ask: Bundle,
     reply: Reply,
@@ -1530,6 +1541,14 @@ export let react = async (
         [OUTPUT]: { source: ask.entity.eid },
       }))
     }
+    // A step that streamed the reply knows the calls it recorded. One
+    // delivering a saved or resumed reply reads those the stream left.
+    let recorded = streamedCalls ?? new Set(
+      reply.items.some((item) => item.kind == 'call')
+        ? (await g.read(query`.call.source=${ask.entity.eid} .fields=call.id`))
+          .map((b) => comp(b, CALL)?.id)
+        : [],
+    )
     let textIndex = 0
     for (let item of reply.items) {
       if (item.kind == 'assistant') {
@@ -1555,7 +1574,7 @@ export let react = async (
             }),
         )
       } else if (item.kind == 'call') {
-        if (streamedCalls?.has(item.id)) continue
+        if (item.id && recorded.has(item.id)) continue
         // The model's arguments are JSON text; a call's are the object it
         // spells. Text that spells no object is kept as the model wrote it, so
         // the transcript resends it verbatim, and the call is refused (`served`).
@@ -2912,9 +2931,10 @@ export let react = async (
     req.onCall = (item) => {
       if (!accepting || heldForReply) return
       let args = objectIn(item.args)
-      if (!names.has(item.name) || !args) {
+      if (!item.id || !names.has(item.name) || !args) {
         // Keep later calls in response order behind an earlier call that
-        // must wait for completion.
+        // must wait for completion. One with no id could not be recognized
+        // in the finished reply, which would record it again.
         heldForReply = true
         return
       }
