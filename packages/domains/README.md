@@ -191,8 +191,9 @@ equal(remaining(first, 1200, credit, expires), 200)
   provider's panel, and the page it is on.
 - `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
   itself, otherwise what comes before the zone.
-- `pointAt(records, zone, host?)`: the records as the provider names them, and
-  the directions.
+- `directionsOf(zone, host, atApex)`: what to do where a record is added for
+  `host`'s provider, or for any provider when it is not known; `atApex` says the
+  record is at the domain name.
 
 Each row of `DNS_HOSTS` says in a comment which of its facts are verified and
 which are guessed.
@@ -277,16 +278,17 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   `mail.<domain>`, then none.
 - `target(eid)`: the token a hostname's site record points at: the 32 hex digits
   of its row's eid, dashes removed.
-- `setupOf({ platform, zone, host, hosts, answers })`: the setup for a domain.
-  Each record carries its `purpose`, type, name and value, whether DNS has it
-  (`found`), and a `fix` where DNS says why it is not there. The site record is
-  a CNAME from the name to `<target>.saas.<platform>`. Where the bare name takes
-  a record, that record is at `@`; where it takes none, as at a provider not in
-  the table, there is no record for it. A bare name is found where it answers
-  the addresses www answers. `live` needs each site hostname's stage `active` as
-  well as its record found; until both, `waiting` says which. The records carry
-  relative names, so `setupOf` asks DNS for none; `lined` asks for the full
-  names it is given.
+- `setupOf({ platform, zone, host, hosts, ownership, active, answers })`: the
+  setup for a domain. Each record carries its `purpose`, type, name and value,
+  and `found`, which the caller gives: the site record once its dns step is
+  done, the ownership TXT once its ownership step is done. `setupOf` never asks
+  DNS whether a record is found. The site record is at
+  `<target>.saas.<platform>`; at the domain name it has the provider's bare
+  type, a provider that takes none there gets no record, and one not known gets
+  a CNAME. A bare name whose provider takes no record at it gets no record and
+  `forwards`. `live` needs every record found and the stage `active`; until
+  both, `waiting` says which. DNS answers feed only a `purpose` (a changed
+  record) and a `fix`.
 - `fix`: exactly three sentences, each from what DNS answered: the name was
   typed in full, so the record landed at `www.<domain>.<domain>`; another record
   still holds the name; at Cloudflare the record is proxied, so DNS answers with

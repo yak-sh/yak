@@ -6,17 +6,11 @@
  * nameservers up is the host's.
  *
  * ```ts
- * import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
+ * import { dnsHostOf } from '@yaks/domains/dns-hosts'
  * import { assertEquals } from '@std/assert'
  * let host = dnsHostOf(['dns1.namecheaphosting.com', 'dns2.namecheaphosting.com'])
  * assertEquals(host?.title, 'Namecheap')
  * assertEquals(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, 'CNAME')
- * let records = [
- *   { type: 'CNAME', name: 'www.ada.com', value: 'origin.saas.yaks.app' },
- * ]
- * assertEquals(pointAt(records, 'ada.com', host).records, [
- *   { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' },
- * ])
  * ```
  *
  * @module
@@ -215,7 +209,7 @@ export let DNS_HOSTS: DnsHost[] = [
   // research says an ALIAS does not work on them. Bare: guessed (the research
   // says an ALIAS at the domain name works on LiveDNS and breaks DNSSEC there;
   // a helper's report adds that the value needs a final dot and that no A or
-  // AAAA record may sit at the domain name, which pointAt does not add; none of
+  // AAAA record may sit at the domain name, which no setup adds; none of
   // that was read here). Page and where: guessed.
   {
     name: 'gandi',
@@ -353,38 +347,4 @@ export let dnsHostOf = (nameservers: string[]): DnsHost | undefined =>
 export let relative = (name: string, zone: string): string => {
   let n = plain(name), z = plain(zone)
   return n == z ? '@' : n.endsWith(`.${z}`) ? n.slice(0, -z.length - 1) : n
-}
-
-/** What to do where the provider is not known. */
-let unknownWhere = (zone: string) =>
-  `Sign in where the DNS for ${zone} is managed, usually the company the domain ` +
-  'was bought from. Open the DNS settings there and add each record, typing the ' +
-  'Name as shown; @ stands for the domain name.'
-
-/** What to do about a record at the domain name where the provider is not known. */
-let unknownApex =
-  'If the provider refuses a record at the domain name, add the record type the ' +
-  'provider offers for a name that points elsewhere, with the same value.'
-
-/** The records as the provider names them, and the directions: `host`'s `where`,
- * or any provider's when it is unknown, with what to do at the domain name. A
- * provider that takes a record there gets its type; one that takes none gets no
- * record there. Kept for workers/yak's domains.ts, which still calls it. Each
- * record keeps what else it carries, such as `found`. */
-export let pointAt = <R extends Rec>(
-  records: R[],
-  zone: string,
-  host?: DnsHost,
-): { records: R[]; directions: string } => {
-  let named = records.map((r) => ({ ...r, name: relative(r.name, zone) }))
-  let apex = (r: Rec) => r.type == 'CNAME' && r.name == '@'
-  return {
-    records: named
-      .filter((r) => !(host && !host.bare && apex(r)))
-      .map((r) => host?.bare && apex(r) ? { ...r, type: host.bare } : r),
-    directions: [
-      host ? host.where(zone) : unknownWhere(zone),
-      !host && named.some(apex) ? unknownApex : '',
-    ].filter(Boolean).join('\n\n'),
-  }
 }

@@ -3,6 +3,7 @@ import { mint } from '@yaks/graph/mint'
 import type { Answer, Reply, Resolve } from './doh.ts'
 import { dnsHostOf } from './dns-hosts.ts'
 import {
+  directionsOf,
   FINISHING,
   lined,
   lookedUp,
@@ -225,45 +226,25 @@ test('lovedfirst.org as it stands: the www record shows another record holds the
   equal(setup.live, false)
 })
 
-test('a Cloudflare bare name is a CNAME record at @ to www, found once its apex answers the addresses www does', () => {
-  let hosts = [
-    { name: 'www.ada.com', target: TOKEN },
-    { name: 'ada.com', to: 'www.ada.com' },
-  ]
-  let host = dnsHostOf(['ada.ns.cloudflare.com'])
-  let setup = (answers: Record<string, Answer[]>) =>
-    setupOf({ platform: 'yaks.app', zone: 'ada.com', host, hosts, answers })
-  let waiting = setup({})
-  equal(waiting.records[1], {
+test('a Cloudflare bare name is a CNAME record at @ to www, found as the caller says', () => {
+  let setup = (found?: boolean) =>
+    setupOf({
+      platform: 'yaks.app',
+      zone: 'ada.com',
+      host: dnsHostOf(['ada.ns.cloudflare.com']),
+      hosts: [{ name: 'ada.com', to: 'www.ada.com', found }],
+      answers: {},
+    })
+  equal(setup().records[0], {
     purpose: 'Makes ada.com show your yaks.app site.',
     type: 'CNAME',
     name: '@',
     value: 'www.ada.com',
     found: false,
   })
-  // Nothing in DNS explains the site record, so it carries no fix.
-  equal(waiting.records[0].fix, undefined)
-  // Cloudflare flattens the bare CNAME: the apex answers the addresses www does.
-  equal(
-    setup({
-      'ada.com': [answer('ada.com', 1, '104.21.0.1')],
-      'www.ada.com': [
-        answer('www.ada.com', 5, 'ada.com.'),
-        answer('ada.com.', 1, '104.21.0.1'),
-      ],
-    }).records[1].found,
-    true,
-  )
-  // An apex on other addresses is not the site.
-  equal(
-    setup({
-      'ada.com': [answer('ada.com', 1, '203.0.113.9')],
-      'www.ada.com': [answer('ada.com.', 1, '104.21.0.1')],
-    }).records[1].found,
-    false,
-  )
+  equal(setup(true).records[0].found, true)
+  equal(setup().forwards, undefined)
 })
-
 test('a provider not in the table takes no record at the domain name', () => {
   let setup = setupOf({
     platform: 'yaks.app',
@@ -369,28 +350,34 @@ test('a record proxied at Cloudflare answers AAAA too, and gets the proxy fix', 
   )
 })
 
-test('live needs DNS to have the site record and the hostname active; a pending certificate reads as finishing up', () => {
-  let answers = {
-    'www.ada.com': [answer('www.ada.com', 5, `${TOKEN}.saas.yaks.app.`)],
-  }
-  let setup = (active?: boolean) =>
+test('live needs every record found and the hostname active; a pending certificate reads as finishing up', () => {
+  let setup = (found: boolean, active?: boolean) =>
     setupOf({
       platform: 'yaks.app',
       zone: 'ada.com',
       host: dnsHostOf(['ada.ns.cloudflare.com']),
-      hosts: [{ name: 'www.ada.com', target: TOKEN, active }],
-      answers,
+      hosts: [{ name: 'www.ada.com', target: TOKEN, found }],
+      ownership: {
+        record: {
+          type: 'TXT',
+          name: '_cf-custom-hostname.www.ada.com',
+          value: 'tok',
+        },
+        of: 'www.ada.com',
+        found: true,
+      },
+      active,
+      answers: {},
     })
-  let pending = setup(false)
+  let pending = setup(true, false)
   equal([pending.live, pending.records[0].found], [false, true])
   equal(
     pending.waiting,
     'Finishing up: the certificate for your site is still being issued.',
   )
-  let live = setup(true)
-  equal([live.live, live.waiting], [true, undefined])
+  equal([setup(true, true).live, setup(true, true).waiting], [true, undefined])
+  equal(setup(false, true).live, false)
 })
-
 test('a name already holding another CNAME gets the change; setupOf and lined write it in one sentence', async () => {
   let value = `${TOKEN}.saas.yaks.app`
   let setup = setupOf({
@@ -424,4 +411,71 @@ test('a fix names the cause and never the change, which the purpose carries', ()
     setup.records[0].fix,
     'Another record still holds www.ada.com, an old A or CNAME record.',
   )
+})
+
+// The records a domain needs at its name, as the provider takes them, with the
+// ownership TXT every attachment has.
+let apexOf = (ns: string[], name = 'ada.com') =>
+  setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host: dnsHostOf(ns),
+    hosts: [{ name, target: 'origin' }],
+    ownership: {
+      record: {
+        type: 'TXT',
+        name: `_cf-custom-hostname.${name}`,
+        value: 'tok',
+      },
+      of: name,
+    },
+    answers: {},
+  })
+
+test('a provider that takes a record at the domain name gets the type it takes', () => {
+  equal(
+    apexOf(['x.ns.cloudflare.com']).records.map((r) => [r.type, r.name]),
+    [['CNAME', '@'], ['TXT', '_cf-custom-hostname']],
+  )
+  equal(apexOf(['dns1.registrar-servers.com']).records[0].type, 'ALIAS')
+  equal(apexOf(['maceio.ns.porkbun.com']).records[0].type, 'ALIAS')
+  equal(apexOf(['ns-15-a.gandi.net']).records[0].type, 'ALIAS')
+  equal(apexOf(['ns1.name.com']).records[0].type, 'ANAME')
+})
+
+test('a provider that takes no record at the domain name is asked for none there', () => {
+  equal(apexOf(['ns1.domaincontrol.com']).records.map((r) => r.type), ['TXT'])
+  equal(apexOf(['ns1.example.net']).records[0].type, 'CNAME')
+})
+
+test('a www record is written as its provider names it', () => {
+  let www = apexOf(['ns1.domaincontrol.com'], 'www.ada.com')
+  equal(www.records.map((r) => `${r.type} ${r.name}`), [
+    'CNAME www',
+    'TXT _cf-custom-hostname.www',
+  ])
+})
+
+test('directions name the provider, or any provider when it is not known', () => {
+  let godaddy = dnsHostOf(['ns1.domaincontrol.com'])
+  equal(
+    directionsOf('ada.com', godaddy, false).includes('Domain Portfolio'),
+    true,
+  )
+  equal(/forward|redirect/i.test(directionsOf('ada.com', godaddy, true)), false)
+  let any = directionsOf('ada.com', undefined, true)
+  equal(any.includes('Sign in where the DNS for ada.com is managed'), true)
+  equal(any.includes('refuses a record at the domain name'), true)
+  equal(/forward|redirect/i.test(any), false)
+})
+
+test('a bare name sent to www where its provider takes no record at it has no record and forwards', () => {
+  let setup = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host: dnsHostOf(['ns1.domaincontrol.com']),
+    hosts: [{ name: 'ada.com', to: 'www.ada.com' }],
+    answers: {},
+  })
+  equal([setup.records, setup.forwards], [[], true])
 })

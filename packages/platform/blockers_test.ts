@@ -28,7 +28,8 @@ import { sidecar } from '@yaks/ux/sidecar'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import { connectionsDoc } from '@yaks/connections/vocab'
-import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
+import { dnsHostOf } from '@yaks/domains/dns-hosts'
+import { setupOf } from '@yaks/domains/setup'
 import { domainsDoc } from '@yaks/domains/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { type Bundle, graph, mint } from '@yaks/graph'
@@ -690,16 +691,18 @@ test('a domain step’s own address opens it', () => {
 test('a bare domain is a step only where its provider takes a record there', () => {
   let steps = (ns: string) => {
     let host = dnsHostOf([ns])
-    let { records } = pointAt(
-      [
-        { type: 'CNAME', name: 'grove.org', value: 'origin.saas.yaks.app' },
-        { type: 'TXT', name: '_check.grove.org', value: 'token' },
-      ],
-      'grove.org',
+    let { records, provider } = setupOf({
+      platform: 'yaks.app',
+      zone: 'grove.org',
       host,
-    )
-    let dns = host && { title: host.title, page: host.page('grove.org') }
-    return site(new Map([['h', pointing({ records, dns })]])).length
+      hosts: [{ name: 'grove.org', target: 'origin' }],
+      ownership: {
+        record: { type: 'TXT', name: '_check.grove.org', value: 'token' },
+        of: 'grove.org',
+      },
+      answers: {},
+    })
+    return site(new Map([['h', pointing({ records, dns: provider })]])).length
   }
   // One that takes it, one that takes none, and one nobody knows.
   equal(

@@ -1,18 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { dnsHostOf, pointAt, relative } from './dns-hosts.ts'
-
-let cname = (name: string) => ({
-  type: 'CNAME',
-  name,
-  value: 'origin.saas.yaks.app',
-})
-let txt = (name: string) => ({ type: 'TXT', name, value: 'tok' })
-let at = (name: string, ns: string[]) =>
-  pointAt(
-    [cname(name), txt(`_cf-custom-hostname.${name}`)],
-    'ada.com',
-    dnsHostOf(ns),
-  )
+import { dnsHostOf, relative } from './dns-hosts.ts'
 
 test('a provider is told from its nameservers', () => {
   let of = (...ns: string[]) => dnsHostOf(ns)?.name
@@ -57,44 +44,4 @@ test('a record is named as its zone names it', () => {
     '_cf-custom-hostname.www',
   )
   equal(relative('ada.org', 'ada.com'), 'ada.org')
-})
-
-test('a provider that takes a record at the domain name gets the type it takes', () => {
-  equal(at('ada.com', ['x.ns.cloudflare.com']).records[0], cname('@'))
-  equal(at('ada.com', ['dns1.registrar-servers.com']).records[0].type, 'ALIAS')
-  equal(at('ada.com', ['maceio.ns.porkbun.com']).records[0].type, 'ALIAS')
-  equal(at('ada.com', ['ns-15-a.gandi.net']).records[0].type, 'ALIAS')
-  equal(at('ada.com', ['ns1.name.com']).records[0].type, 'ANAME')
-})
-
-test('a provider that takes no record at the domain name is asked for none there', () => {
-  let apex = at('ada.com', ['ns1.domaincontrol.com'])
-  equal(apex.records.map((r) => r.type), ['TXT'])
-  equal(/forward|redirect/i.test(apex.directions), false)
-})
-
-test('a record for www is written as its provider names it', () => {
-  let www = at('www.ada.com', ['ns1.domaincontrol.com'])
-  equal(www.records.map((r) => `${r.type} ${r.name}`), [
-    'CNAME www',
-    'TXT _cf-custom-hostname.www',
-  ])
-  equal(www.directions.includes('Domain Portfolio'), true)
-})
-
-test('a provider we do not know gets the directions for any provider', () => {
-  let any = at('ada.com', ['ns1.example.net'])
-  equal(any.records[0].type, 'CNAME')
-  equal(
-    any.directions.includes('Sign in where the DNS for ada.com is managed'),
-    true,
-  )
-  equal(any.directions.includes('refuses a record at the domain name'), true)
-  equal(/forward|redirect/i.test(any.directions), false)
-})
-
-test('a provider that takes the domain name as a CNAME gets the record there', () => {
-  let cf = at('ada.com', ['x.ns.cloudflare.com'])
-  equal(cf.records[0], cname('@'))
-  equal(cf.directions.includes('refuses a record'), false)
 })

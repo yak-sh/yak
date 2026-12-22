@@ -3,6 +3,12 @@
  * found: each record's line, what it is for or what to change, in a sentence a
  * person can read, and what the domain still waits on.
  *
+ * A record's `found` is the caller's. The hostname's own steps say when its
+ * site record (its dns step) and its ownership TXT (its ownership step) have
+ * arrived, and `setupOf` takes that as given. DNS answers feed only the fix
+ * sentences and the "Change the record for X from Y to Z" purpose; `setupOf`
+ * asks DNS for nothing.
+ *
  * @module
  */
 
@@ -194,19 +200,22 @@ export type Entry = {
   fix?: string
 }
 
-/** A hostname to point at the site, with the token its record names (`target`)
- * and whether its stage is `active` (every step done, as @yaks/cloudflare's
- * hostnames say), or a bare name pointing at another hostname (`to`). */
-export type Hosting = { name: string; target: string; active?: boolean } | {
+/** A hostname to point at the site: the token its record names (`target`), or a
+ * bare name pointing at another hostname (`to`). `found` is whether that record
+ * has arrived, as the caller reads it. */
+export type Hosting = { name: string; target: string; found?: boolean } | {
   name: string
   to: string
+  found?: boolean
 }
 
 /** What a person does to set a domain up: the provider's name and page, the
- * records to add with their standing, and whether the site is live. */
+ * records to add with their standing, whether the name only forwards (no
+ * record is asked for there), and whether the site is live. */
 export type Setup = {
   provider?: { title: string; page: string }
   records: Entry[]
+  forwards?: boolean
   waiting?: string
   live: boolean
 }
@@ -216,6 +225,11 @@ export type SetupInput = {
   zone: string
   host?: DnsHost
   hosts: Hosting[]
+  /** The ownership TXT record, the attached name it proves (`of`), and whether
+   * its ownership step is done (`found`). */
+  ownership?: { record: Rec; of: string; found?: boolean }
+  /** Whether the hostname's stage is active: its certificate is issued. */
+  active?: boolean
   answers: Record<string, Answer[]>
 }
 
@@ -266,42 +280,50 @@ export let onlyForwards = (
   host?: DnsHost,
 ): boolean => apex(name) && to == `www.${name}` && !takesBare(host)
 
+// What to do where the provider is not known.
+let unknownWhere = (zone: string) =>
+  `Sign in where the DNS for ${zone} is managed, usually the company the domain ` +
+  'was bought from. Open the DNS settings there and add each record, typing the ' +
+  'Name as shown; @ stands for the domain name.'
+
+// What to do about a record at the domain name where the provider is not known.
+let unknownApex =
+  'If the provider refuses a record at the domain name, add the record type the ' +
+  'provider offers for a name that points elsewhere, with the same value.'
+
+/** What to do where a record is added, for `host`'s provider, or for any
+ * provider in the zone `zone` when it is not known. `atApex` says the record is
+ * at the domain name, where an unknown provider may refuse it. */
+export let directionsOf = (
+  zone: string,
+  host: DnsHost | undefined,
+  atApex: boolean,
+): string =>
+  [
+    host ? host.where(zone) : unknownWhere(zone),
+    !host && atApex ? unknownApex : '',
+  ].filter(Boolean).join('\n\n')
+
 /** The setup for a domain: the provider's name and page, each record to add
- * with what it is for and whether DNS has it, and whether the site is live.
- * The records carry relative names, as the provider takes them, so nothing
- * here asks DNS for one: `answers` holds what DNS answered for each name
- * asked, keyed by the full name, and is the only DNS this reads. */
+ * with what it is for and whether it is found, whether the name only forwards,
+ * and whether the site is live. The records carry relative names, as the
+ * provider takes them. The site record sits at the domain name with the
+ * provider's bare type (`host.bare`): a provider that takes none there gets no
+ * record, and one not known gets a CNAME. */
 export let setupOf = (
-  { platform, zone, host, hosts, answers }: SetupInput,
+  { platform, zone, host, hosts, ownership, active, answers }: SetupInput,
 ): Setup => {
   let at = (name: string): Answer[] => answers[plain(name)] ?? []
-  let reached = (name: string, token: string): boolean =>
-    at(name).some((a) =>
-      a.type == 5 && plain(a.data) == plain(`${token}.saas.${platform}`)
-    )
-  // A bare name flattened at Cloudflare, or made with ALIAS or ANAME, answers
-  // the addresses its www answers: that is where it points.
-  let addressed = (name: string): string[] =>
-    at(name).filter((a) => a.type == 1 || a.type == 28).map((a) =>
-      plain(a.data)
-    )
-  let bareFound = (name: string, to: string): boolean => {
-    let atApex = addressed(name)
-    let atWww = addressed(to)
-    return atApex.length > 0 && atApex.every((ip) => atWww.includes(ip))
-  }
-  let sited = hosts.every((h) => !('target' in h) || reached(h.name, h.target))
-  let live = hosts.every((h) =>
-    !('target' in h) || (!!h.active && reached(h.name, h.target))
-  )
   let records = hosts.flatMap((h): Entry[] => {
+    let found = !!h.found
     if ('target' in h) {
+      let type = host && relative(h.name, zone) == '@' ? host.bare : 'CNAME'
+      if (!type) return []
       let rec: Rec = {
-        type: 'CNAME',
+        type,
         name: h.name,
         value: `${h.target}.saas.${platform}`,
       }
-      let found = reached(h.name, h.target)
       let fix = found ? undefined : fixOf(h.name, zone, host, answers)
       return [{
         purpose: lineOf(
@@ -310,7 +332,7 @@ export let setupOf = (
           rec,
           found ? undefined : heldBy(at(h.name), rec),
         ),
-        type: 'CNAME',
+        type,
         name: relative(h.name, zone),
         value: rec.value,
         found,
@@ -321,7 +343,6 @@ export let setupOf = (
     if (!takesBare(host)) return []
     let type = host.bare
     let rec: Rec = { type, name: h.name, value: h.to }
-    let found = bareFound(h.name, h.to)
     return [{
       purpose: lineOf(
         platform,
@@ -335,11 +356,26 @@ export let setupOf = (
       found,
     }]
   })
+  let forwards = hosts.some((h) => 'to' in h && onlyForwards(h, host))
+  // The ownership record is one more plain record, found once its step is done.
+  let proof: Entry[] = ownership
+    ? [{
+      purpose: purposeOf(platform, ownership.of, 'TXT'),
+      type: 'TXT',
+      name: relative(ownership.record.name, zone),
+      value: ownership.record.value,
+      found: !!ownership.found,
+    }]
+    : []
+  let all = [...records, ...proof]
+  let complete = all.every((r) => r.found)
+  let live = !!active && complete
   return {
     ...host ? { provider: { title: host.title, page: host.page(zone) } } : {},
-    records,
+    records: all,
+    ...forwards ? { forwards } : {},
     ...live ? {} : {
-      waiting: sited
+      waiting: complete
         ? 'Finishing up: the certificate for your site is still being issued.'
         : 'Waiting for DNS to show the records above.',
     },

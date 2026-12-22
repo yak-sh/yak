@@ -67,12 +67,19 @@ import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
-import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
-import { lined, onlyForwards, waitingOn } from '@yaks/domains/setup'
+import { dnsHostOf, relative } from '@yaks/domains/dns-hosts'
 import {
+  directionsOf,
+  onlyForwards,
+  setupOf,
+  waitingOn,
+} from '@yaks/domains/setup'
+import {
+  type Answer,
   doh,
   hasMx,
   nearestZone,
+  plain,
   type Reply,
   type Type,
 } from '@yaks/domains/doh'
@@ -244,14 +251,40 @@ let standing = async (env: Env, row: Hostname) => {
 let sought = (env: Env, row: Hostname, now: { records: Rec[] } | null) =>
   now?.records.length ? now.records : records(row.name, env, row.verification)
 
+// The DNS answers a setup's purpose and fix read, asked here for the names
+// they need: each name's records of each type, keyed by the plain name. A
+// lookup that fails is reported and reads as no answer.
+let answersOf = async (
+  env: Env,
+  asks: readonly (readonly [string, readonly Type[]])[],
+): Promise<Record<string, Answer[]>> => {
+  let pairs = asks.flatMap(([name, types]) =>
+    types.map((t) => [name, t] as const)
+  )
+  let replies = await Promise.all(
+    pairs.map(([name, type]) =>
+      lookup(env, name, type).catch((e): Reply =>
+        report(e, 'look up a record', name) ?? { Status: 2 }
+      )
+    ),
+  )
+  let out: Record<string, Answer[]> = {}
+  pairs.forEach(([name], i) => {
+    let key = plain(name)
+    out[key] = [...out[key] ?? [], ...replies[i].Answer ?? []]
+  })
+  return out
+}
+
 /**
- * How the domain attachment `row` stands live, for its setup step
+ * How the domain attachment `row` stands, for its setup step
  * (@yaks/platform/blockers `Pointing`): live once its ownership is verified
- * and its certificate active, else what it still waits on in plain words,
- * with its records and directions written for the DNS provider its
- * nameservers name (@yaks/domains/dns-hosts). Asking Cloudflare also keeps
- * the row's stage, as domain_status does, so the step turns done on its own
- * the moment the domain serves.
+ * and its certificate active, else what it still waits on in plain words, and
+ * the records to add where its DNS is managed, each found or not. The records
+ * are `setupOf`'s, given what this look found: the site record once its dns
+ * step is done, the ownership TXT once its ownership step is done. Asking
+ * Cloudflare also keeps the row's stage, as domain_status does, so the step
+ * turns done on its own the moment the domain serves.
  */
 export let pointingOf = async (
   env: Env,
@@ -275,26 +308,52 @@ export let pointingOf = async (
   let zone = where?.zone ?? registered(row.name)
   let host = where ? dnsHostOf(where.ns) : undefined
   let given = sought(env, row, now)
-  let asked = await lined(
-    given,
-    hostApex(env),
-    row.name,
-    // Unanswered, the record reads as one to add.
-    (name, type) =>
-      lookup(env, name, type).catch((e) =>
-        report(e, 'look up a record', name) ?? { Status: 2 }
-      ),
+  let site = given.find((r) => r.type == 'CNAME')
+  let proof = given.find((r) => r.type == 'TXT')
+  // DNS is asked for a purpose or a fix only while the site record has not arrived.
+  let answers: Record<string, Answer[]> = site?.found ? {} : await answersOf(
+    env,
+    [
+      [row.name, ['CNAME', 'A', 'AAAA']],
+      [`${row.name}.${zone}`, ['CNAME']],
+    ],
   )
-  let to = pointAt(asked, zone, host)
+  let setup = setupOf({
+    platform: hostApex(env),
+    zone,
+    ...host ? { host } : {},
+    hosts: [{ name: row.name, target: 'origin', found: !!site?.found }],
+    ...proof
+      ? {
+        ownership: {
+          record: proof,
+          of: row.name,
+          found: !!proof.found,
+        },
+      }
+      : {},
+    active: now?.stage == 'active',
+    answers,
+  })
   return {
     ...base,
-    live: now?.stage == 'active',
+    live: setup.live,
     pending: now ? waitingOn(given) : ['Its status is unavailable right now.'],
-    records: to.records,
-    directions: to.directions + '\n\nRecords are usually found within ' +
+    records: setup.records.map(({ purpose, type, name, value, found }) => ({
+      purpose,
+      type,
+      name,
+      value,
+      found,
+    })),
+    directions: directionsOf(
+      zone,
+      host,
+      relative(row.name, zone) == '@',
+    ) + '\n\nRecords are usually found within ' +
       'minutes and sometimes take a day. This step checks itself off once ' +
       `${row.name} is live.`,
-    ...host ? { dns: { title: host.title, page: host.page(zone) } } : {},
+    ...setup.provider ? { dns: setup.provider } : {},
   }
 }
 
