@@ -161,6 +161,18 @@ test('billing cadence follows the configured or previously sold price', () => {
   equal(read(priced('old_annual'), pricing).per, undefined)
 })
 
+test('a subscription says when its period began and how it is paid', () => {
+  let START = PERIOD - 365 * 86400
+  let items = {
+    data: [{ current_period_start: START, current_period_end: PERIOD }],
+  }
+  let card = read(sub({ items }))
+  equal([card.from, card.until, card.method], [at(START), at(PERIOD), 'card'])
+  let invoiced = read(sub({ items, collection_method: 'send_invoice' }))
+  equal([invoiced.from, invoiced.method], [at(START), 'invoice'])
+  equal(read(sub()).from, null)
+})
+
 test('cancelled but paid through says both', () => {
   let renewing = read(sub())
   equal([renewing.until, renewing.ending], [at(PERIOD), null])

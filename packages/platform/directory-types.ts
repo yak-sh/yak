@@ -39,8 +39,12 @@ export type Plan = {
   customer: string
   subscription: string
   status: string
+  /** when the current period began */
+  from?: string | null
   until: string | null
   ending: string | null
+  /** how the period is paid for */
+  method?: 'card' | 'invoice' | null
   at: string
 }
 

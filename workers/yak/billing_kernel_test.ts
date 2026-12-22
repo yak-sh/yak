@@ -123,6 +123,7 @@ test(
         paid?.until,
         new Date(sub.current_period_end * 1000).toISOString(),
       )
+      assertEquals(paid?.method, 'card')
 
       // ---- the same event again. At-least-once delivery is the normal case,
       // and it must write nothing at all rather than write the same thing twice.

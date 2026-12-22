@@ -75,10 +75,15 @@ export type Subscription = {
   per?: Per
   /** the provider's own word for where it stands ({@link Plans.standing}) */
   status: string
+  /** when the current period began */
+  from: string | null
   /** when the period paid for runs out */
   until: string | null
   /** set only when it will not renew: when it stops, or stopped */
   ending: string | null
+  /** how each period is paid for: a card charged on its own, or an invoice
+   * sent to be paid */
+  method: 'card' | 'invoice'
   /** what it was bought with ({@link Checkout.tags}) */
   tags: Tags
 }

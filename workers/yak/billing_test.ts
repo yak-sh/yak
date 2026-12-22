@@ -29,6 +29,7 @@ import { begun } from '@yaks/platform/trial'
 
 let AT = '2026-09-03T12:00:00.000Z'
 let LATER = '2026-09-03T13:00:00.000Z'
+let FROM = '2026-08-21T14:13:20.000Z'
 let UNTIL = '2026-09-21T14:13:20.000Z'
 let PRO = ['price_pro_month', 'price_pro_year']
 let ENV = {
@@ -46,8 +47,10 @@ let sub = (over: Partial<Subscription> = {}): Subscription => ({
   payer: 'cus_1',
   tier: 'plus',
   status: 'active',
+  from: FROM,
   until: UNTIL,
   ending: null,
+  method: 'card',
   tags: { space: 'space-eid' },
   ...over,
 })
@@ -78,8 +81,10 @@ test('a paying subscription keeps the tier its price buys, and the rest are free
     customer: 'cus_1',
     subscription: 'sub_1',
     status: 'active',
+    from: FROM,
     until: UNTIL,
     ending: null,
+    method: 'card',
     at: AT,
   })
 })
@@ -235,7 +240,7 @@ test('another subscription replaces the plan only when its standing is better', 
 
 test('a first plan is never stale', () => {
   assert(!stale(null, plan(), standing))
-  assertEquals(Object.keys(moved(null, plan())).length, 7)
+  assertEquals(Object.keys(moved(null, plan())).length, 9)
 })
 
 test('a plan is bought when a space moves onto a paid plan, and only then', () => {

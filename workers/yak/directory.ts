@@ -1412,8 +1412,10 @@ let planOf = (r: Row): Plan | null =>
       customer: r.plan.customer ?? '',
       subscription: r.plan.subscription ?? '',
       status: r.plan.status ?? '',
+      from: r.plan.from ?? null,
       until: r.plan.until ?? null,
       ending: r.plan.ending ?? null,
+      method: r.plan.method ?? null,
       at: r.plan.at ?? '',
     }
     : null

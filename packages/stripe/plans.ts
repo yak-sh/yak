@@ -239,8 +239,10 @@ export let read = (sub: Sub, pricing?: Pricing): Subscription => {
     tier,
     ...per ? { per } : {},
     status,
+    from: when(periodStart(sub)),
     until: when(periodEnd(sub)),
     ending: ending(sub, status),
+    method: sub.collection_method == 'send_invoice' ? 'invoice' : 'card',
     tags: { ...sub.metadata },
   }
 }

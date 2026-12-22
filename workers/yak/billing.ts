@@ -142,8 +142,10 @@ let none: Plan = {
   customer: '',
   subscription: '',
   status: '',
+  from: null,
   until: null,
   ending: null,
+  method: null,
   at: '',
 }
 
@@ -155,8 +157,10 @@ export let planOf = (sub: Subscription, at: string, stands: Stands): Plan => ({
   customer: sub.payer,
   subscription: sub.id,
   status: sub.status,
+  from: sub.from,
   until: sub.until,
   ending: sub.ending,
+  method: sub.method,
   at,
 })
 

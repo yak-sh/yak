@@ -754,6 +754,13 @@
           "stamped": true,
           "description": "that subscription's status as Stripe last said it (`active`, `past_due`, `canceled`, …), mirrored by the webhook and never moved by anything here: Stripe's state machine, not ours"
         },
+        "from": {
+          "$id": "urn:uuid:001cba97-5349-41b4-96c5-e76c0be942b4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the current period began"
+        },
         "until": {
           "$id": "urn:uuid:b3da10ec-38f4-44cb-82b4-1cd6da2118b3",
           "type": "string",
@@ -768,6 +775,13 @@
           "stamped": true,
           "description": "when a subscription that will not renew stops paying"
         },
+        "method": {
+          "$id": "urn:uuid:eb6237c6-350b-4e26-bb60-b3a9946e5a0b",
+          "type": "string",
+          "enum": ["card", "invoice"],
+          "stamped": true,
+          "description": "how the period is paid for: a card charged on its own, or an invoice sent and paid by check or bank transfer"
+        },
         "at": {
           "$id": "urn:uuid:7014795d-b7db-49e8-830b-84d4197bfbe8",
           "type": "string",
@@ -776,7 +790,7 @@
           "description": "when the Stripe event the row was derived from was created"
         }
       },
-      "description": "what a space pays for: a function of one Stripe subscription, derived whole from it on every webhook. The platform writes it and no client can."
+      "description": "what a space pays for, its current period (`from` to `until`) and how that period is paid (`method`). Where it names a subscription it is derived whole from that subscription on every webhook. The platform writes it and no client can."
     },
     "overage": {
       "$id": "urn:uuid:0a05235e-47cc-4f42-acb5-6118b087e978",

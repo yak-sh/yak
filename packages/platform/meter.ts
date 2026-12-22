@@ -135,8 +135,10 @@ export type MeteredRow = {
     per?: 'month' | 'year' | null
     subscription?: string | null
     status?: string | null
+    from?: string | null
     until?: string | null
     ending?: string | null
+    method?: 'card' | 'invoice' | null
     at?: string | null
   }
   comped?: { until: string }
