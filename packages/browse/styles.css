@@ -1085,13 +1085,8 @@ html {
 .Show_MailVal-verified {
   color: var(--positive);
 }
-.Show_MailVal-unverified,
-.Show_MailFault {
+.Show_MailVal-unverified {
   color: var(--negative);
-}
-.Show_MailFault {
-  grid-column: 1 / -1;
-  overflow-wrap: anywhere;
 }
 .Show_Comments {
   display: inline-flex;

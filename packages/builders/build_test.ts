@@ -1149,6 +1149,30 @@ for (let failure of ['interrupted', 'refusal']) {
   })
 }
 
+for (
+  let [kind, mark, words, reason] of [
+    ['refusal', { code: 'limit' }, 'Budget spent', 'limit: Budget spent'],
+    ['exception', {}, 'TypeError: no file', 'TypeError: no file'],
+  ] as [string, Comp, string, string][]
+) {
+  test(`a build whose model turn ended in a ${kind} says its words`, async () => {
+    let { g, runner } = await shop()
+    await g.apply([source('a'), {
+      ...builder('$s .doc.title=Source', toolEid('builder_model')),
+      using: { model: ids.model },
+    }])
+    let build = await runOf(g, ['a'])
+    await drive(g, runner, build)
+    let [session] = await rows(g, '.session')
+    let ask = crypto.randomUUID()
+    await g.apply([
+      asked(session.entity.eid, 2, ask, 'completed'),
+      { ...replied(session.entity.eid, 3, ask, words), [kind]: mark },
+    ], { trusted: true })
+    assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
+  })
+}
+
 // A build of a model builder, and a way to cut off the ask its call makes.
 let cutting = async () => {
   let { g, runner } = await shop({ now: noon })
@@ -1168,6 +1192,9 @@ let cutting = async () => {
       interrupted: { code },
       failed: { reason },
       ...sent ? { submitted: { at: noon() } } : {},
+    }, {
+      ...replied(session.entity.eid, 3, ask, reason),
+      refusal: { code },
     }], { trusted: true })
   }
   // The wake the build's newest call waits on.

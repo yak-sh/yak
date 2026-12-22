@@ -75,7 +75,6 @@ let Frame = block('div', 'Show', {
   Mail: 'div',
   MailKey: 'span',
   MailVal: 'span',
-  MailFault: 'span',
   Comments: 'span',
   Runs: 'div',
   Boards: 'div',
@@ -103,7 +102,6 @@ let {
   Mail: MailEl,
   MailKey,
   MailVal,
-  MailFault,
   Comments: Talk,
   Runs: RunsEl,
   Boards: BoardsEl,
@@ -251,7 +249,6 @@ export let Mail = ({ e }: { e: Ent }) => {
   // mail column: delivered = sent, failed = attempted-and-failed, neither =
   // pending. `at` stays on the row as the arrival DATA.
   let sent = e.delivered?.at
-  let fault = e.failed?.reason
   return (
     <MailEl>
       <MailField name='from'>{m.from || '?'}</MailField>
@@ -283,12 +280,16 @@ export let Mail = ({ e }: { e: Ent }) => {
           </MailField>
         )
         : <MailField name='status'>pending</MailField>}
-      {fault && <MailFault>{fault}</MailFault>}
     </MailEl>
   )
 }
 
 // ---- the sections ----
+
+// Why it failed, in the words of whatever refused: a build, a letter or
+// anything else wearing `failed{reason}`.
+export let Failed = ({ e }: { e: Ent }) =>
+  e.failed?.reason ? <ErrorNotice>{e.failed.reason}</ErrorNotice> : null
 
 // The body is markdown, drawn by @yaks/markdown, where markup a body wrote
 // stays words (a body can come from anyone who mails the fleet); double-click opens its Edit, which swaps in the raw
@@ -816,6 +817,7 @@ export let Show = (
       <Entity eid={e.eid} view='Meta' chip />
       <Snoozing e={e} />
       <Entity eid={e.eid} view='Mail' />
+      <Entity eid={e.eid} view='Failed' />
       <Decision e={e} />
       <Keys e={e} />
       <Entity eid={e.eid} view='Full.Body' />
@@ -834,6 +836,7 @@ export let CardFull = ({ e }: { e: Ent }) => (
     <Entity eid={e.eid} view='Meta' />
     <Snoozing e={e} />
     <Entity eid={e.eid} view='Mail' />
+    <Entity eid={e.eid} view='Failed' />
     <Decision e={e} />
     <Keys e={e} />
     <Entity eid={e.eid} view='Full.Body' mod='bare' />

@@ -17,10 +17,12 @@ import type { Vocab } from '@yaks/vocab'
 import { next, WAKE } from '@yaks/wake'
 import { BUILD, clock, due, type Options, reconcile } from './build.ts'
 import { answer, Malformed, spent } from './answer.ts'
+import { textOf } from '@yaks/session'
 import { adapted, modelToolEid } from './model.ts'
 import { STEP, stepOf } from './agent.ts'
 import { preserve } from './preserve.ts'
 import { type Runner, toolEid } from '@yaks/tools'
+import { refusalText } from '@yaks/tools/errors'
 
 let str = (c: Comp | undefined, prop: string): string =>
   c?.[prop] == null ? '' : String(c[prop])
@@ -217,14 +219,25 @@ async (
     }
     return
   }
-  if ((said.interrupted || said.failed || said.refusal) && said.entry) {
+  if (
+    (said.interrupted || said.failed || said.refusal || said.exception) &&
+    said.entry
+  ) {
     let [session] = await tx.get([str(comp(said, 'entry'), 'session')])
     // Only a turn that failed for good ends the call: a tool's refusal is
     // answered to the model, and a failed request is asked again.
     if (str(comp(session, 'session'), 'status') != 'failed') return
+    // The line beside a cut-off ask repeats it: the ask itself says above
+    // whether the build asks again or fails.
+    let [ask] = await tx.get([str(comp(said, 'output'), 'source')])
+    if (ask?.interrupted && ask.failed) return
+    // A refusal's or an exception's words are the content beside it.
     await ending(
       str(comp(said, 'failed'), 'reason') ||
-        str(comp(said, 'refusal'), 'message') || 'Model session failed',
+        refusalText(
+          str(comp(said, 'refusal') ?? comp(said, 'interrupted'), 'code'),
+          textOf(said),
+        ) || 'Model session failed',
     )
   }
 }

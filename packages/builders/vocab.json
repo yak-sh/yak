@@ -587,6 +587,7 @@
       "created": [
         "attempt",
         "refusal",
+        "exception",
         "interrupted",
         "failed",
         "completed"

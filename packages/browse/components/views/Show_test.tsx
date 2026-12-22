@@ -87,6 +87,25 @@ test('task acceptance is a distinct Markdown section', () => {
   }
 })
 
+test('a failed build says why on its page', () => {
+  let reason = 'limit: What is left of the budget is too little for this call.'
+  cache.value = {
+    build: {
+      entity: { eid: 'build' },
+      build: { eid: 'build', variant: 'main' },
+      failed: { eid: 'build', at: '2026-12-10T14:04:02.857Z', reason },
+    },
+  }
+  let e = ent('build')
+  let { root, free } = mount(h(resolve(e, 'Full').Render, { e, chat: false }))
+  try {
+    assertEquals(root.querySelector('.ErrorNotice_Text')?.textContent, reason)
+  } finally {
+    free()
+    cache.value = {}
+  }
+})
+
 // Assembly and renderer selection are fixtures; this case checks the absent
 // section's paint, not constructing a live replica entity.
 let noCriteriaRow = {

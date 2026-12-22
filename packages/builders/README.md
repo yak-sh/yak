@@ -269,6 +269,10 @@ minute and doubles to an hour (`AGAIN`):
   have been paid for the lost answer; a second generation costs less than a
   failed build.
 
+A model turn that ends any other way without an answer fails its build at once,
+and `failed{reason}` says why in the session's own words: a refusal's code and
+message (`limit: What is left of the budget…`), or the error that was thrown.
+
 A late answer cannot fail a newer call.
 
 ## Building on demand

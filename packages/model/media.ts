@@ -58,7 +58,7 @@ export let recoveredMedia = async (
   if (!receipt) {
     throw new ModelError(
       'media_missing',
-      'No private media receipt for this call',
+      'No answer was saved for this call: it was cut off before one arrived',
     )
   }
   if (receipt.complete === false) {

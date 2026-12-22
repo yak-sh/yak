@@ -325,7 +325,8 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     let lost = await receipted(undefined, {}, {
       code: 'media_missing',
       interrupted: true,
-      reason: 'No private media receipt for this call',
+      reason:
+        'No answer was saved for this call: it was cut off before one arrived',
     })
     await store.apply(lost.rows)
     await host.delivered(lost.job)
