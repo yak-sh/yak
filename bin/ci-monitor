@@ -1,10 +1,12 @@
 #!/bin/sh
 # Report a broken CI run on main to the tracker (bench/ci.ts). Cron runs it from
-# the main checkout every minute, so a red gate reaches its session within one;
-# a pass ends before the next starts:
+# the main checkout every minute. A pass that finds main newly red runs what
+# failed at the commits since it was green, on the run machine, which takes a
+# minute or a few; the lock keeps the next pass out until it ends:
 #
 #   * * * * *  bin/ci-monitor >> ~/.tasks-ci.log 2>&1
 set -u
 export PATH="$HOME/.deno/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin"
 cd "$(dirname "$0")/.." || exit 1
-exec timeout -k 5 50 deno run -A bench/ci.ts "$@"
+mkdir -p "$HOME/.cache/yak/ci"
+exec flock -n "$HOME/.cache/yak/ci/lock" timeout -k 5 900 deno run -A bench/ci.ts "$@"

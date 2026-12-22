@@ -150,7 +150,8 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 // tests of a run by id, each `name file`), `commits` (each commit's paths) and
 // `fix` (a fault's resolution); b was landed by session s for task t. The log
 // of each run in `unread` fails its first read, and each run in `stopped` was
-// cancelled rather than failed. Says each report's message, and the last
+// cancelled rather than failed. Given `red`, a test can be run at a commit, and
+// fails at those `red` names. Says each report's message, and the last
 // one's context in `context`.
 let context: Record<string, unknown> = {}
 let told = async (
@@ -163,10 +164,15 @@ let told = async (
     imports = {} as Record<string, string[]>,
     unread = [] as number[],
     stopped = [] as number[],
+    red = undefined as Record<string, string[]> | undefined,
   } = {},
 ) => {
   let sent: string[] = [], order = Object.keys(commits), tried = new Set()
   let doors: Doors = {
+    // Each test fails at the commits `red` names for it.
+    probe: red &&
+      (() => (sha, them) =>
+        Promise.resolve(them.filter((f) => red[f.name]?.includes(sha)))),
     cancelled: (r) => Promise.resolve(stopped.includes(r.databaseId)),
     log: (r) =>
       unread.includes(r.databaseId) && !tried.has(r.databaseId)
@@ -369,4 +375,69 @@ test('a run without failure details never inherits another run’s blame', async
     during: { kind: 'ci' },
     tags: { job: 'ci', workflow: 'gate' },
   })
+})
+
+test('each break is blamed on the commit its test first fails at, not one that changed files beside it', async () => {
+  // b breaks lens and c breaks cog, in files neither test names; d is beside both.
+  let sent = await told(
+    [['ok', 'cancelled', 'cancelled', 'red']],
+    { 4: ['lens w/lens_test.ts', 'cog p/cog_test.ts'] },
+    { a: [], b: ['x/a.ts'], c: ['x/b.ts'], d: ['w/x.ts', 'p/y.ts'] },
+    { red: { lens: ['b', 'c', 'd'], cog: ['c', 'd'] } },
+  )
+  equal(sent, [
+    'gate failed on main: lens (w/lens_test.ts); since b (b) run/4; it passes on the commit before',
+    'gate failed on main: cog (p/cog_test.ts); since c (c) run/4; it passes on the commit before',
+  ])
+})
+
+test('a failure a failed check hid is blamed on the commit before that check’s run', async () => {
+  // b breaks lens, but a check fails first in b's run; c only comes after.
+  let sent = await told(
+    [['ok', 'red'], ['red']],
+    { 2: ['cog p/cog_test.ts'], 3: ['lens w/lens_test.ts'] },
+    { a: [], b: ['p/y.ts'], c: ['w/x.ts'] },
+    { listed: 1, red: { cog: ['b'], lens: ['b', 'c'] } },
+  )
+  equal(
+    sent[1],
+    'gate failed on main: lens (w/lens_test.ts); since c (c) run/3',
+  )
+  sent = await told(
+    [['ok', 'red'], ['red']],
+    { 2: ['cog p/cog_test.ts'], 3: ['lens w/lens_test.ts'] },
+    { a: [], b: ['p/y.ts'], c: ['w/x.ts'] },
+    { listed: 2, red: { cog: ['b'], lens: ['b', 'c'] } },
+  )
+  equal(
+    sent[1],
+    'gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it passes on the commit before',
+  )
+})
+
+test('a test fixed and broken again while main stays red is a new break', async () => {
+  let sent = await told(
+    [['ok', 'red'], ['red'], ['red']],
+    {
+      2: ['lens w/lens_test.ts', 'cog p/cog_test.ts'],
+      3: ['cog p/cog_test.ts'],
+      4: ['lens w/lens_test.ts', 'cog p/cog_test.ts'],
+    },
+    { a: [], b: ['w/x.ts', 'p/x.ts'], c: ['w/x.ts'], d: ['w/x.ts'] },
+    { red: { lens: ['b', 'd'], cog: ['b', 'c', 'd'] } },
+  )
+  equal(sent.slice(2), [
+    'gate failed on main: lens (w/lens_test.ts); since d (d) run/4; it passes on the commit before',
+    'gate failed on main: cog (p/cog_test.ts); since b (b) run/4; it first failed in run/2; it passes on the commit before',
+  ])
+})
+
+test('a failure that passes when run again is blamed by its files', async () => {
+  equal(
+    await told([['ok', 'red']], { 2: ['lens w/lens_test.ts'] }, {
+      a: [],
+      b: ['w/x.ts'],
+    }, { red: {} }),
+    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
+  )
 })

@@ -2,6 +2,13 @@ import { getPriority, setPriority } from 'node:os'
 
 let REMOTE = 'YAK_CHECK_REMOTE'
 
+/** How a check runs on the run machine: compared with the commit it is given,
+ * never dispatched again from there, and within its share of the slice. */
+export let CHECKED: { env: Record<string, string>; limits: string[] } = {
+  env: { TASKS_TEST_BASE: 'HEAD', YAK_MACHINE: '', [REMOTE]: '1' },
+  limits: ['MemoryMax=6G', 'MemorySwapMax=0', 'CPUWeight=100', 'IOWeight=10'],
+}
+
 /** Verification yields CPU and disk bandwidth to the work it checks. */
 export let backgroundCheck = async (): Promise<void> => {
   if (Deno.build.os != 'linux') return
@@ -37,15 +44,9 @@ export let onRunner = async (
   let from = () => at ??= base()
   let whole = args.includes('--all')
   return await elsewhere(['deno', 'task', task, ...args], {
+    ...CHECKED,
     from,
-    env: { TASKS_TEST_BASE: 'HEAD', YAK_MACHINE: '', [REMOTE]: '1' },
     before: before && (async () => before(await from())),
-    limits: [
-      'MemoryMax=6G',
-      'MemorySwapMax=0',
-      'CPUWeight=100',
-      'IOWeight=10',
-    ],
     whole,
   })
 }

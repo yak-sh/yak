@@ -4,12 +4,16 @@
  * A red run is broken: a check or a test failed. What a test took fails
  * nothing (bin/test-budget.ts). Its report names what failed, read from the
  * run's log, and the commit that broke it. Each failing test or check is
- * blamed once, in the run it first fails in since main was last green: of the
- * commits after the run before that one up to it, the one that changed where
- * the most of that run's new failures live (`culprits`), else that run's own. A run that leaves it out (a
- * check failed before the tests ran) does not clear its blame, so a commit
- * that only came after it failed is never blamed for it, and a later report
- * names the run it first failed in. A run's failures report under the fault
+ * blamed in the run it first fails in since main was last green, on the commit
+ * that first turned it red, found by running it at the commits between
+ * (./first-red.ts). One that cannot be found so (it passes when run alone, or
+ * the run machine is out of reach) is blamed by its files: of the commits
+ * after the run before that one up to it, the one that changed where the most
+ * of that run's new failures live (`culprits`), else that run's own. A failure
+ * a run leaves out either passed there or was hidden by a check that failed
+ * before the tests ran, so when it fails again it is searched for again, and
+ * keeps its blame unless the search finds another. A later report names the
+ * run it first failed in. A run's failures report under the fault
  * of the commit each was blamed on, so each red run of a workflow that stays
  * red adds a hit to its open bugs, and each new breakage is a bug of its own,
  * however long main stays red. The report names the session that landed the
@@ -32,6 +36,19 @@
 import { configPath, read } from '../packages/cli/config.ts'
 import { reporter, revision } from '../packages/cli/report.ts'
 import { member } from '../bin/test-changes.ts'
+import {
+  type Failed,
+  firstRed,
+  onMachine,
+  type Probe,
+  probing,
+  red as test,
+  runnable,
+} from './first-red.ts'
+
+/** How long one pass may search for the commits that broke main, within the
+ * time bin/ci-monitor gives it. */
+let SEARCH = 8 * 60_000
 
 export let WORKFLOWS = ['gate', 'publish']
 
@@ -52,35 +69,40 @@ export type Run = {
 export type Seen = Record<string, number>
 
 /** What broke a failure: the commit, the session that landed it and the
- * task it was for, when the box recorded them, and the run it first failed
- * in. */
+ * task it was for, when the box recorded them, the run it first failed in,
+ * whether running it found the commit, and whether the newest run left the
+ * failure out. */
 export type Broke = {
   sha: string
   subject: string
   session?: string
   task?: string
   first?: string
+  ran?: boolean
+  missed?: boolean
 }
 
 /** Each failing test or check by name, and what broke it. */
 export type Blamed = Record<string, Broke>
 
-/** What a workflow is red with: its newest red run, and what each failure
- * since main was last green was blamed on. */
-export type Red = { last: Run; blamed: Blamed }
+/** What a workflow is red with: its newest red run, what each failure since
+ * main was last green was blamed on, and that green commit, when known. */
+export type Red = { last: Run; blamed: Blamed; green?: string }
 
 /** What the watcher keeps between passes: each workflow's newest run seen,
  * and what it is red with. */
 export type State = { seen: Seen; red: Record<string, Red> }
 
 /** Reports a red run, given the run that finished before it (a failure or a
- * success, when known) and what the failures up to then were blamed on, and
+ * success, when known), what the failures up to then were blamed on, and the
+ * commit main was last green at, when known, and
  * answers what its own failures are blamed on. */
 export type Report = (
   workflow: string,
   run: Run,
   before: Run | undefined,
   blamed: Blamed,
+  green?: string,
 ) => Promise<Blamed>
 
 /** Reports each red run since the latest success once, oldest first, so a
@@ -118,17 +140,23 @@ export let watch = async (
       let current = kept &&
         (green < 0 || kept.last.databaseId > rows[green].databaseId)
       let blamed = current ? kept.blamed : {}
+      let passed = rows[green]?.headSha ?? (current ? kept.green : undefined)
       let before = (run: Run) =>
         said.find((r) => r.databaseId < run.databaseId) ??
           (current && kept.last.databaseId < run.databaseId
             ? kept.last
             : undefined)
       for (let run of fresh.reverse()) {
-        blamed = await report(workflow, run, before(run), blamed)
+        blamed = await report(workflow, run, before(run), blamed, passed)
       }
       seen[workflow] = said[0].databaseId
-      if (failures.length) red[workflow] = { last: failures[0], blamed }
-      else delete red[workflow]
+      if (failures.length) {
+        red[workflow] = {
+          last: failures[0],
+          blamed,
+          ...passed ? { green: passed } : {},
+        }
+      } else delete red[workflow]
     } catch (e) {
       console.error(`${workflow} is read again next pass: ${e}`)
     }
@@ -212,6 +240,16 @@ export let contains = async (commit: string, fix: string): Promise<boolean> => {
   return code != 1
 }
 
+/** Whether `commit` has `file`. */
+let holds = async (commit: string, file: string): Promise<boolean> => {
+  let { success } = await new Deno.Command('git', {
+    args: ['cat-file', '-e', `${commit}:${file}`],
+    stdout: 'null',
+    stderr: 'null',
+  }).output()
+  return success
+}
+
 /** A failure its fault's resolution explains: its commit predates the fix.
  * Each fault's fix is read once per pass. */
 export let predates = (
@@ -225,10 +263,6 @@ export let predates = (
     return !!fix && !(await has(run.headSha, fix))
   }
 }
-
-/** A test or check that failed, the file it lives in, when known, and the
- * files that file imports, when read. */
-export type Failed = { name: string; file?: string; imports?: string[] }
 
 // A line of `gh run view --log-failed`: its job, its step, a timestamp, then
 // what the step printed.
@@ -253,12 +287,12 @@ export let failing = (log: string): Failed[] => {
   for (let line of log.split('\n')) {
     let [, step, said] = line.match(LINE) ?? []
     if (said == undefined) continue
-    let test = said.match(/^(.+) => \.\/(\S+?)(?::\d+:\d+)?$/)
+    let named = test(said)
     // The checks' closing line ends at the names; the tests' goes on.
     let checks = said.match(
       /^FAILED \| \d+ passed \| \d+ failed: ([^|]+) \(\S+\)$/,
     )
-    if (test) tests.set(said, { name: test[1], file: test[2] })
+    if (named) tests.set(said, named)
     else if (checks) {
       for (let name of checks[1].split(', ')) tests.set(name, { name })
     } else if (said.startsWith('##[error]')) steps.add(step)
@@ -335,8 +369,9 @@ let MOST = 5
 ///   -> 'gate failed on main: t (a_test.ts); since abcdef012 (Land it) u'
 /// said('gate', { url: 'u2' } as Run, { sha: 'abcdef0123', subject: 'Land it', first: 'u1' }, [{ name: 't' }])
 ///   -> 'gate failed on main: t; since abcdef012 (Land it) u2; it first failed in u1'
-/** A red run's report: what failed, the commit that broke it, and the run it
- * first failed in when that was an earlier one. */
+/** A red run's report: what failed, the commit that broke it, the run it first
+ * failed in when that was an earlier one, and whether running it at the commit
+ * before showed it passing. */
 export let said = (
   workflow: string,
   run: Run,
@@ -352,9 +387,10 @@ export let said = (
   let first = broke.first && broke.first != run.url
     ? `; it first failed in ${broke.first}`
     : ''
+  let ran = broke.ran ? '; it passes on the commit before' : ''
   return `${workflow} failed on main: ${what}; since ${
     broke.sha.slice(0, 9)
-  } (${broke.subject}) ${run.url}${first}`
+  } (${broke.subject}) ${run.url}${first}${ran}`
 }
 
 /** What reporting a red run reads, and where it sends the report. */
@@ -374,6 +410,9 @@ export type Doors = {
   cancelled: (run: Run) => Promise<boolean>
   /** `git log --format=%x00%H%x09%s --name-only` after `from` up to `to` */
   history: (from: string | undefined, to: string) => Promise<string>
+  /** runs failures at a commit, compared with `base` as the gate was; without
+   * it each is blamed by its files */
+  probe?: (base: string) => Probe
   /** the files a test file imports, as paths from the repository's root */
   imports: (file: string) => Promise<string[]>
   /** who landed a commit and for what */
@@ -415,12 +454,41 @@ export let reporting = (doors: Doors) => {
     }
     return reads.get(file)!
   }
-  // What broke each of `now`, each commit's lander read once.
-  let blame = async (run: Run, before: Run | undefined, now: Failed[]) => {
+  // The commit that first turned each of `now` red, where running it says.
+  let turned = async (
+    run: Run,
+    before: Run | undefined,
+    green: string | undefined,
+    now: Failed[],
+  ) => {
+    let from = green ?? before?.headSha, able = now.filter(runnable)
+    if (!doors.probe || !from || !able.length) return new Map<string, Change>()
+    let changes = changed(await doors.history(from, run.headSha))
+    let line = [from, ...changes.map((c) => c.sha).reverse()]
+    let first = await firstRed(line, before?.headSha, able, doors.probe(from))
+    return new Map(
+      [...first].map(([name, sha]) =>
+        [name, changes.find((c) => c.sha == sha)!] as const
+      ),
+    )
+  }
+  // What broke each of `now`, each commit's lander read once. One blamed
+  // before keeps that blame unless running it finds another commit.
+  let blame = async (
+    run: Run,
+    before: Run | undefined,
+    green: string | undefined,
+    now: Failed[],
+    known: Blamed,
+  ) => {
+    let ran = await turned(run, before, green, now).catch((e) => {
+      console.error(`what broke ${run.url} is told by its files: ${e}`)
+      return new Map<string, Change>()
+    })
     let changes = await doors.history(before?.headSha, run.headSha)
       .then(changed, () => [])
     let read = await Promise.all(
-      now.map(async (f) => {
+      now.filter((f) => !ran.has(f.name) && !known[f.name]).map(async (f) => {
         let them = f.file ? await imports(f.file) : undefined
         return them ? { ...f, imports: them } : f
       }),
@@ -436,9 +504,18 @@ export let reporting = (doors: Doors) => {
     })
     let blamed: Blamed = {}
     for (let f of now) {
-      let c = by.get(f.name) ?? own
+      let found = ran.get(f.name), old = known[f.name]
+      if (old && (!found || found.sha == old.sha)) {
+        let { missed: _, ...kept } = old
+        blamed[f.name] = found ? { ...kept, ran: true } : kept
+        continue
+      }
+      let c = found ?? by.get(f.name) ?? own
       if (!broke.has(c.sha)) broke.set(c.sha, of(c))
-      blamed[f.name] = await broke.get(c.sha)!
+      blamed[f.name] = {
+        ...await broke.get(c.sha)!,
+        ...found ? { ran: true } : {},
+      }
     }
     return blamed
   }
@@ -448,6 +525,7 @@ export let reporting = (doors: Doors) => {
     run: Run,
     before: Run | undefined,
     blamed: Blamed,
+    green?: string,
   ): Promise<Blamed> => {
     let all = await failed(run)
     let next = { ...blamed }
@@ -468,9 +546,14 @@ export let reporting = (doors: Doors) => {
       )
       return next
     }
-    let fresh = all.filter((f) => !next[f.name])
-    // Blame outlasts a run that left its failure out, for the whole streak.
-    if (fresh.length) Object.assign(next, await blame(run, before, fresh))
+    let fresh = all.filter((f) => !next[f.name] || next[f.name].missed)
+    if (fresh.length) {
+      Object.assign(next, await blame(run, before, green, fresh, next))
+    }
+    let here = new Set(all.map((f) => f.name))
+    for (let name in next) {
+      if (!here.has(name)) next[name] = { ...next[name], missed: true }
+    }
     let groups = Map.groupBy(all, (f) => next[f.name].sha)
     for (let [sha, them] of groups) {
       if (await fixed(fault(workflow, sha), run)) continue
@@ -537,7 +620,9 @@ if (import.meta.main) {
       ?.slice(`--${name}=`.length)
   let tracker = flag('tracker') ?? 'http://127.0.0.1:5175'
   let box = flag('box') ?? `http://127.0.0.1:${config.port ?? 5173}`
+  let until = Date.now() + SEARCH
   let report = reporting({
+    probe: (base) => probing(onMachine(base, until), holds),
     log: (run) =>
       output('gh', ['run', 'view', String(run.databaseId), '--log-failed']),
     cancelled: async (run) => {

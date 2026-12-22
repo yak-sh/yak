@@ -292,6 +292,9 @@ export type Options = {
   named?: () => Promise<string | undefined>
   /** the commit the work builds on, asked once a machine is named */
   from: () => Promise<string>
+  /** the change the run applies to that commit: by default this checkout's
+   * work since it; an empty one runs the commit as it landed */
+  diff?: (from: string) => Promise<Uint8Array>
   /** what the command does to this checkout itself, done here before its
    * work is taken, since the copy there is thrown away */
   before?: () => Promise<unknown>
@@ -330,6 +333,7 @@ export let elsewhere = async (
     pause = sleep,
     named = () => machine(run),
     before = () => Promise.resolve(),
+    diff: change = (at) => work(at, run),
   }: Options,
 ): Promise<number | undefined> => {
   let address = await named()
@@ -348,7 +352,7 @@ export let elsewhere = async (
     transport = await connect(address)
     let at = await from()
     await before()
-    let diff = await work(at, run)
+    let diff = await change(at)
     // A run waits for room there, as an agent waits for room here: the
     // machine slows down rather than falls over.
     let interval = whole ? 5_000 : 500
