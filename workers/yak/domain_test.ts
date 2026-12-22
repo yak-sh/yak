@@ -25,6 +25,7 @@ import {
   client,
   connector,
   dnsCname,
+  dnsMx,
   dnsNs,
   dnsTxt,
   domainDropped,
@@ -998,4 +999,48 @@ test('a domain still being attached is left to its attach, and one cut off is fi
   }
   assertEquals(await asked(0), false)
   assertEquals(await asked(3_600_000), true)
+})
+
+// As lovedfirst.org stands: Namecheap hosting, where a CNAME at the bare name
+// would delete its A and MX records, and mail the domain already takes.
+let lovedfirst = await (async () => {
+  let { k, slug, space, agent } = undomained
+  let bare = unique('lovedfirst') + '.org'
+  await dnsNs(
+    k,
+    bare,
+    'dns1.namecheaphosting.com.',
+    'dns2.namecheaphosting.com.',
+  )
+  await dnsMx(k, bare, '5 mx1-hosting.jellyfish.systems.')
+  let www = `www.${bare}`
+  await agent.tool('domain_attach', { space: slug, hostname: www })
+  let attach = () =>
+    agent.tool('domain_attach', { space: slug, hostname: bare, to: www })
+  return { k, slug, space, agent, bare, www, attach }
+})()
+
+test('a bare name that only forwards is restored with its mail, and asks for no record at the name', async () => {
+  let { k, slug, space, agent, bare, attach } = lovedfirst
+  let kept = async () =>
+    (await k.dir.hosts({ eid: space })).find((h) => h.name == bare)!
+  await attach()
+  let { mail } = await kept()
+  assertEquals(mail?.name, `mail.${bare}`)
+  await agent.tool('domain_detach', { space: slug, hostname: bare })
+  let restored = await attach()
+  let status = await agent.tool('domain_status', {
+    space: slug,
+    hostname: bare,
+  })
+  // A visitor's look sets nothing up either.
+  await (await k.at(bare, '/')).body?.cancel()
+  assertEquals((await kept()).mail, mail)
+  assert(!(await kept()).trashed)
+  assertEquals(await attached(k, bare), false)
+  for (let said of [restored, status]) {
+    assertStringIncludes(said, `mail.${bare}`)
+    assert(!said.includes(`CNAME  ${bare}`), said)
+    assert(!said.includes('_cf-custom-hostname'), said)
+  }
 })

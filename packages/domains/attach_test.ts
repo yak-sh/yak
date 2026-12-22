@@ -64,6 +64,7 @@ let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
     gated: () => null,
     apexHelp: '',
     reachable: () => {},
+    forwards: () => Promise.resolve(null),
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),
@@ -220,4 +221,37 @@ test('a provider that fails is heard by the tracker in its words, and by the cal
   assertEquals(heard, [why, why])
   let said = text + refused.message
   assert(!said.includes('token refused'), said)
+})
+
+test('a trashed bare name that only forwards comes back with its mail and no custom hostname', async () => {
+  let at = { serves: 'space', stage: 'pending', mail: null, to: null }
+  let bare = 'lovedfirst.org', www = 'www.lovedfirst.org'
+  let wrote: Bundle[][] = []
+  let { p } = opened([
+    { ...at, eid: 'w', name: www },
+    {
+      ...at,
+      eid: 'b',
+      name: bare,
+      trashed: {},
+      mail: { name: `mail.${bare}`, via: 'resend' },
+    },
+  ], wrote)
+  let provisioned: string[] = []
+  let mx = { type: 'MX', name: `mail.${bare}`, value: 'mx.example.net' }
+  let { text } = await tools({
+    ...p,
+    forwards: ({ to }) =>
+      Promise.resolve(to == www ? { done: false, directions: '' } : null),
+    provision: (host) => {
+      provisioned.push(host)
+      return Promise.resolve({ id: 'c' })
+    },
+    records: (name) => [{ type: 'CNAME', name, value: 'origin' }],
+    mail: { ...p.mail, setUp: () => Promise.resolve({ records: [mx] }) },
+  }).domain_attach({ hostname: bare, to: www })
+  equal(provisioned, [])
+  equal(wrote.flat().map((b) => b.trashed), [null])
+  assert(text.includes(`MX  mail.${bare}`), text)
+  assert(!text.includes('CNAME'), text)
 })

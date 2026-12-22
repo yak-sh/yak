@@ -11,6 +11,7 @@
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { type Offer, offerLine } from './mod.ts'
+import type { Forwarding } from './setup.ts'
 
 /** A hostname's shape, and nothing about who owns it: labels of letters,
  * digits and dashes, at least two of them, 253 bytes at most. */
@@ -182,6 +183,12 @@ export type Opened<
   apexHelp: string
   /** refuse unless the provider can be reached */
   reachable: () => void
+  /** how a bare name that only forwards to its www name stands at it, `live`
+   * once www serves; null for any other, which gets a custom hostname */
+  forwards: (
+    row: Pick<Attached, 'name' | 'to' | 'stage'>,
+    live: boolean,
+  ) => Promise<Forwarding | null>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */
@@ -308,6 +315,16 @@ let SENT = (host: string, bare: string) =>
   ` They also have sending ${bare} to ${host} as a step there, done with the ` +
   `forwarding setting where ${bare}'s DNS is managed; it waits until ${host} ` +
   'is live.'
+
+// A bare name that only forwards, and its owners' step for it.
+let forwarded = (bare: string, to: string) =>
+  `The forwarding setting where ${bare}'s DNS is managed sends its visitors ` +
+  `to https://${to}/. It needs no record at ${bare} for that.`
+
+let FORWARD = (bare: string, to: string) =>
+  `The space's owners have sending ${bare} to ${to} as a step in Finish ` +
+  `setting up on yaks.app, written for its DNS provider; it waits until ` +
+  `${to} is live.`
 
 let noMail = (host: string) =>
   `No mail is set up at ${host}: a www name takes none.`
@@ -445,13 +462,47 @@ export let domainTools = <
           return STEPPED(host) +
             (bare && !to && !served ? SENT(host, bare) : '')
         }
+        // What attaching a name that only forwards says: its mail, whose
+        // records are all it asks for, and the step that forwards it.
+        let sent = async (to: string, mail: MailDomain | null) => {
+          let m = mail ? await p.mail.setUp(mail) : null
+          return {
+            text: [
+              `${name} is attached to ${place(space, app)}. ${
+                forwarded(name, to)
+              }`,
+              mail
+                ? `${mailAt(name, mail.name)} ${
+                  mailboxes(mail.name, space, app, await p.apps())
+                }`
+                : noMail(name),
+              ...mail && m
+                ? m.records.length
+                  ? [
+                    `Its mail records, where ${name}'s DNS is managed:`,
+                    m.records.map(recordLine).join('\n'),
+                    dmarc(mail.name),
+                  ]
+                  : [unready(name, mail.name, m)]
+                : [],
+              FORWARD(name, to),
+            ].join('\n\n'),
+            space,
+          }
+        }
         // A domain attached before it took mail is given mail now, and one
         // whose mail could not be set up then is set up now.
         if (mine) {
-          let custom = (mine.stage == 'error' || mine.trashed) &&
-              !await asked(p.custom(name))
-            ? await asked(p.provision(name))
-            : null
+          // One that only forwarded was never given a hostname.
+          let lost = (mine.stage == 'error' || mine.trashed ||
+            (mine.to && mine.stage != 'active')) &&
+            !await asked(p.custom(name))
+          let forward = to && await p.forwards({
+            name,
+            to,
+            stage: lost ? 'pending' : mine.stage,
+          }, false)
+          let custom = lost && !forward ? await asked(p.provision(name)) : null
           let verification = custom ? p.challenge(custom) : {}
           // Not serving yet, its records are a step for the space's owners.
           let stepped = !!custom || mine.stage != 'active'
@@ -462,7 +513,7 @@ export let domainTools = <
             hostname: {
               to,
               serves: aim,
-              ...custom
+              ...custom || forward
                 ? {
                   verification,
                   stage: 'pending',
@@ -473,6 +524,7 @@ export let domainTools = <
             ...mine.trashed ? { trashed: null } : {},
             ...mine.mail || !mail ? {} : { mail_domain: mail },
           }])
+          if (to && forward) return await sent(to, mail)
           let m = mail ? await p.mail.setUp(mail) : null
           let recs = [
             ...custom ? p.records(name, verification) : [],
@@ -530,6 +582,9 @@ export let domainTools = <
           },
           ...mail ? { mail_domain: mail } : {},
         }])
+        if (to && await p.forwards({ name, to, stage: 'pending' }, false)) {
+          return await sent(to, mail)
+        }
         let custom
         try {
           custom = await asked(p.provision(name))
@@ -657,6 +712,25 @@ export let domainTools = <
           // into this space, so no app here is the space's own form and never
           // a row we cannot read.
           let app = apps.find((a) => a.eid == row.serves) ?? null
+          let www = rows.find((h) => h.name == row.to) ??
+            (row.to && (await p.hosts()).find((h) => h.name == row.to))
+          let forward = await p.forwards(row, !!www && www.stage == 'active')
+          if (row.to && forward) {
+            lines.push(
+              [
+                `${row.name} → ${place(space, app)}. ${
+                  forwarded(row.name, row.to)
+                }`,
+                forward.done
+                  ? `✓ ${row.name} sends its visitors to ${row.to}.`
+                  : `… ${row.name} does not send its visitors to ${row.to} ` +
+                    `yet. Do this once ${row.to} is live:\n\n` +
+                    `${forward.directions}\n`,
+                await mailStatus(row.name, row.mail, app),
+              ].join('\n'),
+            )
+            continue
+          }
           let now = await p.custom(row.name).then((k) => p.refresh(row, k))
             .catch(failing(p, 'domain_status'))
           let live = (now ?? row).stage == 'active'

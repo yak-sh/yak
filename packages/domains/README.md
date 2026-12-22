@@ -172,6 +172,10 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
 - `lined(records, platform, name, resolve)`: each record with that line as
   `purpose`. Where a record's name already holds another CNAME, the line says to
   change it and names the value it has now.
+- `onlyForwards({ name, to }, host?)`: whether a bare name is sent to its `www`
+  name by its DNS provider's forwarding setting, because that provider takes no
+  record at the bare name. It gets no custom hostname and asks for no record;
+  only its mail does.
 - `forwarded(bare, get?)`: whether `http://<bare>/` redirects to `www.<bare>`.
 - `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
   directions for the provider the nameservers name, its DNS page, and whether it

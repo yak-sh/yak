@@ -113,6 +113,13 @@ visitor to the bare domain on to `https://www.example.com`, path and query kept,
 with a permanent redirect. Detaching `www.example.com` makes `example.com` serve
 the place again.
 
+Where the bare domain's DNS provider takes no record at it (GoDaddy, Namecheap
+hosting, or a provider yaks.app does not know), `example.com` attached with
+`to: 'www.example.com'` asks for no CNAME or TXT record. The provider's own
+forwarding setting sends its visitors to www, and `domain_status` gives the
+steps for it and the domain's mail records. Never add a CNAME at the bare domain
+there: it can delete the A and MX records the name already has.
+
 ## DNS records: CNAME and ownership TXT
 
 The **CNAME** directs traffic to yaks.app:

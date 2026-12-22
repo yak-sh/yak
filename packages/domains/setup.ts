@@ -316,6 +316,20 @@ let fixOf = (
   return undefined
 }
 
+// Whether the provider takes a record at the domain name; one not known is
+// taken to take none, since at some a CNAME there deletes the A and MX records.
+let takesBare = (
+  host?: DnsHost,
+): host is DnsHost & { bare: { type: string } } => !!host && 'type' in host.bare
+
+/** Whether `name` only forwards: it is a bare domain sent to its own www name
+ * (`to`), and its DNS provider `host` takes no record at it. The provider's
+ * forwarding setting sends its visitors on, so it needs no record here. */
+export let onlyForwards = (
+  { name, to }: { name: string; to?: string | null },
+  host?: DnsHost,
+): boolean => apex(name) && to == `www.${name}` && !takesBare(host)
+
 /** The setup for a domain: the provider's name and page, each record to add
  * with what it is for and whether DNS has it, the forwarding steps where the
  * domain name takes no record, and whether the site is live. `answers` holds
@@ -344,7 +358,7 @@ export let setupOf = (
     }
     // The domain name takes a record where its provider has one; where it only
     // forwards, the steps below say how.
-    if (!host || !('type' in host.bare)) return []
+    if (!takesBare(host)) return []
     return [{
       purpose: purposeOf(platform, h.name, host.bare.type),
       type: host.bare.type,
@@ -356,8 +370,7 @@ export let setupOf = (
     }]
   })
   let live = hosts.every((h) => !('target' in h) || reached(h.name, h.target))
-  let forward = hosts.some((h) => 'to' in h) &&
-      !(host && 'type' in host.bare)
+  let forward = hosts.some((h) => 'to' in h) && !takesBare(host)
     ? forwardOf(zone, host)
     : undefined
   return {

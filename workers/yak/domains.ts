@@ -66,7 +66,12 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
-import { forwardingOf, lined, waitingOn } from '@yaks/domains/setup'
+import {
+  forwardingOf,
+  lined,
+  onlyForwards,
+  waitingOn,
+} from '@yaks/domains/setup'
 import {
   doh,
   nearestZone,
@@ -202,11 +207,36 @@ let hasArrived = (how: Step[], r: Rec) =>
   how.find((s) => s.step == (r.type == 'TXT' ? 'ownership' : 'dns'))
     ?.state == 'done'
 
-// How `row` stands, advanced by this look (`refresh`), or null when that could
+/** Whether `row` is a bare name its DNS provider only forwards to www
+ * (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname. One
+ * serving here already goes on serving. Where DNS cannot say who the provider
+ * is, no record is asked for, and the next look asks again. */
+export let forwardsOnly = async (
+  env: Env,
+  row: { name: string; to?: string | null; stage: string | null },
+) => {
+  // Asked before DNS is: whether any provider could make it one.
+  if (row.stage == 'active' || !onlyForwards(row)) return false
+  let where = await zoneOf(env, row.name)
+    .catch((e) => report(e, 'look up nameservers', row.name))
+  return onlyForwards(row, where ? dnsHostOf(where.ns) : undefined)
+}
+
+/** How `row` stands, advanced by this look (`refresh`). One that only forwards
+ * (`forwards`) has nothing here to set up. */
+export let look = async (
+  env: Env,
+  row: Hostname,
+): Promise<{ stage: HostStage; records: Rec[]; forwards?: boolean }> =>
+  await forwardsOnly(env, row)
+    ? { stage: 'pending', records: [], forwards: true }
+    : await refresh(env, row, await customOf(env, row.name))
+
+// How `row` stands (`look`), or null when that could
 // not be read, which the tracker hears.
 let standing = async (env: Env, row: Hostname) => {
   try {
-    return await refresh(env, row, await customOf(env, row.name))
+    return await look(env, row)
   } catch (e) {
     return report(e, 'read domain provisioning', row.name)
   }
@@ -241,6 +271,10 @@ export let pointingOf = async (
       report(e, 'look up nameservers', row.name)
     ),
   ])
+  // Its step is the forward's (@yaks/platform/blockers), so it asks for nothing.
+  if (now?.forwards) {
+    return { ...base, live: false, pending: [], records: [], directions: '' }
+  }
   let zone = where?.zone ?? registered(row.name)
   let host = where ? dnsHostOf(where.ns) : undefined
   let given = sought(env, row, now)
@@ -554,10 +588,12 @@ let statusOf = async (
     host.mail ? readMail(env, host.mail) : null,
   ])
   let live = (now?.stage ?? host.stage) == 'active'
-  let web = live ? [] : sought(env, host, now).map(({ found, ...r }) => ({
-    ...r,
-    arrived: !!found,
-  }))
+  let web = live || now?.forwards
+    ? []
+    : sought(env, host, now).map(({ found, ...r }) => ({
+      ...r,
+      arrived: !!found,
+    }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))
     : []
@@ -565,9 +601,16 @@ let statusOf = async (
     ? `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`
     : null
   return {
-    stage: live ? 'active' : 'pending',
+    ...now?.forwards ? {} : { stage: live ? 'active' : 'pending' },
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
-    ...!live && apex(host.name) ? { hint: APEX_WAYS } : {},
+    ...now?.forwards
+      ? {
+        hint: `Send ${host.name} to ${host.to} with the forwarding setting ` +
+          'where its DNS is managed. Finish setting up has the steps.',
+      }
+      : !live && apex(host.name)
+      ? { hint: APEX_WAYS }
+      : {},
     ...unmailed ? { mail: unmailed } : {},
   }
 }

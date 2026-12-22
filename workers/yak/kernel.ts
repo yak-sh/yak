@@ -204,7 +204,7 @@ let inSpace = async (req: Request, env: Env, space: string) => {
 // The directory's cached `stage` (stamped by domain_attach and domain_status,
 // directory.ts `Host`) answers `active` for free, so a live domain pays no
 // Cloudflare call on every request. Anything else asks Cloudflare directly
-// for provisioning and checks ownership (domains.ts `refresh`). A platform
+// for provisioning and checks ownership (domains.ts `look`). A platform
 // not configured to ask Cloudflare (`reachable`, domains.ts) falls back to a
 // plain "still connecting" line rather than a 500 for every visitor of every
 // domain being set up; that is the one case this catches rather than lets
@@ -214,13 +214,13 @@ let settling = async (
   host: string,
   attached?: dirPart.Host,
 ): Promise<Response | null> => {
-  let { customOf, refresh } = await import('./domains.ts')
+  let { customOf, look } = await import('./domains.ts')
   let stage: dirPart.HostStage = attached?.stage == 'error'
     ? 'error'
     : 'pending'
   try {
-    let custom = await customOf(env, host)
-    if (attached) ({ stage } = await refresh(env, attached, custom))
+    if (attached) ({ stage } = await look(env, attached))
+    else await customOf(env, host)
   } catch (e) {
     // No CF_ZONE/CF_HOSTNAMES_TOKEN, or Cloudflare itself unreachable: the
     // cached stage above (or `pending`, where there is none at all) still

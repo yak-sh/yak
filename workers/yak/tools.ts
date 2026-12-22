@@ -287,6 +287,8 @@ import {
 } from './erase.ts'
 import {
   customOf,
+  forwarding,
+  forwardsOnly,
   provision,
   reachable,
   records as domainRecords,
@@ -4950,6 +4952,8 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
           : null,
       apexHelp: apexHelp(env),
       reachable: () => reachable(env),
+      forwards: async (row, live) =>
+        await forwardsOnly(env, row) ? forwarding(env, row.name, live) : null,
       custom: (host) => customOf(env, host),
       provision: (host) => provision(env, host),
       challenge: (custom) => custom.ownership_verification ?? {},

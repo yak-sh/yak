@@ -9,6 +9,7 @@ import {
   lined,
   lookedUp,
   mailChoices,
+  onlyForwards,
   planned,
   purposeOf,
   reading,
@@ -371,4 +372,14 @@ test('the lines read out mark what is found and what is waited on', () => {
     reading(sought(true, true), false).split('\n').at(-1),
     `… ${FINISHING}`,
   )
+})
+
+test('a bare name only forwards to its www name where its provider takes no record at it', async () => {
+  let row = { name: 'lovedfirst.org', to: 'www.lovedfirst.org' }
+  let { host } = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+  equal(onlyForwards(row, host), true)
+  equal(onlyForwards(row), true)
+  equal(onlyForwards(row, dnsHostOf(['ada.ns.cloudflare.com'])), false)
+  equal(onlyForwards({ ...row, to: null }, host), false)
+  equal(onlyForwards({ ...row, to: 'shop.lovedfirst.org' }, host), false)
 })
