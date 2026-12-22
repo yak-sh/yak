@@ -1,6 +1,6 @@
 // A space's purchase of a priced app (D-464): the checkout that sells a copy
 // on the maker's own payment account, and the one `purchase{of, space, buyer,
-// checkout, subscription, until}` row a paid one leaves. The buyer coming back
+// checkout, subscription, until, version}` row a paid one leaves. The buyer coming back
 // and the provider's webhook both end at `record`, so whichever hears of the
 // payment first writes the row and the other finds it there.
 //
@@ -25,6 +25,7 @@ export type Purchase = {
   checkout: string
   subscription?: string | null
   until?: string | null
+  version?: number | null
 }
 
 /** The directory, as a purchase reads and writes it. */
@@ -69,6 +70,7 @@ export let copySale = (at: {
   app: string
   title: string
   price: Price
+  version: number
   maker: string
   space: string
   buyer: string
@@ -90,6 +92,7 @@ export let copySale = (at: {
     purchase_space: at.space,
     buyer: at.buyer,
     fee: String(at.bps),
+    version: String(at.version),
   },
 })
 
@@ -128,6 +131,7 @@ export let record = async (
     checkout,
     subscription: subscription ?? null,
     until: until ?? null,
+    version: Number(sale.tags.version) || null,
   }
   if (settled(await purchased(dir, of, space), next, now)) return false
   await dir.stamp({
@@ -230,7 +234,7 @@ export let buyCopy = async (
   at: { space: Space; buyer: string; bps: number; email?: string | null },
   env: Host = {},
 ): Promise<string> => {
-  let { name, price } = app.published!
+  let { name, price, version } = app.published!
   let { seller } = maker
   // The house's own account takes no subscriptions (@yaks/stripe/shops).
   if (
@@ -249,12 +253,13 @@ export let buyCopy = async (
       app: app.eid,
       title: app.title,
       price: price!,
+      version,
       maker: maker.eid,
       space: at.space.eid,
       buyer: at.buyer,
       bps: seller.house ? 0 : at.bps,
       ...at.email?.includes('@') ? { email: at.email } : {},
-      done: `${back}&checkout={CHECKOUT_SESSION_ID}`,
+      done: `${back}&maker=${maker.eid}&checkout={CHECKOUT_SESSION_ID}`,
       cancel: back,
     }),
     descriptor: maker.title || maker.slug,
@@ -280,3 +285,64 @@ export let boughtCopy = async (
     ? 'purchased'
     : 'unchanged'
 }
+
+/** What a buyer coming back from a checkout is owed. */
+export type Returned =
+  /** the app it sold, and the release that was on offer then */
+  | { did: 'bought'; offer: Offered; space: string; held: Purchase }
+  /** paid for, and the app is no longer the maker's to give */
+  | { did: 'gone'; maker: Space; space: string }
+  | { did: 'not paid'; processing: boolean }
+  | { did: 'unknown' }
+
+/** Read back what the checkout `checkout` sold, recording it if the webhook
+ * has not. The app is found from the purchase or the paid checkout, never by
+ * its published name, which its maker can change or withdraw in between.
+ * `maker` comes off the buyer's address, so the checkout has to name it too. */
+export let returned = async (
+  dir: Purchases & { appAt: (eid: string) => Promise<Offered | null> },
+  shops: Pick<Shops, 'paid' | 'term'>,
+  maker: Space | null,
+  checkout: string,
+  now: number,
+): Promise<Returned> => {
+  let kept = purchaseOf(
+    (await dir.read(line`.purchase.checkout=${checkout}`))[0],
+  )
+  if (kept && current(kept, now)) {
+    let offer = await dir.appAt(kept.of)
+    if (offer) return { did: 'bought', offer, space: kept.space, held: kept }
+  }
+  // No account means the house's, which is only a house seller's to read.
+  let account = maker?.seller?.account ?? ''
+  let sale = account || maker?.seller?.house
+    ? await shops.paid(account, checkout)
+    : null
+  if (!sale || !sale.tags.purchase || sale.tags.space != maker!.eid) {
+    return { did: 'unknown' }
+  }
+  let did = await boughtCopy(dir, shops, maker!, account, sale, now)
+  if (did == 'not paid') return { did, processing: !!sale.processing }
+  let { purchase: of, purchase_space: space } = sale.tags
+  let [offer, held] = did == 'not their app'
+    ? []
+    : await Promise.all([dir.appAt(of), purchased(dir, of, space)])
+  return offer && held
+    ? { did: 'bought', offer, space, held }
+    : { did: 'gone', maker: maker!, space }
+}
+
+/** A sold app as an install takes it once its maker has withdrawn the offer:
+ * the release it was sold at, with nothing left to pay. */
+export let soldOffer = (
+  { space, app }: Offered,
+  version: number,
+): Offered => ({
+  space,
+  app: {
+    ...app,
+    // The maker's friends are not the buyer's.
+    access: app.access == 'friends' ? 'private' : app.access,
+    published: { name: app.slug, version, at: '', about: '', price: null },
+  },
+})

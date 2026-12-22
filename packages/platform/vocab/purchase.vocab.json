@@ -47,6 +47,7 @@
           "$id": "urn:uuid:d7305bc2-bc33-4f70-b6fa-a88cb9cb1d0c",
           "type": "string",
           "stamped": true,
+          "index": true,
           "description": "the paid checkout, by its id on the maker's account at the payment provider"
         },
         "subscription": {
@@ -62,6 +63,12 @@
           "format": "date-time",
           "stamped": true,
           "description": "when what was paid for ends; empty for a price paid once"
+        },
+        "version": {
+          "$id": "urn:uuid:abf1815a-581d-4408-86f4-592d1763df72",
+          "type": "number",
+          "stamped": true,
+          "description": "the release on offer when it was bought, which the buyer can still install after the offer is withdrawn"
         }
       },
       "$comment": "@yaks/platform/purchases, D-464"

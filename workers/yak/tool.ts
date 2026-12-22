@@ -46,6 +46,7 @@ import {
   type Seat,
 } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
+import type { Offered } from '@yaks/platform/purchases'
 import { bound, type Env } from './env.ts'
 import { directory } from './directory.ts'
 import * as directoryPart from './directory.ts'
@@ -173,6 +174,9 @@ export type Ctx = {
   // caller to a space refuses a seat below it (`callerIn`).
   need?: Need
   buildApp?: 'member' | 'transfer'
+  /** A paid-for app whose offer was withdrawn before its buyer came back
+   * (install.ts): app_install copies it instead of looking up the name. */
+  sold?: Offered
 }
 
 /** Where a call was admitted, as {@link Ctx} `entered` keeps it. */

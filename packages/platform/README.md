@@ -268,10 +268,12 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   (`visitOf`, `holding` with the cookies that spare it, `settled`, `claim`,
   `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`)
 - `purchases`: a space's purchase of a priced app,
-  `purchase{of, space, buyer, checkout, subscription, until}`: which spaces
-  still have to buy it (`owing`), the checkout on the maker's account
-  (`buyCopy`), and the row a paid one leaves (`boughtCopy`), kept to its
-  subscription's paid term (`renew`)
+  `purchase{of, space, buyer, checkout, subscription, until, version}`: which
+  spaces still have to buy it (`owing`), the checkout on the maker's account
+  (`buyCopy`), the row a paid one leaves (`boughtCopy`), kept to its
+  subscription's paid term (`renew`), and what a buyer coming back is given
+  (`returned`), the release they bought where the offer is withdrawn
+  (`soldOffer`)
 - `installs`: a published app installed as a copy: whether anyone may have its
   release files (`offered`), what it takes (`taken`, `copying`), where it lands
   (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`);

@@ -9156,11 +9156,12 @@ let OURS: Row[] = [
       let visiting = args.visit != null && flag(args.visit, 'visit')
       // `offered` may still name a trashed app by its published handle;
       // it is not on offer until restored. Its owner-scoped slug is free.
-      let offer = await ctx.dir.offered(name)
+      let offer = ctx.sold ?? await ctx.dir.offered(name)
       let skill = offer ? null : await ctx.dir.skillOffered({ name })
       if (skill) return await shared.installed(ctx, args, skill.skill)
       if (
-        !offer?.app.published || offer.app.trashed || offer.space.trashed
+        !offer?.app.published ||
+        !ctx.sold && (offer.app.trashed || offer.space.trashed)
       ) {
         throw refuse(
           'missing',

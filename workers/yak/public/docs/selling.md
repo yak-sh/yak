@@ -464,6 +464,10 @@ space that has not bought the app gets a link for the person to buy it.
   paying while the purchase is current: for good when paid once, and through the
   paid period for a subscription. The space that sells the app, and its owners,
   never pay.
+- A buyer who has paid gets their copy when they come back, even if the maker
+  has renamed or unpublished the app since: then it is the release they bought.
+  If that release is gone, the buyer is told the maker owes them a refund, and
+  the maker's owners are told in Updates.
 - A copy keeps running, with its data, after a subscription ends.
 - `app_update` does not check the purchase yet, so a copy whose subscription
   ended still takes updates.

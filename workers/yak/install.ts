@@ -3,7 +3,10 @@
 // A priced app is bought on the way (D-464): an install refused for want of a
 // purchase opens a checkout on the maker's payment account, which hands the
 // buyer back here with the checkout's id. The payment is read then, recorded
-// (@yaks/platform/purchases) and the copy installed.
+// (@yaks/platform/purchases) and the copy installed. What was paid for is
+// found from the checkout, so a buyer whose maker renamed or withdrew the
+// offer meanwhile still gets the release they bought; one whose app is gone is
+// told a refund is due, and so are the maker's owners.
 import { writes } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -21,7 +24,16 @@ import { copyOf } from './gallery-demo.ts'
 import { url as appUrl } from './directory.ts'
 import { shops } from './payments.ts'
 import { platformFee } from './sell.ts'
-import { boughtCopy, buyCopy, owing, Unbought } from '@yaks/platform/purchases'
+import {
+  buyCopy,
+  current,
+  type Offered,
+  owing,
+  type Returned,
+  returned,
+  soldOffer,
+  Unbought,
+} from '@yaks/platform/purchases'
 import { bought, buyWords, type Price } from '@yaks/platform/price'
 import { type Step, step } from './funnel.ts'
 import { installableVisit } from '@yaks/platform/visits'
@@ -33,6 +45,7 @@ import { referred } from './arrival.ts'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeName } from '@yaks/platform/names'
 import { wake } from './used.ts'
+import { recordUpdate } from './build-door.ts'
 
 export { INSTALL as PATH, installAt as at } from '@yaks/platform/routes'
 
@@ -154,6 +167,39 @@ let redirect = (to: string, cookie?: string) =>
     headers: { location: to, ...cookie ? { 'set-cookie': cookie } : {} },
   })
 
+// What became of the checkout a buyer came back from, or why it went unread.
+type Came = Returned | { did: 'failed'; error: unknown }
+
+let onOffer = (offer: Offered | null) =>
+  offer?.app.published && !offer.app.trashed && !offer.space.trashed
+    ? offer
+    : null
+
+// Ask the maker's owners, in their Updates, to refund a copy that cannot be
+// made. Opening the return address again tells them nothing new.
+let refundDue = async (
+  env: Env,
+  dir: Directory,
+  maker: Space,
+  checkout: string,
+  buyer: string,
+  what: string,
+) => {
+  await Promise.all(
+    (await dir.owners(maker)).map((owner) =>
+      recordUpdate(env, maker.eid, {
+        to: owner,
+        subject: `${buyer} is due a refund`,
+        words: `${buyer} paid for a copy of ${what}, and it could not be ` +
+          'installed because the release they bought is gone. Please refund ' +
+          'them in your Stripe dashboard, and cancel the subscription if ' +
+          `they started one. The checkout is ${checkout}.`,
+        id: `refund-due|${checkout}|${owner}`,
+      })
+    ),
+  )
+}
+
 export let answer = async (req: Request, env: Env, dir: Directory) => {
   if (!['GET', 'POST'].includes(req.method)) {
     return new Response(null, { status: 405, headers: { allow: 'GET, POST' } })
@@ -163,8 +209,14 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   // The space a buy link names, and the checkout a buyer comes back from.
   let wanted = asked.get('space') ?? ''
   let checkout = asked.get('checkout') ?? ''
-  let offer = name ? await dir.offered(name) : null
-  if (!offer?.app.published || offer.app.trashed || offer.space.trashed) {
+  let back = req.method == 'GET' && !!checkout
+  let listed = name ? onOffer(await dir.offered(name)) : null
+  // The space that sold the checkout. Another maker may hold the name now.
+  let maker = back && asked.get('maker')
+    ? await dir.at(asked.get('maker')!)
+    : listed?.space ?? null
+  if (back && listed?.space.eid != maker?.eid) listed = null
+  if (!listed && !back) {
     return page(
       env,
       'App unavailable',
@@ -183,36 +235,56 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   if (!who.person) {
     let press = req.method == 'POST'
     if (press) step(env, 'install_sign_in', req)
-    let back = installAt(name, press) +
+    let to = installAt(name, press) +
       (wanted ? `&space=${encodeURIComponent(wanted)}` : '') +
+      (back && maker ? `&maker=${encodeURIComponent(maker.eid)}` : '') +
       (checkout ? `&checkout=${encodeURIComponent(checkout)}` : '')
-    let signIn = signInAt(url(env, back), env)
+    let signIn = signInAt(url(env, to), env)
     return redirect(
-      referred(req) ? signIn : appReferralLink(signIn, offer.app.eid, url(env)),
+      referred(req) || !listed
+        ? signIn
+        : appReferralLink(signIn, listed.app.eid, url(env)),
       press && fromOurs(req, env) ? await pressing(env, name) : undefined,
     )
   }
   let person = who.person
+  // Asked again once it became one, the install answers that app.
+  let now = env.CLOCK?.now() ?? Date.now()
+  let came: Came | null = back
+    ? await returned(dir, await shops(env), maker, checkout, now)
+      .catch((error: unknown) => ({ did: 'failed', error }))
+    : null
+  // What is installed: the app the checkout sold, as it is offered now, or
+  // the release it was sold at where the offer has been withdrawn (`sold`).
+  let offer = came?.did == 'gone' ? null : listed
+  let sold: Offered | undefined
+  if (came?.did == 'bought') {
+    let { published } = came.offer.app
+    offer = published ? onOffer(await dir.offered(published.name)) : null
+    if (!offer) offer = sold = soldOffer(came.offer, came.held.version ?? 0)
+    name = offer.app.published!.name
+  }
   // The copy's files are read from the Git store and its roles from the
   // publisher's, whose cold starts held an install 2 s (T-8452), so both start
   // while they choose a space.
-  for (let store of [GIT_STORE, storeName(offer.space, offer.app)]) {
-    wake(env, store, undefined, { whole: true })
+  if (offer) {
+    for (let store of [GIT_STORE, storeName(offer.space, offer.app)]) {
+      wake(env, store, undefined, { whole: true })
+    }
   }
   let address = await dir.emailAt(person)
   let counted = (taken: Step) => step(env, taken, req, { who: address })
   let spaces = (await dir.seats(person))
     .filter((s) => !s.space.trashed && writes(s.role)).map((s) => s.space)
-  let title = `Install ${offer.app.title}`
+  let title = `Install ${offer?.app.title ?? 'your app'}`
   // Only the signed-in account’s visit can come with the copy.
-  let visit = who.via
+  let visit = who.via && offer
     ? await installableVisit(ledgerOf(env), person, who.via, offer.app.eid)
     : null
   let kept = !!visit && !visit.adopted
-  // Asked again once it became one, the install answers that app.
-  let now = env.CLOCK?.now() ?? Date.now()
+  // An app no longer offered has no form to press, only what became of it.
   let shown = async (why = '', status = 200, selected = wanted) =>
-    page(
+    !offer || sold ? page(env, title, '', [], why, status) : page(
       env,
       title,
       name,
@@ -233,7 +305,10 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   let refusedAs = async (error: unknown, space: string, cookie?: string) => {
     let status = refusing(error, { request: `${req.method} /install` })
     let refused = await shown(
-      error instanceof Error ? error.message : String(error),
+      (error instanceof Error ? error.message : String(error)) +
+        (came?.did == 'bought'
+          ? ' Your payment is kept: open this page again to retry.'
+          : ''),
       status,
       space,
     )
@@ -243,10 +318,10 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   // Send them to pay for the copy `space` is to have.
   let buy = async (space: Space, cookie?: string) => {
     try {
-      let to = await buyCopy(await shops(env), offer, {
+      let to = await buyCopy(await shops(env), offer!, {
         space,
         buyer: person,
-        bps: await platformFee(env, offer.space),
+        bps: await platformFee(env, offer!.space),
         email: address,
       }, env)
       return redirect(to, cookie)
@@ -269,6 +344,7 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
             instrument: who.via,
             until: who.until,
           },
+          ...sold ? { sold } : {},
         },
         'app_install',
         { name, ...space ? { space } : {}, ...visit ? { visit: true } : {} },
@@ -287,33 +363,70 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   }
   // Back from paying. The address can be opened again, so a space that holds
   // a copy is sent to it rather than given another.
-  let paid = async () => {
+  let paid = async (came: Came) => {
     try {
-      let lent = await shops(env)
-      let account = offer.space.seller?.account ?? ''
-      let sale = await lent.paid(account, checkout)
-      if (!sale || sale.tags.purchase != offer.app.eid) {
+      if (came.did == 'failed') throw came.error
+      if (came.did == 'unknown') {
         return shown('We could not find that payment.', 404)
       }
-      let did = await boughtCopy(dir, lent, offer.space, account, sale, now)
-      if (did == 'not paid') {
+      if (came.did == 'not paid') {
         return shown(
-          sale.processing
+          came.processing
             ? 'Your payment is still going through. Come back to this page once it has, and your copy installs without paying again.'
             : 'That payment was not completed, so nothing was installed.',
         )
       }
-      let space = spaces.find((s) => s.eid == sale.tags.purchase_space)
+      let space = spaces.find((s) => s.eid == came.space)
       if (!space) {
         return shown(
           'That copy was bought for a space this account cannot install in.',
           403,
         )
       }
-      let copy = copyOf(await dir.apps(space), offer.app)
-      return copy?.version
-        ? redirect(appUrl(space, copy, env))
-        : install(space.slug)
+      let apps = await dir.apps(space)
+      let copy = offer && copyOf(apps, offer.app)
+      if (copy?.version) return redirect(appUrl(space, copy, env))
+      if (came.did == 'bought') {
+        if (!sold) return install(space.slug)
+        if (!current(came.held, now)) {
+          return shown(
+            'What you paid for has ended, and its maker no longer offers this app.',
+            404,
+          )
+        }
+        let releases = await dir.deployIndex(sold.app)
+        if (releases.some((v) => v.version == came.held.version)) {
+          return install(space.slug)
+        }
+      }
+      let from = came.did == 'gone' ? came.maker : came.offer.space
+      let owes = `${from.title || from.slug} owes you a refund`
+      let gone = 'The app you paid for no longer exists to install'
+      // A copy outlives its app and stops naming it, so one here may be the
+      // copy this checkout already made.
+      if (
+        came.did == 'gone' &&
+        apps.some((a) => a.installed && !a.installed.of && !a.trashed)
+      ) {
+        return shown(
+          `${gone}. If your copy is not already in ${space.slug}, ${owes}: ` +
+            `ask them for it with this payment reference, ${checkout}.`,
+          404,
+        )
+      }
+      await refundDue(
+        env,
+        dir,
+        from,
+        checkout,
+        address ?? 'Someone',
+        offer?.app.title ?? 'an app',
+      )
+      return shown(
+        `${gone}, so ${owes}. We have told them. ` +
+          `Your payment reference is ${checkout}.`,
+        404,
+      )
     } catch (error) {
       return refusedAs(error, wanted)
     }
@@ -323,7 +436,7 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   let only = spaces.length == 1 ? spaces[0].slug : ''
   let asks = spaces.length > 1
   if (req.method == 'GET') {
-    if (checkout) return paid()
+    if (came) return paid(came)
     if (!isBack(new URL(req.url))) return offered()
     counted('install_back')
     // Back from signing in, the press is spent whatever happens next.

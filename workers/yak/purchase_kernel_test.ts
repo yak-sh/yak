@@ -11,6 +11,7 @@ import {
 import { stub } from '@std/testing/mock'
 import { delivered } from '@yaks/stripe/testing'
 import { line } from '@yaks/query'
+import { talkPath } from '@yaks/platform/routes'
 import {
   apexPost,
   connector,
@@ -79,6 +80,11 @@ let go = (path: string, cookie: string, method = 'GET') =>
     headers: { cookie, 'sec-fetch-site': 'same-origin' },
     ...method == 'POST' ? { body: new URLSearchParams() } : {},
   })
+// Where the provider sends the buyer once they have paid.
+let backTo = (body: Record<string, string>, id: string) => {
+  let to = new URL(body.success_url.replace('{CHECKOUT_SESSION_ID}', id))
+  return to.pathname + to.search
+}
 let hook = (
   session: Record<string, unknown>,
   type = 'checkout.session.completed',
@@ -128,7 +134,7 @@ for (let first of ['return', 'webhook']) {
       metadata: metadataOf(body),
     }
     sessions.set(id, session)
-    let back = `${link}&checkout=${id}`
+    let back = backTo(body, id)
     // Opened before the money is there, it installs nothing.
     let early = await go(back, buyer.cookie)
     assertStringIncludes(await early.text(), 'still going through')
@@ -201,7 +207,7 @@ test('a subscription buys a copy, and each paid invoice moves its term', async (
     amount_total: 500,
     metadata,
   })
-  let landed = await go(`${link}&checkout=cs_sub`, buyer.cookie)
+  let landed = await go(backTo(body, 'cs_sub'), buyer.cookie)
   assertEquals(landed.status, 303, await landed.clone().text())
   assertEquals(await until(), day)
   term(day + 30 * 86400)
@@ -212,4 +218,91 @@ test('a subscription buys a copy, and each paid invoice moves its term', async (
   }
   assertStringIncludes(await hook(invoice, 'invoice.paid'), 'purchase updated')
   assertEquals(await until(), day + 30 * 86400)
+})
+
+test('a buyer still gets what they paid for once the offer is renamed, withdrawn or gone', async () => {
+  using _ = stripe()
+  let title = unique('tutor')
+  await agent.tool('app_new', { slug: title, title: 'Tutor' })
+  let write = (content: string) =>
+    agent.tool('app_files', {
+      app: title,
+      op: 'write',
+      path: 'index.html',
+      content,
+    })
+  await write('<h1>Sold</h1>')
+  await agent.tool('app_deploy', { app: title })
+  await agent.tool('app_publish', { app: title, price: 40 })
+  let sold = (await k.dir.offered(title))!
+  let pay = async (id: string) => {
+    let buyer = await signIn(k)
+    let link = `/install?name=${title}&space=${buyer.name}`
+    assertEquals((await go(link, buyer.cookie, 'POST')).status, 303)
+    let body = bodies.at(-1)!
+    let paid = {
+      id,
+      status: 'complete',
+      payment_status: 'paid',
+      amount_total: 4000,
+      metadata: metadataOf(body),
+    }
+    sessions.set(id, paid)
+    return { buyer, paid, back: backTo(body, id) }
+  }
+  let copyFor = async (name: string) =>
+    (await k.dir.apps((await k.dir.space(name))!)).find((a) =>
+      a.installed?.of == sold.app.eid
+    )
+  let early = await pay('cs_renamed')
+  let heard = await pay('cs_heard')
+  let unheard = await pay('cs_unheard')
+  let late = await pay('cs_late')
+  // The release the maker goes on to make was never sold to them.
+  await write('<h1>Unsold</h1>')
+  await agent.tool('app_deploy', { app: title })
+
+  await agent.tool('app_publish', { app: title, name: `${title}-two` })
+  let landed = await go(early.back, early.buyer.cookie)
+  assertEquals(landed.status, 303, await landed.clone().text())
+  assert(await copyFor(early.buyer.name))
+
+  await agent.tool('app_unpublish', { app: title })
+  assertStringIncludes(await hook(heard.paid), 'purchased')
+  for (let { buyer, back } of [heard, unheard]) {
+    let landed = await go(back, buyer.cookie)
+    assertEquals(landed.status, 303, await landed.clone().text())
+    let copy = await copyFor(buyer.name)
+    assertEquals(copy?.installed?.version, sold.app.published!.version)
+    let again = await go(back, buyer.cookie)
+    assertEquals(
+      again.headers.get('location'),
+      landed.headers.get('location'),
+    )
+  }
+  // Signing in on the way keeps the way back to the checkout.
+  let stranger = await go(late.back, '')
+  assertStringIncludes(
+    decodeURIComponent(stranger.headers.get('location')!),
+    `maker=${shop.eid}&checkout=cs_late`,
+  )
+  // An address naming another maker finds no payment.
+  let other = (await k.dir.space(late.buyer.name))!
+  let forged = await go(
+    late.back.replace(shop.eid, other.eid),
+    late.buyer.cookie,
+  )
+  assertEquals(forged.status, 404)
+  assertStringIncludes(await forged.text(), 'could not find that payment')
+
+  await k.dir.stamp({
+    entities: [{ entity: { eid: sold.app.eid }, $delete: true }],
+  })
+  let gone = await go(late.back, late.buyer.cookie)
+  assertEquals(gone.status, 404)
+  assertStringIncludes(await gone.text(), 'owes you a refund')
+  let updates = await k.at(k.host, talkPath('updates', maker.name), {
+    headers: { cookie: maker.cookie },
+  })
+  assertStringIncludes(await updates.text(), 'cs_late')
 })
