@@ -795,6 +795,27 @@ yak auth yaks.app --key
 The grant never goes on the command line or into a tool-call record.
 `YAKS_TOKEN` remains the sandbox's graphless credential.
 
+### Keys
+
+`yak secret set <name>` keeps a key in the box's vault as the person's
+connection through the integration of that name. It is the same code as
+`yak auth <name> --key` (`keep` in ./auth_command.ts). The value is a
+`secret: true` property: pasted at a hidden prompt, or piped in, and never an
+argument. A name no integration holds becomes a key integration with no hosts
+yet.
+
+```sh
+yak secret set openrouter
+op read 'op://vault/item/credential' | yak secret set openrouter
+yak secret list
+yak secret remove openrouter
+```
+
+`list` prints the names that hold a credential, with the account where one is
+named, and never a value. `remove` is `disconnect`: the connection goes to the
+trash and can be restored. `--as <account>` names which account `set` replaces
+or `remove` disconnects.
+
 ## License
 
 Apache-2.0

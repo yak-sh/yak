@@ -134,8 +134,12 @@ config continues to name the secret with `{"secret": "NAME"}`. Writing only an
 `op://` reference through the graph does not supply a runtime credential.
 
 A person can also enter a value where no transcript sees it: `yak auth [name]`
-takes a sign-in's return URL as masked input, `yak auth --key <name>` takes a
-key the same way, and yaks.app's connections page takes a pasted key.
+takes a sign-in's return URL as masked input, `yak secret set <name>` takes a
+key the same way (or piped in: `op read 'op://…' | yak secret set <name>`), and
+yaks.app's connections page takes a pasted key. `yak secret list` prints the
+names the box's vault keeps, never a value, and `yak secret remove <name>`
+disconnects one, to the trash. `yak auth <name> --key` is the same code as
+`yak secret set <name>` and keeps working.
 
 ## When the owner gives us a key
 
@@ -201,12 +205,14 @@ one paste and nothing else to think about.
   in the box's vault, where
   `accountCredential` and `call` read it. A keeper that fails leaves the
   `connection_given` run failed (`effect_check`) and the task open.
-- **His own command is `yak auth --key <NAME>`, any name.** A name no integration
+- **His own command is `yak secret set <NAME>`, any name** (`yak auth <NAME>
+  --key` is the same thing). A name no integration
   holds becomes a custom key integration of that name with no hosts yet, owned
   by his person, and a connection holding the paste
   (packages/connections/auth_command.ts). Anything that could refuse is asked
   before the paste. Pasting again makes a second connection; `--as` names one
   to replace, so a key he gave is never written over by accident.
+  `yak secret remove <NAME>` disconnects it.
 - **A Claude account's unattended sign-in is one of these keys.** The person runs
   `CLAUDE_CONFIG_DIR=<dir> claude setup-token`, then `yak auth --key
   claude-<name>`; the account's row names that connection (`account{token}`),

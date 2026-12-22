@@ -1,11 +1,14 @@
-// The terminal sign-in command: private input goes directly to authorization
-// and the vault, never through a stored tool call.
+// The terminal sign-in and key commands: private input goes directly to
+// authorization and the vault, never through a stored tool call.
 import type { CliCommand } from '@yaks/cli/host'
 import { person } from '@yaks/cli/config'
 import { yaksApp } from './yaks-app.ts'
 import { authorize } from './authorize.ts'
 import { Refused } from '@yaks/graph/errors'
-import { connect, need, pick } from './connections.ts'
+import type { Bundle, Comp } from '@yaks/graph'
+import { holds } from './answers.ts'
+import { CONNECTION } from './identity.ts'
+import { connect, disconnect, list, need, pick } from './connections.ts'
 import { authIO, authorizeCLI } from './authorize_cli.ts'
 import { installGitCredential } from './git-config.ts'
 
@@ -22,40 +25,109 @@ let git = async (
   }
 }
 
+type Host = Parameters<CliCommand['run']>[1]
+type Context = Parameters<CliCommand['run']>[2]
+
+let owning = async (host: Host) => {
+  let owner = await person(host)
+  if (!owner) {
+    throw new Refused('a configured person is required to keep a key')
+  }
+  return owner
+}
+
+/** Keep a key in this box's vault as the person's connection named `name`:
+ * what `yak auth <name> --key` and `yak secret set <name>` both run. Without
+ * `key` it is pasted at a hidden prompt. `as` names the account whose
+ * connection the key replaces; otherwise it is a connection of its own. */
+export let keep = async (
+  host: Host,
+  context: Context,
+  name: string | undefined,
+  as?: string,
+  key?: string,
+): Promise<void> => {
+  if (!name) throw new Refused('name the integration for the pasted key')
+  let owner = await owning(host)
+  if (name == 'yaks.app') await yaksApp(host).prepare!(name, as)
+  // Whatever could refuse is asked before the paste, so a key pasted is
+  // never thrown away. A name no integration holds is kept as a key of its
+  // own, sent nowhere until whoever uses it names its hosts.
+  let existing = as
+    ? await pick(host.graph.read, owner, name, as).catch(() => undefined)
+    : undefined
+  let asked = existing
+    ? undefined
+    : await need(host.graph.read, { owner, integration: name })
+  if (key == null) {
+    authIO.say('Paste the key and press Enter (input hidden):')
+    key = await authIO.hidden()
+  }
+  if (!key) throw new Refused('No key supplied')
+  let [b] = existing ? [existing] : await host.graph.apply(asked!)
+  await connect({ graph: host.graph, vault: host.vault }, b.entity.eid, {
+    key,
+  }, as)
+  await git(name, context)
+}
+
+let connection = (b: Bundle) => (b[CONNECTION] ?? {}) as Comp
+
+// The person's connections that hold a credential, oldest first.
+let held = async (host: Host): Promise<Bundle[]> =>
+  (await list(host.graph.read, await owning(host)))
+    .filter((b) => b[CONNECTION] && holds(b))
+
+/** The names this box's vault keeps a credential under, and the account
+ * where one is named. Never a value. */
+export let kept = async (host: Host): Promise<string[]> =>
+  [
+    ...new Set(
+      (await held(host)).map((b) => {
+        let { integration, account } = connection(b)
+        return account ? `${integration} (${account})` : String(integration)
+      }),
+    ),
+  ].sort()
+
+/** Disconnect what is kept as `name`: the account `as` names, else the one
+ * connection of that name, or every one where none names an account (a key
+ * pasted twice). Answers how many went. */
+export let remove = async (
+  host: Host,
+  name: string,
+  as?: string,
+): Promise<number> => {
+  let owner = await owning(host)
+  let named = (await held(host)).filter((b) =>
+    connection(b).integration == name
+  )
+  if (!named.length) throw new Refused(`no key is kept as ${name}`)
+  let accounts = named.map((b) => connection(b).account).filter(Boolean)
+  if (!as && named.length > 1 && accounts.length) {
+    throw new Refused(
+      `${name} is kept for several accounts (${
+        accounts.join(', ')
+      }): name one with --as`,
+    )
+  }
+  let going = as ? [(await pick(host.graph.read, owner, name, as))!] : named
+  for (let b of going) {
+    await disconnect({ graph: host.graph, vault: host.vault }, b.entity.eid)
+  }
+  return going.length
+}
+
 export let auth: CliCommand['run'] = async (args, host, context) => {
   if (args.key) {
-    let integration = typeof args.name == 'string' ? args.name : undefined
-    if (!integration) {
-      throw new Refused('name the integration for the pasted key')
-    }
-    let owner = await person(host)
-    if (!owner) {
-      throw new Refused('a configured person is required to connect a key')
-    }
-    let as = typeof args.as == 'string' ? args.as : context.as
-    if (integration == 'yaks.app') {
-      await yaksApp(host).prepare!(integration, as)
-    }
-    // Whatever could refuse is asked before the paste, so a key pasted is
-    // never thrown away. A name no integration holds is kept as a key of its
-    // own, sent nowhere until whoever uses it names its hosts.
-    let existing = as
-      ? await pick(host.graph.read, owner, integration, as).catch(() =>
-        undefined
-      )
-      : undefined
-    let asked = existing
-      ? undefined
-      : await need(host.graph.read, { owner, integration })
-    authIO.say('Paste the key and press Enter (input hidden):')
-    let key = await authIO.hidden()
-    if (!key) throw new Refused('No key supplied')
-    let [b] = existing ? [existing] : await host.graph.apply(asked!)
-    await connect({ graph: host.graph, vault: host.vault }, b.entity.eid, {
-      key,
-    }, as)
-    await git(integration, context)
-    context.out(`${integration} connected.`)
+    let name = typeof args.name == 'string' ? args.name : undefined
+    await keep(
+      host,
+      context,
+      name,
+      typeof args.as == 'string' ? args.as : context.as,
+    )
+    context.out(`${name} connected.`)
     return 0
   }
   let connected = await authorizeCLI(
