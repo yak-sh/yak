@@ -168,9 +168,10 @@ let copying = (copy: Copy) => ({
 //
 // `copy` is the published app `back` installs, when it is one (`copying`).
 //
-// `shop` names the one app an assistant asks to use (app-mcp.ts), where it
-// asks for that alone: a customer connecting a shop to Claude reads the
-// shop's name, never a pitch for building apps.
+// `shop` names the one app the sign-in is for (identity.ts `appNamed`): the
+// one an assistant asks to use (app-mcp.ts), or the one on its own domain that
+// sent them here. Its customer reads the shop's name, never a pitch for
+// building apps.
 //
 // `by` names whoever's invite link a stranger opened (referral.ts `linkOf`):
 // the card says who invited them and what their own space starts with, and
@@ -191,12 +192,15 @@ export let askEmail = (at: {
 }, env: Host = {}) => {
   let copy = at.copy && copying(at.copy)
   let invite = at.by == null ? null : inviteCard(at.by)
-  let shop = at.shop && at.who
+  let shop = !at.shop ? null : at.who
     ? {
       title: `Use ${at.shop} from ${at.who}`,
       lead: `Sign in to use ${at.shop}.`,
     }
-    : null
+    : {
+      title: `Sign in to ${at.shop}`,
+      lead: `${at.shop} signs you in through yaks.app.`,
+    }
   return door(
     env,
     {
@@ -236,9 +240,9 @@ export let askEmail = (at: {
           : '',
         // Where a person decides to sign up: what their first space starts
         // with (@yaks/platform/plans `STARTER`). An agent asking to be let
-        // in is someone already deciding something else, and an invite's
-        // lead has already said it.
-        at.who || invite
+        // in is someone already deciding something else, as is a shop's
+        // customer, and an invite's lead has already said it.
+        at.who || shop || invite
           ? ''
           : ` Signing up is free, with $${STARTER} of building credit.`,
       ),
@@ -822,18 +826,23 @@ export let askConnect = (at: {
 // space is named before the press, as the sign-in card names it (`welcome`).
 // Every card names its account: the address a letter's code was mailed to, or
 // whose a standing link is. `keeps` says the build this browser began signed
-// out goes to that account on the press (newcomer.ts `keep`).
+// out goes to that account on the press (newcomer.ts `keep`), and `shop` names
+// the app the letter was for, as its card and the letter did.
 export let askLink = (
   t: string,
   back: string | null,
   env: Host = {},
   account: string,
-  { once = false, keeps = false } = {},
+  { once = false, keeps = false, shop }: {
+    once?: boolean
+    keeps?: boolean
+    shop?: string
+  } = {},
 ) =>
   page(
     env,
     {
-      title: 'Sign in to yaks.app',
+      title: `Sign in to ${shop ?? 'yaks.app'}`,
       lead: [
         once
           ? `This link signs you in as ${account}, once, for ten minutes.`

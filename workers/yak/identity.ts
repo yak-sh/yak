@@ -1,6 +1,7 @@
 import { trashedCredential } from './credential-trash.ts'
 import { trashedDomain } from './domain-trash.ts'
 import { linked } from './preview-route.ts'
+import { mode, reads } from '@yaks/member'
 // The identity part (D-32318 §Auth): one sign-in for the whole platform, at
 // the apex, and the OAuth 2.1 door agents come through. Two ways in, one
 // answer — a person's eid — which every other part reads through `withAuth`
@@ -343,6 +344,31 @@ let shopNamed = async (env: Env, resource: string | string[] | undefined) => {
   if (forUs(resource, env)) return undefined
   let shop = await doorOf(env, resource)
   return shop ? shop.app.title || shop.app.slug : undefined
+}
+
+// The name of the app a sign-in is for, where it is for one rather than for
+// yaks.app: the shop its authorization names, or the app at a return on a
+// customer's own domain (handoff.ts `destination`). A domain on a whole space
+// names the app at its path where strangers may open it, else the space, so an
+// address guessed there never says a private app's title. Always the
+// directory's name for a domain it serves, never the request's.
+let appNamed = async (
+  env: Env,
+  q: string | null | undefined,
+  back: string | null | undefined,
+) => {
+  if (q) return shopNamed(env, new URLSearchParams(q).getAll('resource'))
+  if (!back) return undefined
+  let dir = dirOf(env)
+  let at = await destination(dir, back, env)
+  if (!at) return undefined
+  let { space, app } = at.served
+  if (app) return app.title || app.slug
+  let slug = at.url.pathname.split('/')[1]
+  let on = slug ? await dir.app(space, slug) : null
+  return on && !on.trashed && reads(mode(on.access), null)
+    ? on.title || on.slug
+    : space.title || space.slug
 }
 
 // Every credential the platform gave a person, taken back: their connectors'
@@ -957,7 +983,7 @@ let send = async (
         defect(e, { request: 'POST /login (met)' })
         return false
       }),
-      o.q ? shopNamed(env, new URLSearchParams(o.q).getAll('resource')) : null,
+      appNamed(env, o.q, o.back),
     ]).then(([link, greeted, shop]) =>
       letterRows(
         shop
@@ -1499,9 +1525,10 @@ let phoneAt = async (env: Env, person: string) => {
   return row?.phone?.number ?? null
 }
 
-// The sign-in card, saying whether a number works on it here (`textable`).
+// The sign-in card, saying whether a number works on it here (`textable`) and
+// naming the app it is for (`appNamed`).
 let signCard = async (env: Env, at: Parameters<typeof askEmail>[0] = {}) => {
-  let [texts, preview, providers] = await Promise.all([
+  let [texts, preview, providers, shop] = await Promise.all([
     textable(env),
     linked(
       env,
@@ -1511,9 +1538,10 @@ let signCard = async (env: Env, at: Parameters<typeof askEmail>[0] = {}) => {
         import('./gallery.ts').then((g) => g.pictureOf(env, space, app)),
     ),
     oidc.offered(env),
+    appNamed(env, at.q, at.back),
   ])
   return askEmail(
-    { ...at, texts, preview, copy: preview?.copy, providers },
+    { ...at, texts, preview, copy: preview?.copy, providers, shop },
     env,
   )
 }
@@ -2202,6 +2230,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       return askLink(t, pass.once.back ?? null, env, pass.once.email, {
         once: true,
         keeps: await building(env, req),
+        shop: await appNamed(env, pass.once.q, pass.once.back),
       })
     }
     let person = pass?.standing &&
@@ -2285,9 +2314,8 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     let person = await browser(env, req)
     let row = await addressed(env, person)
     step(env, 'connector_start', req, { who: addressIn(row ?? undefined) })
-    let named = await shopNamed(env, ask.resource)
     if (!person || !row) {
-      return signCard(env, { q, who: await clientName(env, ask), shop: named })
+      return signCard(env, { q, who: await clientName(env, ask) })
     }
     return askAllow(
       row.email?.address ?? shown(row.phone!.number),
@@ -2295,7 +2323,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       await clientName(env, ask),
       await consenting(secret(env), person, q),
       env,
-      named,
+      await shopNamed(env, ask.resource),
     )
   }
 

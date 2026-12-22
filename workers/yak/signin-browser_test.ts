@@ -1,6 +1,7 @@
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { parseHTML } from 'linkedom'
 import { test } from '@yaks/testing'
-import { kernel, letters, mailed, unique } from './probe.ts'
+import { kernel, letter, letters, mailed, meta, unique } from './probe.ts'
 import { browserOf } from './session.ts'
 import { mac, mint, NETWORK_MISSES, SENDS, spend, TRIES } from './signin.ts'
 import { held } from './signin-fixture.ts'
@@ -146,4 +147,88 @@ test('a stranger cannot exhaust the victim’s asks or burn the victim’s maile
     )) != null,
     true,
   )
+})
+
+// A shop on its own domain, a domain on the whole space holding it, and a
+// private app beside it.
+let shop = crypto.randomUUID(), place = crypto.randomUUID()
+let slug = unique('press')
+let own = `${slug}.example.com`, whole = `all-${slug}.example.com`
+await meta(k).apply([
+  {
+    entity: { eid: place },
+    space: { slug, store: slug },
+    doc: { title: 'The Press' },
+  },
+  {
+    entity: { eid: shop },
+    app: { space: place, slug: 'books', access: 'public' },
+    doc: { title: 'Bound Books' },
+  },
+  {
+    app: { space: place, slug: 'ledger', access: 'private' },
+    doc: { title: 'Secret ledger' },
+  },
+  ...[[own, shop], [whole, place]].map(([name, serves]) => ({
+    hostname: { name, serves, stage: 'active', at: new Date().toISOString() },
+  })),
+])
+let card = async (back: string) => {
+  let r = await k.at(k.host, `/login?return=${encodeURIComponent(back)}`)
+  let { document } = parseHTML(await r.text())
+  let main = document.querySelector('main')!
+  return {
+    title: main.querySelector('h1')!.textContent,
+    sold: main.textContent.includes('building credit'),
+  }
+}
+let coded = async (back: string) => {
+  let to = `${unique('buyer')}@example.net`
+  let r = await post('/login', { address: to, return: back })
+  await r.body?.cancel()
+  return await letter(k, to, 'code')
+}
+
+test('signing in to an app on its own domain names it, on the card and in the letter', async () => {
+  let back = `https://${own}/checkout?book=1`
+  assertEquals(await card(back), {
+    title: 'Sign in to Bound Books',
+    sold: false,
+  })
+  let sent = await coded(back)
+  assertEquals([sent.name, sent.subject.slice(7)], [
+    'Bound Books',
+    'is your Bound Books sign-in code',
+  ])
+  let link = new URL(/https:\S+\/login\/link\S+/.exec(sent.body)![0])
+  let pressed = await k.at(k.host, link.pathname + link.search)
+  assertStringIncludes(await pressed.text(), 'Sign in to Bound Books')
+})
+
+test('a domain on a whole space names an open app, and never a private one', async () => {
+  for (
+    let [path, name] of [
+      ['/books/', 'Bound Books'],
+      ['/ledger/', 'The Press'],
+      ['/', 'The Press'],
+    ]
+  ) {
+    assertEquals(
+      (await card(`https://${whole}${path}`)).title,
+      `Sign in to ${name}`,
+    )
+  }
+})
+
+test('a return on yaks.app or an unknown host keeps the platform’s words', async () => {
+  for (
+    let back of [
+      `https://${slug}.${k.host}/books/`,
+      'https://unknown.example/books/',
+    ]
+  ) {
+    assertEquals(await card(back), { title: 'Sign in or sign up', sold: true })
+    let sent = await coded(back)
+    assertEquals(sent.subject.slice(7), 'is your yaks.app code')
+  }
 })

@@ -27,12 +27,18 @@ export type Hand = {
 
 // A directory, just enough to verify a hostname is a customer's (directory.ts
 // `serves`: the hostname's app and space, or null for one never attached).
-type Serves = {
-  serves: (host: string) => Promise<{ space: { eid: string } } | null>
+type Served = { space: { eid: string } }
+type Serves<T extends Served = Served> = {
+  serves: (host: string) => Promise<T | null>
 }
 
-/** Resolve the destination before offering consent or issuing a token. */
-export let destination = async (dir: Serves, back: string, env: Host = {}) => {
+/** Resolve the destination before offering consent or issuing a token, with
+ * what the directory `served` there, which names it. */
+export let destination = async <T extends Served>(
+  dir: Serves<T>,
+  back: string,
+  env: Host = {},
+) => {
   let url
   try {
     url = new URL(back)
@@ -42,7 +48,7 @@ export let destination = async (dir: Serves, back: string, env: Host = {}) => {
   let host = url.hostname.toLowerCase()
   if (url.protocol != 'https:' || !foreign(host, env)) return null
   let at = await dir.serves(host)
-  return at ? { host, space: at.space.eid, url } : null
+  return at ? { host, space: at.space.eid, url, served: at } : null
 }
 
 type Consent = { person: string; back: string; space: string; exp: number }
