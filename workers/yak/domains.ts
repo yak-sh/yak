@@ -68,12 +68,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
-import {
-  forwardingOf,
-  lined,
-  onlyForwards,
-  waitingOn,
-} from '@yaks/domains/setup'
+import { lined, onlyForwards, waitingOn } from '@yaks/domains/setup'
 import {
   doh,
   hasMx,
@@ -209,10 +204,10 @@ let hasArrived = (how: Step[], r: Rec) =>
   how.find((s) => s.step == (r.type == 'TXT' ? 'ownership' : 'dns'))
     ?.state == 'done'
 
-/** Whether `row` is a bare name its DNS provider only forwards to www
- * (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname. One
- * serving here already goes on serving. Where DNS cannot say who the provider
- * is, no record is asked for, and the next look asks again. */
+/** Whether `row` is a bare name sent to www whose DNS provider takes no record
+ * at it (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname.
+ * One serving here already goes on serving. Where DNS cannot say who the
+ * provider is, no record is asked for, and the next look asks again. */
 export let forwardsOnly = async (
   env: Env,
   row: { name: string; to?: string | null; stage: string | null },
@@ -273,7 +268,7 @@ export let pointingOf = async (
       report(e, 'look up nameservers', row.name)
     ),
   ])
-  // Its step is the forward's (@yaks/platform/blockers), so it asks for nothing.
+  // It takes no record, so it asks for nothing and has no step.
   if (now?.forwards) {
     return { ...base, live: false, pending: [], records: [], directions: '' }
   }
@@ -302,19 +297,6 @@ export let pointingOf = async (
     ...host ? { dns: { title: host.title, page: host.page(zone) } } : {},
   }
 }
-
-/** How the bare domain `bare` stands at sending its visitors to www
- * (@yaks/platform/blockers `Forwards`). */
-export let forwarding = (env: Env, bare: string, live: boolean) =>
-  forwardingOf(
-    bare,
-    live,
-    (name) =>
-      zoneOf(env, name).catch((e) =>
-        report(e, 'look up nameservers', name) ?? undefined
-      ),
-    env.SITE_FETCH,
-  )
 
 /** How each of `space`'s domain attachments `eids` stands live, by eid;
  * one in the trash, gone or serving nothing left out. */
@@ -604,16 +586,12 @@ let statusOf = async (
     ? `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`
     : null
   return {
-    ...now?.forwards ? {} : { stage: live ? 'active' : 'pending' },
-    ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
+    // A name that takes no record redirects nobody, whatever its row is set to.
     ...now?.forwards
-      ? {
-        hint: `Send ${host.name} to ${host.to} with the forwarding setting ` +
-          'where its DNS is managed. Finish setting up has the steps.',
-      }
-      : !live && apex(host.name)
-      ? { hint: APEX_WAYS }
-      : {},
+      ? { status: `Web address: ${host.to}` }
+      : { stage: live ? 'active' : 'pending' },
+    ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
+    ...!now?.forwards && !live && apex(host.name) ? { hint: APEX_WAYS } : {},
     ...unmailed ? { mail: unmailed } : {},
   }
 }

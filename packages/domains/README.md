@@ -50,15 +50,9 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   registrar DNS and its shared hosting), Hostinger, Bluehost, HostGator,
   DreamHost, Homestead, Gandi (on its LiveDNS nameservers), Name.com, Wix,
   Network Solutions, Porkbun, Hover, Amazon Route 53 and IONOS.
-- `DnsHost.bare`: how the provider points the domain name, the one with no
-  `www`, at the site. `{ type }` is the record type its form takes for the
-  domain name: `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun and Gandi,
-  `ANAME` at Name.com. `{ forward }` is the Markdown for the provider's own
-  forwarding setting, which sends the domain to `https://www.<domain>`.
-- `forwardOf(domain, host?)`: the Markdown for sending a domain name to www at
-  its DNS provider: `DnsHost.redirect` where a provider that takes a record
-  there also has a redirect of its own (Namecheap), else its `bare.forward`,
-  else what to look for.
+- `DnsHost.bare`: the record type the provider's form takes for the domain name,
+  the one with no `www`: `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun
+  and Gandi, `ANAME` at Name.com. Absent where it takes none.
 - `DnsHost.where(zone)` and `DnsHost.page(zone)`: how to add a record in the
   provider's panel, and the page it is on.
 - `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
@@ -74,7 +68,7 @@ which are guessed.
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
 import { equal } from '@yaks/testing'
 equal(dnsHostOf(['dns1.namecheaphosting.com'])?.title, 'Namecheap')
-equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
+equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, 'CNAME')
 ```
 
 ## A domain the person already owns (`./attach`)
@@ -96,8 +90,7 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
-- `bareOf(host)`: the domain name a `www` host stands for. A `www` host takes no
-  mail, so attaching one sets none up.
+- A `www` host takes no mail, so attaching one sets none up.
 
 ## Looking DNS up (`./doh`)
 
@@ -141,13 +134,12 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   Each record carries its `purpose`, type, name and value, whether DNS has it
   (`found`), and a `fix` where DNS says why it is not there. The site record is
   a CNAME from the name to `<target>.saas.<platform>`. Where the domain name
-  takes a record, that record is at `@`; where the provider only forwards, the
-  forwarding steps come as `forward`. A provider not in the table gets the
-  generic steps. A bare name is found where its apex answers the addresses www
-  answers. `live` needs each site hostname's stage `active` as well as its
-  record found; until both, `waiting` says which. The records carry relative
-  names, so `setupOf` asks DNS for none; `lined` asks for the full names it is
-  given.
+  takes a record, that record is at `@`; where it takes none, as at a provider
+  not in the table, there is no record for it. A bare name is found where its
+  apex answers the addresses www answers. `live` needs each site hostname's
+  stage `active` as well as its record found; until both, `waiting` says which.
+  The records carry relative names, so `setupOf` asks DNS for none; `lined` asks
+  for the full names it is given.
 - `fix`: exactly three sentences, each from what DNS answered: the name was
   typed in full, so the record landed at `www.<domain>.<domain>`; another record
   still holds the name; at Cloudflare the record is proxied, so DNS answers with
@@ -178,14 +170,9 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
 - `lined(records, platform, name, resolve)`: each record with that line as
   `purpose`. Where a record's name already holds another CNAME, the line says to
   change it and names the value it has now.
-- `onlyForwards({ name, to }, host?)`: whether a bare name is sent to its `www`
-  name by its DNS provider's forwarding setting, because that provider takes no
-  record at the bare name. It gets no custom hostname and asks for no record;
-  only its mail does.
-- `forwarded(bare, get?)`: whether `http://<bare>/` redirects to `www.<bare>`.
-- `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
-  directions for the provider the nameservers name, its DNS page, and whether it
-  is done, asked only once `live` says www serves.
+- `onlyForwards({ name, to }, host?)`: whether a bare name sent to its `www`
+  name is at a DNS provider that takes no record at it. It gets no custom
+  hostname and asks for no record; only its mail does.
 - `waitingOn(records)`: a sentence for each record (`{type, found}`) not found
   yet, and none once every one is.
 - `reading(records, live)`: the same as lines an assistant can read out. Once

@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { DNS_HOSTS, dnsHostOf, pointAt, relative } from './dns-hosts.ts'
+import { dnsHostOf, pointAt, relative } from './dns-hosts.ts'
 
 let cname = (name: string) => ({
   type: 'CNAME',
@@ -67,15 +67,10 @@ test('a provider that takes a record at the domain name gets the type it takes',
   equal(at('ada.com', ['ns1.name.com']).records[0].type, 'ANAME')
 })
 
-test('a provider that forwards takes no record at the domain name', () => {
+test('a provider that takes no record at the domain name is asked for none there', () => {
   let apex = at('ada.com', ['ns1.domaincontrol.com'])
   equal(apex.records.map((r) => r.type), ['TXT'])
-  equal(
-    apex.directions.includes(
-      'Set the forward from ada.com to https://www.ada.com.',
-    ),
-    true,
-  )
+  equal(/forward|redirect/i.test(apex.directions), false)
 })
 
 test('a record for www is written as its provider names it', () => {
@@ -85,17 +80,6 @@ test('a record for www is written as its provider names it', () => {
     'TXT _cf-custom-hostname.www',
   ])
   equal(www.directions.includes('Domain Portfolio'), true)
-  equal(www.directions.includes('Set the forward'), false)
-})
-
-test('every provider says how it points the domain name at the site', () => {
-  equal(
-    DNS_HOSTS.filter((host) => {
-      if ('type' in host.bare) return !/^[A-Z]+$/.test(host.bare.type)
-      return !host.bare.forward('ada.com').includes('https://www.ada.com')
-    }).map((host) => host.name),
-    [],
-  )
 })
 
 test('a provider we do not know gets the directions for any provider', () => {
@@ -106,11 +90,11 @@ test('a provider we do not know gets the directions for any provider', () => {
     true,
   )
   equal(any.directions.includes('refuses a record at the domain name'), true)
+  equal(/forward|redirect/i.test(any.directions), false)
 })
 
-test('a provider that takes the domain name as a CNAME sends no forward', () => {
+test('a provider that takes the domain name as a CNAME gets the record there', () => {
   let cf = at('ada.com', ['x.ns.cloudflare.com'])
   equal(cf.records[0], cname('@'))
-  equal(cf.directions.includes('Set the forward'), false)
   equal(cf.directions.includes('refuses a record'), false)
 })

@@ -64,7 +64,7 @@ let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
     gated: () => null,
     apexHelp: '',
     reachable: () => {},
-    forwards: () => Promise.resolve(null),
+    forwardsOnly: () => Promise.resolve(false),
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),
@@ -99,13 +99,13 @@ let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
     ) => [t.name, (args: Record<string, unknown>) => t.run(null, args)]),
   )
 
-test('a www name takes no mail, and its bare name waits to be sent to it', async () => {
+test('a www name takes no mail, and its answer asks nothing of its bare name', async () => {
   let wrote: Bundle[][] = []
   let { p } = opened([], wrote)
   let { text } = await tools(p).domain_attach({ hostname: 'www.example.com' })
   assert(!('mail_domain' in wrote[0][0]), 'the row carries no mail domain')
   assert(text.includes('No mail is set up at www.example.com'), text)
-  assert(text.includes('sending example.com to www.example.com'), text)
+  assert(!/redirect|forward|sending example\.com/i.test(text), text)
   let again = await tools(p).domain_attach({ hostname: 'www.example.com' })
   assert(!wrote.flat().some((b) => 'mail_domain' in b), again.text)
 })
@@ -241,8 +241,7 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
   let mx = { type: 'MX', name: `mail.${bare}`, value: 'mx.example.net' }
   let { text } = await tools({
     ...p,
-    forwards: ({ to }) =>
-      Promise.resolve(to == www ? { done: false, directions: '' } : null),
+    forwardsOnly: ({ to }) => Promise.resolve(to == www),
     provision: (host) => {
       provisioned.push(host)
       return Promise.resolve({ id: 'c' })
@@ -254,6 +253,7 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
   equal(wrote.flat().map((b) => b.trashed), [null])
   assert(text.includes(`MX  mail.${bare}`), text)
   assert(!text.includes('CNAME'), text)
+  assert(!/redirect|forward/i.test(text), text)
 })
 
 test('a plan with room for two domains refuses a third, and only a third', async () => {

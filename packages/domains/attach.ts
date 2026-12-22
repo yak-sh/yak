@@ -11,7 +11,6 @@
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { type Offer, offerLine } from './mod.ts'
-import type { Forwarding } from './setup.ts'
 
 /** A hostname's shape, and nothing about who owns it: labels of letters,
  * digits and dashes, at least two of them, 253 bytes at most. */
@@ -32,11 +31,6 @@ export let apex = (host: string): boolean => {
     (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
 }
 
-/** The domain name a www hostname stands for, `herbusiness.com` for
- * `www.herbusiness.com`, or null for any other name. */
-export let bareOf = (host: string): string | null =>
-  host.startsWith('www.') && apex(host.slice(4)) ? host.slice(4) : null
-
 // A www name takes no mail: its CNAME leaves no room for an MX, and nobody
 // writes to an address there.
 let takesMail = (host: string) => !host.startsWith('www.')
@@ -50,7 +44,7 @@ export let APEX_WAYS =
   "the domain's DNS to Cloudflare (free, and its CNAME flattening makes the " +
   "apex work), or use the registrar's own ALIAS/ANAME record type with the " +
   'same value (Porkbun has one; GoDaddy, Namecheap, Squarespace and Hover ' +
-  'do not), or attach www.<domain> instead and redirect the apex to it.'
+  'do not), or attach www.<domain> instead.'
 
 let refuse = (code: string, message: string) => new CallError(code, message)
 
@@ -218,12 +212,11 @@ export type Opened<
   apexHelp: string
   /** refuse unless the provider can be reached */
   reachable: () => void
-  /** how a bare name that only forwards to its www name stands at it, `live`
-   * once www serves; null for any other, which gets a custom hostname */
-  forwards: (
+  /** whether `row` is a bare name sent to its www name whose DNS takes no
+   * record at it (setup.ts `onlyForwards`); it gets no custom hostname */
+  forwardsOnly: (
     row: Pick<Attached, 'name' | 'to' | 'stage'>,
-    live: boolean,
-  ) => Promise<Forwarding | null>
+  ) => Promise<boolean>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */
@@ -345,21 +338,9 @@ let STEPPED = (host: string) =>
   'Finish setting up on yaks.app, written for its DNS provider, which ' +
   'checks itself off once the domain is live.'
 
-// The other step a www name brings while nothing here serves its bare name.
-let SENT = (host: string, bare: string) =>
-  ` They also have sending ${bare} to ${host} as a step there, done with the ` +
-  `forwarding setting where ${bare}'s DNS is managed; it waits until ${host} ` +
-  'is live.'
-
-// A bare name that only forwards, and its owners' step for it.
-let forwarded = (bare: string, to: string) =>
-  `The forwarding setting where ${bare}'s DNS is managed sends its visitors ` +
-  `to https://${to}/. It needs no record at ${bare} for that.`
-
-let FORWARD = (bare: string, to: string) =>
-  `The space's owners have sending ${bare} to ${to} as a step in Finish ` +
-  `setting up on yaks.app, written for its DNS provider; it waits until ` +
-  `${to} is live.`
+// A bare name that takes no record: nothing is set up for its web address.
+let unpointed = (bare: string, to: string) =>
+  `No record is asked for at ${bare}; the web address is https://${to}/.`
 
 let noMail = (host: string) =>
   `No mail is set up at ${host}: a www name takes none.`
@@ -491,20 +472,14 @@ export let domainTools = <
         let mine = rows.find((h) =>
           h.name == name && (!h.serves || h.serves == aim || h.trashed)
         )
-        let steps = (host: string) => {
-          let bare = bareOf(host)
-          let served = rows.some((h) => h.name == bare && !h.trashed)
-          return STEPPED(host) +
-            (bare && !to && !served ? SENT(host, bare) : '')
-        }
-        // What attaching a name that only forwards says: its mail, whose
-        // records are all it asks for, and the step that forwards it.
+        // What attaching a name that takes no record says: its mail, whose
+        // records are all it asks for.
         let sent = async (to: string, mail: MailDomain | null) => {
           let m = mail ? await p.mail.setUp(mail) : null
           return {
             text: [
               `${name} is attached to ${place(space, app)}. ${
-                forwarded(name, to)
+                unpointed(name, to)
               }`,
               mail
                 ? `${mailAt(name, mail.name)} ${
@@ -520,7 +495,6 @@ export let domainTools = <
                   ]
                   : [unready(name, mail.name, m)]
                 : [],
-              FORWARD(name, to),
             ].join('\n\n'),
             space,
           }
@@ -532,11 +506,11 @@ export let domainTools = <
           let lost = (mine.stage == 'error' || mine.trashed ||
             (mine.to && mine.stage != 'active')) &&
             !await asked(p.custom(name))
-          let forward = to && await p.forwards({
+          let forward = !!to && await p.forwardsOnly({
             name,
             to,
             stage: lost ? 'pending' : mine.stage,
-          }, false)
+          })
           let custom = lost && !forward ? await asked(p.provision(name)) : null
           let verification = custom ? p.challenge(custom) : {}
           // Not serving yet, its records are a step for the space's owners.
@@ -583,7 +557,7 @@ export let domainTools = <
                 : mail && m
                 ? unready(name, mail.name, m)
                 : '') +
-              (stepped ? `\n\n${steps(name)}` : ''),
+              (stepped ? `\n\n${STEPPED(name)}` : ''),
             space,
           }
         }
@@ -617,7 +591,7 @@ export let domainTools = <
           },
           ...mail ? { mail_domain: mail } : {},
         }])
-        if (to && await p.forwards({ name, to, stage: 'pending' }, false)) {
+        if (to && await p.forwardsOnly({ name, to, stage: 'pending' })) {
           return await sent(to, mail)
         }
         let custom
@@ -659,7 +633,7 @@ export let domainTools = <
             `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
             'day. The domain is live within minutes of its records being ' +
             `found. domain_status(hostname: '${name}') says where it is.` +
-            `\n\n${steps(name)}`,
+            `\n\n${STEPPED(name)}`,
           space,
         }
       },
@@ -747,20 +721,12 @@ export let domainTools = <
           // into this space, so no app here is the space's own form and never
           // a row we cannot read.
           let app = apps.find((a) => a.eid == row.serves) ?? null
-          let www = rows.find((h) => h.name == row.to) ??
-            (row.to && (await p.hosts()).find((h) => h.name == row.to))
-          let forward = await p.forwards(row, !!www && www.stage == 'active')
-          if (row.to && forward) {
+          if (row.to && await p.forwardsOnly(row)) {
             lines.push(
               [
                 `${row.name} → ${place(space, app)}. ${
-                  forwarded(row.name, row.to)
+                  unpointed(row.name, row.to)
                 }`,
-                forward.done
-                  ? `✓ ${row.name} sends its visitors to ${row.to}.`
-                  : `… ${row.name} does not send its visitors to ${row.to} ` +
-                    `yet. Do this once ${row.to} is live:\n\n` +
-                    `${forward.directions}\n`,
                 await mailStatus(row.name, row.mail, app),
               ].join('\n'),
             )

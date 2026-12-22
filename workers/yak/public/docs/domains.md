@@ -131,10 +131,10 @@ the place again.
 
 Where the bare domain's DNS provider takes no record at it (GoDaddy, Namecheap
 hosting, or a provider yaks.app does not know), `example.com` attached with
-`to: 'www.example.com'` asks for no CNAME or TXT record. The provider's own
-forwarding setting sends its visitors to www, and `domain_status` gives the
-steps for it and the domain's mail records. Never add a CNAME at the bare domain
-there: it can delete the A and MX records the name already has.
+`to: 'www.example.com'` asks for no CNAME or TXT record, so web visitors to
+`example.com` do not reach yaks.app, and `domain_status` gives only its mail
+records. Never add a CNAME at the bare domain there: it can delete the A and MX
+records the name already has.
 
 ## DNS records: CNAME and ownership TXT
 
@@ -205,16 +205,7 @@ the DNS change to them. A domain bought on yaks.app has no step, since its
 records are written for the buyer, and neither does a name under one, whose DNS
 yaks.app holds. Nor does a bare domain (`example.com`), unless its DNS provider
 is one yaks.app knows to take a record there: attach `www.example.com` for the
-step, and forward the bare name to it.
-
-A `www` name whose bare name is not served here (not attached, or attached where
-its DNS provider takes no record) adds a second step, **Send example.com to
-www.example.com**: the redirect to set up where the domain's DNS is managed,
-written for that provider. It waits while `www.example.com` is not live, so
-visitors are never sent to a page that does not load, and checks itself off once
-`http://example.com/` redirects to www. It asks for no record at yaks.app and
-leaves the domain's mail records alone. Namecheap's URL Redirect record answers
-`http://` only, so `https://example.com` does not open through it.
+step.
 
 ## Adding the records at each registrar
 
@@ -230,8 +221,7 @@ hostname. GoDaddy has no apex option at all: see "Apex domains" below.
 **Namecheap** — Domain List → **Manage** → **Advanced DNS** → Host Records →
 **Add New Record**. Fields are Type, Host, Value, TTL. Host is a prefix and
 Namecheap appends the domain, so `www`, never `www.example.com`. Namecheap
-refuses a CNAME at `@`; it offers a URL Redirect record instead, which is the
-`www` approach below.
+refuses a CNAME at `@`: see "Apex domains" below.
 
 **Squarespace** (Google Domains was migrated to Squarespace; the migration is
 complete, and the panel is Squarespace's) — account.squarespace.com/domains →
@@ -266,8 +256,7 @@ addresses in the person's zone and the request never reaches yaks.app.
 
 DNS does not allow a CNAME at a domain's apex: the bare `example.com`, with no
 subdomain in front of it. Non-technical people often give up at this step, so
-have the answer ready before they reach it. There are three ways to serve an
-apex domain:
+have the answer ready before they reach it. There are three ways through:
 
 **Move their DNS to Cloudflare.** This is the best option; recommend it first.
 Cloudflare's DNS flattens a CNAME at the apex (it resolves the target and serves
@@ -293,11 +282,9 @@ afterwards.
 CNAME, in a record type that is allowed at the apex. Porkbun has one. GoDaddy,
 Namecheap, Squarespace, Hover and Shopify do not.
 
-**Attach `www` instead.** `domain_attach(app, hostname: 'www.example.com')`, a
-CNAME at `www`, and a forwarding rule at the apex sending `example.com` to
-`www.example.com`. Every registrar above offers domain forwarding under some
-name. It works and people accept it, but the address they share is still the
-bare domain, so offer Cloudflare first.
+**Attach `www` instead.** `domain_attach(app, hostname: 'www.example.com')` and
+a CNAME at `www`. The site answers at `www.example.com`, and the address people
+share is often the bare domain, so offer Cloudflare first.
 
 While they are moving DNS, tell them that Cloudflare's registrar charges what
 the registry charges, with no markup, so transferring the domain there at its

@@ -525,7 +525,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   )
 })
 
-test('a removed domain leaves the domains for the trash, and Restore brings it back redirecting', async () => {
+test('a removed domain leaves the domains for the trash, and Restore brings it back with its destination', async () => {
   let slug = unique('elms')
   let elm = await seed(k, [{ slug, apps: [] }])
   let space = elm.eids[slug]
@@ -571,7 +571,7 @@ test('a removed domain leaves the domains for the trash, and Restore brings it b
   }
   equal(await trash(), [])
   let [listed] = domainsOf(await rowsOf(elm, spaceDomains(space)))
-  equal([listed.name, listed.status], [bare, `Redirects to ${www}`])
+  equal([listed.name, listed.status], [bare, `Web address: ${www}`])
 })
 
 test('a tab reads the domains suggested for its space, and a stranger nothing', async () => {

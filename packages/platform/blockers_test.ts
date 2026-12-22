@@ -1,4 +1,3 @@
-import { derivedEid } from '@yaks/graph/identity'
 import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
@@ -702,7 +701,7 @@ test('a bare domain is a step only where its provider takes a record there', () 
     let dns = host && { title: host.title, page: host.page('grove.org') }
     return site(new Map([['h', pointing({ records, dns })]])).length
   }
-  // One that takes it, one that forwards instead, and one nobody knows.
+  // One that takes it, one that takes none, and one nobody knows.
   equal(
     ['ada.ns.cloudflare.com', 'ns51.domaincontrol.com', 'ns1.example.net']
       .map(steps),
@@ -789,58 +788,11 @@ test('a step for each domain serving the space that is not live yet', async () =
   )
   equal(
     all.map((b) => [b.title, b.request]),
-    [
-      ...[domains.again, domains.lost, domains.www].map((d) => [
-        `Add ${d.hostname.name}’s DNS records`,
-        d.entity.eid,
-      ]),
-      ['Send grove.org to www.grove.org', derivedEid('forward|grove.org')],
-    ],
+    [domains.again, domains.lost, domains.www].map((d) => [
+      `Add ${d.hostname.name}’s DNS records`,
+      d.entity.eid,
+    ]),
   )
-})
-
-test('the bare name is sent to www only once www serves', async () => {
-  let asked: [string, boolean][] = []
-  let read = async (live: boolean, done: boolean) => {
-    let all = await blockersRead(
-      async (q) => await directory.read(q),
-      { eid: home, slug: 'grove', seller: null },
-      [{ eid: give, title: 'Give' }],
-      { title: 'Stripe' },
-      {},
-      (eids) =>
-        Promise.resolve(
-          new Map(eids.map((eid) => [eid, pointing({ live })])),
-        ),
-      (bare, live) => {
-        asked.push([bare, live])
-        return Promise.resolve({ done, directions: 'Forward it.' })
-      },
-    )
-    return all.find((b) => b.of == 'forward')!
-  }
-  let waiting = await read(false, false)
-  equal([waiting.state, waiting.after, waiting.unblocks], [
-    'waiting',
-    ['Add www.grove.org’s DNS records'],
-    ['Give'],
-  ])
-  equal(
-    waiting.directions!.startsWith('Do this once www.grove.org is live'),
-    true,
-  )
-  let open = await read(true, false)
-  equal([open.state, open.after, open.directions], [
-    'unforwarded',
-    undefined,
-    'Forward it.',
-  ])
-  equal((await read(true, true)).state, 'done')
-  equal(asked, [
-    ['grove.org', false],
-    ['grove.org', true],
-    ['grove.org', true],
-  ])
 })
 
 test('a domain’s records tick in its pane as they arrive, and say what comes next once all have', () => {

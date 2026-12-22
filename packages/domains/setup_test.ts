@@ -4,8 +4,6 @@ import type { Answer, Reply, Resolve } from './doh.ts'
 import { dnsHostOf } from './dns-hosts.ts'
 import {
   FINISHING,
-  forwarded,
-  forwardingOf,
   lined,
   lookedUp,
   mailChoices,
@@ -82,50 +80,6 @@ test('a TXT goes beside the TXT its name already holds', async () => {
     }),
     ['Lets yaks.app confirm that you control www.ada.com.'],
   )
-})
-
-// Answers each address with the redirect `to` names for it, else its page.
-let web = (to: Record<string, string>): typeof fetch => (input) => {
-  let location = to[String(input)]
-  return Promise.resolve(
-    location
-      ? new Response(null, { status: 301, headers: { location } })
-      : new Response('page'),
-  )
-}
-
-test('a domain name is forwarded once its redirects reach www', async () => {
-  let at = (to: Record<string, string>) => forwarded('ada.com', web(to))
-  equal(await at({ 'http://ada.com/': 'https://www.ada.com/' }), true)
-  equal(
-    await at({
-      'http://ada.com/': 'https://ada.com/',
-      'https://ada.com/': 'https://www.ada.com/',
-    }),
-    true,
-  )
-  // Its own page, a redirect elsewhere, one to itself, and no answer.
-  equal(await at({ 'http://ada.com/': 'https://ada.com/' }), false)
-  equal(await at({ 'http://ada.com/': 'https://shop.test/' }), false)
-  equal(await at({ 'http://ada.com/': 'http://ada.com/' }), false)
-  equal(
-    await forwarded('ada.com', () => Promise.reject(new TypeError('refused'))),
-    false,
-  )
-})
-
-test('the forward is written for its DNS provider, and asked only once www is live', async () => {
-  let namecheap = () => Promise.resolve({ ns: ['dns1.namecheaphosting.com'] })
-  let asked = 0
-  let get: typeof fetch = () => {
-    asked++
-    return Promise.resolve(new Response('page'))
-  }
-  let waiting = await forwardingOf('ada.com', false, namecheap, get)
-  equal([asked, waiting.done, waiting.dns?.title], [0, false, 'Namecheap'])
-  equal(waiting.directions.includes('cPanel'), true)
-  await forwardingOf('ada.com', true, namecheap, get)
-  equal(asked, 1)
 })
 
 // The fakes are the live DNS answers read by curl on 2026-12-22, from
@@ -245,7 +199,7 @@ test('the site token is the 32 hex digits of the hostname row eid', () => {
   equal(/^[0-9a-f]{32}$/.test(target(eid)), true)
 })
 
-test('lovedfirst.org as it stands: the www record shows another record holds the name, and the bare name forwards by cPanel', async () => {
+test('lovedfirst.org as it stands: the www record shows another record holds the name, and the bare name asks for no record', async () => {
   let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
   let setup = setupOf({
     platform: 'yaks.app',
@@ -268,7 +222,6 @@ test('lovedfirst.org as it stands: the www record shows another record holds the
       'Another record still holds www.lovedfirst.org, an old A or CNAME record.',
   }])
   equal(setup.provider?.title, 'Namecheap')
-  equal(setup.forward?.includes('Redirects'), true)
   equal(setup.live, false)
 })
 
@@ -311,7 +264,7 @@ test('a Cloudflare bare name is a CNAME record at @ to www, found once its apex 
   )
 })
 
-test('a provider not in the table takes no record at the domain name and gets the generic forwarding steps', () => {
+test('a provider not in the table takes no record at the domain name', () => {
   let setup = setupOf({
     platform: 'yaks.app',
     zone: 'ada.com',
@@ -319,7 +272,6 @@ test('a provider not in the table takes no record at the domain name and gets th
     answers: {},
   })
   equal(setup.records, [])
-  equal(setup.forward?.includes('https://www.ada.com'), true)
 })
 
 test('a name typed in full shows the record landed at www.<d>.<d>', () => {

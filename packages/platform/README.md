@@ -501,13 +501,6 @@ panel fits, and the button opens the space's Domains page. While it is not live
 it opens to what it still waits on, in plain words. Reading the blocker asks
 Cloudflare, so it turns done on its own.
 
-A `www` hostname whose bare name is not served here adds a `forward` blocker:
-send the bare name to www where its DNS is managed, in words for that provider
-(@yaks/domains/setup `forwardingOf`). It waits on the www domain's own blocker
-while www is not live, so visitors are never sent to a page that does not load,
-and is done once the bare name redirects there. `blockersRead` takes that
-reading as `forwards`.
-
 Done blockers stay in the card, checked, so a person sees how far they are; the
 next blocker that can be done opens by itself, and the card goes once every
 blocker is done.

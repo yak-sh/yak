@@ -1,20 +1,13 @@
 /**
  * What a person sets up for a domain, as pure functions over what the host
  * found: each record's line, what it is for or what to change, in a sentence a
- * person can read, what the domain still waits on, and whether a domain name
- * already sends its visitors to www.
+ * person can read, and what the domain still waits on.
  *
  * @module
  */
 
 import { apex } from './attach.ts'
-import {
-  type DnsHost,
-  dnsHostOf,
-  forwardOf,
-  type Rec,
-  relative,
-} from './dns-hosts.ts'
+import { type DnsHost, dnsHostOf, type Rec, relative } from './dns-hosts.ts'
 import { type Answer, hasMx, nearestZone, plain, type Resolve } from './doh.ts'
 
 /** What a record a person adds is for, in one plain sentence. A TXT record
@@ -98,68 +91,6 @@ export let reading = (records: Sought[], live: boolean): string => {
     ...missing.map((m) => `… ${m}`),
     ...missing.length || live ? [] : [`… ${FINISHING}`],
   ].join('\n')
-}
-
-// The hops a redirect is followed through while it stays on the domain name,
-// as http → https does, and how long one may take to answer.
-let HOPS = 3
-let PATIENCE = 3_000
-
-/** Whether `http://<bare>/` already sends its visitors to `www.<bare>`: its
- * redirects followed through `get` while they stay on the domain name. A
- * domain that answers nothing is not sending anyone there yet. */
-export let forwarded = async (
-  bare: string,
-  get: typeof fetch = fetch,
-): Promise<boolean> => {
-  let at = `http://${bare}/`
-  for (let hop = 0; hop < HOPS; hop++) {
-    // Somebody else's server, asked whether it redirects: no answer is the
-    // answer no, not a failure of ours.
-    let res = await get(at, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(PATIENCE),
-    }).catch(() => null)
-    await res?.body?.cancel()
-    let to = res && res.status >= 300 && res.status < 400 &&
-      res.headers.get('location')
-    let next = to ? URL.parse(to, at) : null
-    if (!next) return false
-    if (next.hostname == `www.${bare}`) return true
-    if (next.hostname != bare) return false
-    at = next.href
-  }
-  return false
-}
-
-/** How a domain name stands at sending its visitors to www, for its setup
- * step: whether it already does, its DNS provider's words for making it, and
- * that provider's page. */
-export type Forwarding = {
-  done: boolean
-  directions: string
-  dns?: { title: string; page: string }
-}
-
-/** How `bare` stands: the provider its nameservers name (`zoneOf`), and, once
- * `live` says www serves, whether it sends its visitors there (`forwarded`).
- * Until then it is not asked, as there is nowhere yet to send them. */
-export let forwardingOf = async (
-  bare: string,
-  live: boolean,
-  zoneOf: (name: string) => Promise<{ ns: string[] } | undefined>,
-  get?: typeof fetch,
-): Promise<Forwarding> => {
-  let [where, done] = await Promise.all([
-    zoneOf(bare),
-    live ? forwarded(bare, get) : false,
-  ])
-  let host = where && dnsHostOf(where.ns)
-  return {
-    done,
-    directions: forwardOf(bare, host),
-    ...host ? { dns: { title: host.title, page: host.page(bare) } } : {},
-  }
 }
 
 /** What DNS says about a typed name: the domain it is in, the zone that holds
@@ -272,12 +203,10 @@ export type Hosting = { name: string; target: string; active?: boolean } | {
 }
 
 /** What a person does to set a domain up: the provider's name and page, the
- * records to add with their standing, the forwarding steps where the domain
- * name takes no record, and whether the site is live. */
+ * records to add with their standing, and whether the site is live. */
 export type Setup = {
   provider?: { title: string; page: string }
   records: Entry[]
-  forward?: string
   waiting?: string
   live: boolean
 }
@@ -326,24 +255,22 @@ let fixOf = (
 
 // Whether the provider takes a record at the domain name; one not known is
 // taken to take none, since at some a CNAME there deletes the A and MX records.
-let takesBare = (
-  host?: DnsHost,
-): host is DnsHost & { bare: { type: string } } => !!host && 'type' in host.bare
+let takesBare = (host?: DnsHost): host is DnsHost & { bare: string } =>
+  !!host?.bare
 
 /** Whether `name` only forwards: it is a bare domain sent to its own www name
- * (`to`), and its DNS provider `host` takes no record at it. The provider's
- * forwarding setting sends its visitors on, so it needs no record here. */
+ * (`to`), and its DNS provider `host` takes no record at it. Nothing is set up
+ * for its web address, and no record is asked for. */
 export let onlyForwards = (
   { name, to }: { name: string; to?: string | null },
   host?: DnsHost,
 ): boolean => apex(name) && to == `www.${name}` && !takesBare(host)
 
 /** The setup for a domain: the provider's name and page, each record to add
- * with what it is for and whether DNS has it, the forwarding steps where the
- * domain name takes no record, and whether the site is live. The records carry
- * relative names, as the provider takes them, so nothing here asks DNS for one:
- * `answers` holds what DNS answered for each name asked, keyed by the full name,
- * and is the only DNS this reads. */
+ * with what it is for and whether DNS has it, and whether the site is live.
+ * The records carry relative names, as the provider takes them, so nothing
+ * here asks DNS for one: `answers` holds what DNS answered for each name
+ * asked, keyed by the full name, and is the only DNS this reads. */
 export let setupOf = (
   { platform, zone, host, hosts, answers }: SetupInput,
 ): Setup => {
@@ -390,10 +317,9 @@ export let setupOf = (
         ...fix ? { fix } : {},
       }]
     }
-    // The domain name takes the record its provider offers; where the provider
-    // only forwards, the steps below say how, and no record is added.
+    // The domain name takes the record its provider offers, or none.
     if (!takesBare(host)) return []
-    let type = host.bare.type
+    let type = host.bare
     let rec: Rec = { type, name: h.name, value: h.to }
     let found = bareFound(h.name, h.to)
     return [{
@@ -409,13 +335,9 @@ export let setupOf = (
       found,
     }]
   })
-  let forward = hosts.some((h) => 'to' in h) && !takesBare(host)
-    ? forwardOf(zone, host)
-    : undefined
   return {
     ...host ? { provider: { title: host.title, page: host.page(zone) } } : {},
     records,
-    ...forward ? { forward } : {},
     ...live ? {} : {
       waiting: sited
         ? 'Finishing up: the certificate for your site is still being issued.'

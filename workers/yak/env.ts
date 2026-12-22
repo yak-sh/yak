@@ -293,9 +293,6 @@ export type Env = {
   HOSTNAMES_API?: string
   // DNS-over-HTTPS JSON endpoint for hostname ownership TXT lookups.
   DNS_API?: string
-  // Asks a domain somebody else hosts whether it redirects, when a probe
-  // stands in for the internet.
-  SITE_FETCH?: typeof fetch
   // The paid tier (billing.ts, T-33125) and selling (sell.ts) are the payment
   // provider config.ts `payments` names: its key, prices and webhook secrets
   // are the secrets and `[vars]` its entry reads from this environment by

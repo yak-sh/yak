@@ -1386,10 +1386,8 @@ domain_attach:
     takes mail or is below the apex. Attaching again can update the redirect, retry mail setup, or restore
     a trashed attachment. Until the domain is live, the space's owners also
     have adding its records as a step in their Finish setting up card, written
-    for the domain's DNS provider; a www name whose bare name is not attached
-    adds one to send the bare name to www once www is live. Only space owners
-    can attach domains. A space needs
-    the Plus plan or an exemption. If the space is ineligible, the tool returns
+    for the domain's DNS provider. Only space owners can attach domains. A space
+    needs the Plus plan or an exemption. If the space is ineligible, the tool returns
     the plan-settings URL and returns no checkout link. Signing in opens plan
     settings. Hostname registration requires eligibility. Documentation is at
     https://yaks.app/docs/domains.
