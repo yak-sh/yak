@@ -53,24 +53,31 @@ and reports only the benches that comparison finds slower, with the commits
 between the two. A busy box slows both alike, so it files nothing. Every
 controlled suite is judged this way and none opts in.
 
+Each check runs on the clone's run machine (`git config yak.machine`,
+[away.ts](away.ts)) at the commit the checkout is on, so the box's own work does
+not stop it. A comparison's evidence stays on that machine, and the bug names
+it. With no run machine, or one that cannot be reached, a check runs here and
+waits for the box to be calm.
+
 A check that can tell nothing reports nothing and is owed to a later tick: a
-busy benchmark lock, a measurement past its time cap, older code that cannot run
-today's bench. A suite that fails (no baseline, a crash, a page that never
-paints) is checked again at once and reported only when it fails again, so a bug
-says the bench is broken. @yaks/heal sends a regression or a failure to an agent
-like any other bug.
+busy benchmark lock, a failure on a loaded machine, a measurement past its time
+cap, older code that cannot run today's bench. A suite that fails (no baseline,
+a crash) is checked again at once and reported only when it fails again, so a
+bug says the bench is broken. @yaks/heal sends a regression or a failure to an
+agent like any other bug.
 
 Cron runs it from the main checkout through bin/bench-monitor: every suite at
-02:23, and user-facing suites every 30 minutes (`--hourly`). The user-facing
-suites collect serially under the box-wide lock, so fixtures never measure one
-another. The hourly lane holds a persistent queue in
+02:23, and user-facing suites every 30 minutes (`--hourly`). Suites collect
+serially under the measuring machine's benchmark lock, so fixtures never measure
+one another. The hourly lane holds a persistent queue in
 `~/.cache/yak/bench/hourly-queue.json`, with one lane lock around loading,
 checking and saving it. Each tick stops admitting work after 25 minutes; an
 admitted screen keeps its ten-minute limit, and a comparison its half hour. A
-busy box lock leaves the owed suite at the head of the queue and ends the tick;
-a suite checked in the last hour is not owed again. It never starts parallel
-collectors, extends measurement limits or interrupts another lock holder. The
-monitor banks nothing: a baseline moves only by `bench:ratchet`.
+busy benchmark lock leaves the owed suite at the head of the queue and ends the
+tick; one its machine was too loaded for moves behind the others. A suite
+checked in the last hour is not owed again. It never starts parallel collectors,
+extends measurement limits or interrupts another lock holder. The monitor banks
+nothing: a baseline moves only by `bench:ratchet`.
 
 ## Page behavior
 

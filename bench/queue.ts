@@ -17,9 +17,10 @@ export let enqueue = (q: Queue, suites: string[], now: number) => {
   }
   q.jobs.sort((a, b) => a.due - b.due)
 }
-/** A check has its original active timeout. Lock contention or a loaded box
- * consumes no job: the tick stops, and the job waits at the head of the queue;
- * an interrupted job remains at the head because persistence precedes work. */
+/** Check each owed suite once a tick, while the window lasts. A busy lock stops
+ * the tick, since every suite shares it. A check its machine was too loaded for
+ * stays owed, behind the others, so it holds none of them up. An interrupted job
+ * remains at the head because persistence precedes work. */
 export let drain = async (q: Queue, io: {
   now: () => number
   deadline: number
@@ -27,12 +28,13 @@ export let drain = async (q: Queue, io: {
   check: (job: Job) => Promise<Outcome['verdict']>
 }) => {
   await io.save()
-  while (q.jobs.length && io.now() < io.deadline) {
-    let job = q.jobs[0]
+  for (let job of [...q.jobs]) {
+    if (io.now() >= io.deadline) return
     let verdict = await io.check(job)
-    if (verdict == 'deferred' || verdict == 'loaded') return
-    q.jobs.shift()
-    q.screened[job.suite] = io.now()
+    if (verdict == 'deferred') return
+    q.jobs.splice(q.jobs.indexOf(job), 1)
+    if (verdict == 'loaded') q.jobs.push({ ...job, due: io.now() })
+    else q.screened[job.suite] = io.now()
     await io.save()
   }
 }

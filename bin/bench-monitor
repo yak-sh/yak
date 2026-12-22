@@ -14,14 +14,15 @@
 # a measurement taken at low priority measures the box's other work.
 set -u
 export PATH="$HOME/.deno/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin"
-# The hourly lane owns one queue. A tick that finds the box loaded or the
-# benchmark lock busy measures nothing more and leaves the rest owed to the next.
+# The hourly lane owns one queue. A tick that finds the benchmark lock busy
+# measures nothing more and leaves the rest owed to the next.
 if [ "${1:-}" = "--hourly" ]; then
   cd "$(dirname "$0")/.." || exit 1
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   mkdir -p "$HOME/.cache/yak/bench"
   # A duplicate tick leaves the durable queue to its current owner.
-  exec flock -n "$HOME/.cache/yak/bench/monitor-hourly.lock" deno run -A bench/monitor.ts --hourly
+  exec flock --close -n "$HOME/.cache/yak/bench/monitor-hourly.lock" timeout -k 30 "${YAK_BENCH_TIMEOUT:-14400}" \
+    deno run -A bench/monitor.ts --hourly
 fi
 if [ "$#" -eq 0 ]; then
   self="$(realpath "$0")"

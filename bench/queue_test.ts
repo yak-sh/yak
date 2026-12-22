@@ -33,7 +33,7 @@ test('unfinished checks carry across ticks rather than restarting the first suit
   equal([seen, q.jobs], [['a', 'b', 'c'], []])
 })
 
-test('a busy lock or a loaded box keeps the owed job; a check that told nothing still finishes', async () => {
+test('a busy lock or a loaded machine keeps the owed job; a check that told nothing still finishes', async () => {
   let q: Queue = { jobs: [], screened: {} }
   enqueue(q, ['a', 'b'], 0)
   await drain(q, io('deferred'))
@@ -41,6 +41,19 @@ test('a busy lock or a loaded box keeps the owed job; a check that told nothing 
   equal(q.jobs.map((j) => j.suite), ['a', 'b'])
   await drain(q, io('inconclusive'))
   equal(q.jobs, [])
+})
+
+test('a suite its machine was too loaded for holds up none behind it, and goes last', async () => {
+  let q: Queue = { jobs: [], screened: {} }, seen: string[] = []
+  enqueue(q, ['a', 'b', 'c'], 0)
+  await drain(q, {
+    ...io('passed'),
+    check: (j) => {
+      seen.push(j.suite)
+      return Promise.resolve(j.suite == 'a' ? 'loaded' : 'passed')
+    },
+  })
+  equal([seen, q.jobs.map((j) => j.suite)], [['a', 'b', 'c'], ['a']])
 })
 
 test('a suite is owed once, and not again within the hour it was checked', () => {

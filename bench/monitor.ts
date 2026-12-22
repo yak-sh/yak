@@ -10,12 +10,15 @@
  * judged that way, except those that measure the live box (`LIVE`), which
  * have no older code to run beside them and so never report a slowdown.
  *
- * A check that can tell nothing reports nothing: a busy box, a busy lock, a
- * measurement past its time cap, older code that cannot run today's bench. A
- * suite that fails is checked again at once and reported only when it fails
- * again on a box that is not loaded, so a bug says the bench is broken, not
- * that the box was busy; one that fails on a loaded box stays owed. Each
- * suite reports under one fault, so a suite that stays slow adds hits to its
+ * Checks run on the clone's run machine (bench/away.ts), so the box's own work
+ * does not stop them; one that has to run on the box waits for it to be calm.
+ *
+ * A check that can tell nothing reports nothing: a busy lock, a measurement
+ * past its time cap, older code that cannot run today's bench. A suite that
+ * fails is checked again at once and reported only when it fails again on a
+ * machine that is not loaded, so a bug says the bench is broken, not that the
+ * machine was busy; one that fails on a loaded one stays owed. Each suite
+ * reports under one fault, so a suite that stays slow adds hits to its
  * open bug, and one that turns slow again after its bug was resolved reopens
  * it.
  *
@@ -25,6 +28,8 @@
  *
  *   deno run -A bench/monitor.ts [suite ...] [--hourly] */
 import { busy, loaded, type Regression, type Run } from '@yaks/benchmark'
+import { library } from '../bin/sqlite.ts'
+import { answer, away, placed } from './away.ts'
 import { diagnostic } from './diagnostic.ts'
 import { drain, enqueue, type Queue } from './queue.ts'
 import { configPath, read } from '../packages/cli/config.ts'
@@ -75,7 +80,7 @@ export let MEASURE: Record<string, string[]> = {
 }
 
 /** One suite's check: a run, judged; a failure; or a check that could tell
- * nothing: the benchmark lock was busy (`deferred`), the box was loaded
+ * nothing: the benchmark lock was busy (`deferred`), its machine was loaded
  * (`loaded`), or the comparison could not be made (`inconclusive`). */
 export type Outcome =
   | { verdict: 'passed' | 'measured'; run: Run }
@@ -98,7 +103,8 @@ export type Monitor = {
   ) => Promise<void>
   /** Commits after `from` up to the checkout's head, one line each. */
   since: (from: string) => Promise<string[]>
-  /** Whether other work has the box too busy for a failure to mean anything. */
+  /** Whether other work has the machine that ran the last check too busy for
+   * its failure to mean anything. */
   loaded: () => Promise<boolean>
 }
 
@@ -309,14 +315,8 @@ let measured = async (suite: string, args: string[]) => {
 }
 
 /** Screen a suite with `deno task bench:check <suite> --runs=1`, and judge a
- * screen past its limit by measuring the code beside the code before it. A
- * loaded box is not measured at all: the bench would add to the load and its
- * figures could tell nothing. */
+ * screen past its limit by measuring the code beside the code before it. */
 let check = async (suite: string): Promise<Outcome> => {
-  // Sampled while the monitor sleeps, past its own start-up.
-  if (loaded({ busy: await busy(2000) ?? null })) {
-    return { verdict: 'loaded' }
-  }
   if (MEASURE[suite]) {
     let timed = await new Deno.Command(Deno.execPath(), {
       args: ['run', '-A', ...MEASURE[suite]],
@@ -377,7 +377,63 @@ let check = async (suite: string): Promise<Outcome> => {
   return outcome
 }
 
+// Sampled while the monitor sleeps, past its own start-up.
+let crowded = async () => loaded({ busy: await busy(2000) ?? null })
+
+let print = async (bytes: Uint8Array) => {
+  while (bytes.length) bytes = bytes.subarray(await Deno.stdout.write(bytes))
+}
+
+/** A suite's check on the run machine, naming it beside what stayed there. */
+let remote = async (suite: string): Promise<Outcome | undefined> => {
+  if (MEASURE[suite] || LIVE.includes(suite)) return
+  let { elsewhere, git: bytes, machine } = await import('../bin/elsewhere.ts')
+  let { CHECKED } = await import('../bin/check-work.ts')
+  let address = await machine()
+  if (!address) return
+  let found = await away(
+    suite,
+    (argv, write) =>
+      elsewhere(argv, {
+        ...CHECKED,
+        named: () => Promise.resolve(address),
+        run: (args, env) => bytes(['-C', root, ...args], env),
+        from: () => git('rev-parse', 'HEAD'),
+        // The commit as it landed, which is what a report names.
+        diff: () => Promise.resolve(new Uint8Array()),
+        write,
+      }),
+    print,
+  )
+  if (found?.verdict == 'failed') {
+    return { ...found, error: `${found.error}\non ${address}` }
+  }
+  if (found?.verdict == 'regressed') {
+    return {
+      ...found,
+      evidence: found.evidence.map((line) => `${line} on ${address}`),
+    }
+  }
+  return found
+}
+
 if (import.meta.main) {
+  // The one SQLite every machine measures on.
+  Deno.env.set('DENO_SQLITE_PATH', await library())
+  // `--check=SUITE` is this monitor on the run machine: one check, answered.
+  let asked = Deno.args.find((a) => a.startsWith('--check='))?.slice(8)
+  if (asked) {
+    await Deno.mkdir(CACHE, { recursive: true })
+    let found: Outcome = await check(asked).catch((error) => ({
+      verdict: 'failed',
+      error: error instanceof Error ? error.message : String(error),
+    }))
+    if (found.verdict == 'failed' && await crowded()) {
+      found = { verdict: 'loaded' }
+    }
+    console.log(answer(found))
+    Deno.exit(0)
+  }
   let started = Date.now()
   let hourly = Deno.args.includes('--hourly')
   let named = Deno.args.filter((a) => !a.startsWith('--'))
@@ -387,8 +443,7 @@ if (import.meta.main) {
     command: 'bench',
   })
   let monitor: Monitor = {
-    check,
-    loaded: async () => loaded({ busy: await busy(2000) ?? null }),
+    ...placed({ away: remote, here: check, loaded: crowded }),
     report: (error, suite, kind) =>
       send(error, {
         fault: `bench ${kind}: ${suite}`,
