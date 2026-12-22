@@ -111,7 +111,8 @@ import {
   remaining,
   sold as onSale,
 } from '@yaks/domains'
-import { HOST } from '@yaks/domains/attach'
+import { HOST, others } from '@yaks/domains/attach'
+import { domainsFull } from '@yaks/platform/standing'
 import {
   included as domainsWith,
   registrationOf,
@@ -802,6 +803,8 @@ export let buyDomain = async (
   if (await dir.hostname(name)) {
     return json(409, 'taken', `${name} is already held on yaks.app`)
   }
+  let full = domainsFull(space, others(await dir.hosts(space), name), env)
+  if (full) return json(409, 'not_included', full)
   let lent = await plans(env)
   if (!lent.on()) return json(503, 'no_billing', 'domains are not on sale here')
   try {

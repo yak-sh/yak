@@ -255,3 +255,22 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
   assert(text.includes(`MX  mail.${bare}`), text)
   assert(!text.includes('CNAME'), text)
 })
+
+test('a plan with room for two domains refuses a third, and only a third', async () => {
+  let wrote: Bundle[][] = []
+  let { p, app } = opened([], wrote)
+  p.gated = (held) => held != null && held >= 2 ? `full at ${held}` : null
+  let { domain_attach } = tools(p, app)
+  await domain_attach({ hostname: 'www.one.com' })
+  await domain_attach({ hostname: 'two.com', app: 'menu' })
+  let before = wrote.length
+  let { text } = await domain_attach({ hostname: 'three.com' })
+  assertEquals([text, wrote.length], ['full at 2', before])
+  // One it holds already is repaired, and one that forwards is none more.
+  for (
+    let args of [
+      { hostname: 'www.one.com' },
+      { hostname: 'one.com', to: 'www.one.com' },
+    ]
+  ) assert((await domain_attach(args)).text.includes('is attached to'))
+})

@@ -467,7 +467,10 @@ export let spaceApply = async (
         ...app ? { app: app.slug } : {},
       }) as { text: string }
       let held = await dir.hosts(space)
-      if (!held.some((h) => h.name == host && !h.trashed)) {
+      // One refused can be held already, forwarding or serving nothing.
+      if (
+        !held.some((h) => h.name == host && h.serves && !h.to && !h.trashed)
+      ) {
         throw new CallError('not_included', sentence(out.text))
       }
       moved.add('domains')

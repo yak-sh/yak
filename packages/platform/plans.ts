@@ -132,12 +132,15 @@ export let tierOf = (
 
 let GB = 1024 ** 3
 
-/** What a plan holds a space to: its apps and its connections (null for as
- * many as it likes), the month's request units, its app data and its photos
- * and files. A connection counts once it holds a key or a grant. */
+/** What a plan holds a space to: its apps, its connections and its custom
+ * domains (null for as many as it likes, 0 for none), the month's request
+ * units, its app data and its photos and files. A connection counts once it
+ * holds a key or a grant, a domain once it serves the space or an app
+ * (@yaks/domains/attach `others`). */
 export type Ceilings = {
   apps: number | null
   connections: number | null
+  domains: number | null
   requests: number
   bytes: number
   files: number
@@ -147,6 +150,7 @@ export type Ceilings = {
 export let FREE: Ceilings = {
   apps: 5,
   connections: 3,
+  domains: 0,
   requests: 50_000,
   bytes: GB,
   files: GB,
@@ -154,6 +158,7 @@ export let FREE: Ceilings = {
 export let PLUS: Ceilings = {
   apps: null,
   connections: null,
+  domains: null,
   requests: 1_000_000,
   bytes: 10 * GB,
   files: 50 * GB,
@@ -163,6 +168,7 @@ export let PLUS: Ceilings = {
 export let PRO: Ceilings = {
   apps: null,
   connections: null,
+  domains: null,
   requests: 5_000_000,
   bytes: 50 * GB,
   files: 250 * GB,

@@ -668,6 +668,51 @@ export let connectionsFull = (space: Pick<Metered, 'slug' | 'tier'>): string =>
     ceilings(space.tier, space)?.connections
   } connections — disconnect one to connect another`
 
+/**
+ * What refuses a custom domain, or null when the space's plan has room.
+ * `held` is how many domains already serve the space where this makes one
+ * more, and null where it makes none more (@yaks/domains/attach `others`), so
+ * a space holding more than its plan allows keeps every one. `limit` is the
+ * plan's (./plans.ts `domains`).
+ *
+ * ```ts
+ * import { domainsFull } from '@yaks/platform/standing'
+ * import { equal, ok } from '@yaks/testing'
+ *
+ * let ada = { slug: 'ada', tier: 'plus' } as const
+ * equal(domainsFull(ada, 40), null)
+ * equal(domainsFull(ada, 1, {}, 2), null)
+ * equal(domainsFull(ada, null, {}, 2), null)
+ * ok(domainsFull(ada, 2, {}, 2)!.startsWith(
+ *   'ada is on the Plus plan, which is 2 custom domains, and 2 are attached',
+ * ))
+ * ok(domainsFull({ slug: 'ada', tier: 'free' }, null)!.startsWith(
+ *   'Custom domains require the Plus plan',
+ * ))
+ * ```
+ */
+export let domainsFull = (
+  space: Pick<Metered, 'slug' | 'tier' | 'store'>,
+  held: number | null,
+  env: Host = {},
+  limit: number | null | undefined = ceilings(space.tier, space)?.domains,
+): string | null => {
+  if (limit == null) return null
+  let settings = planSettings(space.slug, env)
+  if (limit == 0) {
+    return `Custom domains require ${planName('plus')}. Open your space's ` +
+      `plan settings to compare paid plans: ${settings}. Sign in if asked; ` +
+      `you will return to settings. No domain or DNS changes have been made.`
+  }
+  return held == null || held < limit
+    ? null
+    : `${space.slug} is on ${planName(space.tier)}, which is ${count(limit)} ` +
+      `custom ${limit == 1 ? 'domain' : 'domains'}, and ${count(held)} ${
+        held == 1 ? 'is' : 'are'
+      } attached. Detach one to attach another. What each plan includes is ` +
+      `in its settings: ${settings}. No domain or DNS changes have been made.`
+}
+
 /** What refuses one more app in a space holding `apps`, or null when its
  * plan has room: an app in the trash is one its person is done with, so it
  * stands against nothing (workers/yak erase.ts). app_new and app_install

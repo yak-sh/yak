@@ -119,6 +119,40 @@ export type Attached = {
   mail: MailDomain | null
 }
 
+/** How many domains already serve a space where attaching `name` makes one
+ * more, or null where it makes none more: it serves already, or it only
+ * forwards (`to`). A domain that forwards, serves nothing or is in the trash
+ * counts as none, so a domain and the www name it forwards to are one.
+ *
+ * ```ts
+ * import { others } from '@yaks/domains/attach'
+ * import { equal } from '@yaks/testing'
+ *
+ * let rows = [
+ *   { name: 'www.ada.com', serves: 'space', to: null },
+ *   { name: 'ada.com', serves: 'space', to: 'www.ada.com' },
+ *   { name: 'old.com', serves: 'space', to: null, trashed: {} },
+ * ]
+ * equal(others(rows, 'menu.com'), 1)
+ * equal(others(rows, 'old.com'), 1)
+ * equal(others(rows, 'www.ada.com'), null)
+ * equal(others(rows, 'menu.com', 'www.ada.com'), null)
+ * ```
+ */
+export let others = (
+  rows: {
+    name: string
+    serves?: string | null
+    to?: string | null
+    trashed?: unknown
+  }[],
+  name: string,
+  to: string | null = null,
+): number | null => {
+  let serving = rows.filter((r) => r.serves && !r.to && !r.trashed)
+  return to || serving.some((r) => r.name == name) ? null : serving.length
+}
+
 // How long an attach has, from writing its row, to be given its hostname.
 let ATTACHING = 60_000
 
@@ -177,8 +211,9 @@ export type Opened<
   spaceHost: string
   /** the space's Domains page */
   manage: string
-  /** why the space's plan takes no domain, or null */
-  gated: () => string | null
+  /** why the space's plan has no room for this domain, or null: `held` is
+   * how many serve the space already ({@link others}) */
+  gated: (held: number | null) => string | null
   /** what to say at an apex, after APEX_WAYS */
   apexHelp: string
   /** refuse unless the provider can be reached */
@@ -421,12 +456,12 @@ export let domainTools = <
               `at https://${p.spaceHost}/`,
           )
         }
-        let gated = p.gated()
+        let rows = await p.hosts()
+        let gated = p.gated(others(rows, name, to))
         if (gated) return { text: gated, space }
         // Where it sends its visitors is a domain already serving this same
         // place, and one that serves it rather than sending on: so no chain
         // of moves can close into a loop.
-        let rows = await p.hosts()
         let aim = (app ?? space).eid
         if (to) {
           let sibling = rows.find((h) => h.name == to)

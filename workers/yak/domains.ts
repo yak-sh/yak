@@ -21,7 +21,7 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
-import { apex, APEX_WAYS, attaching, ready } from '@yaks/domains/attach'
+import { apex, APEX_WAYS, attaching, others, ready } from '@yaks/domains/attach'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
   type Directory,
@@ -50,7 +50,8 @@ import type {
   DomainApp,
   DomainOffer,
 } from '@yaks/platform/domain-pages'
-import { ceilings, CURRENCY, paid } from '@yaks/platform/plans'
+import { ceilings, CURRENCY } from '@yaks/platform/plans'
+import { domainsFull } from '@yaks/platform/standing'
 import { sentence } from './html.ts'
 import {
   domainDetails,
@@ -568,8 +569,9 @@ let renewalOf = async (
   }
 }
 
+/** Whether a space's plan includes custom domains at all. */
 export let included = (space: Space) =>
-  paid(space.tier) || !ceilings(space.tier ?? null, space)
+  ceilings(space.tier, space)?.domains !== 0
 
 // Where a domain's setup stands, as its row on the Domains page says it:
 // whether it serves, and until it does, the records to add where its DNS is
@@ -712,12 +714,10 @@ export let pointDomain = async (
       'The requested app does not belong to the selected space.',
     )
   }
-  if (aim && aim != host.serves && !included(space)) {
-    throw new CallError(
-      'not_included',
-      'Attaching a domain comes with the Plus plan.',
-    )
-  }
+  let full = aim && aim != host.serves
+    ? domainsFull(space, others(hosts, name), env)
+    : null
+  if (full) throw new CallError('not_included', full)
   if (aim != host.serves) {
     let at = { ...host, serves: aim }
     await dir.apply({

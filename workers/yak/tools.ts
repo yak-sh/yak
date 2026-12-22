@@ -392,7 +392,6 @@ import {
   foreign,
   manageAt,
   pageAt,
-  planSettings,
   styleGuideRead,
 } from '@yaks/platform/routes'
 import { fileAppMatches, SLUG } from '@yaks/platform/names'
@@ -436,6 +435,7 @@ import {
   billing,
   buildPaused,
   count,
+  domainsFull,
   extraSaid,
   FILE_PRICE_SAID,
   gauged,
@@ -445,7 +445,7 @@ import {
   standingOf,
   tooManySpaces,
 } from '@yaks/platform/standing'
-import { ceilings, paid as paying, planName } from '@yaks/platform/plans'
+import { paid as paying } from '@yaks/platform/plans'
 import {
   monthOf,
   requestUnits,
@@ -4940,16 +4940,7 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       ours: (host) => foreign(host, env) ? null : platformHost(env),
       spaceHost: spaceHost(env, space.slug),
       manage: manageAt(space.slug, 'domains', env),
-      gated: () =>
-        !paying(space.tier) && ceilings(space.tier, space)
-          ? `Custom domains require ${
-            planName('plus')
-          }. Open your space's plan settings ` +
-            `to compare paid plans: ${
-              planSettings(space.slug, env)
-            }. Sign in if asked; you will ` +
-            `return to settings. No domain or DNS changes have been made.`
-          : null,
+      gated: (held) => domainsFull(space, held, env),
       apexHelp: apexHelp(env),
       reachable: () => reachable(env),
       forwards: async (row, live) =>
