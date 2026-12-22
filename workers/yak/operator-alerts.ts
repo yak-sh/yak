@@ -55,6 +55,7 @@ import type { Tool } from '@yaks/session'
 import {
   answerPage,
   notificationSend as told,
+  updatesDismiss as dismissing,
 } from '@yaks/platform/operator-alerts'
 import { writes } from '@yaks/member'
 import { type Directory, directoryOf, url as appUrl } from './directory.ts'
@@ -631,3 +632,32 @@ export let notificationSend = (
     let route = await routeFor(ctx.dir, ctx.person)
     return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
   }, repair)
+
+/** The Operator's `updates_dismiss` (@yaks/platform/operator-alerts): the
+ * archive mark the person's own Dismiss writes (operator-updates.ts
+ * `updating`), written as the space's. A question is left to its answer. */
+export let updatesDismiss = (ctx: Ctx, space: Space, store: Store): Tool =>
+  dismissing(async (eids) => {
+    let [{ theirs }, { markAttention }] = await Promise.all([
+      import('@yaks/platform/operator-updates'),
+      import('@yaks/notify/attention'),
+    ])
+    let person = ctx.person!
+    let dismissed: string[] = []
+    let left: { update: string; why: string }[] = []
+    for (let eid of eids) {
+      let found = await theirs(store, person, space.eid, eid).catch(() => null)
+      if (!found) {
+        left.push({ update: eid, why: 'It is not in their Updates.' })
+      } else if (found.lane == 'Needs you') {
+        left.push({ update: eid, why: 'It waits on their answer.' })
+      } else {
+        await store.g.apply(
+          (await markAttention(store.g, person, found.eid, 'archived'))
+            .map((b) => ({ ...b, $actor: { by: space.eid } })),
+        )
+        dismissed.push(found.eid)
+      }
+    }
+    return { dismissed, left }
+  })

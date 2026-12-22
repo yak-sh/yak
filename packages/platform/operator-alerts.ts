@@ -1,6 +1,6 @@
 // The Operator's `notification_send`: words for the person it works for, in
 // their Updates and told to them the way they chose (@yaks/notify/alerts
-// `delivered`). Keeping the notification and saying how it reaches them is
+// `delivered`), and its `updates_dismiss`, which archives Updates for them. Keeping the notification and saying how it reaches them is
 // the host's (`Notifying`), so nothing here names a store.
 import { mentions, parse } from '@yaks/markdown/structural'
 import { appLink } from './app-link.ts'
@@ -85,6 +85,45 @@ export let notificationSend = (notify: Notifying, repair?: string): Tool => ({
         ...context?.call ? { from: context.call.entity.eid } : {},
       }),
     )
+  },
+})
+
+/** How a host dismisses Updates of the person its Operator works for: the
+ * ones it archived for them, and the ones it left with why. */
+export type Dismissing = (
+  eids: string[],
+) => Promise<{ dismissed: string[]; left: { update: string; why: string }[] }>
+
+/** The `updates_dismiss` tool, kept by `dismiss`. */
+export let updatesDismiss = (dismiss: Dismissing): Tool => ({
+  name: 'updates_dismiss',
+  title: 'Dismiss their Updates',
+  step: {
+    doing: 'Tidying your Updates…',
+    done: 'Tidied your Updates',
+    icon: 'edit',
+  },
+  description:
+    'Dismiss Updates of the person you work for, by the ids updates_list gives: what is stale, what they have already seen in chat, and what does not matter to them. A dismissed Update leaves their Updates and stays in their archive and in search, where they can still read it. A question that waits on them is left: it leaves when they answer it. Answers with what was dismissed and what was left.',
+  parameters: {
+    type: 'object',
+    properties: {
+      updates: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'The ids of the Updates to dismiss.',
+      },
+    },
+    required: ['updates'],
+  },
+  run: async (args) => {
+    let eids = Array.isArray(args.updates)
+      ? args.updates.filter((e): e is string => typeof e == 'string')
+      : []
+    if (!eids.length) {
+      throw new CallError('arguments', 'Name the Updates to dismiss.')
+    }
+    return JSON.stringify(await dismiss([...new Set(eids)]))
   },
 })
 

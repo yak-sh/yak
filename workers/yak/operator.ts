@@ -284,7 +284,7 @@ import { heardIn, unvouched } from './operator-heard.ts'
 import { readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
 import { SIGNUP, signupTools } from './operator-signup.ts'
-import { notificationSend } from './operator-alerts.ts'
+import { notificationSend, updatesDismiss } from './operator-alerts.ts'
 import {
   chatRead,
   chatRoomSet,
@@ -830,6 +830,7 @@ let OWN_WORDS = new Set([
   'name_set',
   'contact_add',
   'notification_send',
+  'updates_dismiss',
   'mail_send',
   'phone_send',
   'text_status',
@@ -3549,6 +3550,7 @@ export let operating = (
       ],
       whereaboutsShow(env, ctx.person!, space.eid, dir),
       updatesList({ store, space: space.eid, person: ctx.person!, dir: dir() }),
+      updatesDismiss(ctx, space, store),
       activitySource(
         seenBy(store, { person: ctx.person!, member: writes(ctx.role) }),
       ),

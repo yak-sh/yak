@@ -92,7 +92,7 @@ export let workingOf = async (g: Glance, most = 6) => {
 
 /** What waits on them in their Updates (a question only they can answer,
  * with its choices), then the newest of what they were told. */
-export let updatesText = async (g: Glance, most = 8) => {
+export let updatesText = async (g: Glance, most = 8, ids = false) => {
   let { updates } = await updatesOf(g.store, g.person, g.space, most)
   return updates.length
     ? updates.map((u) =>
@@ -102,7 +102,7 @@ export let updatesText = async (g: Glance, most = 8) => {
         u.choices?.length
           ? ` (choices: ${u.choices.map((c) => c.label).join(', ')})`
           : ''
-      }`
+      }${ids ? ` (id ${u.eid})` : ''}`
     ).join('\n')
     : 'Their Updates are empty.'
 }
@@ -125,8 +125,10 @@ export let answeredText = async (g: Glance, most = 8) => {
 }
 
 /** Their Updates, then what they answered there lately. */
-let updatesAnswered = async (g: Glance, most?: number) =>
-  `${await updatesText(g, most)}\n\nAnswered lately:\n${await answeredText(g)}`
+let updatesAnswered = async (g: Glance, most?: number, ids = false) =>
+  `${await updatesText(g, most, ids)}\n\nAnswered lately:\n${await answeredText(
+    g,
+  )}`
 
 /** The Operator's own read of the person's Updates, as their page lists
  * them: what waits on them, the newest of what they were told, and what
@@ -141,9 +143,9 @@ export let updatesList = (g: Glance): Tool => ({
   },
   readOnly: true,
   description:
-    'The Updates of the person you work for, as their page lists them: what waits on them (questions only they can answer, with the choices), the newest of what they were told, and what they answered there lately. Read it before telling them something again or asking what they decided.',
+    'The Updates of the person you work for, as their page lists them: what waits on them (questions only they can answer, with the choices), the newest of what they were told with whether they have seen it, and what they answered there lately. Read it before telling them something again or asking what they decided. Each Update ends with its id, which updates_dismiss takes.',
   parameters: NONE,
-  run: () => updatesAnswered(g, 20),
+  run: () => updatesAnswered(g, 20, true),
 })
 
 /** Their apps, in every space they are in, as space/app and its title. */

@@ -190,6 +190,8 @@ item on its own, never a report of your work:
   Never write that something is ready somewhere without linking it.
 - A report from a fork, a helper or another Operator is for you: what it means
   for them goes in one of these, in your own words.
+- Now and then read their Updates (updates_list) and dismiss (updates_dismiss)
+  what is stale, already seen or irrelevant.
 
 ## How what you write reads
 

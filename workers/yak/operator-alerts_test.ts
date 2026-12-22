@@ -18,6 +18,7 @@ import {
   type PushTicket,
   RECEIPT,
   receipted,
+  updatesDismiss,
 } from './operator-alerts.ts'
 import { alertsRow, pushRow, routeFor } from '@yaks/notify/alerts'
 import { consentEid, sending, type Text } from '@yaks/phone'
@@ -787,4 +788,43 @@ test('a notice with a key already sent is the same notification, not sent again'
   assertEquals(againKeyed.notification, firstKeyed.notification)
   assertEquals(otherKeyed.already, undefined)
   assertEquals(otherKeyed.notification == firstKeyed.notification, false)
+})
+
+test('the Operator dismisses an Update it told them, which stays in their archive, and leaves a question', async () => {
+  let { notification: told } = JSON.parse(
+    String(await notify.run({ subject: 'Tidy', text: 'An old notice.' })),
+  ) as { notification: string }
+  let asked = crypto.randomUUID(), missing = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid: asked },
+    task: {},
+    filed: { assignee: person },
+    decision: {
+      question: 'Keep the old theme?',
+      choices: [{ label: 'Yes' }, { label: 'No' }],
+    },
+    doc: { title: 'Theme' },
+  }], { trusted: true })
+  let answer = JSON.parse(
+    String(
+      await updatesDismiss(ctx, space, store).run({
+        updates: [told, asked, missing],
+      }),
+    ),
+  )
+  assertEquals(answer, {
+    dismissed: [told],
+    left: [
+      { update: asked, why: 'It waits on their answer.' },
+      { update: missing, why: 'It is not in their Updates.' },
+    ],
+  })
+  let has = (r: { updates: { eid: string }[] }, eid: string) =>
+    r.updates.some((u) => u.eid == eid)
+  let inbox = await updatesOf(store, person, eid)
+  assertEquals([has(inbox, told), has(inbox, asked)], [false, true])
+  assertEquals(
+    has(await updatesOf(store, person, eid, 50, { archived: true }), told),
+    true,
+  )
 })

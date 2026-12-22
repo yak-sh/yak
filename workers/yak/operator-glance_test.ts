@@ -19,6 +19,10 @@ let [building, built] = [crypto.randomUUID(), crypto.randomUUID()]
 let writing = toolEid('app_write')
 let potluck = crypto.randomUUID()
 let store = operatorMemory()
+let version = notification({
+  to: person,
+  words: 'Your recipe box has a new version.',
+})
 // Each row a minute after the one before, from 20:00.
 let minute = 0
 let at = () => ({
@@ -60,13 +64,7 @@ await store.g.apply([
     tool: { name: 'app_write', title: 'Write files' },
   },
   line(building, { call: { to: writing, args: {} } }),
-  {
-    ...notification({
-      to: person,
-      words: 'Your recipe box has a new version.',
-    }),
-    ...at(),
-  },
+  { ...version, ...at() },
   // A question they answered in their Updates.
   {
     entity: { eid: potluck },
@@ -192,6 +190,6 @@ test("a call's voice looks up its work, their Updates, their apps and more of th
 test('the Operator reads their Updates as the voice does', async () => {
   equal(
     await updatesList(g).run({}),
-    UPDATES,
+    UPDATES.replace('version.', `version. (id ${version.entity.eid})`),
   )
 })
