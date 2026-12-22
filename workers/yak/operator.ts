@@ -4555,7 +4555,7 @@ export let operating = (
       : []
   }
   let textEmbedding = (space: Space, text: string) => {
-    let share = sharingText(text)
+    let share = sharingText(text, env.CLOCK)
     let model = env.AI
       ? embedder({
         ...env,
@@ -4775,7 +4775,7 @@ export let operating = (
         let exploring = theirs && !o.contentApp && opening == null
         let { embed, share } = exploring || o.signup
           ? textEmbedding(space, said)
-          : { embed: null, share: sharingText(said) }
+          : { embed: null, share: sharingText(said, env.CLOCK) }
         // The notes beside the words (recall, decisions, Reads) wait on
         // their embedding and the directory, so they follow the words in:
         // begun at once, and awaited by the step beside its context

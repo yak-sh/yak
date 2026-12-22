@@ -12,6 +12,7 @@
 // the same answer every time. It is what the tests use and what a new
 // application can develop against before choosing a model.
 
+import { type Clock, hedge, system } from '@yaks/fp'
 import { unit } from './vector.ts'
 
 /**
@@ -27,9 +28,19 @@ export type Embedder<Input = string> = {
   embed: (input: Input) => Float32Array | Promise<Float32Array>
 }
 
+/** How long a shared query vector is waited on before it is asked for again. */
+export let HEDGE = 1000
+
 /** Share one query vector across searches in the same operation. Separate
- * vector spaces and other texts still go to their own embedders. */
-export let sharingText = (text: string): (embedder: Embedder) => Embedder => {
+ * vector spaces and other texts still go to their own embedders. Someone is
+ * waiting on this vector, so one still unanswered after {@link HEDGE} is asked
+ * for again beside the first, and the first answer wins: one that usually
+ * comes in under half a second once took 13 s, whether its call stalled or
+ * was failing and being sent again, and every search sharing it waited. */
+export let sharingText = (
+  text: string,
+  clock: Clock = system,
+): (embedder: Embedder) => Embedder => {
   let asked = new Map<string, Promise<Float32Array>>()
   return (embedder: Embedder): Embedder => ({
     ...embedder,
@@ -37,7 +48,7 @@ export let sharingText = (text: string): (embedder: Embedder) => Embedder => {
       if (input !== text) return embedder.embed(input)
       let held = asked.get(embedder.model)
       if (!held) {
-        held = Promise.resolve().then(() => embedder.embed(input))
+        held = hedge(async () => await embedder.embed(input), HEDGE, clock)
         asked.set(embedder.model, held)
       }
       return held
