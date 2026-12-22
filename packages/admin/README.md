@@ -653,20 +653,22 @@ pending build that later failed, the catch-up can ask again after the kernel's
 rebuild has had its turn. A rollback newer than the head is an operator's choice
 and is left alone. Removing the marks asks for another start.
 
-A look that reads what `yak` serves also times every deploy wrangler's
-deployments list shows. A commit went live at its first deployment (one version,
-naming its commit, not a rollback), and its deploy began when that version's
-message says the deploy door began it. A commit that changed nothing the kernel
-runs went live as the version another commit made, whose message names that
-commit, and is not timed. Each is kept once, on the commit's entity, as
-`deployed{began, live}`. The push is not the start: Workers Builds can hold a
-build for minutes before it runs, and that wait is Cloudflare's. When the median
-from start to live of the latest `WINDOW` (10) is past `SLOW` (2 minutes, about
-twice what a deploy takes), the catch-up reports `deploy slow:yak`, and every
-deploy while it stays slow adds a hit: deploys that got slower are a bug of
-their own, never main's gate going red. When main's head goes live through its
-own deploy, yaks.app's home page has to answer 200 within three tries ten
-seconds apart, or the catch-up reports `deploy down:yak`.
+Every read of what `yak` serves also times each deploy wrangler's deployments
+list shows. The service reads it when a head is late and when yaks.app answers
+with a new version, so deploys are timed while main moves faster than `LATE`. A
+commit went live at its first deployment (one version, naming its commit, not a
+rollback), and its deploy began when that version's message says the deploy door
+began it. A commit that changed nothing the kernel runs went live as the version
+another commit made, whose message names that commit, and is not timed. Each is
+kept once, on the commit's entity, as `deployed{began, live}`. The push is not
+the start: Workers Builds can hold a build for minutes before it runs, and that
+wait is Cloudflare's. When the median from start to live of the latest `WINDOW`
+(10) is past `SLOW` (2 minutes, about twice what a deploy takes), the catch-up
+reports `deploy slow:yak`, and every deploy while it stays slow adds a hit:
+deploys that got slower are a bug of their own, never main's gate going red.
+When the commit being served is timed for the first time, yaks.app's home page
+has to answer 200 within three tries ten seconds apart, or the catch-up reports
+`deploy down:yak`.
 
 The catch-up publishes the apps listed in `service.ts` (`RELEASED`) from main's
 committed files. This includes yak.sh and the demo apps whose source is in the

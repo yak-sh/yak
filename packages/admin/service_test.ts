@@ -428,6 +428,21 @@ test('a deploy of the version another commit made is not timed', async () => {
   ])
 })
 
+test('a deploy is timed while main moves too fast for its head to be late', async () => {
+  let f = deploys([90, 60])
+  f.doors.main = () => Promise.resolve({ sha: 'f'.repeat(40), at: landed })
+  f.at.now = landed
+  let asked = 0
+  f.doors.answers = () => (asked++, Promise.resolve(undefined))
+  await service(host(f.g, f.report), {}, undefined, f.doors)
+  let [row] = await f.g.get([HEAD], ['deployed'])
+  equal(row.deployed, {
+    began: '2026-10-13T12:42:23.000Z',
+    live: '2026-10-13T12:43:23.000Z',
+  })
+  equal([asked, f.reports], [1, []])
+})
+
 test('deploys that got slower are a bug of their own', async () => {
   let half = WINDOW / 2, slower = 3 * SLOW / 1000
   let f = deploys([...Array(half).fill(60), ...Array(half).fill(slower)])
@@ -440,7 +455,7 @@ test('deploys that got slower are a bug of their own', async () => {
 test('a home page that does not answer once the head is live is a bug of its own', async () => {
   let f = deploys([60], 'HTTP 503')
   equal((await f.look()).faults, [
-    "deploy down:yak: yaks.app's home page did not answer 200 once main's head 739f56b2 went live: HTTP 503",
+    "deploy down:yak: yaks.app's home page did not answer 200 once 739f56b2 went live: HTTP 503",
   ])
 })
 

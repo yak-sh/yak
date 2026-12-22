@@ -560,7 +560,7 @@ export let pass = async (
   }
   let next = step(head, doors.now(), undefined, late, bound)
   if (next != 'look') return { sha: tip.sha, step: next }
-  let { debuts: shown, ...served } = await doors.live()
+  let served = await doors.live()
   let live: Live = {
     ...served,
     has: served.sha == tip.sha || await doors.same(served.sha, tip.sha),
@@ -633,9 +633,26 @@ export let pass = async (
     }])
     await report(error, context('deploy stuck', answer))
   }
+  await record(g, doors, report, served, tip.sha)
+  return { sha: tip.sha, step: next }
+}
+
+let iso = (ms: number) => new Date(ms).toISOString()
+
+/** What a read of what is live records, whoever read it: each deploy it shows
+ * first is timed, deploys that got slower are reported, and a deploy first
+ * seen serving has yaks.app's home page asked. `tip` is main's head, whose
+ * deploy is left until it serves. */
+let record = async (
+  g: Graph,
+  doors: Doors,
+  report: Report,
+  served: Awaited<ReturnType<Doors['live']>>,
+  tip: string,
+) => {
   let fresh = await untimed(
     g,
-    shown.filter((d) => d.sha != tip.sha || d.sha == live.sha),
+    served.debuts.filter((d) => d.sha != tip || d.sha == served.sha),
   )
   let timed = await measure(g, doors, fresh)
   let slower = timed.length ? slow(await latest(g)) : undefined
@@ -646,22 +663,18 @@ export let pass = async (
       tags: { worker: 'yak' },
     })
   }
-  // The head's own deploy, first seen: not a push that changed no Worker
-  // source, nor a look after the head was settled.
-  if (fresh.some((d) => d.sha == tip.sha)) {
+  // Not a push that changed no Worker source, which makes no version.
+  if (fresh.some((d) => d.sha == served.sha)) {
     let problem = await doors.answers()
     if (problem) {
-      await report(down(tip.sha, problem), {
+      await report(down(served.sha, problem), {
         fault: 'deploy down:yak',
-        commit: tip.sha,
-        tags: { worker: 'yak', live: live.sha },
+        commit: served.sha,
+        tags: { worker: 'yak', live: served.sha },
       })
     }
   }
-  return { sha: tip.sha, step: next }
 }
-
-let iso = (ms: number) => new Date(ms).toISOString()
 
 /** The deploys a look shows that have no `deployed` yet. */
 let untimed = async (g: Graph, shown: Debut[]): Promise<Debut[]> => {
@@ -760,21 +773,26 @@ let catchUp = async (
   // at every look the head's source is not, never only once a head is late:
   // a main that moves faster than LATE would otherwise release nothing. The
   // version yaks.app answers with is one HTTP read; wrangler is asked which
-  // commit it is only when it changes. A rollback, or a front still serving
-  // an older deploy, never moves the release source back.
+  // commit it is only when it changes, and that read times the deploys it
+  // shows, since a head is late only once main has stopped moving. A rollback,
+  // or a front still serving an older deploy, never moves the release source
+  // back.
   let version: string | undefined
-  let learn = async () => {
+  let learn = async (tip: string) => {
     let now = await doors.kernel()
     if (now == version) return
     let served = await doors.live()
     version = served.version
-    if (served.rollback || served.sha == live) return
-    if (!live || await doors.descends(live, served.sha)) live = served.sha
+    if (
+      !served.rollback && served.sha != live &&
+      (!live || await doors.descends(live, served.sha))
+    ) live = served.sha
+    await record(g, doors, report, served, tip)
   }
   let has = async (tip: string) =>
     !!live && (live == tip || await doors.same(live, tip))
   let ready = async (tip: string) => {
-    if (!await has(tip)) await learn()
+    if (!await has(tip)) await learn(tip)
     return await has(tip) ? tip : live
   }
   for (;;) {

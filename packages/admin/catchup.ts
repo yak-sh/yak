@@ -51,8 +51,8 @@
 // live 63 and 47 s after the door began. A wait we cannot shorten is no bug of
 // ours, so it is not timed. The latest `WINDOW` deploys are judged together,
 // and a median past `SLOW` is reported as deploys that got slower, a bug of
-// its own. Once main's head goes live
-// through its own deploy, yaks.app's home page has to answer 200; one that
+// its own. Once the commit being served is
+// timed for the first time, yaks.app's home page has to answer 200; one that
 // does not is reported too.
 
 import { median } from './usage.ts'
@@ -325,17 +325,16 @@ export let slow = (rows: Deployed[], window = WINDOW, bound = SLOW) => {
   )
 }
 
-/** yaks.app not answering once main's head went live: the error the tracker
+/** yaks.app not answering once a commit went live: the error the tracker
  * is handed. */
 export class Down extends Error {
   override name = 'Down'
 }
 
-/// down('739f56b25cae820c8541a8b4a1ade2f7a6c7e9be', 'HTTP 503').message -> "yaks.app's home page did not answer 200 once main's head 739f56b2 went live: HTTP 503"
-/** Why yaks.app's home page failed the head that just went live. */
+/// down('739f56b25cae820c8541a8b4a1ade2f7a6c7e9be', 'HTTP 503').message -> "yaks.app's home page did not answer 200 once 739f56b2 went live: HTTP 503"
+/** Why yaks.app's home page failed the commit that just went live. */
 export let down = (sha: string, problem: string) =>
   new Down(
-    `yaks.app's home page did not answer 200 once main's head ${
-      short(sha)
-    } went live: ${problem}`,
+    `yaks.app's home page did not answer 200 once ${short(sha)} went live: ` +
+      problem,
   )
