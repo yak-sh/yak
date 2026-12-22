@@ -23,7 +23,7 @@ import {
   transcript,
   wordsOf,
 } from './react.ts'
-import { entryStatus, newestOf, openOf, usingOf } from './reach.ts'
+import { endOf, entryStatus, newestOf, openOf, usingOf } from './reach.ts'
 import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
@@ -946,8 +946,9 @@ export let deliverChild = async (
   // will wake it, and one call reports once, after they end.
   if (status == 'settled' && await workingChildren(g, child)) return
   // The model may have finished while the fast-path reads were awaiting.
-  // Use the same terminal snapshot for the receipt identity and its text.
-  last = await reported(await newestOf(g, child))
+  // Use the same terminal snapshot for the receipt identity and its text:
+  // what ended the turn, not a result that landed since.
+  last = await reported(await endOf(g, child, status))
   if (!last) return
   eid = receipt(last)
   if (await row(g, eid)) return

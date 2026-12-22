@@ -675,6 +675,24 @@ export let newestOf = async (
 ): Promise<Bundle | undefined> =>
   newest(await chain(g, session, { bodies: true }), line``)
 
+/** The entry that ended a turn, which names that end to whoever is told of it.
+ * A call's result can land long after the end (./run.ts), and is no new one: a
+ * stopped turn ended at its stop, unless an ask went on from it, and any other
+ * at its newest entry that answers no call. */
+export let endOf = async (
+  g: Graph,
+  session: Eid,
+  status: TranscriptStatus,
+): Promise<Bundle | undefined> => {
+  let r = await chain(g, session, { bodies: true })
+  if (status == 'stopped') {
+    let stop = await newest(r, line`&.stop`)
+    let ask = stop && await newest(r, line`&.${ASK}`)
+    if (stop && !(ask && seqOf(ask) > seqOf(stop))) return stop
+  }
+  return await newest(r, without(g, RESULT))
+}
+
 /** Whether a transcript holds an ask. */
 export let hasAsk = async (g: Graph, session: Eid): Promise<boolean> =>
   !!await newest(await chain(g, session, { comps: [ENTRY] }), line`&.${ASK}`)

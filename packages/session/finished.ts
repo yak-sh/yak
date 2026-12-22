@@ -12,7 +12,7 @@ import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
 import { workingChildren } from './children.ts'
-import { entryStatus, newestOf, saidOf } from './reach.ts'
+import { endOf, entryStatus, saidOf } from './reach.ts'
 import { textOf } from './state.ts'
 import { parked } from './wake.ts'
 import { reported } from './watch.ts'
@@ -120,10 +120,11 @@ export let finished = async (g: Graph, session: Eid): Promise<void> => {
     status == 'settled' &&
     (await workingChildren(g, session) || await parked(g, session))
   ) return
-  // One receipt per report: a settled turn is told by what it said, so
-  // whatever is written after it (a close-out input) tells it no second time.
-  let said = status == 'settled' ? await saidOf(g, session) : undefined
-  let last = said ?? await newestOf(g, session)
+  // One receipt per end: a settled turn is told by what it said, any other by
+  // what ended it (./reach.ts `endOf`), so whatever is written afterwards (a
+  // close-out input, a late result) tells it no second time.
+  let last = status == 'settled' && await saidOf(g, session) ||
+    await endOf(g, session, status)
   if (!last) return
   let why = status == 'failed' ? textOf(last) : ''
   let report = await reportOf(g, row)

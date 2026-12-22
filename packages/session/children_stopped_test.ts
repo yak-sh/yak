@@ -37,6 +37,33 @@ await g.apply([
   },
 ], { trusted: true })
 
+let kid = (seq: number, rest: Record<string, unknown>) => ({
+  entity: { eid: `kid:${seq}` },
+  entry: { session: 'kid', seq },
+  ...rest,
+})
+
+test('a result that lands after a child stopped reports it no second time', async () => {
+  await g.apply([
+    { entity: { eid: 'boss' }, session: { id: 'boss' } },
+    {
+      entity: { eid: 'kid' },
+      session: { id: 'kid' },
+      spawned: { parent: 'boss' },
+    },
+    kid(1, { content: { body: 'Look into it.' } }),
+    kid(2, { call: { name: 'graph_query', id: 'k', args: {} } }),
+    kid(3, { stop: {} }),
+  ], { trusted: true })
+  await deliverChild(g, 'kid')
+  await g.apply([
+    kid(4, { result: { call: 'kid:2' }, content: { body: 'late' } }),
+  ], { trusted: true })
+  await deliverChild(g, 'kid')
+  let told = await g.read('.delivery&.entry.session=boss&.fields=delivery')
+  assertEquals(told.length, 1)
+})
+
 test('a stopped chat closes once instead of waking its host again', async () => {
   let next = await deliverChild(g, 'chat', Date.now())
   assertEquals(next, undefined)

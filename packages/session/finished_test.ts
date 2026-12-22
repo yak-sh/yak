@@ -44,7 +44,7 @@ let vocab = loadVocab([
 
 // A locus that spawned a native run on a task, the run's turn settled with
 // its report, and what that end published.
-let ended = async (run: Bundle) => {
+let ended = async (run: Bundle, ...after: Bundle[]) => {
   let g = graph({
     storage: ram(vocab, { computed: statusComputed, number: true }),
     vocab,
@@ -77,6 +77,10 @@ let ended = async (run: Bundle) => {
     notice: {},
   }], { trusted: true })
   await finished(g, s)
+  for (let row of after) {
+    await g.apply([row], { trusted: true })
+    await finished(g, s)
+  }
   return await g.read(line`.knock *`)
 }
 
@@ -92,6 +96,40 @@ test('a native run a spawn started reports its turn on its task and to its start
   equal(
     String((told.doc as { body?: string }).body).endsWith('Fixed the gate.'),
     true,
+  )
+})
+
+test('a result that lands after a stop or a failure reports it no second time', async () => {
+  let run = {
+    entity: { eid: 'run' },
+    session: { source: 'call' },
+    native: {},
+  }
+  let entry = (eid: string, rest: Record<string, unknown>) => ({
+    entity: { eid },
+    entry: { session: 'run' },
+    ...rest,
+  })
+  let late = entry('late', {
+    result: { call: 'shell' },
+    content: { body: 'exit 0' },
+  })
+  let outcomes = async (...end: Bundle[]) =>
+    (await ended(
+      run,
+      entry('shell', { call: { args: {} } }),
+      ...end,
+      late,
+    )).map((b) => (b.knock as { outcome: string }).outcome)
+  equal(await outcomes(entry('stop', { stop: {} })), ['open', 'stopped'])
+  equal(
+    await outcomes(
+      entry('lost', {
+        exception: { type: 'Error', value: 'lost' },
+        content: { body: 'lost' },
+      }),
+    ),
+    ['open', 'failed'],
   )
 })
 
