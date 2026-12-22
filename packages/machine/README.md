@@ -1,13 +1,56 @@
-# Machines
+# @yaks/machine
 
 Computers, explicit connection transports and durable file-and-command
 workspaces, separate from sandbox provisioning.
 
-A **machine** is an actual computer, with a stable graph identity and optional
-`machine.address` selecting a configured connector. A **connector** reaches an
-existing computer; it does not create, destroy or allocate one. A **workspace**
-is the filesystem target of file and command operations, not the location of an
-agent. Its root is a default directory, not an access boundary.
+## Terms
+
+[Entity, component, bundle, plugin](../graph/README.md#data-model) are
+@yaks/graph's; a [tool and a call](../tools) are @yaks/tools', and a
+[sandbox](../sandbox) is @yaks/sandbox's.
+
+- A **machine** is an actual computer, with a stable graph identity and optional
+  `machine.address` selecting a configured connector.
+- A **connector** reaches an existing computer; it does not create, destroy or
+  allocate one.
+- A **transport** is what a connector answers: it runs one control script on the
+  computer (`ComputerTransport`).
+- A **workspace** is the filesystem target of file and command operations, not
+  the location of an agent. Its root is a default directory, not an access
+  boundary.
+- A **receipt** is what a computer keeps of a command it started: its identity,
+  output and exit.
+
+## Example
+
+A workspace on a recorded machine, reached through a configured connector.
+
+```ts
+import { graph, mint } from '@yaks/graph'
+import { localConnector } from '@yaks/machine/connectors'
+import { machineDoc } from '@yaks/machine/vocab'
+import { workspaces } from '@yaks/machine/workspaces'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([machineDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let [machine, workspace] = [mint(), mint()]
+await g.apply([
+  { entity: { eid: machine }, machine: { address: 'local://' } },
+  { entity: { eid: workspace }, workspace: { machine, root: '/repo' } },
+])
+// This runner answers in place of bash, so the example runs no command.
+let connector = localConnector(() => Promise.resolve('file /repo/README.md\n'))
+let files = await workspaces(g, {
+  connectors: { local: connector },
+  receipts: '/receipts',
+}).connect(workspace)
+equal(await files.stat(['README.md']), [
+  { kind: 'file', canonical: '/repo/README.md' },
+])
+```
 
 ## Connect a computer
 
@@ -140,6 +183,21 @@ start now. Memory, CPU and I/O pressure must be within their limits. The memory
 available after recent reservations must cover `need.memory`. `here()` supplies
 the admitter for the computer the process runs on.
 
+```ts
+import { admitter, fits, NEED, roomOf } from '@yaks/machine/room'
+import { equal } from '@yaks/testing'
+
+let room = roomOf(
+  'some avg10=0.50 avg60=0.00 avg300=0.00 total=0\n' +
+    'MemAvailable: 4194304 kB\ncpu: 5.00\n',
+)
+equal(room, { available: 4 * 1024 ** 3, pressure: 0.5, cpuPressure: 5 })
+equal([fits(room), fits(room, NEED, 2)], [true, false])
+// Each admitted run holds a reservation, so a third does not fit.
+let admit = admitter(() => Promise.resolve(room))
+equal([await admit(), await admit(), await admit()], [true, true, false])
+```
+
 ## Exports
 
 | Export                     | What it owns                                     |
@@ -148,6 +206,8 @@ the admitter for the computer the process runs on.
 | `@yaks/machine/connectors` | Explicit local and SSH computer connections      |
 | `@yaks/machine/execution`  | Durable command receipts and file operations     |
 | `@yaks/machine/targets`    | Workspace target resolution and session defaults |
+| `@yaks/machine/recorded`   | Graph receipts for a backend's own process ids   |
+| `@yaks/machine/effects`    | File-and-command calls run as effects            |
 | `@yaks/machine/workspaces` | Recorded placement to configured connection      |
 | `@yaks/machine/tools`      | File-and-command tools over workspaces           |
 | `@yaks/machine/graph`      | Workspace placement and home validation          |
@@ -172,6 +232,42 @@ Session defaults use `home{workspace, cwd}`; a process can retain its original
 and resource disposal are independent: changing `home.workspace` does not move
 files, stop commands or dispose a sandbox.
 
+## Backends with their own process ids
+
+`recordedWorkspace(graph, workspace, backend)`, exported at
+`@yaks/machine/recorded`, gives a backend that names its own processes a graph
+entity for each command and its exit, keeping the backend's id as
+`process.handle`.
+
+```ts
+import { graph, mint } from '@yaks/graph'
+import { recordedWorkspace } from '@yaks/machine/recorded'
+import { machineDoc } from '@yaks/machine/vocab'
+import { processDoc } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([processDoc, machineDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let workspace = mint()
+await g.apply([{ entity: { eid: workspace }, workspace: { root: '/repo' } }])
+let recorded = recordedWorkspace(g, workspace, {
+  start: () => Promise.resolve('remote-1'),
+  look: () => Promise.resolve({ exit: { code: 0 } }),
+  tail: () => Promise.resolve([]),
+  kill: () => Promise.resolve(),
+  read: () => Promise.resolve(''),
+  stat: () => Promise.resolve([]),
+  write: () => Promise.resolve(),
+})
+
+let id = await recorded.start('make', '/repo')
+let [row] = await g.get([id])
+equal([row.process?.command, row.process?.handle], ['make', 'remote-1'])
+equal((await recorded.look(id))?.exit, { code: 0 })
+```
+
 ## Workspace tools and session defaults
 
 `@yaks/machine/tools` supplies `workspaceTools(graph, workspaces)`: `shell`,
@@ -179,6 +275,40 @@ files, stop commands or dispose a sandbox.
 `home{workspace, cwd}`. An explicit workspace uses its own root unless the call
 also supplies cwd. Relative file paths use that directory; absolute paths remain
 absolute. A default is not a permission boundary.
+
+```ts
+import { graph, mint } from '@yaks/graph'
+import { workspaceEffects } from '@yaks/machine/effects'
+import { workspaceTools } from '@yaks/machine/tools'
+import { machineDoc } from '@yaks/machine/vocab'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([machineDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let workspace = mint()
+await g.apply([{ entity: { eid: workspace }, workspace: { root: '/repo' } }])
+// A computer whose files hold their own path, to show which one is read.
+let computer = {
+  start: () => Promise.resolve('p1'),
+  look: () => Promise.resolve(null),
+  tail: () => Promise.resolve([]),
+  kill: () => Promise.resolve(),
+  read: (path: string) => Promise.resolve(path),
+  stat: () => Promise.resolve([]),
+  write: () => Promise.resolve(),
+}
+
+let tools = workspaceTools(g, { connect: () => Promise.resolve(computer) })
+let read = tools.find((t) => t.name == 'read')!
+equal(await read.run({ workspace, path: 'notes' }), '/repo/notes')
+
+// A host that runs calls as effects lends the workspace to each one.
+let effects = workspaceEffects(g, (_id, _actor, run) => run(computer))
+let answer = await effects.read({ workspace, path: 'notes' }, {} as never)
+equal(answer, { body: '/repo/notes' })
+```
 
 Each invocation records its resolved workspace and cwd in `call.args` before
 executing. Shell recovery uses that record. `wait` and `stop` follow the process
@@ -193,6 +323,23 @@ is 5 ms, since a look there is one shell, not a network round trip. A short
 command answers within a fraction of a second; a call waiting on a long one
 costs a look every two seconds. An abort ends only the wait, never the command.
 
+```ts
+import { follow, settle } from '@yaks/machine'
+import { equal } from '@yaks/testing'
+
+let ended = {
+  look: () => Promise.resolve({ exit: { code: 0 } }),
+  output: (_id: string, from: number) =>
+    Promise.resolve(new TextEncoder().encode('done\\n').slice(from)),
+}
+equal(await settle(ended, 'p1'), { exit: { code: 0 } })
+let said = ''
+await follow(ended, 'p1', (bytes) => {
+  said += new TextDecoder().decode(bytes)
+})
+equal(said, 'done\\n')
+```
+
 A process's `exit` is written by a look, so a run whose wait ended first (a
 timeout, an abort, the waiting process gone) keeps none until something looks
 again. `overdue(graph, workspaces, failed?)`, exported at
@@ -205,6 +352,58 @@ It validates the target and performs a guarded home write; omitting cwd clears
 the old cwd. The harness offers this as `session_home`. A direct graph write can
 set the same home. The machine graph facet validates home targets and absolute
 directories for both doors, and refuses changes to workspace placement.
+
+```ts
+import { docs as harnessDocs } from '@yaks/harness/vocab'
+import { graph, mint } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { workspacePolicy } from '@yaks/machine/graph'
+import { overdue, sessionHome, targetFor } from '@yaks/machine/targets'
+import { machineDoc } from '@yaks/machine/vocab'
+import { processDoc } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { docs as sessionDocs } from '@yaks/session/vocab'
+import { equal } from '@yaks/testing'
+import { docs as toolsDocs } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  ...toolsDocs,
+  processDoc,
+  ...sessionDocs,
+  ...harnessDocs,
+  machineDoc,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [workspacePolicy()] })
+let [session, workspace] = [mint(), mint()]
+await g.apply([
+  { entity: { eid: session }, session: {} },
+  { entity: { eid: workspace }, workspace: { root: '/repo' } },
+  {
+    entity: { eid: mint() },
+    process: { workspace, command: 'make', cwd: '/repo' },
+  },
+])
+
+await sessionHome(g, session, workspace, '/repo/src')
+equal(await targetFor(g, session, {}), { workspace, cwd: '/repo/src' })
+
+// The one process with no exit is looked at once.
+let looked = await overdue(g, {
+  connect: () =>
+    Promise.resolve({
+      start: () => Promise.resolve('p1'),
+      look: () => Promise.resolve({ exit: { code: 0 } }),
+      tail: () => Promise.resolve([]),
+      kill: () => Promise.resolve(),
+      read: () => Promise.resolve(''),
+      stat: () => Promise.resolve([]),
+      write: () => Promise.resolve(),
+    }),
+})
+equal(looked, 1)
+```
 
 `@yaks/machine/workspaces` supplies `workspaces(graph, bindings)`, connecting
 workspace records through explicitly configured connectors. A sandbox connector
@@ -253,3 +452,14 @@ binding answers, over the computer's own; the CLI host names the session in
 The receipts directory is interpreted on the target computer. Other connector
 modules export `connector(options)`. The host supplies credentials through its
 configured bindings, not through resource addresses.
+
+## Limits
+
+This package provisions and disposes of no computer or sandbox:
+[@yaks/sandbox](../sandbox) does. It grants no access on a computer, and a
+workspace root confines no command.
+
+## Compatibility
+
+`.` and `./vocab` run in a browser too. The connectors and commands need a
+server runtime and a Linux target.
