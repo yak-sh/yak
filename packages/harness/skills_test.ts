@@ -11,6 +11,7 @@ import { harness } from './testing.ts'
 let schema = await harness()
 let vocab = schema.g.vocab
 schema.close()
+let skillFile = '.claude/skills/checking/SKILL.md'
 let fixture = async () => {
   let g = graph({ vocab, storage: ram(vocab) })
   let h = { g, close: () => {} }
@@ -89,7 +90,7 @@ await scoped.g.apply([
     entity: { eid: '$location' },
     file: {
       root: 'repository',
-      path: '.claude/skills/checking/SKILL.md',
+      path: skillFile,
     },
   },
   {
@@ -104,6 +105,45 @@ await scoped.g.apply([
     content: { body: 'Wrong instructions' },
   },
 ])
+
+// A session in a checkout of one repository, on a task filed under a project
+// of another: the checkout says which skills it has.
+let elsewhere = await fixture()
+await elsewhere.g.apply([
+  { entity: { eid: 'here' }, repository: { common: '/here/.git' } },
+  { entity: { eid: 'there' }, repository: { common: '/there/.git' } },
+  {
+    entity: { eid: 'unavailable-machine' },
+    worktree: { repository: 'here', gitdir: '/here/.git/worktrees/one' },
+  },
+  { entity: { eid: 'project' }, project: {}, repo: { repository: 'there' } },
+  { entity: { eid: 'session' }, filed: { project: 'project' } },
+  { entity: { eid: '$here' }, file: { root: 'here', path: skillFile } },
+  { entity: { eid: '$there' }, file: { root: 'there', path: skillFile } },
+  {
+    entity: { eid: '$link' },
+    edge: { from: 'checking', to: '$here' },
+    references: {},
+  },
+  {
+    entity: { eid: 'other' },
+    skill: {},
+    doc: { title: 'checking', body: 'The task project' },
+    content: { body: 'Wrong instructions' },
+  },
+  {
+    entity: { eid: '$other-link' },
+    edge: { from: 'other', to: '$there' },
+    references: {},
+  },
+])
+let elsewhereCatalogue = await elsewhere.catalogue()
+let elsewhereLoad = await elsewhere.load()
+test('a session has the skills of the repository it is checked out in', () => {
+  assert(elsewhereCatalogue.includes('Check observable behavior'))
+  assert(!elsewhereCatalogue.includes('The task project'))
+  assert(elsewhereLoad.result.includes('Exact graph instructions'))
+})
 
 test('native session project scopes matching skill titles to its repository', async () => {
   try {
@@ -197,6 +237,11 @@ test('user-only graph skills stay hidden and refuse model loading', async () => 
   } finally {
     manual.close()
   }
+})
+
+let ambiguousCatalogue = await ambiguous.catalogue()
+test('a title two skills hold is not offered', () => {
+  assertEquals(ambiguousCatalogue, '')
 })
 
 let ambiguousLoad = await refusal(ambiguous.load())

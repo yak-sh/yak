@@ -6,7 +6,7 @@ import { Refused } from '@yaks/graph/errors'
 import { and, contains, eq, every, fields, list, present } from '@yaks/query'
 import { nearest } from '@yaks/vocab'
 import { SKILL } from './comp.ts'
-import { renderSkill } from './skill-text.ts'
+import { frontmatter, renderSkill } from './skill-text.ts'
 
 let component = (b: Bundle, name: string): Comp => {
   let value = b[name]
@@ -37,15 +37,13 @@ export let sorted = (skills: Bundle[]): Bundle[] =>
 let rendered = (b: Bundle): string =>
   renderSkill({ doc: b.doc, skill: b.skill, content: b.content })
 
-let shaped = (b: Bundle): boolean => {
-  let title = text(b, 'doc', 'title')
-  if (
-    b.file || title == undefined || !folder(title) ||
-    text(b, 'doc', 'body') == undefined ||
-    text(b, 'content', 'body') == undefined
-  ) return false
+// What discovery and loading both ask of a skill row, so one offers what the
+// other loads: metadata that renders (a folder name and a description among
+// it), and no file of its own.
+let offered = (b: Bundle): boolean => {
+  if (b.file) return false
   try {
-    rendered(b)
+    frontmatter({ doc: b.doc, skill: b.skill })
     return true
   } catch (error) {
     // Authored metadata can be incomplete; programming and I/O errors escape.
@@ -53,6 +51,9 @@ let shaped = (b: Bundle): boolean => {
     return false
   }
 }
+
+let shaped = (b: Bundle): boolean =>
+  offered(b) && text(b, 'content', 'body') != undefined
 
 /** Resolve referenced SKILL.md entities together. A locator may still name
  * the old folder while a graph rename is waiting to be materialized. */
@@ -165,26 +166,38 @@ let inRepo = async (
   return skills.filter((b) => linked.has(b.entity.eid))
 }
 
-/** Discover descriptions without reading instruction bodies. */
+/** Discover descriptions without reading instruction bodies: the skills
+ * {@link graphSkill} loads by title. A title two skills hold names neither. */
 export let skillCatalog = async (
   g: Graph,
   repository?: string,
 ): Promise<Bundle[]> => {
   if (!g.vocab.comps.includes(SKILL)) return []
-  return sorted(
-    await inRepo(
-      g,
-      (await g.read(and(
-        present(SKILL),
-        present('doc.title'),
-        present('doc.body'),
-        present('content.body'),
-        fields('entity.eid', 'doc.title', 'doc.body', 'skill.invoke'),
-      ))).filter((b) =>
-        folder(text(b, 'doc', 'title') ?? '') &&
-        !!text(b, 'doc', 'body')?.trim()
+  let found = await inRepo(
+    g,
+    (await g.read(and(
+      present(SKILL),
+      present('doc.title'),
+      present('doc.body'),
+      present('content.body'),
+      fields(
+        'entity.eid',
+        'doc.title',
+        'doc.body',
+        'skill.invoke',
+        'skill.arguments',
+        'skill.paths',
+        'skill.fork',
+        'skill.options',
+        ...g.vocab.comps.includes('file') ? ['file.path'] : [],
       ),
-      repository,
+    ))).filter((b) => offered({ ...b, skill: b.skill ?? {} })),
+    repository,
+  )
+  let titles = found.map((b) => text(b, 'doc', 'title'))
+  return sorted(
+    found.filter((_, i) =>
+      titles.indexOf(titles[i]) == titles.lastIndexOf(titles[i])
     ),
   )
 }

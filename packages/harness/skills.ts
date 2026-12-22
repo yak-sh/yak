@@ -3,8 +3,11 @@
 //
 // One rule for every host: a session working in a repository is offered that
 // repository's skills, and one with none, as every session on yaks.app, is
-// offered every skill its store keeps. This module reads only the graph, so
-// the box (./local.ts) and a space's Operator (workers/yak) both load it.
+// offered every skill its store keeps. The checkout a session's home names
+// says which repository it is working in, whatever project its task is filed
+// under; without one, its work or persona says. This module reads only the
+// graph, so the box (./local.ts) and a space's Operator (workers/yak) both load
+// it.
 import type { Comp, Eid, Graph, NamedTool } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
@@ -16,12 +19,35 @@ let comp = (value: unknown): Comp =>
     ? value as Comp
     : {}
 
-// Work and persona affiliations scope graph skills without touching a machine.
+let repositoryIn = (values: unknown[]): string | undefined =>
+  values.map((v) => comp(v).repository)
+    .find((id): id is string => typeof id == 'string')
+
+// The repository of the checkout the session's commands run in, from its
+// stored rows: a checkout still being made already names it.
+let checkedOut = async (
+  g: Graph,
+  home: unknown,
+): Promise<string | undefined> => {
+  let id = comp(home).workspace
+  if (typeof id != 'string') return
+  let [at] = await g.get([id], ['worktree', 'checkout'])
+  return repositoryIn([at?.worktree, at?.checkout])
+}
+
+// The repository a session's skills come from, without touching a machine.
 let repository = async (
   g: Graph,
   session: Eid,
 ): Promise<string | undefined> => {
-  let [owner] = await g.get([session], ['dispatch', 'session', 'filed'])
+  let [owner] = await g.get([session], [
+    'dispatch',
+    'session',
+    'filed',
+    'home',
+  ])
+  let here = await checkedOut(g, owner?.home)
+  if (here) return here
   let work = comp(owner?.dispatch).task
   let line = await lineage(g, typeof work == 'string' ? work : session)
   let persona = comp(owner?.session).persona
@@ -30,8 +56,7 @@ let repository = async (
     let home = comp(worn?.persona).home
     if (typeof home == 'string') line = await lineage(g, home)
   }
-  return line.map((b) => comp(b.repo).repository)
-    .find((id): id is string => typeof id == 'string')
+  return repositoryIn(line.map((b) => b.repo))
 }
 
 /** Discover graph skill descriptions after resolving the exact tool offer. */
