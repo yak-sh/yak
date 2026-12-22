@@ -116,3 +116,56 @@ test('a substring test passes over the walked rows it cannot hold', () => {
     `${small.cost} then ${large.cost} steps`,
   )
 })
+
+// Many moments and few calls, the newest three of them to `session_open`.
+// `grow` says `n` more calls and reads the newest three, found by an index
+// that lists its owners at no cost here, so the walk's own cost is counted.
+let moments = () => {
+  let { driver, steps } = stepping()
+  let store = storage(driver, vocab)
+  store.install()
+  let g = graph({ storage: store, vocab })
+  let at = 0
+  g.apply(Array.from({ length: 6000 }, () => ({
+    entity: { eid: `run-${at}` },
+    created: { at: at++ },
+    session: {},
+  })))
+  return (n: number) => {
+    g.apply(Array.from({ length: n }, (_, i) => ({
+      entity: { eid: `call-${at}` },
+      created: { at: at++ },
+      call: { name: i < n - 3 ? 'mail_send' : 'session_open' },
+    })))
+    // SQLite weighs a Bloom filter by the tables' statistics.
+    driver.query({ t: 'analyze' })
+    let newest: Extension = {
+      name: 'grams',
+      compile: {},
+      contains: () => ({
+        owners: select({
+          cols: [col('entity')],
+          from: table('created'),
+          where: op('>=', col('at'), val(at - 3)),
+        }),
+        few: false,
+      }),
+    }
+    let read = compile(
+      parse('.call.name~=session .order=-created.at .limit=3'),
+      vocab,
+      { extend: [newest], census: { held: () => 1e6, largest: () => 1e6 } },
+    )
+    let before = steps()
+    let eids = driver.query(read).map((r) => r.eid)
+    let cost = steps() - before
+    equal(eids, [1, 2, 3].map((k) => `call-${at - k}`))
+    return cost
+  }
+}
+
+test('a page of a substring reads its walk, not every row of the component', () => {
+  let grow = moments()
+  let small = grow(100), large = grow(500)
+  ok(large - small < 500, `${small} then ${large} steps`)
+})

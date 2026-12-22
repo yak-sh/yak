@@ -573,8 +573,9 @@ type Ctx = {
   shared: Map<Query, { cte: Cte; source: Source }>
   identities: WeakMap<Pred, Cond>
   /** each substring test whose owners are too many to drive the read, as
-   * written, with those owners and the text test alone (`narrowing`) */
-  narrows: WeakMap<Cond, { owners: Query; test: Cond }>
+   * written, with those owners, the text test alone, and the test beside it
+   * that the text's component is there (`narrowing`) */
+  narrows: WeakMap<Cond, { owners: Query; test: Cond; worn?: Cond }>
   present?: string
   owner?: string
   /** An owner probe needs a predicate, not global candidate selections. */
@@ -1388,15 +1389,18 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
       lit(0),
     )
     : cond(frag)
-  if (owners) ctx.narrows.set(text, { owners, test: cond(frag) })
   // A derived expression is opaque to SQLite's outer-join strength reduction.
   // Name its owning set explicitly; a CASE guard cannot make it seek that set.
   if (ctx.derived[`${hop.comp}.${hop.prop}`]) {
-    return and(owned(ctx, hop.comp), text)
+    let worn = owned(ctx, hop.comp)
+    if (owners) ctx.narrows.set(text, { owners, test: cond(frag), worn })
+    return and(worn, text)
   }
   let owner = ctx.d.col(hop.comp, 'eid', ctx.v)!
   if (owners) {
-    return and(cond({ sql: `${owner} is not null`, params: [] }), text)
+    let worn = cond({ sql: `${owner} is not null`, params: [] })
+    ctx.narrows.set(text, { owners, test: cond(frag), worn })
+    return and(worn, text)
   }
   return cond({
     sql: `(${owner} is not null and ${frag.sql})`,
@@ -2641,13 +2645,21 @@ let holding = (where: Cond, known: Cond): Cond =>
 // session's 92,670 entries read their creation stamps and entities, 16,772
 // pages and 47 s from a cold disk, to keep its 1,125 calls named `~=session`
 // (bug 9adfe3b8). Under an OR or a NOT the test stays as it was.
+//
+// The test that the text's component is there goes: a text that is not there
+// holds no needle. Beside a walk it only cost, since SQLite answers it with a
+// Bloom filter it fills from the component's every row before the walk's
+// first: a page of three texts read 47,000 pages of the box's 1.4 million
+// `content` rows, and 2,300 without it (bug 60286e26).
 let narrowing = (ctx: Ctx, where: Cond, key: string): Cond => {
   let narrow = ctx.narrows.get(where)
-  return narrow
-    ? and(among(raw(`+${key}`), narrow.owners), narrow.test)
-    : where.t == 'op' && where.op == 'and'
-    ? and(...where.parts.map((p) => narrowing(ctx, p, key)))
-    : where
+  if (narrow) return and(among(raw(`+${key}`), narrow.owners), narrow.test)
+  if (where.t != 'op' || where.op != 'and') return where
+  let worn = new Set(where.parts.map((p) => ctx.narrows.get(p)?.worn))
+  return and(
+    ...where.parts.filter((p) => !worn.has(p))
+      .map((p) => narrowing(ctx, p, key)),
+  )
 }
 
 let conjunctsOf = (c: Cond): Cond[] =>
