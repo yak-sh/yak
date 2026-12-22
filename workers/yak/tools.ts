@@ -8839,7 +8839,8 @@ let OURS: Row[] = [
           description:
             'what a copy costs, in dollars to the cent (40, or 4.99), from ' +
             'a space on a paid plan whose payment account is ready ' +
-            '(space_sell). Kept when publishing again without one',
+            '(space_sell). app_install does not charge it. Kept when publishing ' +
+            'again without one',
         },
         interval: {
           type: 'string',
@@ -8848,7 +8849,7 @@ let OURS: Row[] = [
         },
         free: {
           type: 'boolean',
-          description: 'true to take its price off, so it installs free',
+          description: 'true to take its price off',
         },
         skill: shared.SKILL_ARG,
         ...SKIP,
@@ -8936,7 +8937,9 @@ let OURS: Row[] = [
       let moved = had?.cents != price?.cents || had?.interval != price?.interval
       let costs = price
         ? `\na copy costs ${priceTag(price)}` +
-          (had && moved ? ', for new buyers; who bought keeps their price' : '')
+          (had && moved ? ', for new buyers' : '') +
+          '\napp_install does not charge it: anyone installs a copy without ' +
+          'paying'
         : had
         ? '\nit is free again'
         : ''

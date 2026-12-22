@@ -1,6 +1,6 @@
 ---
 name: selling
-description: "Payments (yaks.app). Accepting payments with Stripe: which ways to pay work (cards, Apple Pay, Google Pay and what the seller turns on in Stripe; not PayPal or Venmo) and saying so to the person, how a seller connects their own Stripe account to a space (Stripe Connect), the product component, the ./api/pay/checkout endpoint for Stripe's checkout page and in-page payments, why a page never posts a price, the order row and the buyer's confirmation email written when the payment completes, refunds and disputes, who can read an order, monthly and yearly subscriptions, donations to a fund (one-time or monthly, cover-the-fee, receipts, year-end statements, cancelling), test mode, and why a card number never reaches your app."
+description: "Payments (yaks.app). Accepting payments with Stripe: which ways to pay work (cards, Apple Pay, Google Pay and what the seller turns on in Stripe; not PayPal or Venmo) and saying so to the person, how a seller connects their own Stripe account to a space (Stripe Connect), the product component, the ./api/pay/checkout endpoint for Stripe's checkout page and in-page payments, why a page never posts a price, the order row and the buyer's confirmation email written when the payment completes, refunds and disputes, who can read an order, monthly and yearly subscriptions, donations to a fund (one-time or monthly, cover-the-fee, receipts, year-end statements, cancelling), the price on a published app and why installing does not charge it, test mode, and why a card number never reaches your app."
 ---
 
 # Payments
@@ -432,6 +432,21 @@ For a **Manage subscription** button, post to
 `./api/pay/subscriptions/<order-eid>/portal` and send the buyer to the returned
 `{url}`. Only the buyer can open the portal. Stripe lets them update their
 payment method, view invoices and cancel at the end of the paid period.
+
+## Selling copies of an app
+
+`app_publish(app, price: 40)` puts a price on a published app, paid once or,
+with `interval: 'month'` or `'year'`, each month or year. Setting one needs a
+paid plan and a connected Stripe account that is ready. `app_published` lists
+the price (<https://yaks.app/docs/sharing.md#publishing-and-installing>).
+
+**Installing does not charge the price.** `app_install`, and **Make your own
+copy** on the app's page, give a copy without payment, and neither that page nor
+the gallery shows the amount. Tell a maker this when they ask to sell an app.
+
+The checkout endpoint above does not sell copies either. It pays the account of
+the space the app runs in, and an installed copy runs in the installer's space,
+so checkout in a copy pays the installer.
 
 ## Donations
 

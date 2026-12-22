@@ -1610,11 +1610,13 @@ app_publish:
     under the name it already has; a name is claimed once, and only an
     explicit new name moves it, which leaves the old name resolving to
     nothing. Nobody who installed it moves to the new version until they
-    call app_update. Only an owner may publish. price sells each
-    copy for that many dollars, paid once or, with interval, each month or
-    year; it needs a space on the Plus plan whose payment account is ready,
-    which space_sell connects. Publishing again keeps the price unless it
-    names another, which only new buyers pay, and free: true takes it off.
+    call app_update. Only an owner may publish. price records what
+    a copy costs in dollars, paid once or, with interval, each month or year,
+    but app_install does not charge it: anyone still installs a copy without
+    paying, so say that to a maker who wants to sell. Setting one needs a
+    space on a paid plan whose payment account is ready, which space_sell
+    connects. Publishing again keeps the price unless it names another, and
+    free: true takes it off.
     gallery: true also
     submits it to be shown on https://yaks.app/gallery, a public page of
     what people have made. That is separate from publishing. Gallery review
