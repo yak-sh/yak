@@ -748,5 +748,98 @@
       "exact": true,
       "contact": "hello@crayonbloom.com"
     }
+  },
+  {
+    "entity": { "eid": "5a6871f0-55d1-4235-9bcf-1e53c373cc10" },
+    "workflow": {},
+    "doc": {
+      "title": "Draw a coloring book",
+      "body": "From a parent's ask to checked pages in their book."
+    }
+  },
+  {
+    "entity": { "eid": "d4324f4c-6890-4ca1-888e-e639c857451c" },
+    "doc": {
+      "title": "Brief the illustrator",
+      "body": "When a parent asks to draw, the pages still to draw get their briefs: the style sample, character sheet, places and objects, and each scene. The drawing builders draw each once its references exist."
+    },
+    "step": {
+      "match": "$b .coloring_book, draw_ask.id=$ask",
+      "write": [
+        {
+          "entity": { "eid": "$c" },
+          "draw_call": { "ask": "$ask" },
+          "call": {
+            "to": "1269ef38-795d-83fd-bf55-da74b9e2fa54",
+            "args": { "book": "$b", "ask": "$ask" }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "entity": { "eid": "6d91ab4a-76c0-4ded-a97a-2b2262a33193" },
+    "doc": {
+      "title": "Check or keep a drawing",
+      "body": "A scene or cover a builder drew is sent to be checked; a single page or character sheet is kept."
+    },
+    "step": {
+      "match": "$take .built.artifact=$art, built.build=$build; $build .build.for=$target; $target .drawing",
+      "write": [
+        {
+          "entity": { "eid": "$c" },
+          "call": {
+            "to": "d8974914-aa0a-8941-b672-043fd7c73ead",
+            "args": { "take": "$take" }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "entity": { "eid": "247ff95a-3375-4d81-81d5-ba9fe53d0c1f" },
+    "doc": {
+      "title": "Act on a check",
+      "body": "A checked drawing is kept, or drawn once more with the correction."
+    },
+    "step": {
+      "match": "$take .built.build=$build, !built.artifact; $build .build.for=$target; $target .scene_review",
+      "write": [
+        {
+          "entity": { "eid": "$c" },
+          "call": {
+            "to": "d8974914-aa0a-8941-b672-043fd7c73ead",
+            "args": { "take": "$take" }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "entity": { "eid": "160cdc06-7339-8ee8-9173-149707eb0e29" },
+    "edge": {
+      "from": "5a6871f0-55d1-4235-9bcf-1e53c373cc10",
+      "to": "d4324f4c-6890-4ca1-888e-e639c857451c",
+      "ord": 0
+    },
+    "contains": {}
+  },
+  {
+    "entity": { "eid": "9be7b1a9-12b3-8cd4-ae42-22055cdca481" },
+    "edge": {
+      "from": "5a6871f0-55d1-4235-9bcf-1e53c373cc10",
+      "to": "6d91ab4a-76c0-4ded-a97a-2b2262a33193",
+      "ord": 1
+    },
+    "contains": {}
+  },
+  {
+    "entity": { "eid": "0a0c48b0-a191-8127-a213-e43bee5c37a9" },
+    "edge": {
+      "from": "5a6871f0-55d1-4235-9bcf-1e53c373cc10",
+      "to": "247ff95a-3375-4d81-81d5-ba9fe53d0c1f",
+      "ord": 2
+    },
+    "contains": {}
   }
 ]

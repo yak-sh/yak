@@ -14,7 +14,7 @@ import {
   original,
 } from './photos.ts'
 import { APPROVE } from './approve.ts'
-import { atelier } from './atelier.ts'
+import { drawings } from './drawings.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
 import { who } from '@yaks/store/caller'
 import { relative, root } from '@yaks/store/request'
@@ -209,10 +209,26 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     let editor = editorAt(place)
     let runtime = await settings(db)
-    let engine = atelier(db, {
+    // Art made for a book is kept for the book's customer, whoever asked.
+    let customer = ({ coloring_book: b }: Book) => ({
+      person: b.owner ?? null,
+      via: b.via ?? null,
+    })
+    let engine = drawings(db, {
       photos: (book) => coverPhotos(env.APP, book),
-      puzzle: puzzle(env.APP, caller, runtime),
-      ...runtime.preview ? { preview: preview(env.APP, caller) } : {},
+      puzzle: (book, { coloring_page: page }) =>
+        puzzle(env.APP, customer(book), runtime)(
+          page.activity,
+          book.coloring_book.age,
+          book.coloring_book.prompt,
+          page.seed,
+        ),
+      ...runtime.preview
+        ? {
+          preview: (book, input, wrap) =>
+            preview(env.APP, customer(book))(input, wrap),
+        }
+        : {},
     })
     let press = printing(
       db,
@@ -380,17 +396,16 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       }, { entity: job.entity, call: null, wake: null }])
       return reply({ ok: true })
     }
-    // A drawing builder's take, which the drawing_drawn rule asks to keep.
-    if (action === 'keep') {
+    // The drawing workflow's own calls (seed.json): a parent's ask to brief
+    // the builders on, and a builder's take to check or keep.
+    if (action === 'brief' || action === 'keep') {
       if (!request.headers.get('x-yak-command-call')) {
-        throw new Refusal('A drawn take is required.', 403)
+        throw new Refusal('A drawing workflow step is required.', 403)
       }
       return reply(
-        await keep(
-          db,
-          env.APP,
-          request.headers.get('x-yak-command-source') ?? '',
-        ),
+        action === 'brief'
+          ? await engine.brief(identifier(value.book), identifier(value.ask))
+          : await keep(db, env.APP, identifier(value.take)),
       )
     }
     if (action === 'outline') {

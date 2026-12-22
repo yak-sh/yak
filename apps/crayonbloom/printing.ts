@@ -15,7 +15,7 @@ import {
   ordered,
   type Page,
 } from './model.ts'
-import type { atelier } from './atelier.ts'
+import type { drawings } from './drawings.ts'
 import { finishPhotos } from './photos.ts'
 import { approved } from './approval.ts'
 import { checkoutBy } from './quote.ts'
@@ -80,7 +80,7 @@ export let printing = (
   db: Store,
   app: Binding,
   service: (book: Book) => Printer,
-  cover: ReturnType<typeof atelier>['cover'],
+  cover: ReturnType<typeof drawings>['cover'],
 ) => {
   let links = async (blobs: string[]) => {
     let answer = await json<{ links: { artifact: string; url: string }[] }>(

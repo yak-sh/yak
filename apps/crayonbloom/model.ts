@@ -55,6 +55,7 @@ export type Book = Bundle & Drawn & {
     error?: string
     private?: boolean
   }
+  draw_ask?: { id: string; error?: string }
   book_print_preparation?: { source: string; document?: string }
   book_print_review?: { document: Record<string, unknown>; revision?: string }
   book_print_quote?: { quote: Record<string, unknown> }

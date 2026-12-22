@@ -3,13 +3,13 @@ import { photoInput } from '@yaks/print/photos'
 import { sparkGuide } from '@yaks/print/spark'
 import { type Binding, Refusal, type Store, was } from '@yaks/store'
 import type { Who } from '@yaks/store/caller'
-import type { atelier } from './atelier.ts'
+import type { drawings } from './drawings.ts'
 import { type Book, fingerprint, type Line, type Page } from './model.ts'
 import { appendPhotos, checkPhotos, stopDrawings } from './photos.ts'
 import { checked, layout, pageScript, type Story, words } from './story.ts'
 
 type Answer = Story & { reply: string }
-type Engine = ReturnType<typeof atelier>
+type Engine = ReturnType<typeof drawings>
 
 let snapshot = (book: Book, pages: Page[]) =>
   sha256(JSON.stringify([

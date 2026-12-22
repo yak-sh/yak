@@ -7,10 +7,10 @@ import { render } from '@yaks/builders/model'
 import { selected } from '@yaks/builders'
 import manifest from './vocab.json' with { type: 'json' }
 import seed from './seed.json' with { type: 'json' }
-import { atelier } from './atelier.ts'
+import { drawings } from './drawings.ts'
 import { collection } from './collection.ts'
 import { keep } from './generation.ts'
-import { type Book, fingerprint } from './model.ts'
+import { type Book, complete, fingerprint } from './model.ts'
 import { memory } from '../printbound/storefront_fixture.ts'
 
 let alice = {
@@ -45,9 +45,6 @@ let fixture = async (preview = false) => {
     coloring_style: {
       prompt_modifier: 'Carved outlines and open colorable regions.',
     },
-  }, {
-    entity: { eid: crypto.randomUUID() },
-    tool: { name: 'coloring_keep' },
   }])
   let io = {
     photos: (book: Book) => Promise.resolve(book.book_photos?.photos ?? []),
@@ -59,7 +56,7 @@ let fixture = async (preview = false) => {
       }),
     ...preview
       ? {
-        preview: (input: string) =>
+        preview: (_: Book, input: string) =>
           Promise.resolve({
             blob: sha256(input),
             hash: sha256(input),
@@ -124,8 +121,8 @@ let fixture = async (preview = false) => {
     ])
     return artifact
   }
-  // The model's image for a row, written as the builders write a take; the
-  // drawing_drawn rule asks the worker to keep it, as `keep` here does.
+  // The model's image for a row, written as the builders write a take and
+  // kept as the drawing workflow asks the worker to.
   let bytes = new Map<string, string>()
   let app = {
     async fetch(path: string, init?: RequestInit) {
@@ -144,8 +141,6 @@ let fixture = async (preview = false) => {
       { entity: { eid: build }, build: { for: target, inputs: 'now', stale } },
       { entity: { eid: take }, built: { build, artifact: art, inputs } },
     ])
-    let [call] = await db.query(`.call.source=${take}&?call`)
-    assert(call, 'the take was not asked to be kept')
     return await keep(db, app, take)
   }
   let checked = async (
@@ -165,8 +160,6 @@ let fixture = async (preview = false) => {
         ...fix === null ? {} : { scene_verdict: { fix } },
       },
     ])
-    let [call] = await db.query(`.call.source=${take}&?call`)
-    assert(call)
     return await keep(db, app, take)
   }
   let failed = async (target: string, reason: string) =>
@@ -175,9 +168,20 @@ let fixture = async (preview = false) => {
       build: { for: target, variant: 'main', inputs: 'now' },
       failed: { reason },
     }])
+  // A parent's ask to draw, answered as the drawing workflow answers it.
+  let engine = drawings(db, io)
+  let draw = async (id: string, caller: typeof alice | typeof bob) => {
+    await engine.draw(id, caller)
+    let [row] = await db.query<Book>(`.entity.eid=${id}&?draw_ask`)
+    if (row.draw_ask) await engine.brief(id, row.draw_ask.id)
+    let book = await engine.owned(id, caller),
+      pages = await engine.pages(book)
+    return { book, pages, complete: complete(book, pages) }
+  }
   return {
     db,
     g,
+    engine,
     io,
     asked,
     requests,
@@ -188,7 +192,7 @@ let fixture = async (preview = false) => {
     reviews,
     checked,
     failed,
-    desk: atelier(db, io),
+    desk: { ...engine, draw },
   }
 }
 let ids = (rows: { entity: { eid: string } }[]) => rows.map((r) => r.entity.eid)
@@ -196,7 +200,7 @@ let ids = (rows: { entity: { eid: string } }[]) => rows.map((r) => r.entity.eid)
 test('saved idea, story, style and guest identity survive reopening and bind on sign-in', async () => {
   let { db, io, desk } = await fixture(),
     row = await desk.save(input, { via: alice.via })
-  let reopened = atelier(db, io)
+  let reopened = drawings(db, io)
   assertEquals(
     (await reopened.owned(row.entity.eid, alice)).doc.body,
     input.body,
@@ -719,4 +723,32 @@ test('a new character sheet invalidates the cover even for the same character br
   let next = await f.desk.owned(id, alice)
   assertEquals(await f.desk.cover(next, pages, false), undefined)
   assert((await covers())[0].prompt.includes(replacement))
+})
+
+test('an ask shows as drawing until the workflow briefs it, and is briefed once', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  let id = book.entity.eid
+  await f.desk.outline(id, alice)
+  let asked = await f.engine.draw(id, alice)
+  assert(asked.book.page_drawing && asked.pages.every((p) => p.page_drawing))
+  assertEquals(await f.asked(), [])
+  let ask = asked.book.draw_ask!.id
+  assertEquals((await f.engine.draw(id, alice)).book.draw_ask!.id, ask)
+  assertEquals(await f.engine.brief(id, ask), { asked: true })
+  assertEquals(await f.engine.brief(id, ask), { superseded: true })
+  assertEquals((await f.desk.owned(id, alice)).draw_ask, undefined)
+})
+
+test('a brief that cannot be written tells the parent why, and drawing again asks afresh', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  let id = book.entity.eid
+  await f.desk.outline(id, alice)
+  let { book: asked } = await f.engine.draw(id, alice)
+  await f.db.apply([{ entity: { eid: style }, coloring_style: null }])
+  assertEquals(await f.engine.brief(id, asked.draw_ask!.id), { refused: true })
+  let pages = await f.desk.pages(await f.desk.owned(id, alice))
+  assertEquals(pages[0].page_failed?.message, 'Choose an art style.')
+  let again = await f.engine.draw(id, alice)
+  assert(again.book.draw_ask!.id != asked.draw_ask!.id)
+  assert(again.pages.every((p) => p.page_drawing && !p.page_failed))
 })

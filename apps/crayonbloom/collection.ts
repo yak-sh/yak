@@ -1,9 +1,9 @@
-import type { atelier } from './atelier.ts'
+import type { drawings } from './drawings.ts'
 import { identifier, Refusal, type Store } from '@yaks/store'
 import { type Who } from '@yaks/store/caller'
 import { type Book, current, fingerprint, type Page } from './model.ts'
 
-export let collection = (db: Store, engine: ReturnType<typeof atelier>) => ({
+export let collection = (db: Store, engine: ReturnType<typeof drawings>) => ({
   async list(caller: Who) {
     let books = await engine.shelf(caller),
       rows: { book: string; title: string; page: Page }[] = []

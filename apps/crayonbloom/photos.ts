@@ -20,6 +20,7 @@ export let stopDrawings = async (db: Store, book: Book) => {
   )
   let boards = await db.query(`.scene_board.book=${book.entity.eid}`)
   return [
+    { entity: book.entity, draw_ask: null },
     ...[...pages, ...covers].map(({ entity }) => ({
       entity,
       drawing: null,

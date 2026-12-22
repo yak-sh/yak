@@ -29,7 +29,15 @@ selected `premise`, or brainstorm again on `retry`. If the family chose the
 plot, send its summary as `chosen` instead. Keep names, photos and private
 details out of the summaries.
 
-[The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
+Drawing is a [workflow](../../packages/workflow/README.md) of three steps in
+[seed.json](seed.json). **Draw** saves a `draw_ask` on the book. The first step
+calls [the briefs](drawings.ts), which lay out the puzzles and save what each
+drawing is made from. The [builders](seed.json) draw each one once its
+references exist. The other two steps send a drawn take to be checked or kept.
+Steps and their calls are effects, so a run a deploy cuts off runs again. A
+brief that fails tells the parent to draw again.
+
+Drawing uses GPT Image 2.6 Sunburst and the
 [shared illustration guide](../../packages/print/illustration.ts). Each script
 page pairs the print words (`caption`) with an editable scene (`prompt`). The
 scene gives the illustrator the action, expressions, place, light and objects,
@@ -65,10 +73,10 @@ be supplied again to redraw. Finished pages remain printable and stay out of the
 public gallery, including gathered copies.
 
 A single coloring page skips the sheet and swatch unless it has photos. Puzzles
-use seeded geometry. The [worker](generation.ts) handles both `drawing_drawn`
-and `scene_checked` through `coloring_keep`. Superseded drawings remain in the
-build history. Older requests already waiting on a first page can finish.
-Redrawing them switches them to the shared style sample.
+use seeded geometry. The [worker](generation.ts) keeps what the workflow hands
+it. Superseded drawings remain in the build history. Older requests already
+waiting on a first page can finish. Redrawing them switches them to the shared
+style sample.
 
 ## Print approval and checkout
 

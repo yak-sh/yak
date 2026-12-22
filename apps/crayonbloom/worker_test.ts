@@ -70,13 +70,33 @@ let fixture = async () => {
   let style = async (id: string) =>
     ((await db.query(`.entity.eid=${id}&?coloring_book`))[0]
       .coloring_book as { style: string }).style
-  return { post, answer, drawing, style, book, page, storybook, glass }
+  // The drawing workflow's first step, run as its call runs it.
+  let briefed = async (id = book) => {
+    let [row] = await db.query(`.entity.eid=${id}&?draw_ask`)
+    let { id: ask } = row.draw_ask as { id: string }
+    let response = await fetchApp(
+      new Request('https://crayonbloom.test/studio/brief', {
+        method: 'POST',
+        headers: { 'x-yak-command-call': crypto.randomUUID() },
+        body: JSON.stringify({ book: id, ask }),
+      }),
+      env,
+    )
+    equal(await response.json(), { asked: true })
+  }
+  return { post, answer, drawing, briefed, style, book, page, storybook, glass }
 }
+
+test('only a workflow step may brief the illustrator', async () => {
+  let f = await fixture()
+  equal((await f.post('brief', { book: f.book, ask: f.book })).status, 403)
+})
 
 test('redrawing a page asks for it as it says now', async () => {
   let f = await fixture()
   equal(await f.drawing(f.page), undefined)
   equal((await f.post('retry', { page: f.page })).status, 200)
+  await f.briefed()
   equal(typeof (await f.drawing(f.page))?.input, 'string')
 })
 
@@ -107,6 +127,7 @@ test('an assistant sends the illustrator each scene and the parent the words alo
     style: 'stained glass',
   })
   equal(made.title, 'The Kite Day')
+  await f.briefed(made.book)
   for (let [i, page] of story.entries()) {
     let { caption, prompt, page: id } = made.pages[i]
     equal({ caption, prompt }, page)
@@ -135,6 +156,7 @@ test('an assistant sends the illustrator each scene and the parent the words alo
 test('the editor gets saved words and drawing progress without carrying builder prompts', async () => {
   let f = await fixture()
   await f.answer('draw')
+  await f.briefed()
   let { book, pages: [page] } = await f.answer('book?id=' + f.book)
   equal(book.doc.title, 'Cookie dragon')
   equal(book.page_drawing, true)
