@@ -592,7 +592,7 @@ let historyOf = async (
     entries,
     ...entries.length ? { from: first - 1 } : {},
     more: earlier && (start == at - 1 || !!(await store.g.read(
-      q`.entry.session=${session}&.entry.seq<${first}&.limit=1&.fields=entity.eid`,
+      q`.entry.session=${session}&.entry.seq<${first}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
     )).length),
   }
 }
