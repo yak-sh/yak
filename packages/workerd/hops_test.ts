@@ -11,6 +11,7 @@ import {
   elapsed,
   forget,
   heard,
+  HELD,
   holding,
   hop,
   recall,
@@ -20,6 +21,7 @@ import {
   tallying,
   traced,
   valuesOnly,
+  WAITS,
   writing,
 } from './hops.ts'
 
@@ -241,24 +243,31 @@ test('a traced request keeps each wait it made, what it asked and when', async (
   assertEquals(spansOf(seen).every(([, at, ms]) => at >= 0 && ms >= 0), true)
 })
 
-test('arrival waits a store names are traced where heard, and its other waits only summed', async () => {
-  let tally: Tally = new Map()
+test('a trip traces the wait its store did not hold, begun with the trip', async () => {
+  let tally: Tally = new Map(), from = Date.now() - 1000
   traced(tally)
   await tallying(tally, () => {
     heard(
-      'serve_wait=4,arrive_wait=900,arrive_confirming_wait=700,lower_wait=2000',
+      new Headers({
+        [WAITS]: 'serve_wait=4,lower_wait=200',
+        [HELD]: '300,0',
+      }),
+      from,
       'yak/platform /query',
     )
     return Promise.resolve()
   })
+  let reach = tally.get('reach_wait')!
+  assertEquals(reach >= 700 && reach <= Date.now() - from - 300, true)
   assertEquals(tally.get('serve_wait'), 4)
-  assertEquals(tally.get('arrive_wait'), 900)
+  let spans = spansOf(tally)
   assertEquals(
-    spansOf(tally).map(([name, , ms, what]) => [name, ms, what]),
+    spans.map(([name, , ms, what]) => [name, ms, what]),
     [
-      ['arrive_wait', 900, 'yak/platform /query'],
-      ['arrive_confirming_wait', 700, 'yak/platform /query'],
-      ['lower_wait', 2000, 'yak/platform /query'],
+      ['lower_wait', 200, 'yak/platform /query'],
+      ['reach_wait', reach, 'yak/platform /query'],
+      ['reach_confirming_wait', reach, 'yak/platform /query'],
     ],
   )
+  assertEquals(spans.every(([, at]) => at <= -900), true)
 })

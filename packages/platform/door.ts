@@ -30,7 +30,6 @@ import {
   HEAVIEST,
   heavy,
   hop,
-  WAITS,
   writing,
 } from '@yaks/workerd/hops'
 import {
@@ -107,8 +106,9 @@ let metered = async (
   what?: string,
 ): Promise<Response> => {
   hop('hops')
+  let from = Date.now()
   let res = await elapsed(wait, send, what)
-  heard(res.headers.get(WAITS), what)
+  heard(res.headers, from, what)
   let most = res.headers.get(HEAVIEST)?.match(/^(\d+) (.*)$/)
   if (most) heavy(Number(most[1]), () => most[2])
   for (

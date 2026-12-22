@@ -315,13 +315,44 @@ export let printable = (text: string): string =>
 /** The header a store's answer names its waits in, `name=ms,…`. */
 export let WAITS = 'x-yak-waits'
 
-/** How late a request reached the store that answered it, past any start:
- * time it waited behind the store's other work or the runtime holding it. */
-export let ARRIVE = 'arrive_wait'
+/** The header a store's answer says how long it held the request in, and how
+ * long before that a write of its own was last unconfirmed: `held,since`, both
+ * on the store's clock (`outside`). */
+export let HELD = 'x-yak-held'
 
-/** The part of {@link ARRIVE} the store spent confirming a write's
- * durability, which the runtime holds its other requests behind. */
-export let ARRIVE_CONFIRMING = 'arrive_confirming_wait'
+/** The part of a round trip the store did not hold: the way there and back,
+ * the wait for the store to take the request, its answer held for a write's
+ * confirmation, and the wait for a caller busy computing to take the answer. */
+export let REACH = 'reach_wait'
+
+/** A {@link REACH} during which a write of the store was unconfirmed, so that
+ * write may have held it: the most it can have, never a measure of how much. */
+export let REACH_CONFIRMING = 'reach_confirming_wait'
+
+/**
+ * The waits of a round trip of `trip` ms the store did not hold, from what its
+ * answer's {@link HELD} says. The caller's clock and the store's can stand a
+ * second apart, since each stands still while its isolate computes, so no
+ * stamp of one is read against the other: each length is measured on one.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(outside('20,5000', 100), { reach_wait: 80 })
+ * // A write was confirmed 30 ms before the store took the request.
+ * assertEquals(outside('20,30', 100), { reach_wait: 80, reach_confirming_wait: 80 })
+ * assertEquals(outside('100,0', 100), {})
+ * assertEquals(outside(null, 100), {})
+ * ```
+ */
+export let outside = (
+  header: string | null,
+  trip: number,
+): Record<string, number> => {
+  let [held, since] = (header ?? '').split(',').map(Number)
+  let ms = trip - held
+  if (!header || !(ms > 0)) return {}
+  return { [REACH]: ms, ...since < ms ? { [REACH_CONFIRMING]: ms } : {} }
+}
 
 /** How long a directory's answer, already made, waited for its serving copy
  * to confirm the revision it answers at, up to the copy's limit (LOWERED). */
@@ -330,18 +361,25 @@ export let LOWER = 'lower_wait'
 // The waits a store names that are traced as spans where they are heard, so a
 // turn part's stages say them (operator-timing.ts `waitedSince`): the others
 // are already inside the round trip's own span.
-let TRACED = new Set([ARRIVE, ARRIVE_CONFIRMING, LOWER])
+let TRACED = new Set([REACH, REACH_CONFIRMING, LOWER])
 
-/** The waits a store's answer names, onto this request's tally; its
- * arrival and lowering waits are traced too, as having ended now, with
- * `what` it asked. */
-export let heard = (header: string | null, what?: string): void => {
+/** The waits a store's answer names, onto this request's tally, and those of
+ * the round trip begun at `from` that it did not hold (`outside`). The waits
+ * outside the store and for its copy are traced too, with `what` it asked, as
+ * begun with the trip, so a stretch of the request counts them only where it
+ * counts the trip. */
+export let heard = (headers: Headers, from: number, what?: string): void => {
   let tally = here.getStore()
-  for (let said of header?.split(',') ?? []) {
+  let waits = (headers.get(WAITS) ?? '').split(',').flatMap((said) => {
     let [name, ms] = said.split('=')
-    if (!name?.endsWith('_wait') || !/^\d+$/.test(ms ?? '')) continue
-    hop(name, Number(ms), tally)
-    if (TRACED.has(name)) trace(tally, name, Date.now() - Number(ms), what)
+    return name.endsWith('_wait') && /^\d+$/.test(ms ?? '')
+      ? [[name, Number(ms)] as const]
+      : []
+  })
+  let beyond = Object.entries(outside(headers.get(HELD), Date.now() - from))
+  for (let [name, ms] of [...waits, ...beyond]) {
+    hop(name, ms, tally)
+    if (TRACED.has(name)) trace(tally, name, from, what, ms)
   }
 }
 
@@ -401,14 +439,20 @@ export let spanned = async <T>(
   }
 }
 
-let trace = (tally: Tally | undefined, name: string, at: number, what = '') => {
+let trace = (
+  tally: Tally | undefined,
+  name: string,
+  at: number,
+  what = '',
+  ms = Date.now() - at,
+) => {
   let now = Date.now()
   let begun = tally && since(tally)
   if (tally && begun != null) {
     spans.get(tally)?.push([
       name,
       at - (now - begun),
-      now - at,
+      ms,
       what || undefined,
     ])
   }

@@ -1,5 +1,6 @@
 // Real directory Store mutations, with a separate durable serving-copy core
 // behind an asynchronous RPC-shaped door. No Store state is shared with it.
+import { HELD } from '@yaks/workerd/hops'
 import { line } from '@yaks/query'
 import { backoff } from '@yaks/durable-object'
 import { d1 } from '../../packages/d1/testing.ts'
@@ -1033,6 +1034,43 @@ await proof(
     return () => {
       equal(status, 200)
       equal(waited, [])
+    }
+  },
+)
+
+// What a caller takes from its round trip to say what the directory did not
+// hold (hops.ts `outside`), with no clock read against another.
+await proof(
+  'an answer says how lately a write of its store was unconfirmed',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let asked = resolvers<void>(), confirm = resolvers<void>()
+    f.onSync(() => {
+      asked.resolve()
+      return confirm.promise
+    })
+    // Past the fixture's own writes, confirmed at the clock's first instant.
+    await time.advance(5000)
+    let since = (r: Response) => Number(r.headers.get(HELD)?.split(',')[1])
+    let write = f.live(patch), during: Promise<Response>
+    try {
+      await asked.promise
+      during = f.read()
+      await time.advance(100)
+    } finally {
+      confirm.resolve()
+    }
+    let statuses = [(await write).status, (await during).status]
+    let held = since(await during)
+    f.onSync(() => Promise.resolve())
+    await f.settle()
+    await time.advance(5000)
+    let later = await f.read()
+    return () => {
+      equal(statuses, [200, 200])
+      equal(held, 0)
+      ok(since(later) >= 5000, String(later.headers.get(HELD)))
     }
   },
 )
