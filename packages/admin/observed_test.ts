@@ -156,3 +156,21 @@ test('an answer the limit cut says so and what to narrow', () =>
     logLines([line], 9, { since: at, until: at + 1000 })[0],
     'the newest 1 of 9 events, 2026-12-08T02:14:50.380Z to 2026-12-08T02:14:51.380Z: narrow the window or the filters, or raise limit',
   ))
+
+test('a long statement in a logged list hides neither the next nor what each read', () => {
+  let [, said] = logLines(
+    [{
+      timestamp: 0,
+      $metadata: { type: 'cf-worker', service: 'yak-builder' },
+      source: {
+        statements: [
+          { shape: 'select ' + 'x'.repeat(9_000), read: 7 },
+          { shape: 'select "call"', read: 5 },
+        ],
+      },
+    }],
+    1,
+    { since: 0, until: 1 },
+  )
+  ok(said.includes('…","read":7},{"shape":"select \\"call\\"","read":5}]'))
+})

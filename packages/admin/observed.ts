@@ -110,12 +110,19 @@ let short = (v: unknown, size: number) => text(v).slice(0, size)
 // holding a list or a record is shown as its JSON: a heavy frame's
 // `statements` (workers/yak/build.ts `#measured`) were dropped, so the shapes
 // that read a reset Builder's rows never reached the reader (bug 39d70e26).
+// Each string in it is cut on its own: cut as one text, a long first statement
+// hid the others and what every one of them read.
+let nested = (v: unknown) =>
+  shown(
+    JSON.stringify(v, (_, x) => typeof x == 'string' ? shown(x, 4_000) : x),
+    16_000,
+  )
 let logged = (source: unknown) =>
   Object.entries(object(source)).flatMap(([k, v]) =>
     k == 'level' || k == 'message' || v == null
       ? []
       : typeof v == 'object'
-      ? [`${k}=${shown(JSON.stringify(v), 1200)}`]
+      ? [`${k}=${nested(v)}`]
       : [`${k}=${shown(String(v), 200)}`]
   )
 
