@@ -206,6 +206,15 @@ let U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 let SHA = 'c'.repeat(64)
 let made = { at: '2026-01-02T03:04:05.000Z', by: U(9) }
 
+test('a row written again in the target takes back a component it lost', () => {
+  let at = (day: string) => ({ at: `2026-12-${day}T00:00:00.000Z` })
+  let row = note('n1', 'one', { tag: { name: 'x' }, updated: at('01') })
+  let held = [note('n1', 'one', { updated: at('02') })]
+  let out = plan(linked, held)({ rows: [row] })
+  equal(out.refused, [])
+  equal(out.write, [{ entity: { eid: 'n1' }, tag: { name: 'x' } }])
+})
+
 test('a merge carries rows, an edge and an upload, and again carries nothing', async () => {
   let from = store(), into = store()
   let { bucket, held } = memoryBucket()

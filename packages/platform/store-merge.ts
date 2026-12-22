@@ -10,7 +10,8 @@
 // A row moves under its own eid. An eid the target already holds is compared
 // one component at a time: components the target lacks move, components it
 // holds equal are skipped, and one it holds with other values refuses the
-// whole row, since writing it would overwrite the target's own. A row naming
+// whole row, since writing it would overwrite the target's own. `updated` is
+// not compared: any later write to the row in the target moves it. A row naming
 // a word the target does not declare is refused whole too, because part of a
 // row is a different row.
 //
@@ -130,7 +131,8 @@ let judge =
     if (held && dead(held)) return { eid, why: 'deleted', words: [] }
     let has = (name: string) => held?.[name] != null
     let differs = sent.filter(([name, comp]) =>
-      has(name) && !same(comp, said(vocab, name, held![name] as Comp))
+      name != 'updated' && has(name) &&
+      !same(comp, said(vocab, name, held![name] as Comp))
     )
     if (differs.length) {
       return { eid, why: 'differs', words: differs.map(([name]) => name) }

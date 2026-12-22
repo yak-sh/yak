@@ -904,8 +904,8 @@ Without `check`, each row is written under its own eid, with its `created` and
 `updated` stamps, so references between rows, edges, and platform-written rows
 such as gifts and orders arrive unchanged. Each upload keeps its SHA and its
 bytes are copied, so every `./api/blob/<sha>` address resolves in `into`. A row
-`into` already holds is never overwritten, and a wake never moves, since it
-would fire in both apps.
+`into` already holds is never overwritten (a later `updated` stamp there is no
+difference), and a wake never moves, since it would fire in both apps.
 
 The merge ends by reading both stores. Its answer gives the counts per component
 and every source row or upload that is missing or different in `into`; when
