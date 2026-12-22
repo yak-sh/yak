@@ -5,6 +5,14 @@ request time and rows in tracker stores. It consumes
 [@yaks/trace events and span trees](../trace/README.md), and declares the
 `timing`, `trace`, `span` and metric components.
 
+## Terms
+
+A [span](../trace/README.md) is one measured piece of work, and a **tree** of
+spans has one **root**. An **op** is the kind of work a root does, such as
+`apply` or `request`. A **host** is the process that opened the graph. A
+**Store** is the host of a hosted space's graph, on yaks.app a Durable Object,
+and an **incarnation** is one run of it in memory.
+
 A **minute row** is a [bundle](../graph/README.md#data-model) containing
 `timing{op, name, plugin, at, n, total, max, buckets, counts, commit}` beside
 the tracker's [`during{process}`](../tracker/README.md). It summarizes completed
@@ -29,7 +37,10 @@ its text is listed on a stored span. The text is the producer's, every value in
 it masked (@yaks/trace's `sql`). A list keeps twenty statements with their text;
 one last entry without `sql` sums the rest.
 
+## Example
+
 ```ts
+import { mint } from '@yaks/graph'
 import { sample, summarize } from '@yaks/timing'
 import type { Event } from '@yaks/trace'
 import { equal, ok } from '@yaks/testing'
@@ -47,7 +58,7 @@ let spans: Event[] = [{
   counts: { bundles: 3 },
 }]
 let rows = summarize(spans, {
-  process: 'a3f19c02-4b00-4000-8000-000000000001',
+  process: mint(),
   origin,
   before: origin + 60_000,
 })
@@ -56,18 +67,24 @@ equal(rows[0].timing.total, 20)
 equal(rows[0].timing.counts, { bundles: 3 })
 equal(rows[0].timing.buckets.reduce((a, b) => a + b), 1)
 let selected = ok(
-  sample(spans, { origin, eid: 'a3f19c02-4b00-4000-8000-000000000002' }).rows,
+  sample(spans, { origin, eid: mint() }).rows,
 )
 equal(selected[1].elapsed, { start: 0, ms: 20 })
 ```
 
 ## Exports
 
-| Export               | Provides                                                                                                                                                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/timing`       | `summarize`, `bounds`, `sample`, `project`, `selectedRequest`, `selectRequest`, `sampleRequest`, `held`, `TRACE_MAX_SPANS`, `thresholds`, `timingDoc`; summary, trace and sampling types |
-| `@yaks/timing/views` | `views`, `inspectViews`: trace and span views, a trace's page and the trace list; `destinations`: the Traces page in a browsing app's sidebar                                            |
-| `@yaks/timing/vocab` | `timingDoc`, `docs`, `description`                                                                                                                                                       |
+| Export                             | Provides                                                                                                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/timing`                     | `summarize`, `bounds`, `sample`, `project`, `selectedRequest`, `selectRequest`, `sampleRequest`, `held`, `TRACE_MAX_SPANS`, `thresholds`, `timingDoc`; summary, trace and sampling types |
+| `@yaks/timing/traced`              | `requestTraces`, the request loop of a Store                                                                                                                                             |
+| `@yaks/timing/request`             | the request selection functions on their own                                                                                                                                             |
+| `@yaks/timing/cap`                 | `cap`, `held` and `TRACE_MAX_SPANS`, the bound on a stored trace                                                                                                                         |
+| `@yaks/timing/interaction`         | what a page reports of its opens and presses, and `interactionRows`, `interactionSummary`                                                                                                |
+| `@yaks/timing/interaction-browser` | `interactions`, which listens on a page's document                                                                                                                                       |
+| `@yaks/timing/operator`            | `turnPart`, one measured part of an Operator turn                                                                                                                                        |
+| `@yaks/timing/views`               | `views`, `inspectViews`: trace and span views, a trace's page and the trace list; `destinations`: the Traces page in a browsing app's sidebar                                            |
+| `@yaks/timing/vocab`               | `timingDoc`, `docs`, `description`                                                                                                                                                       |
 
 ## Closed-minute summaries
 
@@ -111,7 +128,7 @@ samples, while precomputed percentiles cannot be merged that way. Pool `n`,
 `total` and metric `counts` by addition and `max` by maximum. `buckets` and
 `counts` are JSON read whole.
 
-## Tree selection
+## Sampling span trees
 
 `sample(spans, { origin, eid, during?, thresholds? }, sampled?): Sample`
 consumes one root-first span tree, as returned by `record()`. The result
@@ -126,6 +143,7 @@ apply and tick 16 ms, request 500 ms, effect 1000 ms. Configuration overrides
 individual ops; an op without a threshold still gets an ordinary sample.
 
 ```ts
+import { mint } from '@yaks/graph'
 import { sample } from '@yaks/timing'
 import type { Event } from '@yaks/trace'
 import { equal } from '@yaks/testing'
@@ -145,7 +163,7 @@ for (let ms of [30, 8, 7, 40]) {
   }]
   let result = sample(spans, {
     origin,
-    eid: 'a3f19c02-4b00-4000-8000-000000000002',
+    eid: mint(),
     thresholds: { apply: 20 },
   }, sampled)
   sampled = result.sampled
@@ -173,6 +191,7 @@ random draw. `sampleRequest(spans, options)` selects and projects a completed
 request, returning no bundles when it is unselected.
 
 ```ts
+import { mint } from '@yaks/graph'
 import { sampleRequest, selectedRequest } from '@yaks/timing'
 import { equal } from '@yaks/testing'
 
@@ -194,8 +213,8 @@ let rows = sampleRequest([{
 }], {
   ...counts,
   origin: 0,
-  eid: 'a3f19c02-4b00-4000-8000-000000000002',
-  during: { space: 'a3f19c02-4b00-4000-8000-000000000003' },
+  eid: mint(),
+  during: { space: mint() },
 })!
 equal(rows.length, 2)
 equal(rows[1].rows_read, { n: 10_001 })
@@ -249,6 +268,7 @@ the rest at `rate`, for this incarnation, and answers why when it refuses. With
 no `deliver`, only a capture records.
 
 ```ts
+import { mint } from '@yaks/graph'
 import { requestTraces } from '@yaks/timing/traced'
 import { equal } from '@yaks/testing'
 
@@ -258,7 +278,7 @@ let traces = requestTraces({
   package: 'example',
   now: () => 0,
   deliver: (rows) => void sent.push(rows),
-  scope: () => ({ space: 'a3f19c02-4b00-4000-8000-000000000003' }),
+  scope: () => ({ space: mint() }),
 })
 await traces.run('small', () => traces.counted(10, 0))
 equal(sent.length, 0)
@@ -364,7 +384,8 @@ totals do not change; an ancestor path too large to fit is folded rather than
 truncated.
 
 ```ts
-import { sampleRequest, TRACE_MAX_SPANS } from '@yaks/timing'
+import { mint } from '@yaks/graph'
+import { held, sampleRequest, TRACE_MAX_SPANS } from '@yaks/timing'
 import type { Event } from '@yaks/trace'
 import { equal } from '@yaks/testing'
 
@@ -394,11 +415,12 @@ let rows = sampleRequest(spans, {
   rowsRead: 5000,
   rowsWritten: 0,
   origin: 0,
-  eid: 'a3f19c02-4b00-4000-8000-000000000001',
+  eid: mint(),
 })!
 equal(rows.length, TRACE_MAX_SPANS + 1)
 equal(rows[1].rows_read, { n: 5000 })
 equal(rows[1].statements, { n: 5000 })
+equal(held(spans).size, TRACE_MAX_SPANS)
 ```
 
 ## Browser opens and presses
@@ -425,3 +447,81 @@ person's lists, `stillComing`); the person's own input ends it. A part moved
 where it moved both on screen and in the content it scrolls with, so a scroll or
 lines streaming in under a pinned box move nothing. A part's box is what of it
 shows inside the parts that clip it, so what moves out of sight moves nothing.
+
+A page sends its presses and its open as a batch.
+`interactionRows(batch,
+commit?, opened?)` makes minute rows of one, and
+`interactionSummary(rows)` adds a window of rows up. `phases` splits a press's
+time into `input`, `server`, `render` and the rest, `script`. The open is
+counted only where `opened` names its page.
+
+```ts
+import { equal } from '@yaks/testing'
+import { mint } from '@yaks/graph'
+import {
+  interactionRows,
+  interactionSummary,
+  phases,
+} from '@yaks/timing/interaction'
+
+equal(phases(100, 10, 40, 20), {
+  input: 10,
+  server: 40,
+  render: 20,
+  script: 30,
+})
+
+let rows = interactionRows({
+  id: mint(),
+  at: Date.parse('2026-01-01T00:00:30Z'),
+  points: [{
+    page: 'home',
+    target: 'menu',
+    ms: 12,
+    input: 0,
+    server: 0,
+    script: 12,
+    render: 0,
+  }],
+})
+let day = interactionSummary(rows)
+equal([day.n, day.under16, day.kinds[0].name], [1, 1, 'home → menu'])
+```
+
+`interactions(window, labels)` from `@yaks/timing/interaction-browser` is what
+sends those batches. It needs a browser document, so this example does not run:
+
+```ts ignore
+import { interactions } from '@yaks/timing/interaction-browser'
+
+interactions(window, {
+  page: (url) => url.pathname,
+  target: (element) => element.localName,
+  send: (batch) =>
+    navigator.sendBeacon('/api/interaction', JSON.stringify(batch)),
+})
+```
+
+## Operator turns
+
+An **Operator turn** is one reply by a yaks.app space's agent, and a **turn
+part** is one measured step of it. `turnPart(part, key?)` is that part's bundle.
+Its eid comes from the turn and the key (the phase unless given), so sending a
+measurement again writes the same entity:
+
+```ts
+import { equal } from '@yaks/testing'
+import { turnPart } from '@yaks/timing/operator'
+
+let part = { turn: 't1', phase: 'model', at: '2026-01-01T00:00:00Z', ms: 900 }
+equal(
+  turnPart(part).entity.eid,
+  turnPart({ ...part, ms: 950 }).entity.eid,
+)
+```
+
+## Limits
+
+The package stores nothing and reads no clock: a host subscribes to events,
+writes the bundles and deletes old ones. A stored trace keeps at most
+`TRACE_MAX_SPANS` spans, and keeps no record of whether all of it arrived.
