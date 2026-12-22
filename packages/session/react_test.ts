@@ -3136,6 +3136,87 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
   }
 })
 
+test('a summary signs in on the account chosen for the provider it asks', async () => {
+  // Due before the reply, or prepared after it; on the session's provider,
+  // which keeps its account, or on another; and where no account has room.
+  for (let idle of [true, false]) {
+    for (let at of ['same', 'other', 'spent'] as const) {
+      let g = world()
+      let other = identityEid('provider', ['other'])
+      await g.apply([{
+        entity: { eid: other },
+        provider: { name: 'other' },
+      }])
+      let homeOf = (provider: unknown) => `/home/${provider}`
+      let accountOf = (provider: unknown) =>
+        identityEid('account', [homeOf(provider)])
+      await g.apply([ids.p, other].map((provider) => ({
+        entity: { eid: accountOf(provider) },
+        account: { provider, home: homeOf(provider) },
+      })))
+      if (!idle) await windowed(g, 100_000)
+      await appendEntry(g, ids.s, 'Earlier decision. '.repeat(14_000))
+      await appendEntry(g, ids.s, 'Keep this latest request.')
+      let usage = { input_tokens: 70_000, output_tokens: 4 }
+      let kept: Promise<void>[] = []
+      let requests: Request[] = []
+      let signing: (Comp | undefined)[] = []
+      let reported: unknown[] = []
+      let provider = at == 'same' ? ids.p : other
+      await rest(g, ids.s, {
+        model: scripted([{ ...says('first', 'Answer.'), usage }], false).model,
+        tools: [],
+        mint,
+        report: (error) => reported.push(error),
+        account: (using) => {
+          if (using?.provider == other && at == 'spent') {
+            return Promise.resolve({ using, spent: 'No account has room.' })
+          }
+          signing.push(using)
+          return Promise.resolve({
+            using: { ...using, account: accountOf(using?.provider) },
+            home: homeOf(using?.provider),
+          })
+        },
+        ...idle
+          ? {
+            compactIdle: {
+              tokens: 30_000,
+              schedule: (work: () => Promise<void>) => kept.push(work()),
+            },
+          }
+          : { compactAt: 0.5 },
+        compactModel: {
+          model: (req) => {
+            requests.push(req)
+            return Promise.resolve(says('sum', 'The story.'))
+          },
+          name: 'fake-1',
+          provider,
+        },
+      })
+      await Promise.all(kept)
+      assertEquals(reported, [])
+      assertEquals(
+        requests.map((r) => r.account),
+        at == 'spent' ? [] : [homeOf(provider)],
+      )
+      if (at == 'spent') continue
+      let ask = (await transcript(g, requests[0].conversation!))
+        .find((b) => b.ask)!
+      assertEquals((ask.using as Comp).account, accountOf(provider))
+      // The session's own account is offered only to its own provider.
+      let summary = signing.find((u) =>
+        u?.provider == provider && (at == 'other' || u?.account)
+      )
+      assertEquals(
+        summary?.account,
+        at == 'same' ? accountOf(provider) : undefined,
+      )
+    }
+  }
+})
+
 test('a prepared checkpoint reports its defects, not a provider failure that may pass', async () => {
   for (let passes of ['retry', 'limit', false] as const) {
     let g = world()

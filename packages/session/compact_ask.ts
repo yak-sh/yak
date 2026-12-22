@@ -98,7 +98,7 @@ export let compactAsk = async (
   g: Graph,
   parent: Eid,
   source: Eid,
-  offered: { model: Model; name: string; provider?: Eid },
+  offered: { model: Model; name: string; provider?: Eid; account?: Eid },
   req: Request,
 ): Promise<Reply> => {
   let served = offered
@@ -109,6 +109,11 @@ export let compactAsk = async (
   let ask = crypto.randomUUID()
   let model = identityEid(MODEL, [served.name])
   let provider = served.provider
+  let using = {
+    model,
+    ...provider ? { provider } : {},
+    ...served.account ? { account: served.account } : {},
+  }
   let actor = { by: model, via: conversation }
   let save = (rows: Bundle[]) =>
     g.apply(rows.map((b) => ({ ...b, $actor: actor })), { trusted: true })
@@ -146,17 +151,12 @@ export let compactAsk = async (
       entity: { eid: ask },
       entry: { session: conversation },
       notice: {},
-      using: { model, ...provider ? { provider } : {} },
+      using,
       sending,
       ask: { to: model, through: input },
       attempt: { by: conversation },
     },
   ])
-  // Notice entries remain passive while preserving the original selection.
-  let using = {
-    model,
-    ...provider ? { provider } : {},
-  }
   let compacted: Reply
   try {
     compacted = await served.model(req)

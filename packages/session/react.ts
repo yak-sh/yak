@@ -316,6 +316,9 @@ export type Served = {
   model: Model
   name: string
   provider?: Eid
+  /** The account the session already runs on at that provider, which a
+   * summary keeps while it has room. */
+  account?: Eid
   executor?: Executor
   /** The priced release selected when `using.model` asks for a family. */
   selection?: { row: Bundle; listing: Listed }
@@ -1096,9 +1099,24 @@ let summarize = async (
   let [row] = await g.get([identityEid(MODEL, [name])], [MODEL])
   let [effort] = String(comp(row ?? {} as Bundle, MODEL)?.efforts ?? '')
     .split(/\s+/).filter(Boolean)
+  // A summary signs in as a step does: on the account chosen for the provider
+  // it asks, which may be another than the session's own.
+  let { provider, account } = summarizer
+  let signed = provider
+    ? await deps.account?.(
+      {
+        provider,
+        model: identityEid(MODEL, [name]),
+        ...account ? { account } : {},
+      },
+      { continuing: true },
+    )
+    : undefined
+  if (signed?.spent) throw new ModelError('limit', signed.spent)
   let req: Request = {
     ...deps.web === false ? { web: false as const } : {},
     model: name,
+    ...signed?.home ? { account: signed.home } : {},
     ...effort ? { effort } : {},
     instructions: 'Summarize this transcript for its next model turn. ' +
       'Preserve the current goal, decisions, exact identifiers, open ' +
@@ -1124,7 +1142,10 @@ let summarize = async (
     tools: [],
     signal: deps.signal,
   }
-  let compacted = await compactAsk(g, parent, source, summarizer, req)
+  let compacted = await compactAsk(g, parent, source, {
+    ...summarizer,
+    account: signed?.using?.account as Eid | undefined,
+  }, req)
   let summary = compacted.items.filter((i) => i.kind == 'assistant')
     .map((i) => i.text).join('\n').trim()
   if (!summary) throw new ModelError('compaction', 'Empty summary')
@@ -2496,6 +2517,10 @@ export let react = async (
     : using?.only || deps.compactWithCurrent?.(using)
     ? resolved
     : compactor
+  if (
+    summarizer?.provider && using?.account &&
+    summarizer.provider == (resolved.provider ?? using.provider)
+  ) summarizer = { ...summarizer, account: using.account as Eid }
   // Where this turn's context reaches its limit (./compact.ts
   // `compactPoint`): past it, what the session marked leaves, and where a
   // summarizer is set, a summary follows. The meter names it only then.
