@@ -6,7 +6,7 @@ import { STALLED } from '@yaks/durable-object/resets'
 import { clock, equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
 import { Store } from './graph.ts'
-import { slotsOf } from './store-schema.ts'
+import { KV, slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
 import { state } from './testing.ts'
 
@@ -253,14 +253,39 @@ test('a store whose draft said words of its own lists without the full Store aft
   await ctx.settled()
 })
 
-let kept = state(name)
-let slots = slotsOf(() => driver(kept.storage))
-for (
-  let [id, words] of [[1, 'b'], [2, 'a'], [3, 'b'], [10, 'c'], [11, 'a']]
-) slots.write(`branch:${id}`, String(words))
+let slotted = () => {
+  let kept = state(name)
+  let slots = slotsOf(() => driver(kept.storage))
+  driver(kept.storage).query(KV)
+  return Object.assign(slots, {
+    [Symbol.dispose]: () => kept.storage[Symbol.dispose](),
+  })
+}
 
-test('branches holding the same words say them once, in the order of their slots', () => {
+test('branches holding the same words keep them once, in the order first said', () => {
+  using slots = slotted()
+  for (let [id, words] of [[1, 'b'], [2, 'a'], [3, 'b']] as const) {
+    slots.say(id, words)
+  }
+  equal(slots.branches(), ['b', 'a'])
+  equal([1, 2, 3, 4].map(slots.said), ['b', 'a', 'b', null])
+  slots.say(1, 'c')
+  equal(slots.branches(), ['b', 'a', 'c'])
+  slots.say(3, 'c')
+  equal(slots.branches(), ['a', 'c'])
+})
+
+test('words an earlier release kept under each branch are kept once, in its order', () => {
+  using slots = slotted()
+  let whole = [[1, 'b'], [2, 'a'], [3, 'b'], [10, 'c'], [11, 'a']] as const
+  for (let [id, words] of whole) slots.write(`branch:${id}`, words)
+  slots.gather()
+  slots.gather()
   equal(slots.branches(), ['b', 'c', 'a'])
+  equal(whole.map(([id]) => slots.said(id)), whole.map(([, words]) => words))
+  slots.write('branch:2', 'd')
+  slots.gather()
+  equal([slots.said(2), slots.said(11)], ['d', 'a'])
 })
 
 test('a listing after a deploy keeps that the schema stood, until it moves', async () => {

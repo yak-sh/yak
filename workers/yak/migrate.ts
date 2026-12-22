@@ -307,6 +307,9 @@ export let BOUNDARIES = [
   'yak/store/output_of/14',
   'yak/store/vale-creature-prompt/16',
   'yak/store/vale-figure-prompt/17',
+  // Each declaration branches say kept once (store-schema.ts `gather`): code
+  // before it reads no branch's words from the slots that name them.
+  'yak/store/branch-words/1',
   // The directory's `written` rows, which drafts and file histories became
   // (written.ts).
   'yak/store/written/1',

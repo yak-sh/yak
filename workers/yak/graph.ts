@@ -998,8 +998,6 @@ type Word =
   | 'tools'
   | 'release'
   | `vocab:${string}`
-  // The words a draft gave its branch (`#branchWords`), its declaration.
-  | `branch:${number}`
   | `uses:${string}`
   | `tools:${string}`
   | `seed:${string}`
@@ -1850,12 +1848,14 @@ export class Store extends Durable {
   // `documented`), and the tools with `$arg` for `{{arg}}` (migrate.ts
   // `unholed`), a JSON Schema for each argument (T-38021, migrate.ts
   // `unworded`) and each query clause in its one spelling (T-39341, migrate.ts
-  // `respelled`). After one wake no old shape is left in the object.
+  // `respelled`), and each declaration its branches say once (store-schema.ts
+  // `gather`). After one wake no old shape is left in the object.
   #reshaping() {
     reshapeSlots(
       (key) => this.#get(key as Word),
       (key, value) => this.#put(key as Word, value),
     )
+    this.#tx(() => this.#slots.gather())
   }
 
   // Waking on whatever this object holds. Everything above the storage is
@@ -2283,7 +2283,7 @@ export class Store extends Durable {
       if (made) return made
       let mode = branchOf(drive, id)
       if (!mode) throw new Refused(`no branch ${id}`)
-      let said = this.#get(tagOf(id))
+      let said = this.#slots.said(id)
       let words = said ? this.#shape(said) : shape
       let planned = said ? this.#plans.get(kind)!(wordsOf(words)) : plan
       let quiet = effects(words.vocab, {
@@ -5448,7 +5448,7 @@ export class Store extends Durable {
     if (path == '/vocab') {
       if (request.method == 'POST') return await this.#branchWords(request, id)
       return Response.json(
-        meant(this.#get(tagOf(id)) ?? this.#get('vocab') ?? '{}'),
+        meant(this.#slots.said(id) ?? this.#get('vocab') ?? '{}'),
       )
     }
     if (path == '/storage') {
@@ -5586,10 +5586,10 @@ export class Store extends Durable {
       )
       if (no) return no
       let said = JSON.stringify(doc)
-      if (this.#get(tagOf(id)) != said) {
+      if (this.#slots.said(id) != said) {
         let left: Error[] = []
         this.#tx(() => {
-          this.#put(tagOf(id), said)
+          this.#slots.say(id, said)
           left = this.#schema(this.#fitted(this.#shape()))
         })
         if (left.length) throw left[0]

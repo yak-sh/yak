@@ -27,10 +27,13 @@ import {
   type History,
   type Insert,
   lt,
+  not,
+  op,
   parts,
   render,
   select,
   type Stmt,
+  sub,
   table,
   val,
 } from '@yaks/sql'
@@ -278,23 +281,110 @@ let slotWrite: Insert = {
   upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
 }
 
+// A branch's declaration (graph.ts `#branchWords`) is kept once, under its
+// hash, however many branches say it: `branch-words:<id>` names the
+// `words:<sha>` slot holding the text. Every draft leaves its branch behind,
+// trashed and restorable, and nothing purges one, so a store holds hundreds
+// saying the same few declarations. The names differ from the `branch:<id>` of
+// an earlier release, so that code, rolled back to, reads no pointer as words.
+let WORDS = 'words:'
+let SAID = 'branch-words:'
+
+// The slots whose keys start with `prefix`, which ends in a colon.
+let under = (prefix: string) =>
+  and(
+    ge(col('k'), val(prefix)),
+    lt(col('k'), val(prefix.slice(0, -1) + ';')),
+  )
+
 /** The Store's raw key/value slots, with a cache its transaction holder clears. */
 export let slotsOf = <K extends string = string>(
   driver: () => Driver,
   cache = new Map<K, string | null>(),
 ) => ({
-  /** Each declaration the branches hold, once, in the order of the first slot
-   * holding it. Every draft leaves its branch's words behind, most the same
-   * as the last one's: printbound held 490 slots of 6 declarations, and
-   * parsing them all cost each wake about 450 ms (T-8597). */
+  /** Each declaration the branches hold, in the order each was first said:
+   * the few texts alone, however many branches say them. */
   branches: (): string[] =>
     driver().query(select({
       cols: [col('v')],
       from: table(KV.name),
-      where: and(ge(col('k'), val('branch:')), lt(col('k'), val('branch;'))),
+      where: under(WORDS),
+      order: [col('rowid')],
+    })).map((row) => String(row.v)),
+  /** The declaration branch `id` holds, or null where it said none. */
+  said: (id: number): string | null => {
+    let [row] = driver().query(select({
+      cols: [col('v')],
+      from: table(KV.name),
+      where: eq(
+        col('k'),
+        sub(select({
+          cols: [col('v')],
+          from: table(KV.name),
+          where: eq(col('k'), val(SAID + id)),
+        })),
+      ),
+    }))
+    return row ? String(row.v) : null
+  },
+  /** Branch `id` says `words` from now on, and a declaration no branch says
+   * any more goes. Run it in a transaction. */
+  say: (id: number, words: string): void => {
+    let key = WORDS + sha256(words)
+    driver().query({
+      ...slotWrite,
+      rows: [[val(key), val(words)], [val(SAID + id), val(key)]],
+    })
+    driver().query({
+      t: 'delete',
+      from: KV.name,
+      where: and(
+        under(WORDS),
+        not(among(
+          col('k'),
+          select({
+            cols: [col('v')],
+            from: table(KV.name),
+            where: under(SAID),
+          }),
+        )),
+      ),
+    })
+  },
+  /** Declarations an earlier release kept whole under each branch
+   * (`branch:<id>`), each kept once, in the order that release read them, so
+   * the schema they widen stands. Run it in a transaction. */
+  gather: (): void => {
+    let whole = under('branch:')
+    let held = driver().query(select({
+      cols: [col('v')],
+      from: table(KV.name),
+      where: whole,
       group: [col('v')],
       order: [fn('min', col('k'))],
-    })).map((row) => String(row.v)),
+    }))
+    if (!held.length) return
+    for (let { v } of held) {
+      let words = String(v), key = WORDS + sha256(words)
+      driver().query({ ...slotWrite, rows: [[val(key), val(words)]] })
+      driver().query({
+        ...slotWrite,
+        q: select({
+          cols: [
+            op(
+              '||',
+              val(SAID),
+              fn('substr', col('k'), val('branch:'.length + 1)),
+            ),
+            val(key),
+          ],
+          from: table(KV.name),
+          where: and(whole, eq(col('v'), val(words))),
+        }),
+      })
+    }
+    driver().query({ t: 'delete', from: KV.name, where: whole })
+  },
   read: (key: K): string | null => {
     if (cache.has(key)) return cache.get(key)!
     let [row] = driver().query(select({
