@@ -14,7 +14,10 @@ let tools = runs()
 // ids arrive as eids: the runner resolves what a person typed (@yaks/tools).
 let asked = (args: Record<string, unknown>): [Bundle, Graph] => [
   { entity: { eid: 'c1' }, call: { args } },
-  { read: (q: string) => [{ entity: { eid: q } }] } as unknown as Graph,
+  {
+    vocab: team,
+    read: (q: string) => [{ entity: { eid: q } }],
+  } as unknown as Graph,
 ]
 
 let comp = (b: Bundle, name: string) => b[name] as Comp
