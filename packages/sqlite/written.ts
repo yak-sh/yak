@@ -21,12 +21,14 @@ import {
   type Driver,
   eq,
   fn,
+  from,
   ge,
   le,
   left,
   lit,
   op,
   render,
+  type Row,
   select,
   type Stmt,
   stored,
@@ -173,27 +175,47 @@ export let newest = (driver: Driver): number =>
     }))[0].seq,
   )
 
-/** The ids of the entities written after the seq `at`, as the log keeps them:
- * one since pruned is among them. `undefined` where the log can't say, as
- * {@link since}. Grouped by the file, since a gap's rows name each entity many
- * times: on the box 60,000 rows named 5,076, read in 17-20 ms grouped and
- * 41-63 ms row by row. */
-export let wrote = (driver: Driver, at: number): Set<number> | undefined => {
+// What the log says was written after the seq `at`, each entity once with its
+// newest seq; `undefined` where it can't say: the rows after `at` were pruned
+// (or `at` is past what it holds), or one names no entity. Grouped by the
+// file, since a gap's rows name each entity many times: on the box 60,000 rows
+// named 5,076, read in 17-20 ms grouped and 41-63 ms row by row.
+let gap = (driver: Driver, at: number): Row[] | undefined => {
   let rows = driver.query(select({
     cols: [
-      col('entity'),
-      as(fn('min', col('seq')), 'first'),
-      as(fn('max', col('seq')), 'last'),
+      col('entity', 'w'),
+      col('first', 'w'),
+      col('last', 'w'),
+      col('eid', 'e'),
     ],
-    from: table(WRITTEN),
-    where: ge(col('seq'), val(at)),
-    group: [col('entity')],
+    from: from(
+      select({
+        cols: [
+          col('entity'),
+          as(fn('min', col('seq')), 'first'),
+          as(fn('max', col('seq')), 'last'),
+        ],
+        from: table(WRITTEN),
+        where: ge(col('seq'), val(at)),
+        group: [col('entity')],
+      }),
+      'w',
+    ),
+    joins: [left(table('entity', 'e'), eq(col('id', 'e'), col('entity', 'w')))],
   }))
+  // The row at `at` is the newest read before, unless the log held none.
   let first = rows.reduce((n, r) => Math.min(n, Number(r.first)), Infinity)
   if (at ? first != at : rows.length && first != 1) return undefined
   let after = rows.filter((r) => Number(r.last) > at)
-  if (after.some((r) => r.entity == null)) return undefined
-  return new Set(after.map((r) => Number(r.entity)))
+  return after.some((r) => r.entity == null) ? undefined : after
+}
+
+/** The ids of the entities written after the seq `at`, as the log keeps them:
+ * one since pruned is among them. `undefined` where the log can't say, as
+ * {@link since}. */
+export let wrote = (driver: Driver, at: number): Set<number> | undefined => {
+  let rows = gap(driver, at)
+  return rows && new Set(rows.map((r) => Number(r.entity)))
 }
 
 /** The eids of the entities written after the seq `at`, and the newest seq
@@ -204,22 +226,10 @@ export let since = (
   driver: Driver,
   at: number,
 ): { at: number; eids: Set<string> } | undefined => {
-  let rows = driver.query(select({
-    cols: [col('seq', 'w'), col('eid', 'e')],
-    from: table(WRITTEN, 'w'),
-    joins: [left(table('entity', 'e'), eq(col('id', 'e'), col('entity', 'w')))],
-    where: ge(col('seq', 'w'), val(at)),
-    order: [col('seq', 'w')],
-  }))
-  // The row at `at` is the newest read before, unless the log held none.
-  let after = at ? rows.slice(1) : rows
-  if (at ? Number(rows[0]?.seq) != at : Number(rows[0]?.seq ?? 1) != 1) {
-    return undefined
+  let rows = gap(driver, at)
+  if (!rows || rows.some((r) => r.eid == null)) return undefined
+  return {
+    at: rows.reduce((n, r) => Math.max(n, Number(r.last)), at),
+    eids: new Set(rows.map((r) => String(r.eid))),
   }
-  let eids = new Set<string>()
-  for (let r of after) {
-    if (r.eid == null) return undefined
-    eids.add(String(r.eid))
-  }
-  return { at: Number(rows.at(-1)?.seq ?? at), eids }
 }
