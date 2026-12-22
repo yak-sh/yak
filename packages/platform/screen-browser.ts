@@ -30,20 +30,14 @@ export let screenAnswer = async (
   }
 }
 
-let handoffKey = 'yaks:operator-screen'
-
 /** A form that opens a conversation sends the outline of the page it is
- * leaving. Only the conversation opened by that request takes over the wire. */
-export let handoffScreen = (
-  doc: Document,
-  at: string,
-  form: FormData,
-): void => {
+ * leaving, under the id of its request: the page the send opens is at that
+ * request's address, so it lends the same screen with nothing carried
+ * between them. */
+export let handoffScreen = (doc: Document, form: FormData): void => {
   let request = String(form.get('request') || crypto.randomUUID())
   form.set('request', request)
-  let id = crypto.randomUUID()
-  attach(doc, id, form)
-  remember(doc, at, request, id)
+  attach(doc, request, form)
 }
 
 let summaryOf = (doc: Document) => {
@@ -62,41 +56,19 @@ let attach = (doc: Document, id: string, form: FormData) => {
   )
 }
 
-let remember = (doc: Document, at: string, request: string, id: string) => {
-  try {
-    doc.defaultView!.sessionStorage.setItem(
-      handoffKey,
-      JSON.stringify({ at, request, id }),
-    )
-  } catch { /* The summary still travels when tab storage is disabled. */ }
-}
-
-let resume = (doc: Document, at: string, request: string, joined: boolean) => {
-  try {
-    let tab = doc.defaultView!.sessionStorage
-    let last = JSON.parse(tab.getItem(handoffKey) ?? 'null')
-    if (last?.at == at && (joined || last.request == request)) {
-      tab.removeItem(handoffKey)
-      return screenId(last.id)
-    }
-  } catch { /* Optional across a navigation. */ }
-}
-
 /** The tab graph multiplexes subscriptions across stores. Screen requests
  * return directly from this Operator's store, only after a send or call.
- * A send from another page joins the person's one conversation, which opens
- * at the space's address under its own id, never the send's request:
- * `joined` says this page shows it, and takes over that send's screen. */
+ * `request` is the send that opened this page, whose screen it lends at once:
+ * the turn may ask before anything is sent from here. */
 export let operatorScreen = (
   doc: Document,
   at: string,
-  request: string,
+  request: string | undefined,
   signal: AbortSignal,
   open?: (address: string, protocols: string[]) => WebSocket,
-  joined = false,
 ) => {
-  let previous = resume(doc, at, request, joined)
-  let id = previous ?? crypto.randomUUID()
+  let sent = screenId(request)
+  let id = sent ?? crypto.randomUUID()
   let lent = lending(
     (call) => {
       void screenAnswer(doc, call).then(lent.answered)
@@ -123,13 +95,15 @@ export let operatorScreen = (
       report(error, 'Operator screen connection')
     }
   }
-  if (previous) start()
+  if (sent) start()
   return {
-    send: (form: FormData) => {
+    /** Send from this page, which stays, or `leaving` it for the page the
+     * send opens. */
+    send: (form: FormData, leaving = false) => {
+      if (leaving) return handoffScreen(doc, form)
       start()
       attach(doc, id, form)
     },
-    handoff: (request: string) => remember(doc, at, request, id),
     page: () => {
       start()
       return {

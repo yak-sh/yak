@@ -33,7 +33,7 @@ let start = (doc: Document & { [BOUND]?: boolean }) => {
   doc.addEventListener('formdata', (e) => {
     let form = e.target as HTMLFormElement
     if (!form.matches('[data-operator-start]')) return
-    handoffScreen(doc, new URL(form.action).pathname, e.formData)
+    handoffScreen(doc, e.formData)
   })
   bindSidebar(doc, graph)
   bindSide(doc, graph, (person) => sidebar(graph(person), person))

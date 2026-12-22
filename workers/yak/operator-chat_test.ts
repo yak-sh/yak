@@ -243,6 +243,22 @@ let gone = await drawn(crypto.randomUUID())
 let text = (s: string) =>
   [...page.document.querySelectorAll(s)].map((e) => e.textContent?.trim())
 
+test('the page a send opened lends the screen of that send, and no other page does', () => {
+  // What the page's script tells `operatorScreen` it was opened by.
+  let sent = ({ document }: { document: Document }) => {
+    let script = document.querySelector('script[data-operator-chat]')!
+      .textContent!
+    let open = JSON.parse(/^let open = (.+)$/m.exec(script)![1])
+    let by = /operatorScreen\(document, '[^']+', (\w+), signal\)/.exec(script)!
+    return by[1] == 'open' ? open : by[1]
+  }
+  assertEquals([byRequest, page, fresh].map(sent), [
+    request,
+    'undefined',
+    'undefined',
+  ])
+})
+
 test('a conversation opens in the chat app: its words, each step in plain words, and the reply', () => {
   assertEquals(page.code, 200)
   assertEquals(text('[data-title]'), [CONVERSATION])

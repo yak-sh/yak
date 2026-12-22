@@ -2528,6 +2528,9 @@ let chatParts = async (
       primary,
       deferUpdates ? talked.task : undefined,
       threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
+      // Neither the person's conversation nor a session's own address: the
+      // request a send opened the page at.
+      !fresh && !!talked.title && open != root && open != talked.task,
     ),
     chat,
     app,
@@ -3192,6 +3195,7 @@ let chatScript = (
   primary = false,
   counts?: string,
   threaded = false,
+  sent = false,
 ) =>
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
@@ -3291,9 +3295,10 @@ let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
 // While its socket cannot reach the store, the page says the draft is kept.
 let page = pageDrafts('${space.eid}', '${who.person}')
 let store = operatorAt(location.origin + '${at}', signal)
-// The person's one conversation takes over the screen of a send from another
-// page, which it joined under its own id rather than the send's request.
-let screen = operatorScreen(document, '${at}', open, signal, undefined, Boolean(root) && open == root)
+// A page opened by a send is at the send's request, and lends its screen.
+let screen = operatorScreen(document, '${at}', ${
+    sent ? 'open' : 'undefined'
+  }, signal)
 let unheard = keptOffline(page.connected, () => boxed, { wait: WAIT })
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
@@ -3832,7 +3837,8 @@ let send = async (b, replyTo) => {
   turns.start(request)
   submission = new FormData(form)
   submission.set('request', request)
-  screen.send(submission)
+  let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
+  screen.send(submission, !here)
   // The tab of the app beside the chat in front of them, and which preview.
   let made = document.querySelector('input[name=made]:checked')
   let preview = document.querySelector('input[name=preview]:checked')?.value ??
@@ -3841,7 +3847,6 @@ let send = async (b, replyTo) => {
   if (preview) submission.set('preview', preview)
   submission.set('say', b.content.body)
   let files = submission.getAll('file').filter((f) => f.name)
-  let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
   let back = here && talk.sent(request, b.content.body, files.map((f) => f.name), [], replyTo)
   if (here) boxed.hold([])
   boxed.set({ sending: true, said: here ? '' : 'Sending…', error: '' })
@@ -3860,7 +3865,6 @@ let send = async (b, replyTo) => {
       void turns.visible(request, 'acknowledgment', chatShowing)
       return void (refresh(), poll())
     }
-    screen.handoff(request)
     let sentAt = turns.handoff(request)
     if (sentAt != null) keepTurn(window, '${space.eid}', '${who.person}', request, sentAt)
     let app = canvas()

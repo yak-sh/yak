@@ -62,7 +62,7 @@ test('a chat sends an outline, then answers a read and points to the displayed w
   let doc = view()
   let socket = new Socket()
   let stop = new AbortController()
-  let page = operatorScreen(doc, at, 'new', stop.signal, (url) => {
+  let page = operatorScreen(doc, at, undefined, stop.signal, (url) => {
     equal(url, 'wss://yaks.app' + at + '/ws')
     return socket as unknown as WebSocket
   })
@@ -95,34 +95,46 @@ test('a chat sends an outline, then answers a read and points to the displayed w
   equal(socket.readyState, 3)
 })
 
-test('only the conversation opened by a send resumes that screen', () => {
+test('the page a send opens lends the screen the send named, and no other page does', () => {
   let doc = view()
-  let tab = new Map()
-  Object.defineProperty(doc, 'defaultView', {
-    value: {
-      sessionStorage: {
-        getItem: tab.get.bind(tab),
-        setItem: tab.set.bind(tab),
-        removeItem: tab.delete.bind(tab),
-      },
-    },
-  })
   let form = new FormData()
+  // Another send begun before the page opens takes nothing from the first.
+  handoffScreen(doc, form)
+  handoffScreen(doc, new FormData())
+  let request = String(form.get('request'))
+  let { screen } = JSON.parse(String(form.get('context')))
+  equal(screen, { id: request, summary: 'Watching [ref=watching]' })
   let stop = new AbortController()
+  let lends = (sent?: string) => {
+    let socket: Socket | undefined
+    operatorScreen(doc, at, sent, stop.signal, () => {
+      socket = new Socket()
+      return socket as unknown as WebSocket
+    })
+    socket?.dispatchEvent(new Event('open'))
+    return socket && offered(socket.sent[0])?.screen
+  }
   try {
-    handoffScreen(doc, at, form)
-    let socket = new Socket()
-    let open = () => socket as unknown as WebSocket
-    operatorScreen(doc, at, 'other', stop.signal, open)
-    socket.dispatchEvent(new Event('open'))
-    equal(socket.sent, [])
-    operatorScreen(doc, at, String(form.get('request')), stop.signal, open)
-    socket.dispatchEvent(new Event('open'))
-    equal(
-      offered(socket.sent[0])?.screen,
-      JSON.parse(String(form.get('context'))).screen.id,
-    )
-    equal(tab.size, 0)
+    equal([lends(request), lends()], [request, undefined])
+  } finally {
+    stop.abort()
+  }
+})
+
+test('a send that leaves its page hands the screen to the page it opens', () => {
+  let stop = new AbortController()
+  let opened = 0
+  let page = operatorScreen(view(), at, undefined, stop.signal, () => {
+    opened++
+    return new Socket() as unknown as WebSocket
+  })
+  try {
+    let form = new FormData()
+    let request = mint()
+    form.set('request', request)
+    page.send(form, true)
+    equal(JSON.parse(String(form.get('context'))).screen.id, request)
+    equal(opened, 0)
   } finally {
     stop.abort()
   }
@@ -153,41 +165,4 @@ test('highlighting a preview keeps its ticket out of the answer', async () => {
   })
   equal(answer.text?.includes('abc.def'), false)
   equal(doc.querySelector('[data-yak-highlight] h2')?.textContent, 'Watching')
-})
-
-test('the person’s one conversation takes over the screen a send from another page handed it', () => {
-  let doc = view()
-  let tab = new Map()
-  Object.defineProperty(doc, 'defaultView', {
-    value: {
-      sessionStorage: {
-        getItem: tab.get.bind(tab),
-        setItem: tab.set.bind(tab),
-        removeItem: tab.delete.bind(tab),
-      },
-    },
-  })
-  let form = new FormData()
-  let stop = new AbortController()
-  try {
-    handoffScreen(doc, at, form)
-    let socket = new Socket()
-    // It opens under its own id, not the send's request.
-    operatorScreen(
-      doc,
-      at,
-      mint(),
-      stop.signal,
-      () => socket as unknown as WebSocket,
-      true,
-    )
-    socket.dispatchEvent(new Event('open'))
-    equal(
-      offered(socket.sent[0])?.screen,
-      JSON.parse(String(form.get('context'))).screen.id,
-    )
-    equal(tab.size, 0)
-  } finally {
-    stop.abort()
-  }
 })
