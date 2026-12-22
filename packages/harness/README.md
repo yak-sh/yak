@@ -51,9 +51,11 @@ graph asks it again when a result arrives.
 
 The transcript stays running while tool finals are outstanding, even after
 assistant prose. Stop prevents unstarted calls; already admitted tool effects
-finish recording their outcomes. Outstanding calls prevent machine release.
-Execution claims and restart inspection are still owned by `@yaks/tools`;
-recovery never blindly repeats an uncertain side effect.
+finish recording their outcomes, in a session that stopped or failed as in any
+other. A result that reaches a failed session asks the model again; a stopped
+one stays stopped. Outstanding calls prevent machine release. Execution claims
+and restart inspection are still owned by `@yaks/tools`; recovery never blindly
+repeats an uncertain side effect.
 
 Tool effects share the configured effects-pool concurrency bound (64 by
 default). Input is admitted immediately, but provider work can be delayed when

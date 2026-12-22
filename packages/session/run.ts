@@ -944,19 +944,19 @@ export let running = (
       attempt,
     }
     let { read, status } = await readied(g, String(session), deps)
-    if (status == 'failed') return
-    // A stopped session starts nothing, but a call it never started is still
-    // answered, as not run (./react.ts): left open, it reads as owed once new
-    // words reopen the session.
-    let stopped = status == 'stopped'
-    if (stopped && call.execution) return
+    // A session that failed or stopped is still owed what its calls answer: a
+    // call may have put its claim down to wait (`defer`), and left open it reads
+    // as running once new words reopen the session. A stopped session starts
+    // nothing, so a call it never started is answered as not run (./react.ts),
+    // which any host can say.
+    let unrun = status == 'stopped' && !call.execution
     // A call a result answers is done.
     let open = openCalls(read.entries)
     if (!open.some((b) => b.entity.eid == call.entity.eid)) return
     const source = (call.call as Comp | undefined)?.source
     const asked = read.entries.find((b) => b.entity.eid == source)
     if (
-      !stopped && r.answers &&
+      !unrun && r.answers &&
       !await r.answers(asked?.using as Comp | undefined)
     ) {
       await attempt?.defer?.(1000)

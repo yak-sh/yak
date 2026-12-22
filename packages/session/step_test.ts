@@ -8,6 +8,7 @@ import { effectDoc } from '@yaks/effects'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { type Model, modelDoc, type Request } from '@yaks/model'
 import { executionComputed, toolEid, toolsDoc } from '@yaks/tools'
+import { Busy } from '@yaks/tools/errors'
 import { loadVocab, pick } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
 import { running } from './run.ts'
@@ -264,4 +265,100 @@ test('a call a stop kept from starting is answered as not run', async () => {
     'output',
   ])
   equal((await g.get(['x']))[0]?.session, { id: 'x', status: 'settled' })
+})
+
+// A call that put its claim down to wait (`defer`) is still owed its result
+// when its session fails or stops meanwhile.
+let ending = async (session: string, end: Record<string, unknown>) => {
+  let ready = false, deferrals = 0
+  let h = running(g, {
+    holder: 'worker',
+    model,
+    tools: [{
+      name: 'read',
+      description: '',
+      parameters: {},
+      defers: () => true,
+      run: (args) => {
+        if (!ready) throw new Busy('Waiting for read', 1)
+        return `FINAL_${args.n}`
+      },
+    }],
+  })
+  let attempt = {
+    defer: () => {
+      deferrals++
+      return Promise.resolve()
+    },
+  } as unknown as Parameters<typeof h[string]>[3]
+  let run = (handler: string, target: string, name = 'session') =>
+    h[handler](
+      { kind: 'matched', entity: { eid: target }, name },
+      g.outside,
+      (rows) => g.apply(rows),
+      attempt,
+    )
+  await g.apply([
+    { entity: { eid: session }, session: { id: session } },
+    {
+      entity: { eid: `input-${session}` },
+      entry: { session },
+      content: { body: 'read both' },
+      using: { model: M, provider: P },
+    },
+  ])
+  await run('session_run', `input-${session}`, 'using')
+  let calls = (await entries(session)).filter((b) => b.call)
+  for (let call of calls) await run('session_tool', call.entity.eid)
+  await g.apply([{
+    entity: { eid: `end-${session}` },
+    entry: { session },
+    ...end,
+  }], { trusted: true })
+  let status = async () =>
+    ((await g.get([session]))[0]?.session as { status: string }).status
+  let ended = await status()
+  ready = true
+  for (let call of calls) await run('session_tool', call.entity.eid)
+  let results = (await entries(session)).filter((b) => b.result)
+  await run('session_run', results[0]?.entity.eid ?? session, 'result')
+  let after = await status()
+  await g.apply([{
+    entity: { eid: `again-${session}` },
+    entry: { session },
+    content: { body: 'go on' },
+  }])
+  await run('session_run', `again-${session}`, 'using')
+  return {
+    deferrals,
+    ended,
+    results: results.map((b) => (b.content as { body: string }).body),
+    after,
+    last: await status(),
+  }
+}
+let failed = await ending('failed', {
+  exception: { type: 'Error', value: 'lost' },
+  content: { body: 'lost' },
+})
+let halted = await ending('halted', { stop: {} })
+
+test('a waiting call answers a session that failed, which goes on from it', () => {
+  equal(failed, {
+    deferrals: 2,
+    ended: 'failed',
+    results: ['FINAL_1', 'FINAL_2'],
+    after: 'settled',
+    last: 'settled',
+  })
+})
+
+test('a waiting call answers a stopped session without reopening it', () => {
+  equal(halted, {
+    deferrals: 2,
+    ended: 'stopped',
+    results: ['FINAL_1', 'FINAL_2'],
+    after: 'stopped',
+    last: 'settled',
+  })
 })
