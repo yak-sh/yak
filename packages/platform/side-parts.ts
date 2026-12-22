@@ -307,7 +307,6 @@ export let choice = (
       Select.Button,
       {
         'data-tip': named(here),
-        'aria-label': `Change space: ${named(here)}`,
         'aria-haspopup': 'listbox',
       },
       spaceTile(here, 'small'),

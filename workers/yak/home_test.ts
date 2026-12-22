@@ -113,10 +113,8 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
   )
   assertEquals(back.querySelector('.Sidebar_To')?.textContent, 'Menno')
   let pick = document.querySelector('.Menu_Fold > summary')!
-  assertEquals(
-    pick.getAttribute('aria-label'),
-    'Change space: Loch Lomond Allotments',
-  )
+  // The visible name is the accessible name: no aria-label to contradict the letter avatar.
+  assertEquals(pick.getAttribute('aria-label'), null)
   assertEquals(
     pick.getAttribute('data-tip'),
     'Loch Lomond Allotments',
@@ -269,6 +267,13 @@ test('the selector names the space, not its address, and keeps the page when ano
     parseHTML(page).document.querySelector('summary.Select_Button')
       ?.textContent,
     'LLocust Grove',
+  )
+  // The visible name is the accessible name: no aria-label to contradict
+  // the letter avatar, which is aria-hidden.
+  assertEquals(
+    parseHTML(page).document.querySelector('summary.Select_Button')
+      ?.getAttribute('aria-label'),
+    null,
   )
   assertEquals(rows(page), [
     {
