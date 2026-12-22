@@ -388,14 +388,12 @@ test('history windows do not split tool activity into separate folds', async () 
     'I found the calendar.',
   )
   equal(
-    document.querySelectorAll('.More:has(+ .Transcript_StepPreview)').length,
-    1,
+    /, and \d+ more\s*$/.test(
+      document.querySelector('.More > summary')?.textContent ?? '',
+    ),
+    true,
   )
-  equal(
-    document.querySelector('.More > summary')?.textContent,
-    `${stepCount} steps`,
-  )
-  equal(document.querySelectorAll('.Transcript_StepPreviewItem').length, 3)
+  equal(document.querySelectorAll('.Transcript_Live').length, 0)
   let at = Number(
     document.querySelector('[data-from]')?.getAttribute('data-from'),
   )
@@ -403,8 +401,10 @@ test('history windows do not split tool activity into separate folds', async () 
     before: at + 1,
   })
   equal(
-    parseHTML(older.html).document.querySelector('.More > summary')
-      ?.textContent,
-    `${stepCount} steps`,
+    /, and \d+ more\s*$/.test(
+      parseHTML(older.html).document.querySelector('.More > summary')
+        ?.textContent ?? '',
+    ),
+    true,
   )
 })

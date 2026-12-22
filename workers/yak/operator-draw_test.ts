@@ -575,7 +575,7 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   let main = (painted as unknown as Box).children[0] as Box
   let words = main.children.map(said).map((s) => s.replace(/\|+$/, ''))
   assertEquals(words[0], 'Make me a notes app')
-  assertStringIncludes(words[1], '2 steps|Model context|Read notes for Jeff')
+  assertStringIncludes(words[1], 'Read notes for Jeff, and 1 more')
   assertEquals(
     words.at(-2),
     'Your message is saved. The Operator stopped before completing the reply. Review the completed steps before asking to continue.',
@@ -694,7 +694,7 @@ test('a run of steps shows a failure only when its work ended on one', () => {
   assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
 })
 
-test('a growing fold previews its latest three steps without duplicating their rows', () => {
+test('a closed fold says the step under way, then the one that mattered and how many more', () => {
   let calls = Array.from(
     { length: 5 },
     (_, i) => entry(`call${i}`, i * 2, { call: { to: `Tool ${i}` } }),
@@ -706,36 +706,24 @@ test('a growing fold previews its latest three steps without duplicating their r
     doing: `Running ${to}`,
     done: `Finished ${to}`,
   })
-  let draw = (n: number) => {
+  let draw = (n: number, running: boolean) => {
     let entries = calls.slice(0, n).flatMap((call, i) =>
-      i == n - 1 ? [call] : [call, results[i]]
+      running && i == n - 1 ? [call] : [call, results[i]]
     )
     let [fold] = lines(entries, names)
     let { html } = sentRows(wire([fold], entries, {}, names))[0]
     return { fold, document: parseHTML(html).document }
   }
-  let before = draw(4), after = draw(5)
+  let says = (document: Document) =>
+    document.querySelector('.More > summary')?.textContent?.trim()
+  let before = draw(4, true), after = draw(5, true)
   assertEquals(before.fold.id, after.fold.id)
-  let labels = (document: Document) =>
-    [...document.querySelectorAll('.Transcript_StepPreviewItem')].map((el) =>
-      el.textContent
-    )
-  assertEquals(labels(before.document), [
-    'Finished Tool 1',
-    'Finished Tool 2',
-    'Running Tool 3',
-  ])
-  assertEquals(labels(after.document), [
-    'Finished Tool 2',
-    'Finished Tool 3',
-    'Running Tool 4',
-  ])
+  assertEquals(says(before.document), 'Running Tool 3')
+  assertEquals(says(after.document), 'Running Tool 4')
+  let done = draw(5, false)
+  assertEquals(says(done.document), 'Finished Tool 0, and 4 more')
   assertEquals(
-    after.document.querySelectorAll('.More_Body [id^="row-"]').length,
+    done.document.querySelectorAll('.More_Body [id^="row-"]').length,
     5,
-  )
-  assertEquals(
-    after.document.querySelectorAll('.Transcript_StepPreview [id]').length,
-    0,
   )
 })

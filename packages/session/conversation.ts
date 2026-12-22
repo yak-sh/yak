@@ -73,6 +73,8 @@ export type Said = {
   text?: string
   /** A step’s short label, without the content it opens. */
   preview?: Node
+  /** the glyph the step's words lead with, which says what it did */
+  icon?: string
   is?: 'step' | 'notice' | 'theirs'
   tone?: Tone
 }
@@ -537,6 +539,7 @@ let tool = (call: Bundle, beside: Beside): Said => {
   let preview = h(StepLabel, { icon: said.icon }, name)
   return {
     preview,
+    icon: said.icon,
     node: inside.length
       ? step(
         said.icon ?? 'tool',

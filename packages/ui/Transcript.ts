@@ -59,8 +59,7 @@ export let Transcript:
     | 'Step'
     | 'StepText'
     | 'StepFailed'
-    | 'StepPreview'
-    | 'StepPreviewItem'
+    | 'Live'
     | 'Note'
     | 'Source'
     | 'Origin'
@@ -92,8 +91,7 @@ export let Transcript:
     Step: 'span',
     StepText: 'span',
     StepFailed: 'span',
-    StepPreview: 'ul',
-    StepPreviewItem: 'li',
+    Live: 'span',
     Note: tagged(Surface, 'aside'),
     Source: 'div',
     Origin: 'div',
@@ -167,27 +165,6 @@ export let StepLabel: FunctionComponent<{
     h(Transcript.StepText, {}, children),
     failed ? h(Transcript.StepFailed, {}, `${failed} failed`) : null,
   )
-/** Up to three recent step labels below a closed activity fold. A step's
- * full row is drawn only inside the fold. */
-export let StepPreview: FunctionComponent<{
-  steps: { id: string; preview?: ReactNode; tone?: 'on' | 'no' }[]
-}> = ({ steps }) => {
-  let recent = steps.slice(-3).filter((step) => step.preview != null)
-  return recent.length
-    ? h(
-      Transcript.StepPreview,
-      null,
-      recent.map((step) =>
-        h(
-          Transcript.StepPreviewItem,
-          { key: step.id, mod: step.tone },
-          step.preview,
-        )
-      ),
-    )
-    : null
-}
-
 /** The channel a message came through, named on hover and keyboard focus. */
 export let ChannelBadge: FunctionComponent<{
   of: IconProps['of']
@@ -438,13 +415,6 @@ export let specimens = (): Specimen[] => [
               ),
             ),
           ),
-          h(StepPreview, {
-            steps: steps.map(([icon, said, tone]) => ({
-              id: said,
-              preview: h(StepLabel, { icon }, said),
-              tone: tone as 'on' | 'no' | undefined,
-            })),
-          }),
         ),
       ),
     ),
@@ -638,10 +608,6 @@ export let native = (c: Colors): Native => ({
   Transcript_Divider: { alignItems: 'center' },
   Transcript_Step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   Transcript_StepFailed: { fontSize: 12, color: c.negative },
-  Transcript_StepPreview: { gap: 3, paddingLeft: 12 },
-  Transcript_StepPreviewItem: { color: c.muted },
-  'Transcript_StepPreviewItem-on': { color: c.accent },
-  'Transcript_StepPreviewItem-no': { color: c.negative },
   Transcript_Note: { padding: 10, borderRadius: 8, backgroundColor: c.surface },
   Transcript_Source: { fontWeight: '600', fontSize: 13, color: c.muted },
   Transcript_Origin: { flexDirection: 'row', alignItems: 'center', gap: 4 },

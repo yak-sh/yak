@@ -358,10 +358,9 @@ test('the activity fold shows a tool in flight and stays open when the result ar
   p.talk.heard(frame('task-1', all, names, 3).operator)
   equal(p.rows(), rowsOf(talk(task, all, names)))
   equal(p.rows().length, 2)
-  let fold = () =>
-    p.box.querySelector('.More:has(+ .Transcript_StepPreview), .More-running')
+  let fold = () => p.box.querySelector('.More-running')
   equal(
-    p.box.querySelector('.Transcript_StepPreviewItem-on')?.textContent,
+    p.box.querySelector('.Transcript_Live')?.textContent,
     names('read', { path: 'stew' }).doing,
   )
   p.box.querySelector('.More-running > summary')?.dispatchEvent(
@@ -372,7 +371,6 @@ test('the activity fold shows a tool in flight and stays open when the result ar
   )
   let opened = fold()!
   equal(opened.hasAttribute('open'), true)
-  equal(p.box.querySelector('.Transcript_StepPreview'), null)
   // The step under way says what it is doing; no line says it again.
   equal(p.box.querySelector('[data-now]'), null)
   equal(talk(task, all, names).includes('data-now'), false)
@@ -1140,7 +1138,10 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   let list = p.box.querySelector('.Transcript_Lines')!
   let group = () => list.querySelector('details')!
   let divider = () => list.querySelectorAll('.Transcript_Divider')
-  equal(group().querySelector('summary')?.textContent, '2 updates')
+  equal(
+    group().querySelector('summary')?.textContent,
+    'Used a tool, and 1 more',
+  )
   equal(group().hasAttribute('open'), false)
   equal(divider().length, 1)
   act(() =>
@@ -1168,7 +1169,10 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   p.talk.heard(
     frame('task-1', [...entries, another, reply], names, 4).operator,
   )
-  equal(group().querySelector('summary')?.textContent, '3 updates')
+  equal(
+    group().querySelector('summary')?.textContent,
+    'Used a tool, and 2 more',
+  )
   equal(group().hasAttribute('open'), true)
   equal(group().querySelectorAll('.Transcript_Note').length, 2)
   equal(divider().length, 2)

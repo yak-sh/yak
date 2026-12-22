@@ -34,7 +34,6 @@ import {
   StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
-import { StepPreview } from '@yaks/ui/Transcript'
 import { define, type Registry } from '@yaks/render'
 import { menuOf, MoreMenu } from '@yaks/ux/context-menu'
 import { entryActions, entryMenuId } from './entry-actions.ts'
@@ -44,7 +43,6 @@ import {
   DatedRows,
   Disclosure,
   DisclosureMark,
-  isOpen,
   Loading,
   transcriptRow,
   useFold,
@@ -114,6 +112,8 @@ export type Line = {
   chat?: ChatMark
   text?: string
   preview?: Node
+  /** the glyph the step's words lead with, which says what it did */
+  icon?: string
   of?: string[]
   uses: string[]
   is?: 'step' | 'notice' | 'theirs' | 'helper'
@@ -800,8 +800,29 @@ export let standsFor = (line: { id: string; of?: string[] }) => {
   return (id: string) => ids.has(id)
 }
 
-// The latest steps stay visible under the closed fold; their full rows and
-// entry actions stay inside it.
+// The words a closed run of steps says: the step under way, live, while the
+// work goes on; once it is done, the step that mattered most, and how many
+// more came with it. Opening the fold lists every step as a row.
+let READS = new Set(['read', 'look', 'list', 'search', 'think', 'remember'])
+let closedLine = (run: Line[]): Node | undefined => {
+  let under = run.findLast((l) => l.tone == 'on' && l.preview)
+  if (under) return h(Transcript.Live, {}, under.preview)
+  let named =
+    run.find((l) =>
+      l.preview && l.tone != 'no' && !READS.has(l.icon ?? 'read')
+    ) ?? run.find((l) => l.preview)
+  if (!named) return undefined
+  let more = run.length - 1
+  return h(
+    Fragment,
+    null,
+    named.preview,
+    more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
+  )
+}
+
+// A run of steps drawn closed says closedLine and lists nothing beneath it;
+// opening it shows every step's full row.
 let Activity = (
   { run, at, name, failed }: {
     run: Line[]
@@ -811,16 +832,19 @@ let Activity = (
   },
 ) => {
   let fold = useFold()
-  return h(
-    Fragment,
-    null,
-    h(Disclosure, {
-      ...fold,
-      mod: ['quiet', 'step', run.some((l) => l.tone == 'on') && 'running'],
-      summary: h(StepLabel, { group: true, failed }, name),
-    }, rows(run, at)),
-    !isOpen(fold.e) && h(StepPreview, { steps: run }),
-  )
+  let says = closedLine(run)
+  return h(Disclosure, {
+    ...fold,
+    mod: ['quiet', 'step', run.some((l) => l.tone == 'on') && 'running'],
+    summary: says
+      ? h(
+        Transcript.Step,
+        {},
+        says,
+        failed ? h(Transcript.StepFailed, {}, `${failed} failed`) : null,
+      )
+      : h(StepLabel, { group: true, failed }, name),
+  }, rows(run, at))
 }
 
 // The line a run of steps is drawn as: the one step alone, or one step

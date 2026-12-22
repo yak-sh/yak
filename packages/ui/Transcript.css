@@ -164,7 +164,6 @@
 .Transcript_Entry-actions {
   --entry-rail: 2.25rem;
   position: relative;
-  min-block-size: var(--entry-rail);
   padding-inline-start: var(--entry-rail);
 }
 .Transcript_Entry-theirs.Transcript_Entry-actions {
@@ -240,27 +239,33 @@
   font-weight: normal;
   color: var(--negative);
 }
-.Transcript_StepPreview {
-  display: grid;
-  gap: .2rem;
-  margin: .25rem 0 0;
-  padding-inline-start: .65rem;
-  list-style: none;
-  color: var(--muted);
-  font-size: var(--small);
-}
-.More[open] + .Transcript_StepPreview {
-  display: none;
-}
-.Transcript_StepPreviewItem {
+/* The step under way, the closed fold's line while the work goes on: its
+   words in present tense with a quiet shimmer, still for reduced motion. */
+.Transcript_Live {
   min-inline-size: 0;
-  display: grid;
 }
-.Transcript_StepPreviewItem-on {
-  color: var(--accent);
+.Transcript_Live .Transcript_StepText {
+  background: linear-gradient(90deg, var(--muted) 35%, var(--text) 50%,
+    var(--muted) 65%) 100% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: Transcript-shimmer 2.4s linear infinite;
 }
-.Transcript_StepPreviewItem-no {
-  color: var(--negative);
+@keyframes Transcript-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Transcript_Live .Transcript_StepText {
+    background: none;
+    color: var(--text);
+    animation: none;
+  }
 }
 .Transcript_Note {
   display: grid;
