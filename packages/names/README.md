@@ -1,8 +1,14 @@
 # @yaks/names
 
-Vocabulary-based display names and fuzzy name matching. The caller supplies
-candidate entities; this package does not query storage or enforce name
-uniqueness.
+Resolve a typed name, such as `le guin`, to the entity it means, using the
+[vocabulary](../vocab/README.md#vocabulary) to say which entities have names.
+
+A **name** is the string a person types to mean one entity. A **name property**
+is the property that holds it, `doc.title` unless a
+[component](../graph/README.md#data-model) says otherwise. A **candidate** is an
+entity offered for a typed name: any object with its components under `comps`.
+The **threshold** is the lowest score, from 0 to 1, at which a candidate's name
+counts as the typed one.
 
 ## Install
 
@@ -11,18 +17,12 @@ deno add jsr:@yaks/names
 # or: npx jsr add @yaks/names
 ```
 
-## Selecting name fields
-
-Only fields explicitly declared with `by_name` participate in name resolution. A
-text field such as a review body should not become an entity name merely because
-it contains matching words.
-
 ## The `by_name` keyword
 
 This package owns one keyword. A component that declares `"by_name": true` makes
-its entities addressable by name, read from the vocabulary's name property
-(`doc.title` by default); a string names a different property, with its
-component.
+its entities addressable by name, read from the default name property
+(`doc.title`); a string names a different one, with its component. Only those
+components have names: a review's title stays text, however well it matches.
 
 ```json
 {
@@ -55,6 +55,7 @@ and register the keyword vocabulary:
 import { loadVocab } from '@yaks/vocab'
 import { named, nameKeywords, nameOf, resolve } from '@yaks/names'
 import { docDoc } from '@yaks/doc'
+import { equal } from '@yaks/testing'
 
 let catalog = {
   $defs: {
@@ -68,15 +69,14 @@ let shelf = [
   { comps: { review: {}, doc: { title: 'Ursula at her best' } } },
 ]
 
-named(v) // { author: { comp: 'doc', prop: 'title' } }
-nameOf(v)(shelf[0]) // 'Ursula Le Guin'
-nameOf(v)(shelf[1]) // undefined — a review's title is not a name
-resolve(v)('le guin', shelf) // the author
+equal(Object.keys(named(v)), ['author'])
+equal([named(v).author.comp, named(v).author.prop], ['doc', 'title'])
+equal(nameOf(v)(shelf[0]), 'Ursula Le Guin')
+equal(nameOf(v)(shelf[1]), undefined) // a review's title is not a name
+equal(resolve(v)('le guin', shelf), shelf[0])
 ```
 
-A candidate is any object with its components under `comps`, and you get your
-own object back — the package reads the vocabulary and the name, never your row
-type.
+`resolve` returns the candidate object you passed in.
 
 ## Matching
 
@@ -86,12 +86,21 @@ return the first candidate. `CLOSE` defaults to `0.6`. Matching compares the
 full name and a discounted first-word abbreviation. Pass `{ close: 1 }` to
 require equality after normalization, not byte-for-byte equality.
 
-`match.ts` is the scoring on its own — `score`, `closeness`, `nearest` — usable
-over any list, in case you want the same definition of "close enough" elsewhere
-(in a did-you-mean suggestion, say). Two conditions keep substring matching from
-firing on coincidence: the shorter string must cover most of the longer name,
-and a string that is a prefix scores higher than one that merely appears
-somewhere inside, because a prefix is how a name usually gets shortened.
+`score`, `closeness` and `nearest` are the matching on its own, over any list,
+for a did-you-mean suggestion for example. A substring counts only where it
+covers at least half of the longer name, and a prefix scores higher than one
+found further in, because a prefix is how a name usually gets shortened.
+
+```ts
+import { CLOSE, closeness, nearest, score } from '@yaks/names'
+import { equal, ok } from '@yaks/testing'
+
+equal(score('le-guin', 'Le Guin'), 1)
+ok(score('earth', 'Earthsea') > score('thsea', 'Earthsea'))
+ok(closeness('ursula', 'Ursula Le Guin') >= CLOSE) // the first word
+equal(nearest('harnes', ['harness', 'hearth'], (s) => s), 'harness')
+equal(nearest('harnes', ['harness'], (s) => s, 1), undefined)
+```
 
 ## Exports
 
@@ -103,12 +112,12 @@ somewhere inside, because a prefix is how a name usually gets shortened.
 | `resolve(v)`                             | a typed name + candidates → the entity it refers to     |
 | `score`, `closeness`, `nearest`, `CLOSE` | the matching, on its own                                |
 
-## Integration
+## Limits
 
-An extension of [@yaks/vocab](https://jsr.io/@yaks/vocab): the meta-model
-carries the `by_name` keyword without interpreting it, and this package supplies
-the interpretation. It sits beside [@yaks/id](https://jsr.io/@yaks/id), which
-owns the other way an entity is addressed — the human id (`B-7`) a person types.
+The caller supplies the candidates: the package reads no storage and does not
+keep names unique. The other way a person names an entity, its human id (`B-7`),
+is [@yaks/id](../id)'s. [@yaks/vocab](../vocab) carries the `by_name` keyword
+without interpreting it.
 
 ## Compatibility
 

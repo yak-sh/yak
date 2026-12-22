@@ -1,15 +1,73 @@
 # @yaks/reach
 
-A graph made of graphs. An eid names one entity everywhere, so a book one graph
-holds and a loan another holds about it are one entity wearing two components.
-@yaks/reach asks a question of several graphs at once and answers it as one
-bundle per eid, and splits a write so each component lands in the graph its word
-lives in. yaks.app reads and writes across a person's apps this way, one member
-per app's store (workers/yak/reach.ts).
+Reads and writes several graphs as one: a read asked of every member is merged
+into one bundle per eid, and a write is split by component and sent to the
+member that declares each one.
+
+## Terms
+
+An [eid](../graph/README.md#data-model) names one entity everywhere, so a book
+one graph holds and a loan another holds about it are one entity wearing two
+[components](../graph/README.md#data-model).
+
+- A **word** is a component name a [vocabulary](../vocab/README.md#vocabulary)
+  declares.
+- A **member** is one graph taking part (`Member`).
+- A **composition** is the set of members one call names. `reach(words)` gives
+  the operations over any composition (`Reach`).
+- A word's **home** is the member that holds that component of an entity. A
+  merged bundle names homes in `_stores`.
+
+## Two graphs as one
+
+```ts
+import { type Member, reach } from '@yaks/reach'
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { whole } from '@yaks/query'
+import { equal, throws } from '@yaks/testing'
+
+let text = { type: 'string' }
+let core: VocabDoc = {
+  $defs: { doc: { component: true, properties: { title: text } } },
+}
+let member = (at: string, own: VocabDoc): Member => {
+  let vocab = loadVocab([core, own])
+  let g = graph({ vocab, storage: ram(vocab) })
+  return {
+    at,
+    read: async (line) => await g.read(whole(line)),
+    apply: async (bundles, check) => await g.apply(bundles, { check }),
+    vocab: async () => own,
+  }
+}
+let members = [
+  member('me/books', {
+    $defs: {
+      book: { component: true, properties: { pages: { type: 'number' } } },
+    },
+  }),
+  member('me/loans', {
+    $defs: { loan: { component: true, properties: { to: text } } },
+  }),
+]
+let fan = reach({ core: loadVocab([core]) })
+
+await fan.written(members, undefined, [
+  { entity: { eid: 'dune' }, book: { pages: 412 }, loan: { to: 'Ann' } },
+  { entity: { eid: 'emma' }, book: { pages: 300 } },
+])
+
+let [lent, ...more] = await fan.read(members, '.book&.loan') as Bundle[]
+equal([lent.entity.eid, more.length], ['dune', 0])
+equal([lent.book, lent.loan], [{ pages: 412 }, { to: 'Ann' }])
+equal(lent._stores, { book: 'me/books', loan: 'me/loans' })
+```
 
 ## Members
 
-A **member** is a value (`Member`):
+A member is a value:
 
 - `at`: where it is, the name a merged bundle gives a component's home;
 - `read(line, {said, live})`: the bundles a filter line selects, or a reduction
@@ -23,26 +81,14 @@ A **member** is a value (`Member`):
 - `remote`, optional: a graph other than the caller's own, such as another host,
   whose pieces a bundle always names in `_stores`.
 
-Where a member runs (a Durable Object, a remote host, a graph in memory) is the
-caller's business.
+The caller decides where a member runs: a Durable Object, a remote host, a graph
+in memory.
 
-## Use
-
-`reach(words)` gives the operations over any set of members. `words.core` is the
-vocabulary every member speaks; `union`, `hidden` and `silent` are optional (the
-members' words as one vocabulary, a listing rule's hidden components, and a
-report of a member left out of a read).
-
-```ts ignore
-import { reach } from '@yaks/reach'
-import { loadVocab } from '@yaks/vocab'
-
-const fan = reach({ core: loadVocab([]) })
-const bundles = await fan.read(members, '.book&?loan')
-await fan.written(members, undefined, [
-  { entity: { eid: 'dune' }, book: { pages: 412 }, loan: { to: 'Ann' } },
-])
-```
+`reach(words)` takes what all the members share. `words.core` is the vocabulary
+every member speaks. `union`, `hidden`, `silent`, `stops` and `now` are
+optional: the members' words as one vocabulary, a listing rule's hidden
+components, a report of a member left out of a read, which refusals fail a read
+instead, and the clock.
 
 ## Reads
 
@@ -96,3 +142,69 @@ goes to a member of another space, whatever it declares or holds.
 `written` rehearses every part, then commits them. A refusal in the rehearsal
 leaves every member unwritten; one after it is marked `partial`, because another
 part may have committed.
+
+`routed` answers the parts without writing them:
+
+```ts
+import { type Member, reach } from '@yaks/reach'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let holding = (at: string, word: string): Member => {
+  let own: VocabDoc = { $defs: { [word]: { component: true } } }
+  return {
+    at,
+    read: async () => [],
+    apply: async (bundles) => bundles,
+    vocab: async () => own,
+  }
+}
+let fan = reach({ core: loadVocab([]) })
+let { parts, aliases } = await fan.routed(
+  [holding('books', 'book'), holding('loans', 'loan')],
+  undefined,
+  [{ entity: { eid: '$new' }, book: {}, loan: {} }],
+)
+equal(parts.map((p) => p.member.at), ['books', 'loans'])
+equal(parts.map((p) => p.entities[0].entity.eid), [aliases.$new, aliases.$new])
+```
+
+## Skipping members by eid
+
+`@yaks/reach/filter` lets a member say which ids it may hold, so a read by eid
+leaves the others asleep. `eidFilter(eids)` is a Bloom filter as bytes, and
+`mayHold(filter, eid)` is false only where none of that eid is held. A member
+answers it from `holds()`.
+
+```ts
+import { eidFilter, mayHold } from '@yaks/reach/filter'
+import { ok } from '@yaks/testing'
+
+let held = 'a3f19c02-4b00-4000-8000-000000000001'
+let filter = eidFilter([held])
+ok(mayHold(filter, held))
+ok(!mayHold(filter, 'b4f19c02-4b00-4000-8000-000000000002'))
+```
+
+## Other exports
+
+- `homeOf(bundle)`: the remote member `entity`, and so `num`, came from.
+- `borrowed(line, uses)`, `borrows(line, uses)` and
+  `withBorrowedDocs(own, homes)`: for a page that uses components another graph
+  declares. `uses` maps each borrowed word to where it lives, `borrowed` lists
+  the ones a filter line names, and `withBorrowedDocs` puts the home's
+  declarations in place of the page's own.
+
+```ts
+import { borrowed, homeOf } from '@yaks/reach'
+import { equal } from '@yaks/testing'
+
+equal(borrowed('.fire&?doc', { fire: 'probe' }), ['fire'])
+equal(homeOf({ entity: { eid: 'a' }, _stores: { entity: 'far' } }), 'far')
+```
+
+## Limits
+
+A batch is not one transaction across members: a refusal after the rehearsal can
+leave some members written, and is marked `partial`. The package opens no store
+and no connection; the caller supplies every member.

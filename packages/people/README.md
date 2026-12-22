@@ -1,11 +1,69 @@
 # @yaks/people
 
 An app's own people: the members, guests and relatives a church directory keeps,
-as `individual`, `household` and `relation` rows. The pure functions read rows
-the caller already read: who a phone, an address and a name belong to, what a
-person's empty properties take from answers, and a typed postal address as a
-household's parts. `./graph` is the rule a sign-up's people settle by, and
-`./row` reads a person's address without loading the phone metadata.
+and the rule that adds a sign-up's people to them.
+
+## Terms
+
+- The **people components** are `individual` (a person), `household` (an address
+  several people share) and `relation` (how two people are related).
+- A **person** is an [entity](../graph/README.md#data-model) carrying
+  `individual`.
+- A **guest** is a person a sign-up added, `individual{status: 'guest'}`.
+- A store **speaks** `individual` when its
+  [vocabulary](../vocab/README.md#vocabulary) declares it with this package's
+  property types.
+- A **sign-up** is a `registration`, and a **question** one of its
+  [form](../forms/README.md)'s.
+
+## A sign-up adds its person
+
+```ts
+import { plugins } from '@yaks/people/graph'
+import { peopleDoc } from '@yaks/people/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { formsDoc } from '@yaks/forms/vocab'
+import { phoneDoc } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([kernelDoc, formsDoc, phoneDoc, peopleDoc])
+let g = graph({ vocab, storage: ram(vocab), plugins: plugins({ vocab }) })
+let question = (eid: string, fills: string) => ({
+  entity: { eid },
+  question: { form: 'form', label: eid, kind: 'line', fills },
+})
+await g.apply([
+  { entity: { eid: 'form' }, form: {} },
+  question('first', 'individual.first'),
+  question('phone', 'individual.phone'),
+])
+await g.apply([{
+  entity: { eid: 'signup' },
+  registration: {
+    form: 'form',
+    answers: { first: 'Ann', phone: '555-555-0100' },
+  },
+}])
+
+let [ann] = await g.read('.individual&*')
+equal(ann.individual, {
+  first: 'Ann',
+  phone: '555-555-0100',
+  status: 'guest',
+})
+equal(ann.phone, { number: '+15555550100' })
+```
+
+## Reading people
+
+The root exports are pure functions over rows the caller already read: who a
+phone, an address and a name belong to (`matching`, `whose`), what a person's
+empty properties take from answers (`filled`), and a typed postal address as a
+household's parts (`address`). `@yaks/people/row` reads a person's address
+without loading the phone metadata (`emailOf`).
 
 ```ts
 import { address, matching, whose } from '@yaks/people'
@@ -27,6 +85,34 @@ equal(address('12 Elm St\nSpringfield, IL 62704'), {
 })
 ```
 
+`filled` returns a patch that leaves what is already there, `living` says
+whether a row is somebody who can sign up, and `withPhone` reads a row with the
+number a text came from.
+
+```ts
+import { addresses, filled, living, withPhone } from '@yaks/people'
+import { emailOf } from '@yaks/people/row'
+import { peopleDoc } from '@yaks/people/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([peopleDoc])
+let ann = {
+  entity: { eid: 'ann' },
+  individual: { first: 'Ann', email: 'ann@example.org' },
+}
+let more = { first: 'Annie', nickname: 'Nan' }
+equal(filled(vocab, 'individual', ann, more).individual, { nickname: 'Nan' })
+equal(living(ann), true)
+equal(living({ ...ann, individual: { deceased: true } }), false)
+equal(withPhone(ann, '+15555550100').individual, {
+  ...ann.individual,
+  phone: '+15555550100',
+})
+equal(addresses('Ann@x.org, bo@x.org'), ['ann@x.org', 'bo@x.org'])
+equal(emailOf(ann), 'ann@example.org')
+```
+
 ## Components
 
 | Component    | Properties                                                                                                                                                                                         |
@@ -41,14 +127,33 @@ phone is matched on (`numbered`).
 
 ## Which stores keep people
 
-A yaks app names the package in its package.json (`"@yaks/people":
-"platform"`)
-and its store is lent the words. An app that declares the words itself keeps
-them as its own; `speaks(vocab, word)` says whether a store's declaration agrees
-with this package's, property by property, and `unlike` lists the words that do
-not, which a deploy tells the app. The rule runs only in a store that speaks
-`individual`, and writes households and relations only where it speaks those
-too, so an app that means something else by the word is left alone.
+`speaks(vocab, word)` says whether a store's declaration agrees with this
+package's, property by property, and `unlike(vocab)` lists the components that
+do not.
+
+```ts
+import { speaks, unlike } from '@yaks/people'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let own = loadVocab([{
+  $defs: {
+    individual: {
+      component: true,
+      properties: { first: { type: 'number' } },
+    },
+  },
+}])
+equal(speaks(own, 'individual'), false)
+equal(unlike(own), ['individual'])
+```
+
+A yaks app names the package in its package.json (`"@yaks/people": "platform"`)
+and its store is lent these declarations. An app that declares `individual`
+itself keeps its own, and a deploy tells the app about the components it does
+not speak. The rule runs only in a store that speaks `individual`, and writes
+households and relations only where it speaks those too, so an app that means
+something else by the word is left alone.
 
 ## The sign-up rule
 
@@ -74,3 +179,9 @@ directory changes it entails commit together:
 A registration wearing `held` (a sign-up the form's door took for a bot's) fills
 nothing until it is accepted. Forms depend on this package only through data:
 `question.fills` and `registration.person`.
+
+## Limits
+
+The package sends no invitations and signs nobody in ([@yaks/member](../member),
+[@yaks/oauth](../oauth)), and reads no storage of its own: the pure functions
+take the rows, and the rule reads through the write it runs in.

@@ -4,6 +4,80 @@ The OAuth authorization-code client for a provider described as data, and the
 building blocks it shares with protocol-specific adapters: private record
 storage, PKCE, and expiring attempts.
 
+## Terms
+
+- A **provider** is the data describing one authorization server (`Provider`):
+  where a person authorizes, where codes and refresh tokens are exchanged, the
+  scopes to ask for, and the client registered with it.
+- A **client** signs in with one provider and keeps one grant (`Client`).
+- An **attempt** is one trip through the provider's sign-in page: its `state`,
+  its deadline and its PKCE verifier (`Attempt`).
+- A **grant** is what the provider gave: the access token, the refresh token and
+  when the access token expires (`Tokens`).
+- A **store** holds grants by key, and runs one update of a key at a time
+  (`AuthorizationStore`).
+
+## Sign in and keep a token
+
+The store and `fetch` here are stand-ins in memory, so the example runs without
+a provider.
+
+```ts
+import {
+  type AuthorizationStore,
+  client,
+  type OAuthError,
+  type Provider,
+  type Tokens,
+} from '@yaks/oauth'
+import { equal, throws } from '@yaks/testing'
+
+let records = new Map<string, Tokens>()
+let store: AuthorizationStore<Tokens> = {
+  read: async (key) => records.get(key),
+  update: async (key, fn) => {
+    let record = records.get(key) ?? {}
+    records.set(key, record)
+    return await fn(record)
+  },
+}
+let provider: Provider = {
+  authorize: 'https://id.test/authorize',
+  token: 'https://id.test/token',
+  scopes: ['calendar'],
+  client: { id: 'me', secret: 'shh' },
+}
+let issued = 0
+let calendar = client(provider, {
+  store,
+  key: 'grant-1',
+  redirect: 'https://app.test/callback',
+  fetch: async () =>
+    Response.json({
+      access_token: `token-${++issued}`,
+      refresh_token: 'refresh',
+      expires_in: 3600,
+    }),
+})
+
+// Send the person to `url`, and hold the attempt until they come back.
+let { url, attempt } = await calendar.begin()
+equal(new URL(url).searchParams.get('state'), attempt.state)
+
+let back = `https://app.test/callback?code=abc&state=${attempt.state}`
+await calendar.complete(attempt, back)
+equal(await calendar.token(), 'token-1')
+
+// The API refused a token: one new one, however many callers ask.
+equal(await calendar.refresh('token-1'), 'token-2')
+equal(await calendar.refresh('token-1'), 'token-2')
+
+let refused = await throws(() =>
+  calendar.complete(attempt, 'https://app.test/callback?code=abc&state=other')
+)
+equal((refused as OAuthError).code, 'state')
+```
+
 ## Exports
 
 Import paths:
@@ -35,38 +109,22 @@ holds its name and a handle and the vault holds its contents.
 
 ## The client
 
-A provider is data: where a person authorizes, where codes and refresh tokens
-are exchanged, the scopes to ask for, any extra authorize parameters, and the
-client registered with it.
+`client(provider, {store, key, redirect})` answers the calls below. `key` is
+where this grant is kept in the store; `redirect` is the address registered with
+the provider. A provider with more to say is more data:
 
-```ts ignore
-import { client, type Provider } from '@yaks/oauth'
+```ts
+import type { Provider } from '@yaks/oauth'
+import { equal } from '@yaks/testing'
 
 let google: Provider = {
   authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
   token: 'https://oauth2.googleapis.com/token',
   scopes: ['https://www.googleapis.com/auth/calendar.events'],
   params: { access_type: 'offline', prompt: 'consent' },
-  client: { id: clientId, secret: clientSecret },
+  client: { id: 'client-id', secret: 'client-secret' },
 }
-
-let calendar = client(google, {
-  store, // an AuthorizationStore<Tokens>, such as @yaks/secrets records()
-  key: connectionEid, // where this grant is kept in the store
-  redirect: 'https://yaks.app/connections/callback',
-})
-
-// Request one: send the person to the link, and hold the attempt.
-let { url, attempt } = await calendar.begin()
-
-// Request two, at the redirect: exchange the code and keep the grant.
-await calendar.complete(attempt, request.url)
-
-// Any time after: a usable access token, refreshed when it is about to expire.
-let token = await calendar.token()
-
-// When the API refuses a token, a new one (once, however many callers ask).
-let next = await calendar.refresh(token!)
+equal(google.params?.access_type, 'offline')
 ```
 
 - `begin(scopes?)` returns the authorize link and the attempt: its `state`, its
@@ -94,6 +152,14 @@ let next = await calendar.refresh(token!)
   needs no registered client, and since the provider carries no `state`, the
   attempt's state rides the `callback_url`, so its return names its attempt as
   every other flow's does.
+- `redeem(code)` exchanges the code of an installation the provider started, and
+  returns the grant without storing it. Only a client with `pkce: false` and a
+  secret or key can.
+- A provider with `apiToken: {url, field, expires_in}` trades the grant's bearer
+  token for a short-lived API credential, which `token()` then answers.
+- `account` and `account_title` name the fields of the token answer that say
+  which account the grant is for; `scopeSeparator: ','` suits a provider that
+  lists scopes with commas.
 - A refusal throws `OAuthError`, whose `code` is the provider's `error`
   (`invalid_grant` means the grant is gone and the person must connect again),
   `http_<status>` when the provider gave no code, or the client's own: `state`,
@@ -110,6 +176,63 @@ the email lowercased, whether the provider says it verified the email, and the
 name. The token came straight from the token endpoint over TLS, so its signature
 is not checked (OpenID Connect Core §3.1.3.7, item 6). Do not use `identity` on
 an id_token that arrived any other way.
+
+```ts
+import { identity } from '@yaks/oauth'
+import { equal } from '@yaks/testing'
+
+let claims = {
+  iss: 'https://id.test',
+  aud: 'me',
+  sub: '7',
+  exp: 2e9,
+  email: 'Ada@Example.com',
+  email_verified: true,
+  name: 'Ada',
+}
+let tokens = { id_token: `h.${btoa(JSON.stringify(claims))}.s` }
+equal(
+  identity(tokens, { issuers: ['https://id.test'], audience: 'me', now: 0 }),
+  {
+    issuer: 'https://id.test',
+    subject: '7',
+    email: 'ada@example.com',
+    verified: true,
+    name: 'Ada',
+  },
+)
+```
+
+## PKCE and signed client secrets
+
+```ts
+import { claims, pkce, signedSecret } from '@yaks/oauth'
+import { toBase64 } from '@yaks/fp'
+import { equal } from '@yaks/testing'
+
+let { verifier, challenge } = await pkce()
+equal(verifier == challenge, false)
+
+let pair = await crypto.subtle.generateKey(
+  { name: 'ECDSA', namedCurve: 'P-256' },
+  true,
+  ['sign', 'verify'],
+) as CryptoKeyPair
+let pkcs8 = await crypto.subtle.exportKey('pkcs8', pair.privateKey)
+let jwt = await signedSecret(
+  'app.services',
+  { id: 'K1', issuer: 'TEAM', pem: toBase64(new Uint8Array(pkcs8)) },
+  'https://id.test',
+  1000,
+)
+equal(claims(jwt), {
+  iss: 'TEAM',
+  sub: 'app.services',
+  aud: 'https://id.test',
+  iat: 1,
+  exp: 301,
+})
+```
 
 ## The store
 
