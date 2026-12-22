@@ -787,6 +787,33 @@ test('the follower reuses a task already linked to its tracker bug', async () =>
   migrated.close()
 })
 
+// A letter's task that names the bug, as @yaks/mail files it.
+let lettered = async (extra: Record<string, unknown> = {}) => {
+  let f = await fixture()
+  await put(f.g, [
+    { entity: { eid: old }, task: {}, filed: { project: other }, ...extra },
+    link(old, 'about', bug),
+  ])
+  return f
+}
+let worker = identityEid('session', ['letter worker'])
+let heldLetter = await lettered({ claim: { session: worker } })
+await put(heldLetter.g, [{ entity: { eid: worker }, session: {}, process: {} }])
+test("no fixer starts beside the agent working a letter's task about the bug", async () => {
+  await heldLetter.replay()
+  equal(await count(heldLetter.g, 'task'), 1)
+  equal(await count(heldLetter.g, 'fixer'), 0)
+  heldLetter.close()
+})
+let dropped = await lettered({ cancelled: {} })
+test("a cancelled letter's task leaves the bug to a task and fixer of its own", async () => {
+  await dropped.replay()
+  let [own] = await dropped.g.get([taskEid(bug)])
+  ok(own.task && own.claim)
+  equal(await count(dropped.g, 'fixer'), 1)
+  dropped.close()
+})
+
 // The transport uses the graph's API and sync's socket pairs, with no network.
 let remote = async (unstamped = false, hearing?: Clock) => {
   let f = await off({}, unstamped)

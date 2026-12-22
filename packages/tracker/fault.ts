@@ -1,6 +1,7 @@
 // Fault grouping, independent of storage and the reporter.
 
 import type { Bundle } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { replaceIds } from '@yaks/id'
 import { comp, str, title } from './model.ts'
 
@@ -117,6 +118,11 @@ export let faultOf = (row: Bundle): string =>
     title(row),
     str(comp(row, 'exception').stack),
   )
+
+/** The bug a fault opens in `app` ('' for the platform's own), so a reporter
+ * can name it before the tracker groups its occurrence. */
+export let bugEid = (app: string, fault: string): string =>
+  derivedEid(`tracker-bug|${JSON.stringify([app, fault])}`)
 
 /** Whose stopped work an occurrence is, where its reporter tagged it `rerun`
  * (an Operator conversation's space), or ''. Each owner's is its own report,

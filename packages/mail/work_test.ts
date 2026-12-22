@@ -5,11 +5,12 @@ import { equal, test } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { effects as registry } from '@yaks/effects'
-import { edgeDoc, edgeEid, edgeKeywords } from '@yaks/edge'
+import { edgeDoc, edgeEid, edgeKeywords, link } from '@yaks/edge'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { docDoc, docs } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { projectDoc } from '@yaks/project'
+import { line } from '@yaks/query'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { mailDoc } from './comp.ts'
 import { mailbox } from './plugin.ts'
@@ -21,7 +22,15 @@ let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
   $defs: Object.fromEntries(names.map((name) => [name, doc.$defs![name]])),
 })
 let vocab = loadVocab([
-  pick(kernelDoc, 'entity', 'completed', 'cancelled', 'about', 'archived'),
+  pick(
+    kernelDoc,
+    'entity',
+    'completed',
+    'cancelled',
+    'about',
+    'archived',
+    'comment',
+  ),
   edgeDoc,
   pick(docDoc, 'doc'),
   pick(taskDoc, 'task'),
@@ -127,4 +136,37 @@ test("cancelling a letter's task archives the letter as the canceller", async ()
   equal(archived.by, 'platform')
   equal(archived.at, comp(await get(taskEid('f1')), 'cancelled').at)
   equal(!!(await get('a1'))?.archived, false)
+})
+
+let bug = 'f6fb64ae-cf32-8447-aab6-c87cbe042147'
+let known = '0b8f5a52-6f0e-4d3b-9c1a-2f6d8b0e5a13'
+let report = (eid: string, about: string): Bundle => ({
+  ...arrive(eid, 'hello'),
+  doc: {
+    title: 'feedback: a fault',
+    body: `It broke.\n\nAbout: ${about}\n\n—`,
+  },
+})
+await g.apply([
+  { entity: { eid: 'fix' }, task: {} },
+  link('fix', 'about', known),
+], { trusted: true })
+await g.apply([report('g1', bug)], { trusted: true })
+await g.apply([report('g2', bug), report('h1', known)], { trusted: true })
+let about = async (task: string, to: string) =>
+  !!(await get(edgeEid(task, 'about', to)))?.about
+
+test('a letter that names a bug files a task about both', async () => {
+  equal(await about(taskEid('g1'), 'g1'), true)
+  equal(await about(taskEid('g1'), bug), true)
+})
+
+test('a letter naming what an open task is about joins that task', async () => {
+  for (let [letter, task] of [['h1', 'fix'], ['g2', taskEid('g1')]]) {
+    equal(await get(taskEid(letter)), undefined)
+    equal(await about(task, letter), true)
+    let said = await g.read(line`.comment.target=${task}&*`)
+    equal(said.length, 1)
+    equal(String(comp(said[0], 'doc').body).includes(letter), true)
+  }
 })

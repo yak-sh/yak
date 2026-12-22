@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
-import { faultOf } from '@yaks/tracker/report'
+import { bugEid, faultOf } from '@yaks/tracker/report'
 import { ADA, seeded } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
 import { call } from './tools.ts'
@@ -132,4 +132,6 @@ test('platform_bug opens a support thread its answer comes back to', async () =>
   assertEquals(typeof thread, 'string')
   let read = await call(ctx, 'feedback', { thread })
   assertEquals(read.text.includes('app_transfer refused a Pro space'), true)
+  let bug = bugEid('', ':app_transfer refused a pro space')
+  assertEquals(read.text.includes(`About: ${bug}`), true)
 })

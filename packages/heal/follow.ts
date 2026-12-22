@@ -20,6 +20,12 @@ let APP = 'If its occurrences are tagged `source: app`, it broke in a ' +
   "app, and if the app's own code did, archive the bug with `bug_archive`, " +
   'its reason saying why.'
 
+// The task another door filed for the same bug, as mail does for a letter.
+let SHARED =
+  'This task was filed for another report of the same bug, such as ' +
+  'a letter. Its body says what that report still needs: do that too, before ' +
+  'you resolve the bug, since resolving it completes the task.'
+
 // Reporter text stays in the tracker, not in task titles or session inputs.
 let workTitle = (bug: string) => `Fix tracker bug ${short(bug)}`
 
@@ -272,7 +278,15 @@ export let follow = (
         let found = new Map(rows.map((row) => [row.entity.eid, row]))
         for (let eid of unread) known.set(eid, found.get(eid))
       }
-      return eids.map((eid) => known.get(eid)).find((row) => row?.task)
+      let tasks = eids.map((eid) => known.get(eid)).filter((row) => row?.task)
+      // A bug can have several: its own, and a letter's that reports it
+      // (@yaks/mail `mail_task`). The open one is its work. Cancelling a
+      // letter's says the letter needs no answer, never that the bug needs no
+      // fix, so only the bug's own stands cancelled.
+      let own = eids.at(-1)
+      return tasks.find((row) => !row!.completed && !row!.cancelled) ??
+        tasks.find((row) => row!.entity.eid == own) ??
+        tasks.find((row) => !row!.cancelled)
     }
     let whose = async (bug: Bundle): Promise<Owner> => {
       let during = comp(bug, 'during')
@@ -458,7 +472,10 @@ export let follow = (
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
             handed: !!session,
-            last: last(bug, url, scope),
+            last: [
+              task.entity.eid == eid ? '' : SHARED,
+              last(bug, url, scope),
+            ].filter(Boolean).join('\n\n'),
             writes,
             knocks: told?.knocks ?? [],
           }

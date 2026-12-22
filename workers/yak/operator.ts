@@ -83,6 +83,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import type { Fragment } from '@yaks/speech'
 import { short } from '@yaks/id'
+import { bugEid, faultOf } from '@yaks/tracker/report'
 import { CALLED, channelOf, HEARD, NOTED } from '@yaks/platform/operator-view'
 import { cameBy } from '@yaks/platform/operator-draw'
 import { fetchable } from './newcomer.ts'
@@ -1597,7 +1598,14 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
         // would refuse the thread, and the report must reach a person.
         text: `${text}\n\nReported by the Operator with platform_bug${
           typeof args.app == 'string' ? ` in app ${args.app}` : ''
-        }${occurrence ? `; tracker occurrence ${occurrence.entity.eid}` : ''}.`,
+        }${
+          // The box's letter task and heal's fixer meet on the bug this names
+          // (@yaks/mail `subjects`).
+          occurrence
+            ? `; tracker occurrence ${occurrence.entity.eid}.\n\nAbout: ${
+              bugEid('', faultOf(occurrence))
+            }`
+            : '.'}`,
         ...thread ? { thread } : { space: space.slug },
       })
     ).catch((error) => {

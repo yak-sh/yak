@@ -140,25 +140,29 @@ work or its next run is asked for. A new bug from an ended fixer waits for its
 own fixer slot. A session that cannot be started again (one never given a
 `using`, an outside harness's own) leaves the knock to the home project and the
 work to a fixer. Once it ends, its claim no longer holds the task, and a fixer
-may take the work. An existing task linked by an `about` edge is reused. A
-replay or another follower reads the task and its claim and writes nothing while
-its fixer has work outstanding. A pass reads its bugs' work together, so its
-reads do not grow with its bugs: one read finds every bug's `about` edges, one
-reads their tasks, and the first decision that needs fixer history reads it for
-every open bug. The home project and `nofix` are read once a pass, and the
-running fixers once until the pass requests a fixer. A bug whose work the pass
-writes reads its task and fixers again. The request is a `session{operator}`
-with `fixer{bug}`, an `entry{session}` with `content{body}` and
-`using{grade, work, effort}`, and a `claim{session}` on the task. Fixers request
-the native harness default, including an explicit model pin where configured.
-When the default names a tier, the follower waits for a subscription account
-under its weekly pace before requesting a fixer: a fixer is automatic work,
-never realtime (`using{realtime}`), whoever met the bug. It checks again on each
-periodic pass. The native harness selects the account at the ask. If capacity
-changes between filing the request and asking the model, the follower retries
-the same fixer when capacity returns. Anyone can write a bug's words, so the
-fixer runs isolated: a sandbox holding a snapshot of the source, without the
-box's shell, keys or CLI
+may take the work. An existing task linked by an `about` edge is reused, the
+open one first, so a letter's task that names the bug
+([@yaks/mail](../mail/README.md#a-letter-to-a-project-is-work)) is the bug's
+work too and no second fix starts; its fixer is told to answer the letter as
+well. A letter's task cancelled leaves the bug to a task of its own. A replay or
+another follower reads the task and its claim and writes nothing while its fixer
+has work outstanding. A pass reads its bugs' work together, so its reads do not
+grow with its bugs: one read finds every bug's `about` edges, one reads their
+tasks, and the first decision that needs fixer history reads it for every open
+bug. The home project and `nofix` are read once a pass, and the running fixers
+once until the pass requests a fixer. A bug whose work the pass writes reads its
+task and fixers again. The request is a `session{operator}` with `fixer{bug}`,
+an `entry{session}` with `content{body}` and `using{grade, work, effort}`, and a
+`claim{session}` on the task. Fixers request the native harness default,
+including an explicit model pin where configured. When the default names a tier,
+the follower waits for a subscription account under its weekly pace before
+requesting a fixer: a fixer is automatic work, never realtime
+(`using{realtime}`), whoever met the bug. It checks again on each periodic pass.
+The native harness selects the account at the ask. If capacity changes between
+filing the request and asking the model, the follower retries the same fixer
+when capacity returns. Anyone can write a bug's words, so the fixer runs
+isolated: a sandbox holding a snapshot of the source, without the box's shell,
+keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
 does the steps below that need the box. The entry identifies the task by id and

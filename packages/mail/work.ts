@@ -9,7 +9,10 @@
 //   mail_task      an arrival to a project, or to an address filed under one
 //                  (hello@yaks.app under yaks.app), files `task{}` +
 //                  `doc{title, body}` + `filed{project, priority}`, linked to
-//                  the letter by an `about` edge
+//                  the letter by an `about` edge. A letter that says what
+//                  else it is about ({@link subjects}) links its task to that
+//                  too, or joins the open task already about it, with a
+//                  comment there, so one matter is worked once
 //   mail_answered  a letter this graph delivered about it (./answers.ts
 //                  `answering`: its reply, or one sent about it) completes
 //                  the task the letter filed
@@ -28,7 +31,7 @@
 // search. Every word is the vocabulary's to declare: a graph without tasks,
 // projects or edges files nothing, or files without the link.
 
-import { line } from '@yaks/query'
+import { and, eq, line, list, present } from '@yaks/query'
 import type { Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import type { Vocab } from '@yaks/vocab'
@@ -45,6 +48,39 @@ let comp = (b: Bundle | undefined, name: string): Comp =>
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
 let one = async (tx: ReadTx, eid: string): Promise<Bundle | undefined> =>
   eid ? (await tx.get([eid]))[0] : undefined
+
+/** What a letter says it is about: each eid on a line of its own as
+ * `About: <eid>`, which the platform's report of a tracked bug ends with.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { subjects } from './work.ts'
+ * let bug = 'f6fb64ae-cf32-8447-aab6-c87cbe042147'
+ * equal(subjects(`It broke.\n\nAbout: ${bug}\n`), [bug])
+ * equal(subjects(`About ${bug}, see above`), [])
+ * ```
+ */
+export let subjects = (body: string): Eid[] => [
+  ...new Set(
+    [...body.matchAll(
+      /^About: ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\s*$/gim,
+    )]
+      .map(([, eid]) => eid.toLowerCase()),
+  ),
+]
+
+/** The open task already about one of `about`, if any. */
+let openAbout = async (
+  tx: ReadTx,
+  about: Eid[],
+): Promise<Bundle | undefined> => {
+  if (!about.length) return
+  let links = await tx.read(
+    and(present('about'), eq('edge.to', list(...about))),
+  )
+  let tasks = await tx.get(links.map((l) => str(comp(l, 'edge').from)))
+  return tasks.find((t) => t?.task && !t.completed && !t.cancelled)
+}
 
 /** The project a letter reached: its target when that is a project, or the
  * project the target's address is filed under. */
@@ -80,6 +116,17 @@ let filing = (letter: Bundle, project: Eid): Bundle[] => {
   }]
 }
 
+/** What tells whoever works `task` that a letter about it waits too. */
+let joining = (letter: Eid, task: Eid): Bundle => ({
+  entity: { eid: identityEid('mail_joined', [letter]) },
+  comment: { target: task },
+  doc: {
+    body:
+      `A letter about this arrived. Read it with \`yak mail show ${letter}\` ` +
+      'and answer it where it asks before completing this task.',
+  },
+})
+
 /** `mail_task`, `mail_answered` and `mail_dismissed`, for a graph whose vocabulary has tasks
  * filed under projects; under any other, neither does anything. */
 export let work = (vocab?: Vocab): Handlers => ({
@@ -89,11 +136,21 @@ export let work = (vocab?: Vocab): Handlers => ({
     if (!letter?.[MAIL] || letter[DELIVER]) return
     let project = await projectOf(tx, str(comp(letter, MAIL).target))
     if (!project || await one(tx, taskEid(letter.entity.eid))) return
+    let eid = letter.entity.eid
     let linked = vocab.comp('edge') && vocab.comp('about')
+    let about = linked ? subjects(str(comp(letter, 'doc').body)) : []
+    let joined = await openAbout(tx, about)
+    if (joined) {
+      await write([
+        link(joined.entity.eid, 'about', eid),
+        ...vocab.comp('comment') ? [joining(eid, joined.entity.eid)] : [],
+      ])
+      return
+    }
     await write([
       ...filing(letter, project),
       ...linked
-        ? [link(taskEid(letter.entity.eid), 'about', event.entity.eid)]
+        ? [eid, ...about].map((to) => link(taskEid(eid), 'about', to))
         : [],
     ])
   },

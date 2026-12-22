@@ -4,7 +4,6 @@
 
 import { type ByDay, kept } from '@yaks/ui/chart'
 import type { Bundle, Comp } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { after, same } from '@yaks/fp'
@@ -19,14 +18,12 @@ import {
   present,
   want,
 } from '@yaks/query'
-import { faultOf, rerunOf, stablePlace } from './fault.ts'
+import { bugEid, faultOf, rerunOf, stablePlace } from './fault.ts'
 import { enrichFrames } from './frames.ts'
 import { comp, type Desk, type Frame, str, title } from './model.ts'
 import { SPAN } from './digest.ts'
 
 export type Enrich = (row: Bundle) => Bundle | Promise<Bundle>
-export let bugEid = (app: string, fault: string): string =>
-  derivedEid(`tracker-bug|${JSON.stringify([app, fault])}`)
 export let release = (row: Bundle): string => {
   let e = comp(row, 'error')
   return e.commit

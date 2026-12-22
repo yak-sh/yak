@@ -493,7 +493,13 @@ the project hears the letter once on its bus (@yaks/session) and marks it
   as hello@yaks.app is filed under the yaks.app project), files `task{}` +
   `doc{title, body}` + `filed{project, priority: 1}` and an `about` link from
   the task to the letter. The task's eid derives from the letter (`taskEid` in
-  ./work.ts), so a run that is repeated writes nothing new.
+  ./work.ts), so a run that is repeated writes nothing new. A letter with a line
+  `About: <eid>` (`subjects`), as the platform's report of a tracked bug ends
+  with, links its task to that entity as well. Where an open task is already
+  about that entity, the letter joins it: an `about` link and a comment there,
+  and no second task. @yaks/heal reuses a task linked to its bug, so a report
+  that arrives both as a letter and as a bug is worked once, whichever comes
+  first.
 - `mail_answered`: once a letter answering it is `delivered`, the task is
   completed. A letter we sent answers one when its `mail.reply_to` names it (a
   reply) or its `mail.target` does (one sent `about` it); `answering` in

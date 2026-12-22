@@ -8,7 +8,7 @@ import { CallError } from '@yaks/tools/errors'
 import { comp, type Crumb, type Level, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
 import { iosFetchLost } from './transport.ts'
-export { faultOf, normalize } from './fault.ts'
+export { bugEid, faultOf, normalize } from './fault.ts'
 export type { Crumb } from './model.ts'
 
 let PAGE_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
