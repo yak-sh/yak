@@ -329,3 +329,14 @@ test('a screen whose ids its store holds is ranked among them, and not read', ()
   let hits = nearest(db, queries[0], { model, limit: 5, floor: -1, within })
   assertEquals(new Set(hits.map((h) => h.owner)), ids)
 })
+
+test('the first vector written after a load is held without copying the rest', () => {
+  let { held, write, same } = filed()
+  let codes = hold(held, model)?.codes
+  write(insert('entity', { id: N + 1, eid: `v-${N + 1}` }))
+  write(insert(TABLE, { owner: N + 1, model, hash: '', vec: pack(queries[0]) }))
+  let now = hold(held, model)
+  assertEquals(now?.size, N + 1)
+  assert(now?.codes === codes)
+  same()
+})

@@ -486,9 +486,11 @@ changed or deleted to `embedding_change`, whoever writes it, and a search first
 folds in the changes past the last one its copy read, coding those vectors from
 their floats. A copy more than `FOLLOW` (4096) changes behind, or behind what
 the sweep trimmed (`absorb` keeps the newest `FOLLOW`), loads again. On the box,
-314k vectors at 384 dimensions load in about 2 s and hold 133 MB; a search over
-them takes 150–180 ms and reads only the rows it rescores, where the native scan
-read every code, 7 s of them from disk once the page cache had let them go.
+551k vectors at 384 dimensions load in 5 to 6 s and hold 263 MB, an eighth of it
+spare, so a vector written after the load is held without copying the rest. At
+314k a search over them took 150–180 ms and read only the rows it rescored,
+where the native scan read every code, 7 s of them from disk once the page cache
+had let them go.
 
 A vector costs its width in bytes and 40 beside it: 1,064 bytes at 1024
 dimensions, so 24,000 vectors hold 24 MB. Every copy in the process shares

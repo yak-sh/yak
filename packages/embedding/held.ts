@@ -46,7 +46,7 @@
 // would pass it is not held at all and is read row by row. Today's largest
 // store (24k vectors) holds 25 MB; ten times that would not fit. Shared
 // storage is never in a Worker, so its copies share {@link SHARED} instead: the
-// box's 314k vectors at 384 dimensions hold 133 MB.
+// box's 551k vectors at 384 dimensions hold 263 MB, an eighth of it spare.
 
 import {
   among,
@@ -221,6 +221,10 @@ let grow = (h: Held, cap: number): boolean => {
   return true
 }
 
+// How many vectors a copy of `size` is given room for, so the next ones are
+// held without copying every one already there.
+let spare = (size: number) => size + (size >> 3) + 64
+
 // Forget `owner`'s vector: the last slot moves into its place.
 let lose = (h: Held, owner: number) => {
   let i = h.slot.get(owner)
@@ -240,7 +244,7 @@ let lose = (h: Held, owner: number) => {
 let slot = (h: Held, owner: number): number | null => {
   let i = h.slot.get(owner)
   if (i != null) return i
-  if (h.size == h.ids.length && !grow(h, h.size + (h.size >> 3) + 64)) {
+  if (h.size == h.ids.length && !grow(h, spare(h.size))) {
     return null
   }
   i = h.size++
@@ -429,7 +433,11 @@ let loadCodes = (db: Statements, model: string): Held | null => {
     limit: lit(1),
   }))
   h.dim = Number(first?.bytes ?? 0)
-  if (!grow(h, tally(db, CODE))) return refuse(db, h)
+  // With room to spare where it fits, so the first vector written after the
+  // load does not copy them all during a search: 108-150 ms for the box's
+  // 551k, of the 700 a prompt's recall has (T-7729).
+  let count = tally(db, CODE)
+  if (!grow(h, spare(count)) && !grow(h, count)) return refuse(db, h)
   for (let after = 0;;) {
     let rows = db.query(select({
       cols: [col('owner'), col('code')],
