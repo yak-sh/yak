@@ -22,6 +22,7 @@ import {
   attached,
   client,
   connector,
+  dnsCname,
   dnsNs,
   dnsTxt,
   domainState,
@@ -777,6 +778,12 @@ test('a domain’s records tick as they arrive, and the step is done once live',
     // Cloudflare has not seen the name resolve here: neither record has arrived.
     await domainState(k, host, { status: 'pending' })
     assertEquals(await ticks(), [['CNAME', false], ['TXT', false]])
+    // A name already pointing elsewhere is changed, not given a second record.
+    await dnsCname(k, host, `${zone}.`)
+    assertEquals(
+      (await steps())[0].records![0].purpose,
+      `Change the record for ${host} from ${zone} to origin.saas.yaks.app.`,
+    )
     // The name resolves here: the CNAME has arrived, the TXT has not.
     await domainState(k, host, { status: 'active' })
     assertEquals(await ticks(), [['CNAME', true], ['TXT', false]])

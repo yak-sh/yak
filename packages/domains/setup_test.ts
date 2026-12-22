@@ -1,5 +1,6 @@
 import { equal, test } from '@yaks/testing'
-import { forwarded, forwardingOf, purposeOf } from './setup.ts'
+import type { Answer, Resolve } from './doh.ts'
+import { forwarded, forwardingOf, lined, purposeOf } from './setup.ts'
 
 test('each record says what it is for, in one plain sentence', () => {
   equal(
@@ -13,6 +14,57 @@ test('each record says what it is for, in one plain sentence', () => {
   equal(
     purposeOf('yaks.app', 'www.ada.com', 'TXT'),
     'Lets yaks.app confirm that you control www.ada.com.',
+  )
+})
+
+// DNS holding `answers`, each at its name.
+let dns = (...answers: Answer[]): Resolve => (name) =>
+  Promise.resolve({
+    Status: 0,
+    Answer: answers.filter((a) => a.name == name),
+  })
+
+let site = {
+  type: 'CNAME',
+  name: 'www.ada.com',
+  value: 'origin.saas.yaks.app',
+}
+
+let lines = async (resolve: Resolve, ...records: (typeof site)[]) =>
+  (await lined(records, 'yaks.app', 'www.ada.com', resolve))
+    .map((r) => r.purpose)
+
+let adds = 'Makes www.ada.com show your yaks.app site.'
+
+test('a name already pointing elsewhere is changed, naming where it points', async () => {
+  equal(
+    await lines(dns({ name: site.name, type: 5, data: 'ada.com.' }), site),
+    [
+      'Change the record for www.ada.com from ada.com to origin.saas.yaks.app.',
+    ],
+  )
+})
+
+test('a name holding nothing, or the value asked, gets the record added', async () => {
+  equal(await lines(dns(), site), [adds])
+  equal(
+    await lines(
+      dns({ name: site.name, type: 5, data: 'Origin.saas.yaks.app.' }),
+      site,
+    ),
+    [adds],
+  )
+})
+
+test('a TXT goes beside the TXT its name already holds', async () => {
+  let name = '_check.www.ada.com'
+  equal(
+    await lines(dns({ name, type: 16, data: '"old"' }), {
+      type: 'TXT',
+      name,
+      value: 'new',
+    }),
+    ['Lets yaks.app confirm that you control www.ada.com.'],
   )
 })
 

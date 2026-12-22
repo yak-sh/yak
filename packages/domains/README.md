@@ -101,6 +101,9 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
   person adds is for. A TXT record lets `platform` confirm that the person
   controls `name`; any other makes `name` show the person's site on `platform`.
   The setup step names each record by it, in place of its type and name.
+- `lined(records, platform, name, resolve)`: each record with that line as
+  `purpose`. Where a record's name already holds another CNAME, the line says to
+  change it and names the value it has now.
 - `forwarded(bare, get?)`: whether `http://<bare>/` redirects to `www.<bare>`.
 - `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
   directions for the provider the nameservers name, its DNS page, and whether it

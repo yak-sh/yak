@@ -185,7 +185,8 @@ TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
 A domain that is not serving yet is also a step for the space's owners in
 **Finish setting up**, the card on their space's pages: adding its records,
 written for the provider the domain's nameservers belong to (where to click, a
-button to its DNS page, and each record's name and value to copy). It says what
+button to its DNS page, and each record's name and value to copy). Where a name
+already points somewhere else, its record says to change that one. It says what
 is still pending and checks itself off once the domain is live, so a person who
 attaches a domain for someone else can leave the DNS change to them. A domain
 bought on yaks.app has no step, since its records are written for the buyer, and

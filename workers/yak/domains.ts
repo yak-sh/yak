@@ -58,7 +58,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
-import { forwardingOf, purposeOf } from '@yaks/domains/setup'
+import { forwardingOf, lined } from '@yaks/domains/setup'
 import {
   doh,
   nearestZone,
@@ -242,15 +242,17 @@ export let pointingOf = async (
   let given = now?.records.length
     ? now.records
     : records(row.name, env, row.verification)
-  let to = pointAt(
-    given.map((r) => ({
-      ...r,
-      found: hasArrived(how, r),
-      purpose: purposeOf(hostApex(env), row.name, r.type),
-    })),
-    zone,
-    host,
+  let asked = await lined(
+    given.map((r) => ({ ...r, found: hasArrived(how, r) })),
+    hostApex(env),
+    row.name,
+    // Unanswered, the record reads as one to add.
+    (name, type) =>
+      lookup(env, name, type).catch((e) =>
+        report(e, 'look up a record', name) ?? { Status: 2 }
+      ),
   )
+  let to = pointAt(asked, zone, host)
   return {
     ...base,
     live: now?.stage == 'active',
