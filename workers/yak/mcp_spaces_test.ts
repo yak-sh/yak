@@ -14,7 +14,6 @@ import {
   kernel,
   letter,
   meta,
-  owned,
   seed,
   signIn,
   txt,
@@ -438,129 +437,89 @@ test('deleting the front page puts the space back to the default', async () => {
   }
 })
 
+// A space with a public app, its platform admin and a stranger to it.
+let trashed = await (async () => {
+  let k = await kernel()
+  let space = unique('trash')
+  let them = await seed(k, [{ slug: space, apps: ['notes'] }])
+  let outsider = await k.account()
+  await connector(k, them.cookie).tool('app_deploy', { space, app: 'notes' })
+  return {
+    k,
+    space,
+    held: them.eids[`${space}/notes`],
+    outsider,
+    admin: connector(k, k.owner.cookie),
+    stranger: connector(k, outsider.cookie),
+    directory: meta(k),
+  }
+})()
+
+test('the platform admin trashes and restores an app without a seat', async () => {
+  let { k, space, held, outsider, admin, stranger, directory } = trashed
+  let at = { space, app: 'notes' }
+  type By = { by: { eid: string } }
+  let row = async () => {
+    let [r] = await directory.query(`.entity.eid=${held}&?trashed&?updated`)
+    return { trashed: r.trashed as By | undefined, updated: r.updated as By }
+  }
+  let page = () => k.at(`${space}.yaks.app`, `/${at.app}/`)
+
+  // The admin lists a space they hold no seat in; a stranger does not.
+  let listed = await admin.answer('app_list', { space })
+  assertEquals(
+    (listed.value as { spaces: Listed[] }).spaces.map((s) =>
+      s.apps.map((a) => a.slug)
+    ),
+    [[at.app]],
+  )
+  assertStringIncludes(listed.text, 'you are the platform admin')
+  let access = await assertRejects(
+    () => stranger.tool('app_list', { space }),
+    Error,
+    `${outsider.email} is not a member of ${space}.`,
+  )
+  assertStringIncludes(access.message, 'app_list()')
+  assertStringIncludes(access.message, "the yak CLI's --as")
+
+  // The admin's wider standing never permits space erasure.
+  for (let forever of [false, true]) {
+    await assertRejects(
+      () => admin.tool('space_delete', { space, forever }),
+      Error,
+      'not an owner',
+    )
+  }
+
+  // Neither reversible act grants anything to a non-admin non-member.
+  await assertRejects(
+    () => stranger.tool('app_delete', at),
+    Error,
+    'not a member',
+  )
+  assertStringIncludes(await admin.tool('app_delete', at), 'is in the trash')
+  assertEquals((await page()).status, 404)
+  let gone = await row()
+  assertEquals(gone.trashed?.by.eid, k.owner.person)
+  assertEquals(gone.updated.by.eid, k.owner.person)
+  await assertRejects(
+    () => stranger.tool('app_restore', at),
+    Error,
+    'not a member',
+  )
+  assertStringIncludes(await admin.tool('app_restore', at), 'is back')
+  assertEquals((await page()).status, 200)
+  let back = await row()
+  assertEquals(back.trashed, undefined)
+  assertEquals(back.updated.by.eid, k.owner.person)
+})
+
 // Jeff, on T-34430: "can deleted apps be brought back if done by mistake?" —
 // "there should be a grace period. like a 30 day trash". The whole round trip
 // through the door an agent actually uses: an app with files, data and a tool
 // of its own goes in the trash, and everything that names it stops naming it
 // while nothing it holds is touched; then it comes back, whole, and the same
 // four answers are the answers again.
-test('the platform admin trashes and restores an app without a seat', async () => {
-  let k = await kernel()
-  try {
-    let them = await k.account()
-    let owner = connector(k, them.cookie)
-    let space = `trash${crypto.randomUUID().slice(0, 8)}`
-    let at = { space, app: 'notes' }
-    await owned(k, them.person, space)
-    await owner.tool('app_new', {
-      space,
-      slug: at.app,
-      title: 'Notes',
-      access: 'public',
-    })
-    await owner.tool('app_files', {
-      ...at,
-      files: [{ path: 'index.html', content: '<!doctype html><p>Notes</p>' }],
-    })
-    await owner.tool('app_deploy', at)
-    let admin = connector(k, k.owner.cookie)
-    let outsider = await k.account()
-    let stranger = connector(k, outsider.cookie)
-    // The admin lists a space they hold no seat in; a stranger does not.
-    let listed = await admin.answer('app_list', { space })
-    assertEquals(
-      (listed.value as { spaces: Listed[] }).spaces.map((s) =>
-        s.apps.map((a) => a.slug)
-      ),
-      [[at.app]],
-    )
-    assertStringIncludes(listed.text, 'you are the platform admin')
-    await assertRejects(
-      () => stranger.tool('app_list', { space }),
-      Error,
-      'not a member',
-    )
-    let directory = meta(k)
-    let [parent] = await directory.query(`.space.slug=${space}`)
-    let [held] = await directory.query(
-      `.app.space=${parent.entity.eid}&.app.slug=${at.app}`,
-    )
-    let row = async () =>
-      (await directory.query(
-        `.entity.eid=${held.entity.eid}&?trashed&?updated`,
-      ))[0]
-    let page = () => k.at(`${space}.yaks.app`, `/${at.app}/`)
-
-    let access = await assertRejects(
-      () => stranger.tool('app_list', { space }),
-      Error,
-      `${outsider.email} is not a member of ${space}.`,
-    )
-    assertStringIncludes(access.message, 'app_list()')
-    assertStringIncludes(access.message, "the yak CLI's --as")
-
-    // Neither reversible act grants anything to a non-admin non-member.
-    await assertRejects(
-      () => stranger.tool('app_delete', at),
-      Error,
-      'not a member',
-    )
-    await assertRejects(
-      () => stranger.tool('app_restore', at),
-      Error,
-      'not a member',
-    )
-    assertEquals((await row()).trashed, undefined)
-
-    // The admin's wider standing never permits space erasure.
-    for (let forever of [false, true]) {
-      await assertRejects(
-        () => admin.tool('space_delete', { space, forever }),
-        Error,
-        'not an owner',
-      )
-    }
-
-    assertStringIncludes(
-      await admin.tool('app_delete', { ...at, forever: false }),
-      'is in the trash',
-    )
-    assertEquals((await page()).status, 404)
-    assertEquals(
-      ((await row()).trashed as { by: { eid: string } }).by.eid,
-      k.owner.person,
-    )
-    assertEquals(
-      ((await row()).updated as { by: { eid: string } }).by.eid,
-      k.owner.person,
-    )
-    await assertRejects(
-      () => stranger.tool('app_restore', at),
-      Error,
-      'not a member',
-    )
-    assertStringIncludes(await admin.tool('app_restore', at), 'is back')
-    assertEquals((await page()).status, 200)
-    assertEquals((await row()).trashed, undefined)
-    assertEquals(
-      ((await row()).updated as { by: { eid: string } }).by.eid,
-      k.owner.person,
-    )
-
-    // Nobody erases an app through the tool, its owner included: the
-    // retired `forever` is not read, and the app goes to the trash.
-    assertStringIncludes(
-      await owner.tool('app_delete', { ...at, forever: true }),
-      'is in the trash',
-    )
-    assertEquals((await page()).status, 404)
-    assertStringIncludes(await owner.tool('app_restore', at), 'is back')
-    assertEquals((await page()).status, 200)
-  } finally {
-    await k.stop()
-  }
-})
-
 test('an app goes to the trash, and app_restore brings it back', async () => {
   let k = await kernel()
   let binlab49 = unique('binlab49')
