@@ -108,6 +108,19 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'Menu Fold-fit, in a column',
+    h(
+      'div',
+      { style: { display: 'grid' } } as HTMLAttributes<HTMLDivElement>,
+      h(
+        Menu.Fold,
+        { mod: 'fit' },
+        h(Menu.Summary, {}, 'Snooze'),
+        h(Menu, { mod: 'below' }, h(Item, { type: 'button' }, 'Tomorrow')),
+      ),
+    ),
+  ],
+  [
     'Menu-below',
     h(
       'div',
