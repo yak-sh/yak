@@ -31,7 +31,7 @@ let plain = (value: string) => {
 // keep that value whole when the Store parses it. Already quoted values keep
 // their quotes; literal quotes are escaped when an unquoted value needs them.
 let glued = (value: string, term = false) =>
-  (/[&|]/.test(value) || (!term && /\s/.test(value))) &&
+  (/[&|]|;$/.test(value) || (!term && /\s/.test(value))) &&
     !/^(['"])[\s\S]*\1$/.test(value)
     ? JSON.stringify(value)
     : value
@@ -78,6 +78,14 @@ let piped = (search: string): string => {
   return out
 }
 
+// The space after a bundle's `;`, which a browser escapes, where a clause
+// opens the next bundle. A quoted value, its quotes escaped too, is passed
+// over whole.
+let QUOTED = /(?<=[=~<>,])(%22|%27|["'])(?:(?:\\|%5C)(?:%..|.)|(?!\1).)*\1/
+let PARTED = new RegExp(`${QUOTED.source}|;(?:%20)+(?=[.$!?*#(])`, 'gi')
+let parted = (search: string) =>
+  search.replace(PARTED, (said) => said.startsWith(';') ? ';&' : said)
+
 /**
  * A page's filter line, off the search string it arrived as: the riders
  * rewritten and every value decoded, so the whole line can be escaped once
@@ -90,8 +98,12 @@ let piped = (search: string): string => {
  */
 export let lined = (search: string, tokenize = lex): string =>
   untokens(
-    tokenize(piped(bareLine(search))).map((seg) => {
+    tokenize(parted(piped(bareLine(search)))).map((seg): string => {
       if (seg == '|') return seg
+      // A `;` written bare ends a bundle; one escaped is its value's.
+      if (/[^;];+$/.test(seg)) {
+        return lined(seg.replace(/;+$/, ''), tokenize) + ';'
+      }
       if (seg.startsWith('(')) return `(${lined(seg.slice(1, -1), tokenize)})`
       let m = OPERATOR.exec(seg)
       if (!m) return glued(plain(seg), true)
@@ -110,6 +122,9 @@ export let lined = (search: string, tokenize = lex): string =>
  */
 /// lineOf(new URL('http://h/api/query?.doc&limit=2')) -> '.doc&.limit=2'
 /// lineOf(new URL('http://h/api/query?q=id%3Dx')) -> '.entity.eid=x'
+/// lineOf(new URL('http://h/api/query?.a&limit=2; .b')) -> '.a&.limit=2;&.b'
+/// lineOf(new URL('http://h/api/query?.a=x%3B&.b')) -> '.a="x;"&.b'
+/// lineOf(new URL('http://h/api/query?.a="x; .b"')) -> '.a="x; .b"'
 /// lineOf(new URL('http://h/api/query?live=1')) -> null
 export let lineOf = (url: URL, tokenize = lex): string | null => {
   let { searchParams: params } = url

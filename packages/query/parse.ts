@@ -675,11 +675,12 @@ export let parseDot = (
     if (head == '.limit' && /^\(\d+\)$/.test(rest)) {
       throw spelled(token, `.limit=${rest.slice(1, -1)}`)
     }
-    if (dotted && rest == ';') {
+    if (dotted && rest.startsWith(';')) {
       throw new SyntaxIssue(
-        'A semicolon separates entity patterns in a rule or builder match. ' +
-          'Read one pattern per query, and follow references as .component.ref.target.property. ' +
-          'For separate reads, reuse the first query’s eids in the second.',
+        'A semicolon separates the bundles of a batch: write a space after ' +
+          'it and open each bundle with a clause, as in ' +
+          '$t .task; .comment.target=$t. A query and graph_query answer a ' +
+          'batch; a subscription or a saved query is one bundle.',
       )
     }
     // `doc.title~copy` is a clause short of its `~=`, not a word: searched,

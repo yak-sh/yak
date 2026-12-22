@@ -178,6 +178,8 @@ let one = (c: Clause): string => {
       return `#${c.comp}`
     case 'gone':
       return `-${c.comp}`
+    case 'join':
+      throw unwritable('a bundle joined to others, apart from its batch')
     case 'var':
       return c.value ? `$${c.name}=${value(c.value)}` : `$${c.name}`
   }

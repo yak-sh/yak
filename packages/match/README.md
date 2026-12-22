@@ -318,6 +318,13 @@ of the supplied array. The target itself is selected only when a cycle leads
 back to it. A path that is neither a relation tag nor a chain of reference
 properties is refused.
 
+### Batches
+
+A bundle of a [batch](../query/README.md#batches) matches when some entity
+matches each bundle it is joined to with every shared variable equal. The others
+are walked in the order their names reach them, each found by id or by a keyed
+property where the source is indexed.
+
 ### Text terms
 
 A [text term](../query/README.md#predicates-and-text) searches over every stored

@@ -7,11 +7,11 @@ import {
   json,
   type ListQuery,
 } from '@yaks/api'
-import type { Bundle, Graph, ReadOpts } from '@yaks/graph'
+import { answers, type Bundle, type Graph, type ReadOpts } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Hit } from '@yaks/fts'
 import { personalsIn } from '@yaks/member'
-import { type Line, parse, whole } from '@yaks/query'
+import { batch, bundles, type Line, parse, whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { kinded } from './app-subs.ts'
 import { storedQuery } from './client-words.ts'
@@ -25,7 +25,8 @@ export let storedWindow = async (
   line: Line,
   opts: ReadOpts,
 ): Promise<boolean> =>
-  storedQuery(line, graph.vocab.def) && !await graph.view(line, opts)
+  bundles(line).length == 1 && storedQuery(line, graph.vocab.def) &&
+  !await graph.view(line, opts)
 
 type Agg = 'count' | 'distinct' | 'tally'
 let AGGS: Agg[] = ['count', 'distinct', 'tally']
@@ -96,15 +97,18 @@ export let appRead = (options: Options): Handler => {
     // The caller's own query, read as they wrote it.
     let line = whole(url.searchParams.get('q') ?? '')
     if (url.searchParams.get('listing') == '1') {
-      line = asking(line, words, personal)
+      line = whole(
+        bundles(line).map((b) => asking(whole(b), words, personal)).join('; '),
+      )
       url.searchParams.set('q', line)
       request = new Request(url, request)
     }
     if (line.split('&').some((part) => part.startsWith('work='))) {
       throw new Refused('work lanes are not served by this store')
     }
-    options.spoke(line)
-    let agg = aggregate(line)
+    let asked = bundles(line)
+    asked.forEach(options.spoke)
+    let agg = asked.length == 1 ? aggregate(line) : undefined
     if (url.searchParams.get('trusted') == '1') {
       if (request.headers.get('x-yak-kernel') != '1') {
         throw new Refused('trusted queries require the kernel')
@@ -113,7 +117,9 @@ export let appRead = (options: Options): Handler => {
         administrative: true,
         graves: url.searchParams.get('graves') == '1',
       }
-      return agg
+      return asked.length > 1
+        ? json(await answers(options.trusted(), batch(asked), opts))
+        : agg
         ? await counted(line, agg, opts)
         : json(await options.trusted().read(line, opts))
     }

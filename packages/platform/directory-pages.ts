@@ -85,3 +85,52 @@ export let directoryEach = async <R extends Row>(
     cursor = paging.past(page.at(-1)!)
   }
 }
+
+/** A reader that sends the lines asked in one tick as one batch (@yaks/query
+ * `batch`), so paged reads begun together share each request. A batch over the
+ * Store read budget is read a line at a time, which each paging then narrows.
+ * Make one per piece of work: a line waits on the request that asked it.
+ *
+ * ```ts
+ * import { line } from '@yaks/query'
+ * import { equal } from '@yaks/testing'
+ *
+ * let sent: string[] = []
+ * let ask = batching(
+ *   (q) => (sent.push(q), Promise.resolve([])),
+ *   (q) => (sent.push(q), Promise.resolve([[], []])),
+ * )
+ * await Promise.all([ask(line`.app`), ask(line`.space`)])
+ * await ask(line`.deploy`)
+ * equal(sent, ['.app; .space', '.deploy'])
+ * ```
+ */
+export let batching = <R extends Row>(
+  read: Read<R>,
+  batch: (lines: Built) => Promise<R[][]>,
+): Read<R> => {
+  type Asked = PromiseWithResolvers<R[]> & { query: Built }
+  let waiting: Asked[] = []
+  let alone = ({ query, resolve, reject }: Asked) => {
+    read(query).then(resolve, reject)
+  }
+  let send = async () => {
+    let asked = waiting
+    waiting = []
+    if (asked.length == 1) return alone(asked[0])
+    try {
+      let all = await batch(
+        asked.map((a) => a.query).reduce((a, b) => line`${sub(a)}; ${sub(b)}`),
+      )
+      asked.forEach((a, i) => a.resolve(all[i]))
+    } catch (error) {
+      if (overBudget(error)) asked.forEach(alone)
+      else asked.forEach((a) => a.reject(error))
+    }
+  }
+  return (query) => {
+    let one = { ...Promise.withResolvers<R[]>(), query }
+    if (waiting.push(one) == 1) queueMicrotask(send)
+    return one.promise
+  }
+}

@@ -140,6 +140,7 @@ All exports are available from `@yaks/query`.
 | Walks                     | `walk`, `WALK_LIMIT`, `WALK_DEPTH`                                                                             |
 | Directives and references | `order`, `near`, `refs`, `hasRefs`, `count`, `distinct`, `tally`, `fields`, `field`, `every`, `limit`, `after` |
 | Accessors                 | `clauses`, `directive`, `orderOf`, `nearOf`, `windowOf`                                                        |
+| Batches                   | **`batch`**, `bundles`, `Join`, `Joined`, `Slot`                                                               |
 | Rule instructions         | **`ensure`**, `gate`, `mutable`, `gone`, `resource`, `variable`, `declared`, `Declares`, `Set`                 |
 | Multi-entity matches      | `parseMatch`, `MatchPart`                                                                                      |
 | Time literals             | `isTimeLiteral`, `timeSpan`, `timeInstant`, `timeEdges`, `unitMs`, `Span`, `Edge`                              |
@@ -451,6 +452,48 @@ equal(nearOf(query), 'T-42')
 equal(windowOf(query), { limit: 2, after: 'book:dune' })
 equal(cursor('T-3'), 3)
 equal(cursor('book:dune'), undefined)
+```
+
+## Batches
+
+A **batch** is several queries in one line, separated by `;`. Each is a
+**bundle**, describes one entity, and has an answer of its own. A **variable**,
+`$name`, joins them: alone in a bundle it is the bundle's entity, sugar for
+`.entity.eid=$name`, and as a value it is that property's. A name used twice is
+an equality; used once it constrains nothing.
+
+```
+$post .post .comments>=1 .limit=10; .comment.target=$post
+```
+
+The first answer is the posts, the second the comments on any post the first
+bundle's filters match. The order of the bundles does not matter to the join,
+and bundles sharing no name are read independently. A directive shapes its own
+bundle's answer after the join, so the `.limit` above cuts the posts listed and
+not the comments.
+
+A `;` separates bundles where it ends a term and every bundle opens with a
+clause. One inside quotes, a group or a word is text, so `don't stop; now` is a
+search and `.a.b=x;y` a value. A variable joins on `=` alone, as a clause of its
+own: one inside `( | )` is refused.
+
+`bundles()` splits a line and `batch()` parses it, answering one query per
+bundle. Each carries the others as a `join` clause, so an evaluator answers it
+as it answers any query. @yaks/sql and @yaks/match compile that clause, and
+[@yaks/graph](../graph/README.md#batches) `answers()` reads the whole batch. A
+joined query has no text of its own; `stringify()` refuses it. `parse()`, a
+subscription and a saved query take one bundle.
+
+```ts
+import { batch, bundles, parse } from '@yaks/query'
+import { equal } from '@yaks/testing'
+
+equal(bundles('.task; .doc.title="a; b"'), ['.task', '.doc.title="a; b"'])
+equal(batch('.task; .doc'), [parse('.task'), parse('.doc')])
+equal(
+  batch('$t .task; .comment.target=$t').map((q) => q.clauses.at(-1)!.kind),
+  ['join', 'join'],
+)
 ```
 
 ## Rule instructions

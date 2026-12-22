@@ -51,6 +51,8 @@ import type {
   Count,
   Distinct,
   Fields,
+  Join as Joining,
+  Joined,
   Limit,
   Or,
   Order,
@@ -3825,6 +3827,120 @@ let carried = (ctx: Ctx, c: Pred): boolean => {
 let readsLadder = (ctx: Ctx, key: string): boolean =>
   !!ctx.derived[key] && declared(ctx.derived[key]) === ladders(ctx.v)[key]
 
+// The other bundles of a batch as a condition on this row (@yaks/query
+// batch.ts): each is a statement of its own giving its slots as columns, they
+// are joined on the names they share, and this row's slots are sought among
+// what is left. Each reads through this statement's dialect, so a scope hides
+// from the join what it hides from the answer.
+//
+// A name every slot of which holds an entity is compared by integer id, any
+// other by its value. Under an entity scope a reference's id still names a
+// target the reader may not see, so ids are compared only where one slot is an
+// entity the scope admitted; two references are compared by the eid the scope
+// lets them read, which for a hidden target is nothing.
+let batched = (ctx: Ctx, c: Joining): Cond => {
+  if (ctx.owner || ctx.spine) {
+    throw new Unsupported('a batch joined through this row')
+  }
+  let itself = (path: string[]) => path.join('.') == 'entity.eid'
+  let scoped = !!ctx.visibility?.entity
+  let rooted = new Set(
+    [c, ...c.with].flatMap((p) => p.slots).filter((s) => itself(s.path))
+      .map((s) => s.name),
+  )
+  let mine = new Map(c.slots.map(({ path }) => {
+    let at = path.join('.')
+    return [
+      at,
+      itself(path)
+        ? { expr: `"entity"."eid"`, key: ctx.d.ownerKey('entity') }
+        : resolveField(ctx, at, undefined, true),
+    ] as const
+  }))
+  let parts = c.with.map((p) => joinedPart(ctx, p))
+  let all = [
+    ...c.slots.map((s) => ({ ...s, field: mine.get(s.path.join('.'))! })),
+    ...parts.flatMap((p) => p.slots),
+  ]
+  let byId = (name: string) =>
+    (!scoped || rooted.has(name)) &&
+    all.every((s) => s.name != name || s.field.key != null)
+  let read = (s: { name: string; field: Pick<Field, 'expr' | 'key'> }) =>
+    raw(byId(s.name) ? s.field.key! : s.field.expr)
+  // One value for each name of this row, any other slot of it equal to that.
+  let own = new Map<string, Cond>(), same: Cond[] = []
+  for (let s of all.slice(0, c.slots.length)) {
+    let at = own.get(s.name)
+    if (at) same.push(eq(at, read(s)))
+    else own.set(s.name, read(s))
+  }
+  if (!parts.length) return and(...same)
+  // The same across the others, each a derived table under an alias.
+  let first = new Map<string, Cond>(), on: Cond[] = []
+  let tables = parts.map((p, i) => {
+    let as_ = `__b${i}`
+    let cols = p.slots.map((s, k) => {
+      let here = col(`s${k}`, as_), at = first.get(s.name)
+      if (at) on.push(eq(at, here))
+      else first.set(s.name, here)
+      return as(read(s), `s${k}`)
+    })
+    return from(select({ ...p.select, cols, order: [] }), as_)
+  })
+  let names = [...own.keys()].filter((n) => first.has(n))
+  let set = select({
+    cols: names.map((n) => first.get(n)!),
+    from: tables,
+    where: and(...on),
+  })
+  let sought = names.map((n) => own.get(n)!)
+  let test = among(
+    sought.length == 1
+      ? sought[0]
+      : raw(`(${sought.map((e) => inline(e, ctx.v)).join(', ')})`),
+    set,
+  )
+  return and(...same, test)
+}
+
+// One other bundle: its statement, and each of its slots as it reads there.
+let joinedPart = (ctx: Ctx, { query, slots }: Joined) => {
+  let fields = new Map<string, Field>()
+  let select = prepared(
+    query,
+    ctx.v,
+    {
+      absent: ctx.absent,
+      schema: ctx.schema,
+      compounds: ctx.compounds,
+      backed: ctx.backed,
+      tags: ctx.tags,
+      derived: ctx.derived,
+      now: ctx.now,
+      archetypes: ctx.archetypes,
+      extend: ctx.ext.map(({ begin: _, ...rest }) => rest),
+      unordered: true,
+    },
+    ctx.d,
+    slots.map((s) => s.path.join('.')),
+    undefined,
+    undefined,
+    fields,
+  ).lower()
+  return {
+    select,
+    slots: slots.map((s) => {
+      let path = s.path.join('.'), field = fields.get(path)!
+      return {
+        ...s,
+        field: path == 'entity.eid'
+          ? { ...field, key: ctx.d.ownerKey('entity') }
+          : field,
+      }
+    }),
+  }
+}
+
 // One filter clause compiled to a condition. Directives are removed before this
 // runs.
 let clause = (ctx: Ctx, c: Clause): Cond => {
@@ -3841,6 +3957,7 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
   if (c.kind == 'or') return union(ctx, (c as Or).clauses)
   if (c.kind == 'refs') return refsUnion(ctx, c)
   if (c.kind == 'walk') return walk(ctx, c)
+  if (c.kind == 'join') return batched(ctx, c)
   if (c.kind == 'pred') {
     if (c.path[0] == 'kind' && c.path.length == 1) {
       return kindScope(ctx, flat(c.value))

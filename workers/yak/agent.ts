@@ -813,6 +813,8 @@ let held = (
     revive: nope('transaction'),
   }
   self = {
+    // Each store is asked its own line, so a batch is joined here.
+    apart: true,
     trash: (eids, page) => fresh(() => trashed(ctx.env, reach, eids, page)),
     install: () => {},
     read: bundles,

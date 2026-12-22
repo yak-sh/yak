@@ -37,10 +37,10 @@ import {
 } from './read.ts'
 import { check, EXISTS, numeric } from './value.ts'
 import { search } from './text.ts'
+import { BY, chained, isRef } from './path.ts'
+import { joining } from './join.ts'
 
-/** The package name an `Unsupported` error carries, so a refusal reports which
- * of the two evaluators refused. */
-export let BY = '@yaks/match'
+export { BY, chained }
 
 /**
  * A compiled test: does this bundle satisfy the clause? The whole bundle array
@@ -245,23 +245,6 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Arm => {
   }
   let { hit, needs } = scalar(ctx, hop, p)
   return arm((b, among) => hit(b, among), needs)
-}
-
-let isRef = (v: Vocab, hop: Hop) =>
-  v.prop(hop.comp, hop.prop)?.category == 'ref'
-
-/** Refuses a path that has a hop before its leaf that is not a reference
- * property, the one thing a path can follow. */
-export let chained = (v: Vocab, hops: Hop[]): void => {
-  for (let h of hops.slice(0, -1)) {
-    if (!isRef(v, h)) {
-      throw new Unsupported(
-        'a path',
-        `.${h.comp}.${h.prop} is not a reference`,
-        BY,
-      )
-    }
-  }
 }
 
 // A dereference path: a chain of one-to-one lookups through reference
@@ -608,6 +591,7 @@ export let compile = (ctx: Ctx, c: Clause): Arm => {
   }
   if (c.kind == 'refs') return arm(refs(ctx, c), [], false)
   if (c.kind == 'walk') return arm(walk(ctx, c), [], false)
+  if (c.kind == 'join') return arm(joining(ctx, c, compile), [], false)
   if (c.kind == 'pred') {
     // A piece of an id asks for the eids starting with it, as SQL reads it.
     let fragment = idFragment(c)

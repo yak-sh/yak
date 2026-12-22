@@ -1456,7 +1456,7 @@ export let pruned = async (
     // Each app's referrers on their own, so what the sweep reads is each
     // app's rows once. What lands after is younger than GRACE, which keeps
     // its bytes whatever these say.
-    let [pins, drafts] = await Promise.all([dir.pins(app), dir.drafts(app)])
+    let pins = await dir.pins(app)
     let root = prefix.split('/')[0]
     let stage = releasesPrefix({ store: root }, app)
     let sources = new Set(
@@ -1520,7 +1520,7 @@ export let pruned = async (
       else paths.set(row.path, [row])
     }
     let gone: string[] = []
-    let open = new Set(withLegacy(app, drafts).map((d) => d.eid))
+    let open = new Set(withLegacy(app, pins.drafts).map((d) => d.eid))
     for (let rows of paths.values()) {
       let all = newest(rows)
       let keep = new Set(kept(all, now, open))

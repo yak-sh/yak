@@ -2,6 +2,7 @@
 export * from './ast.ts'
 export * from './parse.ts'
 export * from './map.ts'
+export * from './batch.ts'
 export * from './time.ts'
 export * from './stringify.ts'
 export * from './line.ts'

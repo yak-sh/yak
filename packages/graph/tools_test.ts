@@ -296,6 +296,29 @@ await graphTests(async ({ test, store }) => {
     query.run({ entity: { eid: 'c' }, call: { args } }, shelf) as Promise<
       Bundle[]
     >
+  test('graph_query answers a batch with one answer per bundle', async () => {
+    let value = async (args: Record<string, unknown>) => {
+      let [said] = await found(args)
+      let { value } = said.output as { value: (Bundle[] | { count: number })[] }
+      return value.map((one) =>
+        Array.isArray(one) ? one.map((b) => b.entity.eid) : one
+      )
+    }
+    let one = '$b .book.title="Dragon 1"'
+    assertEquals(await value({ q: `${one}; $b .book .count` }), [
+      ['book-1'],
+      { count: 1 },
+    ])
+    // what narrows q narrows each bundle, and a search keeps its best window
+    assertEquals(
+      await value({ q: '.book; .book .count', filters: [one.slice(3)] }),
+      [['book-1'], { count: 1 }],
+    )
+    let [best] = await value({ q: '.book dragon; .book .count' })
+    assertEquals((best as string[]).length, BEST)
+    await assertRejects(() => found({ q: `${one}; ?book` }), Refused)
+    await assertRejects(() => found({ q: `${one}; *` }), Refused)
+  })
   let searched = async (args: Record<string, unknown>) =>
     (await found(args)).length
 

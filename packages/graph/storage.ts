@@ -361,6 +361,9 @@ export type Storage = {
     before: string,
     page: { after?: string; limit: number; referenced?: boolean },
   ) => Graves | Promise<Graves>
+  /** Whether this storage passes its queries on to several stores as text, so
+   * no one of them can join the bundles of a batch (./batch.ts). */
+  apart?: boolean
   /** Evaluate matches against committed data without opening a write unit. */
   bindings?: Tx['bindings']
   /** The absolute path of the file it keeps its pages in, on the computer

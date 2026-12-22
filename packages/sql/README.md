@@ -917,6 +917,13 @@ cycles and limits results to the query package's `WALK_LIMIT`. An explicit depth
 bound includes depth in the recursion. Every step of a chained path traverses
 the whole chain; every hop must be a reference.
 
+A bundle of a [batch](../query/README.md#batches) carries a `join` clause. It
+compiles to a test of the row's own slots against a select joining the other
+bundles, each a derived table bound through the same dialect, so a visibility
+scope covers them too. Variables that hold entities compare integer ids where
+one of their slots is an entity the scope admitted, and eids elsewhere. A joined
+query is lowered on every call rather than kept by shape.
+
 ## Rule compilation
 
 A **Plan** is the shape `rule` accepts for a

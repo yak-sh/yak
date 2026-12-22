@@ -79,6 +79,10 @@ changes, rather than every stored component. `?check=1` runs the write pipeline
 and rolls the transaction back; effects do not run. It reserves nothing and
 provides no transaction across graphs. A subsequent write can still fail.
 
+A [batch](../query/README.md#batches), such as `$t .task; .comment.target=$t`,
+is answered by an array holding each bundle's answer in order. `live=1` and
+`/ws` take one bundle.
+
 `GET /query?live=1&q=…` uses the subscription registry's `snapshot`: stored
 bundles with current relayed values. Ordinary `/query` reads stored data,
 including saved relayed values. A saved value does not count as a connected

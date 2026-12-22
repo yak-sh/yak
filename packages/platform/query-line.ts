@@ -1,6 +1,7 @@
 import {
   after,
   bareLine,
+  batch,
   fields,
   kinded,
   limit,
@@ -29,6 +30,7 @@ import { overBudget } from '@yaks/platform/directory-pages'
 export let scope = (line: string) => {
   let segs = tokens(bareLine(line))
   let said = segs.find((s) => /^\.in=/.test(s))?.slice(4)
+    .replace(/;+$/, '')
   return { said, line: untokens(segs.filter((s) => !/^\.in=/.test(s))) }
 }
 
@@ -65,10 +67,12 @@ let indexed: Extension = {
  * A newly readable query must keep its retry, including projections whose
  * syntax the older compiler refused. */
 let compileLine = (line: string, vocab: Vocab) => {
-  let query = kinded(vocab, parse(line))
-  compile(projection(vocab, query)?.query ?? query, vocab, {
-    extend: [indexed],
-  })
+  for (let one of batch(line)) {
+    let query = kinded(vocab, one)
+    compile(projection(vocab, query)?.query ?? query, vocab, {
+      extend: [indexed],
+    })
+  }
 }
 
 export let readable = (line: string, vocab: Vocab): boolean => {
