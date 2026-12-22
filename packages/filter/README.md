@@ -9,10 +9,11 @@ completion to the field behavior of
 ## Terms
 
 A **field** is one place a query is typed, named by an id its host chooses
-(`search`, `filter:<board>`). The **host** is the code that shows the field and
-supplies what it cannot know. The **page graph** is the host's front-end graph,
-a local [@yaks/client](../client/README.md) over RAM. A field's **list** is the
-candidates offered at the caret; it is open while it has any.
+(`search`, `filter:<board>`). Its host, in [@yaks/ux](../ux/README.md)'s sense,
+is the code that shows it and supplies what it cannot know. The **page graph**
+is the host's front-end graph, a local [@yaks/client](../client/README.md) over
+RAM. A field's **list** is the candidates offered at the caret; it is open while
+it has any.
 
 ## Use
 

@@ -11,10 +11,10 @@ A **thread** here is a Deno or browser Worker, started by `thread(module)`. Its
 **roles** ([@yaks/host](../host/README.md#assembly)'s word) name what it serves:
 `effects` is the [effects](../effects/README.md) pool, and any other role is a
 **service**, a callback held under a [lease](../effects/README.md) so one holder
-runs it at a time. A thread's **duties** are the work of those roles. Its
-**opening module** is the module it imports, which composes the roles. The
-**owning graph** is the graph that holds the data, when it is not the thread's
-own.
+runs it at a time. A thread's duties, [effects](../effects/README.md)' word, are
+the work of those roles. Its **opening module** is the module it imports, which
+composes the roles. The **owning graph** is the graph that holds the data, when
+it is not the thread's own.
 
 ## Running a thread
 
@@ -97,6 +97,7 @@ For a graph that stays in the page, the opening module loads its vocabulary and
 obtains authoritative graph access with `remote(port, vocab)`:
 
 ```ts ignore
+// Needs the application's own `./domain.ts`.
 import { effects } from '@yaks/effects'
 import { remote, roles, type Start } from '@yaks/threads'
 import { handlers, vocab } from './domain.ts'
@@ -125,6 +126,7 @@ export let open = async ({ me, roles: mine, port }: Start) => {
 The owning page supplies that graph:
 
 ```ts ignore
+// Needs a page's graph and its built opening module.
 import { thread } from '@yaks/threads'
 
 let aside = thread(new URL('./domain-thread.js', import.meta.url))
