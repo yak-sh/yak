@@ -1714,6 +1714,7 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
       [gmail.asked?.name, gmail.asked?.available],
       ['gmail', undefined],
     )
+    assertEquals(gmail.standIns?.['google-mail'], 'gmail')
     let unavailable = await connectionsOf(s.p.env, s.space, s.person, {
       add: 'account-host',
     })

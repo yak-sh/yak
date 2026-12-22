@@ -332,6 +332,9 @@ export type Connections = {
   /** the integration whose hash was opened (`?detail=<name>`), while this
    * space has none through it */
   asked?: Offered
+  /** a broker's listing names, to the built integration standing in for each
+   * (@yaks/connections `standIn`), so an address naming a listing opens it */
+  standIns?: Record<string, string>
   /** The available services grouped by category, or the current search results. */
   catalog?: Catalog
   /** the connection whose hash was opened (`?detail=<eid>`), shown whole

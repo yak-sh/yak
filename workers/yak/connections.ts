@@ -746,6 +746,11 @@ export let connectionsOf = async (
   let available = roster.filter((app) => !app.trashed)
     .map((app) => ({ app: app.eid, title: app.title || app.slug }))
   let listed = new Set(listing.map((b) => b.entity.eid))
+  let standIns = Object.fromEntries(built.flatMap((i) => {
+    let listing = i.broker?.integration
+    let as = listing && standIn(built, listing, BROKER)?.name
+    return as && as != listing ? [[listing, as]] : []
+  }))
   let all = [...held, ...mine]
   // A sign-in finished at a broker shows as connected on this very read:
   // settled from the rows just read, and read again only once one connected.
@@ -1050,6 +1055,7 @@ export let connectionsOf = async (
     ...at.open ? { open: at.open } : {},
     enable,
     ...asked ? { asked } : {},
+    standIns,
     ...ceilings(here.tier, here)?.connections == null
       ? {}
       : { plan: { tier: here.tier, held: holding(held, here.eid) } },

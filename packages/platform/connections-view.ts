@@ -1697,14 +1697,16 @@ let CUSTOM_CONNECTION = 'new:custom'
 
 /** Whether `c` holds what `opened` names, or was read for it: a dialog the
  * page draws without asking the server again. */
-export let holds = (c: Connections, opened: string): boolean =>
-  opened == NEW_MCP || opened == CUSTOM_CONNECTION || c.open == opened ||
-  c.list.some((one) => one.eid == opened || one.integration == opened) ||
-  c.borrowed.some((b) => b.eid == opened) ||
-  !!c.mcp?.servers.some((s) => mcpKey(s) == opened) ||
-  c.services.some((s) => serviceKey(s.name) == opened) ||
-  !!c.trash?.some((one) => retainedKey(one) == opened) ||
-  [c.asked, ...c.built].some((i) => i?.name == opened)
+export let holds = (c: Connections, opened: string): boolean => {
+  let name = c.standIns?.[opened] ?? opened
+  return name == NEW_MCP || name == CUSTOM_CONNECTION || c.open == opened ||
+    c.list.some((one) => one.eid == name || one.integration == name) ||
+    c.borrowed.some((b) => b.eid == name) ||
+    !!c.mcp?.servers.some((s) => mcpKey(s) == name) ||
+    c.services.some((s) => serviceKey(s.name) == name) ||
+    !!c.trash?.some((one) => retainedKey(one) == name) ||
+    [c.asked, ...c.built].some((i) => i?.name == name)
+}
 
 // A connection's dialog is named by its service, or by its eid when the
 // space holds more than one of that service.
@@ -1730,6 +1732,7 @@ export let chosen = (
   opened: string | null,
 ): { key: string | null; label: string } => {
   let integrations = integrationsOf(c)
+  opened = opened && (c.standIns?.[opened] ?? opened)
   let open = opened
     ? c.list.find((one) => one.eid == opened || one.integration == opened)
     : undefined

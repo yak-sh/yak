@@ -43,6 +43,21 @@ test('the dialog shows what the page was opened on, keeping every other body hid
   )
 })
 
+test('a listing’s name opens the service standing in for it', () => {
+  let standIns = { 'google-cal': 'cal' }
+  let offer = page(undefined, connections({ standIns, open: 'google-cal' }))
+  equal(dialog(offer).title, 'Connect cal')
+  let held = page(
+    undefined,
+    connections({
+      standIns,
+      open: 'google-cal',
+      list: [shown('cal', 'held')],
+    }),
+  )
+  equal(dialog(held).title, 'cal')
+})
+
 test('a missing detail is reported beside the list on the server’s first paint', () => {
   let missing = page(undefined, connections({ open: 'nope' }))
   equal(dialog(missing).open, false)
