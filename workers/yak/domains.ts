@@ -59,6 +59,13 @@ import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
 import { forwardingOf, purposeOf } from '@yaks/domains/setup'
+import {
+  doh,
+  nearestZone,
+  type Reply,
+  takesMail,
+  type Type,
+} from '@yaks/domains/doh'
 import type { Pointing } from '@yaks/platform/blockers'
 
 export let needsHostnames = (env: Host = {}) =>
@@ -139,27 +146,10 @@ export let ownership = async (env: Env, record: Partial<Rec> | null) => {
   })
 }
 
-// What DNS answers for one name and type, through DNS over HTTPS. `Status` is
-// the DNS response code: 0 an answer (perhaps empty), 3 no such name.
-type Reply = {
-  Status: number
-  Answer?: { name: string; type: number; data: string }[]
-}
-
-let lookup = async (env: Env, name: string, type: 'TXT' | 'MX' | 'NS') => {
-  let at = new URL(env.DNS_API ?? 'https://cloudflare-dns.com/dns-query')
-  at.searchParams.set('name', name)
-  at.searchParams.set('type', type)
-  let r = await fetch(at, {
-    headers: { accept: 'application/dns-json' },
-    signal: AbortSignal.timeout(5000),
-  })
-  if (!r.ok) {
-    await r.body?.cancel()
-    throw new Error(`${type} lookup for ${name} answered ${r.status}`)
-  }
-  return await r.json() as Reply
-}
+// What DNS answers for one name and type: `doh` in @yaks/domains asks the server
+// `env.DNS_API` names. `fetch` is read at the call, so a stub of it is heard.
+let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
+  doh(globalThis.fetch, env.DNS_API)(name, type)
 
 /**
  * Where a hostname's mail goes (D-415): the hostname itself when it is an
@@ -175,11 +165,8 @@ export let mailHost = async (env: Env, host: string) => {
   if (reply.Status != 0 && reply.Status != 3) {
     throw new Error(`MX lookup for ${host} answered DNS status ${reply.Status}`)
   }
-  let mx = (reply.Answer ?? []).some((a) => a.type == 15)
-  return mx ? `mail.${host}` : host
+  return takesMail(reply) ? `mail.${host}` : host
 }
-
-let bare = (name: string) => name.toLowerCase().replace(/\.$/, '')
 
 /** Where `host`'s DNS is managed: the zone holding it and that zone's
  * nameservers, found by asking for the NS records of the name and of each
@@ -189,12 +176,7 @@ export let zoneOf = async (env: Env, host: string) => {
   let labels = host.split('.')
   let names = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
   let replies = await Promise.all(names.map((n) => lookup(env, n, 'NS')))
-  for (let [i, reply] of replies.entries()) {
-    let ns = (reply.Answer ?? [])
-      .filter((a) => a.type == 2 && bare(a.name) == names[i])
-      .map((a) => bare(a.data))
-    if (ns.length) return { zone: names[i], ns }
-  }
+  return nearestZone(names, replies)
 }
 
 // The domain a person registered, when DNS cannot say: `host` itself at an

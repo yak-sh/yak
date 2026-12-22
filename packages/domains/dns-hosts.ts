@@ -22,6 +22,8 @@
  * @module
  */
 
+import { plain } from './doh.ts'
+
 /** A DNS record as a person adds it: its type, name and value. */
 export type Rec = { type: string; name: string; value: string }
 
@@ -456,8 +458,6 @@ export let DNS_HOSTS: DnsHost[] = [
     ),
   },
 ]
-
-let plain = (name: string) => name.toLowerCase().replace(/[.]$/, '')
 
 /** The provider whose nameservers these are, or undefined when none is known;
  * a domain split across providers is the first one's. */
