@@ -17,7 +17,8 @@ import { knownOptions, Refused } from '@yaks/graph/errors'
 import { parse } from '@yaks/query'
 import { during, parent, peek, scope } from '@yaks/trace'
 import { type Authenticate, signed } from './actor.ts'
-import { bodyChunks, poured, readBody, WRITE_BYTES, writeSize } from './body.ts'
+import { poured, readBody } from './body.ts'
+import { filled, importType, lines, overChunk } from './import.ts'
 import { fault, json, refusal, refuse, type Tags } from './refuse.ts'
 import { published } from './publish.ts'
 import {
@@ -49,56 +50,8 @@ export type WriteContext = (
   bundles: Bundle[],
 ) => Bundle[] | Promise<Bundle[]>
 
-/**
- * How many bundles go into one transaction when an import arrives one bundle
- * per line. It is the width the D1 adapter's round-trip limit counts — 50
- * bundles cost the same two round trips as one (packages/d1 `hops_test.ts`) —
- * so a chunk is as wide as the network carries for free.
- */
-export let CHUNK = 50
-
+export { CHUNK } from './import.ts'
 export { poured }
-
-let CHUNK_BYTES = 1024 * 1024
-
-// The body's lines as they arrive, each with the 1-based number it was on.
-// Nothing is held but the line being read and the tail of the last read, so a
-// 10 MB import is never a 10 MB string and never one `JSON.parse`.
-let lines = async function* (
-  request: Request,
-): AsyncGenerator<[number, string]> {
-  let decoder = new TextDecoder()
-  let held: string[] = []
-  let length = 0
-  let at = 0
-  let parts = function* (text: string): Generator<[number, string]> {
-    let from = 0
-    while (from < text.length) {
-      let end = text.indexOf('\n', from)
-      let part = text.slice(from, end < 0 ? undefined : end)
-      length += part.length
-      if (2 * length > WRITE_BYTES) {
-        throw Object.assign(writeSize(), { line: at + 1 })
-      }
-      if (part) held.push(part)
-      if (end < 0) break
-      let line: [number, string] = [++at, held.join('')]
-      held = []
-      length = 0
-      yield line
-      from = end + 1
-    }
-  }
-  for await (let bytes of bodyChunks(request)) {
-    for (let i = 0; i < bytes.length; i += 64 * 1024) {
-      yield* parts(decoder.decode(bytes.subarray(i, i + 64 * 1024), {
-        stream: true,
-      }))
-    }
-  }
-  yield* parts(decoder.decode())
-  if (length) yield [++at, held.join('')]
-}
 
 // Which bundle of a refused chunk caused the refusal. A chunk is one
 // transaction, so the error names the whole chunk and not a line — and
@@ -230,12 +183,12 @@ export let pour = (
     try {
       for await (let [n, line] of lines(request)) {
         if (!line.trim()) continue
-        if (held.length && size + 2 * line.length > CHUNK_BYTES) await flush()
+        if (held.length && overChunk(size, line)) await flush()
         blame = n
         held.push(decode(graph.vocab, JSON.parse(line)) as Bundle)
         at.push(n)
         size += 2 * line.length
-        if (held.length == CHUNK || size >= CHUNK_BYTES) await flush()
+        if (filled(held.length, size)) await flush()
       }
       if (held.length) await flush()
     } catch (err) {
@@ -268,7 +221,7 @@ export let pour = (
   // Standalone calls have no listener to observe completion.
   void finished.catch(() => {})
   return new Response(out.readable, {
-    headers: { 'content-type': 'application/x-ndjson' },
+    headers: { 'content-type': importType },
   })
 }
 

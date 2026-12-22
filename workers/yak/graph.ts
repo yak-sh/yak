@@ -3671,7 +3671,12 @@ export class Store extends Durable {
   #vouched = new Map<string, Vouch>()
   #rememberedVouch = new AsyncLocalStorage<Vouch | undefined>()
   #routeStanding<T>(request: Request, answer: () => T): T {
-    let vouch = request.headers.has(ROUTE_MEMORY)
+    // A dry run can rehearse a visitor's write with editor standing on the
+    // sample. That standing must never outlive the request.
+    let url = new URL(request.url)
+    let check = request.method == 'POST' && url.pathname == '/apply' &&
+      url.searchParams.has('check')
+    let vouch = request.headers.has(ROUTE_MEMORY) || check
       ? this.#vouchOf(request)
       : undefined
     return vouch || this.#rememberedVouch.getStore()

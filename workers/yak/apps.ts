@@ -5,6 +5,7 @@ import { releasesPrefix } from '@yaks/platform/file-root'
 import { carried, fitted, unpacked } from '@yaks/platform/arrival'
 import { browsersOf } from './attribution.ts'
 import {
+  firstImport,
   poured,
   readBody,
   refuse as refusedOptions,
@@ -309,7 +310,6 @@ import { sharing } from './lib/shared.ts'
 import {
   atApp,
   barOf,
-  births,
   crowded,
   due,
   onSample,
@@ -326,7 +326,6 @@ import {
   ledgerOf,
   offeredSource,
   ownOf,
-  type Release,
   releaseFor,
   tellBorn,
   toldStores,
@@ -2245,6 +2244,7 @@ let api = async (
   mount: string,
   friendPage: boolean,
   visitor: Request,
+  first?: FirstWrite,
 ) =>
   await appDoor(
     apiAsk(req, env, dir, space, source.app, path, source.who),
@@ -2267,6 +2267,7 @@ let api = async (
       mount,
       friendPage,
       visitor,
+      first,
     )
 
 let pageVouch = async (
@@ -2353,6 +2354,8 @@ let queryStore = async (
   }
 }
 
+type FirstWrite = (req: Request) => Promise<Visit | null>
+
 // The graph and its uploaded files use the store and standing of the visit.
 export let storeApi = async (
   req: Request,
@@ -2366,6 +2369,7 @@ export let storeApi = async (
   mount: string,
   friendPage = false,
   visitor = req,
+  first?: FirstWrite,
 ) => {
   // The store client and its named modules come from the platform's assets.
   if (path == '/client.js') return platformFile(req, env, '/_client.js')
@@ -2429,7 +2433,7 @@ export let storeApi = async (
     })(req)
   }
   let headers = await pageVouch(
-    ask,
+    first ? { ...ask, who: { ...who, role: 'editor' } } : ask,
     dir,
     c,
     ['/apply', '/ws', '/vocab', '/vocab.json'].includes(path),
@@ -2642,10 +2646,39 @@ export let storeApi = async (
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     let changed = writeOwnerRefusal(req, who.person)
     if (changed) return changed
-    if (!mayPost && (!mayRead || !who.person || !friendPage)) return refused()
+    if (!first && !mayPost && (!mayRead || !who.person || !friendPage)) {
+      return refused()
+    }
     let type = req.headers.get('content-type')?.split(';')[0].trim()
+    let write = async (
+      send: (target: typeof store, check: boolean) => Promise<Response>,
+    ) => {
+      if (!first) return send(store, check)
+      // The sample only rehearses the write. In particular, a caller's own
+      // dry run never starts a visitor store or claims a birth slot.
+      let checked = await send(store, true)
+      if (check || !checked.ok) return checked
+      await checked.body?.cancel()
+      return commit((target) => send(target, false))
+    }
+    let commit = async (send: (target: typeof store) => Promise<Response>) => {
+      let own = await first!(req)
+      if (!own) return unborn(req, env, app.eid)
+      let target = appStore(env.STORE, space, {
+        ...app,
+        store: own.store,
+        blobs: own.blobs,
+      }, env)
+      let answer = await send(target)
+      if (answer.ok && !bearing(req)) {
+        tellBorn(visitor, who.via!, app.eid)
+        answer = new Response(answer.body, answer)
+        answer.headers.set(MOVED, '1')
+      }
+      return answer
+    }
     if (poured(req)) {
-      if (!mayPost) return refused()
+      if (!mayPost && !first) return refused()
       let length = Number(req.headers.get('content-length'))
       let stopped = await full(
         env,
@@ -2653,14 +2686,27 @@ export let storeApi = async (
         Number.isSafeInteger(length) && length > 0 ? length : 0,
       )
       if (stopped) return json(413, 'space_full', stopped)
-      return store(`/apply${check ? '?check=1' : ''}`, {
-        method: 'POST',
-        body: req.body,
-        headers: { 'content-type': 'application/x-ndjson' },
-      }, { ...headers, ...(await named(env, who, app)) })
+      let author = { ...headers, ...await named(env, who, app) }
+      let send = (
+        target: typeof store,
+        checking: boolean,
+        body: typeof req.body,
+      ) =>
+        target(`/apply${checking ? '?check=1' : ''}`, {
+          method: 'POST',
+          body,
+          headers: { 'content-type': 'application/x-ndjson' },
+        }, author)
+      return first && !check
+        ? firstImport(
+          req,
+          (body) => send(store, true, body),
+          (body) => commit((target) => send(target, false, body)),
+        )
+        : send(store, check, req.body)
     }
     if (type == BINARY) {
-      if (!mayPost) return refused()
+      if (!mayPost && !first) return refused()
       let bytes = await writeBytes(req).catch((error) => {
         if (error instanceof Refused) return refusedOptions(error)
         throw error
@@ -2668,11 +2714,18 @@ export let storeApi = async (
       if (bytes instanceof Response) return bytes
       let stopped = await full(env, space, bytes.byteLength)
       if (stopped) return json(413, 'space_full', stopped)
-      return store(`/apply${check ? '?check=1' : ''}`, {
-        method: 'POST',
-        body: bytes,
-        headers: { 'content-type': BINARY },
-      }, { ...headers, ...resend(req), ...(await named(env, who, app)) })
+      let title = await named(env, who, app)
+      return write((target, checking) =>
+        target(`/apply${checking ? '?check=1' : ''}`, {
+          method: 'POST',
+          body: bytes,
+          headers: { 'content-type': BINARY },
+        }, {
+          ...headers,
+          ...(!first || !checking ? resend(req) : {}),
+          ...title,
+        })
+      )
     }
     // A page that sends the write again after a 202 names it, and the store
     // answers the resend as it answered the first (@yaks/api/log `first`) rather
@@ -2691,22 +2744,23 @@ export let storeApi = async (
         sent = JSON.parse(raw)
         bundles = batched(sent)
       } catch (e) {
-        if (!mayPost) return refused()
+        if (!mayPost && !first) return refused()
         throw e
       }
-      let invited = mayRead && friendPage &&
+      let invited = !first && mayRead && friendPage &&
         await inviteFriend(env, dir, space, app, who, bundles, check)
       if (invited) return Response.json(receipt(sent, invited))
-      if (!mayPost) return refused()
-      let applied = await metaOf(store).apply(bundles, {
-        ...headers,
-        ...(await named(env, who, app)),
-        ...resend(req),
-        [ACROSS]: '1',
-      }, { check })
-      return Response.json(
-        receipt(sent, applied),
-      )
+      if (!mayPost && !first) return refused()
+      let title = await named(env, who, app)
+      return await write(async (target, checking) => {
+        let applied = await metaOf(target).apply(bundles, {
+          ...headers,
+          ...title,
+          ...(!first || !checking ? resend(req) : {}),
+          [ACROSS]: '1',
+        }, { check: checking })
+        return Response.json(receipt(sent, applied))
+      })
     } catch (e) {
       // Kept by the store's write log (@yaks/api/log): the page's edit is safe
       // and lands when the app recovers, so it is not told it failed. Nothing
@@ -3371,7 +3425,6 @@ let appAccess = async (
     who: Who,
     paper: ReturnType<typeof tokenOf>,
   ) => Promise<Response | null>,
-  newVisit?: typeof birth,
 ) => {
   let { app, path, space, bare, read: routing } = step
   let url = new URL(req.url)
@@ -3428,7 +3481,7 @@ let appAccess = async (
   //
   // The sample is every stranger's at once, so nothing writes there. The
   // worker's first write for a stranger on it gives them a store of their
-  // own, as the page's does (`moved`), and from then on the worker is served
+  // own at the apply door, and from then on the worker is served
   // from that store, its reads after the write included.
   let theirs = app
   let grant = bearing(req) && !walls
@@ -3436,6 +3489,7 @@ let appAccess = async (
     : null
   // The store the grant must name: the app's own, or the one it revisits.
   let minted = store
+  let sampleVisitor: Visitor | null = null
   let moving = false
   if (
     grant && grant.store != store &&
@@ -3448,16 +3502,7 @@ let appAccess = async (
     let own = visitor
       ? await visitOf(ledgerOf(env), visitor.via, theirs.eid)
       : null
-    if (!own && visitor && newVisit && births(path, req.method)) {
-      own = await c.time(
-        'birth',
-        () => newVisit(env, req, space, theirs, visitor),
-      )
-      if (!own) {
-        await req.body?.cancel()
-        return unborn(req, env, theirs.eid)
-      }
-    }
+    if (!own) sampleVisitor = visitor
     if (own && !own.adopted) {
       app = revisited(storeName(space, theirs), theirs, own.store, release)!
       store = own.store
@@ -3631,7 +3676,6 @@ let appAccess = async (
   // door: a form is the app's own, shown and filled by anyone (forms.ts), and
   // a sample or a copy holds none of the app's forms.
   let visit: Visiting | null = null
-  let stranger = { app: theirs, who, release: null as Release | null }
   if (!itself && !walls && visitable(app, who) && !formPath(path, req)) {
     let [own, release, invited] = await c.time('visit', () =>
       Promise.all([
@@ -3645,7 +3689,6 @@ let appAccess = async (
           : false,
       ]))
     if (!invited) {
-      stranger.release = release
       ;({ app, who, visit } = visiting(
         storeName(space, app),
         app,
@@ -3679,9 +3722,9 @@ let appAccess = async (
     opened,
     at,
     visit,
-    stranger,
     minted,
     appHandle,
+    sampleVisitor,
   }
 }
 
@@ -4016,7 +4059,6 @@ let served = async (
         !front && !bearing(request) && !paper && !webPath(path)
           ? aheadOfApp(env, dir, step, request, who, c, edge)
           : Promise.resolve(null),
-      birth,
     )
   if (edge && app.access == 'friends') return passed()
   let restricted = app.access == 'friends' ? await accessFor() : null
@@ -4224,9 +4266,9 @@ let served = async (
     opened,
     at,
     visit: stayed,
-    stranger,
     minted,
     appHandle,
+    sampleVisitor,
   } = access
   let who = visitorWho
   let format = !itself && agentPage(req, path)
@@ -4338,6 +4380,11 @@ let served = async (
     }
     // A worker coming back with a grant for a visit's store holds no app
     // role, just like the browser it answered.
+    let writing = apiPath == '/apply' && req.method == 'POST'
+    let first = writing && !edge
+      ? sampleVisitor ??
+        (visit == 'sample' ? { via: who.via!, person: who.person } : null)
+      : null
     let answerApi = () =>
       api(
         req,
@@ -4354,6 +4401,10 @@ let served = async (
         at,
         !who.appToken && !itself && !opened?.attached && (!walls || !!opened),
         visitor,
+        first
+          ? (request) =>
+            c.time('birth', () => birth(env, request, space!, theirs, first))
+          : undefined,
       )
     // Upload representations get a short keep revalidated against their rows;
     // release assets and platform modules are kept as pages are.
@@ -4389,37 +4440,7 @@ let served = async (
     ) {
       return wall(reporting(tooMany(), req, at, app))
     }
-    // A stranger's first write gives their browser a store of its own, a copy
-    // of the sample, and goes there; the answer tells the page's client to
-    // open its socket again, which now reaches it.
-    let moved = visit == 'sample' && births(path, req.method)
-    if (moved) {
-      let own = await c.time(
-        'birth',
-        () =>
-          birth(env, req, space!, stranger.app, {
-            via: who.via!,
-            person: who.person,
-          }),
-      )
-      if (!own) {
-        await req.body?.cancel()
-        return wall(reporting(unborn(req, env, app.eid), req, at, app))
-      }
-      tellBorn(visitor, who.via!, stranger.app.eid)
-      ;({ app, who, visit } = visiting(
-        storeName(space, stranger.app),
-        stranger.app,
-        stranger.who,
-        own,
-        stranger.release,
-      ))
-    }
     let answer = await c.time('api', answerApi)
-    if (moved) {
-      answer = new Response(answer.body, answer)
-      answer.headers.set(MOVED, '1')
-    }
     if (
       (answer.ok || answer.status == 101) && !who.administrative &&
       recordsUse(req) &&
@@ -4444,7 +4465,7 @@ let served = async (
     // The store shows a form it holds, and only that it holds one matters
     // here. The form is the app's own, whatever store a stranger's visit
     // serves the page from.
-    let found = await appStore(env.STORE, space, stranger.app, env).consume(
+    let found = await appStore(env.STORE, space, theirs, env).consume(
       `${FORM}${encodeURIComponent(to.form)}`,
       async (r) => {
         await r.body?.cancel()
@@ -4581,12 +4602,12 @@ let served = async (
     return passed()
   }
   // A write the worker made for a stranger on the sample gave them a store of
-  // their own (above): their browser is told it holds one, and the page that
+  // their own: their browser is told it holds one, and the page that
   // asked that its store moved, as the page's own write tells them.
   if (own && visit == 'sample' && !['GET', 'HEAD'].includes(req.method)) {
-    let mine = await visitOf(ledgerOf(env), who.via!, stranger.app.eid)
+    let mine = await visitOf(ledgerOf(env), who.via!, theirs.eid)
     if (mine && !mine.adopted) {
-      tellBorn(visitor, who.via!, stranger.app.eid)
+      tellBorn(visitor, who.via!, theirs.eid)
       own = new Response(own.body, own)
       own.headers.set(MOVED, '1')
     }

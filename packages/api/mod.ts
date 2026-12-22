@@ -85,6 +85,7 @@ export {
   type WriteContext,
   writeOptions,
 } from './doors.ts'
+export { firstImport } from './import.ts'
 export { published } from './publish.ts'
 export { readBody, writeBytes, writeSize } from './body.ts'
 export { applyBatches } from './batches.ts'

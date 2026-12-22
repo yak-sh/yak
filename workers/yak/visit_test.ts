@@ -6,6 +6,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { test } from '@yaks/testing'
+import { CHUNK } from '@yaks/api'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { client, connector, fresh, signIn, txt } from './probe.ts'
@@ -119,19 +120,11 @@ let grants = async (store: string, person: string) =>
     line`.grant.person=${person}`,
     { trusted: true },
   )).map(({ entity, grant }) => ({ eid: entity.eid, grant }))
-// A rehearsal makes the visit but does not commit a write or mirror a vouch.
-let checked = await k.at(host, '/notes/api/apply?check=1', {
-  method: 'POST',
-  headers: ada.headers,
-  body: JSON.stringify([{ entity: { eid: '$test' }, note: { title: 'Test' } }]),
-})
-let checkedStatus = checked.status
-let firstMoved = checked.headers.get(MOVED)
-await checked.body?.cancel()
+let first = await ada.post([{ entity: { eid: '$n' }, note: { title: 'Mine' } }])
+let firstMoved = first.headers.get(MOVED)
+await first.body?.cancel()
 let [{ visit: adaVisit }] = await visits(ledgerOf(env), { by: adaIn.person })
 let bornGrants = await grants(adaVisit.store, adaIn.person)
-let first = await ada.post([{ entity: { eid: '$n' }, note: { title: 'Mine' } }])
-await first.body?.cancel()
 let adaAfter = await titles(ada)
 let sample = (await titles(bo)).join()
 let ownerRows = await titles(owner)
@@ -247,10 +240,22 @@ let notes = (rows: string) =>
       r.note.title
     ).sort()
     : rows
+let invalidWrite = JSON.stringify([{
+  entity: { eid: '$invalid' },
+  note: { title: 'Not saved', misspelled: true },
+}])
 let worker = {
   get: () => ({
     fetch: async (r: Request) => {
-      if (!new URL(r.url).pathname.endsWith('/held')) {
+      let path = new URL(r.url).pathname
+      if (path.endsWith('/refused')) {
+        return k.at(host, '/notes/api/apply', {
+          method: 'POST',
+          headers: { [GRANT]: r.headers.get(SELF)! },
+          body: invalidWrite,
+        })
+      }
+      if (!path.endsWith('/held')) {
         return new Response('not found', { status: 404 })
       }
       let rows = await back('api/query?.note', r.headers.get(SELF)!)
@@ -438,11 +443,50 @@ let browser = (...start: string[]) => {
   }
   return { at, rows, write, jar }
 }
+// Count birth attempts at the limiter and stores in the app's directory.
+let birthCalls = 0
+env.BIRTH_RATE = {
+  limit: () => {
+    birthCalls++
+    return Promise.resolve({ success: true })
+  },
+}
+let visitCount = async () =>
+  (await visits(ledgerOf(env), { app: app.eid })).length
+let refusedFirst = async (b: ReturnType<typeof browser>, res: Response) => ({
+  status: res.status,
+  message: (await res.json()).error?.message,
+  moved: res.headers.get(MOVED),
+  holds: b.jar.has(storeCookie(app.eid)),
+  calls: birthCalls,
+  visits: await visitCount(),
+})
+let beforeDee = await visitCount()
 let dee = browser()
 await (await dee.at('/')).res.body?.cancel()
 let deeListed = [dee.jar.has(STORES), dee.jar.has(storeCookie(app.eid))]
+let deeRefused = await refusedFirst(
+  dee,
+  (await dee.at('/api/apply', {
+    method: 'POST',
+    body: invalidWrite,
+  })).res,
+)
+let dry = (await dee.at('/api/apply?check=1', {
+  method: 'POST',
+  body: JSON.stringify([{ entity: { eid: '$dry' }, note: { title: 'Dry' } }]),
+})).res
+let deeCheck = [
+  dry.status,
+  dry.headers.get(MOVED),
+  dee.jar.has(storeCookie(app.eid)),
+  birthCalls,
+  await visitCount(),
+]
+await dry.body?.cancel()
 let deeSample = await dee.rows()
 let deeMoved = await dee.write('Dee')
+let afterDee = [birthCalls, await visitCount()]
 let deeHolds = dee.jar.get(storeCookie(app.eid)) == dee.jar.get(STORES)
 let deeOwn = await dee.rows()
 
@@ -450,13 +494,56 @@ let deeOwn = await dee.rows()
 let hal = browser()
 await (await hal.at('/')).res.body?.cancel()
 env.DISPATCH = worker
+birthCalls = 0
+let beforeHal = await visitCount()
+let halRefused = await refusedFirst(
+  hal,
+  (await hal.at('/refused', {
+    method: 'POST',
+  })).res,
+)
+let halSample = (await hal.rows()).titles
 let halAnswer = (await hal.at('/held', { method: 'POST' })).res
+let afterHal = [birthCalls, await visitCount()]
+delete env.BIRTH_RATE
 let halMoved = halAnswer.headers.get(MOVED)
 let workedSample = await worked(halAnswer)
 delete (env as Partial<Env>).DISPATCH
 let halHolds = hal.jar.get(storeCookie(app.eid)) == hal.jar.get(STORES)
 let halRows = (await hal.rows()).titles
 let sampleAfterHal = await titles(nobody)
+// A streaming first write checks only its first transaction. That chunk
+// must land before a bad later line is reported.
+let importer = browser()
+await (await importer.at('/')).res.body?.cancel()
+let importLines = Array.from({ length: CHUNK }, (_, n) =>
+  JSON.stringify({
+    entity: { eid: `$import${n}` },
+    note: { title: `Imported ${n}` },
+  }))
+let importBad = JSON.stringify(JSON.parse(invalidWrite)[0])
+let importAt = async (lines: string[]) => {
+  let { res } = await importer.at('/api/apply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-ndjson' },
+    body: lines.join('\n'),
+  })
+  let rows = (await res.text()).trim().split('\n').map((row) => JSON.parse(row))
+  return {
+    status: res.status,
+    moved: res.headers.get(MOVED),
+    holds: importer.jar.has(storeCookie(app.eid)),
+    visits: await visitCount(),
+    rows: rows.length - 1,
+    refusal: rows.at(-1),
+  }
+}
+let beforeImport = await visitCount()
+let importRefused = await importAt([importLines[0], '', importBad])
+let importSample = (await importer.rows()).titles
+let importPartial = await importAt([...importLines, '', importBad])
+let importedNotes = (await importer.rows()).titles
+
 // Bo's store is from before the cookies: his browser has none.
 let boBrowser = browser(boIn.cookie)
 let boFirst = await boBrowser.rows()
@@ -564,7 +651,6 @@ test('a signed-in stranger’s store is theirs from its first write', () => {
 })
 
 test('birth records a signed-in visitor’s editor grant only in their store', () => {
-  assertEquals(checkedStatus, 200)
   assertEquals(bornGrants.map((row) => row.grant), [
     { app: app.eid, person: adaIn.person, access: 'editor' },
   ])
@@ -585,6 +671,69 @@ test('the app’s worker reads the store its stranger is served from', () => {
     after: ['Out', 'Sample, mine', 'W'],
   })
   assertEquals(ownMoved, null)
+})
+
+test('a refused first browser write leaves the visitor on the sample', () => {
+  let { message, ...birth } = deeRefused
+  assertStringIncludes(message, 'misspelled')
+  assertEquals(birth, {
+    status: 400,
+    moved: null,
+    holds: false,
+    calls: 0,
+    visits: beforeDee,
+  })
+  assertEquals(deeSample.titles, ['Sample'])
+  assertEquals(afterDee, [1, beforeDee + 1])
+})
+
+test('a refused first NDJSON chunk keeps its line number and creates no store', () => {
+  let { refusal, ...answer } = importRefused
+  assertStringIncludes(refusal.message, 'misspelled')
+  assertEquals([refusal.line, refusal.committed], [3, 0])
+  assertEquals(answer, {
+    status: 200,
+    moved: null,
+    holds: false,
+    visits: beforeImport,
+    rows: 0,
+  })
+  assertEquals(importSample, ['Sample'])
+})
+
+test('a valid first NDJSON chunk creates the store and survives a later refusal', () => {
+  let { refusal, ...answer } = importPartial
+  assertStringIncludes(refusal.message, 'misspelled')
+  assertEquals([refusal.line, refusal.committed], [CHUNK + 2, CHUNK])
+  assertEquals(answer, {
+    status: 200,
+    moved: '1',
+    holds: true,
+    visits: beforeImport + 1,
+    rows: CHUNK,
+  })
+  assertEquals(
+    importedNotes,
+    ['Sample', ...importLines.map((row) => JSON.parse(row).note.title)].sort(),
+  )
+})
+
+test('a successful dry run does not create a visitor store', () => {
+  assertEquals(deeCheck, [200, null, false, 0, beforeDee])
+})
+
+test('a refused first worker write leaves the visitor on the sample', () => {
+  let { message, ...birth } = halRefused
+  assertStringIncludes(message, 'misspelled')
+  assertEquals(birth, {
+    status: 400,
+    moved: null,
+    holds: false,
+    calls: 0,
+    visits: beforeHal,
+  })
+  assertEquals(halSample, ['Sample'])
+  assertEquals(afterHal, [1, beforeHal + 1])
 })
 
 test('the app’s worker writing for a stranger on the sample gives them a store of their own', () => {

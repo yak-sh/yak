@@ -13,7 +13,7 @@ let GONE = [
 
 /** Receive body bytes, distinguishing cancellation from a server failure. */
 export let receiveBody = async <T>(
-  request: Request,
+  request: Pick<Request, 'signal'>,
   read: () => Promise<T>,
 ): Promise<T> => {
   try {
@@ -47,7 +47,7 @@ export let writeSize = (): Refused =>
 
 /** Read request chunks with their upload cancellation semantics. */
 export let bodyChunks = async function* (
-  request: Request,
+  request: Pick<Request, 'body' | 'signal'>,
 ): AsyncGenerator<Uint8Array> {
   if (!request.body) return
   let reader = request.body.getReader()

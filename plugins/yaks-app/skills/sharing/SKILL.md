@@ -559,21 +559,24 @@ published version, not a later deploy that has not been published. Publishing
 again with the same `vocab.json` and seed keeps the sample; a changed one
 replaces it, and people who already have a store of their own keep theirs.
 
-**Their own store.** A stranger's first write (`apply`) copies the sample into a
-store of their own, and the write goes there. The answer carries `x-yak-moved`,
-and the page's client opens its socket again on the new store, so nothing on the
-page has to change. A write the app's worker makes for them through `env.APP` or
-`env.STORE` (`api/apply`) gives them their store the same way, and the worker
-reads and writes it from then on. The worker's answer carries `x-yak-moved` too,
-and the page's client hears it on any request the page made, so a page already
-open watches the new store at once. The sample itself is never written. The
-store is reached by that browser alone: no member of the app, no other visitor,
-and not the same person in another browser. The visitor is its editor, and the
-seed rows are theirs to change. A signed-out visitor can write components with
-`"floor": "person"` in their copy. These writes identify the browser, not a
-signed-in person. Their uploads are kept apart from the app's. They still cannot
-write `deliver` (send email), `using` or `builder` (ask the space's models,
-unless the app's `vocab.json` says `"models": "open"`).
+**Their own store.** A stranger's first accepted `apply` copies the sample into
+a store of their own and applies the write there. A refusal of the first batch
+or a `?check=1` dry run does not create a store. An NDJSON import can create a
+store when its first batch is accepted, even if a later batch is refused. The
+first write's answer carries `x-yak-moved`, and the page's client opens its
+socket again on the new store, so nothing on the page has to change. A write the
+app's worker makes for them through `env.APP` or `env.STORE` (`api/apply`) gives
+them their store the same way, and the worker reads and writes it from then on.
+The worker's answer carries `x-yak-moved` too, and the page's client hears it on
+any request the page made, so a page already open watches the new store at once.
+The sample itself is never written. The store is reached by that browser alone:
+no member of the app, no other visitor, and not the same person in another
+browser. The visitor is its editor, and the seed rows are theirs to change. A
+signed-out visitor can write components with `"floor": "person"` in their copy.
+These writes identify the browser, not a signed-in person. Their uploads are
+kept apart from the app's. They still cannot write `deliver` (send email),
+`using` or `builder` (ask the space's models, unless the app's `vocab.json` says
+`"models": "open"`).
 
 **The bar.** Every page served to a stranger wears a one-line bar: "Try it. This
 copy is yours, so nobody else sees what you change, and it is kept for 90 days.
