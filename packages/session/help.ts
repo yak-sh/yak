@@ -234,15 +234,31 @@ let fold = (text: string, max: number): string => {
   return line.length > max ? `${line.slice(0, max)}…` : line
 }
 
-// A transcript's first ask: where a helper's work begins.
-let begun = async (g: G, session: Eid): Promise<Bundle | undefined> =>
-  (await g.read(
-    line`.entry.session=${session}&.ask&.order=entry.seq&.limit=1&.fields=created`,
-  ))[0]
+// How long a helper has worked by `now` (ms), from its first ask: the time
+// each later ask came after the entry before it is a wait for an account with
+// room, not work. Nothing where it was never asked.
+let worked = async (
+  g: G,
+  session: Eid,
+  now: number,
+): Promise<number | undefined> => {
+  let entries = await g.read(
+    line`.entry.session=${session}&.order=entry.seq&?ask&?created`,
+  )
+  let first = entries.findIndex((b) => b.ask)
+  if (first < 0) return
+  let at = (b: Bundle) => Date.parse(str(comp(b, 'created').at))
+  let ran = entries.slice(first)
+  return ran.reduce(
+    (ms, b, i) => i && b.ask ? ms - (at(b) - at(ran[i - 1])) : ms,
+    now - at(ran[0]),
+  )
+}
 
-// Whether a helper is at work for the project. One not yet asked waits for an
-// account with room (./react.ts `ROOM_WAIT`) and keeps what it took. One that
-// said nothing for `quiet`, or is past the limit since its first ask, is asked
+// Whether a helper is at work for the project. One owed a turn nothing has
+// begun, its first or any after, waits for an account with room (./react.ts
+// `ROOM_WAIT`) and keeps what it took, however long that is. One that said
+// nothing for `quiet`, or has worked past the limit, is asked
 // to stop and handed up with its last words, and does not count: what waits
 // behind it would otherwise wait for good.
 let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
@@ -253,14 +269,29 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
   let min = (ms: number) => Math.round(ms / 60_000)
   let busy = false
   for (let b of await going(g, project)) {
-    let first = await begun(g, b.entity.eid)
-    let last = first && await newest(g, b.entity.eid)
-    let over = !!first && since(first) >= limit
-    if (!first || !over && since(last) < quiet) {
+    if (!b.process && comp(b, SESSION).status == 'pending') {
       busy = true
       continue
     }
-    await g.apply([{ entity: { eid: b.entity.eid }, stop: {} }])
+    let ms = await worked(g, b.entity.eid, now)
+    let last = ms == null ? undefined : await newest(g, b.entity.eid)
+    let over = ms != null && ms >= limit
+    if (ms == null || !over && since(last) < quiet) {
+      busy = true
+      continue
+    }
+    // Given back first: its ending then has nothing of theirs to tell.
+    let gave = await giveBack(g, b.entity.eid)
+    // The mark stops a process; the entry stops a native transcript, whose
+    // next step would otherwise go on with the items given back.
+    await g.apply([
+      { entity: { eid: b.entity.eid }, stop: {} },
+      ...b.process ? [] : [{
+        entity: { eid: mint() },
+        entry: { session: b.entity.eid },
+        [STOP_ENTRY]: {},
+      }],
+    ])
     let words = last?.output ? fold(str(comp(last, 'content').body), 200) : ''
     await handUp(
       g,
@@ -270,7 +301,7 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
         (over
           ? `was still going after ${min(limit)} min`
           : `said nothing for ${min(quiet)} min`) +
-        ` and was stopped, and ${await giveBack(g, b.entity.eid)}` +
+        ` and was stopped, and ${gave}` +
         (words ? `. Its last words: ${words}` : ''),
     )
   }

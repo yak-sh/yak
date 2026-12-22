@@ -563,6 +563,73 @@ test('a helper waiting for an account with room keeps what it took, however long
   equal(await o.heard(), [])
 })
 
+// The model called a tool and was answered: it is owed its next turn.
+let answered = async (
+  o: Awaited<ReturnType<typeof office>>,
+  session: string,
+) => {
+  await asked(o, session)
+  await o.write([
+    {
+      entity: { eid: 'read' },
+      entry: { session },
+      call: {
+        id: 'c1',
+        name: 'graph_show',
+        args: {},
+        source: `ask ${session}`,
+      },
+    },
+  ])
+  await o.write([
+    { entity: { eid: 'found' }, entry: { session }, result: { call: 'read' } },
+  ])
+}
+
+test('a helper waiting between turns for an account with room keeps what it took', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  await answered(o, (await o.helpers())[0].eid)
+  o.later(LIMIT + 1)
+  await o.knock('bug b')
+  equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
+    [['bug a'], false],
+  ])
+  equal(await o.heard(), [])
+})
+
+test('a wait for room between turns is no part of a helper’s limit', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  let [h] = await o.helpers()
+  let at = (min: number) => new Date(Date.now() + min * 60_000).toISOString()
+  let entry = (eid: string, min: number, more: object) => ({
+    entity: { eid },
+    entry: { session: h.eid },
+    created: { at: at(min) },
+    ...more,
+  })
+  await o.write([entry('a1', -40, { ask: {} })])
+  await o.write([entry('said', -39, { notice: {} })])
+  await o.write([entry('a2', -1, { ask: {} })])
+  await o.knock('bug b')
+  equal((await o.helpers()).map((h) => h.stopped), [false])
+})
+
+test('stopping a helper ends its transcript, so it takes no further turn', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  let [h] = await o.helpers()
+  await asked(o, h.eid)
+  o.later(QUIET + 1)
+  await o.knock('bug b')
+  equal(
+    (await o.g.read(line`.entity.eid=${h.eid} .fields=session.status`))[0]
+      .session,
+    { status: 'stopped' },
+  )
+})
+
 test('a helper still going past the limit is stopped, and the next knock starts another', async () => {
   let o = await office()
   await o.knock('bug a')

@@ -1278,15 +1278,17 @@ ordinary knock at the operator, and so routine.
 A helper that does not finish gives back everything it took: one that exited
 with anything but 0 or whose transcript failed (refused before its first turn,
 say), and one the next routine item asks to stop before starting another,
-because its transcript gained no entry for 5 minutes (`QUIET`) or it was still
-going after 30 (`LIMIT`). Each item it took loses `routine` and `notified`, so
-the operator's session hears it whole, as it would with no helper, and one more
-hand-up says why, with the helper's last words or its refusal and the items it
-gave back, each with the task it concerns (`K-4 (T-9)`). A run that has said its
-last words can linger for good on a background command it started, and
-everything behind it would wait. A helper's own ending knocks nobody
-(`reported`), and a run it started that ends after it knocks the operator, where
-it is routine again.
+because its transcript gained no entry for 5 minutes (`QUIET`) or it had worked
+for 30 (`LIMIT`). A helper owed a turn that has not begun is waiting for an
+account with room: it keeps what it took, and the wait counts toward neither.
+The stop is an entry on a native helper's transcript, so it takes no further
+turn. Each item it took loses `routine` and `notified`, so the operator's
+session hears it whole, as it would with no helper, and one more hand-up says
+why, with the helper's last words or its refusal and the items it gave back,
+each with the task it concerns (`K-4 (T-9)`). A run that has said its last words
+can linger for good on a background command it started, and everything behind it
+would wait. A helper's own ending knocks nobody (`reported`), and a run it
+started that ends after it knocks the operator, where it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
 helper exits, each task it took an exited run's report or a mark for reaches the
