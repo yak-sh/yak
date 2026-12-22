@@ -4,46 +4,30 @@ Who made an entity and who last changed it, when, and through what: the
 `created` and `updated` stamps the graph fills in on every write. A graph
 composed without this package keeps neither.
 
-## Stored data and exports
+## Terms
+
+A **stamp** is a component the graph writes itself to record who did something,
+when, and through what: `{at, by, via}`. Its properties are server-owned:
+clients read them and never write them. `by` and `via` come from the write's
+[actor](../graph/README.md#data-model), and `at` from the write's clock.
+
+The **writers** of a row are the actors whose words or values it still holds,
+which can differ from who made it and who edited it last. **Attribution** is the
+record of them, kept per field.
+[Entity, component, bundle and plugin](../graph/README.md#data-model) are
+[@yaks/graph](../graph)'s terms.
+
+## Components
 
 - `created{at, by, via}` is set once, when the entity is made.
 - `updated{at, by, via}` records the last write after that, and is absent until
   the first one.
-- `authorship{fields}` retains the writers of the words and primitive values
-  still held by the row, where a store composes the tracker. `fields` maps
-  JSON-encoded component/property/leaf paths to ranges with
-  `{from, to, by,
-  via}`. String ranges use UTF-16 offsets; other values use
-  `[0, 1]`.
+- `authorship{fields}` holds attribution, in a store that composes the tracker.
 
-The tracker matches meaningful words across the whole row, so edits, property
-moves and array shifts keep their writers. Equal repeated words keep all their
-known writers conservatively. Removing their final occurrence removes that
-contribution; whitespace and punctuation alone retain none. Consecutive words
-with the same writers share a range, so an ordinary long field holds one range
-per writer. Nested JSON values are attributed independently.
+The [stamp phase](../graph/README.md#stamps-and-actors) of @yaks/graph fills
+them in. None of them keeps history: the journal does that.
 
-Old rows without `authorship` use both `created` and `updated`. Their first edit
-seeds surviving content conservatively from those two stamps. Writers lost
-before tracking began cannot be recovered from a graph without history.
-
-Every property is stamped: clients read them and never write them. The
-[stamp phase](../graph/README.md#stamps-and-actors) of @yaks/graph fills them
-in, `at` from the write's clock and `by` and `via` from its
-[actor](../graph/README.md#data-model). Neither component keeps journal history.
-
-The root import exports `provenanceDoc`, a vocabulary document.
-`@yaks/provenance/vocab` also exports `docs: [provenanceDoc]` and `description`
-for plugin loaders. `@yaks/provenance/tracker` exports `authorship(vocab)`, the
-plugin that retains value attribution transactionally through the storage
-interface. It is not a facet, so a graph listing this package keeps only the
-stamps; a store opts in by composing it after other storage trackers such as
-archetypes, as yaks.app's app stores do through @yaks/platform's
-`yak/authorship`. `@yaks/provenance/authorship` exports `authors(row)` to read
-the current writers and `retained(old, next, actor, vocab)` to compute their
-ranges. The package has no storage, tools or effects.
-
-## Example
+## Stamps
 
 ```ts
 import { provenanceDoc } from '@yaks/provenance'
@@ -72,7 +56,98 @@ equal(book.created, { at: '2026-01-01T00:00:00.000Z', by: ada.by })
 equal(book.updated, { at: '2026-01-02T00:00:00.000Z', by: ada.by })
 ```
 
-## Compatibility
+## Attribution
 
-Deno, Node and browsers. Its declarations and pure attribution logic make no
-runtime calls.
+`authorship(vocab)` from `@yaks/provenance/tracker` is a plugin that records the
+writers of every value, in the same transaction as the value. A store opts in by
+composing it, after other storage trackers such as
+[@yaks/archetype](../archetype)'s; yaks.app's app stores do through
+[@yaks/platform](../platform)'s `yak/authorship`. A graph that only lists this
+package keeps the stamps alone.
+
+`authorship.fields` maps a field, the JSON text of its component, property and
+any path inside the value, to spans of `{from, to, by, via}`. A string's `from`
+and `to` are UTF-16 offsets; any other value's are `0` and `1`. `authors(row)`
+from `@yaks/provenance/authorship` lists the writers of a row, and its second
+argument selects spans by field.
+
+Words are matched across the whole row, so a word moved to another property or
+array position keeps its writers. Two occurrences of one word can't be told
+apart after a move, so both keep every writer of either. Removing a word's last
+occurrence removes its writers, and whitespace and punctuation alone keep none.
+
+```ts
+import { provenanceDoc } from '@yaks/provenance'
+import { authorship } from '@yaks/provenance/tracker'
+import { authors } from '@yaks/provenance/authorship'
+import { graph, signed } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([provenanceDoc, {
+  $defs: {
+    note: {
+      component: true,
+      properties: { title: { type: 'string' }, body: { type: 'string' } },
+    },
+  },
+}])
+let g = graph({ vocab, storage: ram(vocab), plugins: [authorship(vocab)] })
+let ada = '00000000-0000-4000-8000-000000000001'
+let bob = '00000000-0000-4000-8000-000000000002'
+let write = (note: Record<string, string | null>, by: string) =>
+  g.apply(signed([{ entity: { eid: 'n1' }, note }], { by }))
+let read = async () => (await g.get(['n1']))[0]
+
+await write({ title: 'Picnic' }, ada)
+await write({ body: 'Bring plates' }, bob)
+equal(authors(await read()).map((a) => a.by), [ada, bob])
+let inBody = authors(await read(), (path) => path[1] == 'body')
+equal(inBody.map((a) => a.by), [bob])
+
+await write({ body: null }, ada)
+equal(authors(await read()).map((a) => a.by), [ada])
+```
+
+A row written before the tracker was composed has no `authorship`, and `authors`
+returns its `created` and `updated` stamps. Its first tracked edit starts
+attribution from those two. Writers who were already overwritten can't be
+recovered.
+
+`retained(old, next, actor, vocab)` computes the spans for `next` without a
+graph, which is what the tracker calls.
+
+## Reading only the writers
+
+The spans of a long row are large. `@yaks/provenance/writers` reads just the
+distinct writers as `authorship.writers`: `writers` is that read in SQL, to pass
+as a [@yaks/sqlite](../sqlite) store's `derived`, and `computed` is the same
+read over rows in memory, for [@yaks/match](../match).
+
+```ts
+import { computed } from '@yaks/provenance/writers'
+import { equal } from '@yaks/testing'
+
+let span = { by: 'ada', from: 0, to: 6 }
+let row = {
+  entity: { eid: 'n1' },
+  authorship: { fields: { '["note","title"]': [span, span] } },
+}
+equal(computed['authorship.writers'](row, {} as never), [
+  { by: 'ada', via: null },
+])
+```
+
+## Exports
+
+| Import path                   | Exports                                        |
+| ----------------------------- | ---------------------------------------------- |
+| `@yaks/provenance`            | `provenanceDoc`, the vocabulary document.      |
+| `@yaks/provenance/vocab`      | `provenanceDoc`, `docs`, `description`.        |
+| `@yaks/provenance/tracker`    | `authorship(vocab)`, the attribution plugin.   |
+| `@yaks/provenance/authorship` | `authors`, `retained`; types `Span`, `Fields`. |
+| `@yaks/provenance/writers`    | `writers`, `computed`.                         |
+
+It has no storage and no tools, and calls no platform API, so it runs on Deno,
+Node, browsers and Cloudflare Workers.
