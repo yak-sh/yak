@@ -122,8 +122,13 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
   let root = document.documentElement
   let shell = root.hasAttribute('${SHELL}')
   let stage
+  // Each stage and when it began, in ms since the page was asked for, and
+  // each time the page was hidden or shown: what a report says beside why.
+  let trail = []
+  let mark = (what) => trail.push(what + ' ' + Math.round(performance.now() - began))
   let step = (now) => {
     stage = now
+    mark(now)
     try { opened?.step?.(now) } catch {}
   }
   step('asked')
@@ -136,6 +141,8 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
         message: 'A kept ' + (shell ? 'shell' : 'picture') + ' fell back to the network: ' + why,
         stack: location.href + ' (kept ' + (shell ? 'shell' : 'picture') + ', ' + stage + ')',
         page: location.href,
+        cause: trail.join(', ') + ', now ' + Math.round(performance.now() - began) +
+          ' ' + document.visibilityState,
         mechanism: 'catch',
       })
       if (!navigator.sendBeacon?.(door, new Blob([body], { type: 'application/json' }))) {
@@ -302,12 +309,27 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
         document.write(html)
         document.close()
         // The page written over the picture finishes parsing, or comes
-        // again from the network.
-        setTimeout(() => {
+        // again from the network. A phone stops parsing a page it hides
+        // (locked, or another app in front) and runs its timers late, so
+        // the wait counts only while the page is seen: a wait the page was
+        // hidden for starts over.
+        let hid = document.visibilityState == 'hidden'
+        try {
+          document.addEventListener('visibilitychange', () => {
+            mark(document.visibilityState)
+            if (document.visibilityState == 'hidden') hid = true
+          })
+        } catch {}
+        let wait = () => setTimeout(() => {
           if (document.readyState != 'loading') return
+          if (hid || document.visibilityState == 'hidden') {
+            hid = document.visibilityState == 'hidden'
+            return wait()
+          }
           tell('written page still loading after ${WRITTEN} ms')
           reload()
         }, ${WRITTEN})
+        wait()
       }
       // A written page paints at once, before its modules have run and
       // its fonts and images are in, where a navigation would hold its

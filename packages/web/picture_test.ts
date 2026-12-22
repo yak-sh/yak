@@ -14,6 +14,7 @@ let opened = (
     offline?: boolean
     file?: Response
     transition?: boolean
+    loading?: boolean
   } = {},
 ) => {
   let html = picture(
@@ -43,7 +44,7 @@ let opened = (
       hasAttribute: (a: string) => a == 'data-kept-shell' && !!o.shell,
       getAttribute: () => '1',
     },
-    readyState: 'interactive',
+    readyState: o.loading ? 'loading' : 'interactive',
     visibilityState: 'visible',
     createElement: () => retry,
     querySelector: () => status,
@@ -121,6 +122,7 @@ let opened = (
   }
   return {
     said,
+    document,
     status,
     retry,
     reloads: () => reloads,
@@ -299,4 +301,19 @@ test('a request that gets no answer loads the page from the network once, and is
       1,
     ])
   }
+})
+
+test('a written page that is still parsing loads again only after eight seen seconds', async () => {
+  let o = opened(html('<p>now</p>'), { loading: true })
+  await o.settle()
+  o.document.visibilityState = 'hidden'
+  await o.later()
+  o.document.visibilityState = 'visible'
+  await o.later()
+  assertEquals([o.said.told, o.reloads()], [[], 0])
+  await o.later()
+  assertEquals([o.said.told, o.reloads()], [
+    ['A kept picture fell back to the network: written page still loading after 8000 ms'],
+    1,
+  ])
 })
