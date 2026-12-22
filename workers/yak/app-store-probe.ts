@@ -1,6 +1,7 @@
 // The app wire over a supplied graph: RAM for routing and uploads, SQLite
 // for blob-backed search and private scope. Production authority and read
 // seams stay shared; the Store owns installation and runtime duties.
+import { writeLog } from '@yaks/sqlite/writes'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { api, json, refuse, subscriptions } from '@yaks/api'
 import { apiDoc } from '@yaks/api/vocab'
@@ -132,7 +133,7 @@ export let appWire = (vocab: Vocab, name: string, composition: Composition) => {
     administrative: req.headers.get('x-yak-administrative') == '1',
   })
   let serve = api({
-    db,
+    writes: writeLog(db),
     graph: view,
     subs,
     authenticate,

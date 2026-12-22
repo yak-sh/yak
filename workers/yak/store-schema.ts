@@ -12,30 +12,11 @@ import { sha256 } from '@yaks/graph/sha256'
 import { ddl as journalDdl } from '@yaks/journal'
 import { history as historyOf } from '@yaks/journal/graph'
 import {
-  among,
-  and,
-  array,
-  call,
-  cell,
-  col,
-  type CreateTable,
   type Derived,
   type Driver,
-  eq,
-  fn,
-  ge,
   type History,
-  type Insert,
-  lt,
-  not,
-  op,
-  parts,
   render,
-  select,
   type Stmt,
-  sub,
-  table,
-  val,
 } from '@yaks/sql'
 import {
   add,
@@ -53,6 +34,7 @@ import {
   storage,
   unseat,
 } from '@yaks/sqlite'
+import { keyed } from '@yaks/sqlite/beside'
 import type { Vocab } from '@yaks/vocab'
 import { GIT_STORE } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -248,15 +230,8 @@ export let shapeOf = (
   return shape
 }
 
-export let KV: CreateTable = {
-  t: 'create table',
-  name: 'yak_kv',
-  ifNot: true,
-  cols: [
-    { name: 'k', type: 'text', pk: true },
-    { name: 'v', type: 'text', notNull: true },
-  ],
-}
+/** The table of the object's own slots (@yaks/sqlite `keyed`). */
+export let KV = 'yak_kv'
 
 // A runtime that names no version (a test, a local run) is named by its
 // process: the code it runs cannot change while it lives. Cloudflare can
@@ -277,13 +252,6 @@ export let stands = (held: string | null, fit: string): boolean => held == fit
 type Read = (key: string) => string | null
 type Write = (key: string, value: string) => void
 
-let slotWrite: Insert = {
-  t: 'insert',
-  into: KV.name,
-  cols: ['k', 'v'],
-  upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-}
-
 // A branch's declaration (graph.ts `#branchWords`) is kept once, under its
 // hash, however many branches say it: `branch-words:<id>` names the
 // `words:<sha>` slot holding the text. Every draft leaves its branch behind,
@@ -292,150 +260,77 @@ let slotWrite: Insert = {
 // an earlier release, so that code, rolled back to, reads no pointer as words.
 let WORDS = 'words:'
 let SAID = 'branch-words:'
-
-// The slots whose keys start with `prefix`, which ends in a colon.
-let under = (prefix: string) =>
-  and(
-    ge(col('k'), val(prefix)),
-    lt(col('k'), val(prefix.slice(0, -1) + ';')),
-  )
+let WHOLE = 'branch:'
 
 /** The Store's raw key/value slots, with a cache its transaction holder clears. */
 export let slotsOf = <K extends string = string>(
   driver: () => Driver,
   cache = new Map<K, string | null>(),
-) => ({
-  /** Each declaration the branches hold, in the order each was first said:
-   * the few texts alone, however many branches say them. */
-  branches: (): string[] =>
-    driver().query(select({
-      cols: [col('v')],
-      from: table(KV.name),
-      where: under(WORDS),
-      order: [col('rowid')],
-    })).map((row) => String(row.v)),
-  /** The declaration branch `id` holds, or null where it said none. */
-  said: (id: number): string | null => {
-    let [row] = driver().query(select({
-      cols: [col('v')],
-      from: table(KV.name),
-      where: eq(
-        col('k'),
-        sub(select({
-          cols: [col('v')],
-          from: table(KV.name),
-          where: eq(col('k'), val(SAID + id)),
-        })),
-      ),
-    }))
-    return row ? String(row.v) : null
-  },
-  /** Branch `id` says `words` from now on, and a declaration no branch says
-   * any more goes. Run it in a transaction. */
-  say: (id: number, words: string): void => {
-    let key = WORDS + sha256(words)
-    driver().query({
-      ...slotWrite,
-      rows: [[val(key), val(words)], [val(SAID + id), val(key)]],
-    })
-    driver().query({
-      t: 'delete',
-      from: KV.name,
-      where: and(
-        under(WORDS),
-        not(among(
-          col('k'),
-          select({
-            cols: [col('v')],
-            from: table(KV.name),
-            where: under(SAID),
-          }),
-        )),
-      ),
-    })
-  },
-  /** Declarations an earlier release kept whole under each branch
-   * (`branch:<id>`), each kept once, in the order that release read them, so
-   * the schema they widen stands. Run it in a transaction. */
-  gather: (): void => {
-    let whole = under('branch:')
-    let held = driver().query(select({
-      cols: [col('v')],
-      from: table(KV.name),
-      where: whole,
-      group: [col('v')],
-      order: [fn('min', col('k'))],
-    }))
-    if (!held.length) return
-    for (let { v } of held) {
-      let words = String(v), key = WORDS + sha256(words)
-      driver().query({ ...slotWrite, rows: [[val(key), val(words)]] })
-      driver().query({
-        ...slotWrite,
-        q: select({
-          cols: [
-            op(
-              '||',
-              val(SAID),
-              fn('substr', col('k'), val('branch:'.length + 1)),
-            ),
-            val(key),
-          ],
-          from: table(KV.name),
-          where: and(whole, eq(col('v'), val(words))),
-        }),
-      })
-    }
-    driver().query({ t: 'delete', from: KV.name, where: whole })
-  },
-  read: (key: K): string | null => {
-    if (cache.has(key)) return cache.get(key)!
-    let [row] = driver().query(select({
-      cols: [col('v')],
-      from: table(KV.name),
-      where: eq(col('k'), val(key)),
-    }))
-    let value = row ? String(row.v) : null
-    cache.set(key, value)
-    return value
-  },
-  prefetch: (keys: readonly K[]): void => {
-    let missing = keys.filter((key) => !cache.has(key))
-    if (!missing.length) return
-    let rows = driver().query(select({
-      cols: [col('k'), col('v')],
-      from: table(KV.name),
-      where: among(col('k'), array(missing)),
-    }))
-    for (let key of missing) cache.set(key, null)
-    for (let { k, v } of rows) cache.set(k as K, String(v))
-  },
-  write: (key: K, value: string) => {
-    driver().query({
-      ...slotWrite,
-      rows: [[val(key), val(value)]],
-    })
-    cache.set(key, value)
-  },
-  writeAll: (entries: readonly (readonly [K, string])[]): void => {
-    for (let batch of parts(entries)) {
-      driver().query({
-        ...slotWrite,
-        q: select({
-          cols: [cell(0), cell(1)],
-          from: call('json_each', [val(batch)]),
-          where: and(),
-        }),
-      })
-    }
-    for (let [key, value] of entries) cache.set(key, value)
-  },
-  /** `key` read as `value` from now on, before it is written: a reader that
-   * holds a word must still `write` it. */
-  hold: (key: K, value: string) => {
-    cache.set(key, value)
-  },
-})
+) => {
+  let kv = () => keyed(driver(), KV)
+  let slot = (words: string) => WORDS + sha256(words)
+  return {
+    /** The slots' table, made where the object lacks it. */
+    raise: (): void => kv().raise(),
+    /** Each declaration the branches hold, in the order each was first said:
+     * the few texts alone, however many branches say them. */
+    branches: (): string[] => kv().values(WORDS),
+    /** The declaration branch `id` holds, or null where it said none. */
+    said: (id: number): string | null => kv().through(SAID + id),
+    /** Branch `id` says `words` from now on, and a declaration no branch says
+     * any more goes. Run it in a transaction. */
+    say: (id: number, words: string): void => {
+      let key = slot(words)
+      kv().setAll([[key, words], [SAID + id, key]])
+      kv().prune(WORDS, SAID)
+    },
+    /** Declarations an earlier release kept whole under each branch
+     * (`branch:<id>`), each kept once, in the order that release read them, so
+     * the schema they widen stands. Run it in a transaction. */
+    gather: (): void => {
+      let held = kv().under(WHOLE)
+      if (!held.length) return
+      let texts = [...new Set(held.map(([, words]) => words))]
+      kv().setAll([
+        ...texts.map((words) => [slot(words), words] as const),
+        ...held.map(([k, words]) =>
+          [SAID + k.slice(WHOLE.length), slot(words)] as const
+        ),
+      ])
+      kv().delUnder(WHOLE)
+    },
+    read: (key: K): string | null => {
+      if (cache.has(key)) return cache.get(key)!
+      let value = kv().get(key)
+      cache.set(key, value)
+      return value
+    },
+    prefetch: (keys: readonly K[]): void => {
+      let missing = keys.filter((key) => !cache.has(key))
+      if (!missing.length) return
+      let rows = kv().many(missing)
+      for (let key of missing) cache.set(key, null)
+      for (let [k, v] of rows) cache.set(k as K, v)
+    },
+    write: (key: K, value: string) => {
+      kv().set(key, value)
+      cache.set(key, value)
+    },
+    writeAll: (entries: readonly (readonly [K, string])[]): void => {
+      kv().setAll(entries)
+      for (let [key, value] of entries) cache.set(key, value)
+    },
+    del: (key: K) => {
+      kv().del(key)
+      cache.set(key, null)
+    },
+    /** `key` read as `value` from now on, before it is written: a reader that
+     * holds a word must still `write` it. */
+    hold: (key: K, value: string) => {
+      cache.set(key, value)
+    },
+  }
+}
 
 /** Rewrite held declarations before any graph or schema reads them. */
 export let reshapeSlots = (read: Read, write: Write) => {

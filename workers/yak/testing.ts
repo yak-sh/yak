@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { keyed } from '@yaks/sqlite/beside'
 import { secretEid } from '@yaks/secrets'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
@@ -259,7 +260,7 @@ let slotted = (k: string, v: string): Insert => ({
  * `born`). */
 export let older = (held: Held) => {
   for (let { mark } of [...RULES, sessionMove()]) {
-    db(held).query({ t: 'delete', from: 'yak_kv', where: by({ k: mark }) })
+    keyed(db(held), 'yak_kv').del(mark)
   }
 }
 

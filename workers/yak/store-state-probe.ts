@@ -1,12 +1,11 @@
 // A Store's initial private SQLite bytes, shared by object and graph hosts.
-import type { Insert } from '@yaks/sql'
-import { val } from '@yaks/sql'
+import { keyed } from '@yaks/sqlite/beside'
+import { writeLog } from '@yaks/sqlite/writes'
 import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { imaged, type Snapshot } from '../../packages/sqlite/testing.ts'
 import { GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { fitOf, KV, passed, shapeOf } from './store-schema.ts'
-import { schema as writeSchema } from '@yaks/api/log'
 import { born, RULES } from './mover.ts'
 import { sessionMove } from './session-move.ts'
 import { meant } from './vocab.ts'
@@ -47,17 +46,11 @@ export let durable = (at = '', declaration: string | null = null) => {
       )
     ) Object.assign(values, { [mark]: JSON.stringify(stamp) })
     from = imaged((d) => {
-      for (let s of [KV, ...writeSchema()]) d.query(s)
+      keyed(d, KV).raise()
+      writeLog(d).raise()
       let { left } = passed(d, shape, null)
       if (left.length) throw left[0]
-      d.query(
-        {
-          t: 'insert',
-          into: KV.name,
-          cols: ['k', 'v'],
-          rows: Object.entries(values).map(([k, v]) => [val(k), val(v)]),
-        } satisfies Insert,
-      )
+      keyed(d, KV).setAll(Object.entries(values))
     })
     schemas.set(key, from)
   }

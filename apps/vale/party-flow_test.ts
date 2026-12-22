@@ -1,4 +1,5 @@
 import { whole } from '@yaks/query'
+import { writeLog } from '@yaks/sqlite/writes'
 import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { api } from '@yaks/api'
@@ -52,7 +53,7 @@ let world = async (
     let socket = pair()
     let handler = api({
       graph: store,
-      db,
+      writes: writeLog(db),
       authenticate: () => ({ by: owner }),
       socketTimer: () => {},
       upgrade: () => ({

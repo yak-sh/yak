@@ -1,6 +1,7 @@
 // The write log (@yaks/api/log) over one store's storage, woken as new
 // incarnations the way a deploy wakes it: writes kept while the store refuses
 // to start, then replayed in order, once, by the alarm alone.
+import { writeLog } from '@yaks/sqlite/writes'
 import { clock, test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, sha256 } from '@yaks/graph'
@@ -24,7 +25,6 @@ import {
   receiptKey,
   received,
   remembered,
-  retry as retryWrite,
   ROOM,
 } from '@yaks/api/log'
 import { keyed } from './writes.ts'
@@ -197,7 +197,7 @@ test('inspection refuses a streaming write without applying it', async () => {
     body,
   })
   let d = db(o.ctx)
-  let seq = keepWrite(d, request, body)
+  let seq = keepWrite(writeLog(d), request, body)
   d.query({
     t: 'update',
     table: 'yak_writes',
@@ -421,19 +421,19 @@ test('a reviewed 307-bundle answer is retained across storage rows', async () =>
     headers: { [IDEMPOTENCY]: 'large-answer' },
     body,
   })
-  let seq = keepWrite(d, request, body)
+  let seq = keepWrite(writeLog(d), request, body)
   d.query({
     t: 'update',
     table: 'yak_writes',
     set: { state: lit('interrupted') },
   })
-  assert(retryWrite(d, seq))
+  assert(writeLog(d).retry(seq))
   let answer = Array.from(
     { length: 307 },
     (_, i) => titled(`n${i}`, 'x'.repeat(8_000)),
   )
   assert(JSON.stringify(answer).length > 1_900_000)
-  landed(d, seq, () => answer)
+  landed(writeLog(d), seq, () => answer)
   let parts = scan(d, 'yak_write_answers', undefined, ['body'])
   assert(parts.length > 1)
   for (let part of parts) {
@@ -455,7 +455,7 @@ test('a reviewed 307-bundle answer is retained across storage rows', async () =>
   // Kept under its sender's key by the log, it is its writer's once the
   // store wakes: nobody's, since nobody vouched for it.
   assertEquals(
-    JSON.parse(first(d, receiptKey(null, 'large-answer'))!.answer),
+    JSON.parse(first(writeLog(d), receiptKey(null, 'large-answer'))!.answer),
     answer,
   )
 })
@@ -466,7 +466,7 @@ test('a reviewed write keeps the composed caller answer', async () => {
   let d = db(o.ctx)
   let body = JSON.stringify([titled('n1', 'request')])
   let seq = keepWrite(
-    d,
+    writeLog(d),
     new Request('http://store/apply', {
       method: 'POST',
       body,
@@ -478,14 +478,14 @@ test('a reviewed write keeps the composed caller answer', async () => {
     table: 'yak_writes',
     set: { state: lit('interrupted') },
   })
-  assert(retryWrite(d, seq))
+  assert(writeLog(d).retry(seq))
   let patches: Bundle[] = Array.from(
     { length: 307 },
     () => titled('n1', 'x'.repeat(8_000)),
   )
   patches.push({ entity: { eid: 'n1' }, tombstone: {} })
   assert(JSON.stringify(patches).length > 1_900_000)
-  landed(d, seq, () => patches)
+  landed(writeLog(d), seq, () => patches)
   let [write] = await (await o.fetch(
     new Request(
       `http://store/writes?seq=${seq}`,
@@ -755,8 +755,8 @@ test('ordinary large receipts retain the exact answer across rows', async () => 
     method: 'POST',
     headers: { [IDEMPOTENCY]: 'large-live' },
   })
-  received(d, { request: req }, () => answer)
-  assertEquals(JSON.parse(first(d, 'large-live')!.answer), answer)
+  received(writeLog(d), { request: req }, () => answer)
+  assertEquals(JSON.parse(first(writeLog(d), 'large-live')!.answer), answer)
   assert(scan(d, 'yak_write_answers').length > 1)
 })
 
@@ -766,7 +766,7 @@ test('an ordinary receipt expires with its parts once its window has passed', as
   let d = db(o.ctx)
   let time = clock(Date.now())
   let receipt = (key: string, answer: Bundle[]) =>
-    received(d, {
+    received(writeLog(d), {
       request: new Request('http://store/apply', {
         method: 'POST',
         headers: { [IDEMPOTENCY]: key },
@@ -781,7 +781,7 @@ test('an ordinary receipt expires with its parts once its window has passed', as
   receipt('outbox:small', [titled('durable-small', 'kept')])
   // Completing a held intent must retain its receipt just like a live one.
   let seq = keepWrite(
-    d,
+    writeLog(d),
     new Request('http://store/apply', {
       method: 'POST',
       headers: { [IDEMPOTENCY]: 'outbox:held' },
@@ -789,12 +789,12 @@ test('an ordinary receipt expires with its parts once its window has passed', as
     '[]',
     time.now,
   )
-  landed(d, seq, () => [], time.now)
+  landed(writeLog(d), seq, () => [], time.now)
   let backlog = Array.from({ length: 40 }, (_, i) => `expired-${i}`)
   for (let key of backlog) receipt(key, [titled(key, 'small')])
   await time.advance(5 * 60_000)
   receipt('later', [titled('l', 'later')])
-  assert(first(d, 'large') && first(d, 'small'))
+  assert(first(writeLog(d), 'large') && first(writeLog(d), 'small'))
   await time.advance(6 * 60_000)
   let sweep = queryMemory(
     () => o.ctx.storage,
@@ -808,20 +808,23 @@ test('an ordinary receipt expires with its parts once its window has passed', as
   // Further writes pay down the backlog without another clock advance.
   // None of the recent receipts or held input expires with it.
   for (let i = 0; i < 4; i++) receipt(`drain-${i}`, [])
-  assertEquals([first(d, 'large'), first(d, 'small')], [null, null])
-  assert(backlog.every((key) => first(d, key) == null))
-  assertEquals(first(d, 'Outbox:ordinary'), null)
-  assertEquals(JSON.parse(first(d, 'outbox:large')!.answer), large)
-  assertEquals(JSON.parse(first(d, 'outbox:small')!.answer), [
+  assertEquals([first(writeLog(d), 'large'), first(writeLog(d), 'small')], [
+    null,
+    null,
+  ])
+  assert(backlog.every((key) => first(writeLog(d), key) == null))
+  assertEquals(first(writeLog(d), 'Outbox:ordinary'), null)
+  assertEquals(JSON.parse(first(writeLog(d), 'outbox:large')!.answer), large)
+  assertEquals(JSON.parse(first(writeLog(d), 'outbox:small')!.answer), [
     titled('durable-small', 'kept'),
   ])
-  assertEquals(JSON.parse(first(d, 'outbox:held')!.answer), [])
+  assertEquals(JSON.parse(first(writeLog(d), 'outbox:held')!.answer), [])
   assert(
     scan(d, 'yak_write_answers').every((r) =>
-      r.seq == first(d, 'outbox:large')!.seq
+      r.seq == first(writeLog(d), 'outbox:large')!.seq
     ),
   )
-  assert(first(d, 'later') && first(d, 'last'))
+  assert(first(writeLog(d), 'later') && first(writeLog(d), 'last'))
 })
 
 // Boot outside the cases: these checks time the write door, not Store setup.
@@ -850,7 +853,7 @@ let offlineIntent = await (async () => {
   // An unrelated write runs expiry before the client resends; a new Store
   // also proves this does not depend on an incarnation's in-memory state.
   received(
-    db(o.ctx),
+    writeLog(db(o.ctx)),
     {
       request: new Request('http://store/apply', {
         headers: { [IDEMPOTENCY]: 'expiry-trigger' },
@@ -873,7 +876,15 @@ let offlineIntent = await (async () => {
     body,
   )
   let key = receiptKey(null, 'outbox:replay')
-  return { graph, request, key, log: db(o.ctx), answer, alias, query }
+  return {
+    graph,
+    request,
+    key,
+    log: writeLog(db(o.ctx)),
+    answer,
+    alias,
+    query,
+  }
 })()
 
 test('an outbox intent replays its minted alias and guarded answer hours later', async () => {

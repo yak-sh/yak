@@ -1,5 +1,7 @@
 import { faults } from '@yaks/api'
-import { aside, keep } from '@yaks/api/log'
+import { keyed } from '@yaks/sqlite/beside'
+import { writeLog } from '@yaks/sqlite/writes'
+import { keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
 import { STALLED } from '@yaks/durable-object/resets'
@@ -284,7 +286,7 @@ test('a store whose draft said words of its own lists without the full Store aft
 let slotted = () => {
   let kept = state(name)
   let slots = slotsOf(() => driver(kept.storage))
-  driver(kept.storage).query(KV)
+  keyed(driver(kept.storage), KV).raise()
   return Object.assign(slots, {
     [Symbol.dispose]: () => kept.storage[Symbol.dispose](),
   })
@@ -414,10 +416,14 @@ test('a page wake recovers waiting and set-aside writes before a listing', async
   let sql = driver(ctx.storage)
   let queue = (title: string) => {
     let rows = [{ entity: { eid: mint() }, recipe: {}, doc: { title } }]
-    return keep(sql, request('/apply', owner, rows), JSON.stringify(rows))
+    return keep(
+      writeLog(sql),
+      request('/apply', owner, rows),
+      JSON.stringify(rows),
+    )
   }
   queue('Waiting')
-  aside(sql, queue('Set aside'), 'the previous incarnation failed')
+  writeLog(sql).aside(queue('Set aside'), 'the previous incarnation failed')
   let store = open()
   equal(await read(await store.fetch(wake())), [204, false, ''])
   let answer = await store.fetch(request(listing))

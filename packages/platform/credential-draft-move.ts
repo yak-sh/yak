@@ -6,6 +6,7 @@ import type { Vault } from '@yaks/secrets'
 import type { Driver } from '@yaks/sql'
 import { retainedBodies, rewriteRetained } from '@yaks/sqlite/trash'
 import { unit } from '@yaks/sqlite/unit'
+import { writeLog } from '@yaks/sqlite/writes'
 import {
   credentialDraft,
   draftReference,
@@ -156,7 +157,7 @@ let writes = async (
   vault: VaultDoor,
   cursor: number,
 ) => {
-  let rows = retainedWrites(db, cursor, SIZE)
+  let rows = retainedWrites(writeLog(db), cursor, SIZE)
   let moved = 0
   for (let row of rows) {
     let [body, answer] = await Promise.all([
@@ -164,7 +165,7 @@ let writes = async (
       row.answer == null ? null : bundled(vault, row.answer),
     ])
     if (body !== row.body || answer !== row.answer) {
-      if (!unit(db, () => rewriteWrite(db, row, body, answer))) {
+      if (!unit(db, () => rewriteWrite(writeLog(db), row, body, answer))) {
         return { writes: cursor, moved }
       }
       moved++

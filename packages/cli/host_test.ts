@@ -1,4 +1,5 @@
 import { line } from '@yaks/query'
+import { writeLog } from '@yaks/sqlite/writes'
 import {
   assert,
   assertEquals,
@@ -329,7 +330,7 @@ test("a keyed write at a box's door keeps its receipt in the file's write log, a
     let first = await send()
     assertEquals(await send(), first)
     let db = open(config.db)
-    let kept = writes(db, undefined, true).length
+    let kept = writes(writeLog(db), undefined, true).length
     let books = db.query(
       select({ cols: [col('entity')], from: table('book') }),
     )

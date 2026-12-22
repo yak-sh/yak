@@ -24,6 +24,8 @@
     "./survey": "./survey.ts",
     "./read-store": "./read-store.ts",
     "./statements": "./statements.ts",
+    "./writes": "./writes.ts",
+    "./beside": "./beside.ts",
     "./testing": "./testing.ts"
   },
   "imports": {

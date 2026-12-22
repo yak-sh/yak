@@ -4,7 +4,7 @@ import type { Stmt } from '@yaks/sql'
 // app's store (store_restore with `operator`, build.ts `/restore`).
 // Its store is composed from its config (config.ts `operatorConfig`) through
 // @yaks/host's assembly, as the Store object composes each kind it serves.
-import { bindStorage, statements } from '@yaks/sqlite'
+import { add, bindStorage, statements } from '@yaks/sqlite'
 import type { Graph, ReadOpts } from '@yaks/graph'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
@@ -39,6 +39,7 @@ import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
 import { installed, meta, printOf, sole } from '@yaks/sqlite'
 import {
   type Embedder,
+  rekey,
   schema as vectorSchema,
   sleeper,
   triggers as queueTriggers,
@@ -234,7 +235,10 @@ export let operatorStore = async (
       stood = !born && marks.get(FITTED) == print
       fitted = true
       if (stood) return
-      for (let stmt of beside()) sql.query(stmt)
+      // A vector table still keyed `entity` is renamed, never grown beside.
+      rekey(statements(sql))
+      let [broken] = add(sql, beside())
+      if (broken) throw broken
       let left = store.install()
       adopt(sql, text, derived, { heal: false })
       // Tables standing before the queue's triggers were part of the schema

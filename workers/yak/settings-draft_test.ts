@@ -1,5 +1,6 @@
 import { assert, assertEquals } from '@std/assert'
-import { keep, landed, raise, writes } from '@yaks/api/log'
+import { writeLog } from '@yaks/sqlite/writes'
+import { keep, landed, writes } from '@yaks/api/log'
 import { draftDoc, draftEid, drafts } from '@yaks/draft'
 import { type Bundle, type Comp, graph, mint } from '@yaks/graph'
 import {
@@ -155,7 +156,7 @@ let migration = await (async () => {
   let vocab = loadVocab([draftDoc])
   let saved = storage(db, vocab)
   saved.install()
-  raise(db)
+  writeLog(db).raise()
   let g = graph({ vocab, storage: saved, plugins: [drafts()] })
   let vault = ramVault()
   let by = mint()
@@ -178,7 +179,7 @@ let migration = await (async () => {
   let logged = (row: Bundle, key?: string) => {
     let body = JSON.stringify([row])
     return keep(
-      db,
+      writeLog(db),
       new Request('https://example.test/apply', {
         method: 'POST',
         body,
@@ -189,7 +190,7 @@ let migration = await (async () => {
   }
   let pending = logged(edit)
   let applied = logged(gone, 'kept')
-  landed(db, applied, () => [gone])
+  landed(writeLog(db), applied, () => [gone])
   return { db, g, saved, vault, prior, next, gone, live, pending, applied }
 })()
 
@@ -210,8 +211,8 @@ test('legacy live drafts, trash and receipts move behind the vault without losin
   let archived = trash.bundles.find((row) => row.entity.eid == gone.entity.eid)!
   assert(draftReference(String((archived.draft as Comp).text)))
   assert(((await openDraftRow(vault, archived)).draft as Comp).text === prior)
-  let [write] = writes(db, pending)
-  let [receipt] = writes(db, applied)
+  let [write] = writes(writeLog(db), pending)
+  let [receipt] = writes(writeLog(db), applied)
   assert(!JSON.stringify([write, receipt]).includes(prior))
   assert(!JSON.stringify([write, receipt]).includes(next))
   let [replay] = await prepareCredentialWrites(

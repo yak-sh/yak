@@ -11,7 +11,14 @@ import type {
 } from '@yaks/graph'
 import type { Search } from '@yaks/graph/tools'
 import type { Vocab } from '@yaks/vocab'
-import type { Derived, Row, Selection, Statements, Stmt } from '@yaks/sql'
+import type {
+  Derived,
+  Row,
+  Selection,
+  Statements,
+  Stmt,
+  WriteLog,
+} from '@yaks/sql'
 import type {
   Authenticate,
   Filter,
@@ -118,6 +125,8 @@ export interface Host {
   vocab: Vocab
   storage: Storage & {
     statements?: Statements
+    /** the write log beside the graph (@yaks/sqlite `writes`) */
+    writes?: WriteLog
     /** a filter line → a statement selecting the ids of the entities it
      * admits (@yaks/sqlite `screen`): what a search beside the graph is
      * narrowed by */
@@ -247,7 +256,10 @@ export interface Host {
     options?: { as?: string; via?: string; url?: string; mixedAuth?: boolean },
   ) => Promise<Bundle[]>
   /** Read authenticated JSON from another origin without exposing credentials. */
-  readJson?: (url: string | URL, options?: { via?: string }) => Promise<unknown>
+  readJson?: (
+    url: string | URL,
+    options?: { via?: string },
+  ) => Promise<unknown>
   /** ranked text search over this graph, where its vocabulary marks a property
    * `search: true` and @yaks/fts indexed it — what the tier's `search` tool
    * answers with, and what a transport restating the tier asks for. */

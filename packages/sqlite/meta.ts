@@ -13,21 +13,15 @@
 // the rest of the spine, so a store that has installed already has it.
 
 import {
-  and,
-  call,
-  cell,
   col,
   type Driver,
   effect,
-  eq,
-  ge,
-  type Insert,
-  lt,
   revision,
   select,
   table,
   val,
 } from '@yaks/sql/core'
+import { keyed } from './beside.ts'
 import { META } from './layout.ts'
 
 /** Read, write, clear — the whole interface. Values are text; an application
@@ -39,12 +33,7 @@ export type Meta = {
   del: (k: string) => void
 }
 
-let put: Insert = {
-  t: 'insert',
-  into: META,
-  cols: ['k', 'v'],
-  upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-}
+let rows = (driver: Driver) => keyed(driver, META)
 
 /** Bind the key/value interface to a driver. A value read is held by the
  * driver's connection until something it cannot vouch for moves the table's
@@ -61,33 +50,17 @@ export let meta = (driver: Driver): Meta & {
     return values.get(k)
   },
   set: (k, v) => {
-    let kept = keeping(
-      driver,
-      () => effect(driver, { ...put, rows: [[val(k), val(v)]] }),
-    )
+    let kept = keeping(driver, () => rows(driver).set(k, v))
     if (kept) changed(kept, k, v)
   },
   setAll: (values) => {
     let entries = Object.entries(values)
     if (!entries.length) return
-    let kept = keeping(driver, () =>
-      effect(driver, {
-        ...put,
-        q: select({
-          cols: [cell(0), cell(1)],
-          from: call('json_each', [val(JSON.stringify(entries))]),
-          where: and(),
-        }),
-      }))
+    let kept = keeping(driver, () => rows(driver).setAll(entries))
     if (kept) { for (let [k, v] of entries) changed(kept, k, v) }
   },
   del: (k) => {
-    let kept = keeping(driver, () =>
-      effect(driver, {
-        t: 'delete',
-        from: META,
-        where: eq(col('k'), val(k)),
-      }))
+    let kept = keeping(driver, () => rows(driver).del(k))
     if (kept) changed(kept, k)
   },
 })
@@ -101,15 +74,18 @@ export const ADDED = 'eids_added'
  * no statement a connection sees names it. */
 export let added = (driver: Driver): number => Number(read(driver, ADDED) ?? 0)
 
+/** Every eid on the spine. */
+export let eids = (driver: Driver): string[] =>
+  driver.query(select({ cols: [col('eid')], from: table('entity') }))
+    .map((r) => String(r.eid))
+
+/** The key/value table alone, for a host that keeps its own facts before its
+ * store is installed. */
+export let raiseMeta = (driver: Driver): void => rows(driver).raise()
+
 /** One key's value as the table holds it now, read past what is held. */
-export let read = (driver: Driver, k: string): string | undefined => {
-  let row = driver.query(select({
-    cols: [col('v')],
-    from: table(META),
-    where: eq(col('k'), val(k)),
-  }))[0]
-  return row ? String(row.v) : undefined
-}
+export let read = (driver: Driver, k: string): string | undefined =>
+  rows(driver).get(k) ?? undefined
 
 // What each connection holds of the table, and the data revision it holds
 // it at.
@@ -133,19 +109,9 @@ let holding = (driver: Driver): Held => {
  * of the table, held as a key's value is. */
 export let under = (driver: Driver, prefix: string): [string, string][] => {
   let { ranges } = holding(driver)
-  let rows = ranges.get(prefix)
-  if (!rows) {
-    let past = prefix.slice(0, -1) +
-      String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)
-    rows = driver.query(select({
-      cols: [col('k'), col('v')],
-      from: table(META),
-      where: and(ge(col('k'), val(prefix)), lt(col('k'), val(past))),
-      order: [col('k')],
-    })).map((r) => [String(r.k), String(r.v)])
-    ranges.set(prefix, rows)
-  }
-  return rows
+  let found = ranges.get(prefix)
+  if (!found) ranges.set(prefix, found = rows(driver).under(prefix))
+  return found
 }
 
 // A write by a connection that alone owns its file moves only the key it

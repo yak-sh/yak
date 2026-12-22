@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 // A keyed write's receipt, kept in the host's write log on the graph's own
 // connection (./receipts.ts).
+import { writeLog } from '@yaks/sqlite/writes'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, token } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
@@ -9,7 +10,7 @@ import { open } from '@yaks/sqlite/db'
 import type { Driver } from '@yaks/sql'
 import { api } from './route.ts'
 import { shop } from './testing.ts'
-import { named, raise, received, writes } from './log.ts'
+import { named, received, writes } from './log.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { receipts } from './receipts.ts'
 
@@ -35,14 +36,14 @@ let opened = async (
   let g = graph({
     vocab,
     storage: storage(db, vocab, { number: true }),
-    plugins: [receipts(db), ...more],
+    plugins: [receipts(writeLog(db)), ...more],
   })
   await g.install()
   let as = (by?: string) =>
     api({ graph: g, authenticate: () => by ? { by } : null })
   return { db, g, door: as(), as }
 }
-let kept = (db: Driver) => writes(db, undefined, true).length
+let kept = (db: Driver) => writes(writeLog(db), undefined, true).length
 
 let text = JSON.stringify([{
   entity: { eid: '$new' },
@@ -54,7 +55,10 @@ let text = JSON.stringify([{
 }])
 let dir = Deno.makeTempDirSync()
 let first = await opened(dir + '/receipts.db')
-await first.g.apply([{ entity: { eid: 'existing' }, doc: { title: 'Before' } }])
+await first.g.apply([{
+  entity: { eid: 'existing' },
+  doc: { title: 'Before' },
+}])
 // The first response is never read by the caller. Close the graph's backing
 // connection and all handler state before retrying the outstanding outbox item.
 let original = await (await first.door(request('outbox:lost', text))).text()
@@ -154,16 +158,19 @@ test('receipt keys are actor-scoped and dry runs do not consume them', () => {
     checked.status,
     afterCheckAnswer.status,
   ], [200, 200, 200, 200])
-  equal(scopedAnswers[0][0].entity.eid == scopedAnswers[1][0].entity.eid, false)
+  equal(
+    scopedAnswers[0][0].entity.eid == scopedAnswers[1][0].entity.eid,
+    false,
+  )
 })
 
 // The box's receipts, as the log kept them before every door named a key one
 // way: an outbox key's, by its writer and key, under `outbox:receipt:`.
 let before = await opened()
-raise(before.db)
+writeLog(before.db).raise()
 await before.g.apply([{ entity: { eid: 'ada' }, doc: { title: 'Ada' } }])
 let said = [{ entity: { eid: 'kept' }, doc: { title: 'Kept' } }]
-received(before.db, {
+received(writeLog(before.db), {
   request: named(
     `outbox:receipt:${
       derivedEid(`api receipt|${token(['ada', null, 'outbox:old'])}`)

@@ -9,6 +9,7 @@
 // knowledge from outside this file. `draft` is the one component that never
 // leaves the client: what a cook has typed and not saved.
 
+import { writeLog } from '@yaks/sqlite/writes'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Bundle, derivedEid, type Graph, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -242,7 +243,7 @@ export let server = (): Server => {
   }
   let handler = api({
     graph: g,
-    db,
+    writes: writeLog(db),
     // The registry batches peer fan-out too; it must use this fixture's clock,
     // not leave a real timer running after idle() has returned.
     subs: subscriptions(g, {

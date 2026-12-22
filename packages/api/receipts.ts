@@ -27,29 +27,23 @@ import {
   type Plugin,
   token,
 } from '@yaks/graph'
-import type { Driver } from '@yaks/sql'
+import type { WriteLog } from '@yaks/sql'
 import { Refused } from '@yaks/graph/errors'
 import { published } from './publish.ts'
 import { json, refuse } from './refuse.ts'
 import {
-  aside,
-  dead,
-  done,
   durable,
   fingerprinted,
   first,
   fits,
-  held,
   IDEMPOTENCY,
   keep,
   type Kept,
   landed,
   named,
-  next,
   opened,
   owned,
   parked,
-  raise,
   type Receipt,
   receiptKey,
   received as logged,
@@ -57,10 +51,7 @@ import {
   replayed,
   said,
   type Sent,
-  started,
   taken,
-  unstarted,
-  waiting,
 } from './log.ts'
 
 // A keyed write on its way to the graph: the request its receipt is kept
@@ -76,26 +67,25 @@ class Replay extends Error {
   }
 }
 
-// The log, raised once a connection (log.ts `raise`): a host whose schema
+// The log, raised once a connection (@yaks/sql `WriteLog`): a host whose schema
 // names it stands already, and one that does not gains it at its first
 // keyed write.
 let raised = new WeakSet<object>()
 const writeLog = Symbol('API write log')
-type ReceiptPlugin = Plugin & { [writeLog]?: Driver }
-let standing = (db: Driver) => {
-  let at = db.connection ?? db
-  if (raised.has(at)) return
-  raise(db)
-  raised.add(at)
+type ReceiptPlugin = Plugin & { [writeLog]?: WriteLog }
+let standing = (log: WriteLog) => {
+  if (raised.has(log.connection)) return
+  log.raise()
+  raised.add(log.connection)
 }
 
-/** API-owned graph hooks over the host's write log (`db`), also loaded by
+/** API-owned graph hooks over the host's write log (`log`), also loaded by
  * the box's graph facet: a keyed write's receipt is inserted in the
  * transaction that commits it, and a resend is told what it was told. */
-export let receipts = (db: Driver): Plugin => {
+export let receipts = (log: WriteLog): Plugin => {
   let writes = new WeakMap<object, Asked>()
   let plugin: ReceiptPlugin = {
-    [writeLog]: db,
+    [writeLog]: log,
     name: '@yaks/api/receipts',
     requests: [requestKey],
     authorize: (bundles, _tx, _error, context) => {
@@ -108,7 +98,7 @@ export let receipts = (db: Driver): Plugin => {
       }
       let name = held.receipt.headers.get(IDEMPOTENCY)!
       // Its body bound: another body under the same key is refused here.
-      let was = first(db, name, held.receipt)
+      let was = first(log, name, held.receipt)
       if (was?.state == 'applied') {
         let vocab = (context.graph as Graph).vocab
         throw new Replay(decode(vocab, JSON.parse(was.answer)))
@@ -125,7 +115,7 @@ export let receipts = (db: Driver): Plugin => {
         let held = context?.transaction && writes.get(context.transaction)
         if (!held) return bundles
         let vocab = (context!.graph as Graph).vocab
-        logged(db, { request: held.receipt }, () => published(vocab, bundles))
+        logged(log, { request: held.receipt }, () => published(vocab, bundles))
         return bundles
       },
     },
@@ -135,7 +125,7 @@ export let receipts = (db: Driver): Plugin => {
 
 /** Apply with a receipt named by its writer and key (log.ts `receiptKey`),
  * kept in the graph's registered write log in the write's own transaction.
- * A standalone door may supply the graph's own connection as `db`.
+ * A standalone door may supply the graph's own write log as `writes`.
  * It is kept as every receipt under
  * that key is: an outbox key's for good and bound to its exact body, since a
  * durable browser outbox may replay after an arbitrary delay, and any other's
@@ -143,7 +133,7 @@ export let receipts = (db: Driver): Plugin => {
  * rather than apply it without the receipt that makes a resend safe. */
 export let received = async (
   graph: Graph,
-  db: Driver | undefined,
+  writes: WriteLog | undefined,
   key: string,
   body: string,
   actor: Actor | null,
@@ -152,7 +142,7 @@ export let received = async (
 ): Promise<Bundle[]> => {
   let registered = (graph.plugins as ReceiptPlugin[]).find((p) => p[writeLog])
     ?.[writeLog]
-  let log = registered ?? db
+  let log = registered ?? writes
   if (!log) throw new Refused('Idempotency-Key needs a host with a write log')
   standing(log)
   if (!registered) graph.use(receipts(log))
@@ -186,7 +176,7 @@ export let received = async (
 /** A host's log and the words its answers are kept in, read as each is
  * needed: an object opens its storage again with each incarnation. */
 export type Beside = {
-  readonly db: Driver
+  readonly log: WriteLog
   readonly vocab: Graph['vocab']
   now: () => number
 }
@@ -221,23 +211,27 @@ export type Landing = {
  * import { ram } from '@yaks/ram'
  * import { loadVocab } from '@yaks/vocab'
  * import { open } from '@yaks/sqlite/db'
- * import { keep, next, raise } from './log.ts'
+ * import { writeLog } from '@yaks/sqlite/writes'
+ * import { keep } from './log.ts'
  * import { landing } from './receipts.ts'
  * let vocab = loadVocab({ $defs: { doc: { component: true, type: 'object',
  *   properties: { title: { type: 'string' } } } } })
- * let db = open(':memory:')
- * raise(db)
- * let hook = landing({ db, vocab, now: Date.now })
+ * let writes = writeLog(open(':memory:'))
+ * writes.raise()
+ * let hook = landing({ log: writes, vocab, now: Date.now })
  * let g = graph({ vocab, storage: ram(vocab), plugins: [hook.plugin] })
  * let sent = new Request('http://store/apply', { method: 'POST', body: '[]' })
- * let seq = keep(db, sent, '[]')
+ * let seq = keep(writes, sent, '[]')
  * await hook.during(seq, [{ entity: { eid: 'a' }, doc: { title: 'A' } }], g.apply)
- * equal(next(db), null)
+ * equal(writes.next(), null)
  * ```
  */
-export let landing = (log: Beside): Landing => {
+export let landing = (host: Beside): Landing => {
   let receipt = '$apiLanding'
-  let pending = new Map<string, { mark: Exclude<Mark, null>; empty: boolean }>()
+  let pending = new Map<
+    string,
+    { mark: Exclude<Mark, null>; empty: boolean }
+  >()
   let writes = new WeakMap<object, Exclude<Mark, null>>()
   let plugin: Plugin = {
     name: '@yaks/api/log',
@@ -255,9 +249,9 @@ export let landing = (log: Beside): Landing => {
       if (typeof held.mark != 'number') {
         let { request } = held.mark
         let key = request.headers.get(IDEMPOTENCY)
-        let was = key && first(log.db, key, request)
+        let was = key && first(host.log, key, request)
         if (was && was.state == 'applied') {
-          throw new Replay(decode(log.vocab, JSON.parse(was.answer)))
+          throw new Replay(decode(host.vocab, JSON.parse(was.answer)))
         }
       }
       writes.set(context.transaction, held.mark)
@@ -270,9 +264,9 @@ export let landing = (log: Beside): Landing => {
       commit: (bundles, _tx, _error, context) => {
         let at = context?.transaction && writes.get(context.transaction)
         if (at != null) {
-          let answer = () => published(log.vocab, bundles)
-          if (typeof at == 'number') landed(log.db, at, answer, log.now)
-          else logged(log.db, at, answer, log.now)
+          let answer = () => published(host.vocab, bundles)
+          if (typeof at == 'number') landed(host.log, at, answer, host.now)
+          else logged(host.log, at, answer, host.now)
         }
         return bundles
       },
@@ -325,7 +319,7 @@ export type Window = {
 
 /** What a host lends its write log's replay ({@link replays}). */
 export type Replayer = {
-  readonly db: Driver
+  readonly log: WriteLog
   now: () => number
   readonly window: Window
   /** One kept write applied, `mark` naming it to {@link landing}. */
@@ -468,12 +462,12 @@ let replaying = (host: Replayer) => {
       let r = await host.commit(replayed(k), k.seq)
       // The window's to wait out (`drain`), never the write's refusal.
       if (r.status == 429 && wait()) return r
-      if (r.status < 300) done(host.db, k.seq)
-      else if (r.status >= 500) aside(host.db, k.seq, await said(r.clone()))
-      else if (live) done(host.db, k.seq)
+      if (r.status < 300) host.log.done(k.seq)
+      else if (r.status >= 500) host.log.aside(k.seq, await said(r.clone()))
+      else if (live) host.log.done(k.seq)
       else {
         let why = await said(r.clone())
-        dead(host.db, k.seq, why)
+        host.log.dead(k.seq, why)
         report(
           new Error(`a kept write no longer applies: ${why}`),
           'write replay',
@@ -483,7 +477,7 @@ let replaying = (host: Replayer) => {
     } catch (e) {
       if (host.window.stops(e)) throw e
       report(e, 'write replay')
-      if (held(host.db, k.seq)) aside(host.db, k.seq, String(e))
+      if (host.log.held(k.seq)) host.log.aside(k.seq, String(e))
       return refuse(e)
     }
   }
@@ -502,20 +496,20 @@ let replaying = (host: Replayer) => {
       await null
       let at: Kept | null = null
       try {
-        for (let k = at = next(host.db); k; k = at = next(host.db, k.seq)) {
+        for (let k = at = host.log.next(); k; k = at = host.log.next(k.seq)) {
           let live = callers.has(k.seq)
-          started(host.db, k.seq)
+          host.log.started(k.seq)
           let r = await land(k, live)
           // Stopped before it applied: it waits again as it was, and every
           // write behind it with it, until the window ends.
           let ms = r.status == 429 ? wait() : 0
           if (ms) {
             let seq = k.seq
-            host.window.free(() => unstarted(host.db, seq))
+            host.window.free(() => host.log.unstarted(seq))
             tell(seq, waits(seq, ms))
             break
           }
-          let kept = r.status >= 500 && held(host.db, k.seq)
+          let kept = r.status >= 500 && host.log.held(k.seq)
           // A storage failure can escape even the log's error handler. Keep
           // the live caller reachable until every response read is done, so
           // the failure cleanup below can still answer it.
@@ -524,7 +518,7 @@ let replaying = (host: Replayer) => {
       } catch (e) {
         if (host.window.stops(e)) {
           let seq = at?.seq
-          if (seq != null) host.window.free(() => unstarted(host.db, seq))
+          if (seq != null) host.window.free(() => host.log.unstarted(seq))
         } else {
           stuck = true
           report(e, 'write replay')
@@ -567,7 +561,7 @@ let replaying = (host: Replayer) => {
       if (going) return stage('settle', () => going)
       // While stopped, what the log holds waits for the alarm.
       if (wait()) return
-      if (!stuck && waiting(host.db)) return drain()
+      if (!stuck && host.log.waiting()) return drain()
     },
     mend(): Promise<void> {
       stuck = false
@@ -584,13 +578,14 @@ let replaying = (host: Replayer) => {
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { open } from '@yaks/sqlite/db'
- * import { keep, next, raise } from './log.ts'
+ * import { writeLog } from '@yaks/sqlite/writes'
+ * import { keep } from './log.ts'
  * import { replays } from './receipts.ts'
- * let db = open(':memory:')
- * raise(db)
+ * let writes = writeLog(open(':memory:'))
+ * writes.raise()
  * let heard: string[] = []
  * let log = replays({
- *   db,
+ *   log: writes,
  *   now: Date.now,
  *   arm: () => {},
  *   report: () => {},
@@ -601,9 +596,9 @@ let replaying = (host: Replayer) => {
  *   },
  *   commit: async (r) => (heard.push(await r.text()), new Response('[]')),
  * })
- * keep(db, new Request('http://builder/say', { method: 'POST' }), 'hello')
+ * keep(writes, new Request('http://builder/say', { method: 'POST' }), 'hello')
  * await log.drain()
- * equal([heard, next(db)], [['hello'], null])
+ * equal([heard, writes.next()], [['hello'], null])
  * ```
  */
 export let replays = (host: Replayer): Replays => {
@@ -634,12 +629,12 @@ export let door = (host: Host): Door => {
    * writes. */
   let hold = (request: Request, body: string, stop: Halt): Response => {
     let key = request.headers.get(IDEMPOTENCY)
-    let was = host.window.free(() => key ? first(host.db, key, request) : null)
+    let was = host.window.free(() => key ? first(host.log, key, request) : null)
     if (was && was.state != 'pending' && was.state != 'running') {
       return refuse(stop)
     }
     let seq = was?.seq ??
-      host.window.free(() => keep(host.db, request, body, now))
+      host.window.free(() => keep(host.log, request, body, now))
     return waits(seq, stop.retry.after)
   }
 
@@ -686,15 +681,15 @@ export let door = (host: Host): Door => {
       }
     }
     try {
-      was = key ? first(host.db, key, request) : null
+      was = key ? first(host.log, key, request) : null
       // No pending/running row for a successful live write. Readiness may
       // yield, so check the key again afterwards and inside the commit,
       // immediately before synchronous apply. Concurrent same-key requests
       // cannot mutate twice.
       if (!was && key) {
         let no = await host.ready(request)
-        was = key ? first(host.db, key, request) : null
-        if (!was && !no && idle() && !waiting(host.db)) {
+        was = key ? first(host.log, key, request) : null
+        if (!was && !no && idle() && !host.log.waiting()) {
           let r = await host.commit(sent(), { request })
           // Its transaction unwound when the window refused it mid-way.
           let stop = r.status == 429 ? host.window.refusal() : null
@@ -702,16 +697,16 @@ export let door = (host: Host): Door => {
           if (r.status < 500) return host.answer(request, r)
           // An error after the transaction must not enqueue its mutation
           // again.
-          let committed = key ? first(host.db, key, request) : null
+          let committed = key ? first(host.log, key, request) : null
           if (committed?.state == 'applied') {
             return host.answer(request, new Response(committed.answer, JSONED))
           }
-          seq = keep(host.db, request, body, now)
-          aside(host.db, seq, await said(r.clone()))
+          seq = keep(host.log, request, body, now)
+          host.log.aside(seq, await said(r.clone()))
           return park(seq, await said(r))
         }
       }
-      seq = was?.seq ?? keep(host.db, request, body, now)
+      seq = was?.seq ?? keep(host.log, request, body, now)
     } catch (e) {
       if (e instanceof Refused) {
         return (e as Refused & { status?: number }).status == 503
@@ -725,12 +720,12 @@ export let door = (host: Host): Door => {
       // mutation.
       if (key) {
         try {
-          let was = first(host.db, key, request)
+          let was = first(host.log, key, request)
           if (was?.state == 'applied') {
             return host.answer(request, new Response(was.answer, JSONED))
           }
-          let seq = was?.seq ?? keep(host.db, request, body, now)
-          aside(host.db, seq, String(e))
+          let seq = was?.seq ?? keep(host.log, request, body, now)
+          host.log.aside(seq, String(e))
           return park(seq, String(e))
         } catch {
           return refuse(e)
@@ -781,14 +776,14 @@ export let door = (host: Host): Door => {
       request = fingerprinted(request, text)
       // A rehearsal never comes in at `write`: its key is named here.
       let answer = check
-        ? remembered(host.db, receiptKey(host.writer(request), key!), request)
+        ? remembered(host.log, receiptKey(host.writer(request), key!), request)
         : null
       return answer ? host.answer(request, answer) : request
     },
     applying(request, mark, bundles, apply) {
       if (mark != null && typeof mark != 'number') {
         let key = mark.request.headers.get(IDEMPOTENCY)
-        let was = key ? first(host.db, key, request) : null
+        let was = key ? first(host.log, key, request) : null
         if (was?.state == 'applied') return new Response(was.answer, JSONED)
         if (was) return parked(was.seq, was.why, was.audit)
       }

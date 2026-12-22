@@ -1,4 +1,5 @@
 import { equal, match, test, until } from '@yaks/testing'
+import { keyed } from '@yaks/sqlite/beside'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { trash, untrash } from './erase.ts'
@@ -170,10 +171,10 @@ test('inspection of a tableless Store describes it without opening its graph', a
   })
   let sql = db(ctx)
   equal(mainTables(sql), [])
-  sql.query(KV)
+  keyed(sql, KV).raise()
   match(await (await physical()).json(), { state: 'empty' })
-  equal(mainTables(sql).map((table) => table.name), [KV.name])
-  sql.query({ t: 'drop', kind: 'table', name: KV.name })
+  equal(mainTables(sql).map((table) => table.name), [KV])
+  sql.query({ t: 'drop', kind: 'table', name: KV })
   equal(
     (await store.fetch(
       new Request('http://store/dormant', {

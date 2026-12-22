@@ -56,3 +56,4 @@ export {
   statements,
 } from './statements.ts'
 export { backingsIn, derivedIn } from './namespace.ts'
+export * from './writes.ts'

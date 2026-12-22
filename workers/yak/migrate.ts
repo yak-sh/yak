@@ -6,8 +6,8 @@
 // store-schema.ts's. {@link BOUNDARIES} names the stored shapes this code
 // reads, for `yak admin deploys`.
 import { type Line, line, sub } from '@yaks/query'
-import { col, type Driver, lit, notNull, select, table } from '@yaks/sql'
-import { columns, unseat } from '@yaks/sqlite'
+import type { Driver } from '@yaks/sql'
+import { columns, occupied, unseat } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
 
 import type { Bundle, Comp } from '@yaks/graph'
@@ -394,12 +394,7 @@ export let lifecycleColumns = (d: Driver, vocab: Vocab) => {
   let emptied = ['attempt', 'execution'].filter((name) =>
     vocab.prop(name, 'state')?.computed &&
     columns(d, name).includes('state') &&
-    !d.query(select({
-      cols: [lit(1)],
-      from: table(name),
-      where: notNull(col('state')),
-      limit: lit(1),
-    })).length
+    !occupied(d, name, 'state')
   )
   unseat(d, emptied.map((name) => [name, 'state'] as const))
 }

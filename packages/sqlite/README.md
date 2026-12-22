@@ -115,6 +115,8 @@ try {
 | `@yaks/sqlite/import`     | Read-only source and resumable group imports into a separate graph                                                                     |
 | `@yaks/sqlite/migration`  | Migration readiness, monitoring and explicit installation control                                                                      |
 | `@yaks/sqlite/meta`       | The store's own key/value and the plugins its data requires, without loading storage                                                   |
+| `@yaks/sqlite/writes`     | `writeLog(sql)`: the write log beside a graph (`@yaks/sql` `WriteLog`), which `storage` hands out as `writes`                          |
+| `@yaks/sqlite/beside`     | `keyed`, `single`, `ordered` and `parted`: the tables a host keeps beside its graph, in no vocabulary                                  |
 | `@yaks/sqlite/survey`     | `survey` and `surveyed`: what a writer found of the file's schema, kept until the schema moves ([below](#following-a-composed-schema)) |
 | `@yaks/sqlite/vocab`      | `sqliteDoc` and `docs`, declaring storage and archetype diagnostic tools                                                               |
 | `@yaks/sqlite/tools`      | `runs({ storage: storage(sql, vocab) }, options?)`, implementing those checks on the application's connection                          |

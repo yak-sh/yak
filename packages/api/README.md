@@ -112,21 +112,23 @@ other key is kept for ten minutes, the resend window of a server retrying a call
 itself is not retained. The canonical answer is retained before caller answer
 projection and projected again when replayed.
 
-Receipts are kept in the host's write log (`@yaks/api/log`): plain SQLite tables
-beside the graph, never graph rows, inserted in the transaction that commits the
-write. So the log must be the graph's own connection, handed to the door as
-`db`:
+Receipts are kept in the host's write log (`@yaks/api/log`), in plain tables the
+storage keeps beside the graph (`@yaks/sqlite` `writes`), never graph rows, and
+inserted in the transaction that commits the write. So the log must be on the
+graph's own connection: a SQLite store hands it out as `writes`, and the door
+takes it:
 
 ```ts ignore
-let db = open('graph.db')
-let graph = graph({ vocab, storage: storage(db, vocab) })
-Deno.serve(api({ graph, db }))
+let store = storage(open('graph.db'), vocab)
+Deno.serve(
+  api({ graph: graph({ vocab, storage: store }), writes: store.writes }),
+)
 ```
 
-A composed host hands its store's connection to `@yaks/api/graph` and
+A composed host hands its store's write log to `@yaks/api/graph` and
 `@yaks/api/routes` itself. This includes custom servers used with `@yaks/sync`
 or `@yaks/client`, whose ordinary writes carry idempotency keys. A keyed write
-to a door with no `db` is refused, not retried as an unkeyed write. Dry runs
+to a door with no `writes` is refused, not retried as an unkeyed write. Dry runs
 (`?check`) do not consume keys. Keyed NDJSON imports are refused because they
 span transactions; unkeyed requests keep their ordinary behavior.
 
@@ -135,8 +137,8 @@ A host decides what surrounds a commit and gives it to the apply door as data
 it trusts and the graph they write through, which admits server-owned properties
 and may keep the last write's provenance with `?stamp=0`; `authorize`, today's
 authority to write, asked before a durable outbox write is told a kept answer;
-and `log`, a write log (`@yaks/api/receipts` `door`) that keeps receipts in
-SQLite beside the graph instead of in it. Binary envelopes are decoded in the
+and `log`, a door over the write log (`@yaks/api/receipts` `door`) that also
+keeps the input it could not commit yet. Binary envelopes are decoded in the
 graph's words, sent or kept. A constraint the batch broke is its refusal, not a
 server failure.
 

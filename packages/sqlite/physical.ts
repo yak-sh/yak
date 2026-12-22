@@ -11,6 +11,8 @@ import {
   col,
   type Driver,
   eq,
+  lit,
+  notNull,
   type Param,
   type Row,
   type SchemaObject,
@@ -279,6 +281,20 @@ export let sole = (driver: Driver): boolean =>
 export let columns = (driver: Driver, name: string): string[] =>
   driver.query({ t: 'pragma', name: 'table_info', arg: name })
     .map((c) => String(c.name))
+
+/** Whether any row of `name` is stored, or holds a value in `column`. Both
+ * are named as statements write them, and must stand. */
+export let occupied = (
+  driver: Driver,
+  name: string,
+  column?: string,
+): boolean =>
+  driver.query(select({
+    cols: [lit(1)],
+    from: table(name),
+    where: column ? notNull(col(column)) : undefined,
+    limit: lit(1),
+  })).length > 0
 
 // A table's columns by the statement SQLite keeps for it, which an added,
 // dropped or renamed column rewrites: a store whose tables were made as

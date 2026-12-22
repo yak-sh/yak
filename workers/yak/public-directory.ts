@@ -2,7 +2,7 @@
 // object beside the directory that holds what it last published.
 import { Durable, type State } from '@yaks/durable-object/object'
 import { driver } from '@yaks/durable-object/sql'
-import { col, type CreateTable, eq, select, table, val } from '@yaks/sql'
+import { single } from '@yaks/sqlite/beside'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import {
@@ -16,17 +16,6 @@ import {
   RegionalServingCopy,
 } from '@yaks/platform/regional-serving-copy'
 import { regionalStorage } from '@yaks/platform/regional-route-storage'
-
-// The one row the copy keeps: its ceiling.
-let COPY: CreateTable = {
-  t: 'create table',
-  name: 'copy',
-  ifNot: true,
-  cols: [{ name: 'id', type: 'integer', pk: true }, {
-    name: 'body',
-    type: 'text',
-  }],
-}
 
 // What a cold or fenced copy answers a read: nothing, for the directory to.
 let unavailable = <T>(read: () => T): T | null => {
@@ -55,32 +44,22 @@ export class PublicDirectoryStore extends Durable {
     return this.#made ??= this.#open()
   }
   #open() {
-    let sql = driver(this.ctx.storage)
+    // The one row the copy keeps: its ceiling.
+    let row = single(driver(this.ctx.storage), 'copy')
     return new ServingCopy({
       clock: this.env.CLOCK,
       persistence: {
         read: () => {
-          sql.query(COPY)
-          let [row] = sql.query(select({
-            cols: [col('body')],
-            from: table('copy'),
-            where: eq(col('id'), val(1)),
-          }))
-          if (!row) return undefined
+          row.raise()
+          let body = row.read()
+          if (body == null) return undefined
           // A row saved before the ceiling holds the last fence granted.
-          let saved = JSON.parse(String(row.body)) as
+          let saved = JSON.parse(body) as
             | ServingCopyState
             | { revision: number }
           return 'ceiling' in saved ? saved : { ceiling: saved.revision }
         },
-        write: (state) =>
-          void sql.query({
-            t: 'insert',
-            or: 'replace',
-            into: 'copy',
-            cols: ['id', 'body'],
-            rows: [[val(1), val(JSON.stringify(state))]],
-          }),
+        write: (state) => row.write(JSON.stringify(state)),
       },
     })
   }

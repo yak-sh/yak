@@ -38,7 +38,7 @@ let db = opened(':memory:')
 let store = storage(db, vocab)
 store.install()
 let g = graph({ vocab, storage: store })
-let server = api({ graph: g, db })
+let server = api({ graph: g, writes: store.writes })
 let moved = crypto.randomUUID()
 await g.apply([{ entity: { eid: moved }, doc: { title: 'Since edited' } }])
 let unsent = [{ entity: { eid: '$new' }, doc: { title: 'Typed, never sent' } }]

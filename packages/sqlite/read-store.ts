@@ -13,6 +13,7 @@ import { ast, screened } from './read.ts'
 import { screens } from './screens.ts'
 import { options, reader } from './reader.ts'
 import { unit } from './unit.ts'
+import { writeLog } from './writes.ts'
 import { plan } from './plan.ts'
 import { burying } from './buried.ts'
 import { measure } from './measure.ts'
@@ -52,6 +53,7 @@ export let storage = (
       archetypes: true,
     },
     checks: checks(driver),
+    writes: writeLog(driver),
     migrations: migrations(driver),
     revision: () => revision(driver, 'data'),
     newest: (comp) => newest(driver, vocab, comp),

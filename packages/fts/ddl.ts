@@ -572,6 +572,23 @@ export let sources = (
     })
   })
 
+/**
+ * The text of every index standing in the file, a row of it at a time: its
+ * indexed properties' values, read as its triggers read them
+ * ({@link sources}). For a pass over all indexed text, which may stop early.
+ */
+export let indexedText = function* (
+  db: Driver,
+  fields: Field[],
+  derived: Derived = {},
+): Generator<string[]> {
+  for (let stmt of sources(fields, derived, db)) {
+    for (let row of db.query(stmt)) {
+      yield Object.values(row).filter((v) => typeof v == 'string')
+    }
+  }
+}
+
 // The indexes of `fields` whose tables the file holds. A store makes a
 // component's table the first time a write names it (@yaks/sqlite), and an
 // index with it; until then there is nothing to index, adopt or heal.
@@ -763,7 +780,12 @@ let fitTail = (
       : stmt.t == 'create trigger'
       ? 'trigger'
       : 'table'
-    return { stmt, kind, name: stmt.name, sql: stored(before, kind, stmt.name) }
+    return {
+      stmt,
+      kind,
+      name: stmt.name,
+      sql: stored(before, kind, stmt.name),
+    }
   })
   if (!objects.some(({ sql }) => sql != null)) return
   let intact = !rebuild && objects.every(({ stmt, name, sql }) =>

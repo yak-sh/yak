@@ -1,6 +1,7 @@
 /**
  * The write log: a host's keyed writes and their receipts, and the input it
- * could not commit yet, kept in plain SQLite tables beside its graph.
+ * could not commit yet, kept beside its graph in the storage's write log
+ * (@yaks/sql `WriteLog`).
  *
  * - A live keyed request commits its mutation and receipt in one graph
  *   transaction ({@link landing}). Successful input needs no earlier pending
@@ -19,23 +20,25 @@
  *   expire after the resend window; browser outbox receipts and held input
  *   never expire.
  *
- * The tables belong to no vocabulary or app migration. Their place beside
- * the graph makes the receipt and the mutation atomic even when the graph
- * above storage cannot stand. A Store keeps its batches here, a space's
- * Builder the lines a person said while it could not answer them, and every
- * door of @yaks/api its keyed writes' receipts (`./receipts.ts` `received`).
+ * The log belongs to no vocabulary or app migration. Its place beside the
+ * graph, on its connection, makes the receipt and the mutation atomic even
+ * when the graph above storage cannot stand. A Store keeps its batches here, a
+ * space's Builder the lines a person said while it could not answer them, and
+ * every door of @yaks/api its keyed writes' receipts (`./receipts.ts`
+ * `received`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { open } from '@yaks/sqlite/db'
- * import { done, keep, next, raise, replayed } from './log.ts'
- * let db = open(':memory:')
- * raise(db)
+ * import { writeLog } from '@yaks/sqlite/writes'
+ * import { keep, replayed } from './log.ts'
+ * let log = writeLog(open(':memory:'))
+ * log.raise()
  * let sent = new Request('http://store/apply', { method: 'POST', body: '[]' })
- * let seq = keep(db, sent, '[]')
- * equal([next(db)?.seq, await replayed(next(db)!).text()], [seq, '[]'])
- * done(db, seq)
- * equal(next(db), null)
+ * let seq = keep(log, sent, '[]')
+ * equal([log.next()?.seq, await replayed(log.next()!).text()], [seq, '[]'])
+ * log.done(seq)
+ * equal(log.next(), null)
  * ```
  *
  * @module
@@ -45,35 +48,14 @@ import { composed } from '@yaks/graph/bundle'
 import { derivedEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
 import { fromBase64, toBase64 } from '@yaks/fp'
-import {
-  among,
-  and,
-  as,
-  col,
-  type CreateTable,
-  desc,
-  type Driver,
-  eq,
-  type Expr,
-  ge,
-  gt,
-  isNull,
-  lit,
-  lt,
-  not,
-  op,
-  or,
-  select,
-  type Stmt,
-  table,
-  val,
-} from '@yaks/sql'
+import { DURABLE, type Kept, RECEIPT, type WriteLog } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { BINARY, decode, stringify, unpack } from '@yaks/vocab/wire'
 import { poured, writeBytes } from './body.ts'
 import { IDEMPOTENCY } from './headers.ts'
 
 export { IDEMPOTENCY }
+export type { Kept }
 
 // ---- a body as the log keeps it ---------------------------------------------
 
@@ -156,283 +138,28 @@ export let decoded = (
 
 // ---- the log ----------------------------------------------------------------
 
-let LOG = 'yak_writes'
-let KEY = 'idempotency_key'
-let ANSWERS = 'yak_write_answers'
-
-export let WRITES: CreateTable = {
-  t: 'create table',
-  name: LOG,
-  ifNot: true,
-  cols: [
-    { name: 'seq', type: 'integer', pk: true, autoincrement: true },
-    { name: 'at', type: 'text', notNull: true },
-    { name: 'headers', type: 'text', notNull: true },
-    { name: 'body', type: 'text', notNull: true },
-    { name: 'state', type: 'text', notNull: true, default: lit('pending') },
-    { name: 'tries', type: 'integer', notNull: true, default: lit(0) },
-    { name: 'why', type: 'text' },
-    { name: KEY, type: 'text' },
-    { name: 'answer', type: 'text' },
-    { name: 'generation', type: 'integer' },
-    { name: 'audit', type: 'integer', notNull: true, default: lit(0) },
-    { name: 'status', type: 'integer' },
-  ],
-}
-
-let PARTS: CreateTable = {
-  t: 'create table',
-  name: ANSWERS,
-  ifNot: true,
-  cols: [
-    { name: 'seq', type: 'integer', notNull: true },
-    { name: 'part', type: 'integer', notNull: true },
-    { name: 'body', type: 'text', notNull: true },
-  ],
-}
-
-/** The empty write log and its indexes, shared with prepared test stores. */
-export let schema = (): Stmt[] => [
-  WRITES,
-  PARTS,
-  {
-    t: 'create index',
-    name: `${LOG}_${KEY}`,
-    on: LOG,
-    cols: [col(KEY)],
-    unique: true,
-    ifNot: true,
-  },
-  // Ordinary keyed receipts last ten minutes; outbox receipts last forever.
-  // Neither pending work nor expiry may scan that retained history.
-  {
-    t: 'create index',
-    name: `${LOG}_pending`,
-    on: LOG,
-    cols: [col('seq')],
-    where: eq(col('state'), lit('pending')),
-    ifNot: true,
-  },
-  {
-    t: 'create index',
-    name: `${LOG}_expiring`,
-    on: LOG,
-    cols: [col('at')],
-    where: EXPIRABLE,
-    ifNot: true,
-  },
-  {
-    t: 'create index',
-    name: `${ANSWERS}_seq_part`,
-    on: ANSWERS,
-    cols: [col('seq'), col('part')],
-    unique: true,
-    ifNot: true,
-  },
-  // Waking repairs only interrupted attempts, never successful history.
-  ...['running', 'failed'].map((state): Stmt => ({
-    t: 'create index',
-    name: `${LOG}_${state}`,
-    on: LOG,
-    cols: [col('seq')],
-    where: eq(col('state'), lit(state)),
-    ifNot: true,
-  })),
-]
-
-/** The log, raised, with every column it predates added: an object keeps its
- * log across code versions, and whichever code wakes it next reads it. */
-export let raise = (db: Driver): void => {
-  db.query(WRITES)
-  db.query(PARTS)
-  let has = db.query({ t: 'pragma', name: 'table_info', arg: LOG })
-    .map((r) => String(r.name))
-  for (let add of WRITES.cols) {
-    if (!has.includes(add.name)) {
-      db.query({ t: 'alter table', table: LOG, add })
-    }
-  }
-  for (let stmt of schema().slice(2)) db.query(stmt)
-  // The old index included durable receipts: retire it after its replacement.
-  db.query({ t: 'drop', kind: 'index', name: `${LOG}_expiry`, ifExists: true })
-}
-
 // How long an applied write keeps its answer for a resend. The kernel resends
 // within half a minute (@yaks/durable-object `backoff`), so this is room to
 // spare.
 let WINDOW = 10 * 60_000
-let BATCH = 16
-
-// What a connection knows of its log without reading it: when it last expired
-// receipts, and that it holds no waiting write, from the last look until
-// something keeps one (`keep`, `retry`, `revived`). Every row in the log is
-// written here, so a look is good until one of those runs.
-let swept = new WeakMap<object, number>()
-let idle = new WeakSet<object>()
-let of = (db: Driver): object => db.connection ?? db
-
-let PENDING: Expr = eq(col('state'), lit('pending'))
-let FAILED: Expr = eq(col('state'), lit('failed'))
-let APPLIED: Expr = eq(col('state'), lit('applied'))
-let RUNNING: Expr = eq(col('state'), lit('running'))
-let INTERRUPTED: Expr = eq(col('state'), lit('interrupted'))
-let UNREVIEWED: Expr = eq(col('state'), lit('unreviewed'))
-let AUDIT: Expr = eq(col('audit'), lit(1))
-let REVIVABLE: Expr = and(FAILED, not(AUDIT))
-// Case-sensitive, just like the browser's stable key prefix. Keep this in the
-// partial index too, so expiry never walks indefinitely retained receipts.
-let EXPIRABLE: Expr = and(
-  APPLIED,
-  not(AUDIT),
-  or(isNull(col(KEY)), not(op('glob', col(KEY), lit('outbox:*')))),
-)
 
 /** Browser outbox intents need the same answer even after hours offline. */
 export let durable = (key: string | null): boolean =>
-  key?.startsWith('outbox:') ?? false
-let at = (seq: number): Expr => eq(col('seq'), val(seq))
-
-let outcome = (db: Driver, seq: number): string => {
-  let rows = db.query(select({
-    cols: [col('body')],
-    from: table(ANSWERS),
-    where: at(seq),
-    order: [col('part')],
-  }))
-  if (!rows.length) throw new Error(`audited write ${seq} has no outcome`)
-  return rows.map((r) => String(r.body)).join('')
-}
-
-// A reset rolls the graph transaction back, but not this earlier marker. A
-// committed write changes or removes its log row in the graph transaction.
-export let started = (db: Driver, seq: number): void =>
-  void db.query({
-    t: 'update',
-    table: LOG,
-    set: { state: lit('running'), tries: op('+', col('tries'), lit(1)) },
-    where: and(at(seq), PENDING),
-  })
-
-/** A started write its store stopped before it could apply it
- * (`./receipts.ts` `replays`): waiting again, its try not counted, so the
- * replay after the wait takes it as it was. Its transaction unwound, so
- * nothing of it landed. Without `seq`, every write a reset cut off, for a
- * host that hears a write only in the transaction that lands it, so a reset
- * left nothing of one it started (a Builder's line). */
-export let unstarted = (db: Driver, seq?: number): void => {
-  idle.delete(of(db))
-  db.query({
-    t: 'update',
-    table: LOG,
-    set: { state: lit('pending'), tries: op('-', col('tries'), lit(1)) },
-    where: seq == null ? RUNNING : and(at(seq), RUNNING),
-  })
-}
-
-// A running marker survives a reset. Older code could leave a pending write
-// after starting it, so every row it left is unreviewed until someone reads
-// the body and deliberately retries. New writes carry a generation and retain
-// ordinary automatic replay while they have not started.
-export let interrupted = (
-  db: Driver,
-): { running: number; unreviewed: number } => {
-  let running = db.query({
-    t: 'update',
-    table: LOG,
-    set: {
-      state: lit('interrupted'),
-      why: lit(
-        'the Store reset while applying this write; inspect before retrying',
-      ),
-    },
-    where: RUNNING,
-    returning: [col('seq')],
-  })
-  let old = db.query({
-    t: 'update',
-    table: LOG,
-    set: {
-      state: lit('unreviewed'),
-      why: lit(
-        'this write predates attempt tracking; inspect before retrying',
-      ),
-    },
-    where: and(PENDING, isNull(col('generation'))),
-    returning: [col('seq')],
-  })
-  return { running: running.length, unreviewed: old.length }
-}
+  key?.startsWith(DURABLE) ?? false
 
 /** Kept writes, with the body only when one is named for inspection. */
 export let writes = (
-  db: Driver,
+  log: WriteLog,
   seq?: number,
   recent = false,
 ): Record<string, unknown>[] =>
-  db.query(select({
-    cols: [
-      col('seq'),
-      col('at'),
-      col('state'),
-      col('tries'),
-      col('why'),
-      col('status'),
-      col('audit'),
-      col('headers'),
-      ...(seq == null ? [] : [col('body'), col(KEY), col('answer')]),
-    ],
-    from: table(LOG),
-    where: seq == null ? recent ? undefined : not(APPLIED) : at(seq),
-    order: [recent ? desc(col('seq')) : col('seq')],
-    limit: lit(seq == null ? 100 : 1),
-  })).map(({ headers, ...r }) => ({
+  log.list(seq, recent).map(({ headers, ...r }) => ({
     ...r,
-    kernel: new Headers(JSON.parse(String(headers))).get('x-yak-kernel') ==
-      '1',
+    kernel: new Headers(JSON.parse(headers)).get('x-yak-kernel') == '1',
     ...(seq != null && r.answer == null && r.state == 'applied'
-      ? { answer: outcome(db, seq) }
+      ? { answer: log.outcome(seq) }
       : {}),
   }))
-
-/** Explicitly retry an interrupted or unreviewed write, keeping its body and
- * key, and keeping its final answer beside them when it commits. */
-export let retry = (db: Driver, seq: number): boolean => {
-  idle.delete(of(db))
-  return db.query({
-    t: 'update',
-    table: LOG,
-    set: {
-      state: lit('pending'),
-      generation: lit(1),
-      audit: lit(1),
-      why: lit(null),
-      answer: lit(null),
-      status: lit(null),
-    },
-    where: and(at(seq), or(INTERRUPTED, UNREVIEWED, and(FAILED, AUDIT))),
-    returning: [col('seq')],
-  }).length > 0
-}
-
-/** One kept write. */
-export type Kept = { seq: number; headers: string; body: string }
-
-/** A write still held for review, without changing its state. */
-export let kept = (db: Driver, seq: number): Kept | undefined => {
-  let [row] = db.query(select({
-    cols: [col('seq'), col('headers'), col('body')],
-    from: table(LOG),
-    where: and(at(seq), or(INTERRUPTED, UNREVIEWED, and(FAILED, AUDIT))),
-    limit: lit(1),
-  }))
-  return row
-    ? {
-      seq: Number(row.seq),
-      headers: String(row.headers),
-      body: String(row.body),
-    }
-    : undefined
-}
 
 /** Whether a request is a write the log keeps: a batch to apply. A dry run
  * (`?check=1`) writes nothing. */
@@ -455,68 +182,28 @@ export let fits = (body: string): boolean =>
 // keeps the log; unset, the runtime's.
 let stamp = (now: () => number) => new Date(now()).toISOString()
 
-/** Expire a bounded batch of ordinary receipts, never held user input.
- * A backlog is paid down by subsequent writes; an empty tail is checked at
- * most once a tenth of the resend window. An app write never owes the whole
- * directory's idle history. */
-let expire = (db: Driver, now: () => number) => {
-  let t = now()
-  if (t - (swept.get(of(db)) ?? -Infinity) < WINDOW / 10) return
-  let gone = new Date(t - WINDOW).toISOString()
-  let rows = db.query({
-    t: 'delete',
-    from: LOG,
-    where: among(
-      col('seq'),
-      select({
-        cols: [col('seq')],
-        from: table(LOG),
-        where: and(EXPIRABLE, lt(col('at'), val(gone))),
-        order: [col('at')],
-        limit: lit(BATCH),
-      }),
-    ),
-    // SQLite materializes RETURNING before yielding its first row. The
-    // inline receipt can occupy nearly a whole SQLite row.
-    returning: [col('seq'), as(isNull(col('answer')), 'chunked')],
-  })
-  for (let row of rows) {
-    if (row.chunked) {
-      db.query({ t: 'delete', from: ANSWERS, where: at(Number(row.seq)) })
-    }
-  }
-  if (rows.length < BATCH) swept.set(of(db), t)
-}
-
 /** Keep one write that cannot commit now; its place in the replay log. */
 export let keep = (
-  db: Driver,
+  log: WriteLog,
   req: Request,
   body: string,
   now: () => number = Date.now,
 ): number => {
-  expire(db, now)
-  idle.delete(of(db))
-  let [row] = db.query({
-    t: 'insert',
-    into: LOG,
-    cols: ['at', 'headers', 'body', KEY, 'generation'],
-    rows: [[
-      val(stamp(now)),
-      val(JSON.stringify([...req.headers])),
-      val(body),
-      val(req.headers.get(IDEMPOTENCY)),
-      lit(1),
-    ]],
-    returning: [col('seq')],
-  })
-  return Number(row.seq)
+  log.expire(now(), WINDOW)
+  return log.add({
+    at: stamp(now),
+    headers: JSON.stringify([...req.headers]),
+    body,
+    key: req.headers.get(IDEMPOTENCY),
+  }, true)
 }
 
 // Internal evidence binds both the routed bytes and the original spanning intent.
 // Recompute at the host's door: a caller-supplied digest is never evidence.
 export let INTENT = 'x-yak-outbox-intent'
+
 let FINGERPRINT = 'x-yak-outbox-fingerprint'
+
 export let fingerprinted = (request: Request, body: string): Request => {
   if (!durable(request.headers.get(IDEMPOTENCY))) return request
   let headers = new Headers(request.headers)
@@ -551,17 +238,8 @@ export let receiptKey = (writer: Actor | null, key: string): string => {
   let id = derivedEid(
     `api receipt|${token([writer?.by ?? null, writer?.via ?? null, key])}`,
   )
-  return `${durable(key) ? 'outbox:' : ''}receipt:${id}`
+  return `${durable(key) ? DURABLE : ''}${RECEIPT}${id}`
 }
-
-// The keys a log names (`receiptKey`) sort in two runs, `outbox:receipt:…`
-// and `receipt:…`; a key kept as its sender said it sorts outside both, so
-// the key's index finds those alone. A row with no key compares as neither.
-let UNNAMED: Expr = or(
-  lt(col(KEY), lit('outbox:receipt:')),
-  and(ge(col(KEY), lit('outbox:receipt;')), lt(col(KEY), lit('receipt:'))),
-  ge(col(KEY), lit('receipt;')),
-)
 
 /** A request with its key named by its writer ({@link receiptKey}), as the
  * log keeps it; one with no key as it is. Its body is taken along unread. */
@@ -583,40 +261,32 @@ export let owned = (request: Request, writer: Actor | null): Request => {
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { open } from '@yaks/sqlite/db'
- * import { first, keep, raise, receiptKey, rekey } from './log.ts'
- * let db = open(':memory:')
- * raise(db)
+ * import { writeLog } from '@yaks/sqlite/writes'
+ * import { first, keep, receiptKey, rekey } from './log.ts'
+ * let log = writeLog(open(':memory:'))
+ * log.raise()
  * let sent = new Request('http://store/apply', {
  *   method: 'POST', headers: { 'idempotency-key': 'k', 'x-by': 'ada' },
  * })
- * keep(db, sent, '[]')
+ * keep(log, sent, '[]')
  * let writer = (r: Request) => ({ by: r.headers.get('x-by')! })
- * equal([rekey(db, writer), rekey(db, writer)], [1, 0])
- * equal(first(db, receiptKey({ by: 'ada' }, 'k'))?.seq, 1)
+ * equal([rekey(log, writer), rekey(log, writer)], [1, 0])
+ * equal(first(log, receiptKey({ by: 'ada' }, 'k'))?.seq, 1)
  * ```
  */
 export let rekey = (
-  db: Driver,
+  log: WriteLog,
   writer: (request: Request) => Actor | null,
 ): number => {
-  let rows = db.query(select({
-    cols: [col('seq'), col(KEY), col('headers')],
-    from: table(LOG),
-    where: UNNAMED,
-  }))
+  let rows = log.unnamed()
   for (let row of rows) {
-    let headers = new Headers(JSON.parse(String(row.headers)))
+    let headers = new Headers(JSON.parse(row.headers))
     let key = receiptKey(
       writer(new Request('http://log/', { headers })),
-      String(row[KEY]),
+      row.key,
     )
     headers.set(IDEMPOTENCY, key)
-    db.query({
-      t: 'update',
-      table: LOG,
-      set: { [KEY]: val(key), headers: val(JSON.stringify([...headers])) },
-      where: at(Number(row.seq)),
-    })
+    log.rename(row.seq, key, JSON.stringify([...headers]))
   }
   return rows.length
 }
@@ -641,50 +311,38 @@ export type Sent = {
 
 /** The write a key was first sent with, if the log holds it. */
 export let first = (
-  db: Driver,
+  log: WriteLog,
   key: string,
   request?: Request,
 ): Sent | null => {
-  let [row] = db.query(select({
-    cols: [
-      col('seq'),
-      col('state'),
-      col('why'),
-      col('answer'),
-      col('audit'),
-      ...(durable(key) && request ? [col('headers')] : []),
-    ],
-    from: table(LOG),
-    where: eq(col(KEY), val(key)),
-  }))
-  if (row && durable(key) && request) {
-    let before = new Headers(JSON.parse(String(row.headers)))
+  let row = log.found(key, durable(key) && !!request)
+  if (!row) return null
+  if (row.headers != null && request) {
+    let before = new Headers(JSON.parse(row.headers))
     let digest = request.headers.get(FINGERPRINT)
     if (!digest || before.get(FINGERPRINT) != digest) {
       throw new Refused('outbox key was already used for a different intent')
     }
   }
-  return row
-    ? {
-      seq: Number(row.seq),
-      state: String(row.state),
-      why: String(row.why ?? ''),
-      answer: row.state == 'applied' && row.answer == null
-        ? outcome(db, Number(row.seq))
-        : String(row.answer ?? '[]'),
-      audit: row.audit == 1,
-    }
-    : null
+  return {
+    seq: row.seq,
+    state: row.state,
+    why: row.why ?? '',
+    answer: row.state == 'applied' && row.answer == null
+      ? log.outcome(row.seq)
+      : row.answer ?? '[]',
+    audit: row.audit,
+  }
 }
 
 /** Cached acceptance after the caller has checked current write authority.
  * Durable requests must have been fingerprinted from their body at the door. */
 export let remembered = (
-  db: Driver,
+  log: WriteLog,
   key: string,
   request: Request,
 ): Response | null => {
-  let was = first(db, key, request)
+  let was = first(log, key, request)
   return was?.state == 'applied'
     ? new Response(was.answer, {
       headers: { 'content-type': 'application/json' },
@@ -692,73 +350,32 @@ export let remembered = (
     : null
 }
 
-// Split on Unicode boundaries so every SQLite text value fits the host's
-// row limit and joining the values reproduces the answer byte for byte.
-let pieces = function* (text: string) {
-  for (let i = 0; i < text.length;) {
-    let end = Math.min(i + 300_000, text.length)
-    let last = text.charCodeAt(end - 1)
-    if (end < text.length && last >= 0xD800 && last <= 0xDBFF) end--
-    yield text.slice(i, end)
-    i = end
-  }
-}
-
 /** A successful live request has no earlier log row. The graph commit hook
  * inserts its receipt in the same transaction as the mutation. With no receipt
  * there is no committed mutation; the caller still holds its unacknowledged
  * input and may resend after a reset. */
 export type Receipt = { request: Request }
+
 export let received = (
-  db: Driver,
+  log: WriteLog,
   receipt: Receipt,
   answer: () => Bundle[],
   now: () => number = Date.now,
 ) => {
   let key = receipt.request.headers.get(IDEMPOTENCY)
   if (!key) return
-  expire(db, now)
+  log.expire(now(), WINDOW)
   let text = stringify(composed(answer()))
   let whole = fits(text)
-  // Its sequence number is asked back only for an answer kept in parts: a
-  // returned row is a row read.
-  let [row] = db.query({
-    t: 'insert',
-    into: LOG,
-    cols: [
-      'at',
-      'headers',
-      'body',
-      KEY,
-      'generation',
-      'state',
-      'answer',
-      'status',
-    ],
-    rows: [[
-      val(stamp(now)),
-      val(JSON.stringify([...receipt.request.headers])),
-      lit(''),
-      val(key),
-      lit(1),
-      lit('applied'),
-      val(whole ? text : null),
-      lit(200),
-    ]],
-    returning: whole ? undefined : [col('seq')],
-  })
-  if (!whole) chunks(db, Number(row.seq), text)
-}
-
-let chunks = (db: Driver, seq: number, text: string) => {
-  for (let [part, body] of [...pieces(text)].entries()) {
-    db.query({
-      t: 'insert',
-      into: ANSWERS,
-      cols: ['seq', 'part', 'body'],
-      rows: [[val(seq), val(part), val(body)]],
-    })
-  }
+  // Its sequence number is asked back only for an answer kept in parts.
+  let seq = log.add({
+    at: stamp(now),
+    headers: JSON.stringify([...receipt.request.headers]),
+    body: '',
+    key,
+    applied: { answer: whole ? text : null },
+  }, !whole)
+  if (!whole) log.part(seq, text)
 }
 
 type RetainedWrite = {
@@ -772,60 +389,31 @@ type RetainedWrite = {
 
 /** Walk the persisted input and outcome of writes without replaying them. */
 export let retainedWrites = (
-  db: Driver,
+  log: WriteLog,
   after: number,
   limit: number,
 ): RetainedWrite[] =>
-  db.query(select({
-    cols: [
-      col('seq'),
-      col('state'),
-      col('headers'),
-      col('body'),
-      col('answer'),
-    ],
-    from: table(LOG),
-    where: gt(col('seq'), val(after)),
-    order: [col('seq')],
-    limit: val(limit),
-  })).map((r) => {
-    let seq = Number(r.seq)
-    let chunked = r.answer == null && r.state == 'applied'
+  log.stored(after, limit).map(({ headers, answer, ...r }) => {
+    let chunked = answer == null && r.state == 'applied'
     return {
-      seq,
-      state: String(r.state),
-      body: String(r.body),
-      binary: binaryHeaders(new Headers(JSON.parse(String(r.headers)))),
-      answer: chunked
-        ? outcome(db, seq)
-        : r.answer == null
-        ? null
-        : String(r.answer),
+      ...r,
+      binary: binaryHeaders(new Headers(JSON.parse(headers))),
+      answer: chunked ? log.outcome(r.seq) : answer,
       chunked,
     }
   })
 
 /** Rewrite an unchanged receipt inside the caller's transaction. */
 export let rewriteWrite = (
-  db: Driver,
+  log: WriteLog,
   was: RetainedWrite,
   body: string,
   answer: string | null,
 ): boolean => {
-  let written = db.query({
-    t: 'update',
-    table: LOG,
-    set: { body: val(body), answer: val(was.chunked ? null : answer) },
-    where: and(
-      at(was.seq),
-      eq(col('state'), val(was.state)),
-      eq(col('body'), val(was.body)),
-    ),
-    returning: [col('seq')],
-  }).length > 0
+  let written = log.rewrite(was, body, was.chunked ? null : answer)
   if (written && was.chunked && answer != null && answer != was.answer) {
-    db.query({ t: 'delete', from: ANSWERS, where: at(was.seq) })
-    chunks(db, was.seq, answer)
+    log.unpart(was.seq)
+    log.part(was.seq, answer)
   }
   return written
 }
@@ -837,103 +425,21 @@ export let rewriteWrite = (
  * body and full answer in chunks. Ordinary large answers use chunks too,
  * so every resend receives the complete canonical answer. */
 export let landed = (
-  db: Driver,
+  log: WriteLog,
   seq: number,
   answer: () => Bundle[],
   now: () => number = Date.now,
 ): void => {
-  let [row] = db.query(select({
-    cols: [col(KEY), col('audit')],
-    from: table(LOG),
-    where: at(seq),
-  }))
-  if (row?.[KEY] == null && row?.audit != 1) return done(db, seq)
-  let all = composed(answer())
-  let text = stringify(all)
-  if (row.audit == 1 || !fits(text)) chunks(db, seq, text)
-  db.query({
-    t: 'update',
-    table: LOG,
-    set: {
-      state: lit('applied'),
-      ...(row.audit == 1 ? {} : { at: val(stamp(now)), body: lit('') }),
-      answer: val(row.audit == 1 || !fits(text) ? null : text),
-      status: lit(200),
-    },
-    where: at(seq),
+  let row = log.entry(seq)
+  if (row?.key == null && !row?.audit) return log.done(seq)
+  let text = stringify(composed(answer()))
+  let parted = row.audit || !fits(text)
+  if (parted) log.part(seq, text)
+  log.applied(seq, {
+    ...row.audit ? {} : { at: stamp(now), body: '' },
+    answer: parted ? null : text,
   })
 }
-
-/** The oldest write still waiting after `seq`. A replay walks the log forward
- * from one to the next, so it tries no write twice. */
-export let next = (db: Driver, seq = 0): Kept | null => {
-  if (idle.has(of(db))) return null
-  let [row] = db.query(select({
-    cols: [col('seq'), col('headers'), col('body')],
-    from: table(LOG),
-    where: and(PENDING, gt(col('seq'), val(seq))),
-    order: [col('seq')],
-    limit: lit(1),
-  }))
-  if (!row && !seq) idle.add(of(db))
-  return row
-    ? {
-      seq: Number(row.seq),
-      headers: String(row.headers),
-      body: String(row.body),
-    }
-    : null
-}
-
-/** Whether any write is waiting. */
-export let waiting = (db: Driver): boolean => next(db) != null
-
-/** Whether a new incarnation must settle writes before serving a read. */
-export let recovering = (db: Driver): boolean =>
-  db.query(select({
-    cols: [lit(1)],
-    from: table(LOG),
-    where: or(PENDING, REVIVABLE),
-    limit: lit(1),
-  })).length > 0
-
-/** The write is answered: it leaves the log, unless it is kept as `applied`
- * for a resend (`landed`). */
-export let done = (db: Driver, seq: number): void =>
-  void db.query({ t: 'delete', from: LOG, where: and(at(seq), not(APPLIED)) })
-
-/** A write that failed on a store that started: set aside with why, so the
- * writes behind it go on. */
-export let aside = (db: Driver, seq: number, why: string): void =>
-  void db.query({
-    t: 'update',
-    table: LOG,
-    set: {
-      state: lit('failed'),
-      why: val(why),
-    },
-    where: and(at(seq), or(PENDING, RUNNING)),
-  })
-
-/** Every write set aside, waiting again: a new incarnation may be new code. */
-export let revived = (db: Driver): void => {
-  idle.delete(of(db))
-  db.query({
-    t: 'update',
-    table: LOG,
-    set: { state: lit('pending') },
-    where: REVIVABLE,
-  })
-}
-
-/** A replay the store refused: kept, with why, and never replayed again. */
-export let dead = (db: Driver, seq: number, why: string): void =>
-  void db.query({
-    t: 'update',
-    table: LOG,
-    set: { state: lit('refused'), why: val(why) },
-    where: at(seq),
-  })
 
 /** The request a kept write was, to send `at` its door again (a Store's
  * `/apply` unless said): a binary one's envelope as it came, which its
@@ -966,47 +472,6 @@ export let said = async (r: Response): Promise<string> => {
     return text
   }
 }
-
-/** Whether a write is still in the log, waiting or set aside. */
-export let held = (db: Driver, seq: number): boolean =>
-  db.query(select({
-    cols: [lit(1)],
-    from: table(LOG),
-    where: and(at(seq), or(PENDING, FAILED, RUNNING)),
-  })).length > 0
-
-/** Every write still in the log, oldest first: waiting, under way or set
- * aside, and how many times each was tried. What a host that keeps a
- * person's own words shows them of those words (a Builder's kept lines).
- * One read a state, each on its own index: a log also keeps receipts, and
- * an outbox's for good.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { open } from '@yaks/sqlite/db'
- * import { aside, keep, raise, started, unanswered } from './log.ts'
- * let db = open(':memory:')
- * raise(db)
- * let sent = new Request('http://builder/say', { method: 'POST' })
- * let one = keep(db, sent, 'one'), two = keep(db, sent, 'two')
- * started(db, one)
- * aside(db, one, 'unreachable')
- * equal(unanswered(db).map((k) => [k.seq, k.body, k.tries]), [[one, 'one', 1], [two, 'two', 0]])
- * ```
- */
-export let unanswered = (db: Driver): (Kept & { tries: number })[] =>
-  [PENDING, RUNNING, FAILED].flatMap((where) =>
-    db.query(select({
-      cols: [col('seq'), col('headers'), col('body'), col('tries')],
-      from: table(LOG),
-      where,
-    }))
-  ).map((r) => ({
-    seq: Number(r.seq),
-    headers: String(r.headers),
-    body: String(r.body),
-    tries: Number(r.tries),
-  })).sort((a, b) => a.seq - b.seq)
 
 /** A kept write, as the door that sent it hears it (meta.ts): not applied
  * yet, and not lost. The failure that held it back was reported where it

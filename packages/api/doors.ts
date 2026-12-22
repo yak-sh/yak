@@ -13,7 +13,7 @@
 import type { Actor, ApplyOpts, Bundle, Graph, ReadOpts } from '@yaks/graph'
 import { answers } from '@yaks/graph'
 import { aggregate, reduced } from '@yaks/graph/read'
-import type { Driver } from '@yaks/sql'
+import type { WriteLog } from '@yaks/sql'
 import { knownOptions, Refused } from '@yaks/graph/errors'
 import { batch, bundles } from '@yaks/query'
 import { during, parent, peek, scope } from '@yaks/trace'
@@ -262,11 +262,11 @@ export type Applying = {
   /** The host's door over its write log (./receipts.ts `door`), which keeps
    * its receipts with the input it could not commit yet. */
   log?: Pick<Door, 'bound' | 'applying'>
-  /** The host's write log, for a door with no door over it: SQL on the
+  /** The host's write log, for a door with no door over it: on the
    * graph's own connection, where a keyed write's receipt is inserted in the
    * transaction that commits it (./receipts.ts `received`). Composed graphs
    * register their log through the API graph facet, so their doors omit this. */
-  db?: Driver
+  writes?: WriteLog
   /** The identity that owns a keyed write in this door's log. Defaults to
    * the authenticated writer. A door can keep receipts across changes in
    * the instrument that signs those writes. */
@@ -401,7 +401,7 @@ export let applier = (o: Applying): Applier => {
         let said = binaryHeaders(request.headers) ? stringify(body) : text
         applied = await received(
           writer,
-          o.db,
+          o.writes,
           key,
           said,
           o.receiptActor ?? who,

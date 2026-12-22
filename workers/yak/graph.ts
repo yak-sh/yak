@@ -242,21 +242,13 @@ import { ModelError } from '@yaks/model'
 import { blobKey, filed as fileUpload, keptAt } from './uploads.ts'
 import { tabbed } from './model-spend.ts'
 import {
-  col,
   type Driver,
-  eq,
-  lit,
-  notNull,
   populated,
   type Raw,
   revision,
-  select,
   type Settled,
   type Statements,
   statements as storageStatements,
-  type Stmt,
-  table,
-  val,
 } from '@yaks/sql'
 import {
   branchOf,
@@ -271,7 +263,7 @@ import {
   Unseeded,
   wordColumns,
 } from '@yaks/sqlite'
-import { columns } from '@yaks/sqlite/physical'
+import { columns, occupied } from '@yaks/sqlite/physical'
 import {
   clearStorage,
   driver,
@@ -300,9 +292,9 @@ import {
   type Field,
   fields,
   find,
+  indexedText,
   search,
   snapshotSearch,
-  sources,
   worded,
 } from '@yaks/fts'
 import { lexemes } from '@yaks/fts/lexicon'
@@ -622,26 +614,13 @@ import {
 } from '@yaks/platform/directory-eid-filter'
 import { tell as tellEids } from './eid-filter.ts'
 import { keeper } from '@yaks/platform/eid-keeper'
-import { added } from '@yaks/sqlite/meta'
+import { added, eids as everyEid } from '@yaks/sqlite/meta'
+import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { admits, commandReply, runsAs } from '@yaks/platform/app-command'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { connectionAccess } from './connection-access.ts'
-import {
-  decoded,
-  INTENT,
-  interrupted,
-  kept,
-  logged,
-  raise,
-  recovering,
-  rekey,
-  replayed,
-  retry,
-  revived,
-  waiting,
-  writes,
-} from '@yaks/api/log'
+import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
 import { apex } from '@yaks/platform/host'
@@ -1384,7 +1363,7 @@ export class Store extends Durable {
   #lexis: {
     searchable: Field[]
     fields: string
-    sources: () => Stmt[]
+    texts: () => Iterable<string[]>
     told: Set<string>
   } | null = null
   // The planner statistics a deployment pass owed (@yaks/sqlite `analyze`),
@@ -1404,8 +1383,8 @@ export class Store extends Durable {
   // opens storage and words of its own.
   #log: Door = ((store: Store) =>
     door({
-      get db() {
-        return store.#sql
+      get log() {
+        return store.#writes
       },
       get vocab() {
         return store.#vocab
@@ -1802,17 +1781,17 @@ export class Store extends Durable {
     this.#startedDormant = !!this.#dormant
     let ctx = this.#ctx
     this.#sql = driver(ctx.storage, undefined, this.#measure)
-    this.#sql.query(KV)
+    this.#slots.raise()
     // The write log, before anything that can refuse the object: a store
     // whose graph cannot boot still keeps what it is sent (@yaks/api/log). What
     // the last incarnation set aside waits again, for this one's code.
-    raise(this.#sql)
+    this.#writes.raise()
     if (!this.#dormant) {
-      interrupted(this.#sql)
-      revived(this.#sql)
+      this.#writes.interrupted()
+      this.#writes.revived()
       // A key kept as its sender said it, by code before the log named each
       // by its writer (T-166122), is named so before anything reads it.
-      rekey(this.#sql, writer)
+      rekey(this.#writes, writer)
     }
     this.#reshaping()
     this.#versioned = requirements(this.#sql).includes(versions.use)
@@ -2038,7 +2017,7 @@ export class Store extends Durable {
         fields: said,
         // Only the indexes standing: a component's is made by its first
         // write (@yaks/sqlite).
-        sources: () => sources(searchable, blobRead(vocab), this.#sql),
+        texts: () => indexedText(this.#sql, searchable, blobRead(vocab)),
         told: this.#lexis?.fields == said ? this.#lexis.told : new Set(),
       }
       : null
@@ -2237,7 +2216,11 @@ export class Store extends Durable {
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
         if (plugin == '@yaks/face') {
-          return { ...options, access: this.#faces, clock: clockOf(this.#time) }
+          return {
+            ...options,
+            access: this.#faces,
+            clock: clockOf(this.#time),
+          }
         }
         if (plugin == '@yaks/rtc') {
           return { ...options, realtime: realtimeOf(this.#bind) }
@@ -2690,7 +2673,9 @@ export class Store extends Durable {
                     if (at == null) {
                       throw new Unraised('App write needs its serving fence')
                     }
-                    if (at <= this.#committed()) throw new Unfenced('App write')
+                    if (at <= this.#committed()) {
+                      throw new Unfenced('App write')
+                    }
                     this.#put('app-copy-revision', String(at))
                     this.#turns.released(at)
                     return bundles
@@ -3131,7 +3116,12 @@ export class Store extends Durable {
             }
             if (line != UPDATE_WAITING) {
               let { personRows } = await import('./side.ts')
-              return await personRows(dir, read.person, line, this.#bind as Env)
+              return await personRows(
+                dir,
+                read.person,
+                line,
+                this.#bind as Env,
+              )
             }
             let { waitingSeats } = await import('./updates.ts')
             return (await waitingSeats(this.#bind as Env, dir, read.person))
@@ -3264,6 +3254,10 @@ export class Store extends Durable {
     })
 
   #slots = slotsOf(() => this.#sql, this.#kv)
+  // The write log beside the graph, on the object's own connection.
+  get #writes() {
+    return writeLog(this.#sql)
+  }
 
   #get(k: Word): string | null {
     return this.#slots.read(k)
@@ -3490,12 +3484,7 @@ export class Store extends Durable {
         null,
       )
     }
-    this.#sql.query({
-      t: 'delete',
-      from: KV.name,
-      where: eq(col('k'), val('copied')),
-    })
-    this.#kv.set('copied', null)
+    this.#slots.del('copied')
   }
 
   #put(k: Word, v: string) {
@@ -5010,7 +4999,7 @@ export class Store extends Durable {
     // replay need nobody after a deploy. A refused store only comes back for
     // them, or to start again after the runtime failed its start.
     replay: this.#own(async () => {
-      let kept = waiting(this.#sql)
+      let kept = this.#writes.waiting()
       if (this.#refused) {
         return kept || this.#startAgain != null
           ? this.#now() + Store.RETRY
@@ -5729,7 +5718,10 @@ export class Store extends Durable {
   // the store would have raised them. None where the source holds nothing.
   #retired = (source: VocabDoc): Vocab | undefined => {
     let composed = (defs: NonNullable<VocabDoc['$defs']>) =>
-      loadVocab([...this.#vocab.docs, { ...source, $defs: defs }], metaKeywords)
+      loadVocab(
+        [...this.#vocab.docs, { ...source, $defs: defs }],
+        metaKeywords,
+      )
     let unspoken = Object.fromEntries(
       Object.entries(source.$defs ?? {}).flatMap(([comp, schema]) => {
         let properties = Object.fromEntries(
@@ -6185,15 +6177,9 @@ export class Store extends Durable {
     let store = this.#name() ?? ''
     try {
       let words = new Set<string>()
-      read: for (let s of lexis.sources()) {
-        for (let row of this.#sql.query(s)) {
-          for (let v of Object.values(row)) {
-            if (typeof v == 'string') {
-              for (let w of lexemes(v)) words.add(w)
-            }
-          }
-          if (words.size > LIMIT) break read
-        }
+      for (let row of lexis.texts()) {
+        for (let v of row) for (let w of lexemes(v)) words.add(w)
+        if (words.size > LIMIT) break
       }
       await lexiconOf(this.#bind.LEXICON!).put(store, lexis.fields, [...words])
       for (let w of words) lexis.told.add(w)
@@ -6249,9 +6235,7 @@ export class Store extends Durable {
   // rows are being put back as they were (`#rewindApp`).
   #eids = keeper({
     added: () => added(this.#sql),
-    eids: () =>
-      this.#sql.query(select({ cols: [col('eid')], from: table('entity') }))
-        .map((r) => String(r.eid)),
+    eids: () => everyEid(this.#sql),
     kept: () => JSON.parse(this.#get('eids') ?? 'null'),
     keep: (k) => this.#put('eids', JSON.stringify(k)),
     pending: () => JSON.parse(this.#get('eids-remake') ?? 'null'),
@@ -6749,7 +6733,7 @@ export class Store extends Durable {
   #slotted(): boolean {
     if (this.#sql) return true
     let sql = driver(this.#ctx.storage, undefined, this.#measure)
-    if (!columns(sql, KV.name).length) return false
+    if (!columns(sql, KV).length) return false
     this.#sql = sql
     return true
   }
@@ -6823,7 +6807,7 @@ export class Store extends Durable {
       ? 'transactions'
       : this.#versioned && seeding(this.#sql)
       ? 'seeding'
-      : recovering(this.#sql)
+      : this.#writes.recovering()
       ? 'recovering'
       : !wake && this.#reaching(request)
       ? 'uses'
@@ -7049,7 +7033,9 @@ export class Store extends Durable {
         let sql = driver(this.#ctx.storage, undefined, this.#measure)
         let at = url.searchParams
         let seq = at.has('seq') ? Number(at.get('seq')) : undefined
-        return Response.json(writes(sql, seq, at.get('recent') == '1'))
+        return Response.json(
+          writes(writeLog(sql), seq, at.get('recent') == '1'),
+        )
       }
       // A store in the trash still answers the kernel's trusted read: a
       // store merge reads a retired app's rows without restoring it.
@@ -8150,7 +8136,7 @@ export class Store extends Durable {
       if (!Number.isSafeInteger(n) || n < 1) {
         return refuse(new Refused('/inspect needs a positive seq'))
       }
-      let row = kept(this.#sql, n)
+      let row = this.#writes.kept(n)
       if (!row) return refuse(unheld(n, 'dry-run'))
       let original = replayed(row)
       if (poured(original)) {
@@ -8204,7 +8190,7 @@ export class Store extends Durable {
       if (request.method == 'GET') {
         return Response.json(
           writes(
-            this.#sql,
+            this.#writes,
             Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
             new URL(request.url).searchParams.get('recent') == '1',
           ),
@@ -8213,11 +8199,11 @@ export class Store extends Durable {
       if (request.method != 'POST' || !Number.isSafeInteger(seq) || seq < 1) {
         return refuse(new Refused('/writes retry needs a positive seq'))
       }
-      if (!retry(this.#sql, seq)) {
+      if (!this.#writes.retry(seq)) {
         return refuse(unheld(seq, 'retried'))
       }
       await this.#log.mend()
-      return Response.json({ seq, writes: writes(this.#sql, seq) })
+      return Response.json({ seq, writes: writes(this.#writes, seq) })
     }
     // Failed effect runs back to pending with a fresh allowance, for
     // tools.ts store_effect_retry once their cause is fixed: the write
@@ -9010,8 +8996,8 @@ export class Store extends Durable {
         // The erased database's connection is gone. Bind the empty file
         // before planting its schema.
         this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
-        this.#sql.query(KV)
-        raise(this.#sql)
+        this.#slots.raise()
+        this.#writes.raise()
         if (name) this.#put('name', name)
         this.#boot()
         return this.#refused ? this.#stalled() : Response.json({ ok: true })
@@ -9447,13 +9433,7 @@ export class Store extends Durable {
   // that is not there holds nothing.
   #rows(name: string, prop?: string): number {
     try {
-      let [row] = this.#sql.query(select({
-        cols: [lit(1)],
-        from: table(name),
-        where: prop ? notNull(col(prop)) : undefined,
-        limit: lit(1),
-      }))
-      return row ? 1 : 0
+      return occupied(this.#sql, name, prop) ? 1 : 0
     } catch {
       return 0
     }

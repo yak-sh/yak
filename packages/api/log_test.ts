@@ -1,12 +1,13 @@
 /// <reference lib="deno.ns" />
 // The write log's door (receipts.ts `door`) over a host that stands in for a
 // stopped object: a ram graph, its log in SQLite, and a window the case ends.
+import { writeLog } from '@yaks/sqlite/writes'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { open } from '@yaks/sqlite/db'
-import { IDEMPOTENCY, keep, raise, rekey } from './log.ts'
+import { IDEMPOTENCY, keep, rekey } from './log.ts'
 import { type Door, door } from './receipts.ts'
 
 let vocab = loadVocab({
@@ -29,13 +30,13 @@ class Stopped extends Error {
 // A host stopped until `at.until` on the case's clock `at.t`, the alarms its
 // door armed, and the titles its commits applied, in turn.
 let host = () => {
-  let db = open(':memory:')
-  raise(db)
+  let db = writeLog(open(':memory:'))
+  db.raise()
   let at = { t: 0, until: 0 }
   let armed: number[] = [], applied: string[] = []
   let g = graph({ vocab, storage: ram(vocab) })
   let log: Door = door({
-    db,
+    log: db,
     vocab,
     now: () => at.t,
     window: {

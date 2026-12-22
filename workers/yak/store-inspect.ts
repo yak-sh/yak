@@ -47,7 +47,7 @@ export let retained = (
   dormant: boolean,
 ): Inspection['state'] => {
   let tables = mainTables(db)
-  let metadata = tables.some((r) => r.name == KV.name)
+  let metadata = tables.some((r) => r.name == KV)
   if (dormant && metadata) {
     let { read } = slotsOf(() => db)
     let shape = shapeOf(

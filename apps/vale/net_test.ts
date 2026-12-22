@@ -1,4 +1,5 @@
 // The page waits for all of the store's words before it opens a local graph.
+import { writeLog } from '@yaks/sqlite/writes'
 import { clock, test, tick } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { client } from '@yaks/client'
@@ -388,7 +389,7 @@ test('a gathering refused locally or by the store does not break later writes', 
     store.apply([{ entity: { eid: 'hero' }, player: {} }, harvest('first')])
     let serve = api({
       graph: store,
-      db,
+      writes: writeLog(db),
       authenticate: () => ({ by: '11111111-1111-4111-8111-111111111111' }),
     })
     let trouble: Trouble[] = [], sent: Request[] = []

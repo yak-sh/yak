@@ -99,7 +99,7 @@ import { tallying } from './population.ts'
 
 import { ADDED, type Counting, type Statistics } from './meta.ts'
 import { op } from '@yaks/sql/core'
-import { META, tables } from './layout.ts'
+import { META, METADATA, tables } from './layout.ts'
 export { META, tables } from './layout.ts'
 
 // A column that holds an entity's integer id, keyed to the spine.
@@ -210,17 +210,7 @@ let SPINE: Stmt[] = [
     ifNot: true,
     cols: [col('entity')],
   },
-  // Keyed by `k`, valued by `v`, and nothing else: whatever an application
-  // keeps here it keeps as text under a name it chose (./meta.ts).
-  {
-    t: 'create table',
-    name: META,
-    ifNot: true,
-    cols: [
-      { name: 'k', type: 'text', pk: true },
-      { name: 'v', type: 'text', notNull: true },
-    ],
-  },
+  METADATA,
   ...(['insert', 'update'] as const).map((event): Stmt => ({
     t: 'create trigger',
     name: `entity_added_${event}`,

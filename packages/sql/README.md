@@ -1104,6 +1104,10 @@ await throws(() => statements({}), 'this storage offers no SQL statements')
 equal(typeof statements, 'function')
 ```
 
-The [SQLite adapter](../sqlite/README.md) binds this capability. Drivers stay
+A **write log** (`WriteLog`) is the capability beside it: the rows
+`@yaks/api/log` reads and writes on the graph's connection, in no vocabulary.
+`@yaks/sqlite/writes` provides it.
+
+The [SQLite adapter](../sqlite/README.md) binds these capabilities. Drivers stay
 with adapters; plugins holding a statement capability do not control transaction
 statements or load arbitrary extensions.

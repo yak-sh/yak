@@ -46,6 +46,7 @@ import {
   printed,
   printFor,
   printOf,
+  raiseMeta,
   schema,
 } from '@yaks/sqlite'
 import { tables } from '@yaks/sqlite/physical'
@@ -107,7 +108,10 @@ export type Settings = {
   }
   TRACKER_SECRET?: string
   ERRORS?: {
-    send: (rows: Bundle[], options?: { delaySeconds?: number }) => Promise<void>
+    send: (
+      rows: Bundle[],
+      options?: { delaySeconds?: number },
+    ) => Promise<void>
     sendBatch?: (
       messages: { body: Bundle[]; delaySeconds?: number }[],
     ) => Promise<void>
@@ -127,9 +131,6 @@ let SCHEMA_READY = sha256([FIT, ...ddl.map((s) => render(s).sql)].join('\n'))
 // schema fitting, archetype backfill or mail writes under this fixed bound.
 export let TRACE_SETUP_BOUND = 256
 export let TRACE_ADMISSION_SETUP = 2 * TRACE_SETUP_BOUND
-let metaDdl = ddl.find((stmt) =>
-  stmt.t == 'create table' && stmt.name == 'server_meta'
-)!
 
 // A call of `bug_settle`'s on a receiver that may still run the release
 // before it: the runtime answers that it "does not implement the method", and
@@ -379,7 +380,10 @@ export class Tracker extends Durable {
     // Only the platform's tracker writes letters: the digest covers the
     // box's bugs and people's apps', which it also records.
     if (this.scope == platform) {
-      Object.assign(this.#config, await activate(this.tracker!.graph, this.env))
+      Object.assign(
+        this.#config,
+        await activate(this.tracker!.graph, this.env),
+      )
       if (this.#config.to) await this.tracker!.schedule(this.now())
     }
     this.#mailReady = true
@@ -396,7 +400,10 @@ export class Tracker extends Durable {
   #report = (error: unknown, entrypoint: string, request?: Request) =>
     moved(error) && replaced(this.ctx.storage)
       ? Promise.resolve()
-      : caught(error, { sink: this.sink, ...this.#origin(entrypoint, request) })
+      : caught(error, {
+        sink: this.sink,
+        ...this.#origin(entrypoint, request),
+      })
   // What the store outlives and repairs (@yaks/sqlite `report`).
   #stored = (error: Error) => void this.#report(error, 'Tracker.store')
   recover = async (error: unknown, entrypoint: string, request?: Request) => {
@@ -497,7 +504,9 @@ export class Tracker extends Durable {
     this.ceiling.free(() => {
       kept.set('scope-published', tag)
       kept.set('scope-populated', populated ? '1' : '0')
-      if (kept.get('scope-publish-failed')) kept.set('scope-publish-failed', '')
+      if (kept.get('scope-publish-failed')) {
+        kept.set('scope-publish-failed', '')
+      }
     })
     return this.tracker.tag() == tag ? null : this.now() + 1000
   }
@@ -591,7 +600,7 @@ export class Tracker extends Durable {
         // failed installation may have billed writes and cannot refund it.
         this.ctx.storage.transactionSync(() => {
           let sql = this.#sql()
-          if (!tables(sql).includes('server_meta')) sql.query(metaDdl)
+          if (!tables(sql).includes('server_meta')) raiseMeta(sql)
           let held = traceBudget(kept.get('trace-budget'))
           if (!held) throw Error('invalid trace reservations')
           next = reserveTrace(

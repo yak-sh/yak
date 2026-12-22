@@ -42,13 +42,7 @@ import { mode } from '@yaks/member'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
 import { weighed } from './meter.ts'
-import {
-  fitSchema,
-  KV,
-  reshapeSlots,
-  shapeOf,
-  slotsOf,
-} from './store-schema.ts'
+import { fitSchema, reshapeSlots, shapeOf, slotsOf } from './store-schema.ts'
 import type { durable } from '../../packages/durable-object/testing.ts'
 import type { Snapshot } from '../../packages/sqlite/testing.ts'
 
@@ -160,8 +154,8 @@ export let lifecycleStores = (
         reset,
       )
       if (sql && !raw) {
-        sql.query(KV)
         raw = slotsOf(() => sql!, slotCache)
+        raw.raise()
         for (let [key, value] of slots) raw.write(key, value)
         slots.clear()
       }

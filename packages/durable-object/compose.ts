@@ -155,7 +155,7 @@ export type Composing = {
 /**
  * The spec of an object composed from `config`, with facets from `load`: its
  * graph over the object's SQLite, schema and blobs installed as it opens; its
- * door `api({graph, subs, db})`, which keeps its receipts in the object's
+ * door `api({graph, subs, writes})`, which keeps its receipts in the object's
  * SQLite and hands `/ws` to its sockets; and as its
  * works, the wakes due (@yaks/wake `tick`) and the effects pool, each
  * answering when it is next owed. A write that moves a wake or owes a run arms
@@ -212,7 +212,7 @@ export let composed = (
 let graphDoor = async (host: Host, object: Durable) => {
   let { api, subscriptions } = await import('@yaks/api')
   let graph = host.graph, subs = subscriptions(graph)
-  let door = api({ graph, subs, db: host.storage.statements })
+  let door = api({ graph, subs, writes: host.storage.writes })
   return {
     serve: (request: Request) =>
       new URL(request.url).pathname == '/ws'

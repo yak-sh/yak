@@ -58,6 +58,7 @@ import {
   sourceScreen,
   type Stmt,
   worn,
+  type WriteLog,
 } from '@yaks/sql'
 import type {
   Binding,
@@ -207,6 +208,7 @@ export {
 } from './archetype.ts'
 export { statements } from './statements.ts'
 import { statements } from './statements.ts'
+import { writeLog } from './writes.ts'
 import { checks as diagnostics } from './check.ts'
 import type { Statements } from '@yaks/sql'
 import { type MigrationControl, migrations } from './migration.ts'
@@ -229,6 +231,7 @@ export {
   defined,
   heard,
   objects,
+  occupied,
   pinned,
   sole,
   type Stood,
@@ -279,6 +282,7 @@ export {
   type Meta,
   meta,
   printed,
+  raiseMeta,
   REQUIRED,
   requirements,
   requires,
@@ -398,6 +402,8 @@ export type Store = {
    * `comp` (./watch.ts). Only a store over a file has one. Answers a stop. */
   watch?: (comp: string, heard: () => void) => () => void
   statements: Statements
+  /** the write log beside the graph, on its connection (./writes.ts) */
+  writes: WriteLog
   migrations: MigrationControl
   checks: ReturnType<typeof diagnostics>
   /** Whether a value this store reads for the property means its entity
@@ -1638,6 +1644,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       }
       : statements(driver),
     checks: diagnostics(driver),
+    writes: writeLog(driver),
     migrations: migrations(driver),
     maintain: upkeep.work,
     // A component's own token is its table's: one this vocabulary keeps no
@@ -1755,7 +1762,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
                 })
                 let retaining = (t: Tx): Tx =>
                   preserving(t, vocab, (id, at, rows) => {
-                    for (let stmt of retainSql(id, at, rows)) driver.query(stmt)
+                    for (let stmt of retainSql(id, at, rows)) {
+                      driver.query(stmt)
+                    }
                   })
                 if (!book) return body(retaining(cached(tx)))
                 let { tx: t, settle } = tracked(book)

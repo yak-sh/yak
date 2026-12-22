@@ -62,7 +62,8 @@ import {
   stale,
   tallied,
 } from '@yaks/durable-object'
-import { col, eq, select, table, val } from '@yaks/sql'
+import { keyed } from '@yaks/sqlite/beside'
+import { KV } from './store-schema.ts'
 
 import { ARRIVE, COPY, LEAVE, WHERE } from './relocate-paths.ts'
 export { ARRIVE, COPY, LEAVE, WHERE }
@@ -94,11 +95,7 @@ let SEND = 1024 * 1024
 // holds that word, and copying over one would lose everything it has.
 let serving = (sql: ReturnType<typeof driver>) => {
   try {
-    return sql.query(select({
-      cols: [col('v')],
-      from: table('yak_kv'),
-      where: eq(col('k'), val('name')),
-    })).length > 0
+    return keyed(sql, KV).get('name') != null
   } catch {
     return false
   }
@@ -107,13 +104,7 @@ let serving = (sql: ReturnType<typeof driver>) => {
 // The far end of a copy: its own name, and the word that it holds a copy of
 // `from`, as the store keeps its words (graph.ts `KV`).
 let named = (sql: ReturnType<typeof driver>, name: string, from: string) =>
-  sql.query({
-    t: 'insert',
-    into: 'yak_kv',
-    cols: ['k', 'v'],
-    rows: [[val('name'), val(name)], [val('copied'), val(from)]],
-    upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-  })
+  keyed(sql, KV).setAll([['name', name], ['copied', from]])
 
 // What the far end says to each step. `written` is how many rows it wrote for
 // the step as the runtime counts (and bills) them, indexes included.
@@ -132,7 +123,9 @@ let arrive = async (storage: Relocating, told: Told): Promise<Response> => {
     copied(freely(storage, undefined, measure), told.plan)
     return Response.json({ written })
   }
-  if (!await storage.get('arriving')) return refused('nothing is arriving here')
+  if (!await storage.get('arriving')) {
+    return refused('nothing is arriving here')
+  }
   switch (told.op) {
     case 'rows':
       for (let p of told.pages) arrived(sql, p.table, p.rows)
