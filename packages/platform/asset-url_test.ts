@@ -165,6 +165,25 @@ test("a packed page's map names what its pack may load", () => {
   equal(named(page, packed()).length, 11)
 })
 
+test('a folder key a release kept at a module is left out of the map', () => {
+  // No `later`, so the page names everything its release does.
+  let kept: Assets = {
+    ...assets,
+    [IMPORTS]: {
+      ...assets[IMPORTS],
+      imports: { preact: P, 'preact/': P, 'icons/': 'https://cdn.test/i/' },
+    },
+  }
+  let map = mapOf(
+    assetMaps(page, '/', '/', 'r', () => false, '/', null, () => true, kept),
+  )
+  equal([map.preact, map['preact/'], map['icons/']], [
+    P,
+    undefined,
+    'https://cdn.test/i/',
+  ])
+})
+
 // What a refused release says of each file it lacks: where else the file is,
 // in the live release and in the other open drafts.
 test('a release missing a file says where else the file is', () => {

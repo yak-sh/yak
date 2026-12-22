@@ -221,6 +221,23 @@ test("a pattern export's subpath compiles alone, its imports of the package's ex
   )
 })
 
+test('a folder export is no entry, and a path under it is still importable', async () => {
+  let lib = installed({
+    'node_modules/lib/package.json': JSON.stringify({
+      type: 'module',
+      exports: { '.': './index.js', './*': './*', './': './' },
+    }),
+    'node_modules/lib/index.js': 'export let a = 1',
+    'node_modules/lib/other.js': 'export let b = 2',
+  })
+  let { entries } = await packageModules(lib, 'lib', 'npm:lib@1.0.0')
+  assertEquals(Object.keys(entries), ['lib'])
+  let other = await packageModules(lib, 'lib', 'npm:lib@1.0.0/other.js', {
+    subpath: 'lib/other.js',
+  })
+  assertEquals(Object.keys(other.entries), ['lib/other.js'])
+})
+
 test('a package with no script entry, only declarations, compiles to no modules', async () => {
   let types = installed({
     'node_modules/@types/geojson/package.json': JSON.stringify({

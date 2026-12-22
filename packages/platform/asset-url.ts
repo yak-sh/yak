@@ -353,6 +353,10 @@ let imported = (
   for (let [path, asset] of Object.entries(assets)) {
     if (path == IMPORTS) {
       for (let [spec, to] of Object.entries(asset.imports ?? {})) {
+        // A key ending in `/` maps a folder, which a browser refuses at a
+        // module's address. A package kept before its folder exports were
+        // left out (@yaks/esbuild/package `exportsOf`) still names one.
+        if (spec.endsWith('/') && !to.endsWith('/')) continue
         need(spec, to, spec)
       }
     } else if (asset.module) {

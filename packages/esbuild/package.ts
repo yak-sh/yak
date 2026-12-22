@@ -66,8 +66,9 @@ export let exportsOf = (
   }
   let out: Record<string, string> = {}
   for (let key of keys.sort()) {
-    // A pattern export names no one file; a page imports what it matches.
-    if (key.includes('*')) continue
+    // A pattern export names no one file, nor does a folder's (tslib's
+    // `"./": "./"`); a page imports what it matches.
+    if (key.includes('*') || key.endsWith('/')) continue
     let spec = key == '.' ? name : name + key.slice(1)
     let path = packaged(files, spec)
     if (path && !path.endsWith('.json')) out[spec] = path
