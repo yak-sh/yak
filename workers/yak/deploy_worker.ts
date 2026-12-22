@@ -4,7 +4,7 @@
 import { line } from '@yaks/query'
 import { scriptOf, storeName } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { carried, drop, NEEDS_TOKEN, upload } from './dispatch.ts'
+import { answering, carried, drop, NEEDS_TOKEN, upload } from './dispatch.ts'
 import { WORKER } from '@yaks/platform/files'
 import { type Env, hasAppAccount } from './env.ts'
 import {
@@ -232,15 +232,16 @@ export let deployWorker = async (
   if ('ready' in uploaded) return uploaded
   let { release, classes } = uploaded
   worker = release.worker || scriptName(target)
-  let retirement = await retirementRequested(
-    env,
-    app,
-    owner,
-    classes,
-  ).catch((e) => {
-    caught(e, { request: 'retire durable storage', app: app.slug })
-    return null
-  })
+  // The release goes live once its script answers, so no visitor meets one the
+  // namespace does not run yet.
+  let answers = () => answering(env, space, app)
+  let [retirement] = await Promise.all([
+    retirementRequested(env, app, owner, classes).catch((e) => {
+      caught(e, { request: 'retire durable storage', app: app.slug })
+      return null
+    }),
+    clock ? clock.time('worker_start', answers) : answers(),
+  ])
   // An upload can finish after permanent deletion's script DELETE. Reconcile
   // that late effect while its ids are still in hand, before recording a release.
   if (!(await meta(env).query(line`.entity.eid=${app.eid}&.app`)).length) {

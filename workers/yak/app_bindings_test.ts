@@ -1,7 +1,7 @@
 import { whole } from '@yaks/query'
 import { relayAppAccount } from '@yaks/cloudflare/app-account'
 import { CallError } from '@yaks/tools/errors'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -11,6 +11,7 @@ import {
 import * as apps from './apps.ts'
 import { provision, resourceName, SCOPES } from './bindings.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
+import { ANSWERS, WARMING } from './dispatch.ts'
 import { stamp, storeName } from './directory.ts'
 import { platform } from './deploy-probe.ts'
 import { erased } from './erase.ts'
@@ -311,6 +312,51 @@ test('a tokenless host releases a worker and its resources through the account o
     assertEquals(JSON.stringify(k.uploads).includes(caller), false)
   } finally {
     await k.done()
+  }
+})
+
+// The namespace refuses a script for seconds after its upload is confirmed
+// (bug e1871a99). `answer` is what each start sent to it meets.
+let released = async (answer: (sent: number) => Promise<Response>) => {
+  let k = await fixture()
+  try {
+    let time = clock(), sent = 0, uploadsAtStart = 0, done = false
+    k.env.CLOCK = time
+    k.env.DISPATCH = {
+      get: () => ({
+        fetch: (req: Request) => {
+          assert(req.headers.has(WARMING), 'the app was asked something')
+          uploadsAtStart = k.uploads.length
+          return answer(++sent)
+        },
+      }),
+    } as unknown as typeof k.env.DISPATCH
+    let from = time.now()
+    let work = k.worker(sources({})).finally(() => done = true)
+    work.catch(() => {})
+    while (!done) await time.advance(100)
+    let { ready } = await work
+    return { ready, sent, uploadsAtStart, took: time.now() - from }
+  } finally {
+    await k.done()
+  }
+}
+let notYet = () =>
+  Promise.reject(new Error('internal error; reference = abc123'))
+
+test('a release waits for the script it uploaded to answer', async () => {
+  let r = await released((sent) =>
+    sent < 4 ? notYet() : Promise.resolve(new Response(null, { status: 204 }))
+  )
+  assertEquals([r.ready, r.sent, r.uploadsAtStart], [true, 4, 1])
+})
+
+test('a release whose script never answers goes live once the wait ends', async () => {
+  for (let answer of [notYet, () => new Promise<Response>(() => {})]) {
+    let r = await released(answer)
+    assert(r.ready)
+    assert(r.sent > 0)
+    assert(r.took <= ANSWERS + 1000, `waited ${r.took} ms`)
   }
 })
 

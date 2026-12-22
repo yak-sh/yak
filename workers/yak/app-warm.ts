@@ -2,17 +2,16 @@
 // started, from the moment its link or icon is drawn, so the page they open
 // next doesn't wait out the app's cold start. What the app serves is
 // unchanged: its worker is started through the platform's wrapper, which
-// answers the start itself (dispatch.ts `WARMING`), so none of the app's code
+// answers the start itself (dispatch.ts `start`), so none of the app's code
 // is asked anything and its pages are gated as they always are.
 import type { App, Space } from '@yaks/platform/directory-types'
 import { scriptOf, storeName } from './directory.ts'
 import type { Env } from './env.ts'
-import { nowhere, script, scriptName, WARMING } from './dispatch.ts'
+import { nowhere, scriptName, start } from './dispatch.ts'
 import { ahead } from '@yaks/platform/door'
 import { wake } from './used.ts'
 import { refusals } from '@yaks/durable-object/resets'
 import { STUCK } from './wake.ts'
-import { spaceHost } from '@yaks/platform/host'
 
 // An app started in the last minute is still up: a page drawn again, or a
 // side drawn on every page, starts it once a minute, not once a view.
@@ -55,15 +54,7 @@ export let warmApp = (
   ahead(
     async () => {
       try {
-        let started = await script(DISPATCH, name, app, {
-          person: null,
-          role: null,
-        }).fetch(
-          new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
-            method: 'HEAD',
-            headers: { [WARMING]: '1' },
-          }),
-        )
+        let started = await start(env, DISPATCH, space, app)
         refused.answered(key)
         return started
       } catch (error) {

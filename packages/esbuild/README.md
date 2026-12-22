@@ -246,8 +246,9 @@ that holds it, which the container's own clock never sees. `compiler_retry`
 measures the first attempt when a job is replayed. A caller that knows a compile
 is coming calls the binding's `warm` to start the container ahead of it. The
 host reports `compiler_resources` for writing compiled assets and
-`worker_upload` for uploading the executable. Hit and miss counts remain in the
-JSON answer.
+`worker_upload` for uploading the executable. `worker_start` is the wait for the
+uploaded worker to answer before its release goes live. Hit and miss counts
+remain in the JSON answer.
 
 ## Platform toolkit sources
 

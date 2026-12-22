@@ -65,6 +65,7 @@ import {
   workerWaits,
 } from '@yaks/platform/app-worker'
 import { mint } from '@yaks/graph'
+import { spaceHost } from '@yaks/platform/host'
 import { COOKIE, opened, seal } from '@yaks/platform/token'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { atApp } from '@yaks/platform/visits'
@@ -874,6 +875,70 @@ export let script = (
     },
     limits: { cpuMs, subRequests: workerLimits.subRequests },
   })
+
+/** Start the script serving `app`'s release: the wrapper answers, so none of
+ * the app's code is asked anything ({@link WARMING}). */
+export let start = (
+  env: Pick<Env, 'APEX'>,
+  dispatch: Dispatch,
+  space: Space,
+  app: App,
+  signal?: AbortSignal,
+): Promise<Response> =>
+  script(dispatch, scriptName(scriptOf(space, app)), app, {
+    person: null,
+    role: null,
+  }).fetch(
+    new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
+      method: 'HEAD',
+      headers: { [WARMING]: '1' },
+      signal,
+    }),
+  )
+
+/** How long a release waits for the script it uploaded to answer. */
+export let ANSWERS = 10_000
+
+/** Wait for a script just uploaded to answer a start, before its release goes
+ * live. Cloudflare confirms an upload seconds before its namespace runs the
+ * script, and refuses each dispatch between in its own words (`opaque`): two
+ * releases met visitors so, and a write gets only one send (bug e1871a99).
+ * A script that has not answered within {@link ANSWERS} goes live anyway, with
+ * a warning, since what keeps it may pass. */
+export let answering = async (
+  env: Pick<Env, 'APEX' | 'DISPATCH' | 'CLOCK'>,
+  space: Space,
+  app: App,
+): Promise<void> => {
+  let { DISPATCH, CLOCK: time = system } = env
+  if (!DISPATCH) return
+  let until = time.now() + ANSWERS
+  let warned = (e: unknown) =>
+    defect(e, {
+      request: 'release start',
+      space: space.slug,
+      app: app.slug,
+    }, { level: 'warning' })
+  try {
+    let res = await before(
+      new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`),
+      ANSWERS,
+      new Error('A release’s worker did not answer its start in time'),
+      (req) =>
+        retrying(
+          () => start(env, DISPATCH, space, app, req.signal),
+          req,
+          time,
+          until,
+          warned,
+        ),
+      time,
+    )
+    await res.body?.cancel()
+  } catch (e) {
+    if (!nowhere(e)) warned(e)
+  }
+}
 
 // The seam (T-33234). `worker.fetch` below is the one line in the whole
 // kernel where the code running is the app's and not ours, so it is the one
