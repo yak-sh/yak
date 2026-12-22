@@ -1,5 +1,6 @@
 // The connector's refusals reach the platform store as occurrences, and the
 // hourly wake sends Shep what it has not yet counted.
+import { mint } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
 import { connector, fresh, letter, meta, seed, unique } from './probe.ts'
 import { INTERNAL } from './mail-config.ts'
@@ -207,8 +208,11 @@ test('the hourly wake sends Shep what it counted', async () => {
 
 test('a firing a month on forgets what a delivered letter counted, and keeps the letter', async () => {
   let { report } = (await heard(nobody))[0].counted!
+  // A row of its own: the hourly wake, due at any moment, writes `fired` on
+  // the seeded one, and the job reads what the row holds when it runs.
   await meta(k).apply([{
-    entity: { eid: 'yak-refusals' },
+    entity: { eid: mint() },
+    sweep: { kind: 'refusals' },
     fired: { at: new Date(Date.now() + KEPT + 3_600_000).toISOString() },
   }])
   await k.settled()
