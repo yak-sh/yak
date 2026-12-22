@@ -1,135 +1,153 @@
 # @yaks/canvas
 
-Graph components and geometry helpers for spatial and split-pane interfaces. The
-package defines the stored layout schema; a graph storage adapter persists it.
-Applications render the layout and handle input. An entity is a record
-identified by `entity.eid`; its components are named objects such as
-`pin: {x, y, w, h}`.
-
-## Install
+Represents canvases, cards, viewports and split layouts as graph components, and
+supplies the geometry functions a client renders them with. The application
+draws the layout and handles input.
 
 ```sh
 deno add jsr:@yaks/canvas
 # or: npx jsr add @yaks/canvas
 ```
 
-## Components and graph setup
+## Terms
 
-A `canvas` groups spatial content. A `card` references the displayed entity; a
-`pin` gives its position and stacking order. A `camera` stores viewport centre,
-scale and dimensions, and a `cursor` stores the current selection. A `layout`
-groups split-screen `pane`s. A `fold` records collapsed sections, and a `shelf`
-records set-aside items. A `client` identifies an open window.
+Each is a [component](../graph/README.md#data-model) of this package:
 
-Create an in-memory graph:
+- A **canvas** (`canvas`) is a plane that cards are placed on.
+- A **card** (`card{target, view}`) shows one entity, `target`, in a view.
+- A **pin** (`pin{canvas, x, y, w, h, z}`) places a card on a canvas: its
+  top-left corner, size and stacking order, in canvas units.
+- A **client** (`client{user_agent, actor, ip}`) is one open window.
+- A **camera** (`camera{client, canvas, x, y, zoom, w, h}`) is where one client
+  looks at one canvas: the viewport's centre, scale and size in screen pixels.
+- A **cursor** (`cursor{client, target, view}`) is what one client has open.
+- A **layout** (`layout{root}`) is a split of the screen, the other way to
+  arrange the same entities. A **pane**
+  (`pane{layout, parent, dir, size, order, content, view}`) is one region of it,
+  split side by side (`dir: 'h'`) or stacked (`'v'`).
+- A **fold** (`fold{client, board, statuses}`) is the sections of a board one
+  client has collapsed.
+- A **shelf** (`shelf{client}`) marks an entity one client holds off the canvas.
+
+Layout state is ordinary graph data, so other clients and tools query and change
+it as they do the application's content. Every component declares
+[`sync: "server"`](../vocab/README.md#state-lifetimes), the per-client ones too,
+so a second window can restore a viewport and a tool can move somebody's cursor.
+The schema opens no connection by itself; [@yaks/sync](../sync/README.md) does.
+
+## Cards on a canvas
+
+`canvas()` is the graph plugin. `card.target` declares `death: cascade`, so
+deleting the entity a card shows deletes the card in the same transaction.
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
-import { graph } from '@yaks/graph'
-import { canvas, canvasDoc } from '@yaks/canvas'
+import { graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
+import { canvas, canvasDoc } from '@yaks/canvas'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([canvasDoc])
 let g = graph({ storage: ram(vocab), vocab, plugins: [canvas()] })
-await g.apply([{ entity: { eid: 'workspace' }, canvas: {} }])
-let [workspace] = await g.read('.canvas')
-workspace.entity.eid // 'workspace'
+
+let [wall, shown, card] = [mint(), mint(), mint()]
+await g.apply([
+  { entity: { eid: wall }, canvas: {} },
+  { entity: { eid: shown }, canvas: {} },
+  {
+    entity: { eid: card },
+    card: { target: shown, view: 'Tile' },
+    pin: { canvas: wall, x: 0, y: 0, w: 320, h: 200 },
+  },
+])
+let [placed] = await g.read(`.pin.canvas=${wall}&.card`)
+equal(placed.card, { target: shown, view: 'Tile' })
+
+await g.apply([{ entity: { eid: shown }, $delete: true }])
+equal(await g.read('.card'), [])
 ```
 
-Layout state is stored as graph entities, so other clients and tools can query
-and update it through the same graph API as application content.
+## Geometry
 
-## Reference deletion
-
-`card.target` declares `death: cascade`: deleting the referenced entity also
-deletes its card in the graph transaction. The plugin does not add a cleanup
-hook; reference deletion is enforced by the graph vocabulary.
-
-## Where each piece lives
-
-Every component declares `sync: "server"`, making it eligible for replication to
-the server when the application configures [@yaks/sync](../sync). The schema
-does not establish a network connection by itself.
-
-| component                                     | sync     | why                                                  |
-| --------------------------------------------- | -------- | ---------------------------------------------------- |
-| `canvas`, `card`, `pin`                       | `server` | shared spatial content                               |
-| `layout`, `pane`                              | `server` | a named arrangement, meant to be reopened and shared |
-| `client`, `camera`, `cursor`, `fold`, `shelf` | `server` | per-window, but something else has to read them      |
-
-Per-window components also sync to the `server`, allowing another client to
-restore or inspect a viewport and tools to update a selection. Applications
-should declare `sync: none` for transient state that should not be replicated,
-such as an in-progress drag.
-
-## The geometry is plain functions
-
-These functions use numbers without assuming pixels or another unit. They need
-no DOM or transformation matrices, so browser and terminal clients can use the
-same calculations. Below, `camera` is a `Camera` and `pins` are `Pin`s.
+Plain functions over numbers, with no DOM and no unit, so a browser client and a
+terminal client compute the same result.
 
 ```ts
-import { frame, place, visible } from '@yaks/canvas'
+import {
+  bounds,
+  frame,
+  overlaps,
+  place,
+  rect,
+  top,
+  visible,
+  world,
+  zoomed,
+} from '@yaks/canvas'
+import { equal } from '@yaks/testing'
 
-let pins = [{ x: 0, y: 0, w: 320, h: 200 }, { x: 400, y: 0, w: 320, h: 200 }]
+let pins = [
+  { x: 0, y: 0, w: 320, h: 200, z: 1 },
+  { x: 400, y: 0, w: 320, h: 200, z: 2 },
+]
 let camera = { x: 0, y: 0, zoom: 1, w: 1200, h: 800 }
 
-visible(camera, pins) // what is on screen — called every frame
-place(pins, { w: 320, h: 200 }) // where the next card goes
-frame(pins, { w: 1200, h: 800 }) // the camera that fits everything
+equal(bounds(pins), { x: 0, y: 0, w: 720, h: 200 })
+equal(overlaps(rect(pins[0]), rect(pins[1])), false)
+equal(top(pins), 2) // the frontmost stacking order
+equal(world(camera), { x: -600, y: -400, w: 1200, h: 800 })
+equal(visible(camera, pins), pins)
+equal(place(pins, { w: 320, h: 200 }), { x: 744, y: 0 }) // the next card
+equal(frame(pins, { w: 1200, h: 800 }), {
+  x: 360,
+  y: 100,
+  zoom: 1.5,
+  w: 1200,
+  h: 800,
+})
+equal(zoomed(99), 4) // ZOOM_MIN to ZOOM_MAX
 ```
 
-`place` searches candidate positions left to right, then top to bottom, within
-the existing bounds. If none is free it places the card to the right; an empty
-canvas starts at the origin. The default candidate spacing includes a 24-unit
-gap. The function is deterministic and does not modify the pins.
-
-## Exports
-
-| export                            | is                                                    |
-| --------------------------------- | ----------------------------------------------------- |
-| `canvasDoc`                       | the components, to load beside your own               |
-| `canvas()`                        | the @yaks/graph plugin                                |
-| `CANVAS`, `CARD`, `PIN`, …        | their names; `PER_CLIENT` is the per-window set       |
-| `Card`, `Pin`, `Camera`, `Cursor` | the component types                                   |
-| `Point`, `Size`, `Rect`           | the geometry types                                    |
-| `rect`, `bounds`, `overlaps`      | a pin's box, the box around many, whether two overlap |
-| `top(pins)`                       | the frontmost stacking order in use                   |
-| `world(camera)`                   | the part of the plane a camera can see                |
-| `visible(camera, pins)`           | the pins on screen                                    |
-| `frame(pins, size)`               | the camera that fits everything                       |
-| `place(pins, size)`               | where the next card goes                              |
-| `zoomed`, `ZOOM_MIN`, `ZOOM_MAX`  | the one zoom range every camera move shares           |
-
-## What is deliberately not here
-
-**Rendering.** This package records what the pieces are and where they sit;
-drawing them is a client's job, and the two should be replaceable independently.
-
-**A `before` ordering.** `before` names another kind, and only a vocabulary that
-combines these components with its own content component can decide which of the
-two wins. A package cannot order itself against a kind it does not ship — it
-would not load on its own.
-
-**Layout algorithms.** `place` computes a default position for a new card. A
-client that knows a drop point should use it.
-
-## Dependencies
-
-A component package over [@yaks/graph](https://jsr.io/@yaks/graph), built the
-same way any application's own plugin is — like
-[@yaks/member](https://jsr.io/@yaks/member) and
-[@yaks/edge](https://jsr.io/@yaks/edge), it uses the public graph plugin
-interface.
-
-## Compatibility
-
-Pure TypeScript, no platform API — the geometry is arithmetic and the vocabulary
-is JSON. Runs on **Deno**, **Node**, and in the **browser**.
+`place` tries positions left to right, then top to bottom, inside the bounds of
+the pins, leaving a gap of 24 units. When none is free it answers the position
+to the right of everything; an empty canvas starts at the origin.
 
 ## Search-link drops
 
-`searchBoard(url, origin)` recognizes a local `/?<query>` link and returns the
-document and live-board specification for a canvas drop. A foreign URL or a
-non-search page is not a board. The search chip carries the ordinary URL; only a
-canvas-enabled drop consumer creates this board.
+`searchBoard(url, origin)` reads a local `/?<query>` link as the document and
+board a canvas drop creates. A foreign URL or another page answers null.
+
+```ts
+import { searchBoard } from '@yaks/canvas'
+import { equal } from '@yaks/testing'
+
+equal(searchBoard('https://a.test/?q=.task', 'https://a.test'), {
+  doc: { title: '.task', body: '' },
+  board: { query: '.task' },
+})
+equal(searchBoard('https://b.test/?q=.task', 'https://a.test'), null)
+```
+
+## Exports
+
+| export                            | what it is                                              |
+| --------------------------------- | ------------------------------------------------------- |
+| `canvasDoc`                       | the vocabulary, to load beside your own                 |
+| `canvas()`                        | the graph plugin                                        |
+| `CANVAS`, `CARD`, `PIN`, …        | the component names; `PER_CLIENT` is the per-window set |
+| `Card`, `Pin`, `Camera`, `Cursor` | the component types                                     |
+| `Point`, `Size`, `Rect`           | the geometry types                                      |
+| `rect`, `bounds`, `overlaps`      | a pin's box, the box around many, whether two overlap   |
+| `top`, `place`                    | the frontmost stacking order, where the next card goes  |
+| `world`, `visible`, `frame`       | what a camera sees, and the camera that fits all pins   |
+| `zoomed`, `ZOOM_MIN`, `ZOOM_MAX`  | the one zoom range                                      |
+| `searchBoard`                     | a dropped search link as a board                        |
+| `./vocab`                         | `canvasDoc` and `docs`                                  |
+| `./graph`                         | `plugins()`, the facet a config names                   |
+
+## Limits
+
+The package renders nothing and computes no layout beyond where a new card goes.
+It declares no `before` ordering between a card and the application's content
+components: the vocabulary that combines them decides that. It runs on Deno,
+Node and in the browser, and depends on [@yaks/graph](../graph/README.md).

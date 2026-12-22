@@ -5,6 +5,96 @@ A page records what happens in it with rrweb, a site's door keeps each chunk as
 a blob beside rows a list and a heatmap read, and a viewer plays a session back
 and draws a page's clicks over a recorded snapshot of it.
 
+## Terms
+
+- A **page view** is one page as one tab showed it, from when it began to its
+  latest event.
+- A **session** is the page views of one browser tab, under a random id.
+- A **chunk** (`Chunk`) is one page view's events since its last chunk, with
+  what its rows say of it.
+- The **gate** is the small script a page loads first, which decides whether the
+  tab is recorded. The **recorder** is what it loads then.
+- The **door** is the HTTP handler the recorder posts chunks to.
+- The **viewer** plays page views back in a page of the site's.
+- **rows** and **objects** are where the door keeps things: a query and an apply
+  over a [graph](../graph/README.md#data-model), and a byte store
+  ([@yaks/blob](../blob/README.md) `Objects`).
+
+## Keeping and reading
+
+`answer` is the door. It admits one chunk (`admit`), keeps its bytes and then
+its rows (`keep`), and answers 204; what is not a chunk is refused with what is
+wrong with it. A host asks first whether the post came from one of its own pages
+and a person's browser.
+
+```ts
+import {
+  answer,
+  eventsOf,
+  forget,
+  heat,
+  lasted,
+  reached,
+  recent,
+  type Rows,
+  session,
+  sessionsOf,
+} from '@yaks/replay'
+import { replayDoc } from '@yaks/replay/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { memoryBucket } from '@yaks/blob/memory'
+import { bucketObjects } from '@yaks/blob/object'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([replayDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let rows: Rows = { query: (q) => g.read(q), apply: (b) => g.apply(b) }
+let objects = bucketObjects(memoryBucket().bucket)
+
+let at = Date.parse('2026-12-04T12:00:00Z')
+let chunk = {
+  session: crypto.randomUUID(),
+  view: crypto.randomUUID(),
+  seq: 0,
+  path: '/',
+  at,
+  width: 1280,
+  height: 800,
+  page: 3200,
+  depth: 0.6,
+  clicks: [{ n: 0, x: 640, y: 120 }],
+  events: [{ timestamp: at + 9_000 }],
+}
+let post = (body: unknown) =>
+  answer(
+    new Request('https://a.test/api/replay', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+    { rows, objects },
+    ['/admin'], // paths never recorded
+  )
+equal((await post(chunk)).status, 204)
+equal((await post({ ...chunk, path: '/admin' })).status, 400)
+
+let since = new Date(at - 1)
+let [view] = await recent(rows, since)
+equal(view.path, '/')
+equal(await session(rows, chunk.session), [view])
+let [tab] = sessionsOf([view])
+equal(lasted(tab), 9_000)
+let { views, spots } = await heat(rows, '/', since)
+equal(spots.map((s) => [s.x, s.y]), [[640, 120]])
+equal(reached(views).map((r) => r.of), [1, 1, 0, 0])
+equal(await eventsOf(objects, view), chunk.events)
+
+// 91 days later the page view, its clicks and its chunks go
+equal(await forget({ rows, objects }, new Date(at + 91 * 86_400_000)), 1)
+equal(await recent(rows, since), [])
+```
+
 ## What is never recorded
 
 - Anything a person types. Every input's value is masked, hidden inputs are left
@@ -22,6 +112,18 @@ and draws a page's clicks over a recorded snapshot of it.
 - Who it was. A session is a random id the tab keeps in its session storage
   until it closes; the recorder's post carries no cookie, and no row names a
   person.
+
+The rules are pure functions (`@yaks/replay/privacy`):
+
+```ts
+import { declined, masking, scrubbed, skipped } from '@yaks/replay/privacy'
+import { equal } from '@yaks/testing'
+
+equal(masking()('Ada Lovelace', null), '*** ********')
+equal(scrubbed('href', '/u/ada', false), '******')
+equal(declined({ globalPrivacyControl: true }), true)
+equal(skipped('/admin/replays', ['/admin']), true)
+```
 
 ## On a page
 
@@ -54,20 +156,6 @@ view in the same session.
   runs: `forget` deletes page views that began more than 90 days before, with
   their clicks and chunks.
 
-## The door
-
-```ts
-import { answer } from '@yaks/replay'
-
-// rows: a store's query and apply; objects: a bucket (@yaks/blob `Objects`)
-let door = (req: Request) => answer(req, { rows, objects }, ['/admin'])
-```
-
-`answer` admits one chunk (`admit`), keeps its bytes and then its rows (`keep`),
-and answers 204; what is not a chunk is refused with what is wrong with it. A
-host asks first whether the post came from one of its own pages and a person's
-browser.
-
 ## Reading
 
 `recent`, `session` and `heat` read page views and clicks; `sessionsOf` groups
@@ -81,3 +169,35 @@ window each was clicked in (`placed`). Both play the events without what their
 sandboxed frame can't load or run (`inert`): handlers, autofocus, preload hints,
 masked addresses and `content`, and the tab's own `blob:` URLs.
 `@yaks/replay/assets` names the player's stylesheet.
+
+```ts
+import { placed, reached } from '@yaks/replay'
+import { equal } from '@yaks/testing'
+
+// a click 700 across a 1400 window, drawn on a 1200 snapshot
+equal(placed({ x: 700, y: 40, width: 1400 }, 1200), { x: 600, y: 40 })
+equal(reached([{ depth: 1 }, { depth: 0.5 }]).map((r) => r.of), [
+  1,
+  1,
+  0.5,
+  0.5,
+])
+```
+
+## Exports
+
+| export                 | what it holds                                                  |
+| ---------------------- | -------------------------------------------------------------- |
+| `@yaks/replay`         | the door (`answer`, `admit`, `keep`), the reading and `forget` |
+| `@yaks/replay/start`   | the gate                                                       |
+| `@yaks/replay/record`  | the recorder                                                   |
+| `@yaks/replay/view`    | the viewer                                                     |
+| `@yaks/replay/privacy` | what is never recorded                                         |
+| `@yaks/replay/assets`  | `playerStyle`, the player's stylesheet                         |
+| `@yaks/replay/vocab`   | `replayDoc`, `docs`                                            |
+
+## Limits
+
+The package serves no route, schedules nothing and authenticates nobody: the
+host mounts the door, checks the sender, runs `forget` and decides who may
+watch.

@@ -2,16 +2,34 @@
 
 Voice between pages over
 [Cloudflare Realtime](https://developers.cloudflare.com/realtime/): a page joins
-a call, publishes its microphone, and hears the tracks it asks for. The bytes go
-through Realtime's SFU and never touch the graph. What a page says is named on
-the entity it speaks as, in the relayed `rtc` component, so a listener finds a
-voice where it finds everything else about that entity.
+a call, publishes its microphone and hears the tracks it asks for, and a host
+answers the door that keeps the secret, the sessions and the meter. The bytes go
+through Realtime's SFU and never touch the graph.
 
-There are no rooms. A page hears the voices it asks for, and a voice goes quiet
-for everyone when its tab closes, because the relay clears `rtc` with the
-connection that wrote it ([@yaks/sync](../sync)).
+## Terms
+
+- A **call** (`Call`) is one page's connection to Realtime, on behalf of one
+  [entity](../graph/README.md#data-model).
+- A **track** is one audio stream a call sends or receives. A **voice** is the
+  track that carries what a page says.
+- A **session** is the call as Realtime knows it, under a session id.
+- The **door** is the HTTP handler a page reaches Realtime through, on its own
+  app. The **host** is the program that serves the door and holds the account's
+  secret.
+- A **lease** is how long a session stays open past its last renewal.
+- The **meter** (`Meter`) is the host's allowance: it refuses when it is used
+  up, and holds dollars before a lease spends them.
+
+What a page says is named on the entity it speaks as, in the relayed `rtc`
+component, so a listener finds a voice where it finds everything else about that
+entity. There are no rooms: a page hears the voices it asks for, and a voice
+goes quiet for everyone when its tab closes, because the relay clears `rtc` with
+the connection that wrote it ([@yaks/sync](../sync/README.md)).
 
 ## A page
+
+This needs a browser with a microphone, WebRTC and Web Audio, so it is not run
+here:
 
 ```ts ignore
 import { join, microphone } from '@yaks/rtc'
@@ -45,6 +63,20 @@ await call.leave()
   publishes again, and every `Heard` it had goes `live: false`, for the page to
   ask again.
 
+A voice counts as talking once its level reaches 0.04, and stays so until it
+drops under 0.01:
+
+```ts
+import { voiced } from '@yaks/rtc'
+import { equal } from '@yaks/testing'
+
+equal([voiced(0.2, false), voiced(0.03, false), voiced(0.03, true)], [
+  true,
+  false,
+  true,
+])
+```
+
 Chrome's echo canceller does not hear what Web Audio plays, so a voice played
 through a `PannerNode` to the speakers reaches the microphone and returns to its
 speaker. `loopback(ctx)` is the way round it: a Web Audio mix connected into
@@ -70,17 +102,79 @@ session), so Cloudflare's pages apply word for word, plus `ice` (TURN's ICE
 servers) and `sessions/<id>/renew`. The host hands `answer` each call with
 everything it knows about the caller's world:
 
-```ts ignore
-import { answer } from '@yaks/rtc/door'
+Each call carries the request, its path within the door, the app's `store`
+(`read(query)`, `write(bundles)`), the `meter` (`refused()` answers a sentence
+or null, `reserve(dollars)` answers `{settle(cost)}` or a sentence), the
+`realtime` account and the `rates` in dollars a second received. Here Realtime
+is a fixture and the store is in memory:
 
-let res = await answer({
-  req,
-  path, // within the door: '/sessions/new'
-  store, // the app's store: read(query), write(bundles)
-  meter, // refused() -> sentence | null; reserve(dollars) -> {settle(cost)} | sentence
-  realtime: { app, token, turn: { key, token } },
-  rates: { track, channel }, // dollars a second received
-})
+```ts
+import {
+  answer,
+  KEY,
+  lapse,
+  type Meter,
+  rate,
+  type Realtime,
+  type Store,
+} from '@yaks/rtc/door'
+import { rtcDoc } from '@yaks/rtc/vocab'
+import { wakeDoc } from '@yaks/wake/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([wakeDoc, rtcDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let store: Store = {
+  read: async (query) => await g.read(query),
+  // the host writes as itself: `sfu` is no client's to write
+  write: async (bundles) => await g.apply(bundles, { trusted: true }),
+}
+let meter: Meter = {
+  refused: () => Promise.resolve(null),
+  reserve: () => Promise.resolve({ settle: () => Promise.resolve() }),
+}
+let realtime: Realtime = {
+  app: 'app1',
+  token: 'secret',
+  fetch: (url) =>
+    Promise.resolve(
+      String(url).endsWith('/sessions/new')
+        ? Response.json({ sessionId: 's1' }, { status: 201 })
+        : Response.json({ tracks: [] }),
+    ),
+}
+let call = (path: string, key = '') =>
+  answer({
+    req: new Request(`https://a.test/api/rtc${path}`, {
+      method: 'POST',
+      headers: key ? { [KEY]: key } : {},
+    }),
+    path,
+    store,
+    meter,
+    realtime,
+    rates: { track: 0.001, channel: 0 },
+  })
+
+let opened = await call('/sessions/new')
+equal(opened.status, 201)
+let { sessionId, key } = await opened.json()
+equal(sessionId, 's1')
+equal((await call('/sessions/s1/renew', key)).status, 200)
+equal((await call('/sessions/s1/renew', 'not the key')).status, 403)
+equal((await call('/sessions/s9/renew', key)).status, 404)
+
+// what a session receives costs a second
+let receiving = { tracks: [{ location: 'remote', status: 'active' }] }
+equal(rate(receiving, { track: 0.001, channel: 0 }), 0.001)
+
+// a lapsed lease: its tracks are closed at Realtime and its row dropped
+let [row] = await g.read('.sfu')
+await lapse(realtime, store, row)
+equal(await g.read('.sfu'), [])
 ```
 
 - Every session the door opens is an `sfu{session, key}` row in the store, with
@@ -116,3 +210,19 @@ let res = await answer({
 `@yaks/rtc/vocab` declares `rtc` (relayed, gone with its connection, sent at
 most every 200 ms) and `sfu` (`wire: false`: only the door writes it). It also
 declares `rtc_lapse`, triggered by `fired` while the store has an `sfu`.
+
+## Exports
+
+| export              | what it holds                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@yaks/rtc`         | `join`, `microphone`, `loopback`, `voiced`, `Refused`, `VOICE`, `BITRATE`, `RENEW`, the call's types |
+| `@yaks/rtc/door`    | `answer`, `lapse`, `rate`, `remotes`, `refusal`, `hashed`, `API`, `LEASE`, `KEY`                     |
+| `@yaks/rtc/effects` | `effects`, the handler behind `rtc_lapse`                                                            |
+| `@yaks/rtc/vocab`   | `rtcDoc`, `docs`                                                                                     |
+
+## Limits
+
+The package carries audio tracks and data channels, not video rooms or
+recording. It has no room membership or permissions beyond the sessions its
+store holds, serves no route itself, and meters an estimate rather than
+Cloudflare's bill.

@@ -1,21 +1,33 @@
 # @yaks/spend
 
-Where model tokens go. Every model request an agent makes here is an entry in
-the graph with its `usage` (@yaks/model) and, where the importer or the native
-runner recorded it, its `context_parts` (@yaks/session/parts): its input laid
-out part by part in the order it was sent, and the provider's measured totals
-split across the parts by their sizes. This package tallies those requests into
-one row per UTC day and draws the tallies, so looking at where the tokens went
-reads a few rows and spends nothing.
+Where model tokens go: each day's requests tallied by part of the context,
+session, task, model and large entry, at the price paid, beside each plan
+limit's pace, and a page that reads the tallies, so looking costs nothing.
 
-A **part** is one piece of what a request carried: a piece of the fixed part
-every request of a session carries (`system`, `tool <name>`, `persona <id>`,
-`skills`, `mcp instructions`, …, from the session's `fixed`), or a kind of
-conversation (`input`, `output`, `reasoning`, `notice`, `checkpoint`,
-`call <tool>`, `result <tool>`). A part is paid for on every request it rides
-in, as it was paid that time: read from the provider cache, written to it, sent
-fresh, or generated. A request whose context was not recorded is one part,
-`unrecorded`.
+## Terms
+
+- A **request** is one [model request](../model/README.md#model-interface) an
+  agent made, an entry in the [graph](../graph/README.md#data-model) with its
+  `usage` ([@yaks/model](../model/README.md#usage-price-and-cost)) and, where
+  the importer or the native runner recorded it, its `context_parts`
+  ([@yaks/session](../session/README.md)): its input laid out part by part in
+  the order it was sent, with the provider's measured totals split across the
+  parts by their sizes.
+- A **part** is one piece of what a request carried: a piece of the fixed part
+  every request of a session carries (`system`, `tool <name>`, `persona <id>`,
+  `skills`, `mcp instructions`, …, from the session's `fixed`), or a kind of
+  conversation (`input`, `output`, `reasoning`, `notice`, `checkpoint`,
+  `call <tool>`, `result <tool>`). A request whose context was not recorded is
+  one part, `unrecorded`. A part is paid for on every request it rides in, as it
+  was paid that time: read from the provider cache, written to it, sent fresh,
+  or generated.
+- A **tally** (`Spend`) is one UTC day's requests added up, kept as its `spend`
+  row.
+- A **plan** is the subscription of one account
+  ([@yaks/model](../model/README.md), `account{home, provider}`) that requests
+  bill against.
+- A **limit** (`Limit`) is one of a plan's limits: the percent used of a window,
+  and when it resets. Its **pace** is how much of that window has gone by.
 
 ## The tally
 
@@ -75,6 +87,79 @@ while the server runs. The page says `unpriced: <model>` in place of that
 model's dollars and of any week % or "1% of it is about" built on a plan whose
 week holds one. Give the model a `price` row and the next tally heals it.
 
+## Rankings
+
+`breakdown` ranks a tally's rows costliest first, with the numbers shown beside
+each row's dollars. The page and `yak spend show` both draw from it, and say
+amounts with `dollars`, `tokens` and `percent`.
+
+```ts
+import { breakdown, dollars, percent, tally, tokens } from '@yaks/spend'
+import { equal } from '@yaks/testing'
+
+let ask = {
+  entity: { eid: 'a' },
+  entry: { session: 's' },
+  ask: { to: 'm' },
+  usage: { input_tokens: 1000, output_tokens: 10 },
+  context_parts: { parts: { input: [0, 0, 1000, 0], output: [0, 0, 0, 10] } },
+}
+let day = tally('2026-10-20', [ask], {
+  prices: new Map([['m', { input: 4, output: 20 }]]),
+  fixed: new Map(),
+  tasks: new Map(),
+})
+let [parts] = breakdown(day, { only: ['parts'], top: 1 })
+equal(parts.rows, [{ key: 'input', dollars: 0.004, cells: [0, 0, 1000, 0] }])
+equal([dollars(1234.5), tokens(20600), percent(12.345)], [
+  '$1,235',
+  '20.6k',
+  '12.3%',
+])
+```
+
+## Limits and pace
+
+A weekly limit says when it resets, which also says when its week began. `rates`
+measures what a dollar is of a plan's week: the percent used over the dollars
+its requests ran up in that week.
+
+```ts
+import { empty, type Limit, paceOf, rates, span, weekOf } from '@yaks/spend'
+import { equal } from '@yaks/testing'
+
+let week: Limit = {
+  provider: 'claude',
+  of: 'c',
+  name: 'claude',
+  window: 10080, // minutes
+  used: 30,
+  resets: '2026-10-27T11:00:00Z',
+}
+let now = Date.parse('2026-10-23T23:00:00Z')
+equal(weekOf(week, now), '2026-10-20')
+equal(paceOf(week, now), 0.5)
+equal(span([week], now), ['2026-10-20', '2026-10-23'])
+
+let day = (date: string, spent: number) => ({
+  ...empty(date),
+  plans: {
+    c: {
+      dollars: spent,
+      unpriced: [],
+      metered: {},
+      parts: {},
+      sessions: {},
+      tasks: {},
+      models: {},
+      entries: {},
+    },
+  },
+})
+let days = [day('2026-10-20', 100), day('2026-10-21', 200)]
+equal(rates([week], days, now).get('c'), 0.1) // percent of the week a dollar
+```
+
 ## The duty and the tools
 
 `@yaks/spend/service` is a duty: every ten minutes it tallies today again (and
@@ -94,7 +179,18 @@ day's row in the same transaction, and the duty tallies every marked day within
 a minute. So the first `yak serve` on a machine with months of Claude Code and
 Codex transcripts fills every one of those days as the transcripts are read,
 with no command. The duty takes the mark off before it tallies the day, so a
-request arriving during the tally marks the day again.
+request arriving during the tally marks the day again. `late` is what the plugin
+reads a batch with:
+
+```ts
+import { late } from '@yaks/spend/graph'
+import { equal } from '@yaks/testing'
+
+let asked = { entity: { eid: 'a' }, ask: {}, usage: { input_tokens: 1 } }
+let made = { entity: { eid: 'a' }, created: { at: '2026-10-20T12:00:00Z' } }
+equal(late([asked, made], '2026-10-25'), ['2026-10-20'])
+equal(late([asked, made], '2026-10-20'), [])
+```
 
 - `yak spend show [since] [--until day] [--top n]` reports a span of days, by
   default the Claude plan's week. A day is written in the time grammar
@@ -171,3 +267,21 @@ requests ran up from the day the week began to the day of the reading. A row
 that billed two plans says each share apart; one paid by the token says so. A
 `call <tool>` or `result <tool>` part links to the calls or results it was made
 of in the span (`partQuery`, @yaks/session/parts).
+
+## Exports
+
+| export                | what it holds                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/spend`         | `tally`, `merged`, `ranked`, `empty`, `breakdown`, the limit and pace functions, `dollars`, `tokens`, `percent`, `label` |
+| `@yaks/spend/graph`   | `plugins()`, `untallied`, `late`                                                                                         |
+| `@yaks/spend/service` | the duty                                                                                                                 |
+| `@yaks/spend/tools`   | `yak spend show`, `tally` and `backfill`, and `shared`                                                                   |
+| `@yaks/spend/routes`  | `/spend`                                                                                                                 |
+| `@yaks/spend/views`   | the `Spend` page                                                                                                         |
+| `@yaks/spend/vocab`   | the components it keeps and the tools' declarations                                                                      |
+
+## Limits
+
+The package records no request and calls no model: it reads what
+[@yaks/session](../session/README.md) and [@yaks/model](../model/README.md)
+record. It sets no budget and refuses no request.

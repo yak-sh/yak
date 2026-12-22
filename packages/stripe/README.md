@@ -1,6 +1,26 @@
 # @yaks/stripe
 
-Stripe's v1 API over `fetch`, with no SDK.
+Stripe's API over `fetch`, with no SDK, and the plans, shops and signed webhook
+doors it lends a host as a payment provider
+([@yaks/host](../host/README.md#payment-providers)).
+
+## Terms
+
+- The host **lends** the secret key and the clock: they are options of each
+  call. Nothing reads the environment.
+- A **payer** is the Stripe customer that buys a plan.
+- A **plan** is a tier a payer subscribes to, by the month or the year.
+- A **seller** is a party selling on a Stripe connected account of its own,
+  named `on` in a call.
+- The **house** is the platform's own account selling, named `''` wherever an
+  account is.
+- A **door** is one webhook endpoint: a function from a `Request` to what it
+  heard or why it refused.
+- A **tag** is one entry of the `metadata` a checkout carries, which every event
+  about it says back.
+
+## One call
+
 `ask({key, clock}, path, fields?, on?)` makes one call: a GET without `fields`,
 otherwise a form-encoded POST (`form` nests keys as `a[b][c]`). `on` names a
 connected account, sent as the `Stripe-Account` header, so the platform key acts
@@ -10,7 +30,33 @@ to retry (`Stripe-Should-Retry`), is asked again under one `Idempotency-Key`,
 whose message is Stripe's own sentence and whose `code` tells one refusal from
 another.
 
-The host lends the key and the clock. Nothing reads the environment.
+```ts
+import { ask, form, found, StripeError } from '@yaks/stripe'
+import { stub } from '@std/testing/mock'
+import { equal, ok } from '@yaks/testing'
+
+equal(form({ metadata: { space: 's1' }, customer: null }), [
+  ['metadata[space]', 's1'],
+])
+
+let fetch = stub(globalThis, 'fetch', () =>
+  Promise.resolve(Response.json({
+    error: { message: 'No such customer', code: 'resource_missing' },
+  }, { status: 404 })))
+try {
+  let at = { key: 'sk_test_1' }
+  let refused = await ask(at, '/v1/customers/cus_x').catch((e) => e)
+  ok(refused instanceof StripeError)
+  equal(refused.code, 'resource_missing')
+  equal(await found(at, '/v1/customers/cus_x'), null)
+} finally {
+  fetch.restore()
+}
+```
+
+`list(at, path, fields, on?)` walks every page of a Stripe list.
+
+## As a payment provider
 
 `@yaks/stripe/graph` lends Stripe as a payment provider (`payments`, from
 `@yaks/host/payments`) named `stripe`, with `name: 'Stripe'`, its `plans`, its
@@ -136,6 +182,31 @@ events on the platform's own account would read as its plans.
 `charge.dispute.created` or `.closed`; a dispute's charge is read back on the
 account, since a dispute carries no metadata.
 
+`session(sale)` is the form of a sale's checkout, and `cut(sale)` the platform's
+fee on it:
+
+```ts
+import { cut, session } from '@yaks/stripe/shops'
+import { equal } from '@yaks/testing'
+
+let sale = {
+  lines: [{ name: 'Tee', cents: 999, qty: 2 }],
+  currency: 'usd',
+  bps: 250,
+  done: 'https://a.test/done?s=%7BCHECKOUT_SESSION_ID%7D',
+  cancel: 'https://a.test/',
+  tags: { order: 'o1' },
+}
+equal(cut(sale), 49)
+let form = session(sale)
+equal(form.mode, 'payment')
+equal(form.success_url, 'https://a.test/done?s={CHECKOUT_SESSION_ID}')
+equal(form.payment_intent_data, {
+  application_fee_amount: 49,
+  metadata: { order: 'o1' },
+})
+```
+
 ## Doors
 
 `doors(options)` (`@yaks/stripe/doors`) are Stripe's two webhook endpoints,
@@ -154,5 +225,69 @@ is the `Stripe-Signature` header Stripe puts on a webhook,
 path, secret, type, object, on?, at?)` posts a signed event
 through `post` and answers the door's body, and `fakeSub(metadata, over?)` is a
 subscription shaped as `read` reads one.
+
+A door answers a signed event without asking Stripe back when the event carries
+its subscription whole:
+
+```ts
+import { doors } from '@yaks/stripe/doors'
+import { delivered, fakeSub } from '@yaks/stripe/testing'
+import { equal } from '@yaks/testing'
+import type { Heard } from '@yaks/host/payments'
+
+let { webhook } = doors({
+  key: 'sk_test_1',
+  prices: { plus: { month: 'price_plus' } },
+  doors: { webhook: 'whsec_1' },
+})
+
+let heard: Heard | undefined
+let post = async (path: string, init: RequestInit) => {
+  let answer = await webhook(new Request(`https://a.test${path}`, init))
+  if (answer && 'heard' in answer) heard = answer.heard
+  return Response.json(answer ?? null)
+}
+await delivered(
+  post,
+  '/stripe/webhook',
+  'whsec_1',
+  'customer.subscription.updated',
+  fakeSub({ space: 's1' }, {
+    items: { data: [{ price: { id: 'price_plus' } }] },
+  }),
+)
+
+if (heard?.about != 'subscription') throw new Error('no subscription heard')
+let sub = await heard.subscription()
+equal([sub?.tier, sub?.status, sub?.tags], ['plus', 'active', { space: 's1' }])
+
+// a secret the event was not signed with hears nothing
+let wrong = doors({ doors: { webhook: 'whsec_2' } }).webhook
+let answer = await wrong(
+  new Request('https://a.test/stripe/webhook', {
+    method: 'POST',
+    body: '{}',
+    headers: { 'stripe-signature': 't=1,v1=00' },
+  }),
+)
+equal(!!answer && 'refused' in answer, true)
+```
+
+## Exports
+
+| export                 | what it holds                                                                |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `@yaks/stripe`         | `ask`, `found`, `list`, `form`, `StripeError`, `TRIES`, `minimum`, `idOf`    |
+| `@yaks/stripe/plans`   | `plans`, `changed`, `standing`, `read`, and what else reads a subscription   |
+| `@yaks/stripe/shops`   | `shops`, `shopped`, `housed`, `session`, `cut`, `descriptor`, `COSTS`, `TAG` |
+| `@yaks/stripe/doors`   | `doors`                                                                      |
+| `@yaks/stripe/graph`   | `payments`, the payment provider a config names                              |
+| `@yaks/stripe/testing` | `signed`, `delivered`, `fakeSub`                                             |
+
+## Limits
+
+The package stores nothing: the host keeps the payer's and the seller's ids, its
+own fee, cart and orders, and reads subscriptions back when it hears of them. It
+serves no route itself.
 
 [Stripe API reference](https://docs.stripe.com/api)

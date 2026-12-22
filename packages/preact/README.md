@@ -1,96 +1,245 @@
 # @yaks/preact
 
-Renders graph records as Preact components using the view registry from
-`@yaks/render`. A bundle is one entity's components as a JSON object, including
-its `entity.eid`. A registry associates view names and matching predicates with
-rendering functions. This package stores no entities and persists no edits.
+Renders registry-selected views with Preact and binds them to an entity store,
+with subscriptions scoped to mounted components. The package stores no entities
+and persists no edits.
 
-Bind a synchronous function that reads bundles, and optionally a subscription,
-into an `Entity` component, then mount it with Preact. This fragment assumes a
-registry from `@yaks/render`, a loaded vocabulary, a bundle map and an
-application subscription function `watch`:
+## Terms
 
-```ts ignore
+- A [bundle](../graph/README.md#data-model) is one entity's components as a JSON
+  object. A [registry](../render/README.md#selection), a **view** and a
+  **renderer** are [@yaks/render](../render/README.md)'s.
+- A **portable renderer** builds its tree with the `h` it is handed, so any host
+  of @yaks/render draws it.
+- A **native renderer** (`ComponentRenderer`) is `{view, match, Render}`, where
+  `Render` is a Preact component with hooks and state of its own.
+- A **store** is a synchronous function from an eid to its bundle, with an
+  optional `subscribe(eid, notify)` that returns an unsubscribe.
+- The **bound `Entity`** is the component `entity` makes from a registry, a
+  vocabulary and a store: `<Entity eid='a' view='Tile'/>`.
+
+## Binding a store
+
+`entity` makes the bound `Entity`. Make it once, outside any component's render.
+It reads the store again on each notification, and once after subscribing, so a
+change between the first render and the subscription is seen. It draws nothing
+for a missing bundle or an unmatched view, and releases its listener when the
+eid changes or it unmounts. Without `subscribe`, a parent's render still reads
+the store again.
+
+```ts
 import { entity } from '@yaks/preact'
-import { h, render } from 'preact'
+import { draw } from '@yaks/preact/draw'
+import { define } from '@yaks/render'
+import { parse } from '@yaks/query'
+import { loadVocab } from '@yaks/vocab'
+import { h } from 'preact'
+import { parseHTML } from 'linkedom'
+import { equal } from '@yaks/testing'
 
+let vocab = loadVocab({
+  $defs: {
+    doc: { component: true, properties: { title: { type: 'string' } } },
+  },
+})
+let registry = define([{
+  view: 'Tile',
+  match: parse('.doc'),
+  render: (b, h) => h('h2', null, (b.doc as { title: string }).title),
+}])
+let bundles = new Map([['a', {
+  entity: { eid: 'a' },
+  doc: { title: 'Soup' },
+}]])
+let changed = () => {}
 let Entity = entity({
   registry,
   vocab,
   store: (eid) => bundles.get(eid),
-  subscribe: (eid, notify) => watch(eid, notify), // returns an unsubscribe
+  subscribe: (_eid, notify) => {
+    changed = notify
+    return () => {
+      changed = () => {}
+    }
+  },
 })
-render(h(Entity, { eid: 'a', view: 'Tile' }), document.body)
+
+let { document } = parseHTML('<main></main>')
+Object.assign(globalThis, { document: document })
+let root = document.querySelector('main')!
+let stop = draw(h(Entity, { eid: 'a', view: 'Tile' }), root)
+equal(root.textContent, 'Soup')
+
+bundles.set('a', { entity: { eid: 'a' }, doc: { title: 'Stew' } })
+changed()
+await new Promise((done) => setTimeout(done, 0))
+equal(root.textContent, 'Stew')
+stop()
+delete (globalThis as { document?: unknown }).document
 ```
 
-The JSX equivalent is `<Entity eid='a' view='Tile'/>`. Extra props flow to the
-renderer context, including `comp` and `prop` for property views. The component
-re-reads its store on notifications, handles absent bundles, and releases its
-listener when the eid changes or it unmounts. It also reads after subscribing,
-so a change between the first render and subscription is observed. Without a
-subscription, parent renders still re-read the store. Create the bound `Entity`
-once, outside a component's render.
+`draw` (`@yaks/preact/draw`) draws a node into an element of a tree the caller
+paints itself (a test's document, a terminal, a native view) and answers what
+takes it down. In a browser, `render` from `preact` does the same. Preact
+creates elements through the global `document`, so outside a browser the caller
+sets one, as these examples do with linkedom.
 
-`render(registry, bundle, view, vocab, ctx?)` directly builds a Preact node for
-callers that already own the subscription. A missing bundle at `Entity`, or an
-unmatched view, renders nothing. Portable renderers remain pure; native
-components own hooks and state.
+## Views, composition and edits
 
-This package supplies `ctx.render(view, overrides?)` for composing another view
-of the same bundle through the same registry. Overrides merge with the current
-context; props belonging to a native component are preserved. A portable
-`onChange` prop can carry an `Action` object; this package calls its
-`run(bundle, input)` with a checkbox's checked state, or another control's
-value, and passes the resulting patch to `ctx.onPatch(patch, bundle)`. The
-application owns applying that patch. A rejected edit sets and reports the
-control's validity message and calls `ctx.onError(error, bundle)` when supplied;
-a successful edit clears the message. The exported `Events` type describes these
-callbacks. Ordinary event functions pass through unchanged.
+`render(registry, bundle, view, vocab, ctx?)` builds a Preact node directly, for
+a caller that owns the subscription. A renderer draws another view of the same
+bundle with `ctx.render(view, overrides?)`.
 
-A native registration uses `{view, match, Render}` and can be typed as
-`ComponentRenderer`. This package builds `h(Render, {e: bundle, ...ctx})`, so
-Preact owns its hooks and its component identity. `Entity` supports native and
-portable registrations in the same registry. A component change resets its state
-and runs its cleanup through ordinary reconciliation.
+A portable `onChange` can be an [action](../render/README.md#actions). On the
+control's change event this package calls `run(bundle, input)`, with a
+checkbox's checked state or another control's value, and passes the patch to
+`ctx.onPatch(patch, bundle)`; the application applies it. An edit that throws
+sets and reports the control's validity message and calls `ctx.onError`.
+Ordinary event functions pass through unchanged. `Events` is the type of these
+callbacks.
 
-For an application whose entities differ from `Bundle`, register
-`ComponentRenderer<MyEntity>` and call
-`render(registry, bundle, view, vocab, ctx, {e: entity, ...ctx})`. Selection
-reads the bundle; the mounted component receives the original typed entity. A
-native `Render` is never called as an ordinary function.
+```ts
+import { render } from '@yaks/preact'
+import { draw } from '@yaks/preact/draw'
+import { define } from '@yaks/render'
+import { loadVocab } from '@yaks/vocab'
+import { parseHTML } from 'linkedom'
+import { equal } from '@yaks/testing'
 
-A bound `Entity` given `registry` as a function reads the registry at each
-render, so a replaced registry draws on the next render without binding a new
-`Entity`.
+let registry = define([{
+  view: 'Card',
+  match: true,
+  render: (_b, h, ctx) => h('article', null, ctx?.render?.('Title')),
+}, {
+  view: 'Title',
+  match: true,
+  render: (b, h) =>
+    h('input', {
+      value: (b.doc as { title: string }).title,
+      onChange: {
+        name: 'retitle',
+        run: (_: unknown, title: unknown) => ({ doc: { title } }),
+      },
+    }),
+}])
+let bundle = { entity: { eid: 'a' }, doc: { title: 'Soup' } }
+let patches: unknown[] = []
+let node = render(registry, bundle, 'Card', loadVocab([]), {
+  onPatch: (patch) => patches.push(patch),
+})
+
+let window = parseHTML('<main></main>')
+Object.assign(globalThis, { document: window.document })
+let root = window.document.querySelector('main')!
+let stop = draw(node, root)
+let input = root.querySelector('input')!
+input.value = 'Stew'
+input.dispatchEvent(new window.Event('change'))
+equal(patches, [{ doc: { title: 'Stew' } }])
+stop()
+delete (globalThis as { document?: unknown }).document
+```
+
+A native renderer is mounted, never called as a function: this package builds
+`h(Render, {e: bundle, ...ctx})`, so Preact owns its hooks and identity, and a
+change of component runs its cleanup. Both kinds of renderer live in one
+registry. An application whose entities are not bundles registers
+`ComponentRenderer<MyEntity>` and passes the typed entity as the sixth argument,
+`render(registry, bundle, view, vocab, ctx, {e: mine, ...ctx})`: selection reads
+the bundle and the component gets the entity.
+
+```ts
+import { type ComponentRenderer, render } from '@yaks/preact'
+import { draw } from '@yaks/preact/draw'
+import { define } from '@yaks/render'
+import { loadVocab } from '@yaks/vocab'
+import { h } from 'preact'
+import { useState } from 'preact/hooks'
+import { parseHTML } from 'linkedom'
+import { equal } from '@yaks/testing'
+
+let Count: ComponentRenderer['Render'] = ({ e }) => {
+  let [n] = useState(1)
+  return h('b', null, `${e.entity.eid} ${n}`)
+}
+let registry = define([
+  { view: 'Count', match: true, Render: Count } as ComponentRenderer,
+])
+let { document } = parseHTML('<main></main>')
+Object.assign(globalThis, { document: document })
+let root = document.querySelector('main')!
+let stop = draw(
+  render(registry, { entity: { eid: 'a' } }, 'Count', loadVocab([])),
+  root,
+)
+equal(root.textContent, 'a 1')
+stop()
+delete (globalThis as { document?: unknown }).document
+```
+
+A bound `Entity` given `registry` as a function reads it at each render, so a
+replaced registry draws on the next one. `@yaks/preact/renderer` names the
+modules (`preact`, `preact/hooks`, `react` through `preact/compat`) a host hands
+a loaded app's view, and `paint(view, props, into)` draws one.
 
 ## Drawing a page from a views module
 
-A **views module** is a page script that exports `views`, a `@yaks/render`
-registry, the way a package's `/views` facet does. `@yaks/preact/host` exports
-`host`, which imports a views module, binds its registry into an `Entity` and
-draws the page into a root element. The page keeps its client and its page
-graph; the host reads them through the `vocab`, `store` and `subscribe` that
-`entity` takes, and never creates or closes them. This fragment needs a browser
-page, so it is not run here:
-
-```ts ignore
-import { h } from 'preact'
-import { host } from '@yaks/preact/host'
-
-let page = await host({
-  root: document.querySelector('main')!,
-  views: new URL('./views.ts', import.meta.url),
-  client: front,
-  draw: (Entity) => h(Entity, { eid: 'page', view: 'Page' }),
-})
-```
+A **views module** is a page script that exports `views`, a @yaks/render
+registry, the way a package's `/views` facet does. The **page host**
+(`@yaks/preact/host`) imports a views module, binds its registry into an
+`Entity` and draws the page into a root element. The page keeps its client and
+its page graph: the host is given them, as `client` or as `vocab`, `store` and
+`subscribe`, and never creates or closes them.
 
 `draw` returns what the root holds, so the page can wrap the `Entity` in its own
-providers, such as `@yaks/ux`'s `Ux`. `page.registry()` is the registry drawn
-now, and `page.close()` stops following writes and empties the root. A `load`
-option replaces `import()`, for a test that supplies modules itself. A page can
-also supply `vocab`, `store` and `subscribe` separately, with `extend` to adopt
-a larger vocabulary.
+providers, such as [@yaks/ux](../ux/README.md)'s `Ux`. `page.registry()` is the
+registry drawn now, and `page.close()` stops following writes and empties the
+root. A `load` option replaces `import()`, as here, where the modules are
+supplied in the example itself and one write to the draft is delivered:
+
+```ts
+import { host } from '@yaks/preact/host'
+import { define } from '@yaks/render'
+import { loadVocab } from '@yaks/vocab'
+import { h } from 'preact'
+import { parseHTML } from 'linkedom'
+import { equal } from '@yaks/testing'
+
+let views = 'https://a.test/views.ts'
+let module = (tag: string) => ({
+  views: define([{
+    view: 'Page',
+    match: true,
+    render: (b, h) => h('b', null, `${tag} ${b.entity.eid}`),
+  }]),
+})
+
+let window = parseHTML('<main></main>')
+let { document } = window
+Object.assign(globalThis, { document })
+Object.defineProperty(document, 'baseURI', { value: 'https://a.test/' })
+let root = document.querySelector('main')!
+let page = await host({
+  root,
+  views,
+  vocab: loadVocab([]),
+  store: (eid) => ({ entity: { eid } }),
+  draw: (Entity) => h(Entity, { eid: 'soup', view: 'Page' }),
+  load: (url) =>
+    Promise.resolve(module(url.includes('yak-draft') ? 'new' : 'old')),
+})
+equal(root.textContent, 'old soup')
+
+let write = new window.CustomEvent('yak-draft', {
+  cancelable: true,
+  detail: { files: [{ path: 'views.ts', sha: 'abc', url: views }] },
+})
+window.dispatchEvent(Object.assign(write, { reload: () => {} }))
+await page.settled()
+equal(root.textContent, 'new soup')
+page.close()
+delete (globalThis as { document?: unknown }).document
+```
 
 ### A preview that takes a write in place
 
@@ -145,16 +294,25 @@ that both the main script and the views module import is bundled into each, so
 keep state in the page graph, not in module variables. Outside a preview link no
 `yak-draft` event arrives, and the host only draws.
 
-## Example
+## The example page
 
-From this directory, run `deno task example`, then open the loopback address it
-prints. The example page demonstrates one portable renderer, a function store,
-and a button that updates it through the subscription interface.
+From this directory, `deno task example` serves a page with one portable
+renderer, a function store and a button that updates it through `subscribe`. It
+runs from this repository and isn't published.
 
-The example serves TypeScript as individual JavaScript modules using the same
-Sucrase stripping as the application, with an import map pointing at Preact's
-ESM on esm.sh. No bundler or `node_modules` is needed. It runs from this
-repository; it is excluded from publication.
+## Exports
+
+| export                    | what it holds                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@yaks/preact`            | `entity`, `render`, `ComponentRenderer`, `HostRegistry`, the `Vocabulary` and `Registry` contexts |
+| `@yaks/preact/host`       | `host`, `taken`, `addressed`                                                                      |
+| `@yaks/preact/draw`       | `draw`, `paintFrames`, `frames`                                                                   |
+| `@yaks/preact/renderer`   | `aliases`, `modules`, `paint`                                                                     |
+| `@yaks/preact/test-utils` | Preact's `act`                                                                                    |
+
+## Limits
+
+The package applies no patch, keeps no entity and installs no global document.
 
 ## Compatibility
 
@@ -163,10 +321,3 @@ for mounting. Imports `preact` and `preact/hooks`, using the repository's Preact
 10 version. Both names must resolve to the same Preact instance. A browser can
 map them to esm.sh as the example does. The package itself has no Deno globals
 and never installs a global document.
-
-## Verification
-
-`deno task test packages/preact` mounts through Preact using a temporary
-LinkeDOM document, and checks the node example. The host's tests draw a page
-over a `@yaks/client` page graph and dispatch `yak-draft` events on that
-document's window.

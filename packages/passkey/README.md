@@ -1,55 +1,106 @@
 # @yaks/passkey
 
-Passkeys (WebAuthn) for a relying party: the options a browser makes or uses one
-with, the checks on what it answers, the forms that run each ceremony in a page,
-and the `passkey` word a person's passkeys are kept in.
+Passkeys (WebAuthn): the options a browser makes or uses one with, the checks on
+its answers with Web Crypto, the forms that run each ceremony in the browser,
+and the `passkey` component a graph keeps them in.
 
-Passkeys are made with `attestation: 'none'`, so the server reads no
-authenticator certificate and decodes no CBOR: the browser hands over the new
-key as SPKI, and Web Crypto verifies each signature (ES256, Ed25519, RS256).
+## Terms
 
-## Exports
+- A **passkey** is a key pair an authenticator holds for one person on one site.
+  The server keeps the public key and the credential id (`Passkey`).
+- An **authenticator** is the device or software that makes passkeys and signs
+  with them.
+- The **relying party** is the site asking for passkeys (`Relying`):
+  `{ id, name, origin }`, where `id` is its domain.
+- A **challenge** is random bytes the server makes for one ceremony.
+- A **ceremony** is one exchange that either makes a passkey or signs in with
+  one. It is two posts: the first answers the options, and the server keeps
+  their challenge; the second hands back the browser's answer, which is checked
+  against that challenge.
 
-- `@yaks/passkey`: the options as JSON, `creation(rp, user, challenge, held)`
-  and `request(rp, challenge)`; the passkey to keep from a browser's answer to
-  `creation`, `enrolled(said, rp, challenge)`; the signature counter to keep
-  from its answer to `request`, `asserted(said, kept, rp, challenge)`; and
-  `challenge()`, `handle(said)`, `encode` and `decode` (base64url).
-  `PasskeyError` is what both checks throw for an answer that proves nothing.
-- `@yaks/passkey/browser`: `bind(root)` runs the ceremony of every form marked
-  `data-passkey` and offers passkeys in the page's autofill; `reveal(root)`
-  shows those forms where the browser can do passkeys; `make(url)` and
-  `use(url, mediation)` are each ceremony on its own.
-- `@yaks/passkey/vocab`: the word
-  `passkey{person, credential, key, alg, signs, transports, agent, used}`, whose
-  eid is derived from its credential id.
-- `@yaks/passkey/testing`: `authenticator(origin, user, alg)`, an authenticator
-  in software that answers both ceremonies as a browser would.
+## Making a passkey and signing in
 
-## A ceremony
-
-Each ceremony is two posts. The first answers the options, and the server keeps
-their challenge (yaks.app seals it in a short-lived cookie); the second hands
-back the browser's answer, checked against that challenge.
+`creation` and `request` give the options of the two ceremonies, and `enrolled`
+and `asserted` check the answers. `@yaks/passkey/testing` is an authenticator in
+software, so both ceremonies run without a browser.
 
 ```ts
-import { asserted, creation, enrolled, request } from '@yaks/passkey'
+import {
+  asserted,
+  challenge,
+  creation,
+  enrolled,
+  handle,
+  PasskeyError,
+  request,
+} from '@yaks/passkey'
 import { authenticator } from '@yaks/passkey/testing'
-import { assertEquals } from '@std/assert'
+import { equal, ok } from '@yaks/testing'
 
 let rp = { id: 'yaks.app', name: 'yaks.app', origin: 'https://yaks.app' }
 let device = await authenticator(rp.origin, 'person-1')
 
+let first = challenge()
 let made = await device.create(
-  creation(rp, { id: 'person-1', name: 'ada@example.com' }, 'c1'),
+  creation(rp, { id: 'person-1', name: 'ada@example.com' }, first),
 )
-let kept = await enrolled(made, rp, 'c1')
+let kept = await enrolled(made, rp, first)
 
-let used = await device.get(request(rp, 'c2'))
-assertEquals(await asserted(used, kept, rp, 'c2'), 0)
+let second = challenge()
+let used = await device.get(request(rp, second))
+equal(handle(used), 'person-1') // whose passkey the browser says it used
+equal(await asserted(used, kept, rp, second), 0) // the new signature counter
+
+// an answer to another challenge proves nothing
+let refused = await asserted(used, kept, rp, challenge()).catch((e) => e)
+ok(refused instanceof PasskeyError)
+```
+
+`encode` and `decode` are the base64url the options and answers carry:
+
+```ts
+import { decode, encode } from '@yaks/passkey'
+import { equal } from '@yaks/testing'
+
+equal(encode(new Uint8Array([251, 255])), '-_8')
+equal(decode('-_8'), new Uint8Array([251, 255]))
+```
+
+A passkey is made with `attestation: 'none'`, so the server reads no
+authenticator certificate and decodes no CBOR: the browser hands over the new
+key as SPKI, and Web Crypto verifies each signature (ES256, Ed25519, RS256).
+
+## The `passkey` component
+
+`@yaks/passkey/vocab` declares
+`passkey{person, credential, key, alg, signs, transports, agent, used}`. Its eid
+is derived from the credential id, so the row a sign-in needs is found from the
+browser's answer. Deleting the `person` deletes their passkeys.
+
+```ts
+import { passkeyDoc } from '@yaks/passkey/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { graph, mint } from '@yaks/graph'
+import { eidOf } from '@yaks/graph/identity'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([passkeyDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let eid = eidOf(passkeyDoc, 'passkey')('cred-1')
+let ada = mint()
+await g.apply([{
+  entity: { eid },
+  passkey: { person: ada, credential: 'cred-1', key: 'spki', alg: -7 },
+}])
+let [row] = await g.read('.passkey.credential="cred-1"')
+equal(row.entity.eid, eid)
 ```
 
 ## In a page
+
+A form marked `data-passkey` runs a ceremony, so a page needs no script of its
+own beyond the call that binds its forms:
 
 ```html
 <input name="address" autocomplete="username webauthn">
@@ -60,7 +111,33 @@ assertEquals(await asserted(used, kept, rp, 'c2'), 0)
 </form>
 ```
 
-`bind(document)` shows the form, offers the browser's passkeys in the field's
-autofill, and submits the form with the chosen one's answer in its `passkey`
-field. A form marked `data-passkey="add"` makes a passkey instead, and posts it
-to its action with `fetch`, following the page that answers.
+It is not run here, since it needs a browser:
+
+```ts ignore
+import { bind, reveal } from '@yaks/passkey/browser'
+
+reveal(document) // shows the forms where the browser can do passkeys
+bind(document)
+```
+
+`bind` offers the browser's passkeys in the field's autofill and submits the
+form with the chosen one's answer in its `passkey` field. A form marked
+`data-passkey="add"` makes a passkey instead, and posts it to its action with
+`fetch`, following the page that answers. `make(url)` and `use(url, mediation)`
+run each ceremony on its own.
+
+## Exports
+
+| export                  | what it holds                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@yaks/passkey`         | `creation`, `request`, `enrolled`, `asserted`, `challenge`, `handle`, `encode`, `decode`, `PasskeyError` |
+| `@yaks/passkey/browser` | `bind`, `reveal`, `make`, `use`                                                                          |
+| `@yaks/passkey/vocab`   | `passkeyDoc`, `docs`                                                                                     |
+| `@yaks/passkey/testing` | `authenticator(origin, user, alg)`, which answers both ceremonies as a browser would                     |
+
+## Limits
+
+The package keeps no challenge and no session, and answers no HTTP request: a
+host keeps each challenge for its ceremony (in a short-lived sealed cookie, for
+example), stores the passkey and signs the person in. It reads no attestation,
+so it can't tell which kind of authenticator made a passkey.

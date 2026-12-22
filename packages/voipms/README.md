@@ -1,5 +1,23 @@
 # @yaks/voipms
 
+voip.ms texting transport, account numbers and inbound callbacks for
+[@yaks/phone](../phone/README.md). Credentials and `fetch` are lent by the
+caller. Nothing reads the environment.
+
+## Terms
+
+- An **account** (`Account`) is a voip.ms sign-in as far as its numbers and
+  texts go: it lists them, sends texts and points them.
+- **Numbers** (`Numbers`) is our reseller account's client, which also orders,
+  cancels and routes numbers.
+- A **callback** is the SMS URL voip.ms calls when a number receives a text.
+- A **sub-account** is a voip.ms SIP account, which a softphone signs in to and
+  which calls out as one number.
+- An **arrival** (`Arrival`), a **sender** and a phone's **own** number are
+  [@yaks/phone](../phone/README.md)'s.
+
+## Sending and pointing
+
 `voipms({ user, key, number?, api?, fetch? })` sends SMS or MMS from a voip.ms
 account. `user` is the sign-in email and `key` its API password. `lines()` lists
 account numbers, each with whether it texts, its description on the account
@@ -14,6 +32,59 @@ without any. Every callback a number was ever pointed with carries the `{ID}`,
 so no number needs pointing again. The pictures come without a type; the file
 says it when it is fetched.
 
+The API's address and parameters are voip.ms's; `fetch` answers here as voip.ms
+would:
+
+```ts
+import { voipms } from '@yaks/voipms'
+import { equal } from '@yaks/testing'
+
+let asked: string[] = []
+let line = voipms({
+  user: 'ada@example.com',
+  key: 'api password',
+  fetch: (url) => {
+    let method = new URL(String(url)).searchParams.get('method')!
+    asked.push(method)
+    return Promise.resolve(Response.json({
+      status: 'success',
+      sms: 41,
+      dids: [{ did: '2695550100', sms_enabled: '1', description: 'Office' }],
+    }))
+  },
+})
+equal(await line.lines(), [
+  { number: '+12695550100', sms: true, label: 'Office' },
+])
+equal(await line.from(), '+12695550100') // the first number that texts
+equal(await line.send({ to: '+12695550142', text: 'Hi' }), { id: '41' })
+await line.point!('+12695550100', 'https://a.test/voipms/key')
+equal(asked.at(-1), 'setSMS')
+```
+
+## Receiving
+
+`called` reads the callback's query:
+
+```ts
+import { called } from '@yaks/voipms'
+import { equal } from '@yaks/testing'
+
+let arrival = await called(
+  new URLSearchParams(
+    'id=77&from=2695550142&to=2695550100&message=Tuesday%20works',
+  ),
+  {
+    media: (id) =>
+      Promise.resolve([{ url: `https://voip.ms/${id}.jpg`, type: '' }]),
+  },
+)
+equal([arrival?.from, arrival?.text], ['+12695550142', 'Tuesday works'])
+equal(arrival?.media.map((m) => m.url), ['https://voip.ms/77.jpg'])
+```
+
+## Delivery
+
 A text goes at most once. voip.ms often takes a text and answers after the
 call's 15 seconds are up. The text is then never handed over again: whether it
 went is what voip.ms lists as sent from that number to that person since the
@@ -22,7 +93,7 @@ it lists is delivered with its id; one it does not list yet fails as `Unsure`
 (@yaks/host/senders), and `went(text, since)` asks the same list later, as
 @yaks/phone does every minute for an hour while voip.ms lags.
 
-[voip.ms API](https://voip.ms/m/apidocs.php)
+## Numbers
 
 `numbers({ user, key })` sells local US numbers from our own account
 (@yaks/phone `Numbers`): `find` by area code, by state and city (`centersOf`
@@ -39,8 +110,61 @@ passwords their softphones hold. `release` cancels the DID. `cleanup` removes
 its sub-accounts and ring group after the carrier confirms the return. voip.ms
 sells no toll-free number here, so `verify` refuses.
 
-The `provider` export plugs into [@yaks/phone](../phone/README.md). Credentials
-and `fetch` are supplied by the host. Nothing reads the environment.
+```ts
+import { centersOf, numbers } from '@yaks/voipms'
+import { equal } from '@yaks/testing'
+
+let said: Record<string, object> = {
+  searchDIDsUSA: {
+    dids: [{
+      did: '2692015487',
+      ratecenter: 'WATERVLIET',
+      state: 'MI',
+      perminute_setup: '0.40',
+      perminute_monthly: '1.10',
+      sms: 1,
+    }],
+  },
+  getCDR: {
+    cdr: [{
+      uniqueid: 'c1',
+      date: '2026-01-02 10:00:00',
+      destination: '2692015487',
+      seconds: '60',
+      total: '0.01',
+    }],
+  },
+}
+let shop = numbers({
+  user: 'u',
+  key: 'k',
+  fetch: (url) => {
+    let method = new URL(String(url)).searchParams.get('method')!
+    return Promise.resolve(
+      Response.json({ status: 'success', ...said[method] }),
+    )
+  },
+})
+let [offer] = await shop.find({ area: '269' })
+equal([offer.number, offer.upfront, offer.monthly, offer.place], [
+  '+12692015487',
+  0.4,
+  1.1,
+  'WATERVLIET, MI',
+])
+equal(await shop.calls!(offer.number, '2026-01-01T00:00:00.000Z'), [{
+  id: 'c1',
+  at: '2026-01-02T10:00:00.000Z',
+  seconds: 60,
+  cost: 0.01,
+}])
+await shop.release(offer.number)
+
+// voip.ms names a rate center in at most ten capitals
+equal(centersOf('Battle Creek', ['BATTLE CRK', 'GRANT']), ['BATTLE CRK'])
+```
+
+`numbers.buy` orders a DID, so trying it needs a real account and money.
 
 ## As a plugin
 
@@ -74,7 +198,7 @@ of their own: the connection fields their sign-in email and API password are
 kept in (`username`, `password`), their `Account`, the callback's query and
 `called`.
 
-## Two clients
+## Own numbers
 
 `numbers()` is our own reseller account's client: it orders, cancels, routes and
 makes sub-accounts, and only the config's own credentials open it.
@@ -86,3 +210,34 @@ to them, and `setSMS`), and none when it lists none. It holds no way to cancel,
 release or reroute a number, so a number a person connected from their own
 account is never cancelled by yaks.app. Ending yaks.app's use of it puts back
 its SMS URL callback and asks voip.ms nothing else.
+
+```ts
+import { connected } from '@yaks/voipms'
+import { equal } from '@yaks/testing'
+
+let line = connected({ via: 'voipms', user: 'u', key: 'k', methods: [] })
+equal(Object.keys(line).sort(), [
+  'from',
+  'lines',
+  'media',
+  'point',
+  'send',
+  'went',
+])
+```
+
+## Exports
+
+| export                | what it holds                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `@yaks/voipms`        | `voipms`, `connected`, `numbers`, `called`, `centersOf`, `provider`, `TEXTING`, `VOIPMS`, `e164` |
+| `@yaks/voipms/graph`  | `texters`, the phone it lends a host                                                             |
+| `@yaks/voipms/routes` | `routes`, the callback door                                                                      |
+
+## Limits
+
+The package sends texts and pictures, sells local US numbers and makes softphone
+sign-ins. It sells and verifies no toll-free number, and carries no call audio.
+It stores nothing.
+
+[voip.ms API](https://voip.ms/m/apidocs.php)

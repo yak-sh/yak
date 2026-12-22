@@ -9,23 +9,103 @@ accept image input and report usage, and the dollars OpenRouter says each
 request cost as the reply's `cost`. They share media decoding and SSE parsing
 with `@yaks/openai`, but use only OpenRouter credentials.
 
-This fragment assumes `myPrivateKey` was obtained from private application
-configuration. Do not store it in graph entities or shared configuration files.
+## Terms
 
-```ts ignore
+- The **model** is what `responses` answers with: the
+  [model interface](../model/README.md#model-interface), a function from a
+  request to a reply.
+- A **route** is the OpenRouter endpoint a request takes: **Responses**, **Chat
+  Completions** or **speech**.
+- The **key** is the person's OpenRouter API key, lent as `key()`.
+- A **media receipt** is private provider output kept so media is delivered
+  without paying again
+  ([@yaks/model](../model/README.md#generated-media-recovery)).
+
+## A text request
+
+`fetch` answers here with a fixture stream, so nothing is sent or paid for.
+Leave it out to call OpenRouter, and keep the key out of graph entities and
+shared configuration files.
+
+```ts
 import { responses } from '@yaks/openrouter'
+import { equal } from '@yaks/testing'
 
-let model = responses({ key: () => myPrivateKey })
+let events = [
+  { type: 'response.output_text.delta', item_id: 'm1', delta: 'Hello' },
+  {
+    type: 'response.output_item.done',
+    item: {
+      id: 'm1',
+      type: 'message',
+      content: [{ type: 'output_text', text: 'Hello' }],
+    },
+  },
+  {
+    type: 'response.completed',
+    response: {
+      id: 'or-1',
+      model: 'vendor/model',
+      status: 'completed',
+      usage: { input_tokens: 10, output_tokens: 3, cost: 0.00042 },
+    },
+  },
+]
+let sent = ''
+let model = responses({
+  key: () => 'fixture',
+  fetch: (url) => {
+    sent = String(url)
+    return Promise.resolve(
+      new Response(
+        events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+    )
+  },
+})
 let reply = await model({
-  model: 'anthropic/claude-sonnet-4',
+  model: 'vendor/model',
   items: [{ kind: 'user', text: 'Hello' }],
   tools: [],
+})
+equal(sent, 'https://openrouter.ai/api/v1/responses')
+equal(reply.cost, 0.00042)
+equal(model.mark?.(reply).openrouter, {
+  response_id: 'or-1',
+  cache_expires_at: null,
 })
 ```
 
 Model identifiers are OpenRouter's opaque `vendor/model` strings. Choose one
 available to your account. Tool use and image input depend on the selected
 model. There is no automatic model fallback or rewriting of identifiers.
+
+## Listing models
+
+`listing()` reads OpenRouter's catalogue as
+[model](../model/README.md#providers-and-models-in-a-graph) rows, prices in
+dollars per million tokens. The model's `list()` and `info(name)` read the same.
+
+```ts
+import { listing } from '@yaks/openrouter'
+import { equal } from '@yaks/testing'
+
+let [row] = await listing(() =>
+  Promise.resolve(Response.json({
+    data: [{
+      id: 'vendor/model',
+      context_length: 200000,
+      pricing: { prompt: '0.000003', completion: '0.000015' },
+    }],
+  }))
+)
+equal(row, {
+  name: 'vendor/model',
+  context: 200000,
+  price: { input: 3, output: 15 },
+})
+```
 
 ## Generated media
 
@@ -42,6 +122,35 @@ output uses Chat Completions' `message.images` data URLs. Decoded bytes are
 checked and stored before the reply returns; `reply.artifacts` carries addresses
 and media types, never the encoded payload.
 
+```ts
+import { responses } from '@yaks/openrouter'
+import { memoryBlobs } from '@yaks/blob'
+import { artifactStore } from '@yaks/blob/identify'
+import { equal } from '@yaks/testing'
+
+let model = responses({
+  key: () => 'fixture',
+  speech: ['bytedance-seed/seed-audio-1-0'],
+  media: { store: artifactStore(memoryBlobs()) },
+  fetch: (url) =>
+    Promise.resolve(
+      String(url).endsWith('/audio/speech')
+        ? new Response(new Uint8Array([0x49, 0x44, 0x33, 4]), {
+          headers: { 'x-generation-id': 'gen-1' },
+        })
+        : Response.json({ data: { total_cost: 0.02 } }),
+    ),
+})
+let reply = await model({
+  model: 'bytedance-seed/seed-audio-1-0',
+  items: [{ kind: 'user', text: 'Say hello' }],
+  tools: [],
+})
+equal(reply.items, [])
+equal(reply.artifacts?.map((a) => [a.media_type, a.size]), [['audio/mpeg', 4]])
+equal(reply.cost, 0.02)
+```
+
 The two Lyria rows use `google/lyria-3-clip-preview` and
 `google/lyria-3-pro-preview`, served by the `openrouter` provider. Neither
 supports function tools. A media request sends the conversation and requested
@@ -50,10 +159,13 @@ modalities without tool declarations.
 ## Exports and stored data
 
 The root module exports `responses`, its `Options` type, and `openrouterDoc`,
-the schema for `openrouter{response_id}`. `./vocab` exports that document and
-its `docs` list. The session runner can use `mark(reply)` to store response
-metadata in the graph. `Request.onAck` records `openrouter{response_id}` at the
-first provider acknowledgement, before later stream events are processed.
+the schema for `openrouter{response_id}`, and `listing` and `listed`. `./vocab`
+exports that document and its `docs` list. `./provider` exports `providers`,
+which a host that names OpenRouter in its configuration loads: the `openrouter`
+model on the key the person's sign-in keeps. The session runner can use
+`mark(reply)` to store response metadata in the graph. `Request.onAck` records
+`openrouter{response_id}` at the first provider acknowledgement, before later
+stream events are processed.
 
 ## Signing in
 
@@ -205,3 +317,10 @@ OpenRouter row can serve those different models, so it has no universal
 retention default. Set `provider.cache_retention` only when that row's routed
 models and cache configuration share a verified conservative retention. Neither
 cached-token counts nor OpenRouter response caching imply prefix expiry.
+
+## Limits
+
+The package sends no native web search or image generation tool, keeps no
+conversation at the provider, and records no cache-write tokens. It stores no
+key and runs no sign-in: those are
+[@yaks/connections](../connections/README.md)'s.
