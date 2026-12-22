@@ -152,7 +152,7 @@ else printf 'pending'; fi`,
   }
   return {
     poll: transport.poll,
-    start: async (command, cwd, call) => {
+    start: async (command, cwd, call, session) => {
       let directory = cwd == null ? root : fileAt(root, cwd)
       let id = call ? processFor(call) : crypto.randomUUID()
       let prior = await row(id)
@@ -180,6 +180,10 @@ else printf 'pending'; fi`,
         }
       }
       let d = location(id)
+      let vars = Object.entries(session ? target.env?.(session) ?? {} : {})
+        .map(([name, value]) =>
+          value == null ? `unset ${name}\n` : `export ${name}=${quote(value)}\n`
+        ).join('')
       let supervisor = `d=${quote(d)}
 ${identity}
 printf '%s' "$$" > "$d/pid"
@@ -187,7 +191,7 @@ token "$$" && printf '%s\n' "$born" > "$d/birth"
 touch "$d/launched"
 set +e
 ${capture}
-(cd -- ${quote(directory)} && bash -c ${quote(command)}) 2>&1 | capture
+${vars}(cd -- ${quote(directory)} && bash -c ${quote(command)}) 2>&1 | capture
 code=\${PIPESTATUS[0]}
 printf '%s' "$code" > "$d/exit.tmp"
 mv -- "$d/exit.tmp" "$d/exit"`

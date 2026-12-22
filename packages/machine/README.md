@@ -246,6 +246,10 @@ A CLI host enables connectors explicitly in its config:
 }
 ```
 
+A command a session starts is run with the variables the host's `env(session)`
+binding answers, over the computer's own; the CLI host names the session in
+`TASKS_SESSION`, so a `yak` run in a session's shell writes as that session.
+
 The receipts directory is interpreted on the target computer. Other connector
 modules export `connector(options)`. The host supplies credentials through its
 configured bindings, not through resource addresses.

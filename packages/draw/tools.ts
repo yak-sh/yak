@@ -140,7 +140,10 @@ export let draw = async (
         file: out,
         ...mocked ? { mock: true } : {},
       },
-      cost: { dollars: cost, reported: reply.cost != null },
+      cost: {
+        dollars: cost,
+        reported: reply.cost != null && (reply.costReported ?? true),
+      },
     },
   ]
 }

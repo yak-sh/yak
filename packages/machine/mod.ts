@@ -13,6 +13,7 @@ export { follow, settle, shellStat } from './workspace.ts'
 export type {
   ComputerConnector,
   ComputerTransport,
+  SessionEnv,
   SettleOpts,
   Stat,
   Workspace,

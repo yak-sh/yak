@@ -107,20 +107,26 @@ export let sessionEid = (id: string, parent?: string): Eid =>
     ? id
     : identityEid(SESSION, [id])
 
-/** A command speaks for its own transcript, never its launcher's. Clearing
- * the other harness IDs also matters when `yak` chooses the first one it sees. */
+/** The variables a command speaks for `session` by, over whatever its launcher
+ * had: the other harness IDs are unset, since `yak` chooses the first it sees. */
+export let sessionVars = (
+  session: string,
+): Record<string, string | undefined> => ({
+  CLAUDE_CODE_SESSION_ID: undefined,
+  CODEX_THREAD_ID: undefined,
+  TASKS_SESSION: session,
+})
+
+/** A command's whole environment, speaking for its own transcript and never
+ * its launcher's ({@link sessionVars}). */
 export let sessionEnv = (
   session: string,
   env: Record<string, string>,
-): Record<string, string> => {
-  let {
-    CLAUDE_CODE_SESSION_ID: _claude,
-    CODEX_THREAD_ID: _codex,
-    TASKS_SESSION: _tasks,
-    ...rest
-  } = env
-  return { ...rest, TASKS_SESSION: session }
-}
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries({ ...env, ...sessionVars(session) })
+      .filter((row): row is [string, string] => row[1] != null),
+  )
 
 /**
  * The transcripts these ids are the runner's own ids of (`session.id`), each

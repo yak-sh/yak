@@ -8,6 +8,7 @@ import { processDoc } from '@yaks/process'
 import { machineDoc } from './vocab.ts'
 import { executionWorkspace } from './execution.ts'
 import { localConnector } from './connectors.ts'
+import { recordedWorkspace } from './recorded.ts'
 
 let vocab = loadVocab([kernelDoc, machineDoc, processDoc])
 let g = graph({ storage: ram(vocab), vocab })
@@ -116,6 +117,36 @@ test('each command starts in a scope carrying its workspace limits', async () =>
       )
     ),
   )
+})
+
+let told: string[] = []
+let speaking = executionWorkspace(g, {
+  execute: (script) => {
+    told.push(script)
+    return Promise.resolve(script.includes("printf 'exit '") ? 'pending' : '')
+  },
+}, { ...target, env: (session) => ({ WHO: session, OTHER: undefined }) })
+await speaking.start('true', undefined, undefined, 'S1')
+let named = told.join('\n')
+told.length = 0
+await speaking.start('true')
+let unnamed = told.join('\n')
+test('a command is run with the variables of the session that starts it', () => {
+  ok(/export WHO=\S*S1/.test(named))
+  ok(named.includes('unset OTHER'))
+  ok(!unnamed.includes('WHO'))
+})
+
+let passed: unknown[] = []
+await recordedWorkspace(g, workspace, {
+  ...speaking,
+  start: (_command, _cwd, _call, session) => {
+    passed.push(session)
+    return Promise.resolve('handle')
+  },
+}).start('true', undefined, undefined, 'S1')
+test('a recorded workspace names the session to the one it records', () => {
+  equal(passed, ['S1'])
 })
 
 // What a command printed reads back from any byte on, bytes as they were,

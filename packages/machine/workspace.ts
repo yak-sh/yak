@@ -162,7 +162,15 @@ export type WorkspaceTarget = {
    * where the computer runs systemd: the command past its cap is the one
    * ended (@yaks/process/isolate `scope`). */
   limits?: string[]
+  /** The variables a command `session` starts is run with, over the
+   * computer's own; one that is undefined is unset. */
+  env?: SessionEnv
 }
+
+/** The variables a session's command is run with. */
+export type SessionEnv = (
+  session: string,
+) => Record<string, string | undefined>
 
 /** A computer transport executes a short control script, not a managed run.
  * Failure must propagate; a remote failure never selects the local transport. */

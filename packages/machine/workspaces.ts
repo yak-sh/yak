@@ -4,12 +4,14 @@ import { Refused } from '@yaks/graph/errors'
 import type { Comp, Graph } from '@yaks/graph'
 import { computer } from './connectors.ts'
 import { executionWorkspace } from './execution.ts'
-import type { ComputerConnector, Workspace } from './workspace.ts'
+import type { ComputerConnector, SessionEnv, Workspace } from './workspace.ts'
 import type { Workspaces } from './targets.ts'
 
 export type WorkspaceBindings = {
   connectors: Record<string, ComputerConnector>
   receipts: string
+  /** the variables a session's commands on a computer are run with */
+  env?: SessionEnv
   sandbox?: (id: string) => Promise<Workspace>
 }
 
@@ -44,6 +46,7 @@ export let workspaces = (
       workspace: id,
       root: target.root,
       receipts: bindings.receipts,
+      env: bindings.env,
     })
   },
 })

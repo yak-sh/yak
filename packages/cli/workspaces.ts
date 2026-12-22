@@ -8,6 +8,7 @@ import { workspaces } from '@yaks/machine/workspaces'
 import type { ComputerConnector } from '@yaks/machine'
 import { resolveOptions } from '@yaks/sandbox/configuration'
 import { sandboxConnect } from '@yaks/sandbox/lifecycle'
+import { sessionVars } from '@yaks/session/who'
 
 export let workspaceCapabilities = (
   host: Pick<Host, 'graph'>,
@@ -46,6 +47,8 @@ export let workspaceCapabilities = (
       return await workspaces(host.graph, {
         connectors,
         receipts: configured.receipts,
+        // A `yak` a session's shell runs writes as that session (run.ts `via`).
+        env: sessionVars,
         sandbox: async (id) =>
           (await sandboxConnect(
             host.graph,

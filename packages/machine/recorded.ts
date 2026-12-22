@@ -43,7 +43,7 @@ export let recordedWorkspace = (
   }
   return {
     ...port,
-    start: async (command, cwd, call) => {
+    start: async (command, cwd, call, session) => {
       let eid = call ? idOf(call) : mint()
       let prior = await record(eid)
       if (prior) return eid
@@ -52,7 +52,7 @@ export let recordedWorkspace = (
         process: { workspace, command, cwd },
         $was: { process: { workspace: null } },
       }], { trusted: true })
-      let remote = await port.start(command, cwd, eid)
+      let remote = await port.start(command, cwd, eid, session)
       if (remote != eid) {
         await g.apply([{ entity: { eid }, process: { handle: remote } }], {
           trusted: true,
