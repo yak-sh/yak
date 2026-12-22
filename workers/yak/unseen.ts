@@ -287,6 +287,8 @@ export let noted = async (
     mechanism?: Break['mechanism']
     breadcrumbs?: Break['breadcrumbs']
     file?: string
+    // The browser that sent it, its user agent (@yaks/tracker/report `Break`).
+    agent?: string
     dispatch?: DispatchTiming
     workerStatus?: number
     // The app's own write or query refused at its door: never the platform's.
@@ -356,6 +358,7 @@ export let noted = async (
     ...broke.command ? { command: broke.command } : {},
     ...previewTags(at.app.shows),
     ...broke.file && missedKind(broke.message) ? { file: broke.file } : {},
+    ...broke.agent ? { agent: broke.agent } : {},
     ...account ? { account } : {},
     ...viewer ? { user_id: viewer } : {},
   }

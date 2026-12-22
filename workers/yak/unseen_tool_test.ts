@@ -275,6 +275,31 @@ test("an app's own mistake reaches its owner, never the platform", async () => {
   assertEquals(await sources(true), ['space'])
 })
 
+test("a page's break names the browser that sent it, to its owner and the platform", async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { space, app } = await seeded(env)
+  let sent: Record<string, unknown>[] = []
+  let send = env.ERRORS!.send.bind(env.ERRORS)
+  env.ERRORS = {
+    send: (
+      rows,
+    ) => (sent.push(...rows as Record<string, unknown>[]), send(rows)),
+  }
+  let agent = 'Mozilla/5.0 Version/18.2 Safari/605.1.15'
+  await noted(
+    { request: 'page /cookbook/', message: 'failed to load', agent },
+    { env, space, app },
+  )
+  assertEquals(
+    sent.flatMap((r) => {
+      let tags = (r.error as { tags: { agent?: string } } | undefined)?.tags
+      return tags ? [tags.agent] : []
+    }),
+    [agent, agent],
+  )
+})
+
 // A tracker occurrence as the space's tracker answers a query for it.
 let row = (
   eid: string,
