@@ -68,6 +68,7 @@ import {
   providerResolver,
   type Runner,
   running,
+  type Served,
   sessionViews,
   type Step,
   taskEntry,
@@ -688,11 +689,20 @@ export let lend = <H extends Host>(
   // Compaction is a text task, even when a transcript selects a media model:
   // it asks the model this agent was lent by name, else the one
   // `defaultUsing` reads (./default.ts by default), read again before every
-  // ask.
-  let compact: NonNullable<Deps['compactModel']> = {
+  // ask. Each step is answered its own: sessions on different providers step
+  // at once, and one's choice is never another's.
+  let lent: Served = {
     model,
     name,
     ...provider ? { provider: identityEid(PROVIDER, [provider]) } : {},
+  }
+  let compactModel = async (session: Eid): Promise<Served> => {
+    let current = await usingOf(h.g, session)
+    if (current?.grade) return lent
+    let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
+    if (using.grade && current?.model) using = current
+    let [row] = using.model ? await h.g.get([String(using.model)]) : []
+    return row ? await resolveModel(using, row) : lent
   }
   return {
     holder: h.me,
@@ -717,7 +727,7 @@ export let lend = <H extends Host>(
     onward: (using, _error, passed) =>
       movedOn(h.g, using, { available, passed }),
     ...opts.compact === false ? {} : {
-      compactModel: compact,
+      compactModel: name ? lent : compactModel,
       compactWithCurrent: opts.compactWithCurrent,
     },
     elideCold: opts.elideCold,
@@ -729,27 +739,6 @@ export let lend = <H extends Host>(
       const key = boundary ?? session
       const held = phase === 'call' && offered.get(key)
       if (held) return [...tools, ...held]
-      // The model a summary asks is found beside the tools, never before
-      // them: its host may read it from afar (a catalogue in a directory),
-      // and the tools waited on that read, 2 s of a turn's context in
-      // December 2026 (bug 52444713).
-      const compacting = !name && opts.compact !== false
-        ? (async () => {
-          let current = await usingOf(h.g, session)
-          if (current?.grade) return
-          let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
-          if (using.grade && current?.model) using = current
-          let [row] = using.model ? await h.g.get([String(using.model)]) : []
-          if (row) {
-            Object.assign(
-              compact,
-              { provider: undefined },
-              await resolveModel(using, row),
-            )
-          }
-        })()
-        : undefined
-      compacting?.catch(() => {})
       await (seeded ??= seedMissing(
         h.g,
         seed({ provider, model: name, tools }),
@@ -760,7 +749,6 @@ export let lend = <H extends Host>(
       const served = cached?.prior
         ? currentTools(cached.prior.current, cached.fresh)
         : await (cached?.fresh ?? remote(session))
-      await compacting
       const all = [...tools, ...served]
       const twice = [
         ...new Set(

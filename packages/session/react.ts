@@ -393,8 +393,10 @@ export type Deps = {
   compactShare?: (using: Comp | undefined, model: string) => number | undefined
   /** A text-capable model for checkpoints, independent of the transcript model.
    * Without one, leave the history intact instead of sending a summary to an
-   * arbitrary (possibly media-only) model. */
-  compactModel?: Served
+   * arbitrary (possibly media-only) model. A host that chooses one for each
+   * session gives what chooses it: a step that may ask the model calls it
+   * once, beside its tools, and keeps the answer for every summary it asks. */
+  compactModel?: Served | ((session: Eid) => Promise<Served>)
   /** Use the session's selected model for compaction when its route requires it. */
   compactWithCurrent?: (using: Comp | undefined) => boolean
   /** Prepare a smaller context after a completed reply, using this token
@@ -1083,9 +1085,9 @@ let summarize = async (
   entries: Bundle[],
   chunk: Bundle[],
   tools: Map<Eid, Declared>,
-  results?: Map<Eid, string>,
-  tasks: Bundle[] = [],
-  summarizer = deps.compactModel!,
+  results: Map<Eid, string> | undefined,
+  tasks: Bundle[],
+  summarizer: Served,
 ): Promise<string> => {
   // A cap on output counts reasoning too, and a provider's default effort can
   // spend any cap on it, so a summary asks for none: it asks for the lowest
@@ -1859,6 +1861,14 @@ export let react = async (
     )
     : undefined
   currentItems?.catch(() => {})
+  // The model a summary asks is found beside the tools, never before them:
+  // its host may read it from afar (bug 52444713). It is this step's own, so
+  // another session's step never changes the model a summary asks.
+  const compacting = typeof deps.compactModel == 'function'
+    ? willAsk ? deps.compactModel(session) : undefined
+    : deps.compactModel
+  if (compacting instanceof Promise) compacting.catch(() => {})
+  let compactor: Served | undefined
   // Tools a host cannot assemble end the step at once, as a defect preparing
   // its context does: asking again finds the same tools. A refusal of the
   // caller's own (no model chosen) is said; a defect (two tools of one name)
@@ -1875,6 +1885,7 @@ export let react = async (
         calls,
       )
       : deps.tools
+    compactor = await compacting
     if (naming) {
       let { tools: _was, ...rest } = sending ?? {}
       let names = await naming
@@ -2465,7 +2476,7 @@ export let react = async (
     ? undefined
     : using?.only || deps.compactWithCurrent?.(using)
     ? resolved
-    : deps.compactModel
+    : compactor
   // Where this turn's context reaches its limit (./compact.ts
   // `compactPoint`): past it, what the session marked leaves, and where a
   // summarizer is set, a summary follows. The meter names it only then.
@@ -2706,7 +2717,7 @@ export let react = async (
     cut.fixed += itemsTokens(taskItems(snapshot(held)))
     summarizing = await compaction(cut)
   }
-  if (summarizing) {
+  if (summarizing && summarizer) {
     let { chunk, results: historyResults } = summarizing
     let through = chunk.at(-1)
     if (!through) return nothing

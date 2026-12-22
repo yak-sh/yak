@@ -172,6 +172,70 @@ test('a cold runner offers the tools and instructions its host kept, and calls o
   }
 })
 
+test('sessions on different providers are each summarized by their own', async () => {
+  let { h, release } = await host()
+  let names = ['one', 'two']
+  let answers = (name: string): Model => (req) =>
+    Promise.resolve({
+      id: name,
+      model: req.model,
+      items: [{ kind: 'assistant', text: `${name} read ${req.model}` }],
+    })
+  let runner = lend({
+    h,
+    providers: Object.fromEntries(names.map((n) => [n, answers(n)])),
+    defaultUsing: () => Promise.resolve({ grade: 'strong', work: 'code' }),
+  })
+  let compactModel = runner.compactModel
+  try {
+    await h.g.apply(
+      names.flatMap((n) => {
+        let provider = identityEid('provider', [n])
+        let model = identityEid('model', [`${n}-model`])
+        let session = identityEid('session', [n])
+        return [
+          { entity: { eid: provider }, provider: { name: n } },
+          { entity: { eid: model }, model: { name: `${n}-model` } },
+          {
+            entity: { eid: identityEid('serves', [n]) },
+            edge: { from: provider, to: model },
+            serves: { name: `${n}-model` },
+          },
+          { entity: { eid: session }, session: {} },
+          {
+            entity: { eid: identityEid('entry', [n]) },
+            entry: { session },
+            using: { provider, model },
+            content: { body: 'ping' },
+          },
+        ]
+      }),
+      { trusted: true },
+    )
+    if (typeof compactModel != 'function') throw new Error('one for all')
+    // Both are chosen before either is asked, as overlapping steps choose.
+    let chosen = []
+    for (let n of names) {
+      chosen.push(await compactModel(identityEid('session', [n])))
+    }
+    let said = await Promise.all(
+      chosen.map(async ({ model, name }) =>
+        (await model({ model: name, items: [], tools: [] })).items
+      ),
+    )
+    assertEquals(
+      said,
+      names.map((n) => [{ kind: 'assistant', text: `${n} read ${n}-model` }]),
+    )
+    assertEquals(
+      chosen.map((c) => c.provider),
+      names.map((n) => identityEid('provider', [n])),
+    )
+  } finally {
+    release()
+  }
+})
+
 test('the runner needs a graph and a model, nothing of a machine', async () => {
   let { h, release } = await host()
   let released = false

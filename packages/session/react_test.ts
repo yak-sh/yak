@@ -3070,6 +3070,15 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
       { ...says('first', 'First answer.'), usage },
       says('second', 'Second answer.'),
     ])
+    let summarizer = {
+      model: async (request: Request) => {
+        begun.resolve(request)
+        await release.promise
+        return says('summary', 'Prior decision kept.')
+      },
+      name: 'fake-1',
+      provider: ids.p,
+    }
     let deps = {
       model,
       tools: [{ ...echo, deferred: true }],
@@ -3078,14 +3087,10 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
         tokens: 30_000,
         schedule: (work: () => Promise<void>) => kept.push(work()),
       },
-      compactModel: {
-        model: async (request: Request) => {
-          begun.resolve(request)
-          await release.promise
-          return says('summary', 'Prior decision kept.')
-        },
-        name: 'fake-1',
-        provider: ids.p,
+      // One for every session, or chosen for the session stepping.
+      compactModel: overlap ? summarizer : (session: string) => {
+        assertEquals(session, ids.s)
+        return Promise.resolve(summarizer)
       },
     }
     try {
