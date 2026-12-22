@@ -1,23 +1,127 @@
 # @yaks/browser
 
-`@yaks/browser` controls an isolated browser through a narrow action interface.
-The host supplies a browser driver, a credential resolver and a clock. Each site
-declares its login form, permitted destinations, sign-in challenge and safe
-page. The controller serializes browser work and pauses agent input and
-observations while signing in or when a person has control.
+`@yaks/browser` controls an isolated browser through a narrow action interface,
+under a policy for one website. The host supplies the browser, the credentials
+and a clock.
 
-A site is data (`Site` in `@yaks/browser/site`), and `siteOf` reads one given as
-JSON, so a person enrolls a website without code: its pages (`*` stands for one
-path segment), its login form's selectors, a challenge step where an emailed or
-texted code is typed (`Run.verify`), and the page and session cookies that show
-it is signed in (`*` keeps every secure cookie of its host or a parent domain).
-The action `download` hands back the file a link on a page targets, fetched by
-the page as the signed-in site, or with no link the page itself printed as a
-PDF.
+## Terms
 
-`@yaks/browser/cloudflare` implements the driver with Browser Run and uses
-Puppeteer privately. `@yaks/browser/session` handles the lifetime of one-off
-browser visits.
+A **site** is data describing one website the browser may use: its origin, its
+pages, its sign-in form and the page that shows it is signed in. A **driver** is
+the code that operates a real browser for one site. A **run** is one browser
+under control: it serializes work on a driver, and it is in one **mode**:
+`agent`, `signing-in`, `challenge` (waiting for a code), `person` or `closed`. A
+**viewer** is a person's connection watching a run, who may take control of it.
+A **browser session** is one browser a backend has allocated, from `acquire` to
+`release`.
+
+## Site policy
+
+`siteOf` from `@yaks/browser/site` reads a site given as JSON, so a person
+enrolls a website without code, and throws `SiteRefused` for one that cannot be
+enrolled. A site names its pages (`*` stands for one path segment), its login
+form's selectors, a challenge step where an emailed or texted code is typed, and
+the page and session cookies that show it is signed in (`*` keeps every secure
+cookie of its host or a parent domain). `requestAllowed` decides each request
+the browser makes.
+
+```ts
+import { equal, throws } from '@yaks/testing'
+import { listed, requestAllowed, siteOf } from '@yaks/browser/site'
+
+let site = siteOf({
+  origin: 'https://shop.example',
+  pages: ['/orders', '/orders/*'],
+  signedIn: { path: '/orders', marker: 'h1', cookies: ['session'] },
+})
+equal(listed(site, '/orders/17'), true)
+let get = (url: string) => requestAllowed(site, url, 'GET', true, true)
+equal(get('https://shop.example/orders/17'), true)
+equal(get('https://elsewhere.example/orders'), false)
+
+await throws(() => siteOf({ origin: 'http://shop.example' }))
+```
+
+## Runs
+
+`browserRun(driver, options)` pauses agent input and observations while the run
+is signing in or a person has control. An action while paused throws
+`BrowserPaused`; an operation that fails in a way the driver cannot recover from
+closes the run and throws `BrowserActionError`.
+
+```ts
+import { equal, ok, throws } from '@yaks/testing'
+import { BrowserPaused, browserRun, type Driver } from '@yaks/browser'
+
+let observed = { text: 'Welcome', targets: [], tabs: [], dialog: false }
+let driver: Driver = {
+  act: async () => observed,
+  signIn: async () => 'challenge',
+  verify: async (code) => code == '123456' ? 'signed-in' : 'challenge',
+  restore: async () => false,
+  clean: async () => ({ cookies: [] }),
+  input: async () => {},
+  watch: async () => async () => {},
+  close: async () => {},
+}
+let run = browserRun(driver, {
+  credential: async () => ({ username: 'ada', password: 'secret' }),
+  report: () => {},
+})
+
+equal((await run.act({ kind: 'observe' })).text, 'Welcome')
+equal(await run.signIn(), 'challenge')
+let paused = await throws(() => run.act({ kind: 'observe' }))
+ok(paused instanceof BrowserPaused)
+equal(await run.verify('123456'), 'agent')
+await run.close()
+equal(run.mode, 'closed')
+```
+
+The action `download` returns the file a link on a page targets, fetched by the
+page as the signed-in site, or with no link the page itself printed as a PDF.
+
+A viewer joins with `run.join(id, viewer)` and receives the run's status and
+frames. `take(id)` gives that viewer control, `input(id, input)` sends a pointer
+or key event, and `handBack(id)` returns the run to the agent. After a sign-in
+in private, `handBack` succeeds only once the site's signed-in page shows.
+
+## Browser sessions
+
+`openSession(sessions, openBy, clock, options)` from `@yaks/browser/session`
+acquires and connects a browser before the deadline `openBy`, replaces a session
+that cannot connect once, and releases it on `close`. `withSession` does the
+same around one function, for a one-off visit.
+
+```ts
+import { equal } from '@yaks/testing'
+import { system } from '@yaks/fp'
+import { OPEN, withSession } from '@yaks/browser/session'
+
+let calls: string[] = []
+let sessions = {
+  acquire: async () => 's1',
+  connect: async (id: string) => ({ id }),
+  release: async (id: string) => {
+    calls.push('release ' + id)
+  },
+}
+let got = await withSession(
+  sessions,
+  system.now() + OPEN,
+  system,
+  { hold: () => {}, report: () => {} },
+  async (browser) => browser.id,
+)
+equal([got, calls], ['s1', ['release s1']])
+```
+
+`@yaks/browser/cloudflare` implements the driver and the sessions with
+Cloudflare's Browser Run, using Puppeteer privately. `@yaks/browser/script`
+(`scriptBrowser`) wraps that service's `fetch` so a script reaches only the
+sessions opened for it. `@yaks/browser/machine` supplies sessions from an
+attached machine instead, through the relay in `@yaks/browser/machine-relay` and
+the packets in `@yaks/browser/machine-wire`.
 
 ## Attach a browser machine
 
@@ -71,3 +175,9 @@ Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same
 vault sign-in, site policy and private takeover. Machine runs use the guest's
 resources without drawing on the space's browser budget.
+
+## Limits
+
+This package does not store credentials or sites: the host's `credential`
+function supplies a sign-in, and `remember` keeps the cookies afterwards. It
+charges nothing and keeps no budget.
