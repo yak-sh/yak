@@ -112,6 +112,11 @@ export let tools = [worded(
           description:
             'true opens the released app with live data, as a visitor sees a public app and as you see a private one. To check a new release, wait for app_deploy to report success before calling app_preview.',
         },
+        revoke: {
+          type: 'boolean',
+          description:
+            "true ends preview links instead of opening one: draft's, open or released, or every link of the app with draft omitted. Their addresses stop opening. Only when the person asks.",
+        },
         for: str(
           "who the app is for, quoted from the person's own words, never your summary. A cold reader, a model shown only the words the app's pages show and these words, lists each line of the page a visitor would find odd: rewrite those lines.",
         ),

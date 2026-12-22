@@ -1230,16 +1230,27 @@ let landing = async (
 
 /** A draft closed unreleased (app_files op: discard): its row gone, or
  * for the one `app.draft` names, that pointer. What it wrote stays in each
- * path's history, as a released draft's does. */
-export let discarded = (dir: Directory, app: App, d: AppDraft, who: Who) => {
+ * path's history, as a released draft's does. Its preview links go with it:
+ * left standing, they would show the live app. */
+export let discarded = async (
+  dir: Directory,
+  app: App,
+  d: AppDraft,
+  who: Who,
+) => {
   if (app.fence && holds(app.fence, d.eid)) {
     throw refuse(
       'conflict',
       'This draft is being released. Try again when the release finishes.',
     )
   }
-  return dir.stamp({
+  let links = await dir.previewLinks(d.eid)
+  return await dir.stamp({
     entities: [
+      ...links.map((l) => ({
+        entity: { eid: l.eid },
+        $delete: true as const,
+      })),
       {
         entity: { eid: app.eid },
         ...d.legacy ? { app: { draft: null } } : {},

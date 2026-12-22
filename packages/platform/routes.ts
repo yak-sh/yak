@@ -1409,14 +1409,15 @@ export let askable = (
 export let paged = (pathname: string): boolean =>
   /^(?:\/[^/]+)?\/~[^/]+(?:\/|$)/.test(pathname) || previews(pathname)
 
-/** The segment under an app its drafts' preview links are mounted at
- * (@yaks/platform/preview `mountOf`). */
+/** The segment under an app its drafts' preview links were mounted at before
+ * links were stored. The platform still answers it, with nothing, so an old
+ * address never reaches the app. */
 export let PREVIEW = '_preview'
 
 let PREVIEWS = new RegExp(`^/[^/]+/(?:${PREVIEW}|~[a-z0-9]{12})(?:/|$)`)
 
 /** Whether `pathname` is under an app's preview links, which the platform
- * answers and no app routes: a sealed ticket's under {@link PREVIEW}, or a
+ * answers and no app routes: an old address under {@link PREVIEW}, or a
  * stored link's `/<app>/~<code>/`, twelve letters and digits
  * (@yaks/platform/preview `CODE`), which a page token, sealed `<body>.<mac>`,
  * never is. */

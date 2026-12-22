@@ -101,7 +101,7 @@ import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
-import { COOKIE, opened, sign } from '@yaks/platform/token'
+import { COOKIE, sign } from '@yaks/platform/token'
 import { onHold } from './model-spend.ts'
 import { coldReadFiles, copyText } from './copy-files.ts'
 import { TOOLKIT } from './content.ts'
@@ -124,7 +124,6 @@ import {
   codeOf,
   door,
   entered,
-  LASTS,
   linkFor,
   linkMount,
   outside,
@@ -143,7 +142,6 @@ import {
   stateOf,
   type Ticket,
   undone,
-  until,
   viewer,
   within,
 } from '@yaks/platform/preview'
@@ -1222,10 +1220,9 @@ export let linkOf = async (
  * `version` of the app: a draft no longer open shows what was released, and
  * a version that release of the app, read-only (`target`). It is a stored
  * `preview_link` whose random code its address carries, for the caller
- * (`ctx.person`) and the screen it is for, until the end of the window after
- * this one (`until`): one already standing for them in that window is the
- * same link, which a TV following it does not reload for, and a new one is
- * written. */
+ * (`ctx.person`) and the screen it is for. One already standing for them is
+ * the same link, so an address sent to somebody keeps opening until it is
+ * revoked (`revoked`) or its draft is discarded. */
 export let issued = async (
   ctx: Pick<Ctx, 'env' | 'dir' | 'person'>,
   space: Space,
@@ -1233,14 +1230,12 @@ export let issued = async (
   of: string | { version: number },
   screen?: string,
 ) => {
-  let exp = until((ctx.env.CLOCK ?? system).now())
-  let at = new Date(exp * 1000).toISOString()
   let shows = typeof of == 'string' ? { draft: of } : of
   let held = (await ctx.dir.previewLinks(
     typeof of == 'string' ? of : { app: app.eid, version: of.version },
   )).find((l) =>
     l.app == app.eid && l.person == ctx.person &&
-    l.screen == (screen ?? null) && Date.parse(l.until) == exp * 1000
+    l.screen == (screen ?? null)
   )
   let code = held?.code
   if (!code) {
@@ -1254,7 +1249,6 @@ export let issued = async (
           space: space.eid,
           person: ctx.person,
           ...shows,
-          until: at,
           ...screen ? { screen } : {},
         },
       }],
@@ -1264,6 +1258,41 @@ export let issued = async (
   return {
     mount,
     at: `https://${spaceHost(ctx.env, space.slug)}${mount}`,
+  }
+}
+
+/** Preview links revoked by a writer of their app: a draft's by its id, open or
+ * released, or with none named every link the app has. Each address stops
+ * opening, and the next one asked for has a new code. */
+let revoked = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  draft: unknown,
+) => {
+  if (draft != null && (typeof draft != 'string' || !draft)) {
+    throw refuse('arguments', 'draft: the id of the draft whose links to end')
+  }
+  let links = (await ctx.dir.previewLinks(draft ? draft : { app: app.eid }))
+    .filter((l) => l.app == app.eid)
+  if (links.length) {
+    await ctx.dir.stamp({
+      entities: links.map((l) => ({
+        entity: { eid: l.eid },
+        $delete: true as const,
+      })),
+    }, vouched(who))
+  }
+  let of = draft ? `draft ${draft} of ` : ''
+  return {
+    text: links.length
+      ? `Revoked ${links.length} preview ${
+        links.length == 1 ? 'link' : 'links'
+      } to ${of}${space.slug}/${app.slug}. Those addresses no longer open; app_preview gives a draft a new one.`
+      : `There is no preview link to ${of}${space.slug}/${app.slug} to revoke.`,
+    space,
+    value: { revoked: links.length },
   }
 }
 
@@ -1712,10 +1741,14 @@ export let preview = async (ctx: Ctx, args: Args) => {
     ...typeof args.dark == 'boolean' ? { dark: args.dark } : {},
   }
   let path = page(args.path)
-  for (let flag of ['screenshot', 'released', 'keep', 'dark']) {
+  for (let flag of ['screenshot', 'released', 'keep', 'dark', 'revoke']) {
     if (args[flag] != null && typeof args[flag] != 'boolean') {
       throw refuse('arguments', `${flag}: true or false`)
     }
+  }
+  if (args.revoke === true) {
+    let { space, app, who } = await inPreviewApp(ctx, args, true)
+    return await revoked(ctx, space, app, who, args.draft)
   }
   let screenshot = args.screenshot !== false
   let steps = previewSteps(args.steps)
@@ -1802,9 +1835,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       appUrl(space, app, ctx.env)
     }, the address to hand the person, not this draft's link.`
   let follows =
-    `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link opens for at least ${
-      LASTS / 3600
-    } hours; app_preview again gives a new one once it has expired, and anyone holding it can open it, so hand it only to whom it is for. Each draft of the app has its own link and branch; discarding the draft drops its branch.${first}`
+    `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link does not expire: it opens until it is revoked (app_preview with revoke: true) or the draft is discarded, and app_preview again gives the same one. Anyone holding it can open it, so hand it only to whom it is for. Each draft of the app has its own link and branch; discarding the draft ends both.${first}`
   if (!browser) {
     return {
       text:
@@ -1870,7 +1901,6 @@ let ticketOf = (l: PreviewLink | null): Ticket | null =>
     person: l.person,
     of: l.draft,
     ...l.version != null ? { version: l.version } : {},
-    exp: Date.parse(l.until) / 1000,
     ...l.screen ? { screen: l.screen } : {},
   }
 
@@ -1879,9 +1909,7 @@ let target = async (req: Request, env: Env) => {
   let aim = aimed(url.pathname)
   if (!aim || !env.SESSION_SECRET) return null
   let dir = directoryAt(env)
-  let ticket = aim.code
-    ? ticketOf(await dir.previewLink(aim.code))
-    : await opened<Ticket>('preview', aim.ticket!, env.SESSION_SECRET)
+  let ticket = ticketOf(await dir.previewLink(aim.code))
   if (!ticket) return null
   let [found, paired, rows, release] = await Promise.all([
     targetOf(dir, ticket.space, ticket.person, ticket.app),
@@ -1897,7 +1925,6 @@ let target = async (req: Request, env: Env) => {
     !admits(ticket, { space, app: held, role }, {
       host: url.hostname,
       app: aim.app,
-      now: (env.CLOCK ?? system).now(),
       paired: paired?.person,
     }, env)
   ) return null

@@ -53,11 +53,11 @@ let edits = (t: string) =>
     )
   )
 
-test('a preview ticket or an old session, edited at any position, opens nothing', async () => {
+test('a sealed ticket or an old session, edited at any position, opens nothing', async () => {
   let ticket = { space: 'sp', person: 'u-1', app: 'ap', link: 'l', exp: 1 }
   let old = { person: 'u-1', space: null, exp: CUT }
   let sealed: [Use, string, unknown][] = [
-    ['preview', await seal('preview', ticket, secret), ticket],
+    ['visit', await seal('visit', ticket, secret), ticket],
     ['session', await sealedOld(old, secret), old],
   ]
   for (let [use, t, value] of sealed) {

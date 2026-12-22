@@ -381,6 +381,8 @@ export let BOUNDARIES = [
   // How a connection stands is computed, never stored
   // (connection-status-move.ts).
   'yak/store/connection-status/1',
+  // A preview link never expires (preview-link-move.ts, T-9157).
+  'yak/store/preview-until/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

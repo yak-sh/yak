@@ -1,8 +1,7 @@
 /**
  * `@yaks/platform/preview` — a draft's private preview link, as rules a host
  * serves it by. A link is a short random code mounted under its app,
- * `/<app>/~<code>/…`, naming a stored, revocable `preview_link` row, or, made
- * before those, a sealed ticket at `/<app>/_preview/<ticket>/…`; either
+ * `/<app>/~<code>/…`, naming a stored, revocable `preview_link` row, which
  * reads as a {@link Ticket}. It shows one of the app's drafts as it
  * stands at each request, or once a release takes the draft, what was
  * released. Each state of the draft is served as a release of its own, named
@@ -12,10 +11,9 @@
  * Its host does the reading and the building: yaks.app reads the link,
  * reads the directory and the draft's rows, keeps each state in R2 and runs a
  * state's worker in its dispatch namespace (workers/yak preview.ts). This
- * module says what those readings make: where a link is mounted (`mountOf`,
- * `aimed`), a stored link's code and address (`codeOf`, `linkMount`), whom
- * a ticket still admits, until when and as whom (`admits`,
- * `until`, `reading`, `viewer`), which
+ * module says what those readings make: a link's code and address (`codeOf`,
+ * `linkMount`, `aimed`), whom
+ * a ticket still admits and as whom (`admits`, `reading`, `viewer`), which
  * draft and link it shows (`shows`, `linkFor`), which of the link's doors a
  * request goes to (`door`), where a state is kept and what building it sets
  * up again (`stateOf`, `starting`, `resets`, `seeding`, `outside`), the states
@@ -25,8 +23,8 @@
  * ```ts
  * import { aimed, door } from '@yaks/platform/preview'
  * import { assertEquals } from '@std/assert'
- * let at = aimed('/cookbook/_preview/t/api/apply')!
- * assertEquals(at.mount, '/cookbook/_preview/t/')
+ * let at = aimed('/cookbook/~k3f9x2ab7q1z/api/apply')!
+ * assertEquals(at.mount, '/cookbook/~k3f9x2ab7q1z/')
  * assertEquals(
  *   door({ path: at.path, method: 'POST', reads: true, waiting: false }),
  *   { to: 'nothing', status: 403 },
@@ -48,11 +46,6 @@ import { VOCABS } from './manifest.ts'
 import { PREVIEW } from './routes.ts'
 import { BUILT, type Files, LOCK, owned } from './versions.ts'
 
-/** Where a link's pages are mounted: under its app, at its ticket. */
-/// mountOf('cookbook', 't') -> '/cookbook/_preview/t/'
-export let mountOf = (app: string, ticket: string): string =>
-  `/${app}/${PREVIEW}/${ticket}/`
-
 /** How many characters a link's code has: from {@link ALPHABET}, about 62
  * bits, so nobody finds a link by guessing. */
 export let CODE = 12
@@ -70,37 +63,24 @@ export let linkMount = (app: string, code: string): string =>
   `/${app}/~${code}/`
 
 /** A link's address as a request names it: its app's slug, the credential
- * it carries (a sealed ticket, or a stored link's `code`), where it is
- * mounted, and the path under that from the app's root. */
+ * it carries (its `code`), where it is mounted, and the path under that from
+ * the app's root. */
 export type Aimed = {
   app: string
-  ticket?: string
-  code?: string
+  code: string
   mount: string
   path: string
 }
 
-let ADDRESS = new RegExp(`^/([^/]+)/${PREVIEW}/([^/]+)/(.*)$`)
 let CODED = new RegExp(`^/([^/]+)/~([a-z0-9]{${CODE}})(?:/(.*))?$`)
 
 /** The link `pathname` is under, or null where it names none. */
-/// aimed('/cookbook/_preview/t/about/') -> { app: 'cookbook', ticket: 't', mount: '/cookbook/_preview/t/', path: '/about/' }
-/// aimed('/cookbook/_preview/t/') -> { app: 'cookbook', ticket: 't', mount: '/cookbook/_preview/t/', path: '/' }
 /// aimed('/cookbook/~k3f9x2ab7q1z/about/') -> { app: 'cookbook', code: 'k3f9x2ab7q1z', mount: '/cookbook/~k3f9x2ab7q1z/', path: '/about/' }
 /// aimed('/cookbook/~k3f9x2ab7q1z') -> { app: 'cookbook', code: 'k3f9x2ab7q1z', mount: '/cookbook/~k3f9x2ab7q1z/', path: '/' }
-/// aimed('/cookbook/_preview/t') -> null
+/// aimed('/cookbook/_preview/t/') -> null
 /// aimed('/cookbook/~abc.def/') -> null
 /// aimed('/cookbook/about') -> null
 export let aimed = (pathname: string): Aimed | null => {
-  let m = ADDRESS.exec(pathname)
-  if (m) {
-    return {
-      app: m[1],
-      ticket: m[2],
-      mount: mountOf(m[1], m[2]),
-      path: `/${m[3]}`,
-    }
-  }
   let c = CODED.exec(pathname)
   return c &&
     {
@@ -141,31 +121,18 @@ export let within = (value: unknown): string | null => {
 }
 
 /** What a link's ticket names: the draft it shows (`of`), or else the
- * `version` of its app, as whom, and the unix second it stops opening at
- * (`exp`). A ticket for a paired TV names its `screen`: it reads the draft as
- * a viewer, and only while that screen stays paired with the person. */
+ * `version` of its app, and as whom. A ticket for a paired TV names its
+ * `screen`: it reads the draft as a viewer, and only while that screen stays
+ * paired with the person. A link has no end of its own: it opens until its
+ * owner revokes it or its draft is discarded. */
 export type Ticket = {
   app: string
   space: string
   person: string
   of: string
   version?: number
-  exp: number
   screen?: string
 }
-
-/** How long a link opens for at least, in seconds. */
-export let LASTS = 12 * 3600
-
-/** The `exp` a ticket sealed at `now` (milliseconds) carries: the end of the
- * window after the one `now` falls in, so a link lasts from {@link LASTS} to
- * twice that, and one sealed again within a window is the same link, which
- * a TV following it does not reload for. */
-/// until(0) -> 86400
-/// until(43199999) -> 86400
-/// until(43200000) -> 129600
-export let until = (now: number): number =>
-  (Math.floor(now / 1000 / LASTS) + 2) * LASTS
 
 /** A draft as a link reads it: its id, and the author holding it, none for
  * the draft from before each draft had an author. */
@@ -202,19 +169,16 @@ export type Holding = {
 }
 
 /** Whether a ticket still opens its link, asked at `host` for the app `app`
- * names at `now` (milliseconds): it has not expired, its app is where it was,
- * in the space it was sealed for, out of the trash, and its person still
- * writes there. A TV's holds while its screen is still paired with the person
- * (`paired`, whom it is paired with). A ticket sealed before tickets expired
- * carries no `exp`, and opens nothing. */
+ * names: its app is where it was, in the space it was made for, out of the
+ * trash, and its person still writes there. A TV's holds while its screen is
+ * still paired with the person (`paired`, whom it is paired with). */
 export let admits = (
   t: Ticket,
   { space, app, role }: Holding,
-  at: { host: string; app: string; now: number; paired?: string | null },
+  at: { host: string; app: string; paired?: string | null },
   env: Host = {},
 ): boolean =>
-  typeof t.of == 'string' && typeof t.exp == 'number' &&
-  t.exp * 1000 > at.now &&
+  typeof t.of == 'string' &&
   (!t.screen || at.paired == t.person) &&
   space.eid == t.space &&
   at.host == spaceHost(env, space.slug) &&
@@ -223,9 +187,9 @@ export let admits = (
 
 /** Whether a link only reads: a TV's always, and anyone's once its draft is
  * closed (`open` false), when it shows the release over the live rows. */
-/// reading({ app: 'a', space: 's', person: 'p', of: 'd', exp: 1 }, true) -> false
-/// reading({ app: 'a', space: 's', person: 'p', of: 'd', exp: 1 }, false) -> true
-/// reading({ app: 'a', space: 's', person: 'p', of: 'd', exp: 1, screen: 'tv' }, true) -> true
+/// reading({ app: 'a', space: 's', person: 'p', of: 'd' }, true) -> false
+/// reading({ app: 'a', space: 's', person: 'p', of: 'd' }, false) -> true
+/// reading({ app: 'a', space: 's', person: 'p', of: 'd', screen: 'tv' }, true) -> true
 export let reading = (t: Ticket, open: boolean): boolean => !!t.screen || !open
 
 /** Who a link's request is: a TV reads as a viewer; the app's own worker

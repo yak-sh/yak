@@ -5,7 +5,7 @@
   "$defs": {
     "preview_link": {
       "$id": "urn:uuid:eb04a68f-dbe5-4d00-b2bf-b2bffef284f2",
-      "description": "A preview link: the random code its address carries, the draft it shows or else the version of its app, as whom, and until when. Deleting it revokes the link.",
+      "description": "A preview link: the random code its address carries, the draft it shows or else the version of its app, and as whom. It opens until it is deleted, which revokes it; discarding its draft deletes it.",
       "component": true,
       "type": "object",
       "wire": false,
@@ -47,12 +47,6 @@
         "version": {
           "$id": "urn:uuid:d77ad213-95d8-4525-bde4-cecef77298d0",
           "type": "number",
-          "stamped": true
-        },
-        "until": {
-          "$id": "urn:uuid:7dccd0d5-4e89-4c6b-b682-0c771aa43e72",
-          "type": "string",
-          "format": "date-time",
           "stamped": true
         },
         "screen": {

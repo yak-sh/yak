@@ -248,17 +248,16 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   `whatChanged` and `same`, one version against another; `deployedOver` and
   `backTo`, what a rollback puts back; `noted`, `recent`, `releases`, `crossed`
   and `indented`, the messages an agent reads (`KEEP`, `RECENT`)
-- `preview`: a draft's private preview link at `/<app>/~<code>/`, or
-  `/<app>/_preview/<ticket>/` for one made before: `codeOf`, `linkMount`,
-  `mountOf` and `aimed`, its address, and `within`, a page under it; `Ticket`,
-  `admits`, `until`, `reading` and `viewer`, whom its ticket still opens it for,
-  until when and as whom; `shows` and `linkFor`, the draft and link it shows;
-  `door` (`DOORS`), where a request inside it goes; `PRIVATE`, the headers it
-  wears; `stateOf`, `scriptOf` and `RECORD`, where a state of the draft is kept
-  and runs; `starting`, `resets`, `seeding` and `outside`, what building a state
-  carries over, sets up again or refuses; `SETTLE`, how long a write's build
-  waits for the next write; `undone` and `entered`, the states a draft passed
-  through and the page entries a file is in
+- `preview`: a draft's private preview link at `/<app>/~<code>/`: `codeOf`,
+  `linkMount` and `aimed`, its address, and `within`, a page under it; `Ticket`,
+  `admits`, `reading` and `viewer`, whom it still opens for and as whom; `shows`
+  and `linkFor`, the draft and link it shows; `door` (`DOORS`), where a request
+  inside it goes; `PRIVATE`, the headers it wears; `stateOf`, `scriptOf` and
+  `RECORD`, where a state of the draft is kept and runs; `starting`, `resets`,
+  `seeding` and `outside`, what building a state carries over, sets up again or
+  refuses; `SETTLE`, how long a write's build waits for the next write; `undone`
+  and `entered`, the states a draft passed through and the page entries a file
+  is in
 - `visits`: a stranger at a private published app: its `Sample` (`sampling`,
   `opens`, `seedOf`, and `resampled`, what a republish does with it);
   `visiting`, which store and level a stranger is served (`Visit`, `Visiting`),

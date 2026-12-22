@@ -16,14 +16,13 @@ let ticket: Ticket = {
   space: 's1',
   person: 'ada',
   of: 'd1',
-  exp: 100,
 }
 let holding: Holding = {
   space: { eid: 's1', slug: 'ada', trashed: null },
   app: { slug: 'menu', followed: null, trashed: null },
   role: 'editor',
 }
-let at = { host: 'ada.yaks.app', app: 'menu', now: 99_999 }
+let at = { host: 'ada.yaks.app', app: 'menu' }
 
 test("a preview shows the chat widget without opening the writer's conversation", () => {
   let open = (path: string, method = 'GET') =>
@@ -41,11 +40,9 @@ test('a preview finds its attached stores as the released app does', () => {
   assertEquals(open('/api/fetch'), { to: 'nothing', status: 404 })
 })
 
-test('a ticket opens its link only where it was sealed, for a writer, until it expires', () => {
+test('a ticket opens its link only where it was sealed, for a writer', () => {
   let cases: [string, Partial<Ticket>, Partial<Holding>, object, boolean][] = [
     ['as sealed', {}, {}, {}, true],
-    ['expired', {}, {}, { now: 100_000 }, false],
-    ['sealed with no expiry', { exp: undefined }, {}, {}, false],
     ['another space', { space: 's2' }, {}, {}, false],
     ['another host', {}, {}, { host: 'bob.yaks.app' }, false],
     ['another slug', {}, {}, { app: 'soup' }, false],

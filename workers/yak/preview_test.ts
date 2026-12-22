@@ -3,8 +3,6 @@ import { appStore, releaseOf, storeName } from './directory.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { handler } from './kernel.ts'
 import { fetch as preview, viewport } from './preview.ts'
-import { seal } from '@yaks/platform/token'
-import { LASTS, mountOf, type Ticket, until } from '@yaks/platform/preview'
 import { system } from '@yaks/fp'
 import { tools } from './preview-tools.ts'
 import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
@@ -280,47 +278,40 @@ test('a preview ticket never exposes server source or another app', async () => 
 
 // The link is a short random code naming a stored row, opened with no
 // sign-in (a TV's, another device's); deleting the row revokes it.
-test('a link is a short code that opens with no sign-in until it expires, and opens nothing once its row is deleted', async () => {
+test('a link opens with no sign-in for as long as it stands, and opens nothing once it is revoked', async () => {
   ok(/^https:\/\/ada\.yaks\.app\/draft\/~[a-z0-9]{12}\/$/.test(url), url)
-  let later = (ms: number) => ({ ...system, now: () => Date.now() + ms })
-  let at = (CLOCK = system) => kernel(new Request(url), { ...env, CLOCK })
-  equal((await at(later(LASTS * 1000 - 60_000))).status, 200)
-  equal((await at(later(2 * LASTS * 1000))).status, 404)
-  let again = await tools[0].run(ctx, { app: 'draft', screenshot: false })
+  let year = 365 * 86_400_000
+  let later = { ...env, CLOCK: { ...system, now: () => Date.now() + year } }
+  equal((await kernel(new Request(url), later)).status, 200)
+  let again = await tools[0].run({ ...ctx, env: later }, {
+    app: 'draft',
+    screenshot: false,
+  })
   equal(again.value!.url, url)
-  let row = (await dir.previewLink(code))!
-  await dir.stamp({ entities: [{ entity: { eid: row.eid }, $delete: true }] })
-  equal((await at()).status, 404)
+  let draft = String(out.value!.draft)
+  let revoke = (args = {}) =>
+    tools[0].run(ctx, { app: 'draft', revoke: true, ...args })
+  equal((await revoke({ draft })).value, { revoked: 1 })
+  equal((await request()).status, 404)
+  equal((await revoke()).value, { revoked: 0 })
   let next = await tools[0].run(ctx, { app: 'draft', screenshot: false })
   ok(String(next.value!.url) != url)
   url = String(next.value!.url)
   code = new URL(url).pathname.split('/')[2].slice(1)
 })
 
-// A link made before links were stored: a sealed ticket in the address.
-test('a sealed ticket link still opens until it expires, and one sealed with no expiry opens nothing', async () => {
-  let ticket: Ticket = {
-    app: app.eid,
-    space: space.eid,
-    person: ADA,
-    of: String(out.value!.draft),
-    exp: until(Date.now()),
-  }
-  let sealed = await seal('preview', ticket, SECRET)
-  let res = await kernel(
-    new Request(`https://ada.yaks.app${mountOf('draft', sealed)}`),
-    env,
-  )
-  equal(res.status, 200)
-  ok((await res.text()).includes('Private draft'))
-  let { exp: _, ...forever } = ticket
-  let old = await seal('preview', forever, SECRET)
-  let none = await kernel(
-    new Request(`https://ada.yaks.app${mountOf('draft', old)}`),
-    env,
-  )
-  equal(none.status, 404)
-  await none.body?.cancel()
+test("a discarded draft's link opens nothing, never the live app", async () => {
+  await run('app_new', { slug: 'dropped', title: 'Dropped', access: 'public' })
+  await run('app_files', {
+    app: 'dropped',
+    files: [{ path: 'index.html', content: '<html><body>Mine</body></html>' }],
+  })
+  let made = await tools[0].run(ctx, { app: 'dropped', screenshot: false })
+  let { url: at, draft } = made.value as { url: string; draft: string }
+  equal((await kernel(new Request(at), env)).status, 200)
+  await run('app_files', { app: 'dropped', op: 'discard', draft })
+  equal((await kernel(new Request(at), env)).status, 404)
+  await run('app_delete', { app: 'dropped' })
 })
 
 test('a walled preview page gets the platform localStorage, kept in the preview store', async () => {

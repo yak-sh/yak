@@ -88,6 +88,7 @@ import {
 import { checkNewcomerRule } from './check-newcomer-move.ts'
 import { releaserRule } from './releaser-move.ts'
 import { gmailMailboxRule } from './gmail-mailbox-move.ts'
+import { previewUntilRule } from './preview-link-move.ts'
 import { returnedRule } from '@yaks/tools/returned'
 import { connectionStatusRule } from './connection-status-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
@@ -236,6 +237,7 @@ export let RULES: Rule[] = [
   releaserRule,
   gmailMailboxRule,
   connectionStatusRule,
+  previewUntilRule,
   returnedRule,
   {
     ...directoryIndexMove,

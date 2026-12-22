@@ -808,7 +808,6 @@ export type Row = MeteredRow & {
     person: Id
     draft?: string | null
     version?: number | null
-    until: string
     screen?: string | null
   }
   rewarded?: {
@@ -1455,7 +1454,7 @@ export let lineOf = (r: Row): PhoneLine => {
 }
 
 /** A draft's stored preview link, the directory's `preview_link` row: the
- * code its address carries, what it shows, as whom and until when. */
+ * code its address carries, what it shows and as whom. */
 export type PreviewLink = {
   eid: string
   code: string
@@ -1464,7 +1463,6 @@ export type PreviewLink = {
   person: string
   draft: string
   version: number | null
-  until: string
   screen: string | null
 }
 
@@ -1479,7 +1477,6 @@ let linkOf = (r: Row | null | undefined): PreviewLink | null => {
       person: idOf(l.person),
       draft: l.draft ?? '',
       version: l.version ?? null,
-      until: l.until,
       screen: l.screen ?? null,
     }
     : null
@@ -4729,11 +4726,13 @@ export let directoryRows = (rows: {
         await one(line`.preview_link.code=${code}`),
       ),
     // The preview links that show a draft, by its eid, or one version of an
-    // app: few, one a person, a screen and a window.
-    previewLinks: async (shows: string | { app: string; version: number }) =>
+    // app: few, one a person and a screen. Or every link of an app.
+    previewLinks: async (shows: string | { app: string; version?: number }) =>
       (await query(
         typeof shows == 'string'
           ? line`.preview_link.draft=${shows}`
+          : shows.version == null
+          ? line`.preview_link.app=${shows.app}`
           : line`.preview_link.app=${shows.app}&.preview_link.version=${shows.version}`,
       )).map(linkOf)
         .filter((l): l is PreviewLink => !!l),

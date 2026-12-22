@@ -417,10 +417,9 @@ it. For an ordinary request under the app's slug, the header can be absent:
 mount can be `/` and the worker sees `/mine`.
 
 An `app_preview` draft link has its own mount, such as `/recipes/~<code>/`.
-Ticket-based preview URLs use `/recipes/_preview/<ticket>/`. In either case,
-`x-yak-app` is still `recipes`. Stripping only `/recipes/` leaves the preview
-prefix in the route, so the worker can return a 404 and fall through to the
-app's files instead of rendering the page.
+There, `x-yak-app` is still `recipes`. Stripping only `/recipes/` leaves the
+preview prefix in the route, so the worker can return a 404 and fall through to
+the app's files instead of rendering the page.
 
 Use `x-yak-mount` when it matches the start of `url.pathname`. Otherwise, fall
 back to the app's slug prefix if it matches, or `/`. Match the resulting path

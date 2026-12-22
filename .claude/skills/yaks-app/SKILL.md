@@ -274,10 +274,10 @@ package each area goes to; the move for your area is the one to do or to follow.
   app, never a new app beside it; a new app is made, not drafted: its first
   version is released at its own address. A draft (a change to a live app, or
   one of Several directions) is handed as its link, `/<app>/~<code>/`: a random code naming a
-  directory `preview_link{code, app, space, person, draft, until, screen}` row,
-  opened with no sign-in (a TV, another device) until it expires, revoked by
-  deleting the row (preview.ts `issued`). An old `_preview/<ticket>` link keeps
-  opening until it expires.
+  directory `preview_link{code, app, space, person, draft, version, screen}`
+  row, opened with no sign-in (a TV, another device). It never expires: it ends
+  when its row is deleted, by `app_preview` with `revoke: true` or when its
+  draft is discarded (preview.ts `issued`, written.ts `discarded`).
 - **Previews**: yak-browser (`browser/`), the Worker behind BROWSER, renders a
   draft for app_preview with puppeteer and checks it with axe-core (`browser.ts`
   asks it; `browser/capture.ts` renders). Its own Worker for the same reason as
