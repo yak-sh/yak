@@ -1,6 +1,6 @@
 ---
 name: code
-description: "Backend Code (yaks.app). Backend code for an app: worker.js, the server module that answers an app's requests before its static files. Which routes it receives (a 404 falls through to the files, /api/ is reserved, assets.run_worker_first declares them), what env holds (STORE, APP, FILES, the keys the person connected, and wrangler.jsonc bindings such as D1, R2, Vectorize, vpc_services and ai), API keys through sentinels and ./api/fetch, the visitor's request headers (x-yak-person, x-yak-role, x-yak-app), CPU and subrequest limits, error handling, and example workers (webhook, paid API, RSVP). TypeScript and npm packages: package.json, the package-lock.json app_deploy pins, and what the compile refuses. The platform's @yaks packages, named \"platform\", whose components the app's store also keeps. Workflow rules, recorded calls, and a scanned image read into rows for review. Deploying a site built in the sandbox with Vite, Astro, Eleventy or SvelteKit. Checking the draft with app_preview before release."
+description: "Backend Code (yaks.app). Backend code for an app: worker.js, the server module that answers an app's requests before its static files. Which routes it receives (a 404 falls through to the files, /api/ is reserved, assets.run_worker_first declares them), what env holds (STORE, APP, FILES, the keys the person connected, and wrangler.jsonc bindings such as D1, R2, Vectorize, vpc_services and ai), API keys through sentinels and ./api/fetch, the request headers (x-yak-person, x-yak-role, x-yak-app, x-yak-mount), CPU and subrequest limits, error handling, and example workers (webhook, paid API, RSVP). TypeScript and npm packages: package.json, the package-lock.json app_deploy pins, and what the compile refuses. The platform's @yaks packages, named \"platform\", whose components the app's store also keeps. Workflow rules, recorded calls, and a scanned image read into rows for review. Deploying a site built in the sandbox with Vite, Astro, Eleventy or SvelteKit. Checking the draft with app_preview before release."
 ---
 
 # Backend Code
@@ -391,20 +391,42 @@ and 404 handling"). Unset, or `true`, the worker handles every app route.
 
 ## Request paths and the reserved `/api/` routes
 
-The request keeps the address the visitor asked for, so `url.pathname` includes
-the app's own slug: a visit to `<space>.yaks.app/recipes/mine` reaches the
-worker as `/recipes/mine`. On a custom domain, or when the app is the space's
-front page, `req.url` is that address (`https://example.com/mine`), and the
-`x-yak-mount` header names the path the app is served under there (`/`), so
-build absolute links from `req.url`.
+Route on the path relative to the app's **mount**, the URL path prefix under
+which the app is served. `x-yak-mount` gives that prefix when the platform sets
+it. For an ordinary request under the app's slug, the header can be absent:
+`/recipes/mine` reaches the worker as `/recipes/mine`, and the mount is
+`/recipes/`. On a custom domain or when the app is the space's front page, the
+mount can be `/` and the worker sees `/mine`.
 
-This has two consequences:
+An `app_preview` draft link has its own mount, such as `/recipes/~<code>/`.
+Ticket-based preview URLs use `/recipes/_preview/<ticket>/`. In either case,
+`x-yak-app` is still `recipes`. Stripping only `/recipes/` leaves the preview
+prefix in the route, so the worker can return a 404 and fall through to the
+app's files instead of rendering the page.
 
-- Match the **end** of the path, not the whole path. An installed copy of your
-  app lives at whatever address the installer chose, so a worker that tests
-  `pathname == '/recipes/mine'` does not match in any copy. Test
-  `pathname.endsWith('/mine')`, or read the app's own slug from the `x-yak-app`
-  header the platform sets.
+Use `x-yak-mount` when it matches the start of `url.pathname`. Otherwise, fall
+back to the app's slug prefix if it matches, or `/`. Match the resulting path
+against your routes. This also works for installed copies with a different slug.
+
+    export default {
+      fetch(req) {
+        let url = new URL(req.url)
+        let mount = req.headers.get('x-yak-mount')
+        let slug = req.headers.get('x-yak-app')
+        let prefix = slug ? `/${slug}/` : '/'
+        let base = mount && url.pathname.startsWith(mount)
+          ? mount
+          : url.pathname.startsWith(prefix) ? prefix : '/'
+        let path = '/' + url.pathname.slice(base.length)
+        if (path == '/' || path == '/mine') return new Response('My recipes')
+        return new Response('Not found', { status: 404 })
+      },
+    }
+
+For links or redirects within the app, include `base` in the URL path. For
+example, `new URL(base + 'mine', req.url)` stays under the preview mount when
+called from a preview.
+
 - `/api/*` is reserved for the platform. Its paths are the platform's endpoints,
   and the platform answers a request for one without calling the worker. The
   worker's routes go outside `/api/`. The endpoints an app's code calls, with
@@ -742,8 +764,11 @@ removes any headers with the same names that the client sent:
 - `x-yak-roles` — the app's own role names the visitor's grants carry, joined by
   commas, when a grant names a role the app defines or more than one
   ([Access, Publishing and Installing](sharing.md)).
-- `x-yak-app` — the app's own slug, so a worker can build its own addresses
-  without hard-coding its name.
+- `x-yak-app` — the app's own slug. It does not include the preview code or
+  ticket and is not the request's mount.
+- `x-yak-mount` — the app's mount for this request, with a trailing slash. It
+  can be absent on ordinary requests under the app's slug. See
+  [Request paths and the reserved `/api/` routes](#request-paths-and-the-reserved-api-routes).
 
 Read them like any other header:
 
