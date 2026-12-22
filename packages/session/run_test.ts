@@ -1186,6 +1186,62 @@ test('a replacement worker collects the same durable tool result after shutdown'
   assertEquals(runs, 1)
 })
 
+// A worker leaves while its transcript waits on a child, and another takes the
+// call up once the child has stopped.
+let handed = await (async () => {
+  let s = store(), stop = new AbortController()
+  let { model } = script((n) =>
+    n == 1
+      ? [{
+        kind: 'call',
+        id: 'c1',
+        name: 'wait',
+        args: '{"children":["kid"],"timeout":600000}',
+      }]
+      : done
+  )
+  let started = Promise.withResolvers<void>()
+  let tools: Runner['tools'] = []
+  let a = proc(s, 'w1', model, { stopping: stop.signal, tools })
+  let b = proc(s, 'w2', model, { tools })
+  let wait = sessionTools(a.g, a.r).find((t) => t.name == 'wait')!
+  tools.push({
+    ...wait,
+    run: (args, ctx) => {
+      started.resolve()
+      return wait.run(args, ctx)
+    },
+  })
+  await a.g.apply([
+    { entity: { eid: toolEid('wait') }, tool: { name: 'wait' } },
+    ...ask('s1'),
+    { entity: { eid: 'kid' }, session: {}, spawned: { parent: 's1' } },
+  ], { trusted: true })
+  let working = a.fx.work(a.g, stop.signal)
+  await started.promise
+  stop.abort()
+  await working
+  await a.fx.idle()
+  let left = await transcript(a.g, 's1')
+  await b.g.apply([{
+    entity: { eid: 'kid:stop' },
+    entry: { session: 'kid' },
+    stop: {},
+  }], { trusted: true })
+  await b.fx.work(b.g)
+  await b.fx.idle()
+  return { left, entries: await transcript(b.g, 's1') }
+})()
+
+test('a child wait outlives its worker and answers from the replacement', () => {
+  assertEquals(handed.left.filter((e) => e.result), [])
+  assertEquals(statusOf(handed.entries), 'settled')
+  assertEquals(
+    handed.entries.filter((e) => e.result).map((e) => JSON.parse(textOf(e))),
+    [[{ session: 'kid', status: 'stopped', output: '' }]],
+  )
+})
+
 test('a quiet provider yields its admitted step to the replacement worker', async () => {
   let s = store(), time = clock(), stop = new AbortController()
   let sent = Promise.withResolvers<AbortSignal>()

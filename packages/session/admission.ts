@@ -145,7 +145,11 @@ export let aside = async (
   limits: ChildLimits,
   signal?: AbortSignal,
 ): Promise<() => Promise<void>> => {
-  if (!await swap(g, session, 'active', { state: 'waiting' })) {
+  // Queued, when a wait taken up again found no room to return to.
+  if (
+    !await swap(g, session, 'active', { state: 'waiting' }) &&
+    !await swap(g, session, 'queued', { state: 'waiting' })
+  ) {
     return () => Promise.resolve()
   }
   await admitNext(g, limits)

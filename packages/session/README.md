@@ -660,6 +660,10 @@ finishes, and a long one costs at most a read a second. Each read takes a task's
 status marks (`statusComps` in @yaks/task) or a child's place and transcript
 status, never a whole row.
 
+A worker that leaves releases a child or task wait, and the next one runs the
+same call again. Its timeout counts from the call, so restarts don't extend it.
+An answer marks `timedOut` each child or task that had not finished.
+
 <a id="recorded-tool-execution"></a>
 
 Tool execution vocabulary belongs to `@yaks/tools`. The session loop builds a

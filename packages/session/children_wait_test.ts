@@ -79,6 +79,8 @@ for (
       session: 'child',
       status: expected,
       output: '',
+      // A stopped child has finished; the others outlast a timeout of 0.
+      ...expected == 'stopped' ? {} : { timedOut: true },
     }])
     assertEquals(computed, 0)
   })
@@ -168,6 +170,7 @@ let finish = (eid: string) => {
 await tg.apply([
   { entity: { eid: 't' }, task: {} },
   { entity: { eid: 'warm' }, task: {} },
+  { entity: { eid: 't2' }, task: {} },
 ], { trusted: true })
 // Time moves only while the wait sleeps: each beat holds the clock until the
 // look it wakes is over, the wait asleep again or answered.
@@ -204,4 +207,16 @@ test('a task wait reads nothing while the graph is quiet and answers within a se
   await time.advance(1_000)
   assertEquals(said, [{ task: 't', status: 'done', done: true }])
   assertEquals(whole, 0)
+})
+
+test('a task wait taken up again keeps the deadline its call was made with', async () => {
+  let said = await waitOn.run({ tasks: ['t2'], timeout: 60_000 }, {
+    session: 'parent',
+    call: {
+      entity: { eid: 'wait' },
+      created: { at: new Date(time.now() - 60_000).toISOString() },
+    },
+    entries: [],
+  })
+  assertEquals(JSON.parse(wordsOf(said))[0].timedOut, true)
 })

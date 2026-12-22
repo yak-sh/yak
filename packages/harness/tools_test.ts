@@ -178,6 +178,7 @@ test('the merged wait preserves process output and child status alongside task w
       session: 'c',
       status: 'empty',
       output: '',
+      timedOut: true,
     }])
   } finally {
     if (was == null) Deno.env.delete('PROCESS_DIR')

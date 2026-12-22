@@ -652,8 +652,10 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
   }, {
     name: 'wait',
     waits: true,
+    // It only reads, so a worker that leaves hands the call to the next one.
+    defers: () => true,
     description:
-      'Wait on direct children or tasks. Tasks wait until settled with no open dependencies; returns status when complete or the timeout passes.',
+      'Wait on direct children or tasks. Tasks wait until settled with no open dependencies; returns status when complete or the timeout passes, marking `timedOut` what had not finished.',
     parameters: {
       type: 'object',
       properties: {
@@ -697,7 +699,10 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
         throw new ToolError('timeout', 'invalid timeout')
       }
       let clock = limits.clock ?? system
-      let end = clock.now() + ms
+      // Counted from the call, so a worker that takes it up again waits only
+      // what is left.
+      let asked = Date.parse(String(comp(ctx.call, 'created')?.at))
+      let end = Math.min(asked || Infinity, clock.now()) + ms
       let back = await aside(g, ctx.session, limits, ctx.signal)
       let task = async (id: Eid) => ({
         task: id,
@@ -719,11 +724,14 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
             clock,
           })
         ) {
-          if (ctx.signal?.aborted) return JSON.stringify({ stopped: true })
+          // The step withdrawn or the process leaving: no answer to give.
+          ctx.signal?.throwIfAborted()
           if (args.tasks != null) {
             let results = await Promise.all(ids.map(task))
             if (results.every((r) => r.done) || over) {
-              return JSON.stringify(results)
+              return JSON.stringify(
+                results.map((r) => r.done ? r : { ...r, timedOut: true }),
+              )
             }
           } else {
             let states = await Promise.all(ids.map(child))
@@ -735,6 +743,7 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
                     session,
                     status: states[n],
                     output: last ? textOf(last) : '',
+                    ...ended(states[n]) ? {} : { timedOut: true },
                   }
                 })),
               )

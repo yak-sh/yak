@@ -255,7 +255,8 @@ export let harnessTools = (
     name: 'wait',
     waits: true,
     defers: (call) =>
-      argsOf(call).process != null && (processWait.defers?.(call) ?? false),
+      (argsOf(call).process != null ? processWait : childWait).defers?.(call) ??
+        false,
     description:
       'Wait for a process OR named child sessions OR tasks, with a timeout in milliseconds.',
     parameters: {

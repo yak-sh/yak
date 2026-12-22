@@ -133,7 +133,9 @@ test('task wait uses done including contains/requires and cancellation; merged w
   let wait = harnessTools(h.g).find((t) => t.name == 'wait')!
   let read = async (timeout = 0) =>
     JSON.parse(String(await wait.run({ tasks: ['work'], timeout }, ctx)))
-  assertEquals(await read(), [{ task: 'work', status: 'wip', done: false }])
+  assertEquals(await read(), [
+    { task: 'work', status: 'wip', done: false, timedOut: true },
+  ])
   await h.g.apply([
     { entity: { eid: 'work' }, completed: {} },
     { entity: { eid: 'dep' }, task: {} },
@@ -149,7 +151,9 @@ test('task wait uses done including contains/requires and cancellation; merged w
       contains: {},
     },
   ])
-  assertEquals(await read(), [{ task: 'work', status: 'done', done: false }])
+  assertEquals(await read(), [
+    { task: 'work', status: 'done', done: false, timedOut: true },
+  ])
   let waiting = read(1000)
   await h.g.apply([{ entity: { eid: 'dep' }, cancelled: {} }])
   assertEquals(await waiting, [{ task: 'work', status: 'done', done: true }])
