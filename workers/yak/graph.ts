@@ -6797,7 +6797,7 @@ export class Store extends Durable {
       ? 'seeding'
       : recovering(this.#sql)
       ? 'recovering'
-      : Object.keys(JSON.parse(this.#get('uses') ?? '{}')).length
+      : !wake && this.#reaching(request)
       ? 'uses'
       : null
     // A store that takes the full start anyway begins it beside the bucket's
@@ -7404,6 +7404,13 @@ export class Store extends Durable {
     return this.#usesSaid![1]
   }
   #usesSaid?: [string, Uses]
+
+  // Whether a read is answered across homes (`#across`): its door asks for
+  // that, and its line names a word this app borrows. Any other read is this
+  // store's alone.
+  #reaching = (request: Request): boolean =>
+    request.headers.get(ACROSS) == '1' &&
+    borrows(new URL(request.url).searchParams.get('q') ?? '', this.#uses())
 
   // A page's watches of lines naming a borrowed word, on main or a branch:
   // each answered across this store and the homes of its words as the
@@ -8614,9 +8621,7 @@ export class Store extends Durable {
     let line = new URL(request.url).searchParams.get('q') ?? ''
     // Only local reads belong to this epoch. Even if a borrowed home is
     // currently unavailable, a later read could need its rows and authority.
-    if (request.headers.get(ACROSS) == '1' && borrows(line, this.#uses())) {
-      return
-    }
+    if (this.#reaching(request)) return
     try {
       if (
         !await storedWindow(graph, wholeLine(line), this.#callerRead(request))

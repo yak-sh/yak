@@ -35,7 +35,6 @@ import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
 import { appRoleRows, type Directory, type Seat, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
 import {
   suggested,
@@ -598,10 +597,9 @@ let sideRows = async (
     return suggestionRows(person, eid, await suggestionsFor(dir, space, who))
   }
   if (!apps) return offerRows(person, eid, await offersIn(env, dir, space, who))
-  // Drawn in the side, each is a press away (app-warm.ts).
-  let mine = await appsFor(dir, space, who)
-  warmApps(env, space, mine)
-  return appRows(person, eid, sideApps(mine))
+  // Read again on every commit that may move it, so it starts none of them:
+  // the page that draws the side does (manage.ts `warmRoster`).
+  return appRows(person, eid, sideApps(await appsFor(dir, space, who)))
 }
 
 // Where an app's drafts stand, to a person seated in its space: what the

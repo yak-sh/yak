@@ -5,10 +5,12 @@ import { mint } from '@yaks/graph'
 import { STALLED } from '@yaks/durable-object/resets'
 import { clock, equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
+import { EPOCH } from './directory-copy.ts'
 import { Store } from './graph.ts'
 import { KV, slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
 import { state } from './testing.ts'
+import { namespace } from '../../packages/workerd/testing.ts'
 
 let name = 'ada/cookbook'
 let listing = '/query?listing=1&q=.recipe%26%3Fdoc'
@@ -121,6 +123,32 @@ test('a waking store says the words it borrows while its bucket reads hang', asy
   await ctx.settled()
   equal(await (await open().fetch(request('/uses'))).json(), uses)
   equal(await (await open().fetch(request('/uses', next))).json(), staged)
+  await ctx.settled()
+})
+
+test('a store that borrows words starts whole only for a read that names one', async () => {
+  let { ctx, open, wake, request, expected, owner } = await cookbook()
+  using _db = ctx.storage
+  let across = { ...owner, [ACROSS]: '1' }
+  equal(
+    (await open().fetch(request('/uses', owner, { photo: 'album' }))).status,
+    200,
+  )
+  await ctx.settled()
+  let store = open({
+    ...testVersion('listing'),
+    STORE: namespace(() => Response.json([], { headers: { [EPOCH]: '1' } })),
+  } as unknown as ReturnType<typeof testVersion>)
+  equal(await read(await store.fetch(wake())), [204, false, ''])
+  equal(
+    await read(await store.fetch(request(listing, across))),
+    [200, false, expected],
+  )
+  let borrowed = await store.fetch(
+    request('/query?listing=1&q=.photo', across),
+  )
+  equal(borrowed.headers.has('x-yak-wake'), true)
+  await borrowed.body?.cancel()
   await ctx.settled()
 })
 
