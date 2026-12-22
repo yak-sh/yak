@@ -1,11 +1,31 @@
 # @yaks/trace
 
 A dependency-free runtime activity channel keyed by the object being observed.
+It records what code ran, how long it took and what caused it, without the data
+it ran on, and records only while somebody subscribes.
+
+## Terms
+
+- A **target** is any object activity is observed on, such as a graph or a
+  config.
+- A **channel** is one target's stream of events and its bounded 256-event
+  history.
+- A **producer** is the code that reports activity; a **subscriber** listens to
+  a channel.
+- A **span** is one timed piece of work, with a start and an end; an **instant**
+  is one point in time.
+- An **event** is one record on a channel: a span's start or end, or an instant.
+- A **recording** is the stretch during which a channel has a subscriber.
+- The **context** is the channel and parent span that work on this call stack
+  belongs to.
+
+## Example
+
 Producers use `peek(target)`, which never creates a channel and returns nothing
-unless a consumer is subscribed. No trace events, IDs, clocks or metadata are
-created on that idle path. Consumers explicitly create a channel, subscribe, and
-then read its bounded 256-event history. Unsubscribe stops recording; history
-contains only previously observed events, not activity during the gap.
+unless somebody is subscribed, so an unobserved target creates no events, ids or
+clocks. A subscriber creates the channel, subscribes and reads its history.
+Unsubscribing stops the recording; history holds only what was observed, not
+activity during a gap.
 
 ```ts
 import { channel, peek } from '@yaks/trace'
@@ -29,6 +49,8 @@ equal(activity.history().length, 2)
 stop()
 equal(peek(target), undefined)
 ```
+
+## Recording one call
 
 `record(target, run)` subscribes for one call and returns `{ result, spans }`. A
 **span tree** is an array of events connected by their `id` and `parent`: the
@@ -74,15 +96,37 @@ a nominated root does not inherit an ambient parent. A synchronous `run` returns
 is independent of the bounded history, so large calls remain complete, and
 concurrent subscribers keep their subscriptions and history.
 
-`Event` exports `id`, optional `parent`, `kind`, `name`, `stage`, monotonic
+## Events
+
+An `Event` has `id`, optional `parent`, `kind`, `name`, `stage`, monotonic
 `time`, optional `start` and `duration`, optional `package` and `plugin`,
-optional `outcome`, numeric `counts`, and a `sql` span's optional `sql`. Kinds
-are `apply`, `phase`, `rule`, `query`, `get`, `effect`, `request`, `fanout`,
-`sql`, `bench`, and `process-start`. Outcomes are `ok`, `check`, `refused`,
-`error`, and `interrupted`. A span's start and end share one string ID; pass
-that ID as a child's `parent`. IDs are channel-local, not durable or
-cross-process identities. `instant(activity, end?)` records a point event
-without an open span.
+optional `outcome`, numeric `counts`, a `sql` span's optional `sql` and the
+optional `query` of a query span or a subscription's request. Kinds are `apply`,
+`phase`, `rule`, `query`, `get`, `effect`, `request`, `fanout`, `sql`, `bench`,
+and `process-start`. Outcomes are `ok`, `check`, `refused`, `error`, and
+`interrupted`. A span's start and end share one string ID; pass that ID as a
+child's `parent`. IDs are channel-local, not durable or cross-process
+identities. `instant(activity, end?)` records a point event without an open
+span.
+
+```ts
+import { channel, outcome } from '@yaks/trace'
+import { equal, ok } from '@yaks/testing'
+
+let c = channel({})
+let stop = c.subscribe(() => {})
+let event = ok(c.instant({ kind: 'fanout', name: 'publish' }, {
+  outcome: 'ok',
+  counts: { sent: 3 },
+}))
+equal([event.stage, event.counts], ['instant', { sent: 3 }])
+stop()
+
+// Only an error's category is observable, never its text.
+let stale = Object.assign(new Error('secret'), { name: 'Stale' })
+equal(outcome(stale), 'refused')
+equal(outcome(new Error('secret')), 'error')
+```
 
 Names identify code, not data. Producers must never include entity IDs, bundle
 values, query text, URLs, secrets or credentials. Counts contain only numeric
@@ -98,6 +142,8 @@ The channel owns no scheduler, durable telemetry, transport, API authentication
 or UI. SSE, tools and other views consume this same channel and own their queue,
 authorization and unsubscribe lifetimes. Activity from another process is not
 implicitly transported alongside graph replication.
+
+## Startup
 
 A `process-start` span records host startup, distinct from an `apply` span's
 `compose` phase. `@yaks/cli.compose` emits it on the config object's channel,
@@ -122,6 +168,8 @@ root?.end()
 equal(c.history().at(-1)?.kind, 'process-start')
 stop()
 ```
+
+## Context
 
 `during(span, run)` makes that span available to synchronous boundaries through
 `context()` and `peek()` without a target. `scope(context, run)` restores a
@@ -206,6 +254,8 @@ try {
 }
 ```
 
+## Measuring
+
 `measure(counts)` charges numeric measurements to the current span and its open
 ancestors. Its totals are inclusive: charging a SQL statement once gives both
 that SQL span and its enclosing request the statement's row counts. Siblings and
@@ -217,6 +267,8 @@ such as one statement: it runs outside the span's scope, so no task-local
 context is made for it, and `did` is charged once to the span and its open
 ancestors, as `measure` would charge it from inside, whether the work finished
 or failed.
+
+## Sharing a channel
 
 `shareChannel(target, source)` makes two objects use the same channel. A host
 whose graph is replaced can retain its own channel and give each graph that
@@ -244,6 +296,8 @@ only its returned tree, without retaining its events in channel history. Other
 subscribers that ask for history continue receiving it. The default keeps
 history for live inspection.
 
+## Recorded worker trees
+
 `forward(context, spans, origin)` imports a recorded worker tree into the
 still-open caller captured by `context()`. `origin` is the worker's
 `performance.timeOrigin`. The caller's channel remints span IDs, attaches the
@@ -252,3 +306,54 @@ caller's clock. Each span keeps its inclusive metrics, while only the worker
 root's counts charge the caller and its ancestors. Forwarding into a completed
 caller or disconnected recording does nothing. A host sends only observed worker
 reads through this path; it introduces neither SQL nor durable writes.
+
+## Carrying a parent on an object
+
+A queue or a callback can run outside the call stack that caused it.
+`link(target, carrier, id)` remembers a span id against an object that travels
+with the work, `parent(target, carrier)` reads it and `unlink` drops it. Nothing
+is written to the carrier, and an id from an earlier recording is ignored.
+`recording(channel)` numbers the current recording, and `live(context)` says
+whether a captured context still belongs to it.
+
+```ts
+import { channel, link, parent, unlink } from '@yaks/trace'
+import { equal, ok } from '@yaks/testing'
+
+let target = {}
+let job = {}
+let c = channel(target)
+let stop = c.subscribe(() => {})
+let span = ok(c.begin({ kind: 'apply', name: 'apply' }))
+link(target, job, span.id)
+equal(parent(target, job), span.id)
+unlink(target, job)
+equal(parent(target, job), undefined)
+span.end()
+stop()
+```
+
+## Browser and edge request ids
+
+`@yaks/trace/browser` correlates a browser's report with the request an edge
+served, without carrying its URL. A **ray** is the edge's request id (`cf-ray`):
+`rayTiming(request)` writes it as a `Server-Timing` entry, and
+`navigationRay(timing)` reads it back from Navigation Timing.
+`socketAttempt(url)` reads the id a WebSocket URL carries in `SOCKET_ATTEMPT`,
+and `browserRequestId(id)` accepts only a UUID. `REACHABILITY_PROBE` is the
+symbol marking a fetch wrapper's probe as one to leave alone.
+
+```ts
+import { navigationRay, rayTiming } from '@yaks/trace/browser'
+import { equal } from '@yaks/testing'
+
+let ray = '8c1f0e2a9b7d4c3e-ORD'
+let timing = rayTiming(
+  new Request('https://x.test', { headers: { 'cf-ray': ray } }),
+)
+equal(timing, `yak-ray;desc="${ray}"`)
+equal(
+  navigationRay([{ name: 'yak-ray', description: ray, duration: 0 } as never]),
+  ray,
+)
+```

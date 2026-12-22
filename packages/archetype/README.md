@@ -1,63 +1,108 @@
 # @yaks/archetype
 
-Tracks which components each entity holds, so presence queries and component
-additions/removals can reuse cached sets. An entity is a record identified by
-`entity.eid`; each component is stored in a corresponding table by SQL adapters.
-An **archetype** is the record describing one distinct set of components, shared
-by all entities with that set.
+Identifies each set of components by a hash of its members, maintains a pointer
+from every graph entity to the set it carries, and caches presence matches and
+transitions between sets, so queries reuse them.
 
-## Stored data
+## Terms
 
-An archetype's **descriptor** is the set of its components' identities: the UUID
-each one's `$id` gives (@yaks/vocab `identityIn`), or its label for a word that
-has none yet. Its eid is `derivedEid('archetype|' + descriptor.join(','))`: the
-shared graph derivation (a SHA-256 encoded as a version-8 UUID), with the
-entries sorted bytewise by UTF-8. This is disjoint from blobs' full SHA-256 hex
-addresses; `archetype.tables` stores the sorted descriptor as a JSON string, the
-vocabulary's scalar JSON representation. Empty sets are valid. Duplicates
-collapse. Entries containing `,`, `|` or NUL are rejected rather than producing
-ambiguous hashes. Renaming a component changes no descriptor and moves no
-entity.
+[Entity, eid, component, bundle](../graph/README.md#data-model) and
+[vocabulary](../vocab/README.md#vocabulary) are defined by their packages.
 
-In memory a set is held by the names its vocabulary holds its components under,
-what bundles and presence tests write: `Archetypes`, given a vocabulary's
-`namingOf`, writes descriptors by identity and reads them back to names, and
-`tablesOf(value, vocab)` reads one stored descriptor. A descriptor written
-before its words had identities holds their labels; it is read the same way,
-keeps its own eid, and a presence test matches it, until the migration rewrites
-it (T-162475). An entity pointed at one moves to the identity form when its set
-changes.
+- A **table set** is the set of components an entity carries, each held by SQL
+  adapters in a table of its own.
+- An **archetype** is the entity describing one distinct table set, shared by
+  all entities carrying that set (`archetype{tables}`).
+- A **descriptor** is a table set written as its components' identities, and is
+  what `archetype.tables` stores.
+- An **archetype pointer** is `entity.archetype`, the eid of an entity's
+  archetype.
+- A **presence predicate** names components an entity must carry (`all`) and
+  must not carry (`none`).
+
+## Example
+
+The plugin moves the pointer as components come and go.
 
 ```ts
-import { archetypeDoc, archetypes } from '@yaks/archetype'
-import { graph } from '@yaks/graph'
-import { loadVocab } from '@yaks/vocab'
-import { ram } from '@yaks/ram'
+import { archetypeDoc, archetypes, tablesOf } from '@yaks/archetype'
 import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
 
-const vocab = loadVocab([archetypeDoc, docDoc])
-const g = graph({ storage: ram(vocab), vocab, plugins: [archetypes()] })
+let vocab = loadVocab([archetypeDoc, docDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [archetypes()] })
 await g.install()
 await g.apply([{ entity: { eid: 'note' }, doc: { title: 'Hello' } }])
-console.log(await g.read('.doc'))
+
+let [note] = await g.get(['note'])
+let [set] = await g.get([note.entity.archetype as string])
+equal(tablesOf(set.archetype?.tables, vocab), ['doc'])
 ```
 
-The example uses RAM; use [@yaks/sqlite](../sqlite) for persistent storage. The
-root module exports `archetypeDoc`, `archetypes()`, `Archetypes`, `canonical`,
-`eidOf`, `descriptorOf`, `tablesOf`, `namingOf`, `satisfies`, and the
-`Archetype` and `Naming` types. `./vocab` and `./graph` provide the declarations
-and plugin factory for loaders.
+The example keeps the graph in memory; [@yaks/sqlite](../sqlite) stores it in a
+file. Both the vocabulary and the plugin are opt-in. A loader takes them from
+`@yaks/archetype/vocab` and `@yaks/archetype/graph`.
 
-Both the vocabulary and the plugin are opt-in. A bundle is one entity's
-components as a JSON object. `entity.archetype` appears in bundles as an eid;
-SQLite stores the corresponding indexed integer entity id. A caller's supplied
-pointer is ignored by the plugin. `Archetypes` interns immutable sets, caches
-`(from, +/-table) → to` transitions, and caches the results of
-`matching({all, none})`. `satisfies` evaluates the same presence predicate
-against a single set. Learning a new set invalidates the predicate cache. No
-query grammar or SQL lowering lives here.
+## Descriptors and eids
+
+A descriptor holds each component's `$id` UUID (@yaks/vocab `identityIn`), or
+its label for a component that has none, sorted bytewise by UTF-8 with
+duplicates collapsed. The archetype's eid is
+`derivedEid('archetype|' + descriptor.join(','))`, a SHA-256 encoded as a
+version-8 UUID, so it never collides with a blob's full SHA-256 hex address.
+Renaming a component changes no descriptor and moves no entity. The empty set is
+valid. An entry containing `,`, `|` or NUL is refused, since the joined string
+would be ambiguous.
+
+In memory, a set is held by the names its vocabulary gives the components, which
+are what bundles and presence predicates name. `namingOf(vocab)` translates
+between names and identities, and `tablesOf(value, vocab)` reads one stored
+descriptor back to names. A descriptor that holds labels for components that now
+have identities keeps its own eid and still matches presence predicates; an
+entity it describes moves to the identity form when its set next changes.
+
+## Table sets and presence predicates
+
+`@yaks/archetype/sets` exports the pure helpers and the `Archetypes` cache,
+without the graph plugin. `Archetypes` interns each set as one immutable object,
+caches the `(from, +/-component) → to` transitions, and caches the answers of
+`matching({all, none})` until it learns a new set. `satisfies` tests one set
+against a presence predicate.
+
+```ts
+import { Archetypes, eidOf, satisfies } from '@yaks/archetype/sets'
+import { equal } from '@yaks/testing'
+
+let sets = new Archetypes()
+let note = sets.intern(['doc'])
+let task = sets.move(note, 'task', true)
+equal(task.tables, ['doc', 'task'])
+equal(task.eid, eidOf(['task', 'doc']))
+equal(sets.intern(['task', 'doc']) === task, true)
+equal(satisfies({ all: ['doc'], none: ['task'] }, note), true)
+equal(sets.matching({ all: ['task'] }), [task.eid])
+```
+
+The package has no query grammar and lowers no SQL. Storage adapters use these
+sets to do that.
+
+## Exports
+
+| export                  | provides                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/archetype`       | everything in `./sets`, and the plugin `archetypes()`                                                                          |
+| `@yaks/archetype/sets`  | `archetypeDoc`, `Archetypes`, `canonical`, `eidOf`, `descriptorOf`, `tablesOf`, `namingOf`, `satisfies`, `Archetype`, `Naming` |
+| `@yaks/archetype/vocab` | the vocabulary document, for loaders                                                                                           |
+| `@yaks/archetype/graph` | `plugins()`, for loaders; none for a storage read as of a transaction or on a branch, which keeps no pointer                   |
 
 ## Writes and startup
+
+In SQLite, `entity.archetype` is stored as the archetype's indexed integer
+entity id; a bundle carries its eid. The plugin ignores a pointer the caller
+supplies.
 
 The graph's transaction-local `track` callback sees every write, including
 stamped properties, entities created only to be referenced, cascading deletes
@@ -72,9 +117,9 @@ records are included in the journal's batch (a list of bundles applied in one
 transaction). A second flush classifies writes made by journal/commit hooks
 without recursively journaling the journal. Normally an entity gets one integer
 update per transaction; a commit hook that changes its component set again
-necessarily causes another move. Descriptor entities are not provenance-stamped
-by this mechanism: their ordinary set is `['archetype']`, whose descriptor
-points at itself. They may carry `retired`.
+causes another move. The plugin gives archetype entities no provenance stamps:
+their set is `['archetype']`, whose archetype points at itself. They may carry
+`retired`.
 
 Caches contain content, **never** a claim that a row committed. Each transaction
 checks the required archetype identities, creates only missing records, and
@@ -82,23 +127,24 @@ writes the pointer in that same transaction. Dry runs, late refusals, and
 enclosing rollback cannot leave cache entries pointing at nonexistent database
 rows.
 
-`@yaks/sqlite` installs the integer column/index additively. When archetypeDoc
-is loaded, install also runs `backfill`: table-sized presence scans over
-incomplete owners, discovering actual component tables through SQLite's schema
-(including unknown-vocabulary tables), not through `vocab.all`.
-Virtual/shadow/infrastructure tables are excluded. Deleted entities whose ids
-remain reserved (tombstones), and archetype entities are classified too.
-Missing-table descriptors are marked `retired`, never deleted, and their owners
-are reclassified. Repeated startup is idempotent. Legacy bare-SHA descriptors
-are renamed atomically at startup, preserving internal integer entity ids,
-integer references, tables and retirement marks. An occupied destination is
-rejected, with no partial migration. Legacy descriptors carrying components
-beyond `archetype` and `retired` also refuse migration: a shared blob/descriptor
-cannot be renamed without stealing the blob address, and its references require
-disambiguation first. External copies of legacy eids must reload the
-descriptors; legacy ids are not accepted on new writes. Startup backfilling is a
-storage migration rather than a graph apply; graph-time descriptor creations are
-journaled when the journal plugin is composed in.
+`@yaks/sqlite` adds the integer column and its index when it installs. With
+`archetypeDoc` loaded, install also runs `backfill`: presence scans of the
+component tables over entities that lack a pointer, finding the tables in
+SQLite's schema rather than `vocab.all`, so tables the vocabulary does not know
+count too. Virtual, shadow and infrastructure tables are excluded. Deleted
+entities whose ids stay reserved (tombstones) and archetype entities are
+classified too. An archetype naming a missing table is marked `retired`, never
+deleted, and its entities are classified again. Running it again changes
+nothing.
+
+An archetype stored under a bare SHA-256 eid is renamed to its derived UUID
+during install, keeping its integer id, the references to it, its tables and its
+`retired` mark. The rename is all or nothing: it is refused if the new eid is
+taken, or if the row carries components beyond `archetype` and `retired`, such
+as a blob sharing that address. A bare SHA-256 eid is not accepted on new
+writes, so a copy of one kept elsewhere must read the archetypes again.
+Backfilling is a storage migration, not a graph apply; the journal plugin
+records only the archetypes a graph write creates.
 
 Use `g.apply()` for ongoing writes. A low-level storage `patch`, `remove` or
 `revive` bypasses this plugin but not the pointer: every unit `@yaks/sqlite`
@@ -114,14 +160,8 @@ writer forgot. A later install classifies newly created entities lacking an
 archetype. Arbitrary SQL and component-table drops require reopening/installing
 before graph writes resume.
 
-The `@yaks/archetype/sets` subpath exports the pure table-set helpers and
-`Archetypes` cache, without loading the graph plugin.
-
 ## Compatibility
 
-The package uses only portable TypeScript and web APIs: Deno, Node, browsers and
-Workers. The browser type program checks the exports declared in `package.json`
-without Deno or Node globals. SQLite and RAM support the pointer; remote
-adapters must implement that storage metadata before composing in this plugin.
-The benchmarks run in-memory and file-backed SQLite over the repository's shared
-deterministic workload and join `bench:check`.
+Deno, Node, browsers and Workers: the package uses only web APIs. SQLite and RAM
+storage support the pointer; a remote adapter must keep that metadata before
+this plugin is composed over it.
