@@ -146,14 +146,21 @@ again on the same work. An explicit rebuild or changed inputs starts a fresh
 call and clears the failure. A store refusal ends the answer effect after
 recording the failure; unexpected errors also reach the host's effect reporter.
 
-A model request a restart or deploy cut off after it was sent is one its session
-never asks again, since it may have reached the provider (the session first
-collects the provider's result where the model can give one). The build asks for
-the same work again instead: a new call under the same key, so a deploy never
-costs the work. The new call waits on a `wake` until the rollout that cut it has
-passed (`AGAIN`: a minute, doubling), since one sent at once dies in the same
-rollout. After `ASKS` (5) calls under one key, the next cut-off writes
-`failed{reason}`. A late answer cannot fail a newer call.
+A session never asks a cut-off model request again (it first collects the saved
+or provider-held result where there is one). The build asks for the same work
+instead, in a new call under the same key, waiting on a `wake` that starts at a
+minute and doubles to an hour (`AGAIN`):
+
+- A restart or deploy that cut the request before it was sent (the ask has no
+  `submitted{at}`) bought nothing, so it uses up none of the build's tries. The
+  build fails after `CUTS` (30) of those, about a day of waits.
+- A restart that cut it after the send may have been bought. It is not asked
+  again: the build writes `failed{reason}` (`SENT`), and asking again is a new
+  request.
+- Any other interruption is asked again, and the build fails on the `ASKS`th
+  (5th) call under the key.
+
+A late answer cannot fail a newer call.
 
 An output wearing `edge{from,to}` and one relation beside it is a link:
 

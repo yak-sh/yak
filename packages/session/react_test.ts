@@ -2691,8 +2691,9 @@ test('recovery leaves an interrupted nonstream request for inspection', async ()
   let release!: () => void, started!: () => void
   let gate = new Promise<void>((done) => release = done)
   let entered = new Promise<void>((done) => started = done)
-  let model: Model = async () => {
+  let model: Model = async (req) => {
     calls++
+    await req.onSubmit?.()
     started()
     await gate
     return says('late', 'late reply')
@@ -2701,6 +2702,8 @@ test('recovery leaves an interrupted nonstream request for inspection', async ()
   await entered
   let [ask] = (await transcript(g, ids.s)).filter((b) => b.ask)
   assertEquals((ask.attempt as Comp).state, 'inflight')
+  // The send is on record, for whoever finds the ask cut off.
+  assert((await g.get([ask.entity.eid]))[0].submitted)
   await react(g, ids.s, { model, tools: [] })
   release()
   await old

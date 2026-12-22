@@ -628,6 +628,11 @@ ones included. Returned tool calls keep those tools' stable graph identities,
 and execution uses the source ask's offer even when a later input selects
 different tools.
 
+A host that doesn't stream writes `submitted{at}` on each ask it sends itself,
+before the paid request. An ask a restart cut off with no saved result ends
+`interrupted{code: restart}` and `failed{reason}`, and that mark says whether it
+had been sent. A streaming host continues the turn from its transcript instead.
+
 A provider refusal is recorded as `refusal{code}` with its
 `response{body, headers}` beside it. A retryable request wears
 `interrupted{code}` and `provisional{note}` while the effects pool still owes

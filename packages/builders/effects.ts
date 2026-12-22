@@ -26,13 +26,23 @@ let str = (c: Comp | undefined, prop: string): string =>
   c?.[prop] == null ? '' : String(c[prop])
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
-/** How many calls a build makes for one key before a cut-off fails it. */
+/** How many calls a build makes for one key before a cut-off fails it. A call
+ * a restart cut off before anything was sent is not one of them. */
 export let ASKS = 5
-/** How long a cut-off build waits before each ask again, doubling. A deploy
- * rolls out over about a minute and cuts every request in flight as it goes,
- * so an ask sent at once dies in the same rollout, and deploys can come a few
- * minutes apart. */
-export let AGAIN = [60_000, 120_000, 240_000, 480_000]
+/** How many calls a restart may cut off unsent before the build fails: about a
+ * day of waits, so a request that resets its own host is not made for ever. */
+export let CUTS = 30
+/** How long a cut-off build waits before each ask again, doubling to an hour.
+ * A deploy rolls out over about a minute and cuts every request in flight as
+ * it goes, so an ask sent at once dies in the same rollout, and deploys can
+ * come a few minutes apart. */
+export let AGAIN: number[] = [1, 2, 4, 8, 16, 32, 60].map((minutes) =>
+  minutes * 60_000
+)
+/** Why a build fails when a restart cuts off a request already sent. */
+export let SENT = 'A restart cut this request off after it was sent, so it ' +
+  'may have been made and paid for. It was not asked again; asking again ' +
+  'starts a new one.'
 
 let settle = async (
   eid: string,
@@ -139,25 +149,48 @@ async (
       $was: { [BUILD]: { call: token(held.asked.entity.eid) } },
     }])
   }
-  // A request a restart or deploy cut off after it was sent may have reached
-  // the provider, so its session never asks it again. A build asks for the
-  // same work: it asks again in a new call under the same key, once the
-  // rollout that cut it has passed (AGAIN), up to ASKS calls, then fails.
+  // A session never asks a cut-off request again. A build asks for the same
+  // work, so it asks again in a new call under the same key, after a wait
+  // (AGAIN). A restart or deploy is no fault of the request: one it cut before
+  // anything was sent bought nothing and counts only toward CUTS. One it cut
+  // after the send may have been bought, and the session found no saved
+  // answer to it, so the build fails rather than buy it twice. Any other
+  // interruption is asked again up to ASKS calls.
   if (said.ask && said.interrupted && said.failed) {
     let held = await waiting()
     if (!held) return
     let { build, asked } = held
+    let restarted = (a: Bundle) => comp(a, 'interrupted')?.code == 'restart'
+    if (restarted(said) && said.submitted) return await ending(SENT)
     let key = (comp(asked, 'call')?.args as { key?: string } | undefined)?.key
     let tries = (await tx.read(line`.call.source=${build.entity.eid}&*`))
       .filter((c) =>
         (comp(c, 'call')?.args as { key?: string } | undefined)?.key == key
       )
-    if (tries.length >= ASKS) {
+    let asks = await tx.read(
+      line`.ask&.entry.session.session.source.call.source=${build.entity.eid}&*`,
+    )
+    let sources = new Map(
+      (await tx.get(asks.map((a) => str(comp(a, 'entry'), 'session'))))
+        .map((s) => [s?.entity.eid, str(comp(s, 'session'), 'source')]),
+    )
+    // The tries that bought nothing: cut by a restart, with no ask sent.
+    let unsent = new Set(
+      tries.map((c) => c.entity.eid).filter((call) => {
+        let mine = asks.filter((a) =>
+          sources.get(str(comp(a, 'entry'), 'session')) == call
+        )
+        return mine.some(restarted) && !mine.some((a) => a.submitted)
+      }),
+    )
+    let free = unsent.has(asked.entity.eid)
+    let n = free ? unsent.size : tries.length - unsent.size
+    if (n >= (free ? CUTS : ASKS)) {
       return await ending(str(comp(said, 'failed'), 'reason'))
     }
     let again = mint()
     let { to, source, args } = comp(asked, 'call')!
-    let wait = AGAIN[Math.min(tries.length, AGAIN.length) - 1]
+    let wait = AGAIN[Math.min(n, AGAIN.length) - 1]
     let at = new Date(Date.parse((o.now ?? clock)()) + wait).toISOString()
     return await write([{
       entity: build.entity,

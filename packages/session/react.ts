@@ -95,6 +95,7 @@ import {
   type Request,
   RESPONSE,
   spent,
+  submitCall,
   TOOL,
   type Tool as Declared,
   type ToolCall,
@@ -3070,6 +3071,17 @@ export let react = async (
     let started = () => void (submitted = true)
     req.onSubmit = req.onAck = () => Promise.resolve(started())
     req.onFirst = started
+  }
+  // A host that streams continues a cut-off turn from its transcript. Any
+  // other records on the ask that it is being sent, before the paid request,
+  // so a restart leaves word of which side of the send it cut.
+  if (!deps.streaming && !executor && g.vocab.comp('submitted')) {
+    let call = ask.entity.eid, before = req.onSubmit, marked = false
+    req.onSubmit = async () => {
+      if (!marked) await submitCall(g, call, new Date().toISOString())
+      marked = true
+      await before?.()
+    }
   }
   let reply: Reply
   let requestedAt: number | undefined

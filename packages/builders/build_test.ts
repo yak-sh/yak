@@ -25,7 +25,7 @@ import { build, runs } from './tools.ts'
 import { builderDoc } from './vocab.ts'
 import { code as coded } from './code.ts'
 import { loadTools } from '@yaks/graph/tools'
-import { AGAIN, ASKS } from './effects.ts'
+import { AGAIN, ASKS, CUTS, SENT } from './effects.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -1149,7 +1149,8 @@ for (let failure of ['interrupted', 'refusal']) {
   })
 }
 
-test('a model request a restart cut off asks again after the rollout, then fails its build', async () => {
+// A build of a model builder, and a way to cut off the ask its call makes.
+let cutting = async () => {
   let { g, runner } = await shop({ now: noon })
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
@@ -1157,37 +1158,67 @@ test('a model request a restart cut off asks again after the rollout, then fails
   }])
   let build = await runOf(g, ['a'])
   let reason = 'Unfinished dispatched request; inspect before retry'
-  let cut = async () => {
+  let cut = async (code: string, sent = false) => {
     await drive(g, runner, build)
     let call = comp(await one(g, build), 'build')?.call
     let [session] = await rows(g, `.session.source=${call}`)
+    let ask = crypto.randomUUID()
     await g.apply([{
-      ...asked(session.entity.eid, 2, crypto.randomUUID(), 'interrupted'),
+      ...asked(session.entity.eid, 2, ask, 'interrupted'),
+      interrupted: { code },
       failed: { reason },
-    }])
+      ...sent ? { submitted: { at: noon() } } : {},
+    }], { trusted: true })
   }
+  // The wake the build's newest call waits on.
+  let waits = async () => {
+    let now = comp(await one(g, build), 'build')?.call
+    let again = (await calls(g, build)).find((c) => c.entity.eid == now)
+    return Date.parse(String(comp(again, 'wake')?.at)) - Date.parse(noon())
+  }
+  return { g, build, cut, waits, reason }
+}
+
+test('a model request cut off asks again after a wait, up to ASKS calls', async () => {
+  let { g, build, cut, waits, reason } = await cutting()
   for (let n = 1; n < ASKS; n++) {
     let before = comp(await one(g, build), 'build')?.call
-    await cut()
+    await cut('inference_interrupted')
     let b = await one(g, build)
     assertEquals(comp(b, 'failed'), undefined)
     let all = await calls(g, build)
     assertEquals(all.length, n + 1)
     let now = comp(b, 'build')?.call
     assert(now != before && all.some((c) => c.entity.eid == now))
-    // Asked again once the deploy that cut it has rolled out.
-    let again = all.find((c) => c.entity.eid == now)
-    assertEquals(
-      comp(again, 'wake')?.at,
-      new Date(Date.parse(noon()) + AGAIN[n - 1]).toISOString(),
-    )
+    assertEquals(await waits(), AGAIN[n - 1])
     let keys = new Set(all.map((c) => (comp(c, 'call')?.args as Comp).key))
     assertEquals(keys.size, 1)
   }
-  await cut()
+  await cut('inference_interrupted')
   assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
   await asking(g, g.vocab)()
   assertEquals((await calls(g, build)).length, ASKS)
+})
+
+test('a restart that cuts a request off unsent uses up none of its tries', async () => {
+  let { g, build, cut, waits, reason } = await cutting()
+  for (let n = 1; n <= ASKS; n++) {
+    await cut('restart')
+    assertEquals(await waits(), AGAIN[Math.min(n, AGAIN.length) - 1])
+  }
+  await cut('inference_interrupted')
+  assertEquals(await waits(), AGAIN[0])
+  for (let n = ASKS + 1; n < CUTS; n++) await cut('restart')
+  assertEquals(comp(await one(g, build), 'failed'), undefined)
+  await cut('restart')
+  assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
+})
+
+test('a restart that cuts off a sent request fails the build without asking again', async () => {
+  let { g, build, cut } = await cutting()
+  await cut('restart', true)
+  assertEquals(comp(await one(g, build), 'failed')?.reason, SENT)
+  assertEquals((await calls(g, build)).length, 1)
 })
 
 test('model tool opens a session using content.body, then adapts its reply', async () => {
