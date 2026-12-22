@@ -494,12 +494,19 @@ export async function decided(
     ...has('decision') && has('decided') ? [line`.decision .decided`] : [],
     ...has('design') ? [line`.design`] : [],
   ]
-  let hits = (await Promise.all([
-    memories && has('memory') ? ask(line`(${sub(at)}) .memory`, 6) : [],
-    settled.length
-      ? ask(line`(${sub(at)}) (${sub(joined(settled, '|'))})`, 3)
+  // One search at a time: a reader answers two reads at once (@yaks/cli
+  // read_thread.ts), and the earlier-words search beside these has the other
+  // lane. Asked together, the second took the lane that search gave up, and
+  // the words it had ranked at 418 ms were still waiting to be read at 700
+  // (T-7729).
+  let hits = [
+    ...memories && has('memory')
+      ? await ask(line`(${sub(at)}) .memory`, 6)
       : [],
-  ])).flat()
+    ...settled.length
+      ? await ask(line`(${sub(at)}) (${sub(joined(settled, '|'))})`, 3)
+      : [],
+  ]
   let ids = hits.filter((h) => h.similarity >= floor)
     .sort((a, b) => b.similarity - a.similarity).map((h) => h.entity)
   if (!ids.length) return []

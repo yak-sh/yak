@@ -128,7 +128,8 @@ test('a meaning that fails rejects the recall, and leaves no read unheard', asyn
     meaning: () => (failed++, Promise.reject(new Error('no model'))),
   })
   equal(await asked.then(() => '', (e: Error) => e.message), 'no model')
-  equal(failed, 3)
+  // The words' search and the memories'; decisions wait on the memories.
+  equal(failed, 2)
 })
 
 let lexicalReads = 0
@@ -256,6 +257,58 @@ test('the author name is read first, and the earlier-words search is asked befor
     true,
   )
   equal(note.includes('Attachments are immutable files'), true)
+})
+
+test('ranked words are read as soon as a lane frees, not behind the decisions search', async () => {
+  // A reader of two lanes, each read finished by hand.
+  type Job = { name: string; run: () => void }
+  let running: Job[] = [], waiting: Job[] = []
+  let drain = () => {
+    while (running.length < 2 && waiting.length) running.push(waiting.shift()!)
+  }
+  let lane = <T>(name: string, value: T) =>
+    new Promise<T>((done) => {
+      waiting.push({ name, run: () => done(value) })
+      drain()
+    })
+  let finish = async (name: string) => {
+    let at = running.findIndex((j) => j.name == name)
+    equal(at >= 0, true)
+    running.splice(at, 1)[0].run()
+    drain()
+    await new Promise((done) => setTimeout(done))
+  }
+  let names = () => running.map((j) => j.name).sort()
+  let recalled = earlier({
+    ...g,
+    get: (ids: string[]) =>
+      lane(
+        'rows of ' + ids,
+        [...rows, ...kept].filter((b) => ids.includes(b.entity.eid)),
+      ),
+  } as unknown as Graph, {
+    person: 'person',
+    name: 'Ada',
+    words: 'where should attachment files live',
+    before: '2026-02-01T00:00:00Z',
+    meaning: (_, { within = '' } = {}) => {
+      let [name, entity] = within.includes('.memory')
+        ? ['memories', 'm']
+        : within.includes('.decision')
+        ? ['decisions', 'd']
+        : ['words', 'input']
+      return lane(name, [{ entity, similarity: .9, excerpt: '' }])
+    },
+  })
+  await new Promise((done) => setTimeout(done))
+  equal(names(), ['memories', 'words'])
+  await finish('words')
+  equal(names(), ['memories', 'rows of input'])
+  await finish('rows of input')
+  await finish('memories')
+  await finish('decisions')
+  await finish('rows of m,d')
+  equal((await recalled).includes('immutable files'), true)
 })
 
 test('a floor keeps only the memories and decisions at least that near', async () => {
