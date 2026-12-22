@@ -282,6 +282,7 @@ export type Facet = {
   home?: Home
   tabs?: Offer[]
   pinned?: Pinned
+  ranking?: string
   icons?: Record<string, IconNode>
 }
 
@@ -320,6 +321,7 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
     tabs: facets.flatMap((f) => f.tabs ?? []),
     destinations: facets.flatMap((f) => f.destinations ?? []),
     pinned: facets.flatMap((f) => f.pinned ? [f.pinned] : []),
+    ranking: facets.find((f) => f.ranking)?.ranking,
   })
   for (let f of facets) learnGlyphs(f.icons ?? {})
   return () => {

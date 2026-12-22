@@ -30,6 +30,10 @@ export let home = {
   },
 }
 
+/** The order a list of open tasks reads in (./queue.ts): the order to take
+ * them up. */
+export let ranking = 'queue'
+
 /** The sidebar's pages: a key for the address, a name, an icon, a query. */
 export let destinations = [
   {

@@ -65,8 +65,11 @@ test('Entity mounts hooks with the original Ent and extra props', async () => {
 
 test('query groups preserve chosen tabs and default faces', () => {
   let project = fixture({ doc: { title: 'Project' }, project: {} })
-  assertEquals(resolve(project).view, 'List')
-  assertEquals(applicable(project).includes('Full'), true)
+  assertEquals(resolve(project).view, 'Full')
+  assertEquals(
+    applicable(fixture({ project: {}, board: {} }))[0],
+    'List',
+  )
   assertEquals(applicable(project).includes('Dashboard'), true)
   assertEquals(
     applicable(fixture({ project: {} })).includes('Dashboard'),

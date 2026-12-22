@@ -15,6 +15,7 @@ import { orderOf, parseQuery, windowOf } from '../../query.ts'
 import { block, Button, Cards, Rows } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { menuAt } from '../nav.tsx'
+import { rankingOffer } from '../offers.ts'
 import { useFilteredQuery, usePassOf } from '../Filter.tsx'
 import { dragData } from '../drag.ts'
 import { usePinned, usePinTargets } from '../subscriptions.ts'
@@ -105,16 +106,17 @@ export let QueryList = (
     let preds = parseQuery(query)
     bound = windowOf(preds).limit ?? Infinity
     if (!orderOf(preds)) {
-      // Open tasks read in the order to take them up. Ranking every task
-      // ever filed costs the server a second, so a list of all of them stays
-      // newest first.
+      // Open tasks read in the order to take them up. Ranking every task ever
+      // filed costs the server a second, so a list of all of them stays newest
+      // first.
+      let rank = rankingOffer()
       if (
-        vocab.prop('filed', 'rank') &&
+        rank &&
         preds.some((p) =>
           p.comp == 'task' && p.prop == 'status' && p.op == '' &&
           !/done|cancelled/.test(p.value)
         )
-      ) line += '&.order=queue'
+      ) line += `&.order=${rank}`
       else if (vocab.prop('entity', 'num')) line += '&.order=-entity.num'
       else if (vocab.prop('created', 'at')) line += '&.order=-created.at'
     }

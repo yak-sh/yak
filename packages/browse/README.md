@@ -147,10 +147,11 @@ Table, Grid or Split) and the table's columns chosen on it later (boards.ts).
 Its columns view (Board) is a tab to choose, never what opens.
 
 A list whose query selects open tasks, and names no order of its own, is in the
-order to take them up (`.order=queue`, @yaks/project). A task's row says its
-title, the day it is due by, what blocks it and the open tasks that wait for it
-(`requires`), and none of its filing: no priority, project, assignee or id. A
-project opens on its open tasks.
+order a package offers as `ranking`: @yaks/project's is the order to take them
+up (`.order=queue`). A task's row says its title, the day it is due by, what
+blocks it and the open tasks that wait for it (`requires`), and none of its
+filing: no priority, project, assignee or id. A project that keeps a board opens
+on its open tasks.
 
 ## Creating entities
 
@@ -298,6 +299,7 @@ package's facet before the app paints, and takes in these exports:
 | `destinations` | pages listed in the sidebar                                      |
 | `home`         | the owner's home page                                            |
 | `pinned`       | lines in the sidebar under home, each leading to one entity      |
+| `ranking`      | the `.order=` of a list of open tasks that names none            |
 | `tabs`         | views offered as tabs on the entities they draw                  |
 | `icons`        | Lucide glyphs, by the names its destinations, home and tabs wear |
 

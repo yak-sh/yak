@@ -134,15 +134,16 @@ define([
     match: parse('.canvas'),
     Render: (props) => <List {...props} />,
   },
-  // A project lists its open tasks, most urgent first, ahead of everything
-  // else filed under it (its board's query).
+  // A project lists its open tasks, ahead of everything else filed under it
+  // (its board's query). `board` is the word an app's store is not lent, so a
+  // `project` of an app's own draws as it did.
   {
     view: 'List',
-    match: parse('.project'),
+    match: parse('.project .board'),
     Render: ({ e }) => (
       <QueryList
         eid={e.eid}
-        query={`.task.status=open,wip&.filed.project->${e.eid}&.order=queue`}
+        query={`.task.status=open,wip&.filed.project->${e.eid}`}
       />
     ),
   },

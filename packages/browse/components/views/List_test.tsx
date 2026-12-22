@@ -9,6 +9,8 @@ import type { Bundle } from '@yaks/graph'
 import { applyLocal, cache, config, ent } from '../../live.ts'
 import { host, reader } from '../../host_testing.ts'
 import { entityPath } from '../../url.ts'
+import { ranking } from '@yaks/project/views'
+import { offerPlaces } from '../offers.ts'
 import { until } from '../../testing.ts'
 import { idOf, uuid } from '../../types.ts'
 
@@ -97,6 +99,7 @@ test('a list of open tasks asks for them in the order to take them up', async ()
   config.host = 'browser.test'
   cache.value = {}
   let wire = host()
+  offerPlaces({ ranking })
   let mounted = mount(<QueryList eid='tasks' query='.task.status=open' />)
   try {
     await until(() =>
@@ -105,6 +108,7 @@ test('a list of open tasks asks for them in the order to take them up', async ()
   } finally {
     mounted.free()
     wire.free()
+    offerPlaces({})
     cache.value = {}
     config.host = prior
   }

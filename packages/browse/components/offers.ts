@@ -39,21 +39,23 @@ let offered: {
   tabs: Offer[]
   destinations: Destination[]
   pinned: Pinned[]
+  ranking?: string
 } = { tabs: [], destinations: [], pinned: [] }
 
 /** Set what the configured packages offer: a home page, and every tab and
  * destination in the order the packages come. The function returned puts
  * back what was offered before. */
 export let offerPlaces = (
-  { home, tabs = [], destinations = [], pinned = [] }: {
+  { home, tabs = [], destinations = [], pinned = [], ranking }: {
     home?: Home
     tabs?: Offer[]
     destinations?: Destination[]
     pinned?: Pinned[]
+    ranking?: string
   },
 ): () => void => {
   let prior = offered
-  offered = { home, tabs, destinations, pinned }
+  offered = { home, tabs, destinations, pinned, ranking }
   return () => {
     offered = prior
   }
@@ -61,6 +63,10 @@ export let offerPlaces = (
 
 /** The home page a package offers, if one does. */
 export let homeOffer = (): Home | undefined => offered.home
+
+/** The `.order=` a package offers for lists of open tasks. Only a host whose
+ * packages rank that way offers one: a store without the ranking refuses it. */
+export let rankingOffer = (): string | undefined => offered.ranking
 
 /** The pins packages offer, in the order the packages come. */
 export let pinnedOffers = (): Pinned[] => offered.pinned

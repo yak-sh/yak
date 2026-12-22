@@ -265,13 +265,13 @@ match(said, {
 
 ## Exports
 
-| import                | has                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/project`       | `projects`, `projectDoc`, `PROJECT`, `FILED`, `BOARD`, `VENTURE`, `guarding`, `unroutable`, `lineage` and `nesting`, the hook that keeps projects a tree |
-| `@yaks/project/vocab` | the vocabulary documents, `docs`                                                                                                                         |
-| `@yaks/project/graph` | `plugins(host)`, `extend`, `QUEUE` and `QUIET`                                                                                                           |
-| `@yaks/project/tools` | `runs(host, options)`                                                                                                                                    |
-| `@yaks/project/views` | `destinations`, the Projects and Saved searches sidebar pages; `home`, the owner's Asks (open work assigned to them, in queue order, with a count)       |
+| import                | has                                                                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/project`       | `projects`, `projectDoc`, `PROJECT`, `FILED`, `BOARD`, `VENTURE`, `guarding`, `unroutable`, `lineage` and `nesting`, the hook that keeps projects a tree               |
+| `@yaks/project/vocab` | the vocabulary documents, `docs`                                                                                                                                       |
+| `@yaks/project/graph` | `plugins(host)`, `extend`, `QUEUE` and `QUIET`                                                                                                                         |
+| `@yaks/project/tools` | `runs(host, options)`                                                                                                                                                  |
+| `@yaks/project/views` | `destinations`, the Projects and Saved searches sidebar pages; `home`, the owner's Asks (open work assigned to them, in queue order, with a count); `ranking`, `queue` |
 
 ```ts
 import { destinations } from '@yaks/project/views'
