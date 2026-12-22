@@ -720,6 +720,11 @@ test("each support conversation is copied to the owner as its own thread, both s
         ]], { completed: true }),
         { text: long, complete: true },
       ],
+      // Completed without a word, then completed again: one letter.
+      [
+        thread('t2', ann, `Mailbox\n${long}`, [], { completed: true }),
+        { complete: true },
+      ],
       [
         thread('t2', ann, `Mailbox\n${long}`, [], { completed: true }),
         { complete: true },
@@ -737,15 +742,13 @@ test("each support conversation is copied to the owner as its own thread, both s
     [
       [
         'Ann Lee: Mailbox',
-        `Ann: Mailbox\n${long.trim()}`,
-        'Settled.',
+        `Ann: Mailbox\n${long.trim()}\n\nSettled.`,
       ],
       [
         'Ann Lee: The board scrolls sideways.',
-        'Ann: The board scrolls sideways. On my phone.',
+        'Ann: The board scrolls sideways. On my phone.\n\n' +
         'We answered: Fixed.\n\nStill open.',
-        'Ann: Still.',
-        `We answered: ${long.trim()}\n\nSettled.`,
+        `Ann: Still.\n\nWe answered: ${long.trim()}\n\nSettled.`,
       ],
     ],
   )

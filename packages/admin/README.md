@@ -245,12 +245,12 @@ downloading its screenshot both require a platform owner.
 yaks.app. With `copy` set, the box sends the first address listed a copy of the
 conversation as letters from `copyFrom`, the way @yaks/mail's `bcc` copies
 letters and @yaks/phone's `copy` copies texts. Each conversation is one mail
-thread, its subject the person and what they asked about, and each side is one
-short letter: "Ann: …" for what they said, "We answered: …" for the answer, the
-newest saying whether it is settled, each ending with the link to the
-conversation. An answer copies whatever of the conversation was not sent yet, in
-order. No copy is sent for a thread the owner opened himself, one opened by
-someone signed out, or one of a test account (@yaks/platform/bots `testIs`).
+thread, its subject the person and what they asked about, and each answer is one
+letter in it: whatever of the conversation was not sent yet, in order ("Ann: …"
+for what they said, "We answered: …" for the answer), then whether it is settled
+and the link to the conversation. Completing a conversation already sent whole
+sends nothing. No copy is sent for a thread the owner opened himself, one opened
+by someone signed out, or one of a test account (@yaks/platform/bots `testIs`).
 
 ```json
 {

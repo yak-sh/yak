@@ -8,12 +8,13 @@
 // himself, or nobody's (a test account, @yaks/platform/bots `testIs`).
 //
 // Each conversation is one mail thread under one subject, the person and what
-// they asked about, and each side of it is one letter carrying the whole message: "Ann: …" for
-// what they said, "We answered: …" for us, the newest saying whether it is
-// settled, each ending with the one link to the conversation. An answer copies
-// whatever of the conversation the owner has not been sent yet, in order, so
-// the thread reads as the conversation. A copy's eid derives from what it
-// copies, so a call tried again finds the copy it already wrote.
+// they asked about, and each answer is one letter in it, however much it has to
+// carry: whatever of the conversation the owner has not been sent yet, in
+// order, each side whole ("Ann: …" for what they said, "We answered: …" for
+// us), then whether it is settled and the one link to the conversation.
+// Completing a conversation he already has every word of sends nothing. A
+// letter's eid derives from the newest turn it carries, so a call tried again
+// finds the letter it already wrote.
 
 import type { Bundle, Eid, ReadTx } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
@@ -32,7 +33,7 @@ type Turn = {
   fixes?: { eid: string; title: string | null }[]
 }
 
-/** The copy of `said`, a message or a completion: derived, so it is found. */
+/** The letter whose newest turn is `said`: derived, so it is found. */
 export let copyEid = (said: string): Eid => identityEid('support_copy', [said])
 
 /// short('One. Two.', 20) -> 'One. Two.'
@@ -60,46 +61,42 @@ export let named = (t: SupportThread): string =>
 export let subject = (t: SupportThread) =>
   `${named(t)}: ${about(t.words ?? t.title)}`
 
-/** The conversation as turns, oldest first: its opening words, its messages,
- * and our completion where this call completed it without a word. */
-let turns = (t: SupportThread, a: Answered): Turn[] => [
+/** The conversation as turns, oldest first: its opening words, then its
+ * messages. */
+let turns = (t: SupportThread): Turn[] => [
   { id: t.eid, from: 'person', words: t.words ?? t.title },
   ...(t.messages ?? []).map((m) => ({ ...m, id: m.eid })),
-  ...a.complete && !a.said
-    ? [{
-      id: `${t.eid}|completed|${t.completed?.at ?? ''}`,
-      from: 'platform' as const,
-      words: '',
-    }]
-    : [],
 ]
 
-/** What one turn's copy says, and whether the conversation is settled when
- * it is the newest. */
-export let letter = (t: SupportThread, turn: Turn, newest: boolean) => {
-  let said = turn.from == 'person'
-    ? `${named(t).split(' ')[0]}: ${turn.words.trim()}`
-    : turn.words
-    ? `We answered: ${turn.words.trim()}`
+/** What one letter says: `fresh`, the turns it carries, and whether the
+ * conversation is settled. */
+export let letter = (t: SupportThread, fresh: Turn[]) => {
+  let said = fresh.flatMap((turn) => [
+    !turn.words
+      ? ''
+      : turn.from == 'person'
+      ? `${named(t).split(' ')[0]}: ${turn.words.trim()}`
+      : `We answered: ${turn.words.trim()}`,
+    ...(turn.fixes ?? []).map((f) => `Fix: ${f.title ?? f.eid}`),
+  ])
+  let settled = t.completed
+    ? 'Settled.'
+    : fresh.at(-1)?.from == 'platform'
+    ? 'Still open.'
     : ''
-  let fixes = (turn.fixes ?? []).map((f) => `Fix: ${f.title ?? f.eid}`)
-  let settled = newest && turn.from == 'platform'
-    ? t.completed ? 'Settled.' : 'Still open.'
-    : ''
-  return [said, ...fixes, settled, `[Open the conversation](${t.link})`]
+  return [...said, settled, `[Open the conversation](${t.link})`]
     .filter(Boolean).join('\n\n')
 }
 
-/** The letter copying `turn` to the entity `to`, answering `before`. */
+/** The letter copying `fresh` to the entity `to`, answering `before`. */
 export let copyOf = (
   t: SupportThread,
-  turn: Turn,
-  newest: boolean,
+  fresh: Turn[],
   copy: { to: Eid; from: string },
   before?: Eid,
 ): Bundle => ({
-  entity: { eid: copyEid(turn.id) },
-  doc: { title: subject(t), body: letter(t, turn, newest) },
+  entity: { eid: copyEid(fresh.at(-1)!.id) },
+  doc: { title: subject(t), body: letter(t, fresh) },
   mail: { from: copy.from, ...before ? { reply_to: before } : {} },
   deliver: { to: copy.to },
 })
@@ -122,7 +119,7 @@ export let copying = async (
   if (a.said && !t.messages?.some((m) => m.from == 'platform')) return []
   let email = t.who?.email?.toLowerCase()
   if (email && owners.some((o) => o.toLowerCase() == email)) return []
-  let all = turns(t, a)
+  let all = turns(t)
   let sent = new Set(
     (await tx.get(all.map((s) => copyEid(s.id)))).map((r) => r.entity.eid),
   )
@@ -134,14 +131,6 @@ export let copying = async (
   let before = last < 0 ? undefined : copyEid(all[last].id)
   return [
     ...known ? [] : [{ entity: { eid: to }, email: { address: owner } }],
-    ...fresh.map((turn, i) =>
-      copyOf(
-        t,
-        turn,
-        i == fresh.length - 1,
-        { to, from },
-        i ? copyEid(fresh[i - 1].id) : before,
-      )
-    ),
+    copyOf(t, fresh, { to, from }, before),
   ]
 }
