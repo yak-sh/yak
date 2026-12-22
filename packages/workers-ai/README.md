@@ -1,22 +1,48 @@
 # @yaks/workers-ai
 
-Cloudflare Workers AI as an `@yaks/model` model, through the `AI` binding a
-Worker is given. The binding is the authorization: there is no API key, no
-endpoint and nothing to sign in to. Outside a Worker there is no binding, and so
-no model.
+Cloudflare Workers AI as an [@yaks/model](../model) model, through the `AI`
+binding a Worker is given. The binding is the authorization: there is no API
+key, no endpoint and nothing to sign in to. Outside a Worker there is no
+binding, and so no model.
+
+## Terms
+
+- The **binding** is a Worker's `env.AI`, named by its Wrangler configuration
+  (`Binding`): `run(model, input, options)`.
+- A **model** here is @yaks/model's `Model`: it takes a **request** (`Request`:
+  the model's name, conversation **items** and tools) and answers a **reply**
+  (`Reply`).
+- A `ModelError` is an expected failure carrying a `code`.
+
+## Ask a model
+
+`workersAi(env.AI)` is the model. The binding here and below is a stand-in that
+answers without inference.
 
 ```ts
 import { type Binding, workersAi } from '@yaks/workers-ai'
+import { equal } from '@yaks/testing'
 
-// `ai` is a Worker's `env.AI`: the binding its Wrangler configuration names.
-const hello = async (ai: Binding) => {
-  const reply = await workersAi(ai)({
-    model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
-    items: [{ kind: 'user', text: 'Hello' }],
-    tools: [],
-  })
-  return reply.items
+let ai: Binding = {
+  run: async () => ({
+    response: 'Looking.',
+    tool_calls: [{ name: 'look', arguments: { q: 1 } }],
+    usage: { prompt_tokens: 10, completion_tokens: 3, total_tokens: 13 },
+  }),
 }
+let reply = await workersAi(ai)({
+  model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  items: [{ kind: 'user', text: 'Hello' }],
+  tools: [{ name: 'look', description: 'Look', parameters: {} }],
+})
+equal(reply.items.map((i) => i.kind), ['assistant', 'call'])
+let [, call] = reply.items
+equal(call.kind == 'call' && [call.name, call.args], ['look', '{"q":1}'])
+equal(reply.usage, {
+  input_tokens: 10,
+  output_tokens: 3,
+  total_tokens: 13,
+})
 ```
 
 Model identifiers are Workers AI's own `@cf/…` names. Tool use depends on the
@@ -50,6 +76,16 @@ the binding (a meter counting a call made without this package): it reads a chat
 model's `prompt_tokens` and `completion_tokens`, and the `input_tokens` and
 `output_tokens` a structured model reports.
 
+```ts
+import { usageOf } from '@yaks/workers-ai'
+import { equal } from '@yaks/testing'
+
+equal(usageOf({ usage: { input_tokens: 7, output_tokens: 2 } }), {
+  input_tokens: 7,
+  output_tokens: 2,
+})
+```
+
 ## Typed questions
 
 A request carrying `questions` goes to a structured model such as Jev
@@ -60,6 +96,25 @@ items; its `answers` are the model's, by question name, each keeping `type`,
 questions refuses them at the binding. A reply that carries no `answers` is one
 this package cannot read, and throws a plain `Error`: a defect to report, not a
 refusal to expect.
+
+```ts
+import { workersAi } from '@yaks/workers-ai'
+import { equal } from '@yaks/testing'
+
+let jev = workersAi({
+  run: async () => ({
+    state: 'Completed',
+    result: { answers: { open: { type: 'noul', noul: 0.9 } } },
+  }),
+})
+let reply = await jev({
+  model: 'typesafe/jev',
+  items: [{ kind: 'user', text: 'The door stands open.' }],
+  tools: [],
+  questions: { open: { type: 'noul', instructions: 'The door is open.' } },
+})
+equal(reply.answers, { open: { type: 'noul', noul: 0.9 } })
+```
 
 The whole reply arrives at once, so `onText` is called once with all of its
 text. `signal` is checked before the call and after it; the binding call itself
@@ -83,16 +138,35 @@ too. A model gated behind a license the account has not accepted (Workers
 AI's 5016) throws one coded `model`: it is not offered until the account holder
 accepts the license, so the message never tells the caller to accept it. A name
 Workers AI has no model by (its 5007) throws one coded `model` too, with the
-binding's message. An image item throws `ModelError` with code `image`, since
-images are not sent. A `ModelError` the binding throws itself (a binding that
+binding's message. An image item is sent as an `image_url` part (a structured
+model gets `images` beside its state), and a document item throws `ModelError`
+with code `document`. A `ModelError` the binding throws itself (a binding that
 meters its caller, say) and anything else it throws are passed on as they were
 thrown. That includes an input the model refuses (5006 and its kin), since an
 input this package builds is a defect; `unfit(e)` tells one apart, for a door
 that passes its caller's input through whole.
 
-Tests use a stand-in binding, not paid inference.
+```ts
+import { unfit, workersAi } from '@yaks/workers-ai'
+import { ModelError } from '@yaks/model'
+import { equal, throws } from '@yaks/testing'
 
-## Native image generation
+let busy = workersAi({
+  run: () => Promise.reject(new Error('3046: Request timeout')),
+})
+let error = await throws(() =>
+  busy({ model: '@cf/x/y', items: [{ kind: 'user', text: 'Hi' }], tools: [] })
+)
+equal((error as ModelError).code, 'busy')
+equal(unfit(new Error("5006: Error: oneOf at '/' not met")), true)
+```
+
+## Native calls
+
+A **native** call passes the caller's own input to the binding and answers what
+the model said (see [As a plugin](#as-a-plugin)). The rules below apply to it.
+
+### Native image generation
 
 For `@cf/black-forest-labs/flux-1-schnell`, the native `run` door (including an
 app's `./api/ai/run`) accepts `prompt` and optional `steps` (default 4, maximum
@@ -137,6 +211,38 @@ direct. `workersAi(binding, {gateway: 'name'})` selects a host's gateway, and
 `routing(model, options, gateway?)` gives raw binding callers the same routing
 while preserving affinity headers and an explicit gateway.
 
+With storage, a track comes back as an artifact of the reply:
+
+```ts
+import { audioPrice, workersAi } from '@yaks/workers-ai'
+import { memoryBlobs } from '@yaks/blob'
+import { artifactStore } from '@yaks/blob/identify'
+import { equal } from '@yaks/testing'
+
+// One MP3 frame.
+let mp3 = new Uint8Array(576)
+mp3.set([255, 251, 180, 0])
+
+let model = workersAi({
+  run: async () => ({
+    state: 'Completed',
+    result: { audio: 'https://audio.example/song.mp3' },
+  }),
+}, {
+  media: { store: artifactStore(memoryBlobs()) },
+  fetch: async () => new Response(mp3),
+})
+let reply = await model({
+  model: 'minimax/music-2.6',
+  items: [{ kind: 'user', text: 'A slow waltz' }],
+  input: { is_instrumental: true },
+  tools: [],
+})
+equal(reply.artifacts?.map((a) => a.media_type), ['audio/mpeg'])
+equal(reply.cost, 0.15)
+equal(audioPrice('elevenlabs/music-v2', {}, 10), 0.025)
+```
+
 ## Recovering generated media
 
 A host supplies `receipts: MediaReceipts` backed by private secure storage. The
@@ -148,6 +254,51 @@ record, never in transcript text or delivery errors.
 request generation. A saved reply makes repeated recovery return the same
 artifact. `Request.call` attributes it to its original ask; `onMedia` records
 known cost before delivery. A failed receipt write stops delivery.
+
+```ts
+import { workersAi } from '@yaks/workers-ai'
+import type { MediaReceipt, MediaReceipts } from '@yaks/model'
+import { memoryBlobs } from '@yaks/blob'
+import { artifactStore } from '@yaks/blob/identify'
+import { equal, throws } from '@yaks/testing'
+
+let held = new Map<string, MediaReceipt>()
+let receipts: MediaReceipts = {
+  read: async (call) => held.get(call),
+  save: async (receipt) => void held.set(receipt.call, receipt),
+}
+let generated = 0, down = true
+let mp3 = new Uint8Array(576)
+mp3.set([255, 251, 180, 0])
+let model = workersAi({
+  run: async () => {
+    generated++
+    return {
+      state: 'Completed',
+      result: { audio: 'https://audio.example/song.mp3' },
+    }
+  },
+}, {
+  receipts,
+  media: { store: artifactStore(memoryBlobs()) },
+  fetch: async () => {
+    if (down) throw new Error('offline')
+    return new Response(mp3)
+  },
+})
+await throws(() =>
+  model({
+    call: 'ask-1',
+    model: 'minimax/music-2.6',
+    items: [{ kind: 'user', text: 'A slow waltz' }],
+    input: { is_instrumental: true },
+    tools: [],
+  })
+)
+down = false
+let reply = await model.recover!('ask-1')
+equal([reply.artifacts?.length, generated], [1, 1])
+```
 
 On yaks.app an editor posts `{"call":"<original ask eid>"}` to
 `./api/ai/recover`. This also accounts an already attached recording, without
@@ -172,8 +323,8 @@ usage's cost. The account's spent credit is reported through `spending.report`;
 an input the model refuses (`unfit`) is refunded and refused as `bad_request`.
 It answers what the model said, out of AI Gateway's envelope.
 
-Existing native calls to the retired `@cf/myshell-ai/melotts` still take
-`{prompt, lang?}` and return `{audio}` containing base64 MP3. English (the
+A native call to `@cf/myshell-ai/melotts`, which Cloudflare has retired, takes
+`{prompt, lang?}` and returns `{audio}` containing base64 MP3. English (the
 default) and Spanish use Deepgram Aura-2 at its published character rate; other
 languages are refused rather than voiced in the wrong language.
 
@@ -204,3 +355,25 @@ to `dim` and renormalized. An input the model will not take is `Refused`, so
 Workers AI's side (`3048: Unknown internal error`) is asked again after its
 pauses. Where no binding is lent, it lends nothing. `embedder(options)` makes
 one directly.
+
+```ts
+import { embedders } from '@yaks/workers-ai/graph'
+import { equal } from '@yaks/testing'
+
+let ai = {
+  run: async (_model: string, input: unknown) => ({
+    data: (input as { text: string[] }).text.map(() => [2, 0, 0]),
+  }),
+}
+let embedder = embedders({}, { ai })['workers-ai']({
+  model: '@cf/qwen/qwen3-embedding-0.6b',
+  dim: 2,
+})
+equal([...await embedder.embed('hello')], [1, 0])
+```
+
+## Limits
+
+Workers AI keeps nothing between requests, is sent no documents and cannot
+interrupt a binding call under way. Choosing models and prices for a host is
+[@yaks/model](../model)'s.
