@@ -506,22 +506,22 @@ let fields = {
       script: {
         type: 'string',
         description:
-          'the async function body to run; omit it to read the declarations',
+          'async function body with return and await; omit to read generated TypeScript declarations',
       },
       search: {
         type: 'string',
-        description: 'words that find tools among the declarations',
+        description: 'words to find tools by',
       },
       offset: {
         type: 'integer',
         minimum: 0,
-        description: 'how many found declarations to skip',
+        description: 'tools to skip',
       },
       limit: {
         type: 'integer',
         minimum: 1,
         maximum: 20,
-        description: 'the most declarations to answer',
+        description: 'most tools to answer',
       },
     },
     additionalProperties: false,
@@ -559,7 +559,7 @@ export let definition = (
   ...fields,
   description:
     (opts.files
-      ? 'Run JavaScript or TypeScript here. Use an async function body with return and await. Use fs for temporary files under /tmp and app draft files under /apps/<app>. Use fetch for HTTP requests. ' +
+      ? 'Run JavaScript or TypeScript here. Use fs for temporary files under /tmp and app draft files under /apps/<app>. Use fetch for HTTP requests. ' +
         (opts.browser
           ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends, and a DevTools command it leaves unanswered for " +
             `${
@@ -568,7 +568,7 @@ export let definition = (
           : '')
       : 'Use this for bulk reads, imports, reconciles and writes: keep source data and whole tool results inside a short JS/TS function body with return and await. ') +
     pathsOf(providers) +
-    ' calls the same scoped tools, returning MCP content and structuredContent. Check isError before using a result. The answer is your return value plus a receipt per call; each receipt id names its call, not a kept result. Large return values and tool results are kept in the graph; the answer gives their id, size, shape and preview. Use await results.read(id) to load a kept result. Omit script to read generated TypeScript declarations, with search, offset and limit for discovery. ' +
+    ' calls the same scoped tools, returning MCP content and structuredContent. Check isError before using a result. The answer is your return value plus a receipt per call; each receipt id names its call, not a kept result. Large return values and tool results are kept in the graph; the answer gives their id, size, shape and preview. Use await results.read(id) to load a kept result. ' +
     `${(opts.limits ?? LIMITS).wallMs / 1000}s wall, ${
       (opts.limits ?? LIMITS).cpuMs
     }ms CPU, 128MiB isolate, ${
