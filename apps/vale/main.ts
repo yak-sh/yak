@@ -50,6 +50,7 @@ import {
   meshed,
   template,
   useBuildingDesigns,
+  useGraph,
   useThemeRows,
 } from './grown.ts'
 import { gateCard } from './gate.ts'
@@ -93,11 +94,13 @@ import {
   groundAt,
   hearthNear,
   hearthOf,
+  keepIn,
   roofOver,
   vale,
   VOXEL,
   withoutSpent,
 } from './terrain.ts'
+import { shelves } from './kept.ts'
 import { TRADES } from './trades.ts'
 import { ledger } from './tradebook.ts'
 import { preview as tradePreview } from './trade-preview.ts'
@@ -140,6 +143,10 @@ addEventListener('resize', fit)
 let base = new URL('api/', document.baseURI)
 await dressVale()
 let opening = connect(base, await vocabulary(base))
+// What the world grows is rows of the page's own graph, which its workers
+// read.
+keepIn(shelves(opening.client))
+useGraph(opening.client.graph)
 // The world, shops, crafting and item pictures read store designs. Start
 // asking who is here alongside the watches, then grow ground from them.
 let asking = opening.me()

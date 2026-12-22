@@ -67,6 +67,7 @@ The root module is the only export path.
 | `read(query, opts?, comps?)` | Matching bundles, with ordering and pagination; `comps` restricts returned components. |
 | `rows(query, opts?)`         | One `{ eid }` per match, or aggregate results for `.count`, `.distinct`, `.tally`.     |
 | `get(eids, comps?)`          | Stored bundles for those eids; unknown eids omitted, tombstones included.              |
+| `peek(eid)`                  | The stored record itself, never a copy, without computed values.                       |
 | `worn(comp, prop)`           | Whether a property's value implies that its entity carries the component.              |
 | `tx(body)`                   | Callback result; commits on success, rolls back on throw or rejected promise.          |
 

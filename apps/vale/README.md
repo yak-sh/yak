@@ -11,6 +11,12 @@ beside it:
 - The page's own state (selection, open panels, what was generated for the page)
   is page-only entities in the same graph (`sync: none`), the way @yaks/ux keeps
   a component's state (M-39550).
+- A chunk's grown ground is `ground{voxel, ci, ck, n, layers, …}` and what
+  stands in it `planted{ci, ck, props}` (ground-vocab.json), on eids derived
+  from the chunk (kept.ts). The world workers read that ground from the page's
+  graph (@yaks/threads) and keep none between asks; terrain.ts knows only the
+  shelves it is given (`keepIn`). The generator's own memos (regions, roads,
+  buildings, streets, walls, routes) are still each thread's.
 - What a person sets or types (settings, drafts) is theirs, kept in the store
   and synced to every device they play on (M-59093). A browser recovery copy
   stays until the store acknowledges its write.

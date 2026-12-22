@@ -2,7 +2,7 @@
 // browser. Worker replies carry the same already-grown patch as gameplay.
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { flat, vale } from './terrain.ts'
+import { flat, PATCHES, shelf, vale } from './terrain.ts'
 import { chartPatch } from './chart.ts'
 import { seedThemes } from './themes_fixture.ts'
 import type { Chunk } from './chunks.ts'
@@ -32,7 +32,7 @@ test('gameplay charts survive terrain eviction and reload asks the worker once',
   }
   globalThis.Worker = Hand as unknown as typeof Worker
   let v = vale(), growWas = v.grow, patchesWas = v.patches
-  v.patches = new Map()
+  v.patches = shelf(PATCHES)
   v.grow = () => {
     throw new Error('map must not regrow ground on the page')
   }
@@ -44,7 +44,7 @@ test('gameplay charts survive terrain eviction and reload asks the worker once',
     await page.meshed(0.25, 0, 0, true)
     let first = await page.groundCharts([0, 0])
     assertEquals(first, chartPatch(grown))
-    v.patches.clear()
+    v.patches.drop(() => true)
     assertEquals(await page.groundCharts([0, 0]), first)
     assertEquals(chartAsks, 0)
     let a = page.groundCharts([1, 0]), b = page.groundCharts([1, 0])

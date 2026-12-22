@@ -57,6 +57,50 @@ test('a scoped read keeps the number and its letter', () => {
   assertEquals(s.read('.entity.num=1', { visibility })[0].entity, entity)
 })
 
+test('a peek is the stored record, the same until a write replaces it', () => {
+  let s = shopRam()
+  put(s, { entity: { eid: 'p1' }, product: { price: 12 } })
+  let held = s.peek('p1')
+  assert(s.peek('p1') === held)
+  put(s, { entity: { eid: 'p1' }, product: { price: 9 } })
+  assertEquals(comp(s.peek('p1'), 'product'), { price: 9 })
+  assertEquals(comp(held, 'product'), { price: 12 })
+  assertEquals(s.peek('nobody'), undefined)
+})
+
+test('what one process holds for its connection is not archived', async () => {
+  let vocab = loadVocab({
+    $defs: {
+      cache: {
+        component: true,
+        sync: 'none',
+        durable: 'connection',
+        properties: { n: { type: 'number' } },
+      },
+      pref: {
+        component: true,
+        sync: 'none',
+        properties: { n: { type: 'number' } },
+      },
+    },
+  })
+  let s = ram(vocab)
+  let g = graph({ storage: s, vocab })
+  await g.apply([{ entity: { eid: 'a' }, cache: { n: 1 } }, {
+    entity: { eid: 'b' },
+    pref: { n: 2 },
+  }])
+  await g.apply([{ entity: { eid: 'a' }, cache: null }])
+  assertEquals(s.trash(), [])
+  await g.apply([{ entity: { eid: 'b' }, pref: null }])
+  assertEquals(
+    s.trash().flatMap((t) => t.bundles.map((b) => comp(b, 'pref'))),
+    [
+      { n: 2 },
+    ],
+  )
+})
+
 test('a patch touches only the properties it names; null clears one', () => {
   let s = shopRam()
   put(s, { entity: { eid: 'p1' }, product: { price: 12, status: 'live' } })

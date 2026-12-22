@@ -4,10 +4,14 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./graph": "./graph.ts",
     "./worker": "./worker.ts"
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./graph": [
       "browser"
     ],
     "./worker": [

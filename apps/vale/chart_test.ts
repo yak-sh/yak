@@ -3,7 +3,7 @@ import { test } from '@yaks/testing'
 import { chart, chartPatch, chartRegions } from './chart.ts'
 import { Top } from './features.ts'
 import { useThemes } from './levels.ts'
-import { adopt, CHUNK, flat, patchOf, vale } from './terrain.ts'
+import { adopt, CHUNK, flat, PATCHES, patchOf, shelf, vale } from './terrain.ts'
 import { rows, seedThemes } from './themes_fixture.ts'
 
 seedThemes()
@@ -161,7 +161,7 @@ test('supplied roofs and tall props appear over grown ground', () => {
 test('a chart grows each chunk once even when larger than the terrain cache', () => {
   let v = vale(16), old = { grow: v.grow, plant: v.plant, patches: v.patches }
   let ground = flat(16, [], [], 16), visits = new Map<string, number>()
-  v.patches = new Map()
+  v.patches = shelf(PATCHES)
   v.plant = () => []
   v.grow = (ci, ck) => {
     let key = `${ci},${ck}`

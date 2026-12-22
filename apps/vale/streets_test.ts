@@ -10,10 +10,10 @@ import { ROAD, roadsOf } from './ways.ts'
 import {
   buildingOf,
   builtOf,
-  chunkKey,
   chunkOf,
   groundAt,
   hearthOf,
+  patchOf,
   propsNear,
   streetsOf,
   vale,
@@ -144,8 +144,7 @@ test('grown streets climb by walkable steps and match cold ground', () => {
       ]
     for (let [j] of street.cells) {
       let [x, z] = at(j), cold = groundAt(v, x, z)
-      let ci = chunkOf(x), ck = chunkOf(z), key = chunkKey(ci, ck)
-      if (!v.patches.has(key)) v.patches.set(key, v.grow(ci, ck))
+      patchOf(v, chunkOf(x), chunkOf(z))
       assertEquals(groundAt(v, x, z), cold, `${id}: cold and grown ground`)
     }
     for (let [j] of street.cells) {

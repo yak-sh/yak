@@ -127,5 +127,6 @@ different URL. The package uses only standard web APIs; the opening module
 decides runtime compatibility.
 
 The root exports `thread`, `serve`, `remote`, `roles`, and their types;
-`./worker` is the shared Worker entry point. Vale's growth and painting move
-onto this package in their own tasks.
+`./worker` is the shared Worker entry point. `./graph` is `serve` and `remote`
+alone, for a Worker an application starts itself: Mossvale's world workers read
+grown ground from the page's graph this way (`apps/vale/grown.ts`).

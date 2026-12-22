@@ -175,6 +175,11 @@ export type Store = {
   /** these entities as they stand, carrying the components `comps` names or
    * every one */
   get: (eids: Eid[], comps?: string[], opts?: ReadOpts) => Bundle[]
+  /** one entity's stored record itself, never a copy: what a caller reads
+   * many times a frame, such as large binary values. The record is immutable,
+   * so the same object answers until a write replaces it, and nothing in it,
+   * bytes included, may be changed. It carries no computed values. */
+  peek: (eid: Eid) => Bundle | undefined
   /** tombstones laid before `before` that nothing refers to, oldest first,
    * resuming at `after` */
   buried: (
@@ -1075,6 +1080,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     read,
     rows: raw,
     get,
+    peek: (eid) => rows.get(eid),
     buried: graves,
     purgeTrash: (id) => {
       for (let [key, entry] of trash) {

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ground": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "A chunk's ground as grown at one voxel size, on the entity its voxel edge and coordinates derive. Grids are row by row, read whole.",
+      "properties": {
+        "voxel": {
+          "type": "number",
+          "description": "The voxel edge it was grown at, in metres."
+        },
+        "ci": {
+          "type": "integer",
+          "description": "Chunks east of the origin."
+        },
+        "ck": {
+          "type": "integer",
+          "description": "Chunks south of the origin."
+        },
+        "n": {
+          "type": "integer",
+          "description": "Columns on a side of each layer: the chunk's own and one more all round."
+        },
+        "layers": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Int16 height maps in voxels, one after another: the surface, then a ceiling or bridge underside and the floor beneath it."
+        },
+        "span": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Int16 bridge underside per column, zero beyond a span."
+        },
+        "top": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "What tops each of the chunk's own columns, a byte each."
+        },
+        "hue": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float32 colour drift of each own column."
+        },
+        "region": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Each own column's region, an index into regions."
+        },
+        "other": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "The region each own column blends with, an index into regions."
+        },
+        "share": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "How much each own column is its region's, from 0 for half to 255 for all."
+        },
+        "regions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The level ids the region bytes index."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "planted": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "What stands in a chunk (what is built there, its trees and rocks), on the entity its coordinates derive; the same at every voxel size.",
+      "properties": {
+        "ci": {
+          "type": "integer",
+          "description": "Chunks east of the origin."
+        },
+        "ck": {
+          "type": "integer",
+          "description": "Chunks south of the origin."
+        },
+        "props": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Each prop's kind, place in metres, seed and turn, read whole."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    }
+  }
+}

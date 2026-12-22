@@ -11,7 +11,17 @@ import { type Chunk, chunk } from './chunks.ts'
 import { buffers, pack, type Packed } from '@yaks/voxel/mesh'
 import type { Bundle } from './net.ts'
 import { model } from './props.ts'
-import { installBuildingDesigns, installThemeDesigns, vale } from './terrain.ts'
+import {
+  adopt,
+  forget,
+  installBuildingDesigns,
+  installThemeDesigns,
+  vale,
+} from './terrain.ts'
+import { type Remote, remote } from '@yaks/threads/graph'
+import { loadVocab } from '@yaks/vocab'
+import { borrow } from './kept.ts'
+import ground from './ground-vocab.json' with { type: 'json' }
 
 /** What the page asks of a worker: one chunk, grown at a voxel edge, with
  * its small things or without; or a chart of the square `size` metres on a
@@ -23,7 +33,10 @@ export type Ask =
   | { fog: [number, number, number]; visited: string[] }
   | { template: [string, number, number, boolean] }
 
-type Init = { buildingDesigns: Bundle[] } | { themes: Bundle[] }
+type Init =
+  | { graph: MessagePort }
+  | { buildingDesigns: Bundle[] }
+  | { themes: Bundle[] }
 
 /** What a worker answers: the number of the ask, and the chunk or the chart
  * it asked for. */
@@ -35,8 +48,34 @@ export type Answer = {
   template?: Packed
 }
 
+// The page's graph, where the ground already grown is kept. A worker keeps
+// none of its own past the ask it grew it for.
+let page: Remote | null = null
+
+let draw = (
+  a: Extract<Ask, { ci: number }> & { n: number },
+  held?: Chunk['patch'],
+) => {
+  let v = vale(a.voxel)
+  if (held) adopt(v, held)
+  let drawn = chunk(v, a.ci, a.ck, a.small)
+  forget(v)
+  let handed = [
+    ...buffers(drawn.solid),
+    ...(drawn.roof ? buffers(drawn.roof) : []),
+    ...(drawn.small ? buffers(drawn.small) : []),
+    ...(drawn.nature ? buffers(drawn.nature) : []),
+  ]
+  let answer: Answer = { n: a.n, drawn }
+  postMessage(answer, { transfer: handed })
+}
+
 addEventListener('message', (e: MessageEvent<Init | (Ask & { n: number })>) => {
   let a = e.data
+  if ('graph' in a) {
+    page = remote(a.graph, loadVocab([ground]))
+    return
+  }
   if ('buildingDesigns' in a) {
     installBuildingDesigns(a.buildingDesigns)
     return
@@ -52,6 +91,7 @@ addEventListener('message', (e: MessageEvent<Init | (Ask & { n: number })>) => {
   }
   if ('chart' in a) {
     let px = chart(...a.chart, a.m)
+    forget(vale(a.m))
     let answer: Answer = { n: a.n, px }
     return postMessage(answer, { transfer: [px.buffer] })
   }
@@ -60,13 +100,8 @@ addEventListener('message', (e: MessageEvent<Init | (Ask & { n: number })>) => {
     let answer: Answer = { n: a.n, fog }
     return postMessage(answer, { transfer: [fog.buffer] })
   }
-  let drawn = chunk(vale(a.voxel), a.ci, a.ck, a.small)
-  let handed = [
-    ...buffers(drawn.solid),
-    ...(drawn.roof ? buffers(drawn.roof) : []),
-    ...(drawn.small ? buffers(drawn.small) : []),
-    ...(drawn.nature ? buffers(drawn.nature) : []),
-  ]
-  let answer: Answer = { n: a.n, drawn }
-  postMessage(answer, { transfer: handed })
+  if (!page) return draw(a)
+  // A throw here reaches the page as the worker's error, as a sync one does.
+  borrow(page, a.voxel, a.ci, a.ck).then((held) => draw(a, held))
+    .catch(reportError)
 })

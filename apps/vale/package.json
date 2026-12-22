@@ -11,6 +11,8 @@
     "@yaks/vocab": "platform",
     "@yaks/voxel": "platform",
     "@yaks/stage": "platform",
+    "@yaks/threads": "platform",
+    "@yaks/sync": "platform",
     "@preact/signals": "^2.9.0",
     "marked": "18.2.0",
     "preact": "^10.29.1",

@@ -120,6 +120,7 @@ The module also exports `Client`, `ClientOpts`, `ClientWatchOpts`, `Watch`,
 | `watch(query, opts?)` | Return a live query result.                                           |
 | `read(query, opts?)`  | Read a query once, synchronously: the rows a watch on it would hold.  |
 | `ent(eid)`            | Read one cached entity, or `undefined` when it is absent from memory. |
+| `peek(eid)`           | The stored record itself, never a copy; change nothing in it.         |
 | `mutate(bundles)`     | Show edits locally and resolve with the server-applied bundles.       |
 | `ready`               | Wait for local persistence and any configured epoch restore.          |
 | `setEpoch(epoch)`     | Validate the server cache epoch and refresh remote subscriptions.     |
@@ -128,6 +129,10 @@ The module also exports `Client`, `ClientOpts`, `ClientWatchOpts`, `Watch`,
 The returned `graph`, `watches`, `cache`, and optional `wire` connection remain
 available. A deleted entity read by `ent()` carries a `tombstone` component; an
 entity absent from this client's cache is not evidence of deletion.
+
+`peek(eid)` is for values read many times a frame, such as large binary values,
+which `ent()` copies on every read. The same object answers until a write
+replaces it, so a view made of it can be keyed on it.
 
 To connect to a server implementing `@yaks/sync`, supply its base `url` and use
 the same vocabulary on both ends. This example requires a running server and is

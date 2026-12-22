@@ -36,6 +36,7 @@ import { day } from './day.ts'
 import { COARSER, type Want, wanted } from '@yaks/voxel/stream'
 import {
   adopt,
+  adoptProps,
   type Affects,
   buildingOf,
   CHUNK,
@@ -45,6 +46,7 @@ import {
   standAt,
   usedRegions,
   type Vale,
+  vale,
   WATER,
 } from './terrain.ts'
 
@@ -338,7 +340,11 @@ export let world = (v: Vale, mesh: Mesher): World => {
         gone || rev != current(k) || !wants.has(k) ||
         (drawn.has(k) && wants.get(k)?.lod != lod)
       ) return
-      if (c.patch.voxel == v.voxel) adopt(v, c.patch)
+      // What the worker grew is the page's to keep, at whatever detail, as
+      // the worker keeps none of it.
+      let at = c.patch.voxel == v.voxel ? v : vale(c.patch.voxel)
+      if (!at.patches.get(c.ci, c.ck)) adopt(at, c.patch)
+      if (c.stood) adoptProps(c.ci, c.ck, c.stood.map(({ prop }) => prop))
       // What was drawn in the chunk at another detail keeps its lamps and
       // doors.
       let was = drawn.get(k)

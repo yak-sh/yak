@@ -11,11 +11,11 @@ import { type Natural, naturalAt } from './nature.ts'
 import { baseline, natureMesh } from './nature_mesh.ts'
 import { off, propAt, spacer, step, type Stood, thingAt } from './stand.ts'
 import {
-  adopt,
   CHUNK,
   decor,
   foundation,
   type Patch,
+  patchOf,
   standAt,
   type Vale,
 } from './terrain.ts'
@@ -56,8 +56,7 @@ let FOUND = 0x8e8b82
  */
 export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
   let ox = ci * CHUNK, oz = ck * CHUNK
-  let patch = v.grow(ci, ck)
-  adopt(v, patch)
+  let patch = patchOf(v, ci, ck)
   let roof = out()
   let solid = groundChunk(patch, out(), roof)
   let bits = out()

@@ -2,7 +2,7 @@
 // transaction. One batch holds each entity as it first stood, including the
 // rows a death cascade detaches or releases.
 import { after, each } from '@yaks/fp'
-import type { Vocab } from '@yaks/vocab'
+import { durableOf, syncOf, type Vocab } from '@yaks/vocab'
 import { type Bundle, comps, dead } from './bundle.ts'
 import { mint } from './mint.ts'
 import type { Storage, Tx } from './storage.ts'
@@ -85,10 +85,16 @@ export let preserving = <T extends Tx>(
 ): T => {
   let id: string, at: string
   let held = new Set<string>()
+  // A component this process alone holds, and not for good (a page's UI
+  // state, what it generated), goes with the process: there is nothing to
+  // recover it into, and keeping it would grow without end.
+  let passing = (c: string): boolean =>
+    !!vocab.comp(c) && syncOf(vocab, c) == 'none' &&
+    durableOf(vocab, c) != 'forever'
   let erased = (before: Bundle, patch: Bundle): boolean =>
     comps(patch).some(([c, value]) => {
       let old = before[c]
-      return old != null &&
+      return old != null && !passing(c) &&
         (value == null ||
           Object.entries(value).some(([p, v]) =>
             v === null && (old as Record<string, unknown>)[p] != null
@@ -105,7 +111,7 @@ export let preserving = <T extends Tx>(
       ).map((b) => ({
         entity: b.entity,
         ...Object.fromEntries(
-          comps(b).filter(([c]) => !vocab.comp(c)?.computed)
+          comps(b).filter(([c]) => !vocab.comp(c)?.computed && !passing(c))
             .map(([c, row]) => [
               c,
               Object.fromEntries(

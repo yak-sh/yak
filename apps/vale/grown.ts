@@ -14,11 +14,13 @@ import { type Chunk, chunk } from './chunks.ts'
 import type { Answer, Ask } from './grow.ts'
 import { pack, type Packed } from '@yaks/voxel/mesh'
 import type { Bundle } from './net.ts'
+import type { Access } from '@yaks/graph'
+import { serve } from '@yaks/threads/graph'
+import type { PortLink } from '@yaks/sync/port'
 import { model } from './props.ts'
 import {
   type Affects,
   CHUNK,
-  chunkKey,
   installBuildingDesigns,
   installThemeDesigns,
   vale,
@@ -32,9 +34,10 @@ export let capacity = Math.max(
 
 // The workers, started with the first ask, each with how many of its asks
 // are waiting; and each ask still being answered, by its number.
-type Hand = { w: Worker; load: number }
+type Hand = { w: Worker; load: number; link?: PortLink }
 let pool: Hand[] = []
 let themes: Bundle[] = []
+let graph: Access | null = null
 let buildingDesigns: Bundle[] | null = null
 // The map's pixels depend on both sets of designs.
 export let chartVersion = 0
@@ -42,7 +45,7 @@ let charts = chartbook<Uint8ClampedArray<ArrayBuffer>>(CHUNK)
 export let groundCoverage = coverage()
 
 let loadGround = (cell: Spot) => {
-  let v = vale(), p = v.patches.get(chunkKey(...cell))
+  let v = vale(), p = v.patches.get(...cell)
   if (p) groundCoverage.keep(cell, chartRegions(p))
   return p
     ? Promise.resolve(chartPatch(p, v.plant(...cell)))
@@ -56,6 +59,12 @@ export let groundCharts = (cell: Spot) =>
 /** Completed explored charts are read synchronously inside the page cache. */
 export let groundView = (box: Box, visible: (cell: Spot) => boolean) =>
   charts.read(box, visible, loadGround)
+
+/** Let the workers read the page's graph, where the grown ground is kept:
+ * call before the first ask. */
+export let useGraph = (next: Access): void => {
+  graph = next
+}
 
 /** Give each world Worker the same building plans the page is using. */
 export let useBuildingDesigns = (rows: Bundle[]): {
@@ -88,7 +97,10 @@ let broke = (e: unknown) => {
     fail(new Stopped('grow.ts: its pool stopped'))
   }
   asks.clear()
-  for (let h of pool) h.w.terminate()
+  for (let h of pool) {
+    h.link?.close()
+    h.w.terminate()
+  }
   pool = []
   reportError(e)
 }
@@ -98,6 +110,11 @@ let hands = () =>
     let hand: Hand = {
       w: new Worker(new URL('./grow.ts', import.meta.url), { type: 'module' }),
       load: 0,
+    }
+    if (graph) {
+      let { port1, port2 } = new MessageChannel()
+      hand.link = serve(port1, graph)
+      hand.w.postMessage({ graph: port2 }, [port2])
     }
     if (buildingDesigns) hand.w.postMessage({ buildingDesigns })
     hand.w.onmessage = (e) => {

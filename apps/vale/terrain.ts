@@ -1,8 +1,10 @@
 // The world's ground: its shape, what grows where, and where things are. Pure
 // numbers from rand.ts, the levels' rows as regions.ts lays them out and the
-// ways between them (ways.ts), so every page grows the same world and none of
-// it is stored. What lives in the store is what moves or changes: players,
-// creatures, what they carry and what they have done.
+// ways between them (ways.ts), so every page grows the same world and the
+// store keeps none of it. What lives in the store is what moves or changes:
+// players, creatures, what they carry and what they have done. A chunk's
+// grown ground and what stands in it are kept on shelves (`keepIn`): the
+// page's are rows of its own graph (kept.ts).
 //
 // Everything here is in metres, from the world's origin. The ground is a
 // smooth height (`rise`): the lie of the land as the places shape it
@@ -174,6 +176,46 @@ export let usedRegions = (p: Patch): string[] => {
   return [...ids]
 }
 
+/** What has been grown, kept by chunk, the latest `put` last. */
+export type Shelf<T> = {
+  get: (ci: number, ck: number) => T | undefined
+  /** Keep a chunk's value and answer it as `get` now will. */
+  put: (ci: number, ck: number, value: T) => T
+  /** Forget every chunk `take` picks. */
+  drop: (take: (ci: number, ck: number, value: T) => boolean) => void
+}
+
+/** Where what is grown is kept: the ground at each voxel size, and what
+ * stands in each chunk at any of them. */
+export type Shelves = {
+  ground: (voxel: number) => Shelf<Patch>
+  planted: Shelf<Prop[]>
+}
+
+// How many chunks' ground a vale keeps, and of how many what stands there.
+export let PATCHES = 200
+export let PLANTED = 400
+
+/** A shelf of its own in memory, holding the last `most` chunks put. */
+export let shelf = <T>(most: number): Shelf<T> => {
+  let got = new Map<number, { ci: number; ck: number; value: T }>()
+  return {
+    get: (ci, ck) => got.get(chunkKey(ci, ck))?.value,
+    put: (ci, ck, value) => {
+      let key = chunkKey(ci, ck)
+      got.delete(key)
+      got.set(key, { ci, ck, value })
+      if (got.size > most) got.delete(got.keys().next().value!)
+      return value
+    },
+    drop: (take) => {
+      for (let [key, { ci, ck, value }] of got) {
+        if (take(ci, ck, value)) got.delete(key)
+      }
+    },
+  }
+}
+
 /** The world's ground as a page or a worker grows it, at one voxel size: how
  * high the smooth ground is anywhere, how a chunk's ground grows, what stands
  * in it and what a walker bumps into there; and the chunks' ground grown so
@@ -187,7 +229,7 @@ export type Vale = {
   bump: (ci: number, ck: number) => Wall[]
   /** the buildings whose ground comes within `r` metres of (x, z) */
   buildings: (x: number, z: number, r: number) => Building[]
-  patches: Map<number, Patch>
+  patches: Shelf<Patch>
 }
 
 /** Which chunk a point lies in. */
@@ -871,7 +913,7 @@ let takenIn = (a: ReturnType<typeof area>) =>
 // smooth ground so they stand in the same places at every voxel size.
 let CELL = 3
 let hold = holder()
-let planted = kept(400, (ci: number, ck: number): Prop[] => {
+let sow = (ci: number, ck: number): Prop[] => {
   let x0 = ci * CHUNK, z0 = ck * CHUNK, x1 = x0 + CHUNK, z1 = z0 + CHUNK
   let a = area(vale(), x0, z0, x1, z1)
   let taken = takenIn(a)
@@ -908,12 +950,19 @@ let planted = kept(400, (ci: number, ck: number): Prop[] => {
     }
   }
   return props.filter((p) => !caveAt(p.x, p.z, a.height(p.x, p.z)))
-})
+}
 
 /** What stands in chunk (ci, ck) of the world: what is built there, and its
  * trees and rocks; not what grows underfoot (`decor`). The same at every
  * voxel size. */
-export let propsIn = (ci: number, ck: number): Prop[] => planted(ci, ck)
+export let propsIn = (ci: number, ck: number): Prop[] =>
+  planted.get(ci, ck) ?? planted.put(ci, ck, sow(ci, ck))
+
+/** Keep what stands in a chunk as found elsewhere (a worker), unless it is
+ * kept already. */
+export let adoptProps = (ci: number, ck: number, props: Prop[]): void => {
+  if (!planted.get(ci, ck)) planted.put(ci, ck, props)
+}
 
 /** What grows underfoot in a patch's chunk (flowers, grass, reeds and the
  * like), one chance per cell of the grid: what the strongest place holding
@@ -1298,6 +1347,29 @@ let bumping = (v: Vale) => (ci: number, ck: number): Wall[] => {
 // The world's ground at each voxel size asked for, made once.
 let vales = new Map<number, Vale>()
 
+/** Shelves in memory alone: where the world keeps what it grows unless
+ * `keepIn` says. */
+let inMemory = (): Shelves => ({
+  ground: () => shelf(PATCHES),
+  planted: shelf(PLANTED),
+})
+let shelves = inMemory()
+let planted = shelves.planted
+
+/** Keep what the world grows on these shelves from now on. */
+export let keepIn = (next: Shelves): void => {
+  shelves = next
+  planted = next.planted
+  for (let v of vales.values()) v.patches = next.ground(v.voxel)
+}
+
+/** Forget the ground and props kept: what a worker does between asks, as the
+ * page keeps them. */
+export let forget = (v: Vale): void => {
+  v.patches.drop(() => true)
+  planted.drop(() => true)
+}
+
 /** A design's old and new reach over chunks; the optional region list is a
  * chunk's grown cover, which makes the common theme check exact. */
 export type Affects = (ci: number, ck: number, regions?: string[]) => boolean
@@ -1349,11 +1421,9 @@ let buildingAffects =
 /** Retire ground and collision derived from the previous designs. */
 export let refreshTerrain = (affects: Affects = any, frontier = false) => {
   refreshBuildings(frontier)
-  planted.drop(affects)
+  planted.drop((ci, ck) => affects(ci, ck))
   for (let v of vales.values()) {
-    for (let [key, p] of v.patches) {
-      if (affects(p.ci, p.ck, usedRegions(p))) v.patches.delete(key)
-    }
+    v.patches.drop((ci, ck, p) => affects(ci, ck, usedRegions(p)))
     v.buildings = housing(v, builtIn)
     v.bump = kept(200, bumping(v))
   }
@@ -1434,7 +1504,7 @@ export let vale = (voxel = VOXEL): Vale => {
     plant: propsIn,
     bump: (ci, ck) => bumps(ci, ck),
     buildings: (x, z, r) => houses(x, z, r),
-    patches: new Map(),
+    patches: shelves.ground(voxel),
   }
   let grow = growing(v), bumps = kept(200, bumping(v))
   let houses = housing(v, builtIn)
@@ -1450,26 +1520,13 @@ export let withoutSpent = (v: Vale, spent: (p: Prop) => boolean): Vale => ({
   bump: (ci, ck) => v.bump(ci, ck).filter((w) => !w.prop || !spent(w.prop)),
 })
 
-// How many chunks' ground a vale keeps.
-let PATCHES = 200
-
 /** Keep a chunk's ground grown elsewhere (a worker) in a vale, which then
  * reads it rather than growing it. */
-export let adopt = (v: Vale, p: Patch) => {
-  let k = chunkKey(p.ci, p.ck)
-  v.patches.delete(k)
-  v.patches.set(k, p)
-  if (v.patches.size > PATCHES) {
-    v.patches.delete(v.patches.keys().next().value!)
-  }
-}
+export let adopt = (v: Vale, p: Patch): Patch => v.patches.put(p.ci, p.ck, p)
 
 /** Chunk (ci, ck)'s ground in a vale: as kept, or grown now and kept. */
-export let patchOf = (v: Vale, ci: number, ck: number): Patch => {
-  let p = v.patches.get(chunkKey(ci, ck))
-  if (!p) adopt(v, p = v.grow(ci, ck))
-  return p
-}
+export let patchOf = (v: Vale, ci: number, ck: number): Patch =>
+  v.patches.get(ci, ck) ?? adopt(v, v.grow(ci, ck))
 
 /** Ground `high` metres up, or as high as `high` says at each point, holding
  * nothing but `walls` and `props`: somewhere to try a rule with nothing else
@@ -1524,7 +1581,7 @@ export let flat = (
     plant: within(props, 0),
     bump: within(walls, 8),
     buildings: (x, z, r) => houses(x, z, r),
-    patches: new Map(),
+    patches: shelf(PATCHES),
   }
   let houses = housing(
     v,
@@ -1538,7 +1595,7 @@ export let flat = (
 // kept, or the smooth ground rounded there.
 let column = (v: Vale, x: number, z: number) => {
   let V = v.voxel, ci = chunkOf(x), ck = chunkOf(z)
-  let p = v.patches.get(chunkKey(ci, ck))
+  let p = v.patches.get(ci, ck)
   if (!p) return null
   let C = p.n - 2
   let i = Math.floor(x / V) - ci * C + 1, k = Math.floor(z / V) - ck * C + 1

@@ -177,6 +177,11 @@ export type Client = {
   /** The page-only entities a list of writes names: those it marks
    * `local{}`, and those this page already holds marked. */
   pageOnly: (bundles: Bundle[]) => Set<Eid>
+  /** one entity's stored record itself, never a copy (@yaks/ram `peek`): the
+   * same object until a write replaces it, so a view made of it can be keyed
+   * on it. For values read many times a frame, such as large binary ones;
+   * change nothing in it. */
+  peek: (eid: Eid) => Bundle | undefined
   /** Show edits locally at once, then resolve with the server-applied bundles
    * after its rules and stamps. Reject with WriteRefused on deliberate refusal
    * or WriteUnknown when acceptance is unknown. Local-only writes stay local.
@@ -600,6 +605,7 @@ export let replica = (
       cache.touch([eid])
       return store.tx((tx) => tx.get([eid]))[0]
     },
+    peek: store.peek,
     mutate: (bundles, opts = {}) => {
       let held = opts.optimistic === false ||
         (opts.key != null && opts.optimistic !== true)
