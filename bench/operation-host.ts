@@ -40,8 +40,7 @@ export let plugins = (extra: Plugin[], dir: string): Plugin[] => {
   ]
 }
 
-export let open = async (extra: Plugin[], opts: ComposeOpts = {}) => {
-  let dir = await Deno.makeTempDir({ prefix: 'bench-operation-' })
+let opened = async (dir: string, extra: Plugin[], opts: ComposeOpts) => {
   await Deno.mkdir(`${dir}/transcripts`)
   let config: Config = {
     ...starter(PERSON),
@@ -113,6 +112,18 @@ let VARIANTS: Record<string, string> = {
 /** The tool a figure's family calls. */
 export let toolOf = (family: string): string =>
   VARIANTS[family] ?? family.replaceAll('-', '_')
+
+/** A composed, populated host in a directory of its own, removed with it, or
+ * at once when it cannot be made. */
+export let open = async (extra: Plugin[], opts: ComposeOpts = {}) => {
+  let dir = await Deno.makeTempDir({ prefix: 'bench-operation-' })
+  try {
+    return await opened(dir, extra, opts)
+  } catch (error) {
+    await Deno.remove(dir, { recursive: true })
+    throw error
+  }
+}
 
 export type Operation = {
   name: string
