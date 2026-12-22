@@ -906,6 +906,7 @@
     },
     "photo_drawing": {
       "component": true,
+      "description": "The parent’s photos a page, cover or character sheet is drawn from; its kept artwork is private to the parent.",
       "type": "object",
       "properties": {
         "photos": {
@@ -919,6 +920,7 @@
     },
     "book_chat": {
       "component": true,
+      "description": "A book’s conversation with Astra, shown at the top of its studio page: the lines said so far, the turn Astra is answering, and why a reply failed.",
       "type": "object",
       "properties": {
         "lines": {
@@ -940,6 +942,7 @@
     },
     "story_turn": {
       "component": true,
+      "description": "One turn Astra is asked to answer, holding the whole prompt; the story builder answers it with a story_suggestion. Never shown to the parent.",
       "type": "object",
       "properties": {
         "prompt": {
@@ -949,6 +952,7 @@
     },
     "turn_photos": {
       "component": true,
+      "description": "The private photos one Astra turn sees, so its builder sends them to the model. Never shown to the parent.",
       "type": "object",
       "properties": {
         "photos": {
