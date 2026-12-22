@@ -1,13 +1,86 @@
 # @yaks/phone
 
-Phone numbers and texts in the graph. A person's mobile number is a component on
-the person, beside the `email{address}` they wear; the words they agreed to
-before anyone texts them are kept on an entity of their own; and a text, sent or
-received, is an entity whose outcome is written back onto it. Sending goes
-through a transport the caller supplies: Telnyx or voip.ms over HTTP, or a stash
-that keeps texts in memory.
+Phone numbers, consent, texts and delivery outcomes in the graph, sent through a
+provider supplied at the transport boundary. A person's mobile number is a
+component on the person; the words they agreed to before anyone texts them are
+kept on an entity of their own; and a text, sent or received, is an entity whose
+outcome is written back onto it.
 
-## Stored data
+## Terms
+
+[Entity, component, bundle, effect handler, plugin](../graph/README.md#data-model)
+belong to @yaks/graph and [@yaks/effects](../effects); a [host](../host) and its
+**texter** are [@yaks/host](../host)'s.
+
+- A **text** is one text message, sent or received.
+- **Consent** is a person's recorded agreement to be texted (`sms_consent`).
+- A **sender** hands one text to the service that carries it (`Sender`).
+- A **provider** is such a service, given as data (`Provider`).
+- A **keyword** is a text a carrier treats as a command: join, stop or help.
+- An **arrival** is a text that came in, as its provider reported it
+  (`Arrival`).
+
+## Example
+
+A text that carries `deliver{to}` asks to be sent. Here `stash()`, a sender that
+keeps texts in memory, takes it.
+
+```ts
+import { docDoc, docs } from '@yaks/doc'
+import { effects } from '@yaks/effects'
+import { graph, mint } from '@yaks/graph'
+import { mailDoc } from '@yaks/mail'
+import { consentEid, phoneDoc, sending, stash } from '@yaks/phone'
+import { mobile } from '@yaks/phone/mobile'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+const vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+const fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+const g = graph({ vocab, storage: ram(vocab), plugins: [fx, docs()] })
+const texts = stash()
+fx.handle({ text_post: sending({ sender: texts }) })
+
+const [ana, text] = [mint(), mint()]
+await g.apply([
+  { entity: { eid: ana }, phone: { number: mobile('269-555-0142')! } },
+  {
+    entity: { eid: consentEid(ana) },
+    sms_consent: {
+      person: ana,
+      consent: 'Text me.',
+      at: '2026-11-04T00:00:00Z',
+    },
+  },
+  {
+    entity: { eid: text },
+    doc: { body: 'Your agenda is posted.' },
+    text: {},
+    deliver: { to: ana },
+  },
+])
+
+equal(texts.sent, [{ to: '+12695550142', text: 'Your agenda is posted.' }])
+const [sent] = await g.get([text])
+equal([sent.text?.message_id, !!sent.delivered], ['stash-1', true])
+```
+
+`mobile(typed)` (`@yaks/phone/mobile`) puts a typed US mobile number in the
+E.164 form numbers are kept in, or answers null, and `shown(number)` writes one
+as a person in the US does.
+
+```ts
+import { shown } from '@yaks/phone'
+import { mobile } from '@yaks/phone/mobile'
+import { equal } from '@yaks/testing'
+
+equal(mobile('(269) 555-0142'), '+12695550142')
+equal(mobile('800 555 0142'), null)
+equal(shown('+12695550142'), '(269) 555-0142')
+```
+
+## Components
 
 - `phone{number}` is a number in E.164 form (`+12695550142`) on the entity it
   reaches. On a person it is their mobile.
@@ -46,6 +119,7 @@ type Text = {
   from?: string
   agent?: string
   more?: string
+  group?: string[]
 }
 type Receipt = { id?: string; from?: string; sent?: string }
 type Sender = {
@@ -62,6 +136,16 @@ which a text that fits goes without. A sender that cuts says the words that went
 as `sent` on its receipt, so a host charges for those, and the text's row is
 marked `text.cut`. `cuts(text)` says beforehand whether it would, so whoever
 writes a long text can be told.
+
+```ts
+import { fitted, MOST, segments } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+equal([segments('Hi'), segments('x'.repeat(161))], [1, 2])
+const cut = fitted('x'.repeat(5000), MOST, 'https://example.com/whole')
+equal(segments(cut) <= MOST, true)
+equal(cut.endsWith('https://example.com/whole'), true)
+```
 
 These are @yaks/host's portable `Texter`, so a host can lend one. `from`, where
 the provider can say it, answers the number texts go from when a text names
@@ -91,6 +175,21 @@ chose one, or rejects:
 - any other error: the text is bounced and the error thrown to the host's
   reporter.
 
+```ts
+import { type Provider, sender } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+const acme: Provider = {
+  sender: () => ({ send: () => Promise.resolve({ id: 'a1' }) }),
+}
+const out = sender({ via: 'acme', number: '+12695550100' }, acme)
+equal(await out.send({ to: '+12695550142', text: 'Hi' }), {
+  id: 'a1',
+  via: 'acme',
+  from: '+12695550100',
+})
+```
+
 This package names no provider. Provider adapters live in
 [@yaks/telnyx](../telnyx/README.md), [@yaks/voipms](../voipms/README.md) and
 [@yaks/pinnacle](../pinnacle/README.md). Each exports `provider`, its `Provider`
@@ -110,6 +209,21 @@ texts from; `over(more)`, the same phone with more settings laid on its options,
 such as a number of its own; `hear(request)`, its webhook verified with its
 door's key; for a provider that takes calls, `caller()` and `line`; and, for one
 a person connects a number of their own through, `own`.
+
+```ts
+import type { Provider } from '@yaks/phone'
+import { lent, texters } from '@yaks/phone/plugin'
+import { equal } from '@yaks/testing'
+
+const acme: Provider = {
+  needs: ['key'],
+  sender: () => ({ send: () => Promise.resolve({ id: 'a1' }) }),
+}
+const phone = lent('acme', acme, { number: '+12695550100' })
+equal(!!phone.waiting?.(), true) // it has no key yet
+equal(await phone.over({ key: 'k1' }).from(), '+12695550100')
+equal(Object.keys(texters('acme', acme)(null)), ['acme'])
+```
 
 A provider's `own` (`Own`) says how: the field of the person's connection each
 setting is read from (`fields`), their `Account` opened with those settings
@@ -145,6 +259,38 @@ it goes, its first call answers with everything the person was sent, letters and
 texts, with their replies (@yaks/mail's `sentTo`), and writes nothing; the call
 that hands back that history's `seen` mark sends.
 
+```ts
+import { docDoc, docs } from '@yaks/doc'
+import { type Bundle, graph, mint } from '@yaks/graph'
+import { mailDoc } from '@yaks/mail'
+import { consentEid, phoneDoc } from '@yaks/phone'
+import { runs } from '@yaks/phone/tools'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+const vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+const g = graph({ vocab, storage: ram(vocab), plugins: [docs()] })
+const ana = mint()
+await g.apply([
+  { entity: { eid: ana }, phone: { number: '+12695550142' } },
+  {
+    entity: { eid: consentEid(ana) },
+    sms_consent: {
+      person: ana,
+      consent: 'Text me.',
+      at: '2026-11-04T00:00:00Z',
+    },
+  },
+])
+const call = {
+  entity: { eid: mint() },
+  call: { args: { to: ana, body: 'Deployed.' } },
+}
+await g.apply(await runs().text_send!(call, g) as Bundle[])
+equal((await g.read('.text&.deliver')).length, 1)
+```
+
 ## The owner's copy
 
 With `copy`, the owner's addresses, in its options, every text sent and every
@@ -166,6 +312,48 @@ answering the copy before it.
 }
 ```
 
+```ts
+import { docDoc, docs } from '@yaks/doc'
+import { effects } from '@yaks/effects'
+import { graph, mint } from '@yaks/graph'
+import { mailDoc } from '@yaks/mail'
+import { consentEid, phoneDoc } from '@yaks/phone'
+import { effects as texting } from '@yaks/phone/effects'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+const vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+const fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+const g = graph({ vocab, storage: ram(vocab), plugins: [fx, docs()] })
+fx.handle(texting(null, {
+  sender: { via: 'stash' },
+  copy: ['owner@example.com'],
+  copyFrom: 'texts@bot.example.com',
+}))
+const ana = mint()
+await g.apply([
+  { entity: { eid: ana }, phone: { number: '+12695550142' } },
+  {
+    entity: { eid: consentEid(ana) },
+    sms_consent: {
+      person: ana,
+      consent: 'Text me.',
+      at: '2026-11-04T00:00:00Z',
+    },
+  },
+  {
+    entity: { eid: mint() },
+    doc: { body: 'Hi' },
+    text: {},
+    deliver: { to: ana },
+  },
+])
+const [letter] = await g.read('.mail&?doc')
+equal(letter.mail?.from, 'texts@bot.example.com')
+equal(String(letter.doc?.title).startsWith('Texts with '), true)
+```
+
 ## Receiving
 
 `keyword(text)` recognizes the carrier keywords, each the whole text in any
@@ -182,11 +370,73 @@ An opaque `text.message_id` is scoped by `text.via`, so different providers
 cannot settle each other's texts. `arrivalEid(id, via)` derives a text's
 identity from both.
 
+```ts
+import { arrivalEid, echo, kept, keyword, othersIn, thread } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+equal([keyword(' Stop.'), keyword('yes', false)], ['stop', null])
+const arrival = {
+  id: 'm1',
+  via: 'acme',
+  from: '+12695550142',
+  to: '+12695550100',
+  text: 'STOP',
+  at: '2026-01-01T00:00:00Z',
+  rcs: false,
+}
+// The text itself, and the removal of the sender's consent.
+const rows = kept(arrival, ['ana'])
+equal(rows[0].entity.eid, arrivalEid('m1', 'acme'))
+equal(rows.slice(1).every((row) => row.sms_consent === null), true)
+equal(echo(arrival), false)
+equal(thread(arrival), ['+12695550100', '+12695550142'])
+equal(
+  othersIn(arrival, ['+12695550142', '+12695550100', '+12695550199']),
+  ['+12695550199'],
+)
+```
+
 For an automatic keyword reply, a trusted caller writes
 `confirmation(arrival, body)` beside `kept(arrival, people)` in one transaction.
 The answer uses the same queue as other texts, even when STOP just removed
 consent. The server stamp covers the exact answer and both numbers, so an edited
 message needs its own consent. A duplicate webhook names the same reply.
+
+`returnPath(text)` is the way back to whoever sent a received one-to-one SMS,
+and `replyText(text, body)` the one answer to it, addressed that way.
+
+```ts
+import { confirmation, replies, replyText, returnPath } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+const received = {
+  entity: { eid: 'in' },
+  text: {
+    at: '2026-01-01T00:00:00Z',
+    message_id: 'm1',
+    via: 'acme',
+    from: '+12695550142',
+    to: '+12695550100',
+  },
+}
+const path = { to: '+12695550142', from: '+12695550100', via: 'acme' }
+equal(returnPath(received), path)
+equal(replyText(received, 'On it.')?.text, { ...path, reply_to: 'in' })
+
+const stop = confirmation(
+  {
+    id: 'm2',
+    ...path,
+    from: path.to,
+    to: path.from,
+    text: 'STOP',
+    at: '',
+    rcs: false,
+  },
+  replies('Oak Hall').stop,
+)
+equal((stop.doc as { body: string }).body.startsWith('Oak Hall:'), true)
+```
 
 An arrival said in a group text carries `group`: everyone else in it, besides
 its sender and the number it reached (`othersIn` reads them from every number a
@@ -222,12 +472,10 @@ webhook secret; it does not sign the body. The callback route marks its path
 sensitive, so failure reports keep the route pattern rather than its key.
 voip.ms callbacks use a host-authenticated URL.
 
-On yaks.app, the kernel's config names each provider plugin with its credentials
-(workers/yak/config.ts `phoneConfig`), and `PHONE_SENDER` selects the platform's
-phone by name. A directory space's `sender{via}` beside `phone{number}`
-overrides it. The provider's credentials stay with the host, and apps keep
-`phone{number}` for their own registered line. Text rows, conversation links,
-delivery outcomes and opt-outs have the same shape for every provider.
+A host's config names each provider plugin with its credentials, and
+`sender.via` selects the phone texts go through. The provider's credentials stay
+with the host. Text rows, delivery outcomes and opt-outs have the same shape for
+every provider.
 
 ## Numbers
 
@@ -263,6 +511,26 @@ through that provider.
 `shelf(offers)` keeps numbers in memory: bought ones in `held`, and filed
 verifications in `filed`, pending until a test changes one.
 
+```ts
+import { shelf } from '@yaks/phone'
+import { equal } from '@yaks/testing'
+
+const numbers = shelf([{
+  number: '+18005550100',
+  upfront: 1,
+  monthly: 2,
+  currency: 'USD',
+  sms: true,
+  voice: true,
+}])
+const offers = await numbers.find({ tollFree: true })
+equal(offers.map((o) => o.number), ['+18005550100'])
+await numbers.buy('+18005550100')
+equal([...numbers.held], ['+18005550100'])
+await numbers.release('+18005550100')
+equal(numbers.held.size, 0)
+```
+
 ## Calls
 
 A provider that takes calls adds `caller(options)` and `line` beside its sender,
@@ -281,34 +549,31 @@ calls too.
   caller holds. The host trusts it only as far as it trusts who sent the
   headers. `addressed(header)` is the URI a SIP address header names.
 
-What a call says and hears is the host's: yaks.app's Operator hears it and
-speaks through @yaks/speech (workers/yak/operator-calls.ts).
-
-## Example
+What a call says and hears is the host's. A `Line` belongs to its provider, such
+as @yaks/telnyx's:
 
 ```ts
-import { consentEid, phoneDoc } from '@yaks/phone'
-import { mobile } from '@yaks/phone/mobile'
-import { graph } from '@yaks/graph'
-import { ram } from '@yaks/ram'
-import { loadVocab } from '@yaks/vocab'
-import { docDoc } from '@yaks/doc'
-import { mailDoc } from '@yaks/mail'
+import { line } from '@yaks/telnyx'
 import { equal } from '@yaks/testing'
 
-const vocab = loadVocab([docDoc, mailDoc, phoneDoc])
-const g = graph({ vocab, storage: ram(vocab) })
-await g.apply([
-  { entity: { eid: 'ana' }, phone: { number: mobile('269-555-0142')! } },
-  {
-    entity: { eid: consentEid('ana') },
-    sms_consent: {
-      person: 'ana',
-      consent: 'Text me.',
-      at: '2026-11-04T00:00:00Z',
-    },
-  },
-])
-equal((await g.get(['ana']))[0]?.phone, { number: '+12695550142' })
-equal((await g.read('.sms_consent.person=ana')).length, 1)
+equal(line.frame('{"event":"stop"}'), { stop: true })
+equal(JSON.parse(line.clear()), { event: 'clear' })
 ```
+
+## Exports
+
+| export                | provides                                                           |
+| --------------------- | ------------------------------------------------------------------ |
+| `@yaks/phone`         | consent, keywords, segments, senders, providers, numbers and calls |
+| `@yaks/phone/mobile`  | `mobile`, `e164`, `dialing`                                        |
+| `@yaks/phone/vocab`   | the component declarations                                         |
+| `@yaks/phone/effects` | `effects(host, options)`: sending texts and the owner's copy       |
+| `@yaks/phone/plugin`  | `lent`, `texters`, `routes`: what a provider plugin is built from  |
+| `@yaks/phone/tools`   | `runs()`: the `text_send` tool                                     |
+
+## Limits
+
+This package carries no text itself: a provider package does, such as
+[@yaks/telnyx](../telnyx), [@yaks/voipms](../voipms) or
+[@yaks/pinnacle](../pinnacle). It hears no call audio and speaks none. Email is
+[@yaks/mail](../mail)'s.
