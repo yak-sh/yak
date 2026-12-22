@@ -24,9 +24,10 @@ import * as files from '@yaks/file/io'
 // trusted for what it holds, never for what it lacks: a word it does not have
 // is asked of the source again (`fresh`) before anything else reads it, since
 // the server behind a cached address may list tools the cache never saw.
-// `stray` is the other half: a first word nothing claimed. `yak recipes add_recipe` is an app and one of its
-// commands, and only something that knows about apps can recognize that, so it
-// is asked last and only when nothing else matched.
+// `stray` is the other half: a first word nothing claimed. `yak recipes
+// add_recipe` is an app and one of its commands, and only something that knows
+// about apps can recognize that, so it is asked last and only when nothing
+// else matched. A word that is no app either is an unknown word.
 
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
@@ -136,6 +137,9 @@ export type GlobalFlag =
   | 'help'
   | 'timing'
 
+// A command a line named, and the words left after its name.
+type Found = { verb: Command; args: string[] }
+
 /** What a program brings besides its tools. */
 export type Opts = {
   /** The words to read. Defaults to `system.args`. */
@@ -157,12 +161,14 @@ export type Opts = {
   /** What to say where a line named no place and this machine keeps no graph,
    * and the host it fell to would not answer it (`aimed`'s `unplaced`). */
   nowhere?: string
-  /** A command for a first word nothing else claimed. */
+  /** A command for a first word nothing else claimed, and the words left
+   * after its name. Nothing where the word is nobody's: it is then an unknown
+   * word, and the error says so. */
   stray?: (
     word: string,
     args: string[],
     c: Ctx,
-  ) => Command | undefined | Promise<Command | undefined>
+  ) => Found | undefined | Promise<Found | undefined>
   /** How a JSON-RPC request is sent, where a program has a caller of its own
    * — a test passes a function that records what it was asked. */
   ask?: Rpc
@@ -705,7 +711,7 @@ export let cli = async (
       let stray = config
         ? undefined
         : await opts.stray?.(rest[0], rest.slice(1), c)
-      if (stray) found = { verb: stray, args: rest.slice(1) }
+      if (stray) found = stray
       else if (onward && opts.more) {
         let more = opts.more
         let theirs: Awaited<ReturnType<typeof lookup>>
@@ -735,7 +741,7 @@ export let cli = async (
           : undefined
         if (!found && !page) {
           let stray = await opts.stray?.(rest[0], rest.slice(1), far)
-          if (stray) found = { verb: stray, args: rest.slice(1) }
+          if (stray) found = stray
         }
         if (found) at = far
       }

@@ -1,5 +1,5 @@
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects } from '@std/assert'
 import { type Grammar, type Reads, Usage } from './args.ts'
 import { appStray, appTools, toolCall } from './commands.ts'
 import { type Rpc } from './rpc.ts'
@@ -295,7 +295,11 @@ test('command and app fallback forward words until the fetched app grammar reads
     })
     assertEquals(code, 0, notes.join('\n'))
     assertEquals(calls, [
-      { method: 'tools/list', params: undefined },
+      // `yak command` looks among the connector's tools first; an app's own
+      // word is asked of that app alone.
+      ...(route[0] == 'command'
+        ? [{ method: 'tools/list', params: undefined }]
+        : []),
       discovery('recipes'),
       executed('add_recipe', {
         title: '@kept --literal',
@@ -305,7 +309,28 @@ test('command and app fallback forward words until the fetched app grammar reads
     ])
     assertEquals(expanded, 1)
   }
-  assert(appStray('recipes', ['add_recipe']))
+})
+
+test('a word that is no app of the host is nobody’s command', async () => {
+  let { ask, calls } = door([], [recipe])
+  assertEquals(await appStray('secret', ['set'], { ask }), undefined)
+  assertEquals(calls, [discovery('secret')])
+})
+
+test('an app’s command is its own declaration, and a word it lacks names the ones it has', async () => {
+  let { ask } = door([], [recipe, { ...recipe, name: 'find_recipe' }])
+  let found = await appStray('recipes', ['add_recipe', 'Cake'], { ask })
+  assertEquals(found?.args, ['Cake'])
+  assertEquals(found?.verb.inputSchema, recipe.input)
+  assertEquals(found?.verb.positional, recipe.positional)
+  let e = await assertRejects(
+    () => appStray('recipes', ['bake'], { ask }),
+    Usage,
+  )
+  assertEquals(
+    e.message,
+    'recipes has no command called bake. Its commands: add_recipe, find_recipe.',
+  )
 })
 
 test('forwarded flags may share the outer positional and forward property names', async () => {

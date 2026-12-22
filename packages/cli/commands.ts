@@ -14,9 +14,29 @@ import { type Listed, type Schema, spelling } from './tool.ts'
 type AppCommand = {
   name: string
   at: string
+  description?: string
   input: Schema
   positional?: Grammar['positional']
 }
+
+// The commands the apps this caller reaches declare, or one app's.
+let appCommands = async (ask: Rpc, app?: string): Promise<AppCommand[]> => {
+  let answer = await ask('tools/call', {
+    name: 'commands',
+    arguments: app ? { app } : {},
+  }) as Result
+  if (answer.isError) throw new Refused(saidBy(answer).text)
+  let result = (answer.structuredContent as { result?: Bundle[] } | undefined)
+    ?.result
+  let commands = result && valueIn(result)?.commands as AppCommand[] | undefined
+  if (!Array.isArray(commands)) {
+    throw new Refused('commands returned no command schemas')
+  }
+  return commands
+}
+
+let ambiguous = (name: string, found: AppCommand[]): string =>
+  `${name} is in ${found.map((t) => t.at).join(', ')} — choose one`
 
 /** Fetch a tool's schema, parse its words with the CLI grammar, and call it.
  * Connector tools take precedence over the commands of reachable apps. The
@@ -45,25 +65,11 @@ export let toolCall = async (
       arguments: await uploads(args, spelt.inputSchema, ask.upload),
     }) as Result
   }
-  let answer = await ask('tools/call', {
-    name: 'commands',
-    arguments: o.app ? { app: o.app } : {},
-  }) as Result
-  if (answer.isError) throw new Refused(saidBy(answer).text)
-  let result = (answer.structuredContent as { result?: Bundle[] } | undefined)
-    ?.result
-  let commands = result && valueIn(result)?.commands as AppCommand[] | undefined
-  if (!Array.isArray(commands)) {
-    throw new Refused('commands returned no command schemas')
-  }
+  let commands = await appCommands(ask, o.app)
   let found = commands.filter((t) => t.name == name)
   if (!found.length) throw new Usage(`No tool or app command named ${name}`)
   if (found.length > 1) {
-    throw new Usage(
-      `${name} is in ${
-        found.map((t) => t.at).join(', ')
-      } — choose one with --app`,
-    )
+    throw new Usage(`${ambiguous(name, found)} with --app`)
   }
   let command = found[0]
   let args = await argsFor(
@@ -103,27 +109,27 @@ let ABOUT = `Run a connector tool or one of an app's own commands. ` +
   `Use positionals and --flags; --app chooses an app when two share a command. ` +
   `Values follow the schema's types; @path reads a file and - reads stdin.`
 
-let schema = (app: boolean): Record<string, unknown> => ({
+let schema: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
   required: ['name'],
   properties: {
     name: { type: 'string', description: 'the tool or app command to run' },
-    ...(app ? { app: { type: 'string', description: 'which app' } } : {}),
+    app: { type: 'string', description: 'which app' },
     args: {
       type: 'array',
       items: { type: 'string' },
       description: 'the command’s arguments',
     },
   },
-})
+}
 
 /** Remote tools and apps' commands, as subcommands of this program. */
 export let appTools: Command[] = [{
   name: 'command',
   title: 'run a remote tool or app command',
   description: ABOUT,
-  inputSchema: schema(true),
+  inputSchema: schema,
   positional: ['name'],
   forward: 'args',
   run: (args, c) => called(c, args),
@@ -134,7 +140,7 @@ export let appTools: Command[] = [{
   name: 'tool',
   title: 'run a remote tool or app command (also `yak command`)',
   description: ABOUT,
-  inputSchema: schema(true),
+  inputSchema: schema,
   positional: ['name'],
   forward: 'args',
   offered: () => false,
@@ -142,17 +148,48 @@ export let appTools: Command[] = [{
 }]
 
 /** `yak <app> <command>`: only reached when no command or command noun claims
- * the first word, so a tool or noun of the same name always wins. */
-export let appStray = (app: string, args: string[]): Command | undefined => {
+ * the first word, so a tool or noun of the same name always wins. The host is
+ * asked whether it has an app of that name. It has none: nothing is returned,
+ * and the word is an unknown one. It has one: the command is that app's own
+ * declaration, so its help page and its errors are drawn from the command's
+ * own schema, and the words left are the ones after its name. */
+export let appStray = async (
+  app: string,
+  args: string[],
+  c: Pick<Ctx, 'ask'>,
+): Promise<{ verb: Command; args: string[] } | undefined> => {
   let name = args[0]
   if (!name || name.startsWith('-')) return undefined
+  let all = await appCommands(c.ask, app)
+  if (!all.length) return undefined
+  let found = all.filter((t) => t.name == name)
+  if (!found.length) {
+    throw new Usage(
+      `${app} has no command called ${name}. Its commands: ${
+        [...new Set(all.map((t) => t.name))].join(', ')
+      }.`,
+    )
+  }
+  if (found.length > 1) throw new Usage(ambiguous(name, found))
+  let [command] = found
   return {
-    name: app,
-    title: `a command of the ${app} app`,
-    description: ABOUT,
-    inputSchema: schema(false),
-    positional: ['name'],
-    forward: 'args',
-    run: (given, c) => called(c, given, app),
+    verb: {
+      noun: app,
+      verb: name,
+      description: command.description ?? `a command of the ${app} app`,
+      inputSchema: command.input,
+      positional: command.positional,
+      run: async (given, c) =>
+        printed(
+          c,
+          null,
+          'command',
+          await c.ask('tools/call', {
+            name: 'command',
+            arguments: { name, app: command.at, args: given },
+          }) as Result,
+        ),
+    },
+    args: args.slice(1),
   }
 }

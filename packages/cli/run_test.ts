@@ -50,6 +50,19 @@ let ran = (tools: Command[], argv: string[], opts: Opts = {}) => {
       if (method == 'tools/list') return Promise.resolve({ tools: [] })
       asked.push(params as typeof asked[number])
       let result = { content: [{ type: 'text', text: 'done' }] }
+      let { name, arguments: given } = params as typeof asked[number]
+      // The host has one app, recipes: any other name is no app of its.
+      if (name == 'commands' && given.app && given.app != 'recipes') {
+        return Promise.resolve({
+          ...result,
+          structuredContent: {
+            result: [{
+              entity: { eid: '$commands' },
+              output: { value: { commands: [] } },
+            }],
+          },
+        })
+      }
       if ((params as { name: string }).name == 'commands') {
         return Promise.resolve({
           ...result,
@@ -832,4 +845,47 @@ test('a parent without a Claude Code session record names nobody', () => {
   )
   assertEquals(parentVia(env, 42, () => '{'), undefined)
   assertEquals(parentVia(env, 42, () => '{"sessionId":12}'), undefined)
+})
+
+test('a word that is no command and no app is an unknown word, not the connector door', async () => {
+  assertEquals(
+    await ran(appTools, ['--host', 'yaks.test', 'secret', 'set'], {
+      stray: appStray,
+    }),
+    2,
+  )
+  let said = printed.join('\n')
+  assert(said.includes('no command called secret'), said)
+  assert(!said.includes('Run a connector tool'), said)
+  assertEquals(asked, [{ name: 'commands', arguments: { app: 'secret' } }])
+})
+
+test('`yak <app> <command> --help` is that command’s own page', async () => {
+  assertEquals(
+    await ran(appTools, [
+      '--host',
+      'yaks.test',
+      'recipes',
+      'add_recipe',
+      '--help',
+    ], { stray: appStray }),
+    0,
+  )
+  let page = printed.join('\n')
+  assert(page.startsWith('Usage: yak recipes add_recipe'), page)
+  assert(page.includes('--title <string>'), page)
+  assert(page.includes('--serves'), page)
+  assert(!page.includes('Run a connector tool'), page)
+})
+
+test('a command an app lacks names the commands it has', async () => {
+  assertEquals(
+    await ran(appTools, ['--host', 'yaks.test', 'recipes', 'bake'], {
+      stray: appStray,
+    }),
+    2,
+  )
+  assertEquals(printed, [
+    'yak: recipes has no command called bake. Its commands: add_recipe.',
+  ])
 })
