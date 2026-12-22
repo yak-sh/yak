@@ -48,7 +48,7 @@ export type Run = {
   url: string
 }
 
-/** Each workflow's newest run seen. */
+/** Each workflow's newest run seen with a verdict, green or red. */
 export type Seen = Record<string, number>
 
 /** What broke a failure: the commit, the session that landed it and the
@@ -86,7 +86,7 @@ export type Report = (
 /** Reports each red run since the latest success once, oldest first, so a
  * bug's hits count the red runs it failed in, never the passes that saw
  * them. `runs` answers a workflow's newest
- * finished runs. A listing whose newest run is older than the newest seen is
+ * finished runs. A listing whose newest verdict is older than the newest seen is
  * not main's present (GitHub answers so at times) and reports nothing. A
  * workflow whose runs or logs cannot be read this pass keeps its state, so
  * the next pass reads them again. */
@@ -103,12 +103,14 @@ export let watch = async (
         b.databaseId - a.databaseId
       )
       let since = seen[workflow] ?? 0
-      if (!rows.length || rows[0].databaseId < since) continue
-      let green = rows.findIndex((r) => r.conclusion == 'success')
-      // A cancelled or skipped run says nothing either way.
+      // A cancelled or skipped run says nothing either way, and one waiting
+      // behind a gate is cancelled before that gate ends, so only a verdict
+      // moves what was seen: the older gate's is still to come.
       let said = rows.filter((r) =>
         ['success', 'failure'].includes(r.conclusion)
       )
+      if (!said.length || said[0].databaseId < since) continue
+      let green = rows.findIndex((r) => r.conclusion == 'success')
       let failures = rows.slice(0, green < 0 ? rows.length : green)
         .filter((r) => r.conclusion == 'failure')
       let fresh = failures.filter((r) => r.databaseId > since)
@@ -124,7 +126,7 @@ export let watch = async (
       for (let run of fresh.reverse()) {
         blamed = await report(workflow, run, before(run), blamed)
       }
-      seen[workflow] = rows[0].databaseId
+      seen[workflow] = said[0].databaseId
       if (failures.length) red[workflow] = { last: failures[0], blamed }
       else delete red[workflow]
     } catch (e) {

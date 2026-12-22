@@ -68,6 +68,31 @@ test('each red run is reported once, however many polls see it', async () => {
   equal(await play([['red', 'red'], [], ['ok', 'red'], []]), [1, 2, 4])
 })
 
+test('a red run that finishes after a newer one was cancelled is still reported', async () => {
+  let reported: number[] = [], state = NONE
+  // Run 2 waits behind run 1 and is cancelled when run 3 replaces it.
+  for (
+    let rows of [
+      [run(2, 'cancelled')],
+      [run(2, 'cancelled'), run(1, 'failure')],
+      [run(3, 'cancelled'), run(2, 'cancelled'), run(1, 'failure')],
+      [run(3, 'cancelled'), run(2, 'cancelled')],
+    ]
+  ) {
+    state = await watch(
+      ['gate'],
+      state,
+      () => Promise.resolve(rows),
+      (_, r) => {
+        reported.push(r.databaseId)
+        return Promise.resolve({})
+      },
+    )
+  }
+  equal(reported, [1])
+  equal([state.seen.gate, state.red.gate?.last.databaseId], [1, 1])
+})
+
 test('a success in one workflow does not suppress another workflow failing', async () => {
   let reported: string[] = []
   let rows = {
