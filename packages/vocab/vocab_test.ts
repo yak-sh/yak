@@ -1427,6 +1427,12 @@ test('an unknown property is refused with what its component holds', () => {
     'entity.id (closest declared: entity.eid) — entity has eid (the ' +
       "entity's id: .entity.eid=T-12 or .entity.eid=#<hex>",
   )
+  // a caller's `at` is pointed to the row's time, not to a spelling neighbour
+  assertStringIncludes(
+    unknownProps(w, 'book', ['at']),
+    "Try `.created.at` or `.updated.at` for a row's time",
+  )
+  assert(!unknownProps(w, 'book', ['at']).includes('closest declared'))
   // a component named as a property is worn beside it
   assertStringIncludes(
     unknownProps(w, 'alias', ['book']),

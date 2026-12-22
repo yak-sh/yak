@@ -1179,7 +1179,16 @@ export let unknownProps = (
         ),
       ]
       : []
-  let closest = exact.length ? [] : near.length ? near : fallback
+  // A caller's `at` names a time. A row's time is its `.created.at` or
+  // `.updated.at`, which the component it was written on does not hold.
+  let stamp = props.includes('at') && !own.includes('at')
+    ? ["Try `.created.at` or `.updated.at` for a row's time"]
+    : []
+  let closest = exact.length || stamp.length
+    ? []
+    : near.length
+    ? near
+    : fallback
   let about =
     near.length || through.length || worn.length || named.length || ops.length
       ? ''
@@ -1199,7 +1208,9 @@ export let unknownProps = (
       ? `a component is no property of another, so an entity wearing both ` +
         `is ${worn.join(' or ')}; `
       : ''
-  }${exact.map((hint) => `${hint}; `).join('')}${told(v, comp, about)}`
+  }${exact.map((hint) => `${hint}; `).join('')}${
+    stamp.map((hint) => `${hint}; `).join('')
+  }${told(v, comp, about)}`
 }
 
 /**
