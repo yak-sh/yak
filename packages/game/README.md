@@ -1,14 +1,23 @@
 # @yaks/game
 
-Game rules, a full-viewport screen, browser controls, HUD parts and live rooms.
-A game imports these; it never copies them. The root and `@yaks/game/rules` are
-the same pure API, safe in a browser or a worker. Each game reads its graph,
-passes values, and writes the result in its own batch.
+Game rules, a full-viewport screen, browser controls, HUD parts and live rooms,
+for a game to import. It holds no game world: each game reads its graph, passes
+values, and writes the result in its own batch.
 
-The first parts come from Mossvale. The move keeps the random sequences, named
-entity ids, level curve and peer motion unchanged, so existing worlds and saved
-progress keep their meaning. The one stored word it declares is a live room's
-`game_room{invite, seats}`.
+## Terms
+
+- The **rules** are the pure functions the root and `@yaks/game/rules` export:
+  no DOM, graph or timers, so they are safe in a browser or a Worker.
+- A **status** is a lasting effect on one target (`Status`); an **area** is one
+  planted on the ground that pulses (`Area`).
+- A **room** is an invitation-only live game; a **seat** is one browser's place
+  in it, and the room's **host** holds the first seat.
+- **Room rules** are what an app says about its rooms (`RoomRules`).
+- The **HUD** is what is drawn over the game.
+- `Controls` is the page-only [component](../graph/README.md#data-model) holding
+  input state.
+
+The one component it stores is a room's `game_room{invite, seats}`.
 
 ## Randomness, levels and motion
 
@@ -32,13 +41,29 @@ keeps the returned `Remote` value. Prediction stops after 0.8 seconds without an
 update; a teleport over 20 metres starts a new trail. No timers, subscriptions
 or mutable game state are hidden in the package.
 
+```ts
+import { follow } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let heard = {
+  x: 1,
+  y: 0,
+  z: 2,
+  yaw: 0,
+  vx: 0,
+  vz: 0,
+  vy: 0,
+  gait: 'idle',
+  at: 0,
+}
+let peer = follow(null, heard, 1000, 0.016)
+equal([peer.x, peer.z], [1, 2])
+```
+
 ## In an app
 
 Declare `"@yaks/game": "platform"` in package.json dependencies. The hosted
-compiler supplies the current package. Mossvale is the first consumer; its
-graph, vocabulary, world and decisions remain in apps/vale.
-
-Run `deno task test packages/game` from the repository root.
+compiler supplies the current package.
 
 ## Page graph
 
@@ -53,6 +78,13 @@ A 3D game passes input and the current pose to its movement rule, then draws
 from a local watch on its pose, such as `Pose{x, y, z, yaw}`, with `followScene`
 from `@yaks/stage/scene`. A turn-based game uses the same client to apply a
 batch on each action.
+
+```ts ignore
+// Needs a page whose app answers ./api/.
+import { page } from '@yaks/game/page'
+
+let front = await page()
+```
 
 ## Friends
 
@@ -79,6 +111,27 @@ reads.
 Both modules export `Seat`, `roomPath`, `roomId` and `RoomRefused`, so a rules
 module the page and the worker share throws the one refusal both catch.
 
+A room's socket passes on only the frames its seat may send, which `roomFrames`
+decides:
+
+```ts
+import { roomFrames, seatOf } from '@yaks/game/rooms'
+import { equal } from '@yaks/testing'
+
+let rules = {
+  line: (room: string) => `.turn.room=${room}`,
+  act: () => [],
+}
+let room = 'a3f19c02-4b00-4000-8000-000000000001'
+let seat = seatOf(room, 'browser-1')
+equal(seatOf(room, 'browser-1'), seat)
+
+let forward = roomFrames(rules, seat)
+let asked = JSON.stringify({ id: 'w', subscribe: rules.line(room) })
+equal(JSON.parse(forward(asked)!).acks, true)
+equal(forward(JSON.stringify({ id: 'w', subscribe: '.game_room' })), undefined)
+```
+
 `partyPanel(watch, lists)` from `@yaks/game/party` paints `Party` lists (a
 health bar for each player and foe) into the HUD's `#party` from a live watch,
 now and on every change, adding `#party` when the page has none.
@@ -91,6 +144,28 @@ shortest paths and supply a pop limit when the search must be bounded. `along`
 samples a nonempty 3D path by distance. `advance` spends a horizontal movement
 budget and returns the new position and remaining path, without mutating either
 input.
+
+```ts
+import { advance, along, aStar, course, nearCourse } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let found = aStar<number, number>({
+  from: 0,
+  key: (n) => n,
+  goal: (n) => n == 3,
+  neighbours: (n) => [{ node: n + 1, cost: 1 }],
+  heuristic: (n) => 3 - n,
+})
+equal(found, [0, 1, 2, 3])
+equal(along([[0, 0, 0], [10, 0, 0]], 4), [4, 0, 0])
+
+// One second at 5 metres a second, around a corner.
+let step = advance([0, 0, 0], [[3, 0, 0], [3, 0, 4]], 1, 5)
+equal([step.at, step.path], [[3, 0, 2], [[3, 0, 4]]])
+
+let road = course([0, 0], [10, 0])
+equal([nearCourse(road, 5, 1, 2), nearCourse(road, 5, 20, 2)], [true, false])
+```
 
 `course` samples a 2D chord with a caller-supplied perpendicular offset.
 `partCourse`, `nearCourse`, `clearOfCourse`, `alongCourse` and `offCourse`
@@ -107,14 +182,113 @@ predicate. `Area<E, C>` adds caller-defined cast context to arbitrary effect
 values. `planted`, `within`, `pulse`, `following` and `received` place and
 advance pulsing areas.
 
+```ts
+import {
+  applied,
+  elapsed,
+  factor,
+  following,
+  planted,
+  pulse,
+  refreshed,
+  within,
+} from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let burn = applied(
+  { kind: 'burn', ms: 3000, amount: 2 },
+  'wolf',
+  1,
+  'Burn',
+  0,
+  'burn-1',
+)
+equal(elapsed(burn, 2500), { amount: 4, next: 3000 })
+let [again] = refreshed([burn], { ...burn, until: 6000 }, () => true)
+equal([again.until, again.next], [6000, 1000])
+
+let slow = applied(
+  { kind: 'slow', ms: 5000, stat: 'pace', share: 0.4 },
+  'wolf',
+  1,
+  'Slow',
+  0,
+  'slow-1',
+)
+equal(factor([slow], 'wolf', 'pace', 100, 1, () => -1, 0.1), 0.6)
+
+let embers = planted(
+  { kind: 'field', ms: 4000, radius: 3, effects: [{ kind: 'burn' }] },
+  'ana',
+  'level-1',
+  'Embers',
+  { x: 0, y: 0, z: 0 },
+  0,
+  {},
+)
+equal(within(embers, { x: 2, z: 2 }), true)
+equal([pulse(embers, 500), pulse(embers, 1000)], [false, true])
+equal(following(embers, 2500), 3000)
+```
+
 `blow` accepts critical-hit/spread rules, `through` accepts armour scaling and a
 damage floor. `fallOf` collapses duplicate falls in a respawn window; `hpOf`
 sums only damage to the requested target and life. The game owns the ledger and
 supplies its rows; no graph is read here.
 
+```ts
+import { blow, fallOf, hpOf, through } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let rules = {
+  sure: false,
+  luck: 0,
+  greatAt: 0.9,
+  greatScale: 2,
+  spread: 0.1,
+}
+equal(blow(10, 0.25, rules), { dmg: 10, great: false })
+equal(blow(10, 0.25, { ...rules, sure: true }), { dmg: 20, great: true })
+equal(through(20, 50, 1, 1), 13)
+// Two reports of one fall, with a ten-second respawn.
+equal(fallOf([{ at: 1000 }, { at: 1500 }], 10, 5000), {
+  down: true,
+  fell: 1000,
+})
+equal(
+  hpOf('wolf', 30, 1, [
+    { foe: 'wolf', life: 1, dmg: 12 },
+    { foe: 'wolf', life: 0, dmg: 30 },
+  ]),
+  18,
+)
+```
+
 `aimOf` selects a target with hysteresis. `takenBy` covers one target, arcs,
 rings and bursts. Both take target sizes from the caller. A game supplies its
 weapon, attack shape and eligible targets; these helpers never load designs.
+
+```ts
+import { aimOf, takenBy } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let mob = (eid: string, z: number) => ({
+  eid,
+  down: false,
+  near: Math.abs(z),
+  body: { x: 0, z },
+})
+let mobs = [mob('ahead', 2), mob('behind', -1)]
+let me = { x: 0, z: 0, yaw: 0 }
+let kit = { reach: 2, arc: 1 }
+let size = () => 1
+equal(aimOf(mobs, me, kit, size)?.eid, 'ahead')
+equal(
+  takenBy({ shape: 'ring', far: 3 }, mobs, me, kit, size, null)
+    .map((m) => m.eid),
+  ['ahead', 'behind'],
+)
+```
 
 ## Multiplayer and simulation
 
@@ -131,8 +305,38 @@ simulation. No connection or ownership state is hidden here.
 (default 20 Hz, at most five steps per frame). Time is in milliseconds. Keep its
 returned remainder in the game's graph and draw using `alpha`. Whole steps
 beyond the bound are reported as `dropped`; the caller chooses how to handle a
-long suspension. Mossvale retains its existing frame-rate simulation; a new game
-can use this planner without adopting Mossvale's world or vocabulary.
+long suspension.
+
+```ts
+import { arrivals, fixedStep, ownerOf, shotFlight } from '@yaks/game'
+import { equal, ok } from '@yaks/testing'
+
+let flight = shotFlight([0, 0, 0], [10, 0, 0], 20)
+ok(flight.ms > 0 && flight.shots.length == 1)
+equal(arrivals([{ lands: 100 }, { lands: 300 }], 200), {
+  due: [{ lands: 100 }],
+  pending: [{ lands: 300 }],
+})
+equal(
+  ownerOf(
+    [
+      ['bea', { x: 1, z: 0, awake: true }],
+      ['ana', { x: 2, z: 0, awake: true }],
+    ],
+    { x: 0, z: 0 },
+    10,
+  ),
+  'ana',
+)
+// Steps of 50 ms (`dt`): two fit in 120 ms, and 20 ms carry over.
+equal(fixedStep(120), {
+  steps: 2,
+  dt: 50,
+  remainder: 20,
+  alpha: 0.4,
+  dropped: 0,
+})
+```
 
 ## Game screen
 
@@ -142,6 +346,16 @@ or SVG `GameScreen_Surface`, and the overlay `GameScreen_Hud`. Use
 `viewport-fit=cover` in the viewport meta tag. The HUD pads to the device's safe
 areas, with `--game-gutter` as its minimum inset. Give an interactive HUD
 element `GameScreen_Control` so it can receive pointer events.
+
+```ts
+import { screenStyle } from '@yaks/game/screen'
+import { parseHTML } from 'linkedom'
+import { ok } from '@yaks/testing'
+
+let { document } = parseHTML('<html><head></head><body></body></html>')
+screenStyle(document)
+ok(document.head.innerHTML.includes('screen.css'))
+```
 
 `fullscreenButton(button, refused)` wires a native button, follows browser
 fullscreen changes, and returns a function that removes its listeners. For a
@@ -187,7 +401,8 @@ passes `touchStick: false` so taps and look drags work across the whole stage.
 For example, the browser attachment for a game that has no movement stick is:
 
 ```ts ignore
-// `stage`, `glass`, and `state` are the page's elements and controlled bundle doors.
+// Needs a browser's pointer, key and gamepad events. `stage`, `glass` and
+// `state` are the page's elements and controlled bundle doors.
 import { listen } from '@yaks/game/controls'
 
 let hands = listen(stage, glass, () => false, {
@@ -217,3 +432,21 @@ equipment/rarity marks, while Stats gives combat quantities their reading order.
 General meters, key faces and panels belong to the general kits, not here. A
 terminal hides the decorative touch stick, keeping the same Grid and Stats tree
 readable through their sheets.
+
+```ts
+import { Party } from '@yaks/game/hud'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ok } from '@yaks/testing'
+
+let html = renderToStaticMarkup(
+  h(Party, { members: [{ name: 'Ana', hp: 4, most: 20, turn: true }] }),
+)
+ok(html.includes('Ana') && html.includes('4/20'))
+```
+
+## Limits
+
+The package holds no world, designs or content: the game owns them, and its
+vocabulary. It writes to no graph from the rules, and terminal views draw no
+touch stick.
