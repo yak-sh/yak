@@ -80,7 +80,9 @@ let actions = (guide: Guide) => {
   )
   let components = Object.fromEntries(
     Object.entries(reads ? vocab.$defs ?? {} : {})
-      .filter(([, spec]) => spec.component === true && spec.sync != 'none')
+      .filter(([, spec]) =>
+        spec.component === true && spec.rule !== true && spec.sync != 'none'
+      )
       .map(([name, spec]) => [name, {
         title: spec.title,
         description: spec.description,

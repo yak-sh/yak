@@ -93,9 +93,14 @@ let means = (kind: Kind) =>
 
 /** The kinds an app's manifest declares, as @yaks/vocab reads them: its
  * `kinds` entries, and each component that is the kind of its own name. */
-export let kindsOf = (doc: VocabDoc): Kind[] => [
-  ...kindsIn([doc], doc.$defs ?? {}, {}).values(),
-]
+export let kindsOf = (doc: VocabDoc): Kind[] => {
+  // A release kept from before rules were told from components (./manifest.ts)
+  // marks each of its rules a kind.
+  let defs = Object.fromEntries(
+    Object.entries(doc.$defs ?? {}).filter(([, s]) => s.rule !== true),
+  )
+  return [...kindsIn([doc], defs, {}).values()]
+}
 
 // The components a writer of one names, past the `doc` and `alias` every add
 // writes: its `is` components, then each `with` one the writer supplies.

@@ -214,20 +214,29 @@ export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
 export let appComputed = (vocab: Vocab): Computed =>
   vocab.prop('authorship', 'writers') ? written : {}
 
-// A manifest's components: its $defs, save its commands and its lens steps.
-let components = (doc: VocabDoc) =>
+// The names a manifest's $defs take, save its commands and its lens steps.
+let words = (doc: VocabDoc) =>
   Object.entries(doc.$defs ?? {}).filter(([, e]) =>
     e?.tool !== true && e?.lens !== true
   )
+// Its components: those names, save its rules and its effects.
+let components = (doc: VocabDoc) =>
+  words(doc).filter(([, e]) => e?.rule !== true && e?.effect !== true)
 
 export let componentsOf = (docs: VocabDoc[]): string[] =>
   docs.filter((d) => d.reserved !== false).flatMap((d) =>
     components(d).map(([name]) => name)
   )
-/** Every word the platform says, sorted: a new manifest declares none. */
+/** Every word the platform says, sorted: a new manifest declares none. Its
+ * rules and effects are among them, since a store refuses either declared
+ * twice. */
 export let reserved = once((): string[] =>
   [
-    ...new Set(componentsOf([...coreDocs(), ...platformDocs(), ...gitDocs()])),
+    ...new Set(
+      [...coreDocs(), ...platformDocs(), ...gitDocs()]
+        .filter((d) => d.reserved !== false)
+        .flatMap((d) => words(d).map(([name]) => name)),
+    ),
   ].sort()
 )
 // The words only yaks.app's directory says: a space, its plan, its spending,
@@ -539,7 +548,9 @@ let growing = (
   dropped.push(...grown.dropped.filter(stays))
   for (let name of dropped) delete defs[name]
   for (let [name, schema] of Object.entries(theirs)) {
-    if (schema.lens === true || schema.effect === true) {
+    if (
+      schema.lens === true || schema.effect === true || schema.rule === true
+    ) {
       defs[name] = schema
       continue
     }
@@ -629,7 +640,8 @@ export let homed = (next: VocabDoc, homes: Homes) => {
   let grows: Record<string, Record<string, Record<string, PropSchema>>> = {}
   for (let [name, schema] of Object.entries(next.$defs ?? {})) {
     let home = homes[name]
-    if (!home) {
+    // A rule holds no rows to share: each store runs the ones its app declares.
+    if (!home || schema.rule === true || home.schema?.rule === true) {
       mine[name] = schema
       continue
     }

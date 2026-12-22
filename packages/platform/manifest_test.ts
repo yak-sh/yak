@@ -4,7 +4,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { VocabDoc } from '@yaks/vocab'
-import { handed, rehome } from './manifest.ts'
+import { handed, manifest, rehome } from './manifest.ts'
 
 let marker = { component: true, properties: {} }
 let note = { component: true, properties: { words: { type: 'string' } } }
@@ -44,4 +44,29 @@ test("a word the home's declaration lost is recovered from its borrower's releas
     await handed('home', {}, users, () => Promise.resolve(null)),
     {},
   )
+})
+
+test('a rule is read as declared, without the markers of a component', () => {
+  let waters = {
+    rule: true,
+    description: 'A plant whose wake has fired is watered',
+    match: '.plant, .fired, +!watered',
+  }
+  let read = (rule: Record<string, unknown>) =>
+    manifest({ $defs: { note, waters: rule } }).$defs!
+  assertEquals(read(waters).waters, waters)
+  assertEquals(read(waters).note.component, true)
+  // A release kept from before rules were told apart marks each a component.
+  assertEquals(
+    read({
+      component: true,
+      type: 'object',
+      kind: true,
+      before: ['doc'],
+      ...waters,
+    }).waters,
+    waters,
+  )
+  let ordered = { ...waters, before: ['feeds'] }
+  assertEquals(read(ordered).waters, ordered)
 })

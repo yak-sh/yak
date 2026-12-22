@@ -407,7 +407,7 @@ export let appEntry = async (
     installWarning(ctx.env, space, app),
   ])
   let components = Object.entries(vocab.$defs ?? {})
-    .filter(([, schema]) => schema.component)
+    .filter(([, schema]) => schema.component && schema.rule !== true)
   // A kind that is only its one component says nothing the line above it
   // does not, so the kinds said are the ones with a shape of their own.
   let doc = meant(vocab)

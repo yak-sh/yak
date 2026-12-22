@@ -142,6 +142,22 @@ await make('meals', {
   kinds: { meal: { is: ['dish'], with: { doc: true, tasting: { stars: 0 } } } },
 }, { kinds: true })
 let meals = await call(ctx, 'commands', { app: 'meals' })
+// A release kept from before rules were told from components marks its rule one.
+await make('ruled', {
+  $defs: {
+    recipe: vocab.$defs.recipe,
+    recipe_ages: {
+      component: true,
+      type: 'object',
+      kind: true,
+      before: ['doc'],
+      rule: true,
+      description: 'A recipe ages',
+      match: '.recipe, +!meal',
+    },
+  },
+}, { kinds: true })
+let ruled = await call(ctx, 'commands', { app: 'ruled' })
 let editor = crypto.randomUUID()
 await dir.apply({
   entities: [{
@@ -173,6 +189,11 @@ test('listing installed commands marks their text as heard', () => {
   ])
   ok(namedCopy.text.includes('Find recipes'))
   ok(includingCopy.text.includes('kitchen/installed'))
+})
+
+test('a rule is not listed among the components of an app', () => {
+  ok(ruled.text!.includes('recipe{serves?: number'), ruled.text)
+  ok(!ruled.text!.includes('recipe_ages'), ruled.text)
 })
 
 test('naming an app returns its components, commands and notes in order', () => {

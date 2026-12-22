@@ -573,6 +573,15 @@ test('a word the space already has is a use, not a home', () => {
   )
 })
 
+test('a rule two apps declare runs in the store of each', () => {
+  let waters = { rule: true, match: '.plant, +!watered' }
+  let homes = { waters: { at: 'garden', props: {}, schema: waters } }
+  let out = homed(appDoc({ $defs: { waters } }), homes)
+  assertEquals([out.mine.$defs, out.uses], [{ waters }, {}])
+  // Nor is another app's rule the home of a component by the same name.
+  assertEquals(homed(appDoc(says({ waters: { by: txt } })), homes).uses, {})
+})
+
 // A home's release that stops naming a word its borrower still declares keeps
 // it, a property-free marker as much as a property (T-4338), and reads its
 // peers only when it withdraws something.
@@ -909,6 +918,8 @@ test('the components a manifest leaves undescribed are named', () => {
         // A lens step and a command are not components.
         seen_was: { lens: true, step: 1, ops: [] },
         add_meeting: { tool: true, description: 'Add one' },
+        // Nor is a rule.
+        meeting_moves: { rule: true, match: '.meeting, +!moved' },
       },
     } as VocabDoc),
     ['posting', 'moved'],

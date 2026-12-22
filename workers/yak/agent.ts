@@ -610,7 +610,8 @@ let draftWord = async (ctx: Ctx, target: Reach, word: string) => {
       ? doc.$defs?.[word]
       : undefined
     if (
-      def && def.tool !== true && def.lens !== true && def.effect !== true ||
+      def && def.tool !== true && def.lens !== true && def.effect !== true &&
+        def.rule !== true ||
       Object.hasOwn(doc.kinds ?? {}, word)
     ) {
       return `.${word} is declared in the draft's ${path}. ` +

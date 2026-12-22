@@ -98,13 +98,21 @@ export let rehome = <B extends Borrower>(
  * manifest says otherwise, which is also what earns it its two tools
  * (./app-commands.ts). A manifest that declares `kinds` says which its kinds are, so
  * there a component is one only where it says `kind: true` itself. */
-let mine = (schema: PropSchema, implicit: boolean): PropSchema =>
-  schema.lens === true || schema.effect === true ? schema : ({
+let mine = (schema: PropSchema, implicit: boolean): PropSchema => {
+  if (schema.lens === true || schema.effect === true) return schema
+  // A rule is a query the store runs, no component. One kept from before this
+  // was so carries a component's markers, which are taken off as it is read.
+  if (schema.rule === true) {
+    let { component, kind: _, type: _type, before, ...rule } = schema
+    let stamped = component === true && String(before) == 'doc'
+    return before === undefined || stamped ? rule : { ...rule, before }
+  }
+  return {
     // `component: true` is the marker @yaks/vocab wants on a component, and it
     // is put on here rather than asked of the person: an app manifest's $defs
-    // entries are its components, save the ones marked `tool: true`, and a store
-    // that accepted one before the marker existed reads back the same way
-    // (T-37551).
+    // entries are its components, save the ones marked as something else, and
+    // a store that accepted one before the marker existed reads back the same
+    // way (T-37551).
     component: true,
     type: 'object',
     ...implicit || schema.kind === true ? { kind: true, before: ['doc'] } : {},
@@ -113,7 +121,8 @@ let mine = (schema: PropSchema, implicit: boolean): PropSchema =>
         schema.title.trim()
       ? { description: schema.title }
       : {},
-  })
+  }
+}
 
 /** One kind an app declared under `kinds`: like a component of its own, it
  * sorts before the `doc` its rows wear for their titles, unless it says what it

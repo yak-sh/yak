@@ -1530,7 +1530,8 @@ let homesIn = async (ctx: Ctx, space: Space, slug: string, app?: App) => {
   for (let [at, doc] of said) {
     if (at == slug || walled.has(at) || doc.local) continue
     for (let [name, schema] of Object.entries(doc.$defs ?? {})) {
-      if (name in homes || name in ours) continue
+      // A rule holds no rows, so it is nobody's to borrow (vocab.ts `homed`).
+      if (name in homes || name in ours || schema.rule === true) continue
       homes[name] = { at, props: schema.properties ?? {}, schema }
     }
   }

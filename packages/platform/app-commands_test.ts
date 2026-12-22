@@ -36,6 +36,19 @@ test('every kind is two tools, and nothing else is', () => {
   assertEquals(Object.keys(tools()), ['add_recipe', 'find_recipe'])
 })
 
+test('a rule is no kind, even where a kept release marks it one', () => {
+  let rule = { rule: true, description: 'It ages', match: '.recipe, +!starred' }
+  let stamped = { component: true, type: 'object', kind: true, ...rule }
+  for (let ages of [rule, stamped]) {
+    let doc = { $defs: { ...box.$defs, ages } }
+    assertEquals(Object.keys(tools(doc)), ['add_recipe', 'find_recipe'])
+    assertEquals(Object.keys(withKinds({}, doc, 'jeff/recipes')), [
+      'add_recipe',
+      'find_recipe',
+    ])
+  }
+})
+
 test('the sentence says the app and what the vocabulary means', () => {
   assertEquals(
     tools().add_recipe.description,
