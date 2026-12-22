@@ -1,6 +1,8 @@
 import { equal, test } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
+import type { Sale } from '@yaks/host/payments'
 import { plans } from './plans.ts'
+import { shops } from './shops.ts'
 
 type Session = {
   id: string
@@ -72,7 +74,8 @@ let fixture = () => {
     key: 'sk_test_probe',
     prices: { plus: { month: 'price_plus' }, pro: { month: 'price_pro' } },
   })
-  return { lent, sessions, [Symbol.dispose]: () => fetch.restore() }
+  let selling = shops({ key: 'sk_test_probe' })
+  return { lent, selling, sessions, [Symbol.dispose]: () => fetch.restore() }
 }
 
 test('repeated plan checkout returns the one payable session', async () => {
@@ -116,4 +119,34 @@ test('a closed checkout permits a new attempt, and pagination preserves other pu
   equal(await f.lent.checkout(checkout), second)
   equal([purchase.status, other.status], ['open', 'open'])
   equal(f.sessions.length, 4)
+})
+
+let sale: Sale = {
+  lines: [{ name: 'Coach', cents: 4000, qty: 1 }],
+  currency: 'usd',
+  bps: 0,
+  reference: 'app_space_buyer',
+  done: 'https://yes',
+  cancel: 'https://no',
+  tags: { purchase: 'app' },
+}
+
+test('a sale with a reference has one open checkout, reused while it is the same', async () => {
+  using f = fixture()
+  let urls = await Promise.all([
+    f.selling.checkout('acct_1', sale),
+    f.selling.checkout('acct_1', sale),
+  ])
+  equal(urls[0], urls[1])
+  equal(await f.selling.checkout('acct_1', sale), urls[0])
+  equal(f.sessions.length, 1)
+  let other = { ...sale, reference: 'app_space_other' }
+  equal(await f.selling.checkout('acct_1', other) == urls[0], false)
+  // A price since changed, or a move to a subscription, closes the first.
+  await f.selling.checkout('acct_1', { ...sale, per: 'month' })
+  equal(f.sessions.map((session) => session.status), [
+    'open',
+    'open',
+    'expired',
+  ])
 })

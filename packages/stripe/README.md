@@ -167,7 +167,9 @@ payment-mode session on the account (`Stripe-Account`), its lines inline
 0), and the tags on both the session and its PaymentIntent, so a refund's charge
 carries them; a tag carries 500 characters (`tag`), as a metadata value does.
 Its return addresses get their braces back, which `URL` percent-encodes, so
-Stripe still finds its `{CHECKOUT_SESSION_ID}` in them. The house sells on the
+Stripe still finds its `{CHECKOUT_SESSION_ID}` in them. A sale's `reference`
+rides `client_reference_id`: the open session under it is answered again for the
+same sale, or expired before another opens (`sole`). The house sells on the
 platform's own account instead, named `''` wherever an account is: no
 `Stripe-Account` header and no application fee. Managed Payments is turned off
 (`managed_payments[enabled]=false`), since it is on by default for the

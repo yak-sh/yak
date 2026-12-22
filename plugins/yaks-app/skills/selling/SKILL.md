@@ -461,6 +461,9 @@ space that has not bought the app gets a link for the person to buy it.
   their Stripe dashboard.
 - Refunds are the maker's to make, in Stripe. A refund does not yet end the
   purchase.
+- A buyer has one open checkout per app and space. If a space is paid for twice
+  anyway, such as by two of its people, the second payment buys nothing, and the
+  maker's owners get an Update naming the payment to refund.
 
 The checkout endpoint above does not sell copies. It pays the account of the
 space the app runs in, and an installed copy runs in the installer's space, so

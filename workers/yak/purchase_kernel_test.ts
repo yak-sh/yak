@@ -68,6 +68,9 @@ let stripe = () => {
         Response.json({ url: 'https://checkout.stripe.com/c' }),
       )
     }
+    if (at.pathname == '/v1/checkout/sessions') {
+      return Promise.resolve(Response.json({ data: [], has_more: false }))
+    }
     return Promise.resolve(
       Response.json(sessions.get(at.pathname.split('/').at(-1)!) ?? null),
     )
@@ -166,6 +169,31 @@ for (let first of ['return', 'webhook']) {
     assertEquals((await copies()).length, 2)
   })
 }
+
+test('a second payment for one copy is told to the maker, once', async () => {
+  using _ = stripe()
+  let buyer = await signIn(k)
+  let link = `/install?name=${name}&space=${buyer.name}`
+  await go(link, buyer.cookie, 'POST')
+  let paid = (id: string) => ({
+    id,
+    status: 'complete',
+    payment_status: 'paid',
+    payment_intent: `pi_${id}`,
+    amount_total: 4000,
+    customer_details: { email: buyer.email },
+    metadata: metadataOf(bodies.at(-1)!),
+  })
+  assertStringIncludes(await hook(paid('cs_one')), 'purchased')
+  assertStringIncludes(await hook(paid('cs_two')), 'paid twice')
+  assertStringIncludes(await hook(paid('cs_two')), 'paid twice')
+  await k.deliveries()
+  let page = await (await go(talkPath('updates', maker.name), maker.cookie))
+    .text()
+  assertStringIncludes(page, `${buyer.email} paid twice`)
+  assertStringIncludes(page, 'pi_cs_two')
+  assert(!page.includes('pi_cs_one'))
+})
 
 test('the space that sells an app installs it without paying', async () => {
   await agent.tool('app_install', { name, as: 'own-copy' })

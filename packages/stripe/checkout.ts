@@ -1,4 +1,5 @@
-// One payer's plan checkout, reused or expired before its replacement opens.
+// The one checkout open for a reference: reused as it stands, or expired
+// before its replacement opens, so two of them are never both paid.
 import type { Checkout } from '@yaks/host/payments'
 import { ask, type Keyed, list } from './mod.ts'
 
@@ -22,22 +23,35 @@ let digest = async (fields: Record<string, unknown>): Promise<string> =>
   ]
     .map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
-export let checkout = async (
+/** The address of the only open checkout for `reference`. `among` narrows the
+ * sessions listed, `on` is the account they are made on, `ours` picks the
+ * modes that compete, and `first` names the attempt none came before. */
+export let sole = async (
   options: Keyed,
-  asked: Checkout,
+  at: {
+    kind: string
+    reference: string
+    among: Record<string, string>
+    first: string
+    ours?: (mode: string) => boolean
+    on?: string
+  },
   fields: Record<string, unknown>,
 ): Promise<string> => {
   let fingerprint = await digest(fields)
   let open: Session[] = []
   let previous: string | undefined
   for await (
-    let session of list<Session>(options, '/v1/checkout/sessions', {
-      customer: asked.payer,
-    })
+    let session of list<Session>(
+      options,
+      '/v1/checkout/sessions',
+      at.among,
+      at.on,
+    )
   ) {
     if (
-      session.mode != 'subscription' ||
-      session.client_reference_id != asked.reference
+      session.client_reference_id != at.reference ||
+      at.ours && !at.ours(session.mode)
     ) continue
     previous ??= session.id
     if (session.status == 'open') open.push(session)
@@ -51,6 +65,7 @@ export let checkout = async (
         options,
         `/v1/checkout/sessions/${encodeURIComponent(session.id)}/expire`,
         {},
+        at.on,
       )
     }
   }
@@ -62,13 +77,31 @@ export let checkout = async (
     '/v1/checkout/sessions',
     {
       ...fields,
-      metadata: { ...asked.tags, _checkout: fingerprint },
+      client_reference_id: at.reference,
+      metadata: {
+        ...fields.metadata as Record<string, string>,
+        _checkout: fingerprint,
+      },
     },
-    undefined,
+    at.on,
     'POST',
-    `plan|${asked.reference}|${previous ?? asked.payer}`,
+    `${at.kind}|${at.reference}|${previous ?? at.first}`,
   )
   let url = String(made.url ?? '')
   if (!url) throw new Error('stripe made a checkout session with no url')
   return url
 }
+
+/** One payer's plan checkout. */
+export let checkout = (
+  options: Keyed,
+  asked: Checkout,
+  fields: Record<string, unknown>,
+): Promise<string> =>
+  sole(options, {
+    kind: 'plan',
+    reference: asked.reference,
+    among: { customer: asked.payer },
+    first: asked.payer,
+    ours: (mode) => mode == 'subscription',
+  }, { ...fields, metadata: asked.tags })

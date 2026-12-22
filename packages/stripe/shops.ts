@@ -53,6 +53,7 @@ import type {
   Shops,
   Tags,
 } from '@yaks/host/payments'
+import { sole } from './checkout.ts'
 import { ask, found, idOf, type Keyed, list, minimum } from './mod.ts'
 import { refund, refundedOf } from './refunds.ts'
 import { shopPortal } from './shop-portal.ts'
@@ -645,20 +646,19 @@ type Event = {
   data?: { object?: Record<string, unknown> }
 }
 
-/** Stripe's shops, every call made with `options` as they read at the
- * time. */
 // A checkout lives a day at most (`expires_at`), so one that can still be
 // paid was made within the last day.
+let payable = (now: number) => ({
+  'created[gte]': String(Math.floor((now - 25 * 60 * 60_000) / 1000)),
+})
+
 let closeQuote = async (options: Options, on: string, quote: string) => {
-  let since = (options.clock?.now() ?? Date.now()) - 25 * 60 * 60_000
   let closed = 0, paid = false
   for await (
     let session of list<Session & { id: string }>(
       options,
       '/v1/checkout/sessions',
-      {
-        'created[gte]': String(Math.floor(since / 1000)),
-      },
+      payable(options.clock?.now() ?? Date.now()),
       on || undefined,
     )
   ) {
@@ -677,6 +677,8 @@ let closeQuote = async (options: Options, on: string, quote: string) => {
   return { closed, paid }
 }
 
+/** Stripe's shops, every call made with `options` as they read at the
+ * time. */
 export let shops = (options: Options): Shops => {
   let mode = () =>
     /^(?:sk|rk)_test_/.test(options.key ?? '')
@@ -777,6 +779,18 @@ export let shops = (options: Options): Shops => {
     checkout: (on, sale) => {
       if (!on && sale.per) {
         throw new Error('the house sells nothing that renews')
+      }
+      if (sale.reference) {
+        let now = options.clock?.now() ?? Date.now()
+        return sole(options, {
+          kind: 'sale',
+          reference: sale.reference,
+          among: payable(now),
+          // Stripe may replay a key past the day a session lives, so an
+          // attempt with none before it is named by its day.
+          first: new Date(now).toISOString().slice(0, 10),
+          on: on || undefined,
+        }, session(sale, !on))
       }
       return made(
         'a checkout session',

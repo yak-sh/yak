@@ -421,6 +421,10 @@ export type Sale = {
   /** the host's share of each payment, in basis points (250 is 2.5%), which
    * the provider takes for it, rounded down; none when 0 */
   bps: number
+  /** what a hosted checkout buys, where it is to be paid for once: opening
+   * one closes any other still open under the same reference on the account,
+   * or answers it when it is the same sale */
+  reference?: string
   /** the buyer's address to start the page with, if one is known */
   email?: string
   /** Offer cards and card wallets in the sale currency. */

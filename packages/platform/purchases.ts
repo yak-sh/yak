@@ -14,7 +14,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { App, Space } from './directory-types.ts'
 import { type Host, url } from './host.ts'
 import { paid } from './plans.ts'
-import { type Price, priceTag } from './price.ts'
+import { amount, type Price, priceTag } from './price.ts'
 import { installAt } from './routes.ts'
 
 /** A purchase as its row holds it. `until` is empty for a price paid once. */
@@ -81,6 +81,8 @@ export let copySale = (at: {
 }): Sale => ({
   lines: [{ name: at.title, cents: at.price.cents, qty: 1 }],
   currency: 'usd',
+  // One open checkout for each app, space and buyer, so two are never both paid.
+  reference: [at.app, at.space, at.buyer].join('_'),
   ...at.price.interval ? { per: at.price.interval, cardOnly: true } : {},
   bps: at.bps,
   ...at.email ? { email: at.email } : {},
@@ -96,24 +98,35 @@ export let copySale = (at: {
   },
 })
 
-// Whether a paid checkout leaves the row as it stands: one paid once is
-// written once, so hearing of it again never reopens what has since ended,
-// and an older checkout never shortens what a newer one bought.
-let settled = (held: Purchase | undefined, next: Purchase, now: number) =>
-  !!held &&
-  (held.checkout == next.checkout
-    ? !next.subscription || held.until == next.until
-    : current(held, now) &&
-      (!held.until || !!next.until && held.until >= next.until))
+/** What became of a paid checkout. `paid twice` is one that bought nothing:
+ * the space already holds a current purchase through another checkout. */
+export type Recorded = 'purchased' | 'unchanged' | 'paid twice'
+
+// What hearing of a paid checkout comes to. One paid once is written once, so
+// hearing of it again never reopens what has since ended, and the first of two
+// that are both current keeps the row, so the one to refund is always the one
+// just heard.
+let verdict = (
+  held: Purchase | undefined,
+  next: Purchase,
+  now: number,
+): Recorded =>
+  held?.checkout == next.checkout
+    ? !next.subscription || held.until == next.until ? 'unchanged' : 'purchased'
+    : !current(held, now)
+    ? 'purchased'
+    : current(next, now)
+    ? 'paid twice'
+    : 'unchanged'
 
 /** Write what a paid checkout bought. `term` reads the subscription it
- * started. Answers whether the row moved. */
+ * started. */
 export let record = async (
   dir: Purchases,
   sale: Pick<Paid, 'checkout' | 'subscription' | 'tags'>,
   term: (subscription: string) => Promise<Term | null>,
   now: number,
-): Promise<boolean> => {
+): Promise<Recorded> => {
   let { purchase: of, purchase_space: space, buyer } = sale.tags
   let { checkout, subscription } = sale
   let until = subscription ? (await term(subscription))?.until : null
@@ -133,11 +146,65 @@ export let record = async (
     until: until ?? null,
     version: Number(sale.tags.version) || null,
   }
-  if (settled(await purchased(dir, of, space), next, now)) return false
-  await dir.stamp({
-    entities: [{ entity: { eid: '$purchase' }, purchase: next }],
-  })
-  return true
+  for (let attempt = 0;; attempt++) {
+    let held = await purchased(dir, of, space)
+    let did = verdict(held, next, now)
+    if (did != 'purchased') return did
+    try {
+      // Two checkouts heard at once both find no row; the guard has the later
+      // writer look again rather than write over the first.
+      await dir.stamp({
+        entities: [{
+          entity: { eid: '$purchase' },
+          purchase: next,
+          $was: { purchase: { checkout: token(held?.checkout ?? null) } },
+        }],
+      })
+      return did
+    } catch (e) {
+      if (!(e instanceof Stale) || attempt == 2) throw e
+    }
+  }
+}
+
+/** What the maker is told of a payment that bought nothing, so they can give
+ * it back: `provider` is where they do.
+ *
+ * ```ts
+ * import { paidTwice } from '@yaks/platform/purchases'
+ * import { equal } from '@yaks/testing'
+ * let sale = { checkout: 'cs_2', payment: 'pi_2', total: 4000, email: 'bo@example.com' }
+ * equal(paidTwice(sale, { app: 'Coach', space: 'bo', provider: 'Stripe' }), {
+ *   id: 'paid-twice|cs_2',
+ *   subject: 'Coach: bo@example.com paid twice',
+ *   words: 'bo@example.com paid $40 for a copy of Coach for bo, which had already bought it. This payment bought nothing. Refund it in Stripe: pi_2.',
+ * })
+ * equal(
+ *   paidTwice({ ...sale, payment: '', subscription: 'sub_2' }, { app: 'Coach', space: 'bo', provider: 'Stripe' }).words,
+ *   'bo@example.com paid $40 for a copy of Coach for bo, which had already bought it. This payment bought nothing, and its subscription will charge them again. Cancel and refund it in Stripe: sub_2.',
+ * )
+ * ```
+ */
+export let paidTwice = (
+  sale: Pick<
+    Paid,
+    'checkout' | 'payment' | 'subscription' | 'total' | 'email'
+  >,
+  at: { app: string; space: string; provider: string },
+): { id: string; subject: string; words: string } => {
+  let who = sale.email || 'Someone'
+  let fix = sale.subscription
+    ? ', and its subscription will charge them again. Cancel and refund it'
+    : '. Refund it'
+  return {
+    id: `paid-twice|${sale.checkout}`,
+    subject: `${at.app}: ${who} paid twice`,
+    words: `${who} paid ${amount(sale.total)} for a copy of ${at.app} for ` +
+      `${at.space}, which had already bought it. This payment bought ` +
+      `nothing${fix} in ${at.provider}: ${
+        sale.subscription || sale.payment || sale.checkout
+      }.`,
+  }
 }
 
 /** Move a purchase to what its subscription is now paid through. A purchase
@@ -275,15 +342,13 @@ export let boughtCopy = async (
   account: string,
   sale: Paid,
   now: number,
-): Promise<'purchased' | 'unchanged' | 'not paid' | 'not their app'> => {
+): Promise<Recorded | 'not paid' | 'not their app'> => {
   if (!sale.paid) return 'not paid'
   let { purchase: of, purchase_space: space } = sale.tags
   if (!of || !space || (await dir.appAt(of))?.space.eid != maker.eid) {
     return 'not their app'
   }
   return await record(dir, sale, (id) => shops.term(account, id), now)
-    ? 'purchased'
-    : 'unchanged'
 }
 
 /** What a buyer coming back from a checkout is owed. */

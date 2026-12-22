@@ -389,8 +389,9 @@ provider decides which tier a price buys and where a status stands (`standing`:
 (`{account, ready, submitted}`, ready only once the provider lets it take
 payments), answers the address of the provider's onboarding for it, opens a
 hosted checkout on it for a sale (its lines, currency, the host's fee and the
-tags that ride the checkout and its payment). The host keeps the fee, the cart
-and the order.
+tags that ride the checkout and its payment). A sale with a `reference` has one
+open checkout at a time, so it is not paid for twice. The host keeps the fee,
+the cart and the order.
 
 `doors` are where the provider posts what happened, by name; a host serves each
 at `/<via>/<name>`, `via` the name the provider is lent under. A door verifies

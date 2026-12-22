@@ -104,6 +104,35 @@ test("a payment account is believed only about its own space's apps", async () =
   equal(await k.rows(), 0)
 })
 
+test('a second paid checkout keeps the first purchase and says so each time', async () => {
+  let k = await selling()
+  equal(await k.hear(k.sale('cs_1')), 'purchased')
+  equal(await k.hear(k.sale('cs_2')), 'paid twice')
+  equal(await k.hear(k.sale('cs_2')), 'paid twice')
+  equal(await k.hear(k.sale('cs_1')), 'unchanged')
+  equal((await k.held())?.checkout, 'cs_1')
+})
+
+test('two checkouts heard at once are one purchase and one paid twice', async () => {
+  let k = await selling()
+  let did = await Promise.all([k.hear(k.sale('cs_1')), k.hear(k.sale('cs_2'))])
+  equal(did.sort(), ['paid twice', 'purchased'])
+  equal(await k.rows(), 1)
+})
+
+test('a second subscription is paid twice while both are current', async () => {
+  let k = await selling()
+  k.until(JAN)
+  await k.hear(k.sale('cs_1', { subscription: 'sub_1' }))
+  k.until(FEB)
+  let second = k.sale('cs_2', { subscription: 'sub_2' })
+  equal(await k.hear(second), 'paid twice')
+  equal((await k.held())?.checkout, 'cs_1')
+  // One that has since ended is an old word, not a payment to give back.
+  k.until('2026-12-01T00:00:00.000Z')
+  equal(await k.hear(second), 'unchanged')
+})
+
 test('a subscription is current through its paid term, and renewing moves it', async () => {
   let k = await selling()
   let first = k.sale('cs_1', { subscription: 'sub_1' })

@@ -273,7 +273,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   (`buyCopy`), the row a paid one leaves (`boughtCopy`), kept to its
   subscription's paid term (`renew`), and what a buyer coming back is given
   (`returned`), the release they bought where the offer is withdrawn
-  (`soldOffer`)
+  (`soldOffer`); what the maker is told of a second payment that bought nothing
+  (`paidTwice`)
 - `installs`: a published app installed as a copy: whether anyone may have its
   release files (`offered`), what it takes (`taken`, `copying`), where it lands
   (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`);

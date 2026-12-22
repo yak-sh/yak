@@ -110,7 +110,8 @@ import {
 import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
 import { priced, type Product, syncTerm } from '@yaks/platform/sales'
-import { boughtCopy, renew } from '@yaks/platform/purchases'
+import { boughtCopy, paidTwice, renew } from '@yaks/platform/purchases'
+import { recordUpdate } from './build-door.ts'
 import { heard as told } from './owner-news.ts'
 import * as news from '@yaks/platform/owner-news'
 import { Stale } from '@yaks/graph/errors'
@@ -1056,10 +1057,36 @@ let soldCopy = async (
   // The buyer's return may have recorded it first, and tells nobody. A
   // subscription's payments are told as its invoices.
   if (
-    (did == 'purchased' || did == 'unchanged') && !sale.subscription &&
+    did != 'not paid' && did != 'not their app' && !sale.subscription &&
     sale.total > 0
   ) toldCopy(env, dir, space, `sale|${sale.checkout}`, sale)
+  if (did == 'paid twice') await toldTwice(env, dir, space, sale)
   return did
+}
+
+// The maker's owners, told of a payment to give back. One that could not be
+// stored throws, so the provider delivers the event again; the id has each
+// owner told once.
+let toldTwice = async (env: Env, dir: Directory, maker: Space, sale: Paid) => {
+  let [sold, buying, owners, { name }] = await Promise.all([
+    dir.appAt(sale.tags.purchase),
+    dir.at(sale.tags.purchase_space),
+    dir.owners(maker),
+    payments(env),
+  ])
+  let { id, ...said } = paidTwice(sale, {
+    app: sold?.app.title || 'an app',
+    space: buying?.slug ?? 'a space since deleted',
+    provider: name,
+  })
+  for (let to of owners) {
+    await recordUpdate(env, maker.eid, {
+      ...said,
+      to,
+      about: sale.tags.purchase,
+      id: `${id}|${to}`,
+    })
+  }
 }
 
 let toldCopy = (
