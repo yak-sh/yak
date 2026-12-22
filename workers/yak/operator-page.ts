@@ -2611,7 +2611,7 @@ export let updatesPage = async (
   let here = updatesAt(base, filter)
   // History reads only what it draws: the inbox, the directory's offers and
   // the day's lines are the visible Updates', never drawn here.
-  if (filter.q || filter.archived) {
+  if (filter.q || filter.archived || filter.snoozed) {
     let [found, beside] = await Promise.all([
       updatesAcross(env, [{ space, who }], { filter, dir }),
       filter.archived
@@ -2811,7 +2811,9 @@ export let allUpdatesPage = async (
   let { space, who } = home
   let base = allAt(space)
   let here = updatesAt(base, filter)
-  let history = filter.q || filter.archived ? { here, filter } : undefined
+  let history = filter.q || filter.archived || filter.snoozed
+    ? { here, filter }
+    : undefined
   let cards = Promise.all([
     updatesAcross(env, seats, { seen: opened, filter, dir }),
     filter.archived

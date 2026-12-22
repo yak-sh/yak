@@ -1187,10 +1187,10 @@ let everyUpdate = async (
 let unread = async (
   req: Request,
   page: Promise<Response>,
-  { q, archived }: UpdateFilter,
+  { q, archived, snoozed }: UpdateFilter,
 ) => {
   let res = await page
-  if (!lookingAhead(req) || q || archived) return res
+  if (!lookingAhead(req) || q || archived || snoozed) return res
   let told = new Response(res.body, res)
   told.headers.set(AGAIN, '1')
   return told

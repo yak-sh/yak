@@ -346,7 +346,7 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
     [...tabs(archive).querySelectorAll(`a[${READY}]`)].map((a) =>
       a.getAttribute('href')
     ),
-    [base],
+    [base, updatesAt(base, { snoozed: true })],
   )
   assertEquals(list(await page(updatesAt(all, { archived: true }))), [archived])
   // History reads nothing when opened, so one fetched ahead is drawn as held.
@@ -364,7 +364,11 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
     [...tabs(found).querySelectorAll(`a[${READY}]`)].map((a) =>
       a.getAttribute('href')
     ),
-    [all, updatesAt(all, { archived: true })],
+    [
+      all,
+      updatesAt(all, { snoozed: true }),
+      updatesAt(all, { archived: true }),
+    ],
   )
   assertEquals(list(found).sort(), [active, archived].sort())
   let fields = found.ownerDocument.querySelectorAll(
@@ -423,4 +427,39 @@ test('an address from before the space was in the path still opens that space’
     new URL(sent.headers.get('location')!).pathname,
     talkPath('updates', slug),
   )
+})
+
+test('a snoozed Update leaves the inbox for the Snoozed tab until it is brought back', async () => {
+  let { club, get, tell } = await across()
+  let words = 'The hall key is under the mat.'
+  await tell(club, { to: other.person, words })
+  let base = talkPath('updates', club.slug)
+  let page = async (path: string) =>
+    parseHTML(await (await get(path)).text()).document.querySelector(
+      '[data-talk-view]:not([hidden])',
+    )!
+  let card = (root: Element) =>
+    [...root.querySelectorAll('.Update_List .Update')].find((c) =>
+      c.textContent?.includes(words)
+    )
+  let post = async (body: Record<string, string>) => {
+    let res = await k.at('yaks.app', base, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie: other.cookie },
+      body: new URLSearchParams({ ...body, back: base }),
+    })
+    assertEquals(res.status, 303)
+    await res.body?.cancel()
+  }
+  let eid = card(await page(base))!.querySelector('input[name=snooze]')!
+    .getAttribute('value')!
+  await post({ snooze: eid, until: 'week' })
+  assertEquals(card(await page(base)), undefined)
+  let snoozed = card(await page(updatesAt(base, { snoozed: true })))!
+  assertEquals(!!snoozed.querySelector('input[name=unsnooze]'), true)
+  let all = `${talkPath('updates')}?in=${club.slug}`
+  assertEquals(!!card(await page(updatesAt(all, { snoozed: true }))), true)
+  await post({ unsnooze: eid })
+  assertEquals(!!card(await page(base)), true)
 })
