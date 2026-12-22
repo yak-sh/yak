@@ -75,7 +75,9 @@
 .Panel_Native {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  padding: .75rem 1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .Panel_Title.Panel_Subtitle {
   flex: none;

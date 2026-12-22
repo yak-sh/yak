@@ -229,9 +229,21 @@ export let specimens = (): Specimen[] => [
       style: { '--meter-fill': 'var(--positive)' },
     }),
   ],
-  ['Meter-worded', h(Meter, { label: 'Health', value: 72, max: 100 })],
+  [
+    'Meter-worded',
+    h(Meter, {
+      label: 'Health',
+      value: 72,
+      max: 100,
+      style: { width: '14rem' },
+    }),
+  ],
   [
     'Meter-worded, words of its own',
-    h(Meter, { label: 'Garden toad', value: 31, max: 48 }, 'Garden toad, 7'),
+    h(
+      Meter,
+      { label: 'Garden toad', value: 31, max: 48, style: { width: '14rem' } },
+      'Garden toad, level 7',
+    ),
   ],
 ]

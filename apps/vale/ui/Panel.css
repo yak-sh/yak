@@ -85,6 +85,12 @@
   }
 }
 
+/* Each owner's body scrolls and pads itself. */
+.Panel_Native {
+  padding: 0;
+  overflow: hidden;
+}
+
 .Panel_Native > .Panel_Body {
   height: 100%;
   box-sizing: border-box;

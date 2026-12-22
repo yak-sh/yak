@@ -65,7 +65,13 @@ export let sheet = (_c: Colors): Sheet => ({
 })
 
 // A panel covers what holds it, so a specimen gives it a place of its own.
-let place = { position: 'relative', height: '14rem' }
+// It is sized by what holds it, never by what it holds.
+let place = {
+  position: 'relative',
+  height: '14rem',
+  width: '34rem',
+  maxWidth: '100%',
+}
 let close = () => h(Panel.Close, { type: 'button' }, 'Close')
 let body = (words: string) =>
   h(Panel.Content, null, h(Panel.Native, null, words))
@@ -81,7 +87,12 @@ export let specimens = (): Specimen[] => [
         Panel.Sheet,
         null,
         h(Panel.Head, null, h(Panel.Title, null, 'Map'), close()),
-        body('The valley, and where you are in it.'),
+        body(
+          Array.from(
+            { length: 8 },
+            (_, i) => h('p', { key: i }, `The valley, and road ${i + 1}.`),
+          ),
+        ),
       ),
     ),
   ],
@@ -102,12 +113,14 @@ export let specimens = (): Specimen[] => [
             h(
               Tabs.Tab,
               { mod: 'on', role: 'tab', type: 'button' },
+              h('span', { 'aria-hidden': true }, '◆'),
               h(Panel.TabLabel, null, 'Quests'),
               h(Keycap, null, 'J'),
             ),
             h(
               Tabs.Tab,
               { role: 'tab', type: 'button' },
+              h('span', { 'aria-hidden': true }, '✦'),
               h(Panel.TabLabel, null, 'Skills'),
               h(Tabs.Badge, null),
             ),
