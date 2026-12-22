@@ -93,6 +93,36 @@ test('a whole wake starts the full Store before its caller writes', async () => 
   await ctx.settled()
 })
 
+test('a waking store says the words it borrows while its bucket reads hang', async () => {
+  let { ctx, open, request, owner } = await cookbook()
+  using _db = ctx.storage
+  let uses = { photo: 'album' }
+  equal((await open().fetch(request('/uses', owner, uses))).status, 200)
+  await ctx.settled()
+  let asked = 0
+  let hung = open({
+    ...testVersion('listing'),
+    BLOBS: { get: () => (asked++, new Promise(() => {})) },
+  } as unknown as ReturnType<typeof testVersion>)
+  let answer = await hung.fetch(request('/uses'))
+  equal([answer.status, await answer.json(), asked], [200, uses, 0])
+
+  // Another release is selected by the full start, never read around it.
+  let staged = { photo: 'gallery' }
+  let next = { ...owner, 'x-yak-release': '2' }
+  let full = open()
+  equal(
+    (await full.fetch(
+      request('/uses', { ...next, 'x-yak-base-release': '1' }, staged),
+    )).status,
+    200,
+  )
+  await ctx.settled()
+  equal(await (await open().fetch(request('/uses'))).json(), uses)
+  equal(await (await open().fetch(request('/uses', next))).json(), staged)
+  await ctx.settled()
+})
+
 test('a fitted private listing checks fresh standing and keeps its policy floor', async () => {
   let { ctx, open, request, expected, owner, person } = await cookbook(
     'private',

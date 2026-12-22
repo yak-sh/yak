@@ -6712,6 +6712,36 @@ export class Store extends Durable {
     }
   }
 
+  // Whether this object's own memory can be read, opening its storage to it
+  // before any start. A new object has none.
+  #slotted(): boolean {
+    if (this.#sql) return true
+    let sql = driver(this.#ctx.storage, undefined, this.#measure)
+    if (!columns(sql, KV.name).length) return false
+    this.#sql = sql
+    return true
+  }
+
+  // The words this app borrows, read before the full start. They stand in the
+  // object's own memory, and a start waits on the bucket for a rewind, which
+  // puts back sales and never a declaration. Deleting an app asks every other
+  // app in its space for them, so one store whose bucket reads hung for 117 s
+  // held the delete past its deadline (bug 9e9b3e3e, 2026-12-22 14:53 UTC).
+  // Null where the request selects another release, which the start does.
+  #borrowing(request: Request): Response | null {
+    let name = request.headers.get('x-store')
+    if (
+      !name || ownStore(name) || request.headers.has(BRANCH) ||
+      !this.#slotted() || this.#get('name') != name ||
+      selectingDeclaration(request, {
+          read: (key) => this.#get(key as Word),
+          own: false,
+          unselectable: this.#unselectable,
+        }) != null
+    ) return null
+    return Response.json(JSON.parse(this.#held(request, 'uses')))
+  }
+
   // An ordinary page wake can open the listing reader without starting the
   // graph that writes. Anything requiring startup falls through to that graph.
   async #plain(
@@ -6723,11 +6753,7 @@ export class Store extends Durable {
     if (!name || ownStore(name)) return null
     if (this.#ctx.getWebSockets().length) return this.#fell(name, 'sockets')
 
-    if (!this.#sql) {
-      let sql = driver(this.#ctx.storage, undefined, this.#measure)
-      if (!columns(sql, KV.name).length) return this.#fell(name, 'new')
-      this.#sql = sql
-    }
+    if (!this.#slotted()) return this.#fell(name, 'new')
     let app = this.#get('app')
     if (!app || this.#get('name') != name || this.#get('copied')) {
       return this.#fell(name, 'unnamed')
@@ -7034,6 +7060,13 @@ export class Store extends Durable {
     }
     if (stop && (!writing || !this.#started.ran || !this.#sql)) {
       return refuse(stop)
+    }
+    if (
+      waking && !stop && !this.#rewound && path == '/uses' &&
+      request.method == 'GET'
+    ) {
+      let borrowing = this.#borrowing(request)
+      if (borrowing) return borrowing
     }
     let probe: Tally = new Map()
     if (listing && !stop) {
