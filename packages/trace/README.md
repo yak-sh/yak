@@ -307,6 +307,30 @@ root's counts charge the caller and its ancestors. Forwarding into a completed
 caller or disconnected recording does nothing. A host sends only observed worker
 reads through this path; it introduces neither SQL nor durable writes.
 
+```ts
+import { context, during, forward, peek, record } from '@yaks/trace'
+import { equal, ok } from '@yaks/testing'
+
+// What a worker recorded for one read.
+let worker = {}
+let worked = record(worker, () => {
+  ok(peek(worker))
+    .begin({ kind: 'query', name: 'read' })
+    ?.end({ counts: { rowsRead: 2 } })
+})
+
+let host = {}
+let captured = record(host, () => {
+  let c = ok(peek(host))
+  return during(c.begin({ kind: 'request', name: 'request' }), () => {
+    forward(ok(context()), worked.spans)
+  })
+})
+equal(captured.spans.map((span) => span.name), ['request', 'read'])
+equal(captured.spans[1].parent, captured.spans[0].id)
+equal(captured.spans[0].counts, { rowsRead: 2 })
+```
+
 ## Carrying a parent on an object
 
 A queue or a callback can run outside the call stack that caused it.
