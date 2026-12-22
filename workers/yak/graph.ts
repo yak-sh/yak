@@ -538,6 +538,7 @@ import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
 import { held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
+  ambient,
   apart,
   elapsed,
   heavy,
@@ -4334,6 +4335,17 @@ export class Store extends Durable {
         this.#command(g, tool.name!, declared[tool.name!], call),
     }))
 
+  // A command no request waits on (`apart`) is sent in a ring of the alarm.
+  // A step often writes the next one's call before it answers, and sent
+  // beside that write the next would run deeper than it, and the one after
+  // deeper again: a book's fourteenth page was refused so (bug 6e917a26). A
+  // dormant store arms no alarm.
+  #ownTurn = async () => {
+    if (!ambient() && !this.#dormant) {
+      await this.turn(undefined, clockOf(this.#time))
+    }
+  }
+
   #command = async (
     g: Graph,
     name: string,
@@ -4479,6 +4491,7 @@ export class Store extends Durable {
             (call.call as Comp | undefined)?.source ??
               call.entity.eid,
           ),
+          turn: this.#ownTurn,
         },
       )
       : await commandReply(

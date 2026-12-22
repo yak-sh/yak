@@ -987,6 +987,9 @@ let called = <T>(
     // then, so a caller with its own deadline still hears the worker's
     // timeout, filed on the app, instead of missing its own.
     deadline?: number
+    // Awaited last before the send, for a caller whose send must leave in an
+    // event of its own (@yaks/durable-object `Durable.turn`).
+    turn?: () => Promise<void>
   } = {},
 ): Promise<T | null> => {
   let { DISPATCH: dispatch, SESSION_SECRET: secret } = env
@@ -1037,6 +1040,7 @@ let called = <T>(
       let name = scriptName(scriptOf(space, app))
       stage = 'dispatch'
       let send = async (out: Request) => {
+        await opts.turn?.()
         out.signal.throwIfAborted()
         let attempt: DispatchTiming['attempts'][number] = { sent: age() }
         attempts.push(attempt)
@@ -1147,6 +1151,7 @@ export let commandWorker = async (
     at?: string
     source?: string
     root?: string
+    turn?: () => Promise<void>
     report?: (req: Request, error: Error) => Promise<void>
   } = {},
 ): Promise<Response> => {

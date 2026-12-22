@@ -35,33 +35,47 @@ await post('/expires', {
   at: Date.now() + 60_000,
   context: { space, app: candidate },
 })
-// The runtime's request lineage: each call the worker makes back into the
-// store is a level below the request it answers, which is what the runtime
-// counts toward its subrequest depth limit.
-let lineage = new AsyncLocalStorage<number>()
+// What the runtime counts toward its subrequest depth limit. A call the worker
+// makes back into the store is a level below the request it answers, and the
+// store's own calls are made at the depth of the newest event it took: an
+// alarm's is zero, a request's is its caller's (resets.ts `looped`).
+let lineage = new AsyncLocalStorage<number>(), newest = 0
 let depths: number[] = [], events: number[] = [], event = 0
 let object = p.object(storeName(space, candidate))
 let alarm = object.alarm.bind(object)
 object.alarm = () => {
   event++
+  newest = 0
   return alarm()
+}
+let fetched = object.fetch.bind(object)
+object.fetch = (req) => {
+  newest = lineage.getStore() ?? 0
+  return fetched(req)
 }
 let dispatched: { script: string; mount: string | null }[] = []
 p.env.DISPATCH = {
   get: (script: string) => ({
     fetch: async (req: Request) => {
-      let depth = lineage.getStore() ?? 0
-      depths.push(depth)
+      let depth = newest
+      let step = depths.push(depth)
       events.push(event)
       dispatched.push({ script, mount: req.headers.get('x-yak-mount') })
       // A continuation is persisted before this command answers. Its effect
       // belongs to a later alarm event, not a refill of the current batch.
-      if (depths.length < 4) {
-        await lineage.run(depth + 1, () =>
-          post('/apply', [{
+      if (step < 4) {
+        await lineage.run(depth + 1, async () => {
+          await post('/apply', [{
             entity: { eid: crypto.randomUUID() },
             call: { to: toolEid('draft_ping'), args: {} },
-          }]))
+          }])
+          // It goes on asking the store until the next step is sent, as one
+          // that reads its row back does.
+          for (let n = 0; n < 500 && depths.length == step; n++) {
+            await store('/query?q=.call%26.limit=1', {}, ADA_OWNS)
+            await new Promise((resolve) => setTimeout(resolve, 1))
+          }
+        })
       }
       return new Response('draft reply')
     },

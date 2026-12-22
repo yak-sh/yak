@@ -32,7 +32,10 @@ let RESETS = [
 let LIMITS = /exceeded its (CPU time|memory) limit/
 let STARVED = /\bSQLITE_NOMEM\b/
 let OPAQUE = /^internal error; reference = [a-z0-9]+$/i
-let LOOPED = 'Subrequest depth limit exceeded'
+// A Worker or an object refuses in the first words, R2 in the second, after
+// the name of the operation it refused.
+let LOOPED =
+  /^(Subrequest depth limit exceeded|\w+: The request exceeded the maximum Workers subrequest depth)/
 
 let says = (e: unknown, words: string[]) =>
   e instanceof Error && words.some((said) => e.message.includes(said))
@@ -319,11 +322,12 @@ export let opaque = (e: unknown): e is Error =>
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(looped(new Error('Subrequest depth limit exceeded. This request looped back into the Workers runtime too many times.')), true)
+ * assertEquals(looped(new Error('put: The request exceeded the maximum Workers subrequest depth. (10034)')), true)
  * assertEquals(looped(new Error('boot failed')), false)
  * ```
  */
 export let looped = (e: unknown): boolean =>
-  e instanceof Error && e.message.startsWith(LOOPED)
+  e instanceof Error && LOOPED.test(e.message)
 
 /** How long a call refused as too deep ({@link looped}) waits before it is
  * tried again: until the request whose depth it took has ended, which is the

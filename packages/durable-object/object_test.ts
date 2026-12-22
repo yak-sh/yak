@@ -3,8 +3,9 @@
 // open, answers a stopped door with how long to wait, rings its works from
 // its alarm, and arms the alarm at the first entry on a new deploy.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
+import { tick } from './alarm.ts'
 import { Durable, type Opened, running, type Spec } from './object.ts'
 import { Stopped } from './ceiling.ts'
 import { durable } from './testing.ts'
@@ -61,6 +62,31 @@ test('the alarm rings the works the object opened', async () => {
   })
   await made.alarm()
   assertEquals([rang, await storage.getAlarm()], [[1050], 9000])
+})
+
+test('a turn is taken in the alarm’s next ring, before what it awaits', async () => {
+  let event = 'request', took: string[] = []
+  let { made, storage } = object({ open: () => Promise.resolve(ok) })
+  let turn = made.turn(1000, clock()).then(() => took.push(event))
+  await tick()
+  assertEquals([took, await storage.getAlarm()], [[], 1000])
+  event = 'alarm'
+  let rang = made.alarm()
+  await turn
+  event = 'later'
+  await rang
+  assertEquals(took, ['alarm'])
+})
+
+test('a turn whose alarm does not ring is waited for no longer than asked', async () => {
+  let { made } = object({ open: () => Promise.resolve(ok) })
+  let time = clock(), took = false
+  let turn = made.turn(50, time).then(() => took = true)
+  await time.advance(49)
+  assertEquals(took, false)
+  await time.advance(1)
+  await turn
+  assertEquals([took, time.pending()], [true, 0])
 })
 
 test('an alarm whose open failed is reported and rings again a minute on', async () => {

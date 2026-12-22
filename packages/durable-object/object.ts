@@ -46,6 +46,7 @@
 
 import { refuse } from '@yaks/api/refuse'
 import type { RecoverableListening } from '@yaks/api'
+import { type Clock as Time, system } from '@yaks/fp'
 import {
   type Alarms,
   type Clock,
@@ -162,6 +163,9 @@ export type Lag = {
 export let LAG = 500
 /** How often the timer is set while the object runs anything. */
 export let PROBE = 100
+/** How long {@link Durable.turn} waits for the alarm, which a slice still
+ * running holds back. */
+export let TURN = 1000
 // How many entries and works that ended a hearing names.
 let ENDED = 8
 
@@ -199,6 +203,8 @@ export class Durable {
   #held?: Opened
   #live?: Sockets
   #restarted = false
+  // Who waits for the alarm's next ring (`turn`).
+  #turns = new Set<() => void>()
   // What the object runs now, each since when, and the timer timing it.
   #running = new Set<Doing>()
   #probe?: ReturnType<typeof setTimeout>
@@ -436,8 +442,30 @@ export class Durable {
     })
   }
 
+  /** Wait for the alarm's next ring, so what the caller does next, before it
+   * awaits anything, is done in an event of the object's own. The runtime
+   * makes an object's calls at the depth of the newest event it took
+   * (`./resets.ts` `looped`), so work that calls out beside a request its
+   * last step sent back in goes one round deeper each step, until the
+   * runtime refuses it. A call made in a fresh ring starts at depth zero. An
+   * alarm that has not rung within `ms` is waited for no longer. */
+  async turn(ms: number = TURN, time: Time = system): Promise<void> {
+    let { promise, resolve } = Promise.withResolvers<void>()
+    this.#turns.add(resolve)
+    let cancel = time.after(ms, resolve)
+    // Not awaited: a ring that comes first would be over by the time it was.
+    this.clock.arm(this.spec.alarm?.now?.() ?? Date.now()).catch((e) => {
+      this.spec.report(e, 'arm')
+      resolve()
+    })
+    await promise
+    cancel()
+    this.#turns.delete(resolve)
+  }
+
   /** The runtime's clock going off: one slice of every work. */
   alarm(): Promise<void> {
+    for (let go of this.#turns) go()
     return this.#around('alarm', async () => {
       let wait = this.ceiling.stopped(true)
       if (wait) return await this.#later(wait)

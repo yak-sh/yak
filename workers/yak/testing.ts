@@ -642,6 +642,11 @@ export let lasting = (
     ...ringing.values(),
     ...retained,
   ]
+  // Whether an alarm is due that is not being delivered.
+  let owed = () => {
+    let now = time.now()
+    return [...armed].some(([name, at]) => at <= now && !ringing.has(name))
+  }
   // Until nothing is left running, including work that work started.
   let settled = async () => {
     for (;;) {
@@ -651,7 +656,11 @@ export let lasting = (
         let now = time.now()
         if (![...armed.values()].some((at) => at <= now)) return
       }
-      await Promise.allSettled(work)
+      // Work can wait for its own object's alarm (@yaks/durable-object
+      // `turn`), so one that comes due while it runs is delivered beside it.
+      let done = false
+      let joined = Promise.allSettled(work).then(() => done = true)
+      while (!done && !owed()) await Promise.race([joined, tick()])
     }
   }
   let closing: Promise<void> | null = null

@@ -329,6 +329,12 @@ that fails is reported and tried again `RETRY` (a minute) on; one the ceiling
 stopped waits for its window. A write that owes work calls `clock.arm(at)`,
 which keeps an alarm already set sooner.
 
+The runtime makes an object's calls at the depth of the newest event it took. A
+step that calls out beside a request the last step sent back in goes one round
+deeper each time, until the runtime refuses it (`looped`). `await object.turn()`
+waits for the alarm's next ring, so a call made at once after it starts at the
+object's own depth. It waits `TURN` (a second) at most.
+
 ```ts
 import { clock } from '@yaks/durable-object'
 import { equal } from '@yaks/testing'
