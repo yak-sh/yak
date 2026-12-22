@@ -68,14 +68,47 @@ export type Listed = {
  * listing should not have to depend on the server that wrote it. */
 export let COMMAND = 'yak.sh/command'
 
+// What a listing said about a tool's command line, in this vocabulary format
+// or the previous one.
+type Said = Spelling & {
+  noun?: string
+  verb?: string
+  options?: {
+    positional?: readonly string[]
+    rest?: string
+    forward?: string
+    short?: Record<string, string>
+  }
+}
+
+let saidBy = (t: Listed): Said | undefined =>
+  t._meta?.[COMMAND] as Said | undefined
+
+/** The pairs a listing's tools declared, each in both orders, since a pair is
+ * typed in either: what a flat name's split must not collide with
+ * ({@link spelling}). */
+export let declaredPairs = (tools: readonly Listed[]): Set<string> =>
+  new Set(tools.flatMap((t) => {
+    let { noun, verb } = saidBy(t) ?? {}
+    return noun && verb ? [`${noun} ${verb}`, `${verb} ${noun}`] : []
+  }))
+
 /**
- * The two words a tool is typed as, and how its arguments are written — what
+ * The two words a tool is typed as, and how its arguments are written: what
  * the tool declared, carried through `tools/list` in `_meta`. A listing
  * without it is a tool with one flat name, which is what every other MCP
- * server sends.
+ * server sends, and that name is read at its first underscore
+ * ({@link pairOf}): `app_list` is typed `app list`, and still answers to
+ * `app_list`. A flat name stays one word where it has no underscore, or where
+ * its two words are a pair in `taken`, which another tool declared.
+ *
+ * ```ts
+ * spelling({ name: 'gallery_code_review' }).verb // 'code_review'
+ * ```
  */
 export let spelling = (
   t: Listed,
+  taken?: ReadonlySet<string>,
 ): {
   noun?: string
   verb?: string
@@ -84,19 +117,7 @@ export let spelling = (
   inputSchema?: Schema
   page: boolean
 } => {
-  let said = t._meta?.[COMMAND] as
-    | (Spelling & {
-      noun?: string
-      verb?: string
-      // Listings from a server running the previous vocabulary format.
-      options?: {
-        positional?: readonly string[]
-        rest?: string
-        forward?: string
-        short?: Record<string, string>
-      }
-    })
-    | undefined
+  let said = saidBy(t)
   let positional = said?.positional
   if (!positional && said?.options) {
     let { positional: names = [], rest } = said.options
@@ -121,9 +142,13 @@ export let spelling = (
       ),
     }
   }
+  let split = pairOf({ name: t.name, noun: said?.noun, verb: said?.verb })
+  let pair = split && !said?.noun && taken?.has(`${split.noun} ${split.verb}`)
+    ? undefined
+    : split
   return {
-    noun: said?.noun,
-    verb: said?.verb,
+    noun: pair?.noun ?? said?.noun,
+    verb: pair?.verb ?? said?.verb,
     positional,
     forward: said?.forward ?? said?.options?.forward,
     inputSchema,

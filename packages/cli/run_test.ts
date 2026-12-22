@@ -22,6 +22,7 @@ import {
   commandFor,
   globals,
   helpTool,
+  nouns,
   nounUsage,
   type Opts,
   parentVia,
@@ -229,6 +230,37 @@ test('a two-word tool answers to either order, and gives up both words', () => {
   assertEquals(commandFor([t], ['list', 'session', '--all'])?.args, ['--all'])
   assertEquals(commandFor([t], ['list']), undefined)
   assertEquals(commandFor([t], ['session_list', '--all'])?.args, ['--all'])
+})
+
+test('a flat name is typed as two words, and still answers to itself', () => {
+  let declared = { 'yak.sh/command': { noun: 'app', verb: 'files' } }
+  let tools = commands({
+    tools: [
+      { name: 'app_list' },
+      { name: 'gallery_code_review' },
+      { name: 'about' },
+      { name: 'store_files', _meta: declared },
+      // Its split is the pair `store_files` declared, so it stays one word.
+      { name: 'app_files' },
+    ],
+  })
+  let named = (argv: string[]) => {
+    let found = commandFor(tools, argv)
+    return found && [found.verb.name, found.args]
+  }
+  assertEquals(named(['app', 'list', '--all']), ['app_list', ['--all']])
+  assertEquals(named(['app_list', '--all']), ['app_list', ['--all']])
+  assertEquals(named(['gallery', 'code_review']), ['gallery_code_review', []])
+  assertEquals(named(['gallery_code_review']), ['gallery_code_review', []])
+  assertEquals(named(['about']), ['about', []])
+  assertEquals(named(['app', 'files']), ['store_files', []])
+  assertEquals(named(['app_files']), ['app_files', []])
+  assertEquals(nouns(tools).map(([noun, said]) => [noun, said.length]), [
+    ['', 2],
+    ['app', 2],
+    ['gallery', 1],
+  ])
+  assert(nounUsage(tools, 'app')!.startsWith('app\n  list'))
 })
 
 test('a tool that said one word answers to that word, and eats one', () => {

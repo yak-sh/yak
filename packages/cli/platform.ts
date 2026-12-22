@@ -32,7 +32,7 @@ import {
   versionIn,
 } from './roster.ts'
 import { cached, forget, remember, type Roster } from './store.ts'
-import { type Listed, spelling } from './tool.ts'
+import { declaredPairs, type Listed, spelling } from './tool.ts'
 
 /** The tool list for a host: the cached one, or an `initialize` handshake
  * followed by `tools/list` — always the latter when `fresh`. The protocol
@@ -190,11 +190,16 @@ export let printed = async (
 // input schema is the command-line grammar, and running the subcommand makes
 // the call. The tool's two words and its argument layout come along where it
 // declared them (tool.ts `spelling`), so `yak task new 'ship it'` is typed the
-// way the tool declared, and a server that declares neither still lists the
-// tool under one flat name.
-let toolOf = (roster: Roster, t: Listed, load: Prepare): Command => ({
+// way the tool declared, and a flat name is typed at its first underscore
+// unless those two words are a pair another tool declared (`taken`).
+let toolOf = (
+  roster: Roster,
+  t: Listed,
+  load: Prepare,
+  taken: ReadonlySet<string>,
+): Command => ({
   name: t.name,
-  ...spelling(t),
+  ...spelling(t, taken),
   ...(t.title ?? t.annotations?.title
     ? { title: t.title ?? t.annotations?.title }
     : {}),
@@ -218,8 +223,10 @@ let toolOf = (roster: Roster, t: Listed, load: Prepare): Command => ({
 
 /** A held roster as commands. Drawing preparation is a separate boundary
  * so a tool error or plain reply can be answered even if its views fail. */
-export let commands = (roster: Roster, load: Prepare = prepare): Command[] =>
-  roster.tools.map((t) => toolOf(roster, t, load))
+export let commands = (roster: Roster, load: Prepare = prepare): Command[] => {
+  let taken = declaredPairs(roster.tools)
+  return roster.tools.map((t) => toolOf(roster, t, load, taken))
+}
 
 /** Every tool this server lists, as a subcommand. This is the list that costs
  * a round trip (run.ts `more`), so a command that never needs it pays

@@ -325,15 +325,20 @@ export let commandFor = <T extends Grammar>(
 ): { verb: T; args: string[] } | undefined => {
   let [word, next] = argv
   if (!word) return undefined
+  // The name MCP gives a pair (`task_update`) is the same tool, unless
+  // another tool is named exactly that word.
+  let alias: T | undefined
   for (let t of tools) {
     if (t.noun && t.verb) {
       if (
         (t.noun == word && t.verb == next) || (t.verb == word && t.noun == next)
       ) return { verb: t, args: argv.slice(2) }
-      // The name MCP gives the pair (`task_update`) is the same tool.
-      if (word == `${t.noun}_${t.verb}`) return { verb: t, args: argv.slice(1) }
+      // The flat name a pair was read from (`app_list`) is the same tool.
+      if (word == t.name) return { verb: t, args: argv.slice(1) }
+      if (word == `${t.noun}_${t.verb}`) alias ??= t
     } else if (commandOf(t) == word) return { verb: t, args: argv.slice(1) }
   }
+  return alias && { verb: alias, args: argv.slice(1) }
 }
 
 /** A typed line's words and their replacement ranges. Incomplete quotes are
