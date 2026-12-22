@@ -278,6 +278,56 @@ The lower-level `candidates`, `discussion`, `requirements` and `dependents`
 query helpers belong to this read implementation. Callers use `readInbox` or
 `readThread`, not a second copy of its read pipeline.
 
+`bindActions(root, page, signal)` from `./actions-browser` takes those actions
+in a page. It handles the forms of each `[data-inbox-card]` under `root`, writes
+the action to the page graph (`actionWords` is that graph's vocabulary) and
+shows what happened in the card's `[data-inbox-status]`. Here linkedom is the
+page, and a stand-in answers as the host does:
+
+```ts
+import type { Client } from '@yaks/client'
+import type { Bundle } from '@yaks/graph'
+import { bindActions } from '@yaks/inbox/actions-browser'
+import { equal } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+
+let { document, window } = parseHTML(`<html><body><main>
+  <article data-inbox-card="card-1">
+    <form data-inbox-action="reply" data-inbox-space="space-ada">
+      <input type="hidden" name="reply" value="update-1">
+      <textarea name="say"></textarea>
+    </form>
+    <output data-inbox-status hidden></output>
+  </article>
+</main></body></html>`)
+let sent: Bundle[] = []
+let page = {
+  mutate: (bundles: Bundle[]) => {
+    sent.push(...bundles)
+    return Promise.resolve(
+      bundles.map((b) => ({ ...b, inboxReceipt: { label: 'Sent' } })),
+    )
+  },
+} as unknown as Client
+let done = new AbortController()
+bindActions(document.querySelector<HTMLElement>('main')!, page, done.signal)
+
+let form = document.querySelector<HTMLFormElement>('form')!
+form.querySelector('textarea')!.value = 'Why this one?'
+form.dispatchEvent(
+  new window.Event('submit', { bubbles: true, cancelable: true }),
+)
+equal(sent[0].inboxAction, {
+  kind: 'reply',
+  space: 'space-ada',
+  target: 'update-1',
+  answer: 'Why this one?',
+})
+await Promise.resolve()
+equal(document.querySelector('output')!.textContent, 'Sent')
+done.abort()
+```
+
 ## In a browsing app
 
 The `./views` facet is the inbox a browsing app (@yaks/browse, in a browser and
@@ -324,6 +374,72 @@ not replayed as a backlog of digests. Alerts and updates are left out unless
 threads do not cross this door. @yaks/mail sends the letters, so the person
 needs `email.address`, and the mail plugin its sender and an inbound route or
 pull.
+
+`service(host, options, signal)` is the duty itself. It runs passes until the
+signal aborts, and an already aborted signal (the default) is one pass:
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernel, kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, edges, link } from '@yaks/edge'
+import { taskDoc, tasks } from '@yaks/task'
+import { projectDoc } from '@yaks/project'
+import { mailDoc } from '@yaks/mail'
+import { inboxDoc } from '@yaks/inbox/vocab'
+import { service } from '@yaks/inbox/service'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab(
+  [
+    kernelDoc,
+    provenanceDoc,
+    docDoc,
+    edgeDoc,
+    taskDoc,
+    projectDoc,
+    mailDoc,
+    inboxDoc,
+  ],
+  [kernelKeywords, edgeKeywords],
+)
+let g = graph({
+  vocab,
+  storage: ram(vocab),
+  plugins: [kernel(), tasks(), edges(vocab)],
+})
+await g.apply([
+  { entity: { eid: 'ana' }, email: { address: 'ana@example.com' } },
+  {
+    entity: { eid: 'route' },
+    task: {},
+    filed: { assignee: 'ana' },
+    decision: {
+      question: 'Which route?',
+      choices: [
+        { label: 'Train', description: 'Arrive earlier' },
+        { label: 'Bus', description: 'Spend less' },
+      ],
+      recommended: 'Train',
+    },
+  },
+  { entity: { eid: 'trip' }, task: {} },
+  link('trip', 'requires', 'route'),
+])
+let options = {
+  person: 'ana',
+  from: 'inbox@books.example',
+  base: 'https://books.example',
+  hour: 24, // no digest, only the blocking decision's letter
+}
+await service({ graph: g }, options)
+await service({ graph: g }, options)
+let letters = await g.read('.mail_notice&.mail&*')
+equal(letters.map((l) => [l.mail?.target, l.deliver?.to]), [['route', 'ana']])
+```
 
 `./letters` holds the policy: `inboxAt`, `eligible`, `rendered`, `planned` and
 `queue`, for hosts supplying their own clocks and writes. It has no transport of

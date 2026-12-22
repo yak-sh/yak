@@ -124,6 +124,41 @@ runs jq against the same snapshots. Ordinary graph answers have rows at
 `.result`; custom tool answers keep data under `.structuredContent`, with
 accompanying text in `.content`.
 
+The host's side is `kept`, with `read` for a script and `keep` for the harness.
+This stand-in evaluator reads through the bridge as `results.read` does:
+
+```ts
+import { type Evaluate, execute } from '@yaks/code-mode'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { registry, runner, toolsDoc } from '@yaks/tools'
+import { equal } from '@yaks/testing'
+
+let tools = registry([])
+let vocab = loadVocab([toolsDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let saved = new Map<string, unknown>([['result-1', [{ status: 'open' }]]])
+let evaluate: Evaluate = async (_modules, bridge) =>
+  JSON.stringify({ value: await bridge.read('result-1') })
+
+let answer = await execute(
+  "return await results.read('result-1')",
+  tools,
+  runner(g, { tools }),
+  { entity: { eid: 'ask' }, call: { args: {} } },
+  evaluate,
+  (_path, source) => source,
+  {
+    kept: {
+      keep: async (value) => value,
+      read: async (id) => saved.get(id),
+    },
+  },
+)
+equal(answer.value, [{ status: 'open' }])
+```
+
 ## Limits
 
 `LIMITS` is the default: 30 seconds of elapsed time and 16 tool calls.
@@ -148,6 +183,101 @@ A host that passes `browser`, puppeteer's module, gives a script that names
 `browser` a `browser.launch()`: puppeteer launches on the Worker's
 `env.BROWSER`, which the host lends, and every browser the script launched is
 closed when the run ends. A script that does not name it loads no puppeteer.
+
+A host that passes `files` gives the script `fs`, and each `/apps/<app>`
+operation becomes an `app_files` call in the `yaks` tool set, with the draft the
+host named. Here a stand-in `app_files` answers, and the evaluator calls the
+bridge as `fs.readdir('/apps/recipes')` does:
+
+```ts
+import { type Evaluate, execute } from '@yaks/code-mode'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { executionComputed, registry, runner, toolsDoc } from '@yaks/tools'
+import { equal } from '@yaks/testing'
+
+let got: unknown
+let tools = registry([{
+  name: 'yaks',
+  tools: [{
+    name: 'app_files',
+    description: 'Work with app files',
+    outputSchema: { type: 'object' },
+    run: (call) => {
+      got = call.call?.args
+      return [{
+        entity: { eid: '$files' },
+        output: {
+          source: call.entity.eid,
+          value: { files: [{ path: 'index.html' }] },
+        },
+      }]
+    },
+  }],
+}])
+let vocab = loadVocab([toolsDoc])
+let g = graph({ vocab, storage: ram(vocab, { computed: executionComputed }) })
+let asked = { entity: { eid: 'ask' }, call: { args: {} } }
+await g.apply([asked])
+let evaluate: Evaluate = async (_modules, bridge) => {
+  let listed = await bridge.file!('recipes', JSON.stringify({ op: 'list' }))
+  return JSON.stringify({ value: listed.structuredContent })
+}
+
+let answer = await execute(
+  "return await fs.readdir('/apps/recipes')",
+  tools,
+  runner(g, { tools }),
+  asked,
+  evaluate,
+  (_path, source) => source,
+  { files: { app: 'recipes', draft: 'draft-1' } },
+)
+equal(got, { op: 'list', app: 'recipes', draft: 'draft-1' })
+equal(answer.value, { files: [{ path: 'index.html' }] })
+```
+
+The script below needs Cloudflare's headless Chrome, so it does not run here:
+
+```ts ignore
+let opened = await browser.launch()
+let page = await opened.newPage()
+await page.goto('https://example.com')
+return await page.title()
+```
+
+The host's side is one option: puppeteer's source, which the evaluator receives
+as a module of the script that names `browser`.
+
+```ts
+import { type Evaluate, execute } from '@yaks/code-mode'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { registry, runner, toolsDoc } from '@yaks/tools'
+import { equal } from '@yaks/testing'
+
+let tools = registry([])
+let vocab = loadVocab([toolsDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let puppeteer = 'export default { launch: async () => ({}) }'
+let evaluate: Evaluate = async (modules) =>
+  JSON.stringify({ value: modules['puppeteer.js'] ?? null })
+let script = async (code: string) =>
+  (await execute(
+    code,
+    tools,
+    runner(g, { tools }),
+    { entity: { eid: 'ask' }, call: { args: {} } },
+    evaluate,
+    (_path, source) => source,
+    { browser: async () => puppeteer },
+  )).value
+
+equal(await script('await browser.launch()'), puppeteer)
+equal(await script('return 1'), null)
+```
 
 ## REPL cells
 

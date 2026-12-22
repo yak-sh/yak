@@ -79,11 +79,43 @@ from a local watch on its pose, such as `Pose{x, y, z, yaw}`, with `followScene`
 from `@yaks/stage/scene`. A turn-based game uses the same client to apply a
 batch on each action.
 
-```ts ignore
-// Needs a page whose app answers ./api/.
-import { page } from '@yaks/game/page'
+In a hosted app `await page()` is enough. Here `fetch` stands in for the app's
+`./api/`:
 
-let front = await page()
+```ts
+import { page } from '@yaks/game/page'
+import { equal } from '@yaks/testing'
+
+let number = { type: 'number' }
+let sent: unknown[] = []
+let front = await page({
+  api: 'https://game.example/api/',
+  fetch: async (request) => {
+    if (request.url.endsWith('vocab.json')) {
+      return Response.json([{
+        $defs: { trail: { component: true, properties: { x: number } } },
+      }])
+    }
+    sent.push(await request.json())
+    return Response.json(sent.at(-1))
+  },
+  words: [{
+    $defs: {
+      Pose: { component: true, sync: 'none', properties: { x: number } },
+    },
+  }],
+})
+let entity = { eid: crypto.randomUUID() }
+await front.mutate([{ entity, Pose: { x: 4 }, Controls: { strafe: true } }])
+equal(front.watch('.Pose', { remote: false }).value.map((r) => r.Pose), [
+  { x: 4 },
+])
+equal(front.ent(entity.eid)?.Controls, { strafe: true })
+equal(sent, []) // neither component leaves the page
+
+await front.mutate([{ entity, trail: { x: 9 } }], { optimistic: false })
+equal(sent, [[{ entity, trail: { x: 9 } }]])
+front.close()
 ```
 
 ## Friends
@@ -91,6 +123,36 @@ let front = await page()
 A player's yaks.app friends, and inviting one, are every app's:
 `@yaks/platform/friends-at`, which a page's `./api/client.js` offers as
 `friends`. `@yaks/game/friends` re-exports it for games that import it there.
+
+`friendsOver(doors, allow)` takes the app's `query` and `apply`, stand-ins here:
+
+```ts
+import { friendsOver } from '@yaks/game/friends'
+import { equal } from '@yaks/testing'
+
+let applied: unknown[] = []
+let friends = friendsOver({
+  query: async (line) =>
+    line == '.app_friends'
+      ? [{
+        entity: { eid: 'me' },
+        app_friends: { signed_in: true, allowed: true },
+      }]
+      : [{
+        entity: { eid: 'bea' },
+        app_friend: { name: 'Bea', avatar: '', presence: 'online' },
+      }],
+  apply: async (bundles) => applied.push(...bundles),
+}, '/api/allow?at=friends')
+
+let found = await friends.list()
+equal(found.kind == 'friends' && found.friends.map((f) => f.name), ['Bea'])
+await friends.invite('bea', 'room?room=1', 'invite-1')
+equal(applied, [{
+  entity: { eid: 'invite-1' },
+  friend_invite: { to: 'bea', path: 'room?room=1' },
+}])
+```
 
 ## Live rooms
 
@@ -110,6 +172,41 @@ reads.
 `connectRoom(seat, line)`, which answers the room's page graph and its watch.
 Both modules export `Seat`, `roomPath`, `roomId` and `RoomRefused`, so a rules
 module the page and the worker share throws the one refusal both catch.
+
+Here `fetch`, the page's address and its history are stand-ins for a browser's
+and the room worker's:
+
+```ts
+import { inviteLink, joinRoom, linkedRoom, rememberRoom } from '@yaks/game/room'
+import { equal, lend } from '@yaks/testing'
+
+let room = 'a3f19c02-4b00-4000-8000-000000000001'
+let page = 'https://game.example/room?room=' + room + '#invite=abc'
+let address = ''
+let back = [
+  lend('document', { baseURI: 'https://game.example/' }),
+  lend('location', { href: page }),
+  lend('history', {
+    replaceState: (_: unknown, __: string, url: URL) => address = url.href,
+  }),
+  lend(
+    'fetch',
+    async () =>
+      Response.json({ room, seat: 'guest', host: false, invite: 'abc' }),
+  ),
+]
+try {
+  let linked = linkedRoom()
+  equal(linked, { room, invite: 'abc' })
+  let joined = await joinRoom(linked.room!, linked.invite)
+  equal([joined.seat, joined.host], ['guest', false])
+  rememberRoom(joined.room)
+  equal(address, 'https://game.example/room?room=' + room)
+  equal((await inviteLink(joined)).href, page)
+} finally {
+  back.forEach((restore) => restore())
+}
+```
 
 A room's socket passes on only the frames its seat may send, which `roomFrames`
 decides:
@@ -135,6 +232,43 @@ equal(forward(JSON.stringify({ id: 'w', subscribe: '.game_room' })), undefined)
 `partyPanel(watch, lists)` from `@yaks/game/party` paints `Party` lists (a
 health bar for each player and foe) into the HUD's `#party` from a live watch,
 now and on every change, adding `#party` when the page has none.
+
+```ts
+import { partyPanel } from '@yaks/game/party'
+import type { Bundle } from '@yaks/graph'
+import { equal, lend } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+
+let { document } = parseHTML(
+  '<html><head></head><body><div class="GameScreen_Hud"></div></body></html>',
+)
+// The rows of a watch, such as the one `connectRoom` answers.
+let changed = () => {}
+let watch = {
+  ready: true,
+  value: [] as Bundle[],
+  subscribe: (fn: () => void) => {
+    changed = fn
+    return () => {}
+  },
+}
+let back = lend('document', document)
+try {
+  partyPanel(watch, (rows) => [{
+    members: rows.map((r) =>
+      r.hero as { name: string; hp: number; most: number }
+    ),
+  }], { doc: document })
+  watch.value = [{
+    entity: { eid: 'ana' },
+    hero: { name: 'Ana', hp: 4, most: 20 },
+  }]
+  changed()
+  equal(document.querySelector('#party .Party_Hp')?.textContent, '4/20')
+} finally {
+  back()
+}
+```
 
 ## Paths
 
@@ -363,6 +497,33 @@ custom control, use `fullscreen(document, refused, changed)` and draw from the
 returned `on` and `busy` values. Give an installable game a web app manifest
 with `"display": "fullscreen"` to launch in that mode where supported.
 
+Here linkedom is the page, with a stand-in for the browser's Fullscreen API:
+
+```ts
+import { fullscreenButton } from '@yaks/game/screen'
+import { equal } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+
+let { document, window } = parseHTML('<button hidden></button>')
+let full = (element: Element | null) => {
+  Object.assign(document, { fullscreenElement: element })
+  document.dispatchEvent(new window.Event('fullscreenchange'))
+}
+Object.assign(document, {
+  fullscreenEnabled: true,
+  exitFullscreen: async () => full(null),
+})
+document.documentElement.requestFullscreen = async () =>
+  full(document.documentElement)
+
+let button = document.querySelector('button')!
+let remove = fullscreenButton(button, reportError)
+equal([button.hidden, button.textContent], [false, 'Enter fullscreen'])
+button.dispatchEvent(new window.Event('click'))
+equal(button.textContent, 'Exit fullscreen')
+remove()
+```
+
 `fitting(boxes, fit)` runs `fit` in the next frame whenever one of `boxes`
 resizes, the window resizes or fullscreen changes, and once at the start, and
 returns a function that stops it. Observe the layout boxes the surface is fitted
@@ -400,21 +561,44 @@ touch stick, while touches elsewhere tap or drag to look. A point-and-build game
 passes `touchStick: false` so taps and look drags work across the whole stage.
 For example, the browser attachment for a game that has no movement stick is:
 
-```ts ignore
-// Needs a browser's pointer, key and gamepad events. `stage`, `glass` and
-// `state` are the page's elements and controlled bundle doors.
-import { listen } from '@yaks/game/controls'
+Here linkedom is the page, and a key press is dispatched to it:
 
-let hands = listen(stage, glass, () => false, {
-  ...state,
-  axes: {},
-  turns: {},
-  keys: {},
-  tap: { 0: 'select' },
-  touchStick: false,
-  cursor: (x, y) => [x, y],
-})
-// Read hands.read().pick to project a tap, and dispose when the page unmounts.
+```ts
+import { listen } from '@yaks/game/controls'
+import { equal, lend } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+
+let { document } = parseHTML(
+  '<html><body><main></main><div></div></body></html>',
+)
+let back = lend('document', document)
+try {
+  let row = { entity: { eid: 'pilot-controls' } }
+  let hands = listen(
+    document.querySelector<HTMLElement>('main')!,
+    document.querySelector<HTMLElement>('div')!,
+    () => false,
+    {
+      get: () => row,
+      onChange: (next) => row = next,
+      axes: { KeyW: [0, 1] },
+      turns: {},
+      keys: { Space: 'jump' },
+      tap: { 0: 'select' },
+      touchStick: false,
+      poll: () => [],
+      cursor: (x, y) => [x, y],
+    },
+  )
+  for (let code of ['KeyW', 'Space']) {
+    dispatchEvent(Object.assign(new Event('keydown'), { code }))
+  }
+  let { move, actions } = hands.read()
+  equal([move, actions], [[0, 1], ['jump']])
+  hands.dispose()
+} finally {
+  back()
+}
 ```
 
 The root and `/rules` never import the browser controls or HUD. A worker can

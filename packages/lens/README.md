@@ -273,6 +273,49 @@ serves older code with the newest vocabulary and retained chain, so it does not
 reintroduce the old column. This package owns neither storage movement nor kept
 app versions, reload policy, rollback decisions, envelopes or tool arguments.
 
+The mover reads the rows `find()` selects and writes what `put` makes of each.
+Here the vocabulary still declares `recipe.title`, so the old column can be read
+and cleared:
+
+```ts
+import { compile, lensesIn } from '@yaks/lens'
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let titled = { component: true, properties: { title: { type: 'string' } } }
+let kitchen = {
+  label: 'kitchen',
+  $defs: {
+    recipe: titled,
+    doc: titled,
+    title: {
+      lens: true,
+      step: 20261003140000,
+      ops: [{ rename: { from: 'recipe.title', to: 'doc.title' } }],
+    },
+  },
+}
+let vocab = loadVocab([kitchen])
+let g = graph({ vocab, storage: ram(vocab) })
+await g.apply([{ entity: { eid: 'cake' }, recipe: { title: 'Cake' } }])
+
+let lens = compile(lensesIn([kitchen]))
+let move = async () => {
+  let rows = await g.read(lens.find()) as Bundle[]
+  await g.apply(rows.map((row) => {
+    let [next] = lens.put([row])
+    return { ...next, recipe: { title: null } }
+  }))
+  return rows.length
+}
+equal(await move(), 1)
+equal(await move(), 0)
+let [cake] = await g.get(['cake'])
+equal(cake.doc, { title: 'Cake' })
+```
+
 ## Limits
 
 The package moves no storage, keeps no app versions and decides no rollback.
@@ -289,6 +332,65 @@ strings to numeric milliseconds with `convert: "milliseconds"`), an explicit
 `ref`, the companion `mark`, and the deterministic latest-row `order` path. An
 omitted acknowledgement preserves it; null clears the represented marks; a
 non-null write marks only a request addressed to the source entity.
+
+Here `recipe{name, serves, rating}` is retired into `doc{title}` and
+`dish{serves}`:
+
+```ts
+import { compile, lensesIn } from '@yaks/lens'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let dishes = {
+  doc: { component: true, properties: { title: { type: 'string' } } },
+  dish: { component: true, properties: { serves: { type: 'integer' } } },
+}
+let kitchen = {
+  label: 'kitchen',
+  $defs: {
+    ...dishes,
+    recipe: {
+      lens: true,
+      step: 20261003140000,
+      ops: [{
+        view: {
+          from: 'recipe',
+          declaration: {
+            component: true,
+            properties: {
+              name: { type: 'string' },
+              serves: { type: 'integer' },
+              rating: { type: 'integer' },
+            },
+          },
+          match: '.dish',
+          props: {
+            name: { path: 'doc.title' },
+            serves: { path: 'dish.serves' },
+            rating: { retired: 0 },
+          },
+        },
+      }],
+    },
+  },
+}
+let lens = compile(lensesIn([kitchen]))
+let vocab = loadVocab({ $defs: dishes })
+
+// An old write of `recipe{}` becomes the current components.
+let [cake] = lens.put([
+  { entity: { eid: 'cake' }, recipe: { name: 'Cake', serves: 8 } },
+])
+equal(cake, {
+  entity: { eid: 'cake' },
+  doc: { title: 'Cake' },
+  dish: { serves: 8 },
+})
+
+// An old read sees `recipe{}` again.
+let [old] = lens.get([cake], { vocab })
+equal(old.recipe, { name: 'Cake', serves: 8, rating: 0 })
+```
 
 The graph interface translates whole changes: `put(bundles, {facts, vocab})` can
 emit patches on more than one entity, and `get(bundles, {facts, vocab})` can

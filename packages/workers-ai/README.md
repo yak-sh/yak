@@ -343,6 +343,79 @@ Native ResNet-50 image classification takes `{ image: number[] }`, one image as
 bytes. It reserves the model page's per-request rate before calling Workers AI
 and charges that rate on success. If the rate is missing, it does not run.
 
+`native()` makes those calls. Here the binding, the model pages `fetch` reads
+and the host's `Spending` are stand-ins; each call reserves its quote and
+settles its cost:
+
+```ts
+import { native } from '@yaks/workers-ai/provider'
+import { memoryBlobs } from '@yaks/blob'
+import { artifactStore } from '@yaks/blob/identify'
+import { equal } from '@yaks/testing'
+
+// A 1×1 PNG, and the pages Cloudflare publishes rates on.
+let png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
+let pages: Record<string, string> = {
+  'platform/pricing':
+    '| `@cf/black-forest-labs/flux-1-schnell` | $0.01 per 512x512 tile, $0.001 per step |',
+  'aura-2-en': `Text-to-Speech • Deepgram
+| Unit Pricing | $0.03 per 1k input characters |`,
+  'distilbert-sst-2-int8': `Text Classification • Hugging Face
+| Unit Pricing | $0.0263 per M input tokens |`,
+  'resnet-50': `Image Classification • Microsoft
+| Unit Pricing | $0.000002 per inference request |`,
+}
+let fetcher = async (url: string | URL | Request) =>
+  new Response(
+    Object.entries(pages).find(([name]) => String(url).includes(name))![1],
+  )
+
+let ai = {
+  run: async (model: string) =>
+    model.includes('flux')
+      ? { image: png }
+      : model.includes('aura')
+      ? new Response('mp3', { headers: { 'content-type': 'audio/mpeg' } })
+      : [{ label: 'POSITIVE', score: 0.9 }],
+}
+let settled: number[] = []
+let door = native(
+  { store: artifactStore(memoryBlobs()), fetch: fetcher },
+  { ai },
+  {
+    hold: async (quote) => ({
+      value: quote(1)!,
+      settle: async (dollars) => void settled.push(dollars),
+    }),
+  },
+)
+
+// An image: reserved at 1024×1024, settled at the size returned.
+equal(
+  await door.run('@cf/black-forest-labs/flux-1-schnell', { prompt: 'A fox' }),
+  { image: png },
+)
+equal(settled.at(-1), 0.01 + 4 * 0.001)
+
+// Speech, asked of the retired MeloTTS: base64 audio, priced by character.
+equal(await door.run('@cf/myshell-ai/melotts', { prompt: 'Hello' }), {
+  audio: btoa('mp3'),
+})
+equal(settled.at(-1), 5 / 1000 * 0.03)
+
+// Text and image classification.
+let labels = [{ label: 'POSITIVE', score: 0.9 }]
+equal(
+  await door.run('@cf/huggingface/distilbert-sst-2-int8', { text: 'Lovely' }),
+  labels,
+)
+equal(
+  await door.run('@cf/microsoft/resnet-50', { image: [137, 80, 78, 71] }),
+  labels,
+)
+equal(settled.at(-1), 0.000002)
+```
+
 ## Embedding
 
 `@yaks/workers-ai/graph` lends the host an embedder named `workers-ai`

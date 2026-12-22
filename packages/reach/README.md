@@ -127,6 +127,54 @@ its store's revision as one number; a watch says each under the member's `at`
 (`named`), and a read again says the newest each member's news had said when it
 began, which its rows are no older than.
 
+A member that can push gives `watch(line, sink)` and returns the function that
+stops it. Here each one serves it with @yaks/api's `subscriptions`:
+
+```ts
+import { type Frame, type Member, reach } from '@yaks/reach'
+import { subscriptions } from '@yaks/api'
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { whole } from '@yaks/query'
+import { equal, until } from '@yaks/testing'
+
+let member = (at: string, word: string): Member => {
+  let own: VocabDoc = { $defs: { [word]: { component: true } } }
+  let vocab = loadVocab([own])
+  let g = graph({ vocab, storage: ram(vocab) })
+  g.install()
+  let subs = subscriptions(g)
+  return {
+    at,
+    read: async (line) => await g.read(whole(line)),
+    apply: async (bundles, check) => await g.apply(bundles, { check }),
+    vocab: async () => own,
+    watch: (line, sink) => {
+      let to = (frame: Frame) => void sink(frame)
+      void subs.open(to, 'w', line)
+      return () => void subs.drop(to)
+    },
+  }
+}
+let members = [member('me/books', 'book'), member('me/loans', 'loan')]
+let fan = reach({ core: loadVocab([]) })
+await fan.written(members, undefined, [
+  { entity: { eid: 'dune' }, book: {} },
+])
+
+let rows: Bundle[] = []
+let stop = fan.watch(members, '.book&.loan', (frame) => {
+  rows = frame.bundles ?? rows
+})
+await fan.written(members, undefined, [
+  { entity: { eid: 'dune' }, loan: {} },
+])
+await until(() => rows.length == 1)
+equal(rows[0]._stores, { book: 'me/books', loan: 'me/loans' })
+stop()
+```
+
 ## Writes
 
 `routed` splits a batch into one part per member. Every `$alias` is minted once

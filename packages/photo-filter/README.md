@@ -171,3 +171,60 @@ the original's embedded metadata, GPS included.
 
 `snap(video, {type, quality})` is the video's current frame, unfiltered, at the
 size the camera sends it: a JPEG at 0.95 unless told otherwise.
+
+`painter(make)` gives the same four functions on canvases `make` returns. Here
+they are stand-ins with a 2D context and no WebGL2, so `shade` draws, and the
+browser's frame clock and image decoder are stand-ins too:
+
+```ts
+import { chosen } from '@yaks/photo-filter'
+import { painter } from '@yaks/photo-filter/draw'
+import { equal, lend } from '@yaks/testing'
+
+let canvas = () => {
+  let c = {
+    width: 0,
+    height: 0,
+    pixels: new Uint8ClampedArray(),
+    convertToBlob: async ({ type }) => new Blob([c.pixels], { type }),
+    getContext: (kind) =>
+      kind != '2d' ? null : {
+        drawImage: (from) => c.pixels = from.pixels.slice(),
+        getImageData: () => ({ data: c.pixels.slice() }),
+        putImageData: (image) => c.pixels = image.data,
+      },
+  }
+  return c
+}
+let { paint, live, bake, snap } = painter(canvas)
+let red = {
+  width: 1,
+  height: 1,
+  pixels: new Uint8ClampedArray([255, 0, 0, 255]),
+}
+let gray = [54, 54, 54, 255]
+let shown = canvas()
+paint(shown, red, chosen('mono'))
+equal([...shown.pixels], gray)
+
+let frames = []
+let back = [
+  lend('requestAnimationFrame', (frame) => frames.push(frame)),
+  lend('createImageBitmap', async () => ({ ...red, close: () => {} })),
+]
+try {
+  let video = { ...red, videoWidth: 1, videoHeight: 1, readyState: 4 }
+  let preview = canvas()
+  let stop = live(preview, video, () => chosen('mono'))
+  frames.shift()() // the browser's next animation frame
+  equal([...preview.pixels], gray)
+  stop()
+
+  let original = await snap(video)
+  equal(original.type, 'image/jpeg')
+  let copy = await bake(original, chosen('mono'))
+  equal([...new Uint8Array(await copy.arrayBuffer())], gray)
+} finally {
+  back.forEach((restore) => restore())
+}
+```

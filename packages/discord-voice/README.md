@@ -98,6 +98,24 @@ RELAY_KEY=… RELAY_HOSTS=yaks.app PORT=8080 deno run -A packages/discord-voice/
 (default `yaks.app`) and `PORT` the port it listens on (default 8080). `./relay`
 exports `serve({key, hosts, port})`, `enter(join)` and `leave(server)`.
 
+This example does not run: `serve` listens on a port, and joining a room opens
+UDP to one of Discord's voice servers with the token Discord gave the host.
+
+```ts ignore
+import { leave, serve } from '@yaks/discord-voice/relay'
+
+serve({ key: 'relay-key', hosts: ['yaks.app'], port: 8080 })
+
+// The host asks it to join; `join` is what `joined` reads above.
+await fetch('http://localhost:8080/join', {
+  method: 'POST',
+  headers: { authorization: 'Bearer relay-key' },
+  body: JSON.stringify(join),
+})
+
+leave(join.server) // or POST /leave with {server}
+```
+
 `deploy.sh` puts it on one Compute Engine e2-micro (Google Cloud's free tier in
 us-central1), behind Caddy at `<address>.sslip.io`, as a systemd service, and
 puts yaks.app's `VOICE_RELAY` and `VOICE_RELAY_KEY` secrets. Run it again to

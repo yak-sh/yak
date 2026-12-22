@@ -31,6 +31,52 @@ equal(potion.model, 'minishlab/potion-retrieval-32M@6fc8051#256')
 // `await potion.embed(text)` fetches the model the first time it is called.
 ```
 
+The `fetch` and `hub` options say where the two files come from. Here a stand-in
+hub serves a model of three tokens, so the download runs without the network:
+
+```ts
+import { model2vec } from '@yaks/model2vec'
+import { equal } from '@yaks/testing'
+
+let tokenizer = JSON.stringify({
+  added_tokens: [],
+  normalizer: null,
+  pre_tokenizer: { type: 'Whitespace' },
+  post_processor: null,
+  decoder: null,
+  model: {
+    type: 'WordLevel',
+    unk_token: '[UNK]',
+    vocab: { '[UNK]': 0, red: 1, dragon: 2 },
+  },
+})
+
+// A safetensors file: the header's length, the header, then the rows.
+let rows = new Float32Array([0, 0, 1, 0, 0, 1])
+let head = JSON.stringify({
+  embeddings: { dtype: 'F32', shape: [3, 2], data_offsets: [0, 24] },
+}).padEnd(128)
+let safetensors = new Uint8Array(8 + head.length + rows.byteLength)
+new DataView(safetensors.buffer).setBigUint64(0, BigInt(head.length), true)
+safetensors.set(new TextEncoder().encode(head), 8)
+safetensors.set(new Uint8Array(rows.buffer), 8 + head.length)
+
+let asked: string[] = []
+let small = model2vec({
+  model: 'owner/tiny@abc',
+  hub: `https://hub.test/${crypto.randomUUID()}`,
+  fetch: async (url) => {
+    let file = String(url).split('/').at(-1)!
+    asked.push(file)
+    return new Response(file == 'tokenizer.json' ? tokenizer : safetensors)
+  },
+})
+equal([...await small.embed('red')], [1, 0])
+equal(asked.sort(), ['model.safetensors', 'tokenizer.json'])
+equal([...await small.embed('dragon')], [0, 1])
+equal(asked.length, 2) // loaded once
+```
+
 The arithmetic runs without a download over a **token table** already in hand
 (`Table`: the rows, their width `dim` and their `count`) and any function that
 turns text into token ids:

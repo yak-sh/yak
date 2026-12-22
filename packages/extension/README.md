@@ -117,6 +117,29 @@ so, and its Sign in button opens yaks.app's sign-in in a tab; the chat opens
 again as the person comes back. The chat's head is the space picker and how its
 connection stands.
 
+```ts
+import { chatAt, heard, signingIn } from '@yaks/extension'
+import { equal } from '@yaks/testing'
+
+equal(
+  chatAt('chrome-extension://abc'),
+  'https://yaks.app/_operator-panel?parent=chrome-extension%3A%2F%2Fabc',
+)
+// The frame's Sign in button asks the panel to open a tab.
+equal(heard({ name: 'yaks:operator-panel', type: 'signin' }), {
+  type: 'signin',
+})
+// The chat opens again once that tab is past the sign-in pages.
+equal(
+  [
+    'https://yaks.app/login/code',
+    'about:blank',
+    'https://yaks.app/ada',
+  ].map(signingIn),
+  [true, true, false],
+)
+```
+
 ## Reading a page
 
 `read` runs inside the page: the panel hands it to
@@ -201,6 +224,20 @@ call goes on as they move between tabs. Chrome asks for the microphone only on a
 page in a tab, never in a side panel, so the first time, the chat asks the panel
 to open `mic.html`, which asks once for the extension and closes.
 
+The frame's request is one message, which the panel answers by opening that tab:
+
+```ts
+import { FRAME, heard } from '@yaks/extension'
+import { equal } from '@yaks/testing'
+
+equal(heard({ name: FRAME, type: 'microphone' }), { type: 'microphone' })
+// A message that is not the frame's is ignored.
+equal(heard({ type: 'microphone' }), null)
+```
+
+Hearing the person takes Chrome's microphone prompt and the call itself runs in
+yaks.app's frame, so neither is part of this package's examples.
+
 ## Building
 
 ```sh
@@ -212,6 +249,16 @@ bundles `background.js`, `panel.js` and `mic.js` with esbuild, and draws
 `icon16.png` to `icon128.png` from yaks.app's mark (`MARK`, the picture its
 favicon and app icons come from). Load the directory at `chrome://extensions`
 with Developer mode on, through **Load unpacked**.
+
+The same build from code. It does not run as an example, since esbuild starts a
+process of its own and the build writes files:
+
+```ts ignore
+import { build } from '@yaks/extension/build'
+
+let wrote = await build('/tmp/yaks-extension')
+console.log(wrote) // manifest.json, panel.js, icon16.png, …
+```
 
 The manifest asks for `scripting` and `sidePanel`, and may reach every site.
 

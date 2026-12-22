@@ -63,6 +63,39 @@ It draws with GPT Image 2.6 Sunburst on the key named `OPENAI_DRAW_KEY` in the
 host's [vault](../secrets/README.md). The query `.drawing .cost` reads every
 drawing's spend.
 
+`draw(call, graph, artist)` from `./tools` is the tool, with the image model
+passed in. Here a stand-in artist draws one byte for $1.50 instead of calling
+the paid model:
+
+```ts
+import { draw } from '@yaks/draw/tools'
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([])
+let g = graph({ vocab, storage: ram(vocab) })
+let dir = await Deno.makeTempDir()
+try {
+  let call: Bundle = {
+    entity: { eid: 'c' },
+    call: { args: { prompt: 'a lighthouse', out: `${dir}/10.png` } },
+  }
+  let [said, drawn] = await draw(call, g, async (store) => async (req) => {
+    await store(new Uint8Array([1]), 'image/png')
+    return { id: 'r', model: req.model, items: [], cost: 1.5 }
+  })
+  equal(
+    String(said.content?.body).replace(dir, ''),
+    'Drew /10.png (1024x1024, low): $1.50. This session has spent $1.50 of its $5.00 drawing budget.',
+  )
+  equal(drawn.cost, { dollars: 1.5, reported: true })
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
+```
+
 ## Exports
 
 | export    | what it has                                                                                                                    |
