@@ -20,6 +20,7 @@ import { installFile } from '@yaks/platform/install-icons'
 import * as billing from './billing.ts'
 import * as budget from './budget.ts'
 import * as comp from './comp.ts'
+import * as plan from './plan.ts'
 import * as freeSpaces from './free-spaces.ts'
 import * as inviteCredit from './invite-credit.ts'
 import * as browse from './browse.ts'
@@ -334,6 +335,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
     return (await import('./support-contracts.ts')).supportDoor(req, env)
   }
   if (path == '/api/comp') return comp.fetch(req, env)
+  if (path == '/api/plan') return plan.fetch(req, env)
   if (path == '/api/spaces') return freeSpaces.fetch(req, env)
   if (path == '/api/invite-credit') return inviteCredit.fetch(req, env)
   // A page of ours in Cloudflare's browser, for the platform's test accounts

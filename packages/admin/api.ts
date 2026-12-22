@@ -603,6 +603,17 @@ export let setComp = (
     ...(trial ? { trial: 'true' } : {}),
   }, session))
 
+/** Read a space's plan, or give it one for a period with no subscription. */
+import type { SpacePlan } from '@yaks/platform/plan-given'
+export let planNow = (session: string, space: string): Promise<SpacePlan> =>
+  said(sent(apex(`/api/plan?space=${encodeURIComponent(space)}`), session))
+export let givePlan = (
+  session: string,
+  space: string,
+  period: { tier: string; from: string; until: string },
+): Promise<SpacePlan> =>
+  said(posted(apex('/api/plan'), { space, ...period }, session))
+
 /** One person's allowance of free spaces (workers/yak free-spaces.ts), or a
  * role's, every seat of it in the `yak` space without one of their own: a
  * number, or `unlimited`. Only an owner of the `yak` space is answered. */

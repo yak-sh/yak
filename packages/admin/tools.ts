@@ -49,6 +49,7 @@ import {
   freeBudgetNow,
   freeSpacesNow,
   funnelNow,
+  givePlan,
   gravesIn,
   houseNow,
   linkFor,
@@ -56,6 +57,7 @@ import {
   operatorGraph,
   operatorPage,
   operatorSpaces,
+  planNow,
   refund,
   relocateIn,
   renewing,
@@ -924,6 +926,36 @@ export let runs = (
               now.comp.trial ? 'trial comp' : 'comped'
             }: ${now.comp.reason} (${now.comp.by})`
             : 'no comp'),
+      )]
+    }),
+
+    admin_plan: verb(async (call) => {
+      let a = argsOf(call)
+      let space = String(a.space)
+      let tier = word(a, 'tier')
+      let from = word(a, 'from'), until = word(a, 'until')
+      if (tier != null && !(from && until)) {
+        throw new CallError(
+          'period',
+          'give the period as two days, like 2026-12-21 2027-12-21',
+        )
+      }
+      let at = await acting(a)
+      let now = tier == null
+        ? await planNow(at.bearer, space)
+        : await givePlan(at.bearer, space, { tier, from: from!, until: until! })
+      let day = (at: string | null | undefined) => at?.slice(0, 10) ?? '?'
+      let p = now.plan
+      return [said(
+        call,
+        `${now.space}: ${now.tier ?? 'free'}; ` +
+          (p
+            ? `plan ${p.tier}${p.per ? ` by the ${p.per}` : ''}, ${
+              day(p.from)
+            } to ${day(p.until)}, paid by ${p.method ?? 'unknown'}, ${
+              p.subscribed ? 'on a subscription' : 'given with no subscription'
+            }`
+            : 'no plan'),
       )]
     }),
 

@@ -231,6 +231,20 @@ yak admin comp ada plus 'partner site' --as admin@bot.yak.sh
 yak admin comp ada revoke --as admin@bot.yak.sh
 ```
 
+## Space plans
+
+`plan` reads a space's plan: the tier it is on, its period, how it is paid and
+whether a subscription stands behind it. With a tier and two days it gives the
+space the Plus or Pro plan for that period with no subscription, for an
+organization that pays a paper invoice by check. The plan ends on its own when
+the period runs out, and giving the next period renews it. A plan a Stripe
+subscription holds is not replaced. Only the platform role may give one.
+
+```sh
+yak admin plan ada --as admin@bot.yak.sh
+yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh
+```
+
 ## Support conversations
 
 `yak admin support <thread>` shows the conversation and the page trail shared

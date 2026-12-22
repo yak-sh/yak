@@ -752,6 +752,7 @@ local tasks MCP and `yak admin` CLI expose the matching commands.
 | ---------------------------------------- | -------------------------------- | --------------- | -------------------------- |
 | Free-space allowance                     | `GET /api/spaces?person=<email>` | `admin_spaces`  | `yak admin spaces <email>` |
 | Comped plan                              | `GET /api/comp?space=<slug>`     | `admin_comp`    | `yak admin comp <slug>`    |
+| Plan and its period                      | `GET /api/plan?space=<slug>`     | `admin_plan`    | `yak admin plan <slug>`    |
 | Selling on the platform's Stripe account | `GET /api/house?space=<slug>`    | `admin_house`   | `yak admin house <slug>`   |
 
 For an authorized staging change, send a form-encoded `POST` to the same path
@@ -1155,6 +1156,20 @@ tax on them.
 - A check is recorded by hand when it arrives: Dashboard → Invoices, open the
   invoice, then **Mark as paid**. That posts `invoice.paid` to the billing door
   like any payment.
+
+An organization that pays a paper invoice of ours instead, with no Stripe
+invoice at all, is given its plan for the period by a platform owner (plan.ts,
+@yaks/platform/plan-given):
+
+```sh
+yak admin plan nottawatownship pro 2026-12-21 2027-12-21
+```
+
+That writes `plan{tier, per, from, until, method: invoice}` with no
+subscription. The plan starts at once, holds while the invoice is unpaid, and
+reads as the free plan once `until` has passed (@yaks/platform/plans
+`planTier`); nothing is stored when it ends. Giving the next period is the
+renewal. `yak admin plan <space>` reads the tier, the period and the method.
 
 ## STRIPE_CONNECT_WEBHOOK_SECRET — the selling door's own secret
 

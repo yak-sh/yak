@@ -1643,6 +1643,51 @@
         "reason"
       ]
     },
+    "admin_plan": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "noun": "admin",
+      "verb": "plan",
+      "title": "Read a space's plan, or give it one for a period",
+      "description": "Read a space's plan: its tier, period and how it is paid. With a tier and two days, give the space that plan for the period with no subscription, paid by an invoice outside Stripe; it reads as the free plan once the period ends, and giving the next period renews it. A plan a subscription holds is not replaced. Only the platform role may give one.\n\n  yak admin plan ada --as admin@bot.yak.sh\n  yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space, by its subdomain"
+        },
+        "tier": {
+          "type": "string",
+          "enum": [
+            "plus",
+            "pro"
+          ],
+          "description": "the tier to give"
+        },
+        "from": {
+          "type": "string",
+          "description": "the day the period begins, like 2026-12-21"
+        },
+        "until": {
+          "type": "string",
+          "description": "the day the period runs out, like 2027-12-21"
+        },
+        "as": {
+          "type": "string",
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        }
+      },
+      "required": [
+        "space"
+      ],
+      "openWorld": true,
+      "positional": [
+        "space",
+        "tier",
+        "from",
+        "until"
+      ]
+    },
     "admin_credit": {
       "tool": true,
       "destructive": false,
