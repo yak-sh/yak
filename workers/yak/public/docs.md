@@ -36,7 +36,7 @@ package and every feature, a line each.
 
 Make one with `app_new`, write files with `app_files` (the whole set in one
 call, as `files: [{path, content}, ...]`), and check the private draft with
-`app_preview(app, width: 390)` and `app_preview(app, width: 1280)`. Each call
+`app_preview(app, width: 390)` and `app_preview(app, width: 2560)`. Each call
 returns a screenshot, the page's console messages and JavaScript errors, WCAG
 2.1 AA accessibility problems with their rule, element and fix, and a private
 preview URL. The browser runs on Cloudflare; use these connector tools directly
@@ -203,7 +203,7 @@ moving an existing app's copy.
 
 A page's look starts from what the app is about, who uses it and its main job.
 Plan four to six colors by role, one or two typefaces and a type scale, and the
-first screen at 390 and 1280 pixels before writing code, and put them in CSS
+first screen at 390 and 2560 pixels before writing code, and put them in CSS
 custom properties. Open with the thing the app is for, put emphasis in one
 place, keep motion to what answers an action, and meet keyboard focus, contrast
 and reduced motion without being asked. The defaults a model reaches for when

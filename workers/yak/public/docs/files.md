@@ -110,7 +110,7 @@ checkout, shell or computer is needed:
 1. Write the files with `app_files`, or copy them from the sandbox with
    `sandbox_ship`.
 2. Call `app_preview(app: 'recipes', width: 390, height: 844)` for a phone, then
-   `app_preview(app: 'recipes', width: 1280, height: 900)` for a desktop.
+   `app_preview(app: 'recipes', width: 2560, height: 1300)` for a wide monitor.
 3. Read the screenshot, console messages, JavaScript errors, HTTP status, the
    layout line (whether the page fits the window's width, and what reaches past
    its edge when it scrolls sideways) and WCAG 2.1 AA accessibility report. Fix

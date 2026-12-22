@@ -28,8 +28,8 @@ when they are happy. app_new is for a new thing, never a new version of one the
 space has. A draft changes nothing anyone sees until it is released, so make one
 for anyone who may edit the app, at once, without asking anyone.
 
-A new app is made, not drafted. Once its first draft works (app_preview at phone
-and desktop widths shows it), release it with app_deploy as its first version
+A new app is made, not drafted. Once its first draft works (app_preview at and
+wide-monitor widths shows it), release it with app_deploy as its first version
 and answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never
 the draft's link. Make it private (app_new with access 'private') unless the
 person said who else it is for; they open it to others when they want.

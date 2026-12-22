@@ -9,7 +9,7 @@ guide:
     audience and main job first, then choosing colors, typefaces and
     layout before any code. Type scale and line length, color palettes,
     where emphasis goes, motion that answers an action, responsive layout at
-    390 and 1280 pixels, focus and reduced motion, and interface wording:
+    390 and 2560 pixels, focus and reduced motion, and interface wording:
     buttons, errors and empty states. The defaults that make a page look
     generated, and checking the result with app_preview.
 ---
@@ -72,13 +72,15 @@ nothing: leave them out.
 
 ## Layout
 
-- An app fills the screen. The work spans the window: places in a sidebar
-  (`Shell`), a list beside what's picked (`Panes`), a canvas with its panels and
-  toolbar (`AppShell`), cards or rows in as many columns as fit. A narrow column
-  at `--measure` is for content meant to be read, such as an article or a doc.
-- Build for the phone first, where panes stack into one column, then use the
-  whole width at 1280 pixels. Check both with `app_preview(app, width: 390)` and
-  `app_preview(app, width: 1280)`.
+- An app fills the screen, a 2560-pixel monitor as much as a laptop. The work
+  spans the window: places in a sidebar (`Shell`), a list beside what's picked
+  (`Panes`), a canvas with its panels and toolbar (`AppShell`), cards or rows in
+  as many columns as fit. The page, its `main` and the wrappers around the work
+  take no `max-width`, not even a generous one. Only text meant to be read, such
+  as an article or a doc, keeps a narrow column at `--measure`.
+- Build for the phone first, where panes stack into one column, then for a wide
+  monitor. Check both with `app_preview(app, width: 390)` and
+  `app_preview(app, width: 2560)`.
 
 ## Pictures
 
