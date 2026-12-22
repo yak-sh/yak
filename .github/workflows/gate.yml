@@ -130,7 +130,11 @@ jobs:
         # leaves its farther consumers to this run, so this run takes them all.
         # Tests unchanged since they passed here are still left out. The whole
         # suite took eleven minutes and is not run here.
-        run: 'DB_PATH=:memory: deno task test --reached --verbose'
+        # `--jobs=4`: a deno runtime for each of the runner's four cores, each
+        # holding at most 2.5 GiB of its 15 GB (`--full`).
+        run: >-
+          DB_PATH=:memory: deno task test --reached --jobs=4 --full=2684354560
+          --verbose
 
       - name: retain suite timings
         if: always()

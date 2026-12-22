@@ -126,6 +126,25 @@ export let platforms = (paths: string[]) =>
     ),
   })).filter(({ files }) => files.length)
 
+/// dealt([{ name: 'deno', files: ['a', 'b', 'c'] }], 2) -> [{ platform: 'deno', name: 'deno 1/2', files: ['a', 'c'] }, { platform: 'deno', name: 'deno 2/2', files: ['b'] }]
+/// dealt([{ name: 'preact', files: ['a', 'b'] }], 4) -> [{ platform: 'preact', name: 'preact', files: ['a', 'b'] }]
+/** The runtimes a run starts at once: one a platform, but the deno files,
+ * most of the suite, dealt round among at most `jobs` of them. A package's
+ * files lie together in the list, so each holds its share of the heavy ones.
+ * Each loads the modules its own files share with the others'. */
+export let dealt = (
+  runs: { name: string; files: string[] }[],
+  jobs: number,
+) =>
+  runs.flatMap(({ name, files }) => {
+    let n = name == 'deno' ? Math.min(jobs, files.length) : 1
+    return Array.from({ length: n }, (_, k) => ({
+      platform: name,
+      name: n > 1 ? `${name} ${k + 1}/${n}` : name,
+      files: files.filter((_, i) => i % n == k),
+    }))
+  })
+
 /**
  * Git as every process a run starts sees it: none of the machine's config
  * (its hooks template, rerere, its default branch), and never a prompt. The
@@ -695,14 +714,27 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   if (!Number.isFinite(pulse) || pulse < 1) {
     throw new Error('invalid test watch interval')
   }
-  let runs = platforms(paths)
+  // `--jobs=n` runs the deno files on n runtimes at once: main's gate, which
+  // has its machine to itself. A run on a shared box takes one core.
+  let jobs = Number(
+    flags.findLast((f) => f.startsWith('--jobs='))?.slice(7) ?? 1,
+  )
+  if (!Number.isInteger(jobs) || jobs < 1) throw new Error('invalid test jobs')
+  let forwarded = flags.filter((f) => !f.startsWith('--jobs='))
+  let runs = dealt(platforms(paths), jobs)
+  // A platform's runtimes, at once or after one another, each write their
+  // times as a part of their own.
+  let parts = new Map<string, number>()
   let children = new Set<Deno.ChildProcess>()
   let host = runtime()
-  // Leave room in the session's 6 GiB for selection, type checks, temporary
-  // files and the terminal platform. Keep one active runtime per platform.
+  // What a runtime may hold before it hands the files left to a fresh one. The
+  // default leaves room in a session's 6 GiB for selection, type checks,
+  // temporary files and the other platforms beside one deno runtime.
   let full = flags.findLast((f) => f.startsWith('--full=')) ??
     `--full=${3 * 1024 ** 3}`
-  let spawn = (p: string, files: string[], rest: string, part: number) => {
+  let spawn = (p: string, files: string[], rest: string) => {
+    let part = (parts.get(p) ?? 0) + 1
+    parts.set(p, part)
     let child = new Deno.Command(Deno.execPath(), {
       args: [
         ...host.args,
@@ -716,7 +748,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
           : [],
         RUNNER,
         `--platform=${p}`,
-        ...flags,
+        ...forwarded,
         full,
         `--rest=${rest}`,
         ...part > 1 ? [`--part=${part}`] : [],
@@ -856,13 +888,13 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     }
   }, pulse)
   let run = async (i: number) => {
-    let { name, files } = runs[i]
+    let { platform, name, files } = runs[i]
     let p = progress[i]
     let rest = await Deno.makeTempFile({ prefix: 'test-rest-' })
     let status: Deno.CommandStatus | undefined
     let reportedPart = false
     try {
-      for (let part = 1; files.length && !ending; part++) {
+      while (files.length && !ending) {
         let heardPart = heard[i]
         let { out, err } = heardPart
         heardPart.from = out.length
@@ -870,7 +902,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         reportedPart = false
         await Deno.writeTextFile(rest, '')
         if (ending) break
-        let child = spawn(name, files, rest, part)
+        let child = spawn(platform, files, rest)
         p.now = own(child.pid, { every: pulse / 2 })
         p.at = p.now()
         p.wall = performance.now()
