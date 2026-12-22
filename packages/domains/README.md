@@ -5,28 +5,99 @@ price; a paid checkout writes an order; the order is registered, attached to the
 space or app it serves, and its DNS written, so the person sets nothing up; and
 it renews while the space's plan pays.
 
-The core is data and decisions. Everything that reaches outside goes through
-`Ports`, which the host fills: a `Registry` (@yaks/cloudflare/registrar is one),
-the graph the order lives in, whether a space pays, how a name is attached to a
-place, where a zone's records are written, and how a payment is refunded.
-yaks.app fills them in workers/yak `facets/domains-effects.ts`.
+The core is data and decisions. The package covers the life of an order, the DNS
+setup of a domain the person already owns, and connecting a domain by its
+nameservers.
+
+## Terms
+
+A **domain name** is a name a registry sells, such as `ada.com`. A **bare name**
+is a domain name with nothing in front of it; DNS calls it the apex, and the
+code calls it `bare`. A **registry** offers names, registers them and hosts
+their DNS. A **zone** is the set of DNS records a provider holds for a domain
+name. An **order** is what one paid checkout writes, and an **offer** is one
+name as the registry prices it.
+
+**Ports** are the functions the host supplies for everything that reaches
+outside: the registry, the graph the order lives in, whether a space pays, how a
+name is attached to a place, where a zone's records are written and how a
+payment is refunded. The **host** is the program that fills them. A
+[space](../member/README.md#terms) is who buys a domain.
+
+## Orders
+
+An order is an [entity](../graph/README.md#data-model). `ordered` writes it, and
+`fulfil` works it to the end. This registry and graph are stand-ins in memory:
+
+```ts
+import { equal } from '@yaks/testing'
+import { fulfil, ordered, type Ports } from '@yaks/domains'
+import type { Bundle } from '@yaks/graph'
+
+let rows = new Map<string, Bundle>()
+let written: string[] = []
+let ports: Ports = {
+  registry: {
+    search: async () => [],
+    check: async () => [],
+    registration: async () => null,
+    register: async (name) => ({
+      name,
+      state: 'succeeded',
+      expires: '2027-11-19T00:00:00Z',
+    }),
+    renewing: async () => {},
+    zone: async () => 'z1',
+  },
+  graph: {
+    // Every read here is of one order.
+    read: async () => [...rows.values()],
+    apply: async (bundles) => {
+      for (let { $was: _, ...b } of bundles) {
+        rows.set(b.entity.eid, { ...rows.get(b.entity.eid), ...b })
+      }
+    },
+  },
+  paying: async () => true,
+  attach: async (name) => [{ type: 'CNAME', name, content: 'example.org' }],
+  write: async (zone, records) => {
+    written.push(`${zone} ${records[0].type}`)
+  },
+  refund: async () => 're_1',
+}
+
+let order = { name: 'ada.com', space: 's1', cents: 1044, live: true }
+await ports.graph.apply([ordered('o1', 'cs_1', order)])
+equal(await fulfil(ports, 'o1'), {
+  done: 'registered',
+  name: 'ada.com',
+  expires: '2027-11-19T00:00:00Z',
+})
+equal(written, ['z1 CNAME'])
+// A registered order is left alone.
+equal(await fulfil(ports, 'o1'), { done: 'nothing' })
+```
 
 ## Vocabulary (`./vocab`)
 
-- `domain_order{name, space, serves, checkout, cents, live}`: a domain a space
-  paid for, written once per checkout (`ordered`); `live` is false for a sandbox
-  payment, which registers nothing.
-- `domain_registered{at, expires}`: the registry holds it and it is attached.
-- `domain_refused{at, why}`: it could not be registered (a sandbox payment, a
-  name another checkout bought first, or the registry's refusal); the payment is
-  owed back.
-- `domain_refunded{at, refund}`: the payment was returned whole.
-- `domain_zone{name, space}`: yaks.app answers this domain's DNS, for the space
-  that connected it (`./zone`). Nothing about pending or live is stored.
-- `register_domain`: the effect that works an order through `fulfil`.
-- `renew_domains`: the effect that runs `renew` when a space's `plan` changes.
+| Component                                                                                   | What it records                                                                                                                          |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain_order{name, space, serves, checkout, cents, renews, renewalTerms, live, bought_by}` | a domain a space paid for, written once per checkout; `live` is false for a sandbox payment, which registers nothing                     |
+| `domain_registered{at, expires}`                                                            | the registry holds it and it is attached                                                                                                 |
+| `domain_refused{at, why}`                                                                   | it could not be registered: a sandbox payment, a name another checkout bought first, or the registry's refusal; the payment is owed back |
+| `domain_refunded{at, refund}`                                                               | the payment was returned whole                                                                                                           |
+| `domain_zone{name, space}`                                                                  | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
+| `domain_choice{order}`                                                                      | the order a space chooses for its renewal allowance                                                                                      |
+| `domain_credit_used{expires, order}`                                                        | the renewal year a space last spent its allowance on                                                                                     |
+| `domain_renewal{expires, cents, credit, checkout}`                                          | the current yearly renewal and its quoted price                                                                                          |
+| `domain_renewal_paid{expires, order}`                                                       | a checkout that paid one renewal                                                                                                         |
+| `domain_courtesy{expires, space}`                                                           | a renewal the platform covers                                                                                                            |
 
-## Exports (`.`)
+The effects the vocabulary declares, which a host implements, are
+`register_domain`, `renew_domains`, `renew_transferred_domain`,
+`renew_domain_order` and `domain_renewals_due`.
+
+## Orders, renewals and offers (`.`)
 
 - `ordered(eid, checkout, order)`: the order's bundle, guarded by `$was` so a
   payment told twice orders once.
@@ -38,10 +109,73 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   `domain_refused`, refunded through the `refund` port and marked
   `domain_refunded`, once however often it runs.
 - `renew(ports, space)`: renewal on for every registered name while the space
-  pays, off once it doesn't.
-- `sold(offer)`: an offer as it is sold here. The plan pays every renewal, so a
-  name that renews above `RENEWS_AT_MOST` ($30) is not registrable.
-- `offerLine(offer)` and `dollars(cents)`: a price as a person reads it.
+  pays, off once it doesn't. `renewOrder(ports, eid)` does one order.
+- `find(registry, typed)`: offers for what a person typed: their spelling, the
+  same name under common endings, and the registry's suggestions.
+- `suggest(registry, words, limit?)`: names made from words such as a space's
+  name, those that can be bought.
+- `sold(offer)`: an offer as it is sold here; one priced in a currency other
+  than US dollars is not registrable.
+- `offerLine(offer)`, `unavailable(offer)` and `dollars(cents)`: a price or a
+  refusal as a person reads it.
+
+```ts
+import { equal } from '@yaks/testing'
+import { offerLine, sold, suggest } from '@yaks/domains'
+
+let offer = { name: 'ada.com', registrable: true, cents: 1117, renews: 1200 }
+equal(
+  offerLine(offer),
+  'ada.com — $11.17 for the first year, $12 per year to renew',
+)
+equal(sold({ ...offer, currency: 'EUR' }).reason, 'unsupported_currency')
+
+let registry = {
+  search: async () => [],
+  register: async (name: string) => ({ name, state: 'pending' as const }),
+  registration: async () => null,
+  renewing: async () => {},
+  zone: async () => 'z1',
+  check: async (names: string[]) =>
+    names.map((name) => ({ name, registrable: true, cents: 1000 })),
+}
+equal((await suggest(registry, ["Ada's Bakery"], 2)).map((o) => o.name), [
+  'adasbakery.com',
+  'adasbakery.net',
+])
+```
+
+A space's plan can include an allowance toward one domain's renewal each year.
+`chosen(purchases, choice?)` picks the domain it goes to: the space's choice
+while it holds it, else the first it registered. `creditFor` is the amount of
+the allowance that applies to a purchase's renewal year, `remaining` what is
+left to pay, `covered` whether the platform covers that renewal, and
+`RENEWAL_WINDOW` how long before expiry a renewal can be paid.
+
+```ts
+import { equal } from '@yaks/testing'
+import { chosen, creditFor, remaining } from '@yaks/domains'
+
+let expires = '2027-11-19T00:00:00Z'
+let buy = (eid: string, at: string) => ({
+  eid,
+  at,
+  order: {
+    name: `${eid}.com`,
+    space: 's1',
+    checkout: eid,
+    cents: 1044,
+    live: true,
+  },
+  registered: { at },
+})
+let first = buy('ada', '2026-01-01T00:00:00Z')
+let purchases = [buy('bo', '2026-02-01T00:00:00Z'), first]
+
+equal(chosen(purchases)?.eid, 'ada')
+let credit = creditFor(first, 'ada', 1000, null, expires)
+equal(remaining(first, 1200, credit, expires), 200)
+```
 
 ## Where a domain's DNS is managed (`./dns-hosts`)
 
@@ -50,25 +184,26 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   registrar DNS and its shared hosting), Hostinger, Bluehost, HostGator,
   DreamHost, Homestead, Gandi (on its LiveDNS nameservers), Name.com, Wix,
   Network Solutions, Porkbun, Hover, Amazon Route 53 and IONOS.
-- `DnsHost.bare`: the record type the provider's form takes for the domain name,
-  the one with no `www`: `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun
-  and Gandi, `ANAME` at Name.com. Absent where it takes none.
+- `DnsHost.bare`: the record type the provider's form takes for the bare name:
+  `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun and Gandi, `ANAME` at
+  Name.com. Absent where it takes none.
 - `DnsHost.where(zone)` and `DnsHost.page(zone)`: how to add a record in the
   provider's panel, and the page it is on.
 - `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
   itself, otherwise what comes before the zone.
 - `pointAt(records, zone, host?)`: the records as the provider names them, and
-  the directions. `workers/yak/domains.ts` still calls it; it goes once that
-  caller moves to `bare`.
+  the directions.
 
 Each row of `DNS_HOSTS` says in a comment which of its facts are verified and
 which are guessed.
 
 ```ts
-import { dnsHostOf } from '@yaks/domains/dns-hosts'
+import { dnsHostOf, relative } from '@yaks/domains/dns-hosts'
 import { equal } from '@yaks/testing'
 equal(dnsHostOf(['dns1.namecheaphosting.com'])?.title, 'Namecheap')
 equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, 'CNAME')
+equal(relative('www.ada.com', 'ada.com'), 'www')
+equal(relative('ada.com', 'ada.com'), '@')
 ```
 
 ## A domain the person already owns (`./attach`)
@@ -81,16 +216,28 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, 'CNAME')
   space (and app) the caller named at the standing the tool needs, its
   `hostname` rows, the custom hostname at the provider (`custom`, `provision`,
   `refresh`), its mail (`mail.place`, `mail.setUp`, `mail.read`), the registry's
-  `offers`, and the platform's words (`ours`, `gated`, `manage`). yaks.app fills
-  it in workers/yak `tools.ts`; @yaks/cloudflare/hostnames is its provider.
+  `offers`, and the platform's words (`ours`, `gated`, `manage`).
+  @yaks/cloudflare/hostnames is a provider.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
-- `apex(host)` says whether a name is a domain's apex, where DNS allows no
-  CNAME, and `APEX_WAYS` what to do there.
+- `apex(host)` says whether a name is a bare name, where DNS allows no CNAME,
+  and `APEX_WAYS` what to do there.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
+- `others(rows, name, to?)`: how many other domains are serving, or `null` where
+  this one adds none, because it redirects or already serves.
 - A `www` host takes no mail, so attaching one sets none up.
+
+```ts
+import { equal } from '@yaks/testing'
+import { apex, hostname, others, ready } from '@yaks/domains/attach'
+
+equal(hostname('https://WWW.Ada.com/about'), 'www.ada.com')
+equal([apex('ada.com'), apex('www.ada.com')], [true, false])
+equal(others([{ name: 'bo.com', serves: 's1' }], 'ada.com'), 1)
+equal(ready({ records: [{ type: 'MX', name: 'ada.com', value: 'mx' }] }), false)
+```
 
 ## Looking DNS up (`./doh`)
 
@@ -122,24 +269,24 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
 - `lookedUp(resolve, typed)`: what DNS says about a typed name: its `domain`,
   the `zone` that holds its DNS, the provider `host` when it is known, and
   whether the domain takes mail (`email`).
-- `planned(typed, found)`: the hostnames to attach. A domain's bare name gives
+- `planned(typed, found)`: the hostnames to attach. A bare name gives
   `www.<domain>` and the bare name pointing at it; a name below a domain gives
   only itself.
 - `mailChoices(found)`: where mail can go. A domain that takes mail keeps it at
-  `mail.<domain>`. One that takes none is offered the bare domain first, then
+  `mail.<domain>`. One that takes none is offered the bare name first, then
   `mail.<domain>`, then none.
 - `target(eid)`: the token a hostname's site record points at: the 32 hex digits
   of its row's eid, dashes removed.
 - `setupOf({ platform, zone, host, hosts, answers })`: the setup for a domain.
   Each record carries its `purpose`, type, name and value, whether DNS has it
   (`found`), and a `fix` where DNS says why it is not there. The site record is
-  a CNAME from the name to `<target>.saas.<platform>`. Where the domain name
-  takes a record, that record is at `@`; where it takes none, as at a provider
-  not in the table, there is no record for it. A bare name is found where its
-  apex answers the addresses www answers. `live` needs each site hostname's
-  stage `active` as well as its record found; until both, `waiting` says which.
-  The records carry relative names, so `setupOf` asks DNS for none; `lined` asks
-  for the full names it is given.
+  a CNAME from the name to `<target>.saas.<platform>`. Where the bare name takes
+  a record, that record is at `@`; where it takes none, as at a provider not in
+  the table, there is no record for it. A bare name is found where it answers
+  the addresses www answers. `live` needs each site hostname's stage `active` as
+  well as its record found; until both, `waiting` says which. The records carry
+  relative names, so `setupOf` asks DNS for none; `lined` asks for the full
+  names it is given.
 - `fix`: exactly three sentences, each from what DNS answered: the name was
   typed in full, so the record landed at `www.<domain>.<domain>`; another record
   still holds the name; at Cloudflare the record is proxied, so DNS answers with
@@ -168,8 +315,9 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
   controls `name`; any other makes `name` show the person's site on `platform`.
   The setup step names each record by it, in place of its type and name.
 - `lined(records, platform, name, resolve)`: each record with that line as
-  `purpose`. Where a record's name already holds another CNAME, the line says to
-  change it and names the value it has now.
+  `purpose` (`lineOf` words one record's line). Where a record's name already
+  holds another CNAME, the line says to change it and names the value it has
+  now.
 - `onlyForwards({ name, to }, host?)`: whether a bare name sent to its `www`
   name is at a DNS provider that takes no record at it. It gets no custom
   hostname and asks for no record; only its mail does.
@@ -190,9 +338,6 @@ equal(
   `✓ The CNAME record has been found.\n… ${FINISHING}`,
 )
 ```
-
-- `purposeOf` is the sentence each record carries; `lined` (above) replaces it
-  with a change line where the name already holds another value.
 
 ## Connecting a domain by its nameservers (`./zone`)
 
