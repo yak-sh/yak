@@ -4326,16 +4326,21 @@ export let directoryRows = (rows: {
           refused: r.domain_refused?.why,
           refunded: !!r.domain_refunded,
         })),
-    hosts: async (space: Pick<Space, 'eid'>): Promise<Host[]> => {
-      let mine = new Set([
-        space.eid,
-        ...(await self.apps(space)).map((a) => a.eid),
-      ])
-      return (await query(line`.hostname&?verified&?mail_domain&?trashed`))
+    // The hostnames a space holds, the trashed among them: those naming it,
+    // and those naming no space that serve it or an app of its. A page asks
+    // them by its walk (`walkTo`), ahead of knowing the eid.
+    hosts: async (
+      space: Pick<Space, 'eid'> | { path: Built },
+    ): Promise<Host[]> => {
+      let at = 'path' in space ? space.path : line`=${space.eid}`
+      return (await query(
+        line`((.hostname.space${sub(at)})|(.hostname.serves${
+          sub(at)
+        }&!hostname.space)|(.hostname.serves.app.space${
+          sub(at)
+        }&!hostname.space))&?verified&?mail_domain&?trashed`,
+      ))
         .map(hostOf)
-        .filter((h) =>
-          h.space ? h.space == space.eid : h.serves && mine.has(h.serves)
-        )
     },
     sendingMail: async (space: string, app?: string) => {
       let hosts = line`.hostname.serves=${

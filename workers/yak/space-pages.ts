@@ -121,7 +121,7 @@ let pageRows = async (
   }
   let [lines, hosts] = await Promise.all([
     dir.lines(walkTo(space.slug, space.eid)),
-    dir.hosts(space),
+    dir.hosts(walkTo(space.slug, space.eid)),
   ])
   let binned: Binned[] = [
     ...here.filter((a) => a.trashed).map((a) => ({

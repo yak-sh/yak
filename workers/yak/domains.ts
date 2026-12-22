@@ -28,6 +28,7 @@ import {
   type Host as Hostname,
   type HostStage,
   stamp,
+  walkTo,
 } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { unveiled } from './newcomer.ts'
@@ -658,7 +659,7 @@ export let ownedDomains = async (
   apps: DomainApp[],
 ) => {
   let [hosts, orders] = await Promise.all([
-    dir.hosts(space),
+    dir.hosts(walkTo(space.slug, space.eid)),
     dir.domainOrders(space),
   ])
   let terms = await choiceOf(env, space, orders)

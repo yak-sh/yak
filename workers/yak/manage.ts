@@ -996,8 +996,10 @@ let foresee = (
     ...view == 'operator' && chat ? [dir.listings(person)] : [],
     ...here?.drawn
       ? [
+        // The side counts the trash, numbers and domains among it (`desk`).
         ...view == 'dashboard' ? [] : [
           dir.lines(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
+          dir.hosts(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
         ],
         ...rowsAhead(dir, person, view, seats, here),
       ]
@@ -1402,7 +1404,7 @@ let desk = async (
     // How the person keeps the panes (directory.ts `Panes`).
     dir.panes(owner),
     dir.lines(walkTo(space.slug, space.eid)),
-    dir.hosts(space),
+    dir.hosts(walkTo(space.slug, space.eid)),
     // The rows a page drawn from the page graph's reads is drawn from
     // (@yaks/platform/space-pages-view), carried for its first paint.
     view == 'settings' || view == 'domains' || view == 'trash'
