@@ -126,11 +126,17 @@ export type MeaningHit = {
  * `limit` of them. `within` is a filter line naming the entities a hit must be
  * among; its directives are ignored. A caller asking several searches of the
  * same words embeds them once with `embed`, where the index offers it, and
- * gives each the `vector`. */
+ * gives each the `vector`. One that shows no excerpt says `excerpts: false`,
+ * and the hits' source text is not read. */
 export type Meaning = {
   (
     words: string,
-    opts?: { limit?: number; within?: string; vector?: Float32Array },
+    opts?: {
+      limit?: number
+      within?: string
+      vector?: Float32Array
+      excerpts?: boolean
+    },
   ): Promise<MeaningHit[]>
   embed?: (words: string) => Promise<Float32Array | undefined>
 }

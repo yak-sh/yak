@@ -86,7 +86,7 @@ export let extend = (
 export type Phrase = {
   (
     words: string,
-    opts?: Pick<MeaningOpts, 'limit' | 'floor' | 'vector'> & {
+    opts?: Pick<MeaningOpts, 'limit' | 'floor' | 'vector' | 'excerpts'> & {
       within?: string
     },
   ): Promise<Hit[]>

@@ -52,6 +52,9 @@ export type MeaningOpts = {
   screen?: Screen
   /** the words' vector, where the caller has embedded them already */
   vector?: Float32Array
+  /** false for a caller that shows none: each hit's is empty, and its source
+   * text is not read */
+  excerpts?: boolean
 }
 
 /** A short piece of the text that made an entity's vector. */
@@ -108,14 +111,16 @@ export let meaning = async (
       within: screened(opts.screen?.(), visible),
     }))
   if (!found.length) return []
-  let text = phase(at, 'excerpts', () =>
-    new Map(
-      sources(db, fields, found.map((h) => h.owner))
-        .map((s) => [s.owner, excerpt(s.text)]),
-    ))
+  let text = opts.excerpts === false
+    ? undefined
+    : phase(at, 'excerpts', () =>
+      new Map(
+        sources(db, fields, found.map((h) => h.owner))
+          .map((s) => [s.owner, excerpt(s.text)]),
+      ))
   return found.map((h) => ({
     entity: h.entity,
     similarity: h.similarity,
-    excerpt: text.get(h.owner) ?? '',
+    excerpt: text?.get(h.owner) ?? '',
   }))
 }

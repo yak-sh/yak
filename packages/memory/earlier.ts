@@ -195,7 +195,9 @@ let nearest = async (
   floor: number,
   limit = 24,
 ): Promise<Bundle[] | undefined> => {
-  let hits = meaning ? await meaning(words, { within: line, limit }) : []
+  let hits = meaning
+    ? await meaning(words, { within: line, limit, excerpts: false })
+    : []
   if (!hits.length) return
   let ids = hits.filter((h) => h.similarity >= floor).map((h) => h.entity)
   if (!ids.length) return []
@@ -534,7 +536,7 @@ export async function decided(
   // Asked for room beyond what is listed, since those kept after `before` are
   // ranked too and left out once read.
   let ask = async (within: Built, most: number) =>
-    (await meaning(words, { within, limit: 4 * most }))
+    (await meaning(words, { within, limit: 4 * most, excerpts: false }))
       .filter((h) => h.similarity >= floor)
       .map((h) => ({ ...h, most, within }))
   // One search at a time: a reader answers two reads at once (@yaks/cli

@@ -102,3 +102,26 @@ test('excerpts preserve whitespace, word boundaries and an exact length', () => 
     ] as [string, number, string][]
   ) assertEquals(excerpt(text, size), want)
 })
+
+test('a search that shows no excerpt ranks the same and reads no source text', async () => {
+  let db = await stocked()
+  let read: unknown[] = []
+  let heard: typeof db = {
+    ...db,
+    query: (s) => {
+      let rows = db.query(s)
+      read.push(...rows.flatMap((r) => Object.values(r)))
+      return rows
+    },
+  }
+  let words = 'a burglar leaves home and meets a dragon'
+  let ask = (excerpts?: boolean) =>
+    meaning(heard, fields(shop), embedder, words, { limit: 2, excerpts })
+  let told = () =>
+    read.some((v) => typeof v == 'string' && v.includes('burglar'))
+  let bare = await ask(false)
+  assert(!told())
+  let full = await ask()
+  assert(told())
+  assertEquals(bare, full.map((h) => ({ ...h, excerpt: '' })))
+})
