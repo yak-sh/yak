@@ -87,6 +87,17 @@ test('the chart counts openings, fixes and warnings on their days, and its addre
   equal(days(new URLSearchParams(query(drawn))), drawn)
 })
 
+test('a fix that took weeks, and thousands of warnings, still draw', () => {
+  let drawn = [{
+    day: '2026-11-20',
+    opened: 1,
+    fixed: 1,
+    warned: 12_000,
+    fix: 30 * 86_400_000,
+  }]
+  equal(days(new URLSearchParams(query(drawn))), drawn)
+})
+
 test('a firing writes one digest for its day and replaces only older scheduled sends', async () => {
   let jeff = crypto.randomUUID()
   let config = {

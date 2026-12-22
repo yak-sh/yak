@@ -17,8 +17,8 @@ export type Day = {
   fix?: number
 }
 
-// The most days an address may carry, and the largest count it draws.
-let MOST = 31, TOP = 9999
+// The most days an address may carry.
+let MOST = 31
 
 /// query([{ day: '2026-11-19', opened: 3, fixed: 1, warned: 5, fix: 240_000 }, { day: '2026-11-20', opened: 0, fixed: 2, warned: 0 }])
 ///   -> 'd=2026-11-19&o=3,0&f=1,2&t=4,&w=5,0'
@@ -55,7 +55,8 @@ export let days = (q: URLSearchParams): Day[] | undefined => {
     o.length > MOST || f.length != o.length || t.length != o.length ||
     w.length != o.length
   ) return
-  let count = (s: string) => /^\d{1,4}$/.test(s) ? Number(s) : NaN
+  // Nine digits hold any count a day reaches, and minutes to fix in centuries.
+  let count = (s: string) => /^\d{1,9}$/.test(s) ? Number(s) : NaN
   let out = o.map((s, i): Day => ({
     day: after(first, i),
     opened: count(s),
@@ -63,12 +64,9 @@ export let days = (q: URLSearchParams): Day[] | undefined => {
     warned: count(w[i]),
     ...t[i] ? { fix: count(t[i]) * 60_000 } : {},
   }))
-  return out.every((d) =>
-      d.opened <= TOP && d.fixed <= TOP && d.warned <= TOP &&
-      !Number.isNaN(d.fix ?? 0)
-    )
-    ? out
-    : undefined
+  let read = (d: Day) =>
+    ![d.opened, d.fixed, d.warned, d.fix ?? 0].some(Number.isNaN)
+  return out.every(read) ? out : undefined
 }
 
 /** The colours a chart is drawn in, which the letter's caption names. */
