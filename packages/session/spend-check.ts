@@ -27,12 +27,13 @@ export type Checking = {
   now?: number
 }
 
-// A tool call taken up and not yet answered. A background one runs outside
-// the pass that made it, so no lease says it is still going.
+// A background call not yet answered. It runs outside the pass that made it,
+// so no lease says it is still going, and one may be taken up just after the
+// stop lands.
 let calling = async (g: Graph, session: Eid): Promise<boolean> =>
-  !!g.vocab.comp('execution') &&
+  !!g.vocab.comp('tool_async') &&
   (await g.read(
-      line`.entry.session=${session}&.call&.execution&!results&.limit=1&.fields=entity.eid`,
+      line`.entry.session=${session}&.call&.tool_async&!results&.limit=1&.fields=entity.eid`,
     )).length > 0
 
 /** How long a step may finish before the knock stops waiting for it (ms). */

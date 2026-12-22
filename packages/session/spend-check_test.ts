@@ -224,7 +224,7 @@ test('a hard limit says nothing until a call still running has answered', async 
     entity: { eid: 'bg' },
     entry: { session: 'root' },
     call: { id: 'bg' },
-    execution: {},
+    tool_async: {},
   }, cost('a', 'root', 3)], { trusted: true })
   let asked: number[] = []
   let later = (ms: number) => Promise.resolve(void asked.push(ms))
