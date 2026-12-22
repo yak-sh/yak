@@ -319,12 +319,24 @@ test('Astra rereads private originals using the customer model project without s
     )
   })
   let session = crypto.randomUUID()
-  let turn = (body: string) => ({
+  let turn = (body: string, at = session) => ({
     entity: { eid: crypto.randomUUID() },
-    entry: { session },
+    entry: { session: at },
     using: { model: 'astra', zdr: true },
     sending: { tokens: 32 },
     content: { body },
+  })
+  // The free plan holds a private turn to the cheaper models too.
+  let free = crypto.randomUUID()
+  await apply([{ entity: { eid: free }, session: {} }, turn('Hello.', free)])
+  let [refused] = await app.read(`.entry.session=${free}&.refusal&*`)
+  assertEquals((refused.refusal as Comp).code, 'limit')
+  assertEquals([requests.length, counts.length], [0, 0])
+  await app.dir.stamp({
+    entities: [{
+      entity: { eid: (await app.dir.space('ada'))!.eid },
+      plan: { tier: 'plus' },
+    }],
   })
   let [start, , picture] = imageTurn(session, photo.attachment)
   await apply([start, picture, turn('Tell me a story.')])
