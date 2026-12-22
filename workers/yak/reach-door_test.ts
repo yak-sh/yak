@@ -1486,7 +1486,8 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
 
       document.body.innerHTML = pane
       document.dispatchEvent(new window.Event(PAGE))
-      equal(badge().textContent, '3')
+      // The side is drawn again after a frame, where the window has frames.
+      await until(() => badge().textContent == '3')
       equal(side().apps, ['Cookbook'])
       equal(sources.length, 3)
 

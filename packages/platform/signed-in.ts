@@ -35,11 +35,13 @@ let browser = (name: string) =>
  * ```
  */
 export let browserName = (agent: string): string => {
+  // Given no agent, the parser reads the runtime's own `navigator`.
+  if (!agent) return 'A browser'
   let r = new UAParser(agent).getResult()
   let name = r.browser.name ? browser(r.browser.name) : ''
   let on = device(r)
   if (name && on) return `${name} on ${on}`
-  return name || on || agent.split(/[\s/]/)[0] || 'A browser'
+  return name || on || agent.split(/[\s/]/)[0]
 }
 
 export { placeOf, type Whereabouts } from './place.ts'
