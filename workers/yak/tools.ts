@@ -9198,6 +9198,10 @@ let OURS: Row[] = [
             'the trash — app_restore brings it back',
         )
       }
+      // The roles the copy starts with, read from the publisher's store. It can
+      // be cold, so the read goes beside everything up to the first write.
+      let roles = appRoleRows(ctx.env, offer.space, offer.app)
+      roles.catch(() => {})
       let { space, who } = await inSpace(ctx, args, true)
       paused(ctx, space)
       // An installed app costs what any other does, so it is counted like any
@@ -9225,6 +9229,16 @@ let OURS: Row[] = [
         vacant,
         args.as == null ? null : fresh(args.as, 'as'),
       )
+      // The copy's object starts as soon as its address is known, since the
+      // release waits on it longest (T-8452).
+      let previews = previewing(space)
+      let birth = born(space, s, {
+        title: clamped(offer.app.title),
+        access: offer.app.access,
+        kept,
+        previews,
+      })
+      warmed(ctx.env, birth)
       let claims = await taking(ctx, space, s, who)
       let version = installing(offer, args.version)
       let theirs = await ctx.dir.deploys(offer.app)
@@ -9242,7 +9256,7 @@ let OURS: Row[] = [
       let [source, ok, definitions] = await Promise.all([
         offered(ctx, release),
         vetting(ctx, space, offer, theirs),
-        appRoleRows(ctx.env, offer.space, offer.app),
+        roles,
       ])
       let walled = !ok(release)
       // The words the copy will declare, read off the app it is copied from,
@@ -9264,14 +9278,8 @@ let OURS: Row[] = [
       // from and which version it took. Its access is the published app's: an
       // app written to be voted on has to stay votable, and the person can
       // app_set it after.
-      let previews = previewing(space)
       let row: Bundle = {
-        ...born(space, s, {
-          title: clamped(offer.app.title),
-          access: offer.app.access,
-          kept,
-          previews,
-        }),
+        ...birth,
         // A visit's store was seeded from the sample, and holds what they
         // made of it since.
         ...pinned(
@@ -9281,7 +9289,6 @@ let OURS: Row[] = [
           kept ? { seeded: offer.app.demo?.version ?? null } : null,
         ),
       }
-      warmed(ctx.env, row)
       // What the copy asks this space for: a needed connection for each one
       // the app uses, read before anything is written and written with the
       // row, so no copy is ever without them.

@@ -25,13 +25,20 @@ let spaces = ['owner', 'editor', 'reader'].map((role) => ({
   space: { slug: role, title: role, trashed: null },
 })) as Seat[]
 let app = mint()
+let PUBLISHER = 'ada/trip-plan.abcdef'
 let dir = {
   offered: (name: string) =>
     Promise.resolve(
       name == 'trip-plan'
         ? {
-          space: {},
-          app: { eid: app, title: 'Trip plan', published: { name } },
+          space: { slug: 'ada' },
+          app: {
+            eid: app,
+            slug: 'trip-plan',
+            store: PUBLISHER,
+            title: 'Trip plan',
+            published: { name },
+          },
         }
         : null,
     ),
@@ -222,28 +229,29 @@ test('an install page offers only writable spaces without making a copy', async 
   })
 })
 
-test('the install form starts the Git store its copy is read from, and a stranger starts none', async () => {
+test('the install form starts the two stores its copy is read from, and a stranger starts none', async () => {
   let woken = async (signed: boolean) => {
-    let asked: string[] = []
+    let woke: string[] = []
     let stores = env.STORE
     let STORE: typeof stores = {
       ...stores,
-      get: (id, options) => {
-        let store = stores.get(id, options)
-        return {
-          ...store,
+      get: (id, options) =>
+        ({
           fetch: (req: Request) => {
-            asked.push(`${id} ${new URL(req.url).pathname}`)
-            return store.fetch(req)
+            if (new URL(req.url).pathname != WAKE) {
+              return stores.get(id, options).fetch(req)
+            }
+            woke.push(String(id))
+            return Promise.resolve(new Response(null, { status: 204 }))
           },
-        } as typeof store
-      },
+        }) as ReturnType<typeof stores.get>,
     }
     let response = await answer(request('GET', signed), { ...env, STORE }, dir)
     await response.body?.cancel()
-    return asked.filter((a) => a == `${GIT_STORE} ${WAKE}`).length
+    return woke.sort()
   }
-  assertEquals([await woken(true), await woken(false)], [1, 0])
+  assertEquals(await woken(true), [GIT_STORE, PUBLISHER].sort())
+  assertEquals(await woken(false), [])
 })
 
 test('a gallery install with several destinations asks where to put the copy', async () => {
