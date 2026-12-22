@@ -48,7 +48,7 @@ let setup = async () => {
     await graph.apply(rows.map((r) => ({ ...r, $actor: { via: s } })))
     return String((said.content as { body: string }).body)
   }
-  return { as, asked }
+  return { as, asked, dir }
 }
 
 test('a drawing is tiny unless proofed, and says what its session spent', async () => {
@@ -90,4 +90,17 @@ test('a proof at a size below the model minimum is grown to it, keeping its shap
     size: '816x816',
     output_format: 'png',
   })
+})
+
+test('out is readied before anything is paid: its folder made, a taken path refused', async () => {
+  let { as, asked, dir } = await setup()
+  let out = `${dir}/new/deep/kite.png`
+  await as({ out })
+  equal((await Deno.stat(out)).size, 1)
+  await throws(() => as({ out }), 'out already exists')
+  await throws(
+    () => as({ out: `${out}/in-a-file.png` }),
+    "can't make the folder",
+  )
+  equal(asked.length, 1)
 })

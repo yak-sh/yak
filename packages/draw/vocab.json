@@ -58,7 +58,7 @@
         },
         "out": {
           "type": "string",
-          "description": "the absolute path to write the PNG to; never one that exists"
+          "description": "the absolute path to write the PNG to, its folder made if missing; never one that exists"
         },
         "size": {
           "type": "string",

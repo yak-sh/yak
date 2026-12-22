@@ -225,6 +225,13 @@ export let generatedBytes = async (
   } catch (error) {
     // A store's own refusal, such as having no room, is said as it is.
     if (error instanceof ModelError) throw error
-    throw new ModelError('media_storage', 'Could not persist generated media')
+    // Any other failure rides as the cause, so a report says what went wrong.
+    throw new ModelError(
+      'media_storage',
+      'Could not persist generated media',
+      undefined,
+      undefined,
+      { cause: error },
+    )
   }
 }

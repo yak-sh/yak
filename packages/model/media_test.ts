@@ -3,6 +3,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { memoryBlobs } from '@yaks/blob'
 import {
+  generatedBytes,
   type MediaReceipt,
   mediaReceipts,
   receivedMedia,
@@ -198,4 +199,18 @@ test('receipt storage and host checkpoints finish before media announcement', as
     'storage unavailable',
   )
   assertEquals(order, [])
+})
+
+test('a store that fails says why in the cause', async () => {
+  let png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+  let full = new Error('disk full')
+  let error = await assertRejects(
+    () =>
+      generatedBytes(png, 'image/png', 'ask', {
+        store: () => Promise.reject(full),
+      }),
+    Error,
+    'Could not persist generated media',
+  )
+  assertEquals(error.cause, full)
 })

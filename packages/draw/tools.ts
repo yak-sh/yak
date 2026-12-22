@@ -45,6 +45,22 @@ let reference = async (file: string, i: number): Promise<Item> => {
   return { kind: 'image', label: `Reference ${i + 1}`, mediaType, bytes }
 }
 
+// Readies `out` before anything is paid for: its folder made, and refused when
+// a file is already there or the folder can't be made.
+let ready = async (out: string): Promise<void> => {
+  let held = await fs.lstat(out).catch(() => undefined)
+  if (held) throw new Refused(`out already exists: ${out}`)
+  try {
+    await fs.mkdir(fs.dirname(out), { recursive: true })
+  } catch (error) {
+    throw new Refused(
+      `can't make the folder of out, ${fs.dirname(out)}: ${
+        error instanceof Error ? error.message : error
+      }`,
+    )
+  }
+}
+
 // Where a drawing's picture goes: `out`, never over a picture already there.
 let writing = (out: string): ArtifactStore => async (bytes, media_type) => {
   await fs.writeFile(out, bytes, { createNew: true })
@@ -115,6 +131,7 @@ export let draw = async (
   let refs = await Promise.all(
     ((a.references ?? []) as unknown[]).map((f, i) => reference(String(f), i)),
   )
+  await ready(out)
   let held = budget({ dollars, spent: past.dollars, say: () => {} })
   let reply = await held(await artist(writing(out), mocked))({
     model: MODEL,

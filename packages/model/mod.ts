@@ -580,8 +580,9 @@ export class ModelError extends Error {
     message = code,
     retry?: { after?: number; defer?: boolean; resume_on?: string } | false,
     response?: Answered,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
     this.name = 'ModelError'
     this.code = code
     if (retry === false) this.permanent = true

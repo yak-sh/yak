@@ -672,6 +672,9 @@ export let workersAi = (
       throw new ModelError(
         'media_storage',
         'Music storage failed; recover the original call',
+        undefined,
+        undefined,
+        { cause: error },
       )
     }
     return {
