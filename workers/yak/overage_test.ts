@@ -15,7 +15,7 @@ import {
   overageLeft,
   overageOf,
 } from '@yaks/platform/meter'
-import { badCap, bill, fill, planCard } from './billing.ts'
+import { badCap, bill, planCard } from './billing.ts'
 import { capNotice } from './usage.ts'
 import { plans } from './payments.ts'
 
@@ -165,49 +165,4 @@ test('the plan card offers a cap where use past the plan is billed', async () =>
 test('a cap is whole dollars within reason', () => {
   equal([0, 10, 250, 10_000].map(badCap), [null, null, null, null])
   for (let bad of [-10, 2.5, NaN, 10_001]) ok(badCap(bad), String(bad))
-})
-
-test('a plan written before it said its period is read from the provider once', async () => {
-  await using p = platform('fill fixture', STRIPE)
-  let { dir, env } = p
-  let eid = crypto.randomUUID()
-  await dir.stamp({
-    entities: [{
-      entity: { eid },
-      doc: { title: 'Township' },
-      space: { slug: 'township', store: 'township' },
-      plan: {
-        tier: 'plus',
-        customer: 'cus_township',
-        subscription: 'sub_township',
-        status: 'active',
-        at: '2026-12-10T00:00:00.000Z',
-      },
-    }],
-  })
-  let asked: string[] = []
-  let real = globalThis.fetch
-  using _ = stub(globalThis, 'fetch', (input, init) => {
-    let at = new URL(String(input instanceof Request ? input.url : input))
-    if (at.hostname != 'api.stripe.com') return real(input, init)
-    asked.push(at.pathname)
-    return Promise.resolve(Response.json({
-      id: 'sub_township',
-      customer: 'cus_township',
-      status: 'active',
-      metadata: {},
-      current_period_start: 1796860800,
-      current_period_end: 1799539200,
-    }))
-  })
-  equal(await fill(env), 1)
-  let plan = (await dir.at(eid))!.plan!
-  equal([plan.from, plan.method, plan.at, plan.tier], [
-    '2026-12-10T00:00:00.000Z',
-    'card',
-    '2026-12-10T00:00:00.000Z',
-    'plus',
-  ])
-  equal(await fill(env), 0)
-  equal(asked, ['/v1/subscriptions/sub_township'])
 })

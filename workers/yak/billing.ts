@@ -1268,38 +1268,6 @@ let follow = async (
   return `${space.slug} is ${next.tier}`
 }
 
-/**
- * Every plan written before a plan said when its period began and how it is
- * paid (T-8704) is read from the provider once and followed, as an event
- * about it would be. It keeps the row's own `at`, so nothing heard since is
- * made stale. A subscription already ended has no period to say and is left.
- */
-export let fill = async (env: Env) => {
-  let lent = await plans(env)
-  if (!lent.on()) return 0
-  let dir = dirOf(env)
-  let filled = 0
-  for (let space of await dir.unfilled()) {
-    let plan = space.plan
-    if (!plan?.subscription || lent.standing(plan.status) == 'ended') continue
-    try {
-      let sub = await lent.subscription(plan.subscription)
-      if (!sub) continue
-      await follow(
-        env,
-        dir,
-        space,
-        planOf(sub, plan.at, lent.standing),
-        lent.standing,
-      )
-      filled++
-    } catch (e) {
-      defect(e, { request: 'fill a plan period', space: space.slug })
-    }
-  }
-  return filled
-}
-
 // The building credit a plan gives (directory.ts `granting`): the Plus
 // plan's to a space subscribing during its trial, or the Pro plan's once per
 // space, paid (here) or comped (comp.ts), and a trial's subscription marked,

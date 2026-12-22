@@ -588,9 +588,6 @@ export let sweep = async (env: Env, now = new Date()) => {
   // spends: those are told the next hour.
   let { bill } = await import('./billing.ts')
   await bill(env, spaces.map((s) => s.space), now)
-  // Plans written before a plan said its period are read once (T-8704).
-  let { fill } = await import('./billing.ts')
-  await fill(env).catch((e) => caught(e, { request: 'fill plan periods' }))
   let account = answer && accountOf(answer, at, accountSince)
   if (answer && account) await accountAlert(env, account, hourOf(answer, now))
   if (refused.length) throw refused[0]
