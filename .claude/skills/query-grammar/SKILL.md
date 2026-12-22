@@ -47,7 +47,9 @@ A malformed clause throws rather than becoming a search term.
 
 - To find what someone said about something, use the `search` tool with the
   words: it ranks memories, comments and transcript entries by words and meaning
-  in about 0.5 s, and its hits name their session. `memory_source` finds the
+  in about 0.5 s, and answers a transcript's matches under their session.
+  `.session <words>` and `.near=<id> .session` find sessions by anything said
+  in them (`search-and-embeddings`). `memory_source` finds the
   earliest place a named person wrote words verbatim. A query of
   `.content.body~=<phrase> .entry` reads transcript text until it fills its
   page: use it for an exact substring words cannot match (an id, a path).

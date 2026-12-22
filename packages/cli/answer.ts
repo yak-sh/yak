@@ -59,13 +59,15 @@ export type Views = ((plugin: string) => Promise<ViewFacet | null>) & {
   warm?: (plugins: string[]) => Promise<unknown>
 }
 
+type Part = { id: string; speaker?: string; snippet: string }
+
 type Hit = {
   kind: string
   title?: string
   snippet: string
   source: 'text' | 'meaning' | 'both'
-  session?: string
-  speaker?: 'input' | 'output'
+  /** the parts of this row the search matched (a session's entries) */
+  parts?: Part[]
   /** the entity a call just made that this one may be a twin of */
   near?: string
   /** the entity a call just made that this one is a related resource of */
@@ -76,6 +78,18 @@ type Hit = {
   by?: string
   status?: string
 }
+
+let partOf = (p: unknown): Part | null =>
+  p && typeof p == 'object' && 'id' in p && typeof p.id == 'string' &&
+    'snippet' in p && typeof p.snippet == 'string'
+    ? {
+      id: p.id,
+      snippet: p.snippet,
+      speaker: 'speaker' in p && typeof p.speaker == 'string'
+        ? p.speaker
+        : undefined,
+    }
+    : null
 
 let hitOf = (b: Bundle): Hit | null => {
   let h = b.hit
@@ -94,11 +108,8 @@ let hitOf = (b: Bundle): Hit | null => {
       : h.source == 'meaning'
       ? 'meaning'
       : 'both',
-    session: typeof h.session == 'string' ? h.session : undefined,
-    speaker: h.speaker == 'input'
-      ? 'input'
-      : h.speaker == 'output'
-      ? 'output'
+    parts: 'parts' in h && Array.isArray(h.parts)
+      ? h.parts.flatMap((p: unknown) => partOf(p) ?? [])
       : undefined,
     near: 'near' in h && typeof h.near == 'string' ? h.near : undefined,
     related: 'related' in h && typeof h.related == 'string'
@@ -109,6 +120,8 @@ let hitOf = (b: Bundle): Hit | null => {
     status: 'status' in h && typeof h.status == 'string' ? h.status : undefined,
   }
 }
+
+let UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 let excerpt = (text: string): string =>
   safe(
@@ -143,11 +156,14 @@ let hit = <Node>(
     title ? ` ${title}` : '',
     ` · ${kind}`,
     found.status ? ` ${safe(found.status)}` : '',
-    found.session && found.speaker
-      ? ` ${found.speaker} in session ${short(found.session)}`
-      : '',
     found.source == 'meaning' ? ' (meaning)' : '',
     snippet ? ` — ${snippet}` : '',
+    ...(found.parts ?? []).flatMap((p) => [
+      h('br', {}),
+      `    ${UUID.test(p.id) ? short(p.id) : safe(p.id)}${
+        p.speaker ? ` ${safe(p.speaker)}` : ''
+      } — ${excerpt(p.snippet)}`,
+    ]),
   )
 }
 

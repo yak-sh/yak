@@ -160,24 +160,28 @@ test('search hits show kind, title and marked excerpt even for one hit', async (
   assertEquals(lines, [line])
 })
 
-test('a transcript search hit names its speaker and session', () => {
-  let entry = {
-    entity: { eid: '33333333-3333-4333-8333-333333333333' },
+test('a session search hit lists the entries that matched under it', () => {
+  let session = {
+    entity: {
+      eid: '44444444-4444-4444-8444-444444444444',
+      num: 12,
+      prefix: 'S',
+    },
     hit: {
-      kind: 'entry',
-      snippet: '\x01agreed\x02',
+      kind: 'session',
+      title: 'Voice calls',
+      snippet: '',
       source: 'text',
-      session: '44444444-4444-4444-8444-444444444444',
-      speaker: 'input',
+      parts: [{
+        id: '33333333-3333-4333-8333-333333333333',
+        speaker: 'input',
+        snippet: '\x01agreed\x02',
+      }],
     },
   }
   assertEquals(
-    said(entry),
-    '#3333333333 · entry input in session #4444444444 — *agreed*',
-  )
-  assertEquals(
-    said({ ...entry, hit: { ...entry.hit, speaker: 'output' } }),
-    '#3333333333 · entry output in session #4444444444 — *agreed*',
+    said(session),
+    'S-12 Voice calls · session\n    #3333333333 input — *agreed*',
   )
 })
 

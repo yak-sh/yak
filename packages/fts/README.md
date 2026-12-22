@@ -70,6 +70,18 @@ entity wearing it, while a read that names it still answers it. @yaks/kernel's
 finds them again at once; `fields(vocab)` carries those components on each field
 as its `not`.
 
+### Finding a whole by its parts
+
+A reference marked `part: true` (@yaks/vocab) says its entity is a part of the
+one it names, as `entry.session` does. A query that asks for the whole by its
+component (`.session voice`, `voice .session.operator=true`) then matches each
+word against the whole's own text or any of its parts' text, so words said in
+different entries still find the session. A common word (`what`, `the`) beside a
+distinctive one neither filters nor ranks: nearly every whole says it, and
+finding that out reads most of an index. Ranked, the wholes their own text finds
+come first, then those holding a part with any of the words, best part first.
+The entries themselves are a second read: `telnyx|voice .entry.session=S-12`.
+
 ## Substring indexes
 
 ```ts

@@ -285,6 +285,28 @@ let carried = (
 
 /** What a property references: the component its target wears, `entity` for
  * any entity (also spelled `ref: true`), or nothing for a plain property. */
+/** The references that say their entity is a part of the one they name
+ * (`part: true`), as a transcript entry is of its session.
+ *
+ * ```ts
+ * import { loadVocab, parts } from './vocab.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let ref = { type: 'string', ref: 'book', death: 'cascade', part: true }
+ * let v = loadVocab({
+ *   $defs: {
+ *     book: { component: true, properties: {} },
+ *     page: { component: true, properties: { book: ref } },
+ *   },
+ * })
+ * equal(parts(v).map((p) => [p.comp, p.prop, p.ref]), [['page', 'book', 'book']])
+ * ```
+ */
+export let parts = (v: Vocab): Prop[] =>
+  v.all.flatMap((comp) =>
+    v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.part)
+  )
+
 export let refOf = (s: PropSchema): string | undefined =>
   s.ref === true ? 'entity' : s.ref
 
@@ -425,6 +447,7 @@ let propOf = (
     aliases: s.aliases,
     ref: refOf(s),
     death,
+    part: s.part === true,
     stamped: !!s.stamped,
     search: s.search === true,
     contains: s.contains === 'property' ? s.contains : s.contains === true,

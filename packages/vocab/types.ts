@@ -69,6 +69,9 @@ export type Prop = {
   aliases?: Record<string, string> // input forms → a member
   ref?: string // the entity kind a reference names ('entity' = any)
   death?: Death
+  /** on a reference: the entity carrying it is a part of the one it names, so
+   * a search finds the whole by what its parts hold (`parts`) */
+  part: boolean
   stamped: boolean // the server owns it: clients read it, never write it
   /** this text property is full-text indexed, so a bare word in a query
    * matches it (@yaks/fts builds the index). A property nobody declares is
@@ -309,6 +312,8 @@ export type PropSchema = {
   // string; the storable check is what rejects a value outside the four)
   ref?: string | true
   death?: string
+  // On a reference: true = the entity carrying it is a part of its target.
+  part?: boolean
   // true = derived, never stored: a property no column holds, or a component
   // no table holds (its rows are another package's, read through a backing)
   computed?: boolean

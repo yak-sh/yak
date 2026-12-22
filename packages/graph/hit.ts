@@ -5,7 +5,7 @@
 // a model reads one line a row (@yaks/tools `worded`) while `--json` and
 // structured content keep every component.
 import type { Bundle, Comp } from './bundle.ts'
-import type { Vocab } from '@yaks/vocab'
+import { parts, type Vocab } from '@yaks/vocab'
 import { format, seriesOf } from '@yaks/id'
 
 /** A search row's line: which row it is, what it is, what it is called, the
@@ -267,4 +267,130 @@ let besides = (vocab: Vocab, words: string[], b: Bundle, title: string) => {
   let found = said.find((t) => wanted && !spans(t, wanted).next().done) ??
     said[0]
   return found ? snippet(found, words) : ''
+}
+
+/** The entity a row is a part of, by the reference its vocabulary marks
+ * `part: true` (a transcript entry's session), or undefined.
+ *
+ * ```ts
+ * import { wholeOf } from './hit.ts'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { equal } from '@yaks/testing'
+ *
+ * let ref = { type: 'string', ref: 'book', death: 'cascade', part: true }
+ * let of = wholeOf(loadVocab({
+ *   $defs: {
+ *     book: { component: true, properties: {} },
+ *     page: { component: true, properties: { book: ref } },
+ *   },
+ * }))
+ * equal(of({ entity: { eid: 'p1' }, page: { book: 'b1' } }), 'b1')
+ * equal(of({ entity: { eid: 'b1' }, book: {} }), undefined)
+ * ```
+ */
+export let wholeOf = (vocab: Vocab): (b: Bundle) => string | undefined => {
+  let refs = parts(vocab)
+  return (b) => {
+    for (let { comp, prop } of refs) {
+      let whole = (b[comp] as Comp | undefined)?.[prop]
+      if (typeof whole == 'string') return whole
+    }
+  }
+}
+
+/** A row a search found, before the parts of one whole are told together. */
+export type Scored = {
+  entity: Bundle['entity']
+  hit: Comp
+  /** where it ranks: higher first */
+  score: number
+  /** what it is a part of ({@link wholeOf}) */
+  whole?: string
+}
+
+/** How many of its matching parts a whole's hit lists. */
+export let PARTS = 3
+
+/** The rows a search answers, the parts of one whole told as that whole: it
+ * stands where its best match ranks, and `hit.parts` lists its best parts,
+ * each as its own hit said it. `wholes` holds each whole's own row; a part
+ * whose whole is missing from it, or is found by no search, is not answered.
+ *
+ * ```ts
+ * import { gathered } from './hit.ts'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { equal } from '@yaks/testing'
+ *
+ * let title = { type: 'string', search: true }
+ * let vocab = loadVocab({
+ *   $defs: { book: { component: true, kind: true, properties: { title } } },
+ * })
+ * let row = (eid: string, score: number, whole?: string) => ({
+ *   entity: { eid },
+ *   hit: { id: eid, kind: 'entity', snippet: eid, source: 'text' },
+ *   score,
+ *   whole,
+ * })
+ * let found = gathered(
+ *   vocab,
+ *   [row('p1', 3, 'b'), row('note', 2), row('p2', 1, 'b'), row('x', 9, 'gone')],
+ *   [{ entity: { eid: 'b' }, book: { title: 'Mossvale' } }],
+ * )
+ * equal(found.map((r) => r.entity.eid), ['b', 'note'])
+ * equal(found[0].hit, {
+ *   id: 'b',
+ *   kind: 'book',
+ *   title: 'Mossvale',
+ *   snippet: '',
+ *   source: 'text',
+ *   parts: [
+ *     { id: 'p1', snippet: 'p1', source: 'text' },
+ *     { id: 'p2', snippet: 'p2', source: 'text' },
+ *   ],
+ * })
+ * ```
+ */
+export let gathered = (
+  vocab: Vocab,
+  found: Scored[],
+  wholes: Bundle[],
+): { entity: Bundle['entity']; hit: Comp }[] => {
+  let hidden = vocab.all.filter((c) => vocab.comp(c)?.found === false)
+  let held = new Map(
+    wholes.filter((b) => !hidden.some((c) => b[c]))
+      .map((b) => [b.entity.eid, b]),
+  )
+  let line = hit(vocab, [])
+  type Told = {
+    entity: Bundle['entity']
+    hit: Comp
+    own?: true
+    parts: Comp[]
+  }
+  let by = new Map<string, Told>()
+  for (let row of [...found].sort((a, b) => b.score - a.score)) {
+    let whole = row.whole == null ? undefined : held.get(row.whole)
+    if (row.whole != null && !whole) continue
+    let eid = (whole ?? row).entity.eid
+    let told = by.get(eid)
+    if (!told) {
+      told = whole
+        ? {
+          entity: whole.entity,
+          hit: { ...line(whole), snippet: '', source: row.hit.source },
+          parts: [],
+        }
+        : { entity: row.entity, hit: row.hit, own: true, parts: [] }
+      by.set(eid, told)
+    }
+    if (whole) {
+      let { kind: _kind, title: _title, ...part } = row.hit
+      if (told.parts.length < PARTS) told.parts.push(part)
+      // the whole matched by its own text too, below one of its parts
+    } else if (!told.own) Object.assign(told, { hit: row.hit, own: true })
+  }
+  return [...by.values()].map(({ entity, hit, parts }) => ({
+    entity,
+    hit: parts.length ? { ...hit, parts } : hit,
+  }))
 }

@@ -36,16 +36,22 @@ import {
   col,
   type Compound,
   count,
+  desc,
   type Driver,
   eq,
+  type Expr,
   type Extension,
   FALSE,
+  fn,
   from,
+  type Join,
   lit,
   lookup,
+  member,
   not,
   op,
   or,
+  partsAsked,
   type Query,
   type Raw,
   type Screen,
@@ -55,6 +61,7 @@ import {
   type Site,
   type Source,
   table,
+  TRUE,
   unionAll,
   Unsupported,
   val,
@@ -69,9 +76,10 @@ import {
   withinOwners,
 } from './search.ts'
 import { type Field, indexes, tableOf, tailOf, trim, worded } from './fields.ts'
-import { grammed, named, phrased, term } from './term.ts'
+import { grammed, keywords, named, phrased, term } from './term.ts'
 import { DONE, type Filler, PAST, PIECES, SPAN } from './ddl.ts'
 import { type And, map, words as wordsIn } from '@yaks/query/core'
+import type { Prop, Vocab } from '@yaks/vocab'
 
 // The ranking `.order=` names.
 export let SEARCH = 'search'
@@ -168,6 +176,8 @@ export let search = (
   // rest of it selects, remembered for its `.order=search`.
   let words: string[] = []
   let said: string[] = []
+  // The query being compiled: whether it asks for a whole by its parts.
+  let query: And | null = null
   let asked: Screen | null = null
   // The owners in relevance order, resolved once a query.
   let held: number[] | null = null
@@ -211,12 +221,84 @@ export let search = (
     }
     return narrow
   }
-  let rank = (): number[] => {
+  let told = (site: Site): Prop[] =>
+    query ? partsAsked(site.vocab, query, site.absent) : []
+  // The indexes a part's own text is in, each joined to the part that holds it,
+  // where the part and the text match and neither it nor its whole is hidden.
+  let partial = (
+    of: Prop[],
+    vocab: Vocab,
+    match: string,
+    within: (whole: Expr) => Expr = () => TRUE,
+  ) =>
+    of.flatMap(({ comp, prop }) =>
+      indexes(worded(live), db?.stored?.v ?? vocab)
+        .filter((ix) => ix.name == comp)
+        .map((ix) => {
+          let fts = tableOf(ix), row = col('rowid', fts)
+          let whole = col(prop, '__part')
+          return {
+            cols: [as(whole, 'owner')],
+            from: table(fts),
+            joins: [{
+              how: 'cross',
+              src: table(comp, '__part'),
+              on: eq(col('entity', '__part'), row),
+            }] as Join[],
+            where: and(
+              op('match', col(fts), val(match)),
+              permitted(ix.name, row, sources),
+              ...unworn(['tombstone', ...ix.not ?? []], row),
+              ...unworn(ix.not, whole),
+              within(whole),
+            ),
+            whole,
+            rank: col('rank', fts),
+          }
+        })
+    )
+  // The wholes a part of which holds any of the words, best part first. The
+  // rest of the query is asked once a whole, not once a matching part.
+  let byParts = (of: Prop[], vocab: Vocab, screen?: Selection): number[] =>
+    partial(of, vocab, words.map((w) => `(${w})`).join(' OR '))
+      .flatMap(({ whole, rank, ...q }) => {
+        let best = select({
+          ...q,
+          cols: [...q.cols, as(fn('min', rank), 'best')],
+          group: [whole],
+        })
+        let owner = col('owner', '__best')
+        return db!.query(select({
+          cols: [as(owner, 'owner')],
+          from: from(best, '__best'),
+          where: screen ? member(screen, owner) : TRUE,
+          order: [col('best', '__best'), desc(owner)],
+          limit: lit(RANKED),
+        })).map((r) => Number(r.owner))
+      })
+  // The fields a row asked for can be found by itself: a part is never its own
+  // whole, so a query asking for the whole reads no part's index for it.
+  let apart = (of: Prop[]) =>
+    of.length
+      ? live.filter((f) => !of.some((p) => p.comp == (f.on ?? f.comp)))
+      : live
+  // A word nearly every text says (`what`, `the`) tells no whole from
+  // another: a whole of many parts holds them all, and finding that out reads
+  // most of an index. Beside a distinctive word it neither filters nor ranks.
+  let filler = (word: string) =>
+    !keywords(word).length &&
+    wordsIn(query!).some((w) => keywords(w).length)
+  let rank = (of: Prop[], vocab: Vocab): number[] => {
     if (held) return held
     let { screen, owners } = narrowed()
     ranking = true
     try {
-      held = ranked(db!, live, words.join(' '), {
+      if (of.length) {
+        let kept = said.filter((w) => !filler(w))
+        said = kept
+        words = [...new Set(kept.map((w) => term(w)!))]
+      }
+      let own = ranked(db!, apart(of), words.join(' '), {
         screen,
         owners,
         // The query's screen already admits the owner through entity visibility.
@@ -226,6 +308,10 @@ export let search = (
         plan: db!.file ? 'sort' : 'index',
         name: named(said.join(' ')),
       })
+      // A whole found by its own text, then by the best of its parts.
+      held = of.length
+        ? [...new Set([...own, ...byParts(of, vocab, screen)])]
+        : own
     } finally {
       ranking = false
     }
@@ -248,6 +334,7 @@ export let search = (
       // A page's words are all the query's own, so they are known now.
       words = []
       said = []
+      query = q
       for (let w of page == null ? [] : wordsIn(q)) {
         let t = term(w)
         if (t && !words.includes(t)) {
@@ -270,14 +357,24 @@ export let search = (
         // what the rest of the query admits, rather than every match. A page
         // the ranking leaves short reads every match: words found in different
         // indexes match where no one index ranks them, and follow the ranked.
-        if (page != null && !ranking) {
+        let of = told(site)
+        if (of.length && filler(clause.value)) return TRUE
+        // One word's ranked wholes all hold it, parts or not; several words
+        // rank a whole whose parts hold any of them.
+        if (
+          page != null && !ranking && (!of.length || wordsIn(query!).length < 2)
+        ) {
           sources = screens(live, site.vocab, {
             visibility: site.visibility,
             absent: site.absent,
           })
-          let ids = rank()
-          if (ids.length == page) {
-            return among(site.owner, ids.map((id) => lit(id)))
+          let ids = rank(of, site.vocab)
+          // One word's ranked wholes are every whole that holds it, so their
+          // first page is the answer without reading its parts again.
+          if (of.length || ids.length == page) {
+            return ids.length
+              ? among(site.owner, ids.slice(0, page).map((id) => lit(id)))
+              : FALSE
           }
         }
         // A screen compiled for another extension reads this clause again.
@@ -307,11 +404,21 @@ export let search = (
         // entity table once for every row holding the word: `task` beside a
         // project's tasks read millions of transcript rows' entities cold.
         // An index none of the scope's owners carries holds no row of theirs.
-        let arms = indexes(worded(live), db?.stored?.v ?? site.vocab).filter(
-          (ix) => !scope || carries(db!, ix, scope),
+        let arms = indexes(worded(apart(of)), db?.stored?.v ?? site.vocab)
+          .filter(
+            (ix) => !scope || carries(db!, ix, scope),
+          )
+        let inParts = partial(
+          of,
+          site.vocab,
+          t,
+          (whole) => scope ? withinOwners(whole, scope) : TRUE,
+        ).map(({ whole: _whole, rank: _rank, ...q }) =>
+          among(site.owner, select(q))
         )
-        return arms.length
+        return arms.length || inParts.length
           ? or(
+            ...inParts,
             ...arms.map((ix) => {
               let { name, not } = ix, fts = tableOf(ix)
               return among(
@@ -455,7 +562,7 @@ export let search = (
           '@yaks/fts',
         )
       }
-      let ids = rank()
+      let ids = rank(told(site), site.vocab)
       // No match selects no rows, so there is nothing to put in order.
       if (!ids.length) return lit(null)
       // Site.owner is this row's stable integer id, including cursor anchors.

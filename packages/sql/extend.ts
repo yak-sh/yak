@@ -41,7 +41,7 @@
 //   compile(ast, vocab, { extend: [shelves] })
 
 import { type And, type Clause, map } from '@yaks/query/core'
-import type { Vocab } from '@yaks/vocab'
+import { parts, type Prop, type Vocab } from '@yaks/vocab/runtime'
 import {
   as,
   col,
@@ -310,4 +310,52 @@ export type Begin = (screen: Screen, q: And) => void
 export type Screen = (() => Selection | null) & {
   // A proven upper bound on owner count; a short list may drive key seeks.
   maximum?: number
+}
+
+// The clauses every row of a query answers to: a conjunction's, flat.
+let conjuncts = (c: Clause): Clause[] =>
+  c.kind == 'and' ? c.clauses.flatMap(conjuncts) : [c]
+
+/** The `part` references (@yaks/vocab `parts`) whose whole every row of a
+ * query carries, by name (`.session`) or by a property it must hold. An
+ * extension that reads text answers for such a whole by its parts' text too:
+ * `.session voice` and `.near=T-1 .session` read transcript entries.
+ *
+ * ```ts
+ * import { partsAsked } from './extend.ts'
+ * import { parse } from '@yaks/query'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { equal } from '@yaks/testing'
+ *
+ * let ref = { type: 'string', ref: 'book', death: 'cascade', part: true }
+ * let v = loadVocab({
+ *   $defs: {
+ *     book: { component: true, properties: {} },
+ *     page: { component: true, properties: { book: ref } },
+ *   },
+ * })
+ * let asked = (q: string) => partsAsked(v, parse(q)).map((p) => p.comp)
+ * equal(asked('.book lemon'), ['page'])
+ * equal(asked('lemon !book'), [])
+ * equal(asked('lemon ?book'), [])
+ * equal(partsAsked(v, parse('.book'), ['page']), [])
+ * ```
+ */
+export let partsAsked = (
+  vocab: Vocab,
+  q: And,
+  absent: readonly string[] = [],
+): Prop[] => {
+  let asked = conjuncts(q).flatMap((c) =>
+    c.kind == 'pred' && !c.not && !c.where &&
+      (c.path.length == 1 ? c.op == '!' : c.op == '=' && !!c.value &&
+        !('raw' in c.value && c.value.raw === ''))
+      ? [c.path[0]]
+      : []
+  )
+  return asked.length
+    ? parts(vocab).filter((p) =>
+      !absent.includes(p.comp) && asked.includes(p.ref!)
+    )
+    : []
 }

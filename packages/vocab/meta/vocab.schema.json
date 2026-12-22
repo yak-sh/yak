@@ -682,6 +682,9 @@
             "keep"
           ]
         },
+        "part": {
+          "type": "boolean"
+        },
         "computed": {
           "type": "boolean"
         },
@@ -817,6 +820,9 @@
             "release",
             "keep"
           ]
+        },
+        "part": {
+          "type": "boolean"
         },
         "computed": {
           "type": "boolean"

@@ -544,6 +544,12 @@ stores nothing. The extension retains scores for the most recently compiled
 query and resets them when another compilation begins. Read/decorate one query's
 results before reusing the same extension for another query.
 
+A query that asks for a whole by its component (`.near=T-1 .session`) ranks its
+parts too, where a reference says `part: true` (@yaks/vocab): each session is as
+near as its own text or the nearest entry said in it, and the neighbourhood
+holds `limit` sessions, however many entries of one crowd it.
+`.near=T-1 .entry.session=S-12` then reads that session's nearest entries.
+
 ## The ranking
 
 A caller holding a vector of its own ranks with `nearest()`. Vectors of another

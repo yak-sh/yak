@@ -614,6 +614,7 @@
           "index": true,
           "ref": "session",
           "death": "cascade",
+          "part": true,
           "description": "the transcript it belongs to"
         },
         "seq": {

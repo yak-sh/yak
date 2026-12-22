@@ -328,7 +328,13 @@ messages shared by readers and writers.
 `death` says what the graph does when a reference target is deleted: `cascade`
 deletes the referencing entity, `detach` clears the property, `release` removes
 the referencing component and `keep` retains the reference without a foreign-key
-constraint. `deaths` includes only client-writable references. `refProps`
+constraint. `deaths` includes only client-writable references.
+
+`part: true` on a reference says the entity carrying it is a part of the one it
+names, as a transcript entry is of its session; `parts(vocab)` lists them. A
+search answers the whole with the parts that matched (@yaks/graph/hit
+`gathered`), and a query naming the whole with words or `.near` reads its parts'
+text ([@yaks/fts](../fts/README.md#finding-a-whole-by-its-parts)). `refProps`
 includes stamped references too, but excludes computed components, whose
 references cannot be found by reading stored components.
 

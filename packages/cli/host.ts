@@ -69,7 +69,7 @@ import type {
   Storage,
 } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
-import { hit } from '@yaks/graph/hit'
+import { gathered, hit, wholeOf } from '@yaks/graph/hit'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import { ended, selfEid, started } from '@yaks/process/self'
@@ -82,7 +82,7 @@ import { requirements, requires } from '@yaks/sqlite/meta'
 import { filler, SCHEMA_DUTY, tend } from '@yaks/sqlite/owe'
 import { survey } from '@yaks/sqlite/survey'
 import type { Opened } from '@yaks/sqlite/db'
-import { type Found, searching } from './searching.ts'
+import { type Found, searching, wide } from './searching.ts'
 import { peopleSearch } from './people-search.ts'
 import {
   adopt,
@@ -1046,7 +1046,8 @@ let composed = async (
         hits = (words, count) => find(sql, text, words, { limit: count })
         said = async (words, found, limit) => {
           let people = await peopleSearch(built.graph, words, limit)
-          let ranked = merged(found.words, found.meaning, limit)
+          // Cut at `limit` only once a session's entries are told as one hit.
+          let ranked = merged(found.words, found.meaning, wide(limit))
           let hits = new Map(ranked.map((h) => [h.entity, h]))
           let named = new Set(people.map((h) => h.entity))
           for (let h of people) {
@@ -1067,26 +1068,35 @@ let composed = async (
           // A snippet that says only the title says what the hit line
           // already does; the row's other text says what it is.
           let line = hit(vocab, split(words))
-          return ordered.flatMap((eid) => {
+          // A transcript entry is told under its session (@yaks/graph
+          // `gathered`). Words a session's tools answered rank at half: a
+          // session is found by what was said in it.
+          let whole = wholeOf(vocab)
+          let scored = ordered.flatMap((eid, i) => {
             let b = at.get(eid), h = hits.get(eid)!
             if (
               !b || named.has(eid) && (!b.person || hidden.some((c) => b[c]))
             ) return []
+            let of = whole(b)
             return [{
               entity: b.entity,
+              whole: of,
+              score: named.has(eid)
+                ? ordered.length - i
+                : h.score * (b.result ? .5 : 1),
               hit: {
                 ...line(b, h.snippet),
                 source: h.source,
-                ...(b.entry && typeof b.entry == 'object' &&
-                    'session' in b.entry && typeof b.entry.session == 'string'
-                  ? {
-                    session: b.entry.session,
-                    speaker: b.output ? 'output' : 'input',
-                  }
-                  : {}),
+                ...of != null && {
+                  speaker: b.output ? 'output' : b.result ? 'result' : 'input',
+                },
               },
             }]
-          }).slice(0, limit)
+          })
+          let wholes = await built.graph.get([
+            ...new Set(scored.flatMap((r) => r.whole ?? [])),
+          ])
+          return gathered(vocab, scored, wholes).slice(0, limit)
         }
         return searching(
           async (words, count, semantic) => ({

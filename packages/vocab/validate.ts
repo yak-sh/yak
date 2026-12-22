@@ -103,6 +103,11 @@ let storableProp = (
       return [`${comp}.${prop} enum must list one or more ${s.type} values`]
     }
   }
+  if (s.part && s.ref == null) {
+    return [
+      `${comp}.${prop} is a part but names nothing — "part": true is for a reference`,
+    ]
+  }
   if (s.ref != null) {
     let words = ['cascade', 'detach', 'release', 'keep']
     if (words.includes(s.death ?? '')) return []

@@ -186,9 +186,17 @@ let hitLine = (b: Bundle, hit: Comp): string => {
     : before
     ? `${said('by') || 'said'} earlier, on ${before}: `
     : ''
+  // What a session was found by: each matching entry on a line under it.
+  let parts = (Array.isArray(hit.parts) ? hit.parts as Comp[] : []).map((p) =>
+    `\n    ${clean(String(p.id))}${p.speaker ? ` ${p.speaker}` : ''} — ${
+      clean(String(p.snippet).replace(mark, '*$1*'))
+    }`
+  ).join('')
   return `${of}${id}${title ? ` ${title}` : ''} · ${clean(String(hit.kind))}${
     status ? ` ${status}` : ''
-  }${target ? ` on ${target}` : ''}${source}${snippet ? ` — ${snippet}` : ''}`
+  }${target ? ` on ${target}` : ''}${source}${
+    snippet ? ` — ${snippet}` : ''
+  }${parts}`
 }
 
 // The spine every written row has: its entity and the provenance the graph

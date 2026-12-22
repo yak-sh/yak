@@ -13,6 +13,10 @@ import type { MeaningHit } from '@yaks/host'
 /** What the two halves found for some words. */
 export type Found = { words: Hit[]; meaning: MeaningHit[] }
 
+/** How many matches to weigh for an answer of `limit` hits: parts of one whole
+ * fold into one, so more are weighed than are answered. */
+export let wide = (limit: number): number => Math.max(30, limit * 3)
+
 /** A search from how its literal and semantic halves find, each asked for
  * `count`, and how the best `limit` of what they found are said.
  *
@@ -30,8 +34,8 @@ export type Found = { words: Hit[]; meaning: MeaningHit[] }
  * equal(await search('mossvale', { limit: 0 }), [])
  * await search('aster end of life', { limit: 5 })
  * equal(asked, [
- *   ['mossvale', 200, 'mossvale'],
- *   ['aster end of life', 20, 'aster sunset'],
+ *   ['mossvale', 300, 'mossvale'],
+ *   ['aster end of life', 30, 'aster sunset'],
  * ])
  * ```
  */
@@ -44,7 +48,7 @@ async (words, opts) => {
   if (!limit) return []
   return say(
     words,
-    await find(words, Math.max(20, limit * 2), meaningWords(words)),
+    await find(words, wide(limit), meaningWords(words)),
     limit,
   )
 }
