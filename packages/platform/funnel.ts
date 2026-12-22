@@ -13,10 +13,10 @@ export type FunnelCount = {
   of?: string
 }
 
-/** The home page's visits, those its script counted (`home_loaded`), clicks,
- * builds begun in its box, sign-ups and checkouts under one campaign or
- * variant. A Worker older than the builds begun, or the script's count, has
- * none of them. */
+/** The home page's requests naming a browser (`home`), its visits, counted
+ * once the page's script ran (`home_loaded`), clicks, builds begun in its box,
+ * sign-ups and checkouts under one campaign or variant. A Worker older than
+ * the builds begun, or the script's count, has none of them. */
 export type FunnelSplit = {
   name: string
   home: number
@@ -235,7 +235,7 @@ let pct = (share: number) => `${Math.round(share * 100)}%`
 
 /** What one campaign or variant brought, in a line. */
 export let splitSays = (s: FunnelSplit) =>
-  `${s.home} visits (${s.home_loaded ?? 0} by the page's script) · ` +
+  `${s.home_loaded ?? 0} visits (${s.home} requests naming a browser) · ` +
   `${s.click} clicks · ${s.started ?? 0} builds begun · ` +
   `${s.signup} sign-ups · ${s.checkout} checkouts`
 

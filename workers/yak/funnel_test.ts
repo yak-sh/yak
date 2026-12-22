@@ -227,7 +227,7 @@ test('the funnel reads each step, a share of the one it follows, and where visit
       }]
       : [
         { step: 'home', n: 40 },
-        { step: 'home_loaded', n: 4 },
+        { step: 'home_loaded', n: 20 },
         { step: 'click', n: 10 },
         { step: 'connector_start', n: 6 },
         { step: 'started', n: 4 },
@@ -255,8 +255,8 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     assertEquals(
       f.stages!.map((s) => [s.name, s.n, s.share]),
       [
-        ['visit', 40, undefined],
-        ['built', 4, 0.1],
+        ['visit', 20, undefined],
+        ['built', 4, 0.2],
         ['connected', 6, undefined],
         ['signup', 8, undefined],
         ['first_app', 0, 0],
@@ -266,10 +266,10 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     assertEquals(stopped(f.stages)?.after.name, 'signup')
     let of = Object.fromEntries(f.steps.map((s) => [s.name, s]))
     assertEquals(of.home.n, 40)
-    // The visits the page's script counted, beside those its request did.
-    assertEquals(of.home_loaded.share, 0.1)
-    assertEquals(of.click.share, 0.25)
-    assertEquals(of.code_sent.share, 0.25)
+    // A visit is one whose page ran; its requests are counted beside it.
+    assertEquals(of.home_loaded.share, 0.5)
+    assertEquals(of.click.share, 0.5)
+    assertEquals(of.code_sent.share, 0.5)
     assertEquals(of.signed_in.share, 0)
     // A share of a step nobody took is no share at all.
     assertEquals(of.signup, { name: 'signup', say: 'First sign-ins', n: 8 })
@@ -890,6 +890,14 @@ test("a stranger's way is read stage by stage, a crawler's and Meta's reviewer's
       ...cf ? { cf } : {},
     } as RequestInit)
     await r.body?.cancel()
+    // the page's script then says it ran (public/cta.js)
+    let ran = await k.at(k.host, LOADED, {
+      method: 'POST',
+      headers: { 'user-agent': ua, 'sec-fetch-site': 'same-origin' },
+      body: '/',
+      ...cf ? { cf } : {},
+    } as RequestInit)
+    await ran.body?.cancel()
   }
   await opens(BROWSER)
   await opens(BROWSER)

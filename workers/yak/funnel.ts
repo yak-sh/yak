@@ -78,23 +78,21 @@ export let STEPS = [
   // A person's invite link opened (referral.ts `linkOf`, identity.ts), for a
   // code somebody holds; a crawler's or an agent's opening is counted apart.
   { name: 'invite', say: 'Invite links opened' },
-  { name: 'home', say: 'Home page visits' },
-  {
-    name: 'home_loaded',
-    say: "Home page visits counted by the page's script",
-    of: 'home',
-  },
-  { name: 'click', say: 'Calls to action clicked', of: 'home' },
+  // Counted as the page is answered, so it holds every scanner that says it is
+  // a browser. A visit is the next step, counted once the page ran.
+  { name: 'home', say: 'Home page requests naming a browser' },
+  { name: 'home_loaded', say: 'Home page visits', of: 'home' },
+  { name: 'click', say: 'Calls to action clicked', of: 'home_loaded' },
   {
     name: 'started',
     say: "Newcomers' builds begun in the home page's box",
-    of: 'home',
+    of: 'home_loaded',
   },
   {
     name: 'started_signed_in',
     say: "Builds begun in the home page's box by somebody signed in",
   },
-  { name: 'code_sent', say: 'Sign-in codes sent', of: 'home' },
+  { name: 'code_sent', say: 'Sign-in codes sent', of: 'home_loaded' },
   { name: 'signed_in', say: 'Sign-ins finished', of: 'code_sent' },
   { name: 'signup', say: 'First sign-ins', of: 'signed_in' },
   { name: 'connector_start', say: 'Connector sign-ins started' },
@@ -150,7 +148,7 @@ export type { Funnel }
  * day or more later. The steps join nobody to anybody, so a stage counts the
  * times it was reached, not who reached it. */
 export let STAGES = [
-  { name: 'visit', say: 'Home page visits', step: 'home' },
+  { name: 'visit', say: 'Home page visits', step: 'home_loaded' },
   {
     name: 'built',
     say: "Builds begun in the home page's box",
