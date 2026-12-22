@@ -28,7 +28,11 @@ import { endpoints } from './endpoints.ts'
 import { textDoor } from './operator-texts.ts'
 import { within } from '@yaks/workerd/defects'
 import {
+  APART,
   type Around,
+  type Call,
+  calling as callOn,
+  callOf,
   converse,
   greeting,
   instructed,
@@ -432,6 +436,91 @@ test('an answer is texted once the call is over, to a caller who agreed to texts
   equal(await voiced(p.env, { space: own, person: ana }, 'Done', texted), {
     id: '1',
   })
+})
+
+// A call to Ana's Operator, whose conversation holds something private.
+let SECRET = 'The gate code is 4417.'
+let held = async (attested: boolean) => {
+  let { p, ana, own } = await fixture()
+  let space = (await directoryOf(p.env.STORE).at(own))!
+  let operator = operating(
+    operatorMemory(),
+    p.env,
+    operatorModel(() => Promise.reject(new Error('No turn runs here'))),
+  )
+  await operator.note({ person: ana }, space, SECRET, { call: 'c0' })
+  let ticket: Ticket = {
+    space: own,
+    person: ana,
+    call: crypto.randomUUID(),
+    from: ANA,
+    to: NUMBER,
+    via: 'telnyx',
+    at: Date.now(),
+    first: 'Ana',
+    ...attested ? { attested } : {},
+  }
+  let c = await callOn(p.env, operator, space, ticket, () => undefined, {
+    setup: { ...setupOf(p.env, space), talks: true },
+    perMinute: 0,
+    hangup: () => Promise.resolve(),
+    line: 'telnyx',
+  })
+  let said: string[] = []
+  let call: Call = {
+    typed: (text) => void said.push(text),
+    paused: () => {},
+    answered: (text) => void said.push(text),
+    waiting: () => true,
+    ended: Promise.resolve(),
+  }
+  c.begin(call)
+  cleanup(() => c.around.done({ seconds: 0, heard: 0, turns: [], ended: 'us' }))
+  let request = { space: own, person: ana, via: 'telnyx', call: ticket.call }
+  return { p, ana, own, c, said, request }
+}
+
+test('only a call the carriers vouched for has its voice told of the person', async () => {
+  for (let attested of [true, false]) {
+    let { c } = await held(attested)
+    equal(c.how.instructions.includes(SECRET), attested)
+    equal(c.around.hello.includes('Ana'), attested)
+    let tools = c.how.tools.map((t) => t.name)
+    equal(tools.includes('conversation'), attested)
+    equal(tools.includes('ask'), true)
+  }
+})
+
+test('an answer on an unvouched call is texted to the number and never said', async () => {
+  let { p, ana, own, said, request } = await held(false)
+  let texts = 0
+  let texted = () => Promise.resolve({ id: String(++texts) })
+  equal(await voiced(p.env, request, SECRET, texted), {})
+  equal([texts, said.splice(0)], [0, [APART.kept]])
+  await stamp(p.env, {
+    entities: [{
+      entity: { eid: consentEid(ana) },
+      sms_consent: { person: ana, consent: 'yes', at: '2026-11-05T00:00:00Z' },
+    }],
+  })
+  equal(await voiced(p.env, request, SECRET, texted), { id: '1' })
+  equal(said.splice(0), [APART.texted])
+  // What the Operator writes as it works is not said either.
+  callOf(own, ana)!.typed(SECRET)
+  equal(said, [])
+  let failed = await voiced(
+    p.env,
+    request,
+    SECRET,
+    () => Promise.reject(new Error('down')),
+  ).catch((e) => e.message)
+  equal([failed, said], ['down', [APART.unsent]])
+})
+
+test('an answer on a vouched call is said on it', async () => {
+  let { p, said, request } = await held(true)
+  await voiced(p.env, request, SECRET, () => Promise.resolve({ id: '1' }))
+  equal(said, [SECRET])
 })
 
 // One call, its line a socket a test speaks into, its speech and Operator

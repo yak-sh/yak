@@ -24,7 +24,13 @@
 // second greeting in other words. Around the Operator's own model it is
 // spoken here; a talking model's stream opens on it (`talk`'s `opens`).
 //
-// Everyone the platform knows by number is answered. A call lasts at most MINUTES, and what it costs (the line, what was heard
+// Everyone the platform knows by number is answered. Anyone can show a
+// member's number, and whoever does hears the call, so one the carriers did
+// not vouch for (`vouched`) says nothing private: its voice is told nothing of
+// the person and holds no tool that reads, and what the Operator answers is
+// texted to the number (`voiced`), which only its own phone reads.
+//
+// A call lasts at most MINUTES, and what it costs (the line, what was heard
 // and what was said) is charged to the space as it goes: what is said as it
 // is said, the line and what was heard every CHARGED and as the call ends,
 // so an object restarted under a call loses at most that much of its charge,
@@ -155,7 +161,8 @@ export type Ticket = {
    * it in `call`; none for a call streamed to us */
   carried?: string
   /** the carriers vouched that the caller holds `from` (@yaks/phone `Ring`):
-   * its words are the caller's; any other's are marked unverified. Either
+   * its words are the caller's; any other's are marked unverified, and its
+   * answers are texted to `from` rather than said ({@link vouched}). Either
    * way its privileged acts wait for a tap on a link texted to `from`
    * (operator-approvals.ts) */
   attested?: boolean
@@ -174,6 +181,15 @@ export type Ticket = {
    * they prefer first: the call speaks and hears the first */
   languages?: string[]
 }
+
+/** Whether whoever hears a call is known to be its person: the carriers
+ * vouched for the number, a signed-in browser opened it, or it is a voice
+ * room, whose speakers are told apart by their accounts. */
+/// vouched({ attested: true }) -> true
+/// vouched({}) -> false
+export let vouched = (
+  ticket: Pick<Ticket, 'attested' | 'browser' | 'room'>,
+) => !!(ticket.attested || ticket.browser || ticket.room)
 
 let secretOf = (env: Env) => {
   if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set')
@@ -359,6 +375,8 @@ export type Call = {
   spoke?: (name: string) => void
   /** the caller began sharing their `camera` or `screen`, or none: stopped */
   seeing?: (source?: string) => void
+  /** nothing proves who hears it ({@link vouched}): answers are texted */
+  unproven?: boolean
 }
 
 /** How long one of the caller's turns waited, in milliseconds from their
@@ -497,6 +515,19 @@ let CALL = { request: 'operator call' }
 // spoken, so a voice set during the call is heard on the next one.
 let FIXED =
   'Your provider fixes your voice for this call. When they ask for another voice, the Operator can still save it, and it is heard from their next call on; tell them so, and never say this call has changed voice.'
+
+// What a talking model is told on a call nothing proves the caller of.
+let UNPROVEN =
+  'The phone company did not confirm that this caller holds the number they show, so you were told nothing about the person it belongs to and have no status tools. Never say or guess their name, or whether you know anything about them. Take every question about them, their apps, people, messages or work, and anything they want done, to the Operator as usual: its answer goes by text to that number, never to you, and you say only that. If they ask why, say you could not confirm the number they are calling from.'
+
+/** What an unproven caller hears in place of the Operator's answer: where it
+ * went, or that it did not go. */
+export let APART = {
+  texted: 'I have texted the answer to your number.',
+  kept: 'The answer is in your chat on yaks dot app.',
+  unsent:
+    'I could not text you the answer. It is in your chat on yaks dot app.',
+}
 
 // The codes a socket closes with on purpose: done, going away, or none given.
 let CLEAN = [1000, 1001, 1005]
@@ -1428,8 +1459,9 @@ export let calling = async (
   },
 ) => {
   let { setup } = o
+  let proven = vouched(ticket)
   let opens = opening(
-    ticket,
+    proven ? ticket : { ...ticket, first: undefined },
     space.operator ?? 'your Operator',
     Date.now(),
     away.get(ticket.call)?.at,
@@ -1630,7 +1662,10 @@ export let calling = async (
         return undefined
       }) ?? Promise.resolve(undefined),
   }
-  let looked = [...looks(glance), ...ticket.browser ? [paged(ticket)] : []]
+  let looked = [
+    ...proven ? looks(glance) : [],
+    ...ticket.browser ? [paged(ticket)] : [],
+  ]
   let name = space.operator ?? 'the Operator'
   // The platform whose voice room the call is, which changes when it speaks.
   let roomTitle = ticket.room
@@ -1645,7 +1680,7 @@ export let calling = async (
   // A browser that offered to connect itself, to a model that takes it,
   // carries its own audio and lets the model see its camera or screen.
   let sees = !!ticket.browser?.rtc && (t?.duplex ? !!t.webrtc : false)
-  let own = t?.duplex && t.backends.includes(setup.backend)
+  let own = proven && t?.duplex && t.backends.includes(setup.backend)
     ? await operator.tools(
       { person: ticket.person },
       space,
@@ -1660,7 +1695,11 @@ export let calling = async (
   // What a talking model knows as its session opens: the time and the
   // newest of the conversation, in its instructions. Appended to a stream
   // already open, GPT-Live speaks up, and said it aloud after the greeting.
-  let known = setup.talks ? await recentText(glance) : undefined
+  let known = !proven
+    ? UNPROVEN
+    : setup.talks
+    ? await recentText(glance)
+    : undefined
   let how: {
     instructions: string
     tools: Tool[]
@@ -1711,6 +1750,8 @@ export let calling = async (
     /** the browser connects to the talking model itself (`connect`) */
     sees,
     begin: (made: Call) => {
+      // What the Operator writes as it works is as private as its answer.
+      if (!proven) made = { ...made, unproven: true, typed: () => {} }
       call = made
       made.id = ticket.call
       live.set(key, made)
@@ -2162,7 +2203,9 @@ async (text: string, signal?: AbortSignal) => {
 
 /** The `voice` channel: an answer spoken on the call it was asked on, or,
  * when the call has ended, texted to a caller who agreed to texts and kept
- * in their conversation otherwise; a voice room's only kept. */
+ * in their conversation otherwise; a voice room's only kept. On a call
+ * nothing proves the caller of, it goes the way it would once the call ended,
+ * and the caller hears only where it went. */
 export let voiced = async (
   env: Env,
   request: { space: string; person: string; via?: string; call?: string },
@@ -2170,8 +2213,11 @@ export let voiced = async (
   texted: () => Promise<{ id?: string }>,
 ) => {
   let call = callOf(request.space, request.person)
-  if (call && (!request.call || !call.id || call.id == request.call)) {
-    call.answered(text)
+  let on = call && (!request.call || !call.id || call.id == request.call)
+    ? call
+    : undefined
+  if (on && !on.unproven) {
+    on.answered(text)
     return {}
   }
   // A voice room's answer, once the room was let go, is kept in its
@@ -2180,6 +2226,13 @@ export let voiced = async (
   if (request.via == BROWSER_VOICE || PLATFORMS.has(request.via ?? '')) {
     return {}
   }
-  let agreed = await directoryOf(env.STORE).texting(request.person)
-  return agreed ? await texted() : {}
+  try {
+    let agreed = await directoryOf(env.STORE).texting(request.person)
+    let sent = agreed ? await texted() : {}
+    on?.answered(agreed ? APART.texted : APART.kept)
+    return sent
+  } catch (error) {
+    on?.answered(APART.unsent)
+    throw error
+  }
 }

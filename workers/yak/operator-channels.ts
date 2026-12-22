@@ -1286,6 +1286,8 @@ let BY: Record<
       ? `In a ${
         roomOf(request)!.title
       } voice room, where everyone there hears you, your voice there asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting).`
+      : !request.attested
+      ? 'By phone, from a number the carriers did not vouch for, so your reply is never said on the call: it is texted to that number, or kept in their chat if they take no texts (answer in a sentence or two, as a text).'
       : request.call
       ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'
       : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'

@@ -521,7 +521,7 @@
         "attested": {
           "$id": "urn:uuid:b4d935d6-d973-4b03-80cf-857607f86db1",
           "type": "boolean",
-          "description": "On a call, that the carriers vouched the caller holds the number they called from (STIR/SHAKEN full attestation, validated), so the call is trusted as chat is."
+          "description": "On a call, that the carriers vouched the caller holds the number they called from (STIR/SHAKEN full attestation, validated), so its answers are said on the call. Without it they are texted to that number."
         },
         "linked": {
           "$id": "urn:uuid:4e6ba4f0-6e58-4c0b-b912-a4c81ab44c14",
