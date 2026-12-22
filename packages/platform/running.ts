@@ -12,16 +12,15 @@
 // 2026-11-05 on the directory, 22b6bcece; T-2011), so a restart moved
 // nothing and cut every call in flight on the object, each of which met
 // `Durable Object reset because a newer deploy reached it` until its
-// caller's resends ran out (bug f27df94d2b). A deploy that changes the Store
-// runtime or vocabulary goes out with immediate updates (wrangler.ts),
-// and the runtime moves every
-// object within a minute. Until then a store behind its caller answers a
-// refusal as a failure the caller sends again (`skewed`, T-140262): a store
-// cannot tell a word its code lacks from a word nobody declares, and the
-// newer code's answer is the one the call gets. A resend the newer code
-// answers is the recovery working and reports nothing (T-2141). A store still
-// behind after every resend is reported under the word it refused. A
-// directory compiler refusal still unconfirmed by the caller stays a 503
+// caller's resends ran out (bug f27df94d2b). The Store host defers 5 seconds
+// and a call is resent over at least 11 (@yaks/durable-object `backoff`), so
+// the resends outlast the old code. Until it is gone a store behind its
+// caller answers a refusal as a failure the caller sends again (`skewed`,
+// T-140262): a store cannot tell a word its code lacks from a word nobody
+// declares, and the newer code's answer is the one the call gets. A resend the
+// newer code answers is the recovery working and reports nothing (T-2141). A
+// store still behind after every resend is reported under the word it refused.
+// A directory compiler refusal still unconfirmed by the caller stays a 503
 // (`settled`, `behind`, door.ts `storeOf`).
 //
 // The version is the runtime's own (`CF_VERSION_METADATA`): a fresh id and

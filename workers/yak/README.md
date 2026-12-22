@@ -147,15 +147,15 @@ The staging hosts have the `-staging` suffix. The Store host defers updates for
 5 seconds, so the calls in flight finish without every live Store restarting at
 once; a longer deferral left calls sent on the new version queued unanswered for
 one to two minutes on a store active at the deploy (packages/platform
-object-hosts.ts). It updates immediately only for a Store runtime or vocabulary
-change (the `graph:` line of its version's message; wrangler.ts `urgency`) or a
-failing recipe box API (`updateMode`). The Builder host defers updates until an
-object hibernates, with up to 30 minutes for active Operator turns, and takes
-only a failing recipe box API immediately. A restarted Builder resumes
-checkpointed work. The kernel's own objects, which run a connector's code_mode
-(Outlast) and a REPL's cells (Repl), do the same. A bug fix defers like any
-other change. To hurry one because the live objects are broken and the probe
-doesn't see it, deploy the live version again:
+object-hosts.ts). A call the older code refuses meanwhile is sent again until
+the new code answers. It updates immediately only for a failing recipe box API
+(wrangler.ts `updateMode`). The Builder host defers updates until an object
+hibernates, with up to 30 minutes for active Operator turns, and takes only a
+failing recipe box API immediately. A restarted Builder resumes checkpointed
+work. The kernel's own objects, which run a connector's code_mode (Outlast) and
+a REPL's cells (Repl), do the same. A bug fix defers like any other change. To
+hurry one because the live objects are broken and the probe doesn't see it,
+deploy the live version again:
 `wrangler versions deploy
 <version>@100% -c <config> --durable-objects-code-update-mode immediate`.
 
@@ -172,9 +172,10 @@ Builder has its own code loader and script entrypoints. Both hosts use private
 kernel bindings for assets and dispatch. Dispatch still uses the environment's
 outbound Worker for app calls.
 
-While the kernel owns Store, its deploy applies immediate updates for Store
-runtime or vocabulary changes, or a failing recipe box API. An immediate kernel
-update can interrupt an active Builder in that configuration.
+If a transfer returns Store to the kernel, its busy objects defer for the
+kernel's 30 minutes, longer than a refused call is sent again. Hurry a Store
+change there with the command above. An immediate kernel update can interrupt an
+active Builder in that configuration.
 
 ### Store and Builder deployment rehearsal
 

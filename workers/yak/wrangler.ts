@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { openAsBlob } from 'node:fs'
-import type { Metafile } from 'esbuild'
 import { parse, stringify } from 'smol-toml'
 import { imaged } from './sandbox/base.ts'
 import { run as publishModel } from '../model/wrangler.ts'
@@ -545,9 +544,9 @@ let INPUTS = /(?:\ninputs:[a-f0-9]{64}$|^inputs:[A-Za-z0-9_-]{43}(?:\n|$))/
 
 // All 256 bits fit in Cloudflare's 50-character deployment summary. Keep the
 // full commit on the next line of the version's annotation.
-export let siblingMessage = (digest: string, commit = '', graph?: string) =>
+export let siblingMessage = (digest: string, commit = '') =>
   `inputs:${Buffer.from(digest, 'hex').toString('base64url')}` +
-  (commit ? `\n${commit}` : '') + (graph ? `\ngraph:${graph}` : '')
+  (commit ? `\n${commit}` : '')
 
 /** Skip an upload only when the single serving deployment carries the digest
  * of these exact inputs. A version's full annotation can replace a truncated
@@ -651,44 +650,6 @@ let contents = (
 let shipped = (path: string) =>
   !path.endsWith('.map') && !path.startsWith('metafile.json')
 
-// Use the Store's shipped graph, storage and HTTP sources to detect a
-// runtime change even when its wire and vocabulary still accept every call.
-// A page or Worker chunk reshuffle can keep the usual deferred rollout.
-let storeSource =
-  /^(?:\.\/)?(?:\.\.\/\.\.\/packages\/(?:api|durable-object|effects|graph|match|query|sql|sqlite|vocab)\/|(?:graph|documents|write-log)\.ts$|facets\/(?:store|app-effects)\.ts$)/
-let graphDigest = async (root: string, meta: string) => {
-  let [{ appVocab, storeWords }, { vocabFacets }, { operatorVocab }] =
-    await Promise.all([
-      import('./vocab.ts'),
-      import('./load.ts'),
-      import('./operator-store.ts'),
-    ])
-  let { inputs } = JSON.parse(io.readTextFileSync(meta)) as Metafile
-  let files = Object.fromEntries(
-    Object.keys(inputs).filter((p) => storeSource.test(p)).map((
-      p,
-    ) => [p, io.readFileSync(join(root, p))]),
-  )
-  return uploadDigest(
-    JSON.stringify([
-      appVocab().docs,
-      storeWords('directory').docs,
-      storeWords('git').docs,
-      operatorVocab.docs,
-      Object.values(vocabFacets).map((facet) => facet.docs),
-    ]),
-    files,
-  )
-}
-
-let graphOf = (message: string) => /^graph:([a-f0-9]{64})$/m.exec(message)?.[1]
-
-/** One fact read from what serves: from its deployment summary, else from
- * its version's full annotation, which a summary cut at 50 characters lacks. */
-export type Served = (
-  find: (message: string) => string | undefined,
-) => Promise<string | undefined>
-
 /** What serves `config`: its single live deployment, and that version's
  * annotation, read once and only when asked. */
 let servingOf = (
@@ -704,28 +665,7 @@ let servingOf = (
     let detail = await read.version(config, version, env).catch(() => null)
     return detail?.id == version ? detail : null
   })
-  let served: Served = async (find) =>
-    find(messageOf(live)) ?? find(messageOf(await annotation()))
-  return { version, annotation, served }
-}
-
-/** Why a Worker's objects take a deploy's code at once rather than by
- * wrangler.toml's deferred deadline, or null: for the Worker that owns the
- * Store namespace (given `graph`), a Store runtime (its `graph:` digest)
- * unlike the serving one. An immediate update restarts every live object and
- * cuts the calls in flight, so an ordinary deploy defers, a bug fix too. The
- * failing-production probe ({@link updateMode}) is the other reason. */
-export let urgency = async (
-  served: Served,
-  graph?: string,
-): Promise<string | null> =>
-  graph && await served(graphOf) != graph ? 'the Store runtime changed' : null
-
-/** The update-mode arguments for a reason to update at once. */
-let immediately = (why: string | null) => {
-  if (!why) return []
-  console.log(`Durable Objects update immediately: ${why}.`)
-  return [UPDATE_MODE, 'immediate']
+  return { version, annotation }
 }
 
 /** What the kernel's deploy runs: its upload, its version annotated with the
@@ -740,11 +680,10 @@ let immediately = (why: string | null) => {
  * asked. */
 export let kernelStep = async (
   argv: string[],
-  { args, output, executor, graph, owners }: {
+  { args, output, executor, owners }: {
     args: string[]
     output?: string
     executor?: string
-    graph?: string
     owners?: ObjectOwners
   },
   read: Reads = cloudflare,
@@ -771,20 +710,16 @@ export let kernelStep = async (
   )
   let message = noted(
     argv[said + 1],
-    ...graph ? [`graph:${graph}`] : [],
     `inputs:${digest}`,
   )
   let deployments = await serving
-  let { version, annotation, served } = servingOf(
+  let { version, annotation } = servingOf(
     read,
     'wrangler.toml',
     deployments,
     env,
   )
   let requested = kept(args, UPDATE_MODE)
-  let override = requested.length
-    ? []
-    : immediately(await urgency(served, graph))
   if (
     await sameServing(digest, deployments, annotation)
   ) {
@@ -801,10 +736,9 @@ export let kernelStep = async (
       message,
       ...env,
       ...requested,
-      ...override,
     ]
   }
-  let annotated = [...args, ...override]
+  let annotated = [...args]
   annotated[annotated.indexOf('--message') + 1] = message
   return annotated
 }
@@ -1392,8 +1326,7 @@ let hostsOf = (argv: string[], owners: ObjectOwners): ObjectHost[] => {
   )
 }
 
-/** A host's modules, bundled beside the kernel's, and for a host whose
- * objects run the Store's runtime (`runtime`), the digest of that runtime. */
+/** A host's modules, bundled beside the kernel's. */
 let hostModules = async (kind: ObjectHost) => {
   let output = scratch(dir, kind.toLowerCase() + '-')
   let meta = join(output, 'metafile.json')
@@ -1405,10 +1338,7 @@ let hostModules = async (kind: ObjectHost) => {
         meta,
         objectHosts[kind].entry,
       ]))
-    let graph = objectHosts[kind].runtime
-      ? await graphDigest(dir, meta)
-      : undefined
-    return { kind, output, graph }
+    return { kind, output }
   } catch (error) {
     io.removeSync(output, { recursive: true })
     throw error
@@ -1416,41 +1346,37 @@ let hostModules = async (kind: ObjectHost) => {
 }
 
 /** What an object host's deploy runs: nothing (null) when its single serving
- * version has the same inputs, else a deploy annotated with them, the commit
- * and the Store runtime's digest, live at once when `urgent` gives a reason
- * ({@link urgency}) and otherwise by the host's deferred deadline. */
+ * version has the same inputs, else a deploy annotated with them and the
+ * commit. Its objects take the code by the host's deferred deadline, or as
+ * `update` says ({@link updateMode}). */
 export let hostStep = async (
   config: string,
-  { digest, commit, graph }: {
-    digest: string
-    commit?: string
-    graph?: string
-  },
-  urgent?: (served: Served) => Promise<string | null>,
+  { digest, commit }: { digest: string; commit?: string },
+  update: string[] = [],
   read: Reads = cloudflare,
 ): Promise<string[] | null> => {
   let deployments = await read.deployments(config)
-  let { annotation, served } = servingOf(read, config, deployments)
+  let { annotation } = servingOf(read, config, deployments)
   if (await sameServing(digest, deployments, annotation)) return null
   return [
     'deploy',
     '-c',
     config,
     '--message',
-    siblingMessage(digest, commit, graph),
-    ...immediately(urgent ? await urgent(served) : null),
+    siblingMessage(digest, commit),
+    ...update,
   ]
 }
 
 /** Deploy a host's bundled modules, unless what serves has the same. */
 let uploadObjectHost = async (
-  { kind, output, graph }: Awaited<ReturnType<typeof hostModules>>,
+  { kind, output }: Awaited<ReturnType<typeof hostModules>>,
   argv: string[],
   owners: ObjectOwners,
   bound: string[],
   executor: string | undefined,
   run: (args: string[], unpinned?: boolean) => Promise<number>,
-  urgent: (served: Served, graph?: string) => Promise<string | null>,
+  update: string[],
 ) => {
   let path = join(dir, 'wrangler.toml')
   let text = io.readTextFileSync(path)
@@ -1470,9 +1396,8 @@ let uploadObjectHost = async (
       {
         digest,
         commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
-        graph,
       },
-      (served) => urgent(served, graph),
+      update,
     )
     let code = step ? await run(step, true) : 0
     await kept
@@ -2005,8 +1930,6 @@ if (import.meta.main) {
   let mode = early(
     guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
   )
-  let urgent = async (served: Served, graph?: string) =>
-    (await mode).length ? 'production is failing' : await urgency(served, graph)
   let inspected = inspect()
   let uploads = new Map(
     siblings(argv).map((args) => {
@@ -2103,9 +2026,6 @@ if (import.meta.main) {
           owners: current,
           bound: (await serving).bound,
           hosts: hosted,
-          graph: bundle.meta && !current.Store && !argv.includes('--dry-run')
-            ? await graphDigest(dir, bundle.meta)
-            : undefined,
           remove: () => {
             composed.remove()
             bound.remove()
@@ -2156,7 +2076,7 @@ if (import.meta.main) {
               }
               return args
             }),
-            ...built.hosts.map((host) =>
+            ...built.hosts.map(async (host) =>
               uploadObjectHost(
                 host,
                 argv,
@@ -2164,7 +2084,7 @@ if (import.meta.main) {
                 built.bound,
                 built.executor,
                 run,
-                urgent,
+                await mode,
               )
             ),
           ])

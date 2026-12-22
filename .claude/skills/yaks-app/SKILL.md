@@ -334,16 +334,17 @@ minutes before taking up a deploy (wrangler.toml
 `[durable_objects.code_update_strategy]`, deferred, `max_delay = 1800`), so an
 Operator is not reset under its reply (T-2212). An object failing every request
 counts as busy, so a deploy while production fails its probe goes live with
-immediate updates (wrangler.ts `updateMode`), as does a changed Store runtime
-(`urgency`). A bug fix defers like any other change, since an immediate update
-cuts every live object's calls in flight. Verify
-directory adoption through `store_inspect(space=yak, app=platform)` and its
-`running.version.id`. A version already live is hurried by deploying it again
-with `--durable-objects-code-update-mode immediate` (workers/yak/README.md). A
-store a newer Worker reaches answers it on the code it has, and restarts itself
-only when that code refused the caller (running.ts `owed`, graph.ts `#fetch`):
-the refusal may be a door or a word only the new deploy has, and the caller's
-door sends it again to the new code. Never restart an object to hurry a deploy
+immediate updates (wrangler.ts `updateMode`). A Store defers 5 seconds
+(@yaks/platform object-hosts.ts), for a change to its runtime too. A bug fix
+defers like any other change, since an immediate update cuts every live object's
+calls in flight. Verify directory adoption through
+`store_inspect(space=yak, app=platform)` and its `running.version.id`. A version
+already live is hurried by deploying it again with
+`--durable-objects-code-update-mode immediate` (workers/yak/README.md). A store
+a newer Worker reaches answers it on the code it has and never restarts
+itself. When that code refuses the caller, the refusal may be a door or a word
+only the new deploy has, so the caller's door sends it again until the new code
+answers (running.ts `skewed`). Never restart an object to hurry a deploy
 along: the instance after a `ctx.abort()` waited 21 and 32 s to run its first
 line twice on 2026-11-07, where Cloudflare's own moves started in under a second
 (T-150897). Work an object starts behind an answer waits until its caller has

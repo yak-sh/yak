@@ -34,13 +34,11 @@ import {
   SIBLINGS,
   siblings,
   SITE,
-  staged,
   stagedDeploy,
   UPDATE_MODE,
   updateMode,
   uploadDigest,
   uploadSibling,
-  urgency,
   warmDashboard,
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
@@ -1212,10 +1210,9 @@ for (
 let kernelDeploy = (
   commit: string,
   serving?: string,
-  { executor, flags = [], graph }: {
+  { executor, flags = [] }: {
     executor?: string
     flags?: readonly string[]
-    graph?: string
   } = {},
 ) => {
   let argv = ['deploy', ...flags, '--message', commit]
@@ -1233,7 +1230,7 @@ let kernelDeploy = (
   let args = [...argv, '-c', 'bundle.toml']
   return kernelStep(
     argv,
-    { args, output: join(built, 'out'), executor, graph },
+    { args, output: join(built, 'out'), executor },
     read,
     built,
   )
@@ -1283,31 +1280,17 @@ test('a commit whose kernel inputs are unchanged deploys the serving version und
   ])
 })
 
-test('a changed graph read interface updates objects immediately at promotion', async () => {
-  let graph = 'b'.repeat(64)
-  let previous = `older\ngraph:${'a'.repeat(64)}`
-  let args = await kernelDeploy('change graph', previous, { graph })
-  let steps = staged(args)
-  assert(!steps.upload.includes(UPDATE_MODE))
-  assertEquals(steps.promote('next').slice(-2), [UPDATE_MODE, 'immediate'])
-  assert(args[args.indexOf('--message') + 1].includes(`\ngraph:${graph}\n`))
-  let ordinary = await kernelDeploy('change page', `older\ngraph:${graph}`, {
-    graph,
-  })
-  assert(!ordinary.includes(UPDATE_MODE))
-})
-
-// The Store host's deploy of `graph` while `serving` (a message) is live: a
+// The Store host's deploy while `serving` (a message) is live: a
 // summary cut to 50 characters, its version's annotation whole.
 let hostDeploy = (
   serving: string | undefined,
-  graph: string,
   digest = 'd'.repeat(64),
+  update?: string[],
 ) =>
   hostStep(
     'store.toml',
-    { digest, commit: 'c'.repeat(40), graph },
-    (served) => urgency(served, graph),
+    { digest, commit: 'c'.repeat(40) },
+    update,
     {
       deployments: () =>
         Promise.resolve(
@@ -1321,26 +1304,29 @@ let hostDeploy = (
         Promise.resolve({ id, annotations: { 'workers/message': serving! } }),
     },
   )
-let runtime = 'e'.repeat(64)
-let hostServing = siblingMessage('f'.repeat(64), 'a'.repeat(40), runtime)
+let hostServing = siblingMessage('f'.repeat(64), 'a'.repeat(40))
 
-test('a Store host deploy defers object updates unless its runtime changed', async () => {
-  let ordinary = await hostDeploy(hostServing, runtime)
-  assertEquals(ordinary, [
+test('a Store host deploy defers object updates unless production is failing', async () => {
+  let changed = 'd'.repeat(64)
+  let deferred = [
     'deploy',
     '-c',
     'store.toml',
     '--message',
-    siblingMessage('d'.repeat(64), 'c'.repeat(40), runtime),
-  ])
-  let changed = await hostDeploy(hostServing, 'b'.repeat(64))
-  assertEquals(changed?.slice(-2), [UPDATE_MODE, 'immediate'])
+    siblingMessage(changed, 'c'.repeat(40)),
+  ]
+  assertEquals(await hostDeploy(hostServing), deferred)
+  let immediate = [UPDATE_MODE, 'immediate']
+  assertEquals(
+    await hostDeploy(hostServing, changed, immediate),
+    [...deferred, ...immediate],
+  )
 })
 
 test('a Store host whose inputs serve already deploys nothing', async () => {
   let digest = 'f'.repeat(64)
   assertEquals(
-    await hostDeploy(hostServing, 'b'.repeat(64), digest),
+    await hostDeploy(hostServing, digest),
     null,
   )
 })

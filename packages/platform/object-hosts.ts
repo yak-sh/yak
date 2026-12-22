@@ -2,17 +2,17 @@
  * and query Workers. The update policy travels with the owning Worker. Each
  * host defers, since an immediate update restarts every live object at once
  * and cuts the calls in flight, and takes a deploy immediately when production
- * is failing (workers/yak wrangler.ts `updateMode`). A host whose objects run
- * the Store's runtime (`runtime`) also takes a changed one immediately
- * (`urgency`); a Builder resumes its checkpointed Operator work after a
- * restart.
+ * is failing (workers/yak wrangler.ts `updateMode`). A Builder resumes its
+ * checkpointed Operator work after a restart.
  *
  * A Store defers only a few seconds: while an object waits out its deferral,
  * calls sent on the new version queue unanswered until the old instance is
  * gone. Under 30 minutes a store active just before a deploy answered nothing
  * for 61 to 122 s (jeff/sound and locustgrove/directory, Dec 4 to 7), past
  * every reader's 10 s deadline (door.ts `GRAPH_WAIT`). Five seconds lets the
- * calls in flight finish and keeps that wait inside the deadline. */
+ * calls in flight finish and keeps that wait inside the deadline, and a call
+ * the older code refuses is sent again for longer than that (running.ts
+ * `skewed`, @yaks/durable-object `backoff`). */
 let durableMethods = [
   'specify',
   'open',
@@ -32,14 +32,12 @@ export let objectHosts = {
     binding: 'STORE',
     entry: 'store-entry.ts',
     update: { mode: 'deferred', max_delay: 5 },
-    runtime: true,
     methods: ['tick', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
   },
   Builder: {
     binding: 'BUILDER',
     entry: 'builder-entry.ts',
     update: { mode: 'deferred', max_delay: 1800 },
-    runtime: false,
     methods: ['wipe', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
   },
 } as const
