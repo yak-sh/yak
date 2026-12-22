@@ -56,6 +56,7 @@ let signed =
 
 let open: CliCommand = {
   name: 'open',
+  title: 'Open a yaks app in this terminal',
   description:
     'Open a yaks app built on the kits in this terminal, over its own rows: ' +
     'Tab walks its controls, Enter and Space press, q quits.',

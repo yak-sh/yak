@@ -357,6 +357,7 @@ let address = { space: SPACE, app: APP }
 let identify = { ...address, proposal: str('the app proposal id') }
 let files = {
   type: 'array',
+  description: 'text files of the change, each {path, content}',
   items: {
     type: 'object',
     properties: { path: str('app-relative path'), content: str('text') },

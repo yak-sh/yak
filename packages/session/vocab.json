@@ -1310,7 +1310,7 @@
         "target": {
           "type": "string",
           "ref": "entity",
-          "description": "Entity id or name."
+          "description": "The entity to claim: its id or name."
         },
         "session": {
           "type": "string",
@@ -1337,7 +1337,7 @@
         "target": {
           "type": "string",
           "ref": "entity",
-          "description": "Entity id or name."
+          "description": "The entity whose claim to release: its id or name."
         }
       },
       "required": [

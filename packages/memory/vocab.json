@@ -333,7 +333,7 @@
         "id": {
           "type": "string",
           "ref": "entity",
-          "description": "Entry id or name."
+          "description": "The entry to read around: its id or name."
         },
         "before": {
           "type": "number",
@@ -369,7 +369,7 @@
         "id": {
           "type": "string",
           "ref": "entity",
-          "description": "Entity id or name."
+          "description": "The entity whose target to read: its id or name."
         }
       },
       "required": [
@@ -395,7 +395,7 @@
         "id": {
           "type": "string",
           "ref": "entity",
-          "description": "Entity id or name."
+          "description": "The entity whose discussion to read: its id or name."
         }
       },
       "required": [
@@ -421,7 +421,7 @@
         "id": {
           "type": "string",
           "ref": "entity",
-          "description": "Entity id or name."
+          "description": "The entity whose session to find: its id or name."
         }
       },
       "required": [

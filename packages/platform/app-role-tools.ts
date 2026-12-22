@@ -108,6 +108,7 @@ export let appRoleTools = <C, S>(
           },
           abilities: {
             type: 'array',
+            description: 'what the role may do, each {act, query}',
             items: {
               type: 'object',
               properties: {
@@ -257,7 +258,12 @@ export let appRoleTools = <C, S>(
         properties: {
           ...roleProperties,
           email: str('the person’s email address'),
-          roles: { type: 'array', items: { type: 'string' } },
+          roles: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'the app role names the person holds; an empty list removes their grants',
+          },
         },
         required: ['app', 'email', 'roles'],
       },

@@ -257,7 +257,11 @@ export let managedBrowserTools: Row[] = [
         connection: string(
           'Connection reference from browser_connections. Leave it out with extension to sign in to no site.',
         ),
-        restore: { type: 'boolean' },
+        restore: {
+          type: 'boolean',
+          description:
+            'start from the sign-in state kept from an earlier run, and keep this run’s for up to seven days',
+        },
         extension: string(
           'An https address of a ZIP of an unpacked extension build to load. Needs a browser machine registered to the space. Without connection, the run signs in to no site and its tabs reach only yaks.app. browser_act {kind:"extension"} opens its side panel, or {kind:"extension",path} another of its pages.',
         ),
@@ -348,7 +352,10 @@ export let managedBrowserTools: Row[] = [
         space,
         run: string('Run reference from browser_start.'),
         connection: string('Connection reference returned by browser_start.'),
-        action: { type: 'object' },
+        action: {
+          type: 'object',
+          description: 'one action: its kind and what that kind takes',
+        },
       },
     },
     run: async (ctx, args) => {

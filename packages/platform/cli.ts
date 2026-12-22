@@ -6,6 +6,7 @@ export let commands: CliCommand[] = [{
   name: 'release_serve',
   noun: 'release',
   verb: 'serve',
+  title: 'Serve an app’s release directory on this machine',
   description:
     'Serve an app’s release directory on this machine: its vocab.json as the ' +
     'words of a store composed the way yaks.app composes an app’s, answering ' +

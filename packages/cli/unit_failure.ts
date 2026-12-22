@@ -152,6 +152,7 @@ export let unitFailureCommand: Command = {
   name: 'unit_failure',
   noun: 'unit',
   verb: 'failure',
+  title: 'Report a systemd unit that failed to the tracker',
   description:
     'Report a systemd unit that failed, or stopped with no other instance of its template ready, from ExecStopPost to the configured tracker spool',
   positional: ['unit'],

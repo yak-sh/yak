@@ -800,7 +800,8 @@
         },
         "question": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The question, in words the person asked can follow cold."
         },
         "choices": {
           "type": "array",
@@ -832,7 +833,8 @@
           "description": "Each choice has a label and a description, and may show an entity."
         },
         "recommended": {
-          "type": "string"
+          "type": "string",
+          "description": "The label of the choice the asker recommends."
         },
         "project": {
           "type": "string",

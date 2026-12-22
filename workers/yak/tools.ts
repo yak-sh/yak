@@ -714,6 +714,8 @@ let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
 // app_files' arguments.
 let GALLERY_SUBMISSION = {
   type: 'object',
+  description:
+    'the gallery submission {eid, asked, version} from the letter, to read its published release',
   properties: {
     eid: str('the submitted app eid'),
     asked: str('the gallery submission timestamp'),
@@ -4877,11 +4879,31 @@ let storeInspection = (administrative: boolean): Row => ({
         "the app in this space, using its slug from app_list(space: '<space slug>') " +
           "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
       ),
-      seq: SAFE_POSITIVE,
-      eid: { type: 'string', minLength: 1, maxLength: 256 },
-      since: { type: 'string', format: 'date-time' },
-      until: { type: 'string', format: 'date-time' },
-      after: { type: 'integer', minimum: 0 },
+      seq: {
+        ...SAFE_POSITIVE,
+        description: 'a held write to dry-run, by its seq from store_writes',
+      },
+      eid: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 256,
+        description: 'an entity whose presence to report, by its eid',
+      },
+      since: {
+        type: 'string',
+        format: 'date-time',
+        description: 'where the window of deletions to count starts',
+      },
+      until: {
+        type: 'string',
+        format: 'date-time',
+        description: 'where the window of deletions to count ends',
+      },
+      after: {
+        type: 'integer',
+        minimum: 0,
+        description: 'the next a previous page of the window returned',
+      },
     },
     required: ['app'],
   },
@@ -7643,8 +7665,14 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: APP,
-        next: TRACE_NEXT,
-        rate: TRACE_RATE,
+        next: {
+          ...TRACE_NEXT,
+          description: 'how many of the next Store requests to record',
+        },
+        rate: {
+          ...TRACE_RATE,
+          description: 'the share of ordinary requests to sample',
+        },
       },
       required: ['app', 'next'],
     },
@@ -7691,8 +7719,14 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: STORED_APP,
-        seq: SAFE_POSITIVE,
-        recent: { type: 'boolean' },
+        seq: {
+          ...SAFE_POSITIVE,
+          description: 'one write to inspect, by its seq',
+        },
+        recent: {
+          type: 'boolean',
+          description: 'list the newest 100 writes, applied ones included',
+        },
       },
       required: ['app'],
     },
@@ -7720,7 +7754,10 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: APP,
-        seq: SAFE_POSITIVE,
+        seq: {
+          ...SAFE_POSITIVE,
+          description: 'the write to retry, by its seq from store_writes',
+        },
       },
       required: ['app', 'seq'],
     },

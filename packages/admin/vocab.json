@@ -567,7 +567,7 @@
       "tool": true,
       "noun": "admin",
       "verb": "relocate",
-      "title": "Say where every yaks.app store stands, and move an app's far store beside the kernel",
+      "title": "Say where every yaks.app store stands, or move one",
       "description": "Cloudflare never moves a Durable Object, and the kernel makes every call a store answers, so a store far from it waits on each. This wakes every store in turn and prints the colo its object stands in, marking one outside the kernel's own colos (ORD, IAD) far. --move moves each far app's store to a new object beside the kernel, a new name tried while one stands far: copied while it serves, handed on in a short hold, the directory then naming the new object, and every entity it held read again through the new one; a missing entity stops the sweep. A space or space/app narrows it. The platform’s act, so the selected account must have the platform role.\n\n  yak admin relocate --as admin@bot.yak.sh\n  yak admin relocate ada --move --as admin@bot.yak.sh",
       "input": {
         "where": {
@@ -592,7 +592,7 @@
       "tool": true,
       "noun": "admin",
       "verb": "copy",
-      "title": "Copy a space's Operator store, or every space's, or every app's store, to this machine",
+      "title": "Copy Operator or app stores to this machine",
       "description": "Each space's Operator store is read out of its Builder object a page at a time and written to a SQLite file here, <to>/<space>.db, every table under its own rowids, so a migration over Operator stores is rehearsed on copies before it runs. With --apps, every app's store is read out of its Store object the same way, its sample's and its visitors' too, to <to>/<space>--<app>.db. The store serves while it is read, so its tables are read at different moments: a copy rehearses, it is no backup. A space with no store says so and writes nothing. Several spaces are copied at once. A copy of every space keeps each space already copied to <to>, so one a restart interrupted goes on where it stopped when asked again: copy to an empty directory for fresh copies. A copy holds people's private words: remove it once its proof is done. The platform’s act, so the selected account must have the platform role.\n\n  yak admin copy --as admin@bot.yak.sh\n  yak admin copy ada --to .scratch/operators --as admin@bot.yak.sh\n  yak admin copy --apps --as admin@bot.yak.sh",
       "input": {
         "space": {
@@ -647,7 +647,7 @@
       "tool": true,
       "noun": "admin",
       "verb": "app-icons",
-      "title": "Read released app icons and splashes, or queue artwork for missing ones",
+      "title": "Read released app icons, or queue missing artwork",
       "description": "Read a page of released apps, whether their icons are authored, generated or missing, and whether their splash images are drawn. Pass queue to request artwork for the missing icons and splashes on this page. Continue with next as after until next is null. The platform pays for generation. Requires a platform owner.",
       "input": {
         "after": {
@@ -672,7 +672,7 @@
       "tool": true,
       "noun": "admin",
       "verb": "graves",
-      "title": "Read the directory's graves: every person, space and app it deleted in a window",
+      "title": "Read what the directory deleted in a window",
       "description": "A page of the tombstones the yaks.app directory laid in [since, until), each grave with what still tells of it: at, when it was laid; by and via, who deleted it and through what, and held, what each journaled component (space, doc, former, member, grant, invite) last held, where the directory's journal recorded its death (from 2026-11-07); and kept, the copy its trash retained. An app erased forever has its trash copy and its journal purged with it, so its grave is an eid and a time alone. A page reads 1,000 tombstones and may name none of the window's; continue with next as after until next is null. The answer can name people: print only what the check needs. The platform’s act, so the selected account must have the platform role.\n\n  yak admin graves 2026-10-20 --as admin@bot.yak.sh\n  yak admin graves 2026-10-20 --until 2026-11-01 --after <next> --as admin@bot.yak.sh",
       "outputSchema": {
         "type": "object",
@@ -854,7 +854,7 @@
           "items": {
             "type": "string"
           },
-          "description": "dot-params"
+          "description": "the query, as its filter words: .doc"
         },
         "as": {
           "type": "string",
@@ -1087,7 +1087,7 @@
         },
         "path": {
           "type": "string",
-          "description": "local file path"
+          "description": "the file to upload, by its path on this machine"
         },
         "mime": {
           "type": "string",
@@ -1649,7 +1649,7 @@
       "idempotent": false,
       "noun": "admin",
       "verb": "plan",
-      "title": "Read a space's plan, give it one for a period, or record a payment for it",
+      "title": "Read or give a space's plan, or record a payment",
       "description": "Read a space's plan: its tier, period, how it is paid, the payments recorded for the period and whether the space is paying. With a tier and two days, give the space that plan for the period with no subscription, paid by an invoice outside Stripe; it reads as the free plan once the period ends, and giving the next period renews it. A plan a subscription holds is not replaced. With `paid` and the dollars received, record a payment that came outside Stripe (a check, a bank transfer or cash) against the plan's current period; a space is paying when its subscription is paid up or such a payment covers today, and a comp never is. Only the platform role may give a plan or record a payment.\n\n  yak admin plan ada --as admin@bot.yak.sh\n  yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh\n  yak admin plan ada paid 4190 --method check --reference 1042 --at 2027-01-12 --as admin@bot.yak.sh",
       "input": {
         "space": {

@@ -313,6 +313,7 @@ let start = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
 /** `yak start`. */
 export let startCommand: Command = {
   name: 'start',
+  title: 'Run sessions on this machine with your own claude or codex',
   description:
     'run the factory on this machine: sign in to yaks.app, register this machine in your space, and keep a runner that runs each session asked of it with your own claude or codex',
   inputSchema: {

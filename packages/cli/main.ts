@@ -288,6 +288,7 @@ let rename = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
 export let own: Command[] = [
   {
     name: 'ui',
+    title: 'Open the @yaks/ui style guide in this terminal',
     description: "Open @yaks/ui's style guide in this terminal: every part " +
       'in every variant, as /ui shows it in a browser, in each theme.',
     inputSchema: {
@@ -453,6 +454,7 @@ export let own: Command[] = [
   },
   {
     name: 'restart',
+    title: "Restart the box's workers and webs, ready first",
     description:
       "Queue a ready-first handover of the box's workers and webs in the background",
     offered: (c) => names(c.config, 'processes'),
@@ -531,6 +533,7 @@ export let own: Command[] = [
 
   {
     name: 'apply',
+    title: 'Apply bundles read as NDJSON',
     description:
       'apply bundles read as NDJSON, in transactions of 50; --dry-run ' +
       'reports what would be written and writes none of it',

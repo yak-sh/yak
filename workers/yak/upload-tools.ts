@@ -126,7 +126,11 @@ export let uploadTools: Row[] = [{
       name: str('the original filename'),
       mime: str('the MIME type, if known'),
       sha256: str('the SHA-256 of the original bytes, in hexadecimal'),
-      bytes: { type: 'integer', ...SIZE },
+      bytes: {
+        type: 'integer',
+        ...SIZE,
+        description: 'the size of the original, in bytes',
+      },
     },
     required: ['app', 'name', 'sha256', 'bytes'],
   },

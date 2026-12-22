@@ -400,7 +400,8 @@
         "limit": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 256
+          "maximum": 256,
+          "description": "The most messages, or lines, to answer."
         },
         "before": {
           "type": "integer",
@@ -442,7 +443,8 @@
         "limit": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 256
+          "maximum": 256,
+          "description": "The most conversations to list."
         }
       },
       "required": [
@@ -470,6 +472,7 @@
       "tool": true,
       "destructive": false,
       "idempotent": true,
+      "title": "Change a session’s default workspace",
       "description": "Change a session default workspace without moving files, commands or permissions. Omitting cwd clears the previous directory.",
       "noun": "session",
       "verb": "home",
@@ -478,11 +481,13 @@
         "session": {
           "type": "string",
           "ref": "session",
+          "description": "The session: its id (S-12), eid or registered name.",
           "optional": false
         },
         "workspace": {
           "type": "string",
           "ref": "workspace",
+          "description": "The workspace its commands run in by default.",
           "optional": false
         },
         "cwd": {

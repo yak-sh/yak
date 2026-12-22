@@ -741,7 +741,8 @@
           "items": {
             "type": "string",
             "ref": "face"
-          }
+          },
+          "description": "The untagged faces that show one person."
         }
       },
       "required": [
@@ -758,7 +759,8 @@
       "input": {
         "group": {
           "type": "string",
-          "ref": "face_group"
+          "ref": "face_group",
+          "description": "The unnamed group whose faces move."
         },
         "person": {
           "type": "string",
@@ -890,7 +892,8 @@
       "input": {
         "request": {
           "type": "string",
-          "ref": "face_name_request"
+          "ref": "face_name_request",
+          "description": "The name request to ask the model about."
         }
       },
       "required": [
@@ -908,11 +911,13 @@
       "input": {
         "request": {
           "type": "string",
-          "ref": "face_name_request"
+          "ref": "face_name_request",
+          "description": "The name request the reply answers."
         },
         "answer": {
           "type": "string",
-          "ref": "entry"
+          "ref": "entry",
+          "description": "The entry holding the model’s reply."
         }
       },
       "required": [

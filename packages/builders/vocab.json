@@ -464,7 +464,7 @@
         "done": "Generated content",
         "icon": "run"
       },
-      "description": "Build bindings with new or changed inputs, independent of floor and staged. Current outputs are untouched unless --rebuild redoes every selected binding, or --outdated redoes bindings under an older definition. Both combine with --only and --limit. Alternate provider, model, template or native input creates a shadow variant.",
+      "description": "Build bindings with new or changed inputs, independent of floor and staged. Current outputs are untouched unless --rebuild redoes every selected binding, or --outdated redoes bindings under an older definition. Both combine with `only` and --limit. Alternate provider, model, template or native input creates a shadow variant.",
       "input": {
         "builder": {
           "type": "string",
@@ -612,7 +612,8 @@
       "input": {
         "builder": {
           "type": "string",
-          "ref": "builder"
+          "ref": "builder",
+          "description": "id of the builder whose binding is answered"
         },
         "for": {
           "type": "string",
@@ -621,11 +622,13 @@
         },
         "slot": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "the output slot to answer, by name"
         },
         "artifact": {
           "type": "string",
-          "ref": "artifact"
+          "ref": "artifact",
+          "description": "the existing artifact to answer it with"
         },
         "args": {
           "type": "object",

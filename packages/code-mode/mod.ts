@@ -503,10 +503,26 @@ let fields = {
   inputSchema: {
     type: 'object',
     properties: {
-      script: { type: 'string' },
-      search: { type: 'string' },
-      offset: { type: 'integer', minimum: 0 },
-      limit: { type: 'integer', minimum: 1, maximum: 20 },
+      script: {
+        type: 'string',
+        description:
+          'the async function body to run; omit it to read the declarations',
+      },
+      search: {
+        type: 'string',
+        description: 'words that find tools among the declarations',
+      },
+      offset: {
+        type: 'integer',
+        minimum: 0,
+        description: 'how many found declarations to skip',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 20,
+        description: 'the most declarations to answer',
+      },
     },
     additionalProperties: false,
   },

@@ -42,6 +42,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_score',
   noun: 'trial',
   verb: 'score',
+  title: 'Score every miss under a persona',
   description:
     "Score every miss in the graph under a persona (by default the one each session wore): writes trial{case, variant, asked, unasked, tokens} and prints the tally. With `arrive`, each case wears its own session's persona and the doors named add to it (@yaks/trial/arrive), and the rows are written under the persona `under` names.",
   inputSchema: {
@@ -181,6 +182,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_load',
   noun: 'trial',
   verb: 'load',
+  title: 'Load a skill round from its file',
   description:
     'Load a skill round from its file (round.json): its variants, cases, attempts, pairs and guesses become rows. Loading the file again replaces them.',
   inputSchema: {
@@ -213,6 +215,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_ablate',
   noun: 'trial',
   verb: 'ablate',
+  title: 'Write a round that tests a persona without each of its documents',
   description:
     "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece, and against the persona as a model's guidance prunes it. Its cases and model are the suite file's unless `cases` and `model` name others, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
   inputSchema: {
@@ -409,6 +412,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_calibrate',
   noun: 'trial',
   verb: 'calibrate',
+  title: 'Write a round that tests a persona against no instructions',
   description:
     "Write a calibration round file: every behavior case of the suite (or `cases`) under a persona as worn and under no instructions, on one model. A case measures the persona's parts on a model only where it passes whole and fails bare (`yak trial apart`). With `after`, it asks only the cases every earlier round failed whole, so the next model up is asked only what the cheaper ones couldn't pass. States no bar, so it adopts nothing. Prints the file; load it with `yak trial load`.",
   inputSchema: {
@@ -512,6 +516,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_apart',
   noun: 'trial',
   verb: 'apart',
+  title: 'Say the cheapest model each case tells a persona apart on',
   description:
     "Say, from calibration rounds given cheapest model first, the cheapest model each case tells a persona's parts apart on: passes it whole and fails it bare. Beside it, how the case stood on each model asked: apart, bare (passes with no instructions), whole (fails even with the persona) or mixed (more runs settle it). Read from the rounds' rows, never stored.",
   inputSchema: {
@@ -573,6 +578,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_bearing',
   noun: 'trial',
   verb: 'bearing',
+  title: 'Say what each part of a persona holds up',
   description:
     "Say what each part of a persona holds up, from its ablation rounds: for each part and each behavior its cases `checks` (a case that checks none stands for itself), whether it bears it (a variant without it did worse there; `within` how many parts that variant left out), is idle (a variant without it did no worse) or is untold yet, as is each behavior it `shapes` that no case measured (./bearing.ts). Read from the rounds' rows, never stored.",
   inputSchema: {
@@ -629,6 +635,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_voids',
   noun: 'trial',
   verb: 'voids',
+  title: 'Say whether each summary left a void',
   description:
     'Say whether each summary left a void: for each document that `summarizes` another, how many times agents opened the original since the summary stood (graph_show, read_open, persona_read, by its eid, handle or number), in how many sessions, and when last. None is a summary that has held so far; any is a void (./voids.ts). Read from the recorded calls, never stored.',
   inputSchema: { type: 'object', additionalProperties: false, properties: {} },
@@ -661,6 +668,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_map',
   noun: 'trial',
   verb: 'map',
+  title: 'Map each part of a persona and each skill to its behaviors',
   description:
     "Map each part of personas and each skill to the behaviors it was written for (./map.ts): a cheap model is handed the part's words, its memory's context and feedback, the entry its words came from, the commits that name or added it, and the behaviors that exist, and the answer is written as `shapes` edges from the part, or a new behavior{} that `cites` its correction. A part that already shapes a behavior is left alone. Prints what each part shapes.",
   inputSchema: {
@@ -850,6 +858,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_merge',
   noun: 'trial',
   verb: 'merge',
+  title: 'Tidy the behavior map',
   description:
     "Tidy the behavior map (./merge.ts). With `to`, a cheap model proposes which behaviors name the same thing, then, with those merged, which of each part's `shapes` links it doesn't plainly bear on, and the plan is written to that file as JSON with titles, to be checked and edited. With `from`, a checked plan is written: each group keeps its first behavior, the rest fold into it with every `shapes`, `cites` and `checks` link moved, and each listed link is dropped. Prints the counts before and after.",
   inputSchema: {
@@ -1006,6 +1015,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_run',
   noun: 'trial',
   verb: 'run',
+  title: 'Run what a skill round still owes',
   description:
     'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. An attempt at the recall case is left to `yak trial recall`. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned. A behavior round that owes nothing more and has a winner against its bar adopts it.',
   inputSchema: {
@@ -1053,6 +1063,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_compare',
   noun: 'trial',
   verb: 'compare',
+  title: 'Plan a judge that compares two pitches over a round',
   description:
     "Plan a judge that compares two pitches (form `pair`) over each pair of a round it has not compared, each in both orders; `yak trial run` then asks them. The judge is named by its key in the round's skill, or by its id.",
   inputSchema: {
@@ -1081,6 +1092,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_drop',
   noun: 'trial',
   verb: 'drop',
+  title: 'Delete a skill round',
   description:
     'Delete a skill round: its attempts, pairs, taps and guesses, and each variant and case no other round uses.',
   inputSchema: {
@@ -1100,6 +1112,7 @@ export let commands: CliCommand[] = [{
   name: 'trial_recall',
   noun: 'trial',
   verb: 'recall',
+  title: 'Run the recall case of the standing suite for a round',
   description:
     "Run the standing suite's recall case for a round that plans it: our recall on LongMemEval-S (./recall.ts). For each of the round's planned recall attempts, each question's history is loaded into a fresh graph as transcripts, a native session told the variant's instructions and the case's answers it on the variant's model with only search, graph_query, graph_show and memory_around, and a judge grades it with the benchmark's own prompts. Each question's attempt and grade are rows, so running it again carries on. Once every question is graded, the score is written on the round's attempt, writing{round, case, variant, model, run, output{passed, total, by_type}} with usage and cost, which `yak trial tally` counts beside the behavior cases, and a round that then owes nothing adopts its win against its bar. Prints each attempt's score and spend beside the paper's runs on the same questions.",
   inputSchema: {

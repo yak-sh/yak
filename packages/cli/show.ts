@@ -114,7 +114,7 @@ let about = (p: Prop = {}): string =>
 
 // A row per option, as it is typed, marked where it is required.
 let optionRows = (t: Grammar): [string, string, string][] => {
-  let { props, need, named, asked } = parts(t)
+  let { props, need, named } = parts(t)
   let clears = clearable(t)
   return [
     ...named.map((n): [string, string, string] => [
@@ -122,7 +122,6 @@ let optionRows = (t: Grammar): [string, string, string][] => {
       need.has(n) ? 'required' : '',
       about(props[n]),
     ]),
-    ...asked.map((n): [string, string, string] => [n, '', about(props[n])]),
     ...(clears.length
       ? [[
         '--clear <field>',
@@ -144,7 +143,8 @@ export let optionLines = (t: Grammar): string[] => table(optionRows(t))
  * One tool's help page, each argument and option written as it is typed: the
  * usage line, what the tool is for, a row per positional argument (`<name>`,
  * or `[name]` when optional), a row per option (`--name <type>`) saying
- * whether it is required, and what the schema says of each. `where` is the
+ * whether it is required, and what the schema says of each. A `secret`
+ * property is no option: it is listed under `Input:`, with how it is given. `where` is the
  * lines under the usage line: where the command runs, and how to reach one of
  * the same name somewhere else.
  */
@@ -153,8 +153,10 @@ export let toolHelp = (
   program = 'yak',
   where: readonly string[] = [],
 ): string => {
-  let { props, words } = parts(t)
+  let { props, words, named, asked } = parts(t)
   let options = optionRows(t)
+  // Where a value is asked for, only an option's text is worth a file.
+  let texts = asked.length ? named : Object.keys(props)
   return [
     `Usage: ${program} ${lineOf(t)}`.trimEnd(),
     ...where,
@@ -167,8 +169,17 @@ export let toolHelp = (
       ]
       : []),
     ...(options.length ? ['', 'Options:', ...table(options)] : []),
-    ...(words.length || options.length ? [] : ['', '  (no arguments)']),
-    ...(Object.values(props).some((p) => typeOf(p) == 'string')
+    ...(asked.length
+      ? [
+        '',
+        'Input:',
+        ...table(asked.map((n) => [n, '', about(props[n])])),
+      ]
+      : []),
+    ...(words.length || options.length || asked.length
+      ? []
+      : ['', '  (no arguments)']),
+    ...(texts.some((n) => typeOf(props[n]) == 'string')
       ? [
         '',
         `  A value written @path is read from that file, and - from stdin,`,

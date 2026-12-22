@@ -124,5 +124,10 @@ test('help shows a secret as prompted for, never as an option to type', () => {
     },
   })
   assertEquals(help.split('\n')[0], 'Usage: yak secret_set <name>')
-  assertStringIncludes(help, 'read from a hidden prompt, or stdin')
+  assertStringIncludes(
+    help,
+    'Input:\n  value  read from a hidden prompt, or stdin',
+  )
+  assertEquals(help.includes('Options:'), false)
+  assertEquals(help.includes('@path'), false)
 })

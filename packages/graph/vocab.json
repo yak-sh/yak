@@ -376,7 +376,7 @@
         "words": {
           "type": "string",
           "search": true,
-          "description": "Search text."
+          "description": "The words to search for."
         },
         "limit": {
           "type": "number",

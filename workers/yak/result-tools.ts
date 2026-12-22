@@ -219,7 +219,12 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
     } minutes without running the tool again.`,
   inputSchema: {
     type: 'object',
-    properties: { result_handle: { type: 'string' } },
+    properties: {
+      result_handle: {
+        type: 'string',
+        description: 'the result_handle of the pending reply',
+      },
+    },
     required: ['result_handle'],
     additionalProperties: false,
   },
