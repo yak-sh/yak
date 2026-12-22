@@ -18,6 +18,11 @@
           "type": "boolean",
           "description": "the navigation is folded to its icons"
         },
+        "open": {
+          "$id": "urn:uuid:4fb3e0d3-9d96-43e1-a4c8-f4b13be471d8",
+          "type": "boolean",
+          "description": "the navigation's group shows the pages under its link"
+        },
         "shut": {
           "$id": "urn:uuid:70eeaaf7-781d-482d-a4f9-dc393140a565",
           "type": "boolean",

@@ -35,6 +35,7 @@ import {
 import { ActionMenu, WANTED } from '@yaks/ux/context-menu'
 import type { MarkedApp } from './routes.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
+import { spaceTrash } from './space-pages.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { askTarget } from '@yaks/ux/context-menu-browser'
 import { askEntity } from './ask-entity-browser.ts'
@@ -89,17 +90,31 @@ export let countAcross = (doc: ParentNode, counts: Counts): void => {
   }
 }
 
+// Say how many of `what` there are on the side's plain count of them.
+let tallied = (root: ParentNode, what: string, n: number) => {
+  let badge = root.querySelector<HTMLElement>(`[data-tally=${what}]`)
+  if (!badge) return
+  if (badge.textContent != String(n)) badge.textContent = String(n)
+  if (badge.hidden != !n) badge.hidden = !n
+}
+
 /** Draw `root`'s parts again from `rows`: the spaces, the apps of its space,
  * and the Updates waiting, each where its watch has answered, then count
  * every Updates badge on the page from them. */
 export let drawSide = (
   root: HTMLElement,
   view: SideView,
-  rows: { spaces?: Bundle[]; apps?: Bundle[]; waiting?: Bundle[] },
+  rows: {
+    spaces?: Bundle[]
+    apps?: Bundle[]
+    waiting?: Bundle[]
+    binned?: Bundle[]
+  },
   choice?: Sidebar,
 ): void => {
   drawParts(root, view, rows, choice)
   if (choice) present(root, choice)
+  if (rows.binned) tallied(root, 'binned', rows.binned.length)
   if (rows.waiting) countAcross(root.ownerDocument, waitingCounts(rows.waiting))
 }
 
@@ -161,13 +176,14 @@ export let bindSide = (
     let root = doc.querySelector<HTMLElement>(SIDE)
     let view = viewOf(root)
     if (!root || !view || !held) return
-    let [spaces, apps, waiting] = held.watches
+    let [spaces, apps, waiting, binned] = held.watches
     let rows = (w?: Watch) => w?.ready ? w.value : undefined
     if (waiting?.ready) held.waiting = waiting.value
     drawSide(root, view, {
       spaces: rows(spaces),
       apps: rows(apps),
       waiting: held.waiting,
+      binned: rows(binned),
     }, choice?.(view.person))
   }
   let ask = (e: Event) => {
@@ -186,13 +202,15 @@ export let bindSide = (
       ? [
         SIDE_SPACES,
         ...view.talk ? [sideApps(view.talk.space), UPDATE_WAITING] : [],
+        // Only its owner is shown the space's trash.
+        ...view.talk && view.here.owner ? [spaceTrash(view.talk.space)] : [],
       ]
       : []
     let key = view ? [view.person, ...lines].join(' ') : ''
     if (key != held?.key) {
       close()
       if (view) {
-        // In the order `draw` takes them: spaces, apps, waiting.
+        // In the order `draw` takes them: spaces, apps, waiting, trash.
         let watches = lines.map((line) => graph(view.person).watch(line))
         held = { key, watches }
         for (let w of watches) w.subscribe(draw)

@@ -2136,7 +2136,7 @@ export let connectionsView = (
           current,
           owned,
           (s) => other(s.slug),
-          null,
+          [],
           undefined,
           'Space for the connection',
         ),

@@ -1402,6 +1402,10 @@ export type Beside = {
    * they were read in time for the page (manage.ts `beside`): its badges
    * are drawn with them, as the page graph says them after */
   waiting?: Counts
+  /** whether the platform takes sellers, and whether a support contract
+   * covers a member's space, which Manage lists pages by */
+  shops?: boolean
+  support?: boolean
 }
 
 export { aboutPath }
@@ -2090,7 +2094,7 @@ let lentSpaces = async (
     at,
     picked,
     (s) => `${PANEL}?${new URLSearchParams({ parent, space: s.slug })}`,
-    null,
+    [],
     (s) => s.operator ?? '',
     'Which space do you want to talk in?',
   )

@@ -12,6 +12,7 @@ import { leaving, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from './page-graph.ts'
 import { waitingWords } from './update-waiting.ts'
 import { sideWords } from './side-rows.ts'
+import { spacePagesWords } from './space-pages.ts'
 import { bindSide } from './side-browser.ts'
 
 const BOUND = Symbol.for('@yaks/platform/updates-browser')
@@ -24,7 +25,10 @@ let start = (doc: Document & { [BOUND]?: boolean }) => {
   let owner: string, client: ReturnType<typeof pageGraph>
   let graph = (person: string) => {
     if (owner != person) {
-      client = pageGraph([waitingWords, sideWords, uxDoc], person)
+      client = pageGraph(
+        [waitingWords, sideWords, spacePagesWords, uxDoc],
+        person,
+      )
       owner = person
     }
     return client

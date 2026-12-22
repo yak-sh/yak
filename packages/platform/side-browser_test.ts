@@ -21,6 +21,7 @@ import {
   sideWords,
   spaceRows,
 } from './side-rows.ts'
+import { spacePagesWords } from './space-pages.ts'
 import {
   UPDATE_WAITING,
   waitingBundle,
@@ -97,7 +98,7 @@ let said = (root: Element) => ({
     .map((l) => l.textContent),
   spaces: [
     ...root.querySelectorAll(
-      '.Sidebar_Whose :is(.Select_Value, .Identity_Name)',
+      '.Sidebar_Whose :is(.Select_Value, [data-space-choice] .Identity_Name)',
     ),
   ]
     .map((n) => n.textContent),
@@ -194,7 +195,7 @@ test('a second space puts Updates across spaces in, and its leaving takes it out
   )
   drawSide(root, talk, rows([ada], []))
   equal(said(root).across, false)
-  equal(said(root).spaces, ['ADA'])
+  equal(said(root).spaces, ['ADA', 'ADA'])
 })
 
 test('the space’s Updates and the Menu count from the same rows as All updates, on any view', () => {
@@ -317,14 +318,18 @@ test('the sidebar keeps its badge DOM until the count watch answers again', asyn
   let doc = root.ownerDocument
   let time = clock()
   let socket = pair().client
-  let graph = client(loadVocab([sideWords, waitingWords]), [], {
-    url: 'http://page.test',
-    connect: () => socket,
-    timer: (fn, ms) => void time.after(ms, fn),
-    time: time.now,
-    vault: false,
-    wireVault: false,
-  })
+  let graph = client(
+    loadVocab([sideWords, spacePagesWords, waitingWords]),
+    [],
+    {
+      url: 'http://page.test',
+      connect: () => socket,
+      timer: (fn, ms) => void time.after(ms, fn),
+      time: time.now,
+      vault: false,
+      wireVault: false,
+    },
+  )
   let stop = bindSide(doc, () => graph)
   let mutations = 0
   let observer = new doc.defaultView!.MutationObserver((records) => {
@@ -437,16 +442,23 @@ test('the counts the page was drawn with stand until the page graph says them', 
   equal(said(root).badges, { all: '4', club: '4' })
 })
 
-test('the dashboard’s selector leads each space to the setting open', () => {
-  let desk: SideView = { person: ADA, here: ada, desk: { view: 'people' } }
+test('the selector leads each space to the setting open', () => {
+  let desk: SideView = {
+    ...talk,
+    talk: { ...talk.talk!, here: '/manage/ada/people' },
+  }
   let root = drawn(desk, [ada])
   drawSide(root, desk, rows([ada, club], []))
   equal(
     [...root.querySelectorAll('.Sidebar_Whose a[href]')]
       .map((a) => a.getAttribute('href')),
-    ['/manage/ada/people', '/manage/club/operator', '/manage/account/space'],
+    [
+      '/manage/ada/people',
+      '/manage/club/operator',
+      '/manage/account/space',
+      'https://ada.yaks.app/',
+    ],
   )
-  equal(said(root).across, false)
 })
 
 test('rows of another space’s apps are not this side’s', () => {

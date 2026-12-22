@@ -19,6 +19,11 @@
  * `data-folding` during a requested toggle. Set `--nav-inset` to the gutter
  * beside a `SideNav-column` so the current link can meet the panel. `SideNav-alone` leans against
  * no panel, as in a card, and keeps the current link a closed box.
+ * `SideNav.Group` is a link with pages of its own listed under it: the link,
+ * a `SideNav.Toggle` over its end, and the `SideNav.Tree` of their links,
+ * `hidden` while closed. The link is `Link-within` while one of its pages is
+ * the current one, and is lit in that page's place where the tree does not
+ * show, closed or on a rail.
  *
  * @module
  */
@@ -30,8 +35,11 @@ import grid from 'lucide/dist/esm/icons/layout-grid.mjs'
 // @ts-types="./lucide.d.ts"
 import users from 'lucide/dist/esm/icons/users.mjs'
 // @ts-types="./lucide.d.ts"
+import sliders from 'lucide/dist/esm/icons/sliders-horizontal.mjs'
+// @ts-types="./lucide.d.ts"
 import receipt from 'lucide/dist/esm/icons/receipt.mjs'
 import { block, el, type Part } from './el.ts'
+import { toggle } from './DisclosureMark.ts'
 import { navigationTab } from './Surface.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
@@ -41,7 +49,18 @@ import type { Colors, Specimen } from './theme.ts'
  * its contents and hit area stay in place. */
 export let SideNav:
   & Part
-  & Record<'Link' | 'Mark' | 'Label' | 'Note' | 'Rule' | 'Edge', Part> = Object
+  & Record<
+    | 'Link'
+    | 'Mark'
+    | 'Label'
+    | 'Note'
+    | 'Rule'
+    | 'Edge'
+    | 'Group'
+    | 'Toggle'
+    | 'Tree',
+    Part
+  > = Object
     .assign(
       block('nav', 'SideNav', {
         Mark: 'span',
@@ -49,8 +68,13 @@ export let SideNav:
         Note: 'span',
         Rule: 'hr',
         Edge: 'aside',
+        Group: 'div',
+        Tree: 'div',
       }),
-      { Link: navigationTab(el('a', 'SideNav_Link')) },
+      {
+        Link: navigationTab(el('a', 'SideNav_Link')),
+        Toggle: toggle(el('button', 'SideNav_Toggle')),
+      },
     )
 
 export { selectSideLink } from './side-nav.ts'
@@ -66,9 +90,77 @@ export let sheet = (c: Colors): Sheet => ({
   'SideNav_Link-on': { fg: c.text, bold: true },
   SideNav_Note: { block: true, fg: c.muted },
   SideNav_Rule: { fg: c.border2 },
+  'SideNav_Link-within': { fg: c.text },
+  SideNav_Toggle: { fg: c.muted },
+  SideNav_Tree: { indent: 2 },
 })
 
-let { Link, Mark, Label, Note, Rule, Edge } = SideNav
+let { Link, Mark, Label, Note, Rule, Edge, Group, Toggle, Tree } = SideNav
+
+// A link over its own pages, one of them the page you are on.
+let grouped = (open: boolean) =>
+  h(
+    'div',
+    { className: 'SideNav_Panel', style: { display: 'flex' } },
+    h(
+      Edge,
+      {
+        style: {
+          flex: '0 1 15rem',
+          padding: 'var(--half-gap)',
+          '--nav-inset': 'var(--half-gap)',
+        },
+      },
+      h(
+        SideNav,
+        { mod: 'column', 'aria-label': open ? 'Open group' : 'Closed group' },
+        h(
+          Link,
+          { href: '#SideNav' },
+          h(Mark, {}, h(Icon, { of: grid })),
+          h(Label, null, 'Dashboard'),
+        ),
+        h(
+          Group,
+          {},
+          h(
+            Link,
+            { href: '#SideNav', mod: 'within', 'aria-current': 'true' },
+            h(Mark, {}, h(Icon, { of: sliders })),
+            h(Label, null, 'Manage'),
+          ),
+          h(Toggle, {
+            type: 'button',
+            'aria-label': 'Manage pages',
+            'aria-expanded': open,
+          }),
+          h(
+            Tree,
+            { role: 'group', 'aria-label': 'Manage', hidden: !open },
+            ...([['Apps', grid], ['People', users], [
+              'Billing',
+              receipt,
+            ]] as const).map(([label, icon], i) =>
+              h(
+                Link,
+                {
+                  href: '#SideNav',
+                  mod: i == 1 && 'on',
+                  'aria-current': i == 1 ? 'page' : undefined,
+                },
+                h(Mark, {}, h(Icon, { of: icon })),
+                h(Label, null, label),
+              )
+            ),
+          ),
+        ),
+      ),
+    ),
+    h('div', {
+      className: 'SideNav_Page',
+      style: { flex: 1, padding: 'var(--gap)' },
+    }, 'People'),
+  )
 
 // An app's picture as a link leads with one: a filled square wider than a
 // line glyph, which its mark holds to the glyphs' width.
@@ -126,6 +218,8 @@ export let specimens = (): Specimen[] => [
       }, 'People'),
     ),
   ],
+  ['SideNav-column, Group, Toggle, Tree', grouped(true)],
+  ['SideNav-column, Group closed, Link-within', grouped(false)],
   [
     'SideNav, Edge, Link, Link-on, Link-hover, Rule',
     h(

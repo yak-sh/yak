@@ -24,18 +24,21 @@ export let destination = (
     ) ?? ''
 }
 
-/** One synchronous copy of the person's last fold for the interval between
- * opening a document (including a saved picture) and connecting its graph. */
+/** One synchronous copy of the person's last folds for the interval between
+ * opening a document (including a saved picture) and connecting its graph. A
+ * group holding the page at the address opens with it, however it was left. */
 export let opening = (
   side: HTMLElement,
   win: Window,
-): Pick<Sidebar, 'collapsed' | 'shut'> => {
+): Pick<Sidebar, 'collapsed' | 'shut' | 'open'> => {
   let shell = side.closest('.Shell') ?? side
-  let state = {
+  let tree = side.querySelector('.SideNav_Tree')
+  let state: Pick<Sidebar, 'collapsed' | 'shut' | 'open'> = {
     collapsed: side.classList.contains('Sidebar-rail'),
     shut: shell.querySelector('form[data-side] [name=aside]')
       ? shell.classList.contains('Shell-shut')
       : undefined,
+    open: tree ? !tree.hasAttribute('hidden') : undefined,
   }
   let owner = side.dataset.sidebar
   if (owner) {
@@ -43,10 +46,22 @@ export let opening = (
       let saved = JSON.parse(
         win.localStorage.getItem('yak:sidebar:' + owner) ?? '{}',
       )
-      for (let name of ['collapsed', 'shut'] as const) {
+      for (let name of ['collapsed', 'shut', 'open'] as const) {
         if (typeof saved[name] == 'boolean') state[name] = saved[name]
       }
     } catch { /* Storage can be disabled. The server supplied the folds. */ }
+  }
+  if (tree) {
+    let path = win.location.pathname + win.location.search
+    let kept = side.ownerDocument.documentElement.hasAttribute(
+      'data-kept-shell',
+    )
+    for (let link of tree.querySelectorAll('.SideNav_Link[href]')) {
+      if (
+        link.getAttribute('href') == path ||
+        !kept && link.getAttribute('aria-current') == 'page'
+      ) state.open = true
+    }
   }
   return state
 }

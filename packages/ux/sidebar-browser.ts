@@ -64,29 +64,60 @@ export let bindSidebar = (
     }
     if (
       !was || state.collapsed != was.collapsed || state.shut != was.shut ||
-      state.folding != was.folding || state.current != was.current
+      state.folding != was.folding || state.current != was.current ||
+      state.open != was.open
     ) {
       client.mutate([{ entity: { eid: id(person) }, Sidebar: state }])
     }
     present(side, state)
     return state
   }
+  // A page chosen in a group opens it. Closed on the page it holds, it stays
+  // closed until another is chosen.
+  let chosen = (side: HTMLElement, href: string): Partial<Sidebar> => {
+    let person = side.dataset.sidebar ?? ''
+    let was = sidebar(graph(person), person)
+    let held = [...side.querySelectorAll('.SideNav_Tree .SideNav_Link')]
+      .some((a) => a.getAttribute('href') == href)
+    return {
+      current: href,
+      ...held && was?.current != href ? { open: true } : {},
+    }
+  }
+  let keep = (person: string, { collapsed, shut, open }: Sidebar) => {
+    if (!person) return
+    try {
+      win.localStorage.setItem(
+        'yak:sidebar:' + person,
+        JSON.stringify({ collapsed, shut, open }),
+      )
+    } catch { /* Server persistence also works with storage disabled. */ }
+  }
   let current = (e: Event) => {
     let side = root(doc)
-    if (side) change(side, { current: (e as CustomEvent<string>).detail })
+    if (side) change(side, chosen(side, (e as CustomEvent<string>).detail))
   }
   let choosing = (e: Event) => {
     let side = root(doc)
     if (!side) return
     let to = (e as CustomEvent<URL>).detail
     let link = destination(side, to, true)
-    if (link) change(side, { current: link })
+    if (link) change(side, chosen(side, link))
   }
   let preparing = (e: Event) => {
     let { page, to } = (e as CustomEvent<Preparing>).detail
     let side = root(page)
-    if (side) change(side, { current: destination(side, to), folding: false })
+    if (side) {
+      change(side, { ...chosen(side, destination(side, to)), folding: false })
+    }
   }
+  // The current page's link, scrolled into view where the side is too short
+  // to show it. A side that is not on screen stays as it is.
+  let reveal = (side: HTMLElement) =>
+    side.querySelector('.SideNav_Link[aria-current=page]')?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: 'instant',
+    })
   let restore = () => {
     let side = root(doc)
     if (side) {
@@ -95,7 +126,13 @@ export let bindSidebar = (
         current: destination(side, win.location),
         folding: false,
       })
+      reveal(side)
     }
+  }
+  // A phone's menu opens by the address.
+  let hash = () => {
+    let side = root(doc)
+    if (side?.id && win.location.hash == '#' + side.id) reveal(side)
   }
   let pageshow = (e: PageTransitionEvent) => {
     if (e.persisted) restore()
@@ -122,15 +159,7 @@ export let bindSidebar = (
       ? { collapsed: !was.collapsed, folding: true }
       : { shut: !was.shut }
     let state = change(side, patch)
-    if (person) {
-      let { collapsed, shut } = state
-      try {
-        win.localStorage.setItem(
-          'yak:sidebar:' + person,
-          JSON.stringify({ collapsed, shut }),
-        )
-      } catch { /* Server persistence also works with storage disabled. */ }
-    }
+    keep(person, state)
     if (left) {
       let animations = side.getAnimations?.() ?? []
       Promise.allSettled(animations.map((a) => a.finished)).then(() => {
@@ -162,17 +191,43 @@ export let bindSidebar = (
       if (writing == pending) writing = undefined
     })
   }
+  // The toggle opens and closes a group in place. Its link opens it along
+  // with the page, and unfolds a rail, which has no room for the tree.
+  let press = (e: MouseEvent) => {
+    let side = root(doc)
+    let hit = (e.target as Element).closest?.(
+      '.SideNav_Toggle, .SideNav_Group > .SideNav_Link',
+    )
+    if (!side || !hit || !side.contains(hit)) return
+    let person = side.dataset.sidebar ?? ''
+    if (hit.matches('.SideNav_Toggle')) {
+      let open = hit.getAttribute('aria-expanded') != 'true'
+      return keep(person, change(side, { open }))
+    }
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    let state = change(side, { open: true })
+    keep(person, state)
+    if (state.collapsed && win.matchMedia?.('(min-width: 701px)').matches) {
+      side.querySelector('[name=sidebar]')?.closest('form')?.dispatchEvent(
+        new win.Event('submit', { bubbles: true, cancelable: true }),
+      )
+    }
+  }
   restore()
   doc.addEventListener(SELECT, current)
   doc.addEventListener(CHOOSING, choosing)
   doc.addEventListener(PREPARING, preparing)
   doc.addEventListener('submit', toggle)
+  doc.addEventListener('click', press)
   win.addEventListener('pageshow', pageshow)
+  win.addEventListener('hashchange', hash)
   return () => {
     doc.removeEventListener(SELECT, current)
     doc.removeEventListener(CHOOSING, choosing)
     doc.removeEventListener(PREPARING, preparing)
     doc.removeEventListener('submit', toggle)
+    doc.removeEventListener('click', press)
     win.removeEventListener('pageshow', pageshow)
+    win.removeEventListener('hashchange', hash)
   }
 }

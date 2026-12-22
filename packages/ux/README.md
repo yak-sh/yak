@@ -1215,10 +1215,11 @@ subscriptions.
 
 Bind `bindSidebar(document, graph)` once per document. Give the sidebar
 `data-sidebar` with its owner's id and include `uxDoc` in the page graph.
-`Sidebar{current, collapsed, shut, folding}` lives there across page swaps. A
-view drawn in place can name its canonical link with `chooseSideLink`. Only a
-toggle starts the fold transition. A held page receives the graph's choice
-before the navigator applies its markup.
+`Sidebar{current, collapsed, shut, open, folding}` lives there across page
+swaps. The toggle of a `SideNav.Group` sets `open`, and choosing a page in its
+tree opens it. A view drawn in place can name its canonical link with
+`chooseSideLink`. Only a toggle starts the fold transition. A held page receives
+the graph's choice before the navigator applies its markup.
 
 Render the person's saved folds on the server. Run `sidebarScript()` in an
 inline `FIRST_PAINT` script after the links and in the picture's `prepare` hook.

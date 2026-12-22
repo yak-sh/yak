@@ -1,12 +1,25 @@
 /** Paint the navigation in a document, including before the kit mounts.
  * These functions also run inline and import no component runtime. */
-/** Mark the current link across the navigation groups in `side`. */
+/** Mark the current link across the navigation groups in `side`. A group's
+ * own link is never the current one, even where it opens the same page as a
+ * link in its tree: it is marked as holding it. */
 export let selectSideLink = (
   side: Pick<ParentNode, 'querySelectorAll'>,
   href: string,
 ): void => {
-  for (let link of side.querySelectorAll('.SideNav_Link[href]')) {
-    let current = link.getAttribute('href') == href
+  let links = [...side.querySelectorAll('.SideNav_Link[href]')]
+  let named = (link: Element) => link.getAttribute('href') == href
+  for (let link of links) {
+    let group = link.parentElement
+    if (group?.classList.contains('SideNav_Group')) {
+      let within = links.some((a) => a != link && group.contains(a) && named(a))
+      link.classList.remove('SideNav_Link-on')
+      link.classList.toggle('SideNav_Link-within', within)
+      if (within) link.setAttribute('aria-current', 'true')
+      else link.removeAttribute('aria-current')
+      continue
+    }
+    let current = named(link)
     link.classList.toggle('SideNav_Link-on', current)
     if (current && link.getAttribute('aria-current') != 'page') {
       link.setAttribute('aria-current', 'page')
@@ -23,6 +36,7 @@ export type Sidebar = {
   collapsed: boolean
   shut?: boolean
   folding?: boolean
+  open?: boolean
 }
 
 /** Project the page's choice into the kit and the forms that work without JS. */
@@ -31,13 +45,23 @@ export let present = (
   state: Sidebar,
   select: typeof selectSideLink = selectSideLink,
 ): void => {
-  let { collapsed, current, shut, folding } = state
+  let { collapsed, current, shut, folding, open } = state
   side.toggleAttribute('data-folding', !!folding)
   side.classList.toggle('Sidebar-rail', collapsed)
   for (let nav of side.querySelectorAll('.SideNav')) {
     nav.classList.toggle('SideNav-rail', collapsed)
   }
   select(side, current)
+  if (open != null) {
+    for (let group of side.querySelectorAll('.SideNav_Group')) {
+      let tree = group.querySelector<HTMLElement>('.SideNav_Tree')
+      let button = group.querySelector('.SideNav_Toggle')
+      if (tree && tree.hidden == open) tree.hidden = !open
+      if (button && button.getAttribute('aria-expanded') != String(open)) {
+        button.setAttribute('aria-expanded', String(open))
+      }
+    }
+  }
   let shell = side.closest('.Shell') ?? side
   if (shut != null) shell.classList.toggle('Shell-shut', shut)
   for (let form of shell.querySelectorAll<HTMLElement>('form[data-side]')) {

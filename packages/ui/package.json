@@ -21,6 +21,7 @@
     "./State": "./State.ts",
     "./Form": "./Form.ts",
     "./Icon": "./Icon.ts",
+    "./IconButton": "./IconButton.ts",
     "./Identity": "./Identity.ts",
     "./Menu": "./Menu.ts",
     "./Modal": "./Modal.ts",

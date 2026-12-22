@@ -55,22 +55,21 @@ let face = (at: Partial<Parameters<typeof spaceIndex>[0]> = {}) =>
     ...at,
   }).text()
 
-// The side's links, by section: the space's, then the person's own, and the
-// way back to the Operator over them.
+// The side's links: the pages under Manage, and the account at the foot.
 let sides = (html: string) => {
   let { document } = parseHTML(html)
-  let links = (nav: string) =>
-    [...document.querySelectorAll(`nav[${nav}] a`)].map((a) => ({
-      label: a.textContent!.trim(),
+  let links = (part: string) =>
+    [...document.querySelectorAll(`${part} a`)].map((a) => ({
+      label: a.querySelector('.SideNav_Label')?.textContent,
       href: a.getAttribute('href'),
     }))
   return {
     document,
-    account: links('aria-labelledby="side-account"'),
-    space: links('aria-labelledby="side-space"'),
-    back: document.querySelector('.Sidebar_Back'),
-    current: document.querySelector('.SideNav [aria-current]')?.textContent
-      ?.trim(),
+    account: links('[data-side-part="side-account"]'),
+    space: links('.SideNav_Tree'),
+    everyday: links('[data-side-part="side-operator"]'),
+    current: document.querySelector('.SideNav [aria-current="page"]')
+      ?.querySelector('.SideNav_Label')?.textContent,
   }
 }
 
@@ -83,10 +82,8 @@ let pip = [{
   operator: 'Pip',
 }]
 
-// The top of the side on one line (T-151731): the way back says "Back to"
-// and the Operator's name, the name first so "Back to" is what gives way
-// where both do not fit, and says it whole as its name and tooltip; the
-// space selector is its tile, its name and a chevron, with no "Change".
+// The space selector is its tile, its name and a chevron, with no "Change"
+// (T-151731).
 test('the side’s top keeps its words to one line, and the selector has no Change', async () => {
   let { document } = parseHTML(
     await block({
@@ -102,16 +99,6 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
       ],
     }),
   )
-  let back = document.querySelector('.Sidebar_Back')!
-  assertEquals(
-    [back.getAttribute('aria-label'), back.getAttribute('data-tip')],
-    ['Back to Menno', 'Back to Menno'],
-  )
-  assertEquals(
-    [...back.querySelectorAll('.Sidebar_Way > span')].map((s) => s.textContent),
-    ['Menno', 'Back to'],
-  )
-  assertEquals(back.querySelector('.Sidebar_To')?.textContent, 'Menno')
   let pick = document.querySelector('.Menu_Fold > summary')!
   // The visible name is the accessible name: no aria-label to contradict the letter avatar.
   assertEquals(pick.getAttribute('aria-label'), null)
@@ -124,44 +111,66 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
   assert(!pick.textContent!.includes('Change'))
 })
 
-test('Manage is one side: back to the Operator, the space you manage, then your account', async () => {
+test('a settings page keeps the one side, with Manage open on it', async () => {
   let page = await block({
     apps: [{ eid: 'recipes', slug: 'recipes', title: 'Recipes' }],
     spaces: pip,
   })
   assertStringIncludes(page, 'href="https://dana.yaks.app/recipes/"')
-  let { document, account, space, back } = sides(page)
-  assertEquals(back?.getAttribute('aria-label'), 'Back to Pip')
-  assertEquals(back?.getAttribute('href'), chatPath('dana'))
-  assertEquals(document.querySelector('.Sidebar_Title')?.textContent, 'Manage')
-  assertEquals(account, [
-    { label: 'Profile', href: '/manage/account/profile' },
-    { label: 'Friends', href: '/manage/account/friends' },
-    { label: 'Agents', href: '/manage/account/agents' },
-    { label: 'Shared with you', href: '/manage/account/shared' },
+  let { document, account, space, everyday, current } = sides(page)
+  assertEquals(everyday.slice(0, 5).map((l) => l.label), [
+    'Dashboard',
+    'Pip',
+    'Tasks',
+    'Updates',
+    'Manage',
   ])
-  let invite = document.querySelector(
-    `[data-side-part="side-help"] a[aria-controls="${INVITE_PANE}"]`,
-  )
-  assertEquals(invite?.textContent, 'Invite a friend')
-  assertEquals(invite?.getAttribute('href'), managePath('invite'))
-  assert(invite?.querySelector('.Icon'))
-  // No Dashboard: the space's own address is its chat.
+  assertEquals(everyday[1].href, chatPath('dana'))
+  assertEquals(account, [
+    { label: 'Your account', href: '/manage/account' },
+  ])
   assertEquals(space, [
     { label: 'Apps', href: '/manage/dana/apps' },
     { label: 'People', href: '/manage/dana/people' },
-    { label: 'Operator', href: '/manage/dana/operator' },
-    { label: 'Connections', href: '/manage/dana/connections' },
     { label: 'Visits', href: '/manage/dana/visits' },
-    { label: 'Billing', href: '/manage/dana/billing' },
+    { label: 'Connections', href: '/manage/dana/connections' },
+    { label: 'Operator settings', href: '/manage/dana/operator' },
     { label: 'Space settings', href: '/manage/dana/settings' },
     { label: 'Domains', href: '/manage/dana/domains' },
+    { label: 'Billing', href: '/manage/dana/billing' },
     { label: 'Trash', href: '/manage/dana/trash' },
   ])
+  assertEquals(current, 'Apps')
+  assertEquals(document.querySelectorAll('.Sidebar').length, 1)
+  let open = (doc: Document) => [
+    doc.querySelector('.SideNav_Tree')!.hasAttribute('hidden'),
+    doc.querySelector('.SideNav_Toggle')!.getAttribute('aria-expanded'),
+  ]
+  assertEquals(open(document), [false, 'true'])
+  // Your account lists the person's own pages, Help and Sign out, and
+  // leaves Manage closed.
+  let mine = sides(await block({ view: 'account', spaces: pip }))
+  assertEquals(mine.current, 'Your account')
+  assertEquals(open(mine.document), [true, 'false'])
+  assertEquals(
+    [...mine.document.querySelectorAll('#content .Rows_Open')].map((a) =>
+      a.getAttribute('href')
+    ),
+    (['profile', 'friends', 'invite', 'agents', 'shared'] as const).map((v) =>
+      managePath(v)
+    ),
+  )
+  assert(
+    mine.document.querySelector(`#content a[aria-controls="${INVITE_PANE}"]`),
+  )
+  assertEquals(
+    mine.document.querySelector('#content form')?.getAttribute('action'),
+    'https://yaks.app/logout',
+  )
   // Each page is titled as the side names it.
   for (
     let [view, title] of [
-      ['operator', 'Operator'],
+      ['operator', 'Operator settings'],
       ['connections', 'Connections'],
       ['settings', 'Space settings'],
     ] as const
@@ -169,11 +178,6 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
     let { document } = parseHTML(await block({ view, spaces: pip }))
     assertEquals(document.querySelector('h1')?.textContent, title)
   }
-  // Where the space's Operator has no name, it is yours.
-  assertEquals(
-    sides(await block()).back?.getAttribute('aria-label'),
-    'Back to your Operator',
-  )
   assertStringIncludes(page, 'Connect your agent')
   assertEquals(
     document.querySelector('.Card-accent .Button')?.getAttribute('href'),
@@ -182,10 +186,6 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
   let bar = document.querySelector('.Frame_Bar')!
   assertEquals(bar.querySelector('.Toolbar_Sub')?.textContent, 'dana')
   assert(bar.querySelector('[aria-label="Search apps"] input'))
-  assertEquals(
-    document.querySelector('.Sidebar_Foot form')?.getAttribute('action'),
-    'https://yaks.app/logout',
-  )
   assertEquals(
     document.querySelector('#content form button[name="trashApp"]')
       ?.getAttribute('value'),
@@ -226,7 +226,7 @@ test('Profile holds the name, the email and the space opened first', async () =>
   let { document, current } = sides(
     await block({ view: 'profile', person: 'dana', spaces, drawn }),
   )
-  assertEquals(current, 'Profile')
+  assertEquals(current, 'Your account')
   assertEquals(
     document.querySelector('.Head_Eyebrow')?.textContent,
     'Your account',
@@ -305,33 +305,33 @@ test('the selector names the space, not its address, and keeps the page when ano
   )
   let picker = parseHTML(await block({ space: 'grove', spaces })).document
     .querySelector('details[data-menu] > [popover]')!
-  let add = picker.querySelector('.Menu_List')!.lastElementChild!
-  assert(add.matches('.Menu_Item[href="/manage/account/space"]'))
+  let add = picker.querySelector('[href="/manage/account/space"]')!
+  assert(add.matches('.Menu_Item'))
+  assertEquals(
+    add.nextElementSibling?.getAttribute('href'),
+    'https://grove.yaks.app/',
+  )
   assert(add.querySelector('.Identity_Avatar-plain svg'))
   assertEquals(add.querySelector('.Identity_Name')?.textContent, 'New space')
-  // With one space there is nothing to change, only a way to make another.
+  // With one space the selector still makes another and opens its site.
   let alone = parseHTML(await block({ spaces: [spaces[0]] })).document
-  assertEquals(alone.querySelector('.Menu_Fold'), null)
-  assertEquals(
-    alone.querySelector('.Identity_Add')?.getAttribute('href'),
-    '/manage/account/space',
-  )
+  assert(alone.querySelector('.Sidebar_Whose [href="/manage/account/space"]'))
 })
 
 test('the Operator page is drawn beside the side, which a member sees with only the Operator', async () => {
   let owner = sides(
     await block({ view: 'operator', operator: '<p id="ask">Ask</p>' }),
   )
-  assertEquals(owner.current, 'Operator')
+  assertEquals(owner.current, 'Operator settings')
   assertEquals(owner.space.length > 1, true)
   assertStringIncludes(
     owner.document.querySelector('#content')!.innerHTML,
     '<p id="ask">Ask</p>',
   )
   let member = sides(await block({ view: 'operator', member: true }))
-  assertEquals(member.space.map((l) => l.label), ['Operator'])
-  assertEquals(member.back?.getAttribute('href'), chatPath('dana'))
-  assertEquals(member.account.length, 4)
+  assertEquals(member.space.map((l) => l.label), [
+    'Operator settings',
+  ])
   // On the person's own space it is the Operator too.
   let own = sides(
     await block({
@@ -339,7 +339,7 @@ test('the Operator page is drawn beside the side, which a member sees with only 
       spaces: [{ slug: 'dana', title: 'Dana', owner: true, own: true }],
     }),
   )
-  assertEquals(own.current, 'Operator')
+  assertEquals(own.current, 'Operator settings')
 })
 
 test('on a phone, Menu opens the same side', async () => {
@@ -576,7 +576,9 @@ test('Billing is a management page beside Settings with space checkout and porta
   let { document: profile } = parseHTML(settings)
   assertEquals(profile.querySelector('.Settings_Tabs'), null)
   assertEquals(
-    profile.querySelector('.SideNav [aria-current]')?.getAttribute('href'),
+    profile.querySelector('.SideNav [aria-current="page"]')?.getAttribute(
+      'href',
+    ),
     managePath('settings', 'dana'),
   )
   for (let plus of [false, true]) {
@@ -595,15 +597,17 @@ test('Billing is a management page beside Settings with space checkout and porta
     assertEquals(!!document.querySelector('[data-door="checkout"]'), !plus)
     assertEquals(!!document.querySelector('[data-door="portal"]'), true)
     assertEquals(
-      document.querySelector('.SideNav [aria-current]')?.getAttribute('href'),
+      document.querySelector('.SideNav [aria-current="page"]')?.getAttribute(
+        'href',
+      ),
       managePath('billing', 'dana'),
     )
     assertEquals(document.querySelector('.Settings_Tabs'), null)
     assertEquals(
-      [...document.querySelectorAll('nav[aria-labelledby="side-space"] a')].map(
+      [...document.querySelectorAll('.SideNav_Tree a')].map(
         (a) => a.getAttribute('href'),
-      ).slice(-5),
-      (['visits', 'billing', 'settings', 'domains', 'trash'] as const).map((
+      ).slice(-4),
+      (['settings', 'domains', 'billing', 'trash'] as const).map((
         view,
       ) => managePath(view, 'dana')),
     )

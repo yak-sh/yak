@@ -88,6 +88,62 @@
   border: 0;
   border-top: 1px solid var(--border);
 }
+/* A link over pages of its own. The toggle lies over the link's end, and
+   the pages hang from a line under its icon. */
+.SideNav_Group {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.SideNav_Group > .SideNav_Link {
+  grid-area: 1 / 1;
+  padding-right: 2.75rem;
+}
+.SideNav_Toggle {
+  z-index: 2;
+  display: grid;
+  grid-area: 1 / 1;
+  justify-self: end;
+  place-items: center;
+  width: max(2.5rem, var(--tap));
+  margin-right: var(--nav-gap, 0px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius, var(--radius));
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.SideNav_Tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-left: 1.35rem;
+  border-left: 1px solid var(--border2);
+}
+.SideNav_Tree[hidden] {
+  display: none;
+}
+.SideNav_Tree .SideNav_Link {
+  gap: .25rem;
+  min-height: max(2.2rem, var(--tap));
+  padding-block: .3rem;
+  padding-inline: .2rem .6rem;
+  font-size: .9375rem;
+}
+.SideNav_Tree .Icon {
+  width: 1rem;
+  height: 1rem;
+}
+/* The link stands in for the page you are on where its tree is shut. */
+.SideNav_Group:has(> .SideNav_Tree[hidden]) > .SideNav_Link-within {
+  z-index: 1;
+  color: var(--nav-current, var(--text));
+  font-weight: var(--nav-current-weight, 600);
+  & > .Surface_Selection {
+    opacity: 1;
+    translate: 0;
+  }
+}
 @media (max-width: 700px) {
   .SideNav:not(.SideNav-column) {
     display: flex;
@@ -133,6 +189,19 @@
     margin-inline: auto;
     padding: 0;
     column-gap: 0;
+  }
+  .SideNav-rail :is(.SideNav_Tree, .SideNav_Toggle) {
+    display: none;
+  }
+  .SideNav-rail .SideNav_Group > .SideNav_Link {
+    padding: 0;
+  }
+  .SideNav-rail .SideNav_Link-within {
+    color: var(--nav-current, var(--text));
+    & > .Surface_Selection {
+      opacity: 1;
+      translate: 0;
+    }
   }
   .SideNav-rail .SideNav_Label {
     flex-basis: 0;

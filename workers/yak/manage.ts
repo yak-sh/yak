@@ -14,7 +14,13 @@ import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
-import { directory, directoryAt, type Seat, walkTo } from './directory.ts'
+import {
+  directory,
+  directoryAt,
+  type Seat,
+  seatsOfPerson,
+  walkTo,
+} from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
@@ -349,6 +355,7 @@ export let manage = async (
       }
     } else if ('account' in at && reads) {
       foresee(dir, person, at.account)
+      void sideShelf(dir, person, sideChosen(req)).catch(() => {})
       if (at.account == 'profile') {
         void dir.browserSessions(person).catch(() => {})
       }
@@ -787,10 +794,14 @@ export let manage = async (
     reading && view == 'billing' && role && !space.trashed &&
     who.role != 'owner'
   ) {
-    let [support, { desk: deskPage }] = await Promise.all([
-      supportFor(env, walkTo(space.slug, space.eid), dir),
-      import('./desk-pages.ts'),
-    ])
+    let reads = sideReads(dir, who)
+    let [support, { desk: deskPage }, side, spaces, name, panes, staff] =
+      await Promise.all([
+        supportFor(env, walkTo(space.slug, space.eid), dir),
+        import('./desk-pages.ts'),
+        sideIn(env, dir, person, reads[0], space.slug),
+        ...reads,
+      ])
     if (support) {
       return deskPage({
         person,
@@ -798,6 +809,9 @@ export let manage = async (
         spaceEid: space.eid,
         apps: [],
         member: true,
+        spaces,
+        panes,
+        side: { apps: side.apps, name, admin: staff },
         supportAvailable: true,
         view: 'billing',
         support: contactCard(space.slug, support, {
@@ -982,6 +996,8 @@ let foresee = (
   void Promise.allSettled([
     dir.nameAt(person),
     seats,
+    // Whether the side offers Admin.
+    admin({ dir, person }),
     ...view == 'shared' ? [dir.granted(person)] : [],
     // Agents lists the person's grants (grant-rows.ts `listing`), read after
     // identity.ts loads: asked here, they travel in the page's first trip.
@@ -1259,24 +1275,34 @@ let beside = async (
   contact = true,
   counted = false,
 ): Promise<Beside> => {
-  let [[spaces, name, panes, platformAdmin], apps, ways, waiting] =
-    await Promise
-      .all([
-        Promise.all(sideReads(dir, who)),
-        roster,
-        // As the page asked it ahead (`foresee`), so it is answered from there.
-        contact
-          ? chatRows(dir, walkTo(space.slug, space.eid)).then(async (rows) =>
-            (await import('./operator-ways.ts')).waysOf(
-              env,
-              space,
-              who.role == 'owner',
-              rows,
-            )
+  let [
+    [spaces, name, panes, platformAdmin],
+    apps,
+    ways,
+    waiting,
+    provider,
+    support,
+  ] = await Promise
+    .all([
+      Promise.all(sideReads(dir, who)),
+      roster,
+      // As the page asked it ahead (`foresee`), so it is answered from there.
+      contact
+        ? chatRows(dir, walkTo(space.slug, space.eid)).then(async (rows) =>
+          (await import('./operator-ways.ts')).waysOf(
+            env,
+            space,
+            who.role == 'owner',
+            rows,
           )
-          : undefined,
-        counted ? waitingIn(env, dir, who) : undefined,
-      ])
+        )
+        : undefined,
+      counted ? waitingIn(env, dir, who) : undefined,
+      payments(env),
+      who.role == 'owner'
+        ? undefined
+        : supportFor(env, walkTo(space.slug, space.eid), dir),
+    ])
   return {
     spaces,
     apps,
@@ -1285,6 +1311,8 @@ let beside = async (
     panes,
     ways,
     waiting,
+    shops: provider.shops.on(),
+    support: !!support,
   }
 }
 
@@ -1341,12 +1369,11 @@ let desk = async (
     : undefined
   let [
     { desk: deskPage },
-    { here, all },
+    { here, all, mine },
     drawn,
-    picks,
+    [picks, name, panes, platformAdmin],
     operator,
     provider,
-    panes,
     lines,
     hosts,
     held,
@@ -1386,8 +1413,7 @@ let desk = async (
       : view == 'new'
       ? []
       : undefined,
-    // Every space this person may work in, which the side's selector offers.
-    pickable(dir, owner),
+    Promise.all(sideReads(dir, who)),
     view == 'operator'
       ? import('./operator-page.ts').then((part) =>
         part.operatorBody(
@@ -1401,8 +1427,6 @@ let desk = async (
       )
       : undefined,
     payments(env),
-    // How the person keeps the panes (directory.ts `Panes`).
-    dir.panes(owner),
     dir.lines(walkTo(space.slug, space.eid)),
     dir.hosts(walkTo(space.slug, space.eid)),
     // The rows a page drawn from the page graph's reads is drawn from
@@ -1458,6 +1482,7 @@ let desk = async (
       hosts.filter((h) => h.trashed).length +
       lines.filter((l) => l.trashed).length,
     shops: provider.shops.on(),
+    side: { apps: sideApps(mine), name, admin: platformAdmin },
     paying: paid(space.tier),
     ...held && {
       spaceView: {
@@ -1540,6 +1565,55 @@ let DRAWN: Partial<Record<AccountView, string[]>> = {
   shared: [SHARED_APPS],
 }
 
+// The space a page of the person's own was asked to hold in its side.
+let sideChosen = (req: Request) =>
+  new URL(req.url).searchParams.get('space') ?? inOf(req)
+
+// The apps that side may list, read before the person's seats say which space
+// it holds, so they travel in the page's first trip: the chosen space's, or
+// where none is chosen those of every space they sit in.
+let sideShelf = (
+  dir: ReturnType<typeof directory>,
+  person: string,
+  chosen?: string | null,
+) =>
+  dir.live(
+    chosen && SLUG.test(chosen) ? walkTo(chosen, '') : seatsOfPerson(person),
+  )
+
+// The space the side holds on a page of the person's own: the one `chosen`
+// among those they work in, else their own, with its apps they may open.
+let sideIn = async (
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  person: string,
+  picks: ReturnType<typeof pickable>,
+  chosen?: string | null,
+) => {
+  let [seated, read] = await Promise.all([
+    picks,
+    sideShelf(dir, person, chosen),
+  ])
+  let found = seated.find((s) => s.slug == chosen)
+  let own = found ? undefined : await dir.own(person)
+  let { eid, slug, owner } = found ?? { ...own!, owner: true }
+  let [apps, support] = await Promise.all([
+    // A space chosen that is not theirs leaves their own to be read.
+    found || !chosen
+      ? read.filter((app) => app.space == eid)
+      : dir.live({ eid }),
+    owner ? null : supportFor(env, walkTo(slug, eid), dir),
+  ])
+  let who: Who = { person, role: owner ? 'owner' : 'editor' }
+  return {
+    eid,
+    slug,
+    owner,
+    support: !!support,
+    apps: sideApps(shelf(apps, who).mine),
+  }
+}
+
 // One page of the person's own (pages.ts `desk`): their profile, their
 // agents, what others shared with them, a new space. The side's selector
 // holds the space this browser was last in, or the one `?space=` chose.
@@ -1561,6 +1635,7 @@ let mine = async (
     return nothingHere(env)
   }
   if (req.method != 'POST') foresee(dir, person, view)
+  let reads = sideReads(dir, who)
   let [
     { desk: deskPage },
     picks,
@@ -1569,12 +1644,13 @@ let mine = async (
     panes,
     provider,
     drawn,
+    side,
   ] = await Promise.all([
     import('./desk-pages.ts'),
-    pickable(dir, person),
-    dir.nameAt(person),
+    reads[0],
+    reads[1],
     dir.own(person),
-    dir.panes(person),
+    reads[2],
     payments(env),
     // The rows a page drawn from the page graph's reads is drawn from
     // (@yaks/platform/account-rows), carried for its first paint, and the
@@ -1582,13 +1658,12 @@ let mine = async (
     view == 'agents' ? agentsIn(env, dir, person) : DRAWN[view] &&
       Promise.all(DRAWN[view].map((l) => personRows(dir, person, l, env)))
         .then((rows) => rows.flat()),
+    sideIn(env, dir, person, reads[0], sideChosen(req)),
   ])
-  let chosen = q.get('space') ?? inOf(req)
-  let space = picks.find((s) => s.slug == chosen)?.slug ?? own.slug
+  let space = side.slug
   // The Operator of the space the side holds wakes, as every page of a space
   // wakes it (`woken`), so its settings and chat, a press away, find it up.
-  let side = picks.find((s) => s.slug == space)
-  if (side && req.method == 'GET') woken(env, side.eid)
+  if (req.method == 'GET') woken(env, side.eid)
   let page = deskPage({
     person: who.person,
     space,
@@ -1599,6 +1674,8 @@ let mine = async (
     drawn,
     session: who.session,
     shops: provider.shops.on(),
+    supportAvailable: side.support,
+    side: { eid: side.eid, apps: side.apps, name, admin: await reads[3] },
     spaces: picks.some((s) => s.slug == own.slug) ? picks : [
       {
         slug: own.slug,
@@ -1609,7 +1686,7 @@ let mine = async (
       },
       ...picks,
     ],
-    member: !picks.find((s) => s.slug == space)?.owner,
+    member: !side.owner,
     panes,
     ...typed,
     say: saying(req, said)?.say ?? '',

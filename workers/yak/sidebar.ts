@@ -23,8 +23,6 @@ export type Sidebar = {
   base: string
   home: string
   label: string
-  title?: string
-  back?: { href: string; name: string }
   personal?: Section
   /** A side drawn again in the browser as the person's spaces and apps
    * change (@yaks/platform/side-browser), and what it needs to. */
@@ -114,27 +112,6 @@ export let Sidebar = (at: Sidebar) => {
             'Close',
           ),
         ),
-        at.back
-          ? h(
-            Button,
-            {
-              mod: 'go',
-              className: 'Sidebar_Back',
-              href: at.back.href,
-              [HOLD]: '',
-              'data-tip': `Back to ${at.back.name}`,
-              'aria-label': `Back to ${at.back.name}`,
-            },
-            glyph('chevron-left'),
-            h(
-              'span',
-              { className: 'Sidebar_Label Sidebar_Way' },
-              h('span', { className: 'Sidebar_To' }, at.back.name),
-              h('span', { className: 'Sidebar_Before' }, 'Back to'),
-            ),
-          )
-          : null,
-        at.title ? h('h2', { className: 'Sidebar_Title' }, at.title) : null,
         at.personal ? draw(at.personal) : null,
         at.space
           ? h(

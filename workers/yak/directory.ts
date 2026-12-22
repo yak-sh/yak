@@ -528,6 +528,11 @@ export let walkTo = (slug: string, eid: string | Promise<string>): Walk => ({
   eid: Promise.resolve(eid),
 })
 
+/** The walk to every space `person` has a seat in. */
+export let seatsOfPerson = (person: string): Pick<Walk, 'path'> => ({
+  path: line`.members_space.member.person=${person}`,
+})
+
 /** A directory row as a read hands it back: the components the kernel reads,
  * each optional, since a row is whichever of them it wears, a space's plan
  * and meter among them (@yaks/platform/meter `MeteredRow`). */
@@ -4126,8 +4131,13 @@ export let directoryRows = (rows: {
     // Of several spaces, one read, as `apps` reads them; a space this request
     // already read is answered from that read.
     live: async (
-      space: Pick<Space, 'eid'> | Pick<Space, 'eid'>[],
+      space: Pick<Space, 'eid'> | Pick<Space, 'eid'>[] | { path: Built },
     ): Promise<App[]> => {
+      if ('path' in space) {
+        return (await query(
+          line`.app.space${sub(space.path)}&${sub(LIVE)}&${sub(ABOUT)}`,
+        )).map(appOf)
+      }
       let eids = [space].flat().map((s) => s.eid)
       if (!eids.length) return []
       let mine = found(), at = wrote(META_STORE)

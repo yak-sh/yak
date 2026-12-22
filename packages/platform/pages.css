@@ -1472,7 +1472,7 @@
      box keeps that room once More shows, and gives it up when More is open
      and the side scrolls whole, as it does with no script. */
   @media not (scripting: none) {
-    .Sidebar_Paper:has([data-fit-list]):not(:has([data-fit-more][aria-expanded='true'])) {
+    .Sidebar_Paper:has([data-fit-list] > :nth-child(3)):not(:has([data-fit-more][aria-expanded='true'])) {
       flex: 1 1 auto;
       min-height: 0;
       & :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list])) {
@@ -1489,8 +1489,19 @@
         margin-block: calc(-1 * var(--nav-corner, 0px));
         overflow: visible clip;
       }
-      &:has([data-fit-more]:not([hidden])) :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list]), [data-fit-list]) {
-        flex-grow: 1;
+      /* Cut to More, the list takes the room left and never less than More
+         itself, past which the whole side scrolls. */
+      &:has([data-fit-more]:not([hidden])) {
+        min-height: auto;
+        & :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list])) {
+          flex-grow: 1;
+          min-height: auto;
+        }
+        & [data-fit-list] {
+          flex: 1 1 calc(max(2.75rem, var(--tap)) + 2 * var(--nav-corner, 0px));
+          min-height: calc(max(2.75rem, var(--tap)) + 2 * var(--nav-corner,
+            0px));
+        }
       }
     }
   }
@@ -1518,7 +1529,7 @@
   .Sidebar_Whose {
     grid-template-columns: minmax(0, 1fr);
   }
-  .Sidebar_Whose > :is(.Identity, .Identity_Add),
+  .Sidebar_Whose > .Identity,
   .Sidebar_Whose .Select_Button {
     display: grid;
     align-items: center;
@@ -1534,24 +1545,30 @@
   .Sidebar_Whose > .Identity {
     padding-block: .45rem;
   }
-  .Sidebar_Whose > .Identity_Add .Icon {
-    justify-self: center;
-  }
   /* The connect dialog's space switcher is sized to the space it shows. */
   .Connect_Space {
     width: fit-content;
     max-width: 100%;
-  }
-  .Sidebar_Title {
-    margin: 0 .6rem;
-    font-size: 1.25rem;
-    font-weight: 800;
   }
   .Sidebar_Group {
     margin: .25rem .6rem 0;
     color: var(--muted);
     font-size: var(--fine);
     font-weight: 800;
+  }
+  .Sidebar_Person {
+    border-radius: 50%;
+  }
+  .Sidebar_Heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-right: var(--nav-gap);
+  }
+  .Sidebar_All {
+    flex: none;
+    margin-block: -.4rem;
+    color: var(--muted);
   }
   .Sidebar_None {
     margin: 0 .6rem;
@@ -1564,6 +1581,9 @@
   }
   .Sidebar_Count {
     margin-left: auto;
+  }
+  .Sidebar_Count[hidden] {
+    display: none;
   }
   .Sidebar_Foot {
     display: grid;
@@ -1583,33 +1603,6 @@
   .Sidebar_Fold {
     display: flex;
     margin: 0;
-  }
-  /* In the side's scrolling column at the kit's height, never shrunk to its
-     line where the column is full; as wide as its words, up to the column. */
-  .Sidebar_Back {
-    flex: none;
-    gap: .4rem;
-    max-width: 100%;
-    align-self: start;
-  }
-  .Sidebar_Way {
-    display: flex;
-    flex-flow: row-reverse wrap;
-    justify-content: flex-end;
-    column-gap: .25em;
-    min-width: 0;
-    height: 1.25em;
-    overflow: hidden;
-    line-height: 1.25;
-  }
-  .Sidebar_To {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .Sidebar_Before {
-    white-space: nowrap;
   }
   @media (min-width: 701px) {
     .Sidebar {
@@ -1649,17 +1642,10 @@
     .Sidebar-rail .Sidebar_Brand {
       left: calc(50% - 18px);
     }
-    .Sidebar-rail .Sidebar_Back {
-      align-self: center;
-      inline-size: max(var(--control-height), var(--tap));
-      justify-content: center;
-      padding: 0;
-    }
     .Sidebar_Brand > img {
       flex: none;
     }
     .Sidebar_Label,
-    .Sidebar_Title,
     .Sidebar_Group,
     .Sidebar_None,
     .Sidebar_Whose > .Identity .Identity_Text,
@@ -1675,15 +1661,15 @@
         transition-delay: 0s;
       }
     }
-    .Sidebar-rail :is(.Sidebar_Title, .Sidebar_Group, .Sidebar_None) {
+    .Sidebar-rail :is(.Sidebar_Group, .Sidebar_None) {
       height: 0;
       margin-block: 0 -.4rem;
     }
-    .Sidebar-rail .Sidebar_Title {
-      margin-bottom: -.75rem;
+    .Sidebar-rail .Sidebar_All {
+      display: none;
     }
     /* A plain count goes with the words; what waits stays, on the icon. */
-    .Sidebar-rail :is(.Sidebar_Way, .Sidebar_Count.Badge-quiet) {
+    .Sidebar-rail .Sidebar_Count.Badge-quiet {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1704,7 +1690,7 @@
       margin-inline: 0;
     }
     .Sidebar_Whose .Select_Button,
-    .Sidebar_Whose > :is(.Identity, .Identity_Add) {
+    .Sidebar_Whose > .Identity {
       max-inline-size: var(--nav-width);
       margin-inline: auto;
       inline-size: 100%;
@@ -1713,7 +1699,7 @@
         grid-template-columns var(--nav-fold) var(--ease-out),
         column-gap var(--nav-fold) var(--ease-out);
     }
-    .Sidebar-rail .Sidebar_Whose > :is(.Identity, .Identity_Add),
+    .Sidebar-rail .Sidebar_Whose > .Identity,
     .Sidebar-rail .Sidebar_Whose .Select_Button {
       max-inline-size: max(var(--control-height), var(--tap));
       block-size: max(var(--control-height), var(--tap));
@@ -1919,5 +1905,15 @@
       width: 4.5rem;
       margin-left: -1rem;
     }
+  }
+}
+
+/* Help and Sign out, under the pages of Your account. */
+@layer sections {
+  .Account_Tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--half-gap);
   }
 }

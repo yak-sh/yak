@@ -182,7 +182,7 @@ let sided = async (
   )
   let lines = [
     ...document.querySelectorAll(
-      '.Sidebar :is(.Sidebar_Brand, .Identity b, .SideNav_Link:not([hidden]), .Sidebar_Group)',
+      '.Sidebar :is(.Sidebar_Brand, .Select_Value, .SideNav_Link:not([hidden]), .Sidebar_Group)',
     ),
   ]
   // A link says its label; a mark beside it (Open, a count) is not its name.
@@ -430,6 +430,17 @@ test('the sidebar and Apps page ask for the same app icons', () => {
 
 test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the apps and Manage', () => {
   let op = space.operator
+  let manage = [
+    ['Apps', 'apps'],
+    ['People', 'people'],
+    ['Visits', 'visits'],
+    ['Connections', 'connections'],
+    ['Operator settings', 'operator'],
+    ['Space settings', 'settings'],
+    ['Domains', 'domains'],
+    ['Billing', 'billing'],
+    ['Trash', 'trash'],
+  ] as const
   assertEquals(owner.said, [
     'yaks.app',
     'Township',
@@ -437,6 +448,8 @@ test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the
     op,
     'Tasks',
     'Updates',
+    'Manage',
+    ...manage.map(([label]) => label),
     'Edit apps',
     'Recipe box',
     'Holdfast',
@@ -444,7 +457,7 @@ test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the
     'Chores',
     'Garden log',
     'RSVP',
-    'Manage',
+    'Your account',
   ])
   // Each app opens beside the conversation on screen.
   assertEquals(owner.to, {
@@ -462,6 +475,10 @@ test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the
     'Garden log': aboutPath('clerk', 'app4'),
     RSVP: aboutPath('clerk', 'app5'),
     Manage: managePath('apps', 'clerk'),
+    ...Object.fromEntries(
+      manage.map(([label, view]) => [label, managePath(view, 'clerk')]),
+    ),
+    'Your account': managePath('account'),
   })
   // The conversation on screen is the side's current tab.
   assertEquals(
@@ -469,15 +486,24 @@ test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the
     op,
   )
   assertEquals(
-    owner.document.querySelector('#side-apps')?.nextElementSibling
-      ?.hasAttribute('data-fit-list'),
+    !!owner.document.querySelector('[data-side-part="side-apps"]')
+      ?.querySelector('[data-fit-list][aria-labelledby="side-apps"]'),
     true,
   )
   // A member may open none of the settings but the Operator's.
-  assertEquals(member.said, owner.said)
+  let others = manage.map(([label]) => label)
+    .filter((label) => label != 'Operator settings')
+  assertEquals(
+    member.said,
+    owner.said.filter((s) => !others.some((label) => label == s)),
+  )
   assertEquals(member.to.Manage, managePath('operator', 'clerk'))
-  // The platform's admin alone has Admin, after Manage.
-  assertEquals(admin.said, [...owner.said, 'Admin'])
+  // The platform's admin alone has Admin, above their account.
+  assertEquals(admin.said, [
+    ...owner.said.slice(0, -1),
+    'Admin',
+    'Your account',
+  ])
   assertEquals(admin.to.Admin, '/admin')
 })
 
@@ -784,9 +810,9 @@ test("the chat app says whose Operator it is, and opens another space's", () => 
       ],
     )
     assertEquals(
-      [...document.querySelectorAll('.Sidebar_Whose .Menu_Item')].map((a) =>
-        a.getAttribute('href')
-      ),
+      [...document.querySelectorAll('.Sidebar_Whose [data-space-choice]')].map((
+        a,
+      ) => a.getAttribute('href')),
       [
         ...(at == mill ? [chatPath('mill')] : []),
         chatPath('clerk'),
@@ -1328,7 +1354,8 @@ test('what needs the person is counted once, in the side the settings pages shar
       [...document.querySelectorAll('.Badge:not([hidden], .Badge-quiet)')].map((
         b,
       ) => b.closest('.Frame_Menu') ? 'menu' : b.closest('#menu') && 'side'),
-      ['side', 'menu'],
+      // Updates in the side, that space in its selector, and Menu.
+      ['side', 'side', 'menu'],
     )
     let menu = document.querySelector('.Frame_Bar .Frame_Menu')!
     // it reads as the desk's does (home_test.ts), with the count

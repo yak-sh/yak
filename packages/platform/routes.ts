@@ -65,6 +65,7 @@ export let APPROVE = '/approve'
 export let ACCOUNT = 'account'
 // The router, headings, sidebar and site search read the same page names.
 let accountPages = {
+  account: 'Your account',
   profile: 'Profile',
   friends: 'Friends',
   invite: 'Invite a friend',
@@ -81,7 +82,7 @@ let talkPages = {
 let spacePages = {
   apps: 'Apps',
   new: 'New app',
-  operator: 'Operator',
+  operator: 'Operator settings',
   ...talkPages,
   people: 'People',
   connections: 'Connections',
@@ -249,7 +250,9 @@ export let managePath = (
   view: Setting,
   space?: string,
 ): string =>
-  accountView(view)
+  view == ACCOUNT
+    ? `${MANAGE}/${ACCOUNT}`
+    : accountView(view)
     ? `${MANAGE}/${ACCOUNT}/${view}`
     : space
     ? `${MANAGE}/${encodeURIComponent(space)}/${view}`
@@ -639,7 +642,7 @@ export let managed = (path: string): Managed | null => {
   if (!one) return { first: true }
   if (one == ACCOUNT) {
     return !two
-      ? { account: 'profile' }
+      ? { account: 'account' }
       : (ACCOUNT_VIEWS as string[]).includes(two)
       ? { account: two as AccountView }
       : null

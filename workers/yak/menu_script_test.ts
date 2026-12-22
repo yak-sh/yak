@@ -70,7 +70,7 @@ test('focus moving outside the open menu closes it', async () => {
   p.opened()
   p.focus('.Menu_Item')
   assertEquals(p.isOpen(), true)
-  p.focus('.Sidebar_Foot button[type="submit"]')
+  p.focus('.Sidebar_Foot a')
   assertEquals(p.isOpen(), false)
 })
 

@@ -12,9 +12,12 @@ import {
 } from '@yaks/ui/parts'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
-// space never compiles them. Its sidebar is composed by desk-sidebar.ts.
+// space never compiles them. Its sidebar is the one every
+// signed-in page has (@yaks/platform/side-tree).
 import { SearchButton } from '@yaks/platform/site-header'
-import { deskSide } from './desk-sidebar.ts'
+import { Sidebar } from './sidebar.ts'
+import { sideTree } from '@yaks/platform/side-tree'
+import { accountPage } from '@yaks/platform/account-view'
 import {
   accountFrame,
   type DeskFrame,
@@ -26,6 +29,7 @@ import {
 import { AGENT } from './docs.ts'
 import { icons } from '@yaks/platform/icons'
 import { createElement as h } from 'react'
+import { NAMES } from '@yaks/ui/navigate'
 import { LONGEST } from '@yaks/persona/name'
 import {
   connectionsSearch,
@@ -70,8 +74,10 @@ import {
 import {
   accountView,
   chatPath,
+  dashboardPath,
   MANAGE,
   managePath,
+  type Setting,
   viewTitles as titles,
 } from '@yaks/platform/routes'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
@@ -110,6 +116,30 @@ import {
 let picked = (at: DeskPage) =>
   at.spaces?.find((s) => s.slug == at.space) ??
     { slug: at.space, title: '', owner: !at.member, own: false }
+let deskSide = (at: DeskPage, view: Setting, env: Host, readOnly: boolean) => {
+  let here = managePath(view, at.space)
+  return h(Sidebar, {
+    base: url(env),
+    home: dashboardPath(at.space),
+    label: 'Menu',
+    fold: readOnly
+      ? undefined
+      : { collapsed: !!at.panes?.collapsed, back: here },
+    ...sideTree(env, {
+      person: at.person,
+      spaces: at.spaces,
+      binned: at.binned,
+      shops: at.shops,
+      support: at.supportAvailable,
+      ...at.side,
+    }, {
+      here: picked(at),
+      space: at.side?.eid ?? at.spaceEid ?? '',
+      at: here,
+      setting: view,
+    }),
+  })
+}
 let named = (s: Pick<Picked, 'slug' | 'title'>) => s.title || s.slug
 
 // Each page graph view keeps its sections in a stack through redraws.
@@ -168,6 +198,7 @@ export let deskFrame = (
       }
       : undefined,
     side: at.sidebar,
+    updates: at.person ? {} : undefined,
     title: at.title,
     sub: at.sub,
     search: at.search,
@@ -470,7 +501,17 @@ export let desk = (
   // The line over the title names whose the page is: the person's own, or
   // the space it changes.
   let space = accountView(view) ? null : picked(at)
-  let whose = space ? named(space) : 'Your account'
+  let whose = space
+    ? named(space)
+    : view == 'account'
+    ? at.side?.name || 'yaks.app'
+    : 'Your account'
+  // One of the person's own pages leads back to their account.
+  let over: Kids = space || view == 'account' ? whose : h(
+    'a',
+    { href: managePath('account'), [NAMES]: titles.account },
+    whose,
+  )
   // A press on one of the side's space's pages names that space over its
   // title, from the person's own pages too, and one on their own pages names
   // those.
@@ -508,6 +549,7 @@ export let desk = (
   let visits = view == 'visits' ? visitsPage(at, site) : null
   let search: Kids = visits?.search
   let body: Kids = visits?.body ?? null
+  if (view == 'account') body = accountPage(env)
   if (view == 'profile') body = profile(at, env)
   if (view == 'friends') body = friendsPage(at)
   if (view == 'shared') {
@@ -584,7 +626,7 @@ export let desk = (
         }
         : undefined,
       title: titles[view],
-      sub: whose,
+      sub: over,
       search,
       actions: view == 'apps'
         ? h(
@@ -607,7 +649,7 @@ export let desk = (
         Head.Page,
         {
           className: 'Desk_Head',
-          eyebrow: whose,
+          eyebrow: over,
           title: titles[view],
           actions: [
             h(SearchButton, { key: 'search' }),

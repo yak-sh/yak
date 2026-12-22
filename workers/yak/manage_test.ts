@@ -614,7 +614,10 @@ test('the side collapses to its icons on every settings page, and opens again', 
     for (let a of links) {
       let label = a.querySelector('.SideNav_Label')?.textContent
       assert(a.closest('.SideNav')!.classList.contains('SideNav-rail'), label)
-      assert(a.querySelector('.Icon, img'), `${label} has an icon`)
+      assert(
+        a.querySelector('.Icon, img, .Identity_Avatar'),
+        `${label} has an icon`,
+      )
       assertEquals(a.getAttribute('data-tip'), label)
     }
     let button = page.querySelector('#menu .Sidebar_Folder')!
@@ -1081,7 +1084,7 @@ test('the Manage pages put their primary actions beside the page title', async (
     let [view, title, action] of [
       ['apps', 'Apps', 'New app'],
       ['connections', 'Connections', null],
-      ['operator', 'Operator', 'Open chat'],
+      ['operator', 'Operator settings', 'Open chat'],
       ['billing', 'Billing', null],
     ] as const
   ) {
@@ -1321,8 +1324,8 @@ test('every manage page’s side lists the same entries', async () => {
   let side = async (path: string) => {
     let res = await site.at('yaks.app', path, { headers: { cookie } })
     let { document } = parseHTML(await res.text())
-    return [...document.querySelectorAll('[aria-labelledby="side-space"] a')]
-      .map((a) => a.textContent?.trim())
+    return [...document.querySelectorAll('.SideNav_Tree .SideNav_Label')]
+      .map((a) => a.textContent)
   }
   let space = await side(managePath('settings', sharedPicker.slug))
   assert(space.includes('Selling'), String(space))

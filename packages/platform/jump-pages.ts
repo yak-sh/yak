@@ -78,7 +78,7 @@ export let pageDestinations = (
   if (!signedIn) return []
   let found = updates('All updates', talkPath('updates'))
   let page = (key: Page, href: string, space?: Place) => {
-    let title = key == 'operator' ? 'Operator settings' : viewTitles[key]
+    let title = viewTitles[key]
     let keywords = [
       space?.slug,
       key == 'invite' && 'invite',

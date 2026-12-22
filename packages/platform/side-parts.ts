@@ -8,9 +8,13 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
+// @ts-types="@yaks/ui/lucide"
+import ArrowRight from 'lucide/dist/esm/icons/arrow-right.mjs'
+// @ts-types="@yaks/ui/lucide"
+import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -23,6 +27,7 @@ import Plus from 'lucide/dist/esm/icons/plus.mjs'
 import { Badge } from '@yaks/ui/Badge'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
+import { IconButton } from '@yaks/ui/IconButton'
 import { Identity } from '@yaks/ui/Identity'
 import { Menu } from '@yaks/ui/Menu'
 import { Select } from '@yaks/ui/Select'
@@ -34,7 +39,6 @@ import {
   chatPath,
   managePath,
   type MarkedApp,
-  type Setting,
   talkPath,
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
@@ -70,6 +74,13 @@ export type Item = {
   menu?: string
   /** How many there are, a plain number. */
   count?: number
+  /** What `count` counts, where the browser counts it again: worn at none
+   * too, hidden (./side-browser.ts `tallied`). */
+  tally?: string
+  /** The person whose initial stands in the icon's place. */
+  avatar?: { person: string; name: string }
+  /** The pages listed under it, its `SideNav.Group`. */
+  items?: Item[]
   /** How many of the person's Updates wait on them in the space `slug`, or
    * across their spaces where it has none, on the red badge
    * (`acrossBadge`). */
@@ -87,6 +98,8 @@ export type Section = {
   fit?: boolean
   items: Item[]
   empty?: string
+  /** Where its heading's arrow leads: the page of everything it lists. */
+  all?: { href: string; label: string }
 }
 
 let glyph = (of: IconNode) => h(Icon, { of })
@@ -121,8 +134,30 @@ export let acrossBadge = (
   )
 }
 
-/** One item's link, or its form's button for a `submit` item. */
-export let link = (at: Item) => {
+let mark = (at: Item) =>
+  at.avatar
+    ? h(
+      Identity.Avatar,
+      {
+        mod: 'small',
+        className: 'Sidebar_Person',
+        person: at.avatar.person,
+        'aria-hidden': 'true',
+      },
+      [...at.avatar.name][0].toUpperCase(),
+    )
+    : at.image
+    ? h(
+      'span',
+      { className: 'Sidebar_Icon', ...at.image.backdrop },
+      h('img', { ...at.image.image, width: 24, height: 24 }),
+    )
+    : glyph(at.icon)
+
+/** One item's link, its form's button for a `submit` item, or its link over
+ * the pages of its own (`items`). */
+export let link = (at: Item): ReactNode => {
+  let within = at.items?.some((i) => i.current)
   let node = h(
     SideNav.Link,
     {
@@ -141,8 +176,8 @@ export let link = (at: Item) => {
       // image and its fit (@yaks/ui/navigate `morph`).
       'data-key': at.app?.slug,
       ...at.menu ? menuOf(at.menu) : {},
-      mod: at.current && 'on',
-      'aria-current': at.current ? 'page' : undefined,
+      mod: at.current ? 'on' : within && 'within',
+      'aria-current': at.current ? 'page' : within ? 'true' : undefined,
       'aria-controls': at.controls,
       target: at.target,
       rel: at.target == '_blank' ? 'noopener' : undefined,
@@ -150,21 +185,41 @@ export let link = (at: Item) => {
     h(
       SideNav.Mark,
       {},
-      at.image
-        ? h(
-          'span',
-          { className: 'Sidebar_Icon', ...at.image.backdrop },
-          h('img', { ...at.image.image, width: 24, height: 24 }),
-        )
-        : glyph(at.icon),
+      mark(at),
     ),
     h(SideNav.Label, null, at.label),
     at.across
       ? acrossBadge(at.across, 'Sidebar_Count')
       : at.count != null
-      ? h(Badge, { mod: 'quiet', className: 'Sidebar_Count' }, at.count)
+      ? h(Badge, {
+        mod: 'quiet',
+        className: 'Sidebar_Count',
+        'data-tally': at.tally,
+        hidden: at.tally && !at.count || undefined,
+      }, at.count)
       : null,
   )
+  if (at.items) {
+    return h(
+      SideNav.Group,
+      {},
+      node,
+      h(SideNav.Toggle, {
+        type: 'button',
+        'aria-label': `${at.label} pages`,
+        'aria-expanded': !!within,
+      }),
+      h(
+        SideNav.Tree,
+        {
+          role: 'group',
+          'aria-label': at.label,
+          hidden: !within || undefined,
+        },
+        at.items.map(link),
+      ),
+    )
+  }
   return at.submit
     ? h(
       Form,
@@ -200,7 +255,22 @@ export let section = (at: Section, collapsed: boolean) =>
     'div',
     { className: 'Sidebar_Section', 'data-side-part': at.id },
     at.heading
-      ? h('h3', { className: 'Sidebar_Group', id: at.id }, at.label)
+      ? h(
+        'div',
+        { className: 'Sidebar_Heading' },
+        h('h3', { className: 'Sidebar_Group', id: at.id }, at.label),
+        at.all
+          ? h(IconButton, {
+            mod: 'quiet',
+            className: 'Sidebar_All',
+            of: ArrowRight,
+            href: at.all.href,
+            type: undefined,
+            label: at.all.label,
+            'aria-label': at.all.label,
+          })
+          : null,
+      )
       : null,
     at.items.length
       ? h(
@@ -249,7 +319,7 @@ export let countOf = (
     : [...counts.values()].reduce((n, c) => n + c, 0))
 
 // The space selector over `all`, holding `here`: each space opens at `to`,
-// `make` follows the list, and `about` leads the line under each space's name
+// `more` follow the list (a new space, the space's site), and `about` leads the line under each space's name
 // (the dashboard's side, and the Operator's chat app, which names each
 // space's Operator: operator-page.ts `chatPage`), and `ask` heads the list
 // (the connect dialog asks where a connection goes: desk-pages.ts `to`).
@@ -260,7 +330,7 @@ export let choice = (
   here: Picked,
   all: Picked[],
   to: (s: Picked) => string,
-  make: { href: string; label: string } | null = null,
+  more: { href: string; label: string; icon: IconNode; target?: string }[] = [],
   about: (s: Picked) => string = () => '',
   ask = 'Which space do you want to work in?',
   counted = false,
@@ -278,8 +348,8 @@ export let choice = (
       ),
     ]
   }
-  if (all.length < 2) {
-    return [
+  if (all.length < 2 && !more.length) {
+    return (
       h(
         Identity,
         {
@@ -289,16 +359,8 @@ export let choice = (
           tabIndex: 0,
         },
         box(here, '', 'small'),
-      ),
-      make
-        ? h(
-          Identity.Add,
-          { href: make.href, 'data-tip': make.label },
-          glyph(Plus),
-          h('span', { className: 'Sidebar_Label' }, make.label),
-        )
-        : null,
-    ]
+      )
+    )
   }
   return h(
     Menu.Fold,
@@ -333,18 +395,18 @@ export let choice = (
             : null,
         )
       ),
-      make
-        ? h(
+      more.map((at) =>
+        h(
           Select.Option,
-          { href: make.href, 'aria-selected': 'false' },
+          { href: at.href, target: at.target, 'aria-selected': 'false' },
           h(
             Identity.Avatar,
             { mod: 'plain', 'aria-hidden': 'true' },
-            glyph(Plus),
+            glyph(at.icon),
           ),
-          h(Identity.Text, {}, h(Identity.Name, {}, make.label)),
+          h(Identity.Text, {}, h(Identity.Name, {}, at.label)),
         )
-        : null,
+      ),
     ),
   )
 }
@@ -357,9 +419,9 @@ export type SideView = {
   /** The space the side is in, as it is drawn where the person's spaces do
    * not say it. */
   here: Picked
-  /** The Operator's side: the space's eid, whose apps it lists, the
-   * conversation open, the app beside it, whether every space's Updates is
-   * the page, and where the space's apps answer. */
+  /** The space's eid, whose apps it lists, the conversation open, the app
+   * beside it, whether every space's Updates is the page, where the space's
+   * apps answer, and the page's address, which switching space keeps. */
   talk?: {
     space: string
     open: string
@@ -368,8 +430,6 @@ export type SideView = {
     at: string
     here?: string
   }
-  /** The dashboard's side: the setting open. */
-  desk?: { view: Setting }
   /** How many of the person's Updates waited on them in each space, by
    * slug, where the page read them to draw its badges: the side draws them
    * so until the page graph says them, rather than hiding them meanwhile. */
@@ -415,27 +475,26 @@ export let sideParts = (
   counts: Counts | undefined = view.counts &&
     new Map(Object.entries(view.counts)),
 ): Parts => {
-  let { talk, desk } = view
+  let { talk } = view
   let here = spaces.find((s) => s.slug == view.here.slug) ?? view.here
   let all = spaces.some((s) => s.slug == here.slug) ? spaces : [here, ...spaces]
-  if (desk) {
-    let { view: open } = desk
-    return {
-      picker: choice(
-        here,
-        spaces,
-        (s) => switchPage({ href: managePath(open, here.slug) }, s),
-        { href: managePath('space'), label: 'New space' },
-      ),
-    }
-  }
   let operator = here.operator ?? ''
   return {
     picker: choice(
       here,
       all,
       (s) => switchPage({ href: talk?.here ?? chatPath(here.slug) }, s),
-      null,
+      [
+        { href: managePath('space'), label: 'New space', icon: Plus },
+        ...talk?.at
+          ? [{
+            href: `${talk.at}/`,
+            label: `Open ${new URL(talk.at).host}`,
+            icon: ExternalLink,
+            target: '_self',
+          }]
+          : [],
+      ],
       (s) => s.operator ?? '',
       undefined,
       true,

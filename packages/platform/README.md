@@ -954,16 +954,17 @@ module that draws them and a `-browser` module that runs it in the browser.
   `sale-recovery`, `donation-loans`, `fundraising`, `fundraising-orders`,
   `giving`, `giving-view`, `giving-pages`, `giving-browser`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
-  `profile-view`, `profile-browser`, `shared-view`, `shared-browser`,
-  `friends-view`, `friends-browser`, `agents`, `agent-guide`, `agents-view`,
-  `agents-browser`, `invite-view`, `invite-binding`, `invite-browser`,
-  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
-  `credential-draft-move`, `passkeys`, `passkey-browser`, `consent`.
+  `profile-view`, `profile-browser`, `account-view`, `shared-view`,
+  `shared-browser`, `friends-view`, `friends-browser`, `agents`, `agent-guide`,
+  `agents-view`, `agents-browser`, `invite-view`, `invite-binding`,
+  `invite-browser`, `settings-drafts`, `settings-drafts-browser`,
+  `credential-drafts`, `credential-draft-move`, `passkeys`, `passkey-browser`,
+  `consent`.
 - Administration: `admin-nav`, `admin-visits`, `admin-visits-view`.
 - Updates and tasks: `updates-view`, `updates-day`, `update-rows`,
   `update-waiting`, `updates-browser`, `updates-list-browser`, `tasks-view`,
   `task-rows`, `talk-views`, `talk-views-browser`, `work-standing`.
-- Sidebar and the panes beside an app: `side-rows`, `side-parts`,
+- Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
   `side-browser`, `sidecar-view`, `app-sidecar`, `app-sidecar-view`,
   `app-canvas`, `app-canvas-view`, `app-canvas-browser`, `app-window-view`,
   `edit-mode`, `feedback-corner`, `presence`, `friends-corner`,

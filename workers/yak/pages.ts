@@ -726,6 +726,8 @@ type Listed = MarkedApp & {
 
 export type { Picked }
 
+import type { SideFacts } from '@yaks/platform/side-tree'
+
 export type DeskPage = {
   /** the space the page is in, or on a page of the person's own, the one the
    * side's selector holds */
@@ -787,6 +789,9 @@ export type DeskPage = {
   spaces?: Picked[]
   /** the Operator page's content (operator-page.ts `operatorBody`) */
   operator?: string
+  /** what the side says of the person and the space it is in, beside what
+   * the page holds (@yaks/platform/side-tree) */
+  side?: Pick<SideFacts, 'apps' | 'name' | 'admin'> & { eid?: string }
   /** a member of the space who does not own it: of its pages they may open
    * only the Operator, so the side links only that */
   member?: boolean

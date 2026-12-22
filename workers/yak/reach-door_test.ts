@@ -1410,7 +1410,7 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
     let side = () => ({
       spaces: [
         ...document.querySelectorAll(
-          '.Sidebar_Whose .Select_Value, .Sidebar_Whose .Identity_Name',
+          '.Sidebar_Whose .Select_Value, [data-space-choice] .Identity_Name',
         ),
       ].map((n) => n.textContent),
       apps: [
@@ -1549,7 +1549,7 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
       // lines a turn apart, so the side and the counts move in turn.
       await until(() => !side().across && !('club' in counts()))
       equal(counts(), { ada: 2 })
-      equal(side().spaces, ['ada'])
+      equal(side().spaces, ['ada', 'ada'])
       equal(badge(), null)
       equal(watch.value.length, 1)
       equal(spaces.value.length, 1)

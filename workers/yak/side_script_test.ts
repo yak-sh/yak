@@ -28,7 +28,10 @@ let page = (
     setItem: (key: string, value: string) => saved.set(key, value),
   }
   Object.defineProperty(document, 'defaultView', {
-    value: Object.create(window, { localStorage: { value: localStorage } }),
+    value: Object.create(window, {
+      localStorage: { value: localStorage },
+      location: { value: new URL('https://yaks.app/manage/dana/apps') },
+    }),
   })
   let front = client(loadVocab(docs), [], { vault: false, wireVault: false })
   let sent: string[] = []

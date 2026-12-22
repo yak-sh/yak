@@ -1,7 +1,7 @@
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'
 import { equal, test } from '@yaks/testing'
-import { type Browsing, PAGE, start } from '@yaks/ui/navigate'
+import { type Browsing, CHOOSING, PAGE, start } from '@yaks/ui/navigate'
 import { DOMParser, parseHTML } from 'linkedom'
 import { bindSidebar, sidebar } from './sidebar-browser.ts'
 import { sidebarScript } from './sidebar.ts'
@@ -93,5 +93,59 @@ test("a pending choice survives a late answer, a held page and a new document's 
   } finally {
     stop()
     clientGraph.close()
+  }
+})
+
+test('a group opens with the page it holds, and keeps the fold its toggle left', () => {
+  let { document: doc, window } = parseHTML(
+    `<html><body><aside data-sidebar="dana"><nav class="SideNav">
+<a class="SideNav_Link" href="/home">Home</a>
+<div class="SideNav_Group"><a class="SideNav_Link" href="/apps">Manage</a>
+<button class="SideNav_Toggle" aria-expanded="false"></button>
+<div class="SideNav_Tree" hidden><a class="SideNav_Link" href="/apps">Apps</a>
+<a class="SideNav_Link" href="/people">People</a></div></div>
+</nav></aside></body></html>`,
+  )
+  let graph = client(loadVocab(docs), [], { vault: false, wireVault: false })
+  let saved = new Map<string, string>()
+  let location = new URL('https://example.org/people')
+  Object.defineProperty(doc, 'defaultView', {
+    value: Object.create(window, {
+      localStorage: {
+        value: {
+          getItem: (key: string) => saved.get(key) ?? null,
+          setItem: (key: string, value: string) => saved.set(key, value),
+        },
+      },
+      location: { value: location },
+    }),
+  })
+  let shown = () => [
+    !doc.querySelector('.SideNav_Tree')!.hasAttribute('hidden'),
+    doc.querySelector('.SideNav_Toggle')!.getAttribute('aria-expanded'),
+    doc.querySelector('[aria-current=page]')?.textContent,
+    !!doc.querySelector('.SideNav_Link-within'),
+  ]
+  let press = () =>
+    doc.querySelector('.SideNav_Toggle')!.dispatchEvent(
+      new window.Event('click', { bubbles: true }),
+    )
+  let choose = (path: string) =>
+    doc.dispatchEvent(
+      new window.CustomEvent(CHOOSING, { detail: new URL(path, location) }),
+    )
+  let stop = bindSidebar(doc, () => graph, () => Promise.resolve(true))
+  try {
+    equal(shown(), [true, 'true', 'People', true])
+    press()
+    equal(shown(), [false, 'false', 'People', true])
+    equal(JSON.parse(saved.get('yak:sidebar:dana')!).open, false)
+    choose('/home')
+    equal(shown(), [false, 'false', 'Home', false])
+    choose('/apps')
+    equal(shown(), [true, 'true', 'Apps', true])
+  } finally {
+    stop()
+    graph.close()
   }
 })
