@@ -24,22 +24,25 @@ test('a page-only row is kept across a reload and never sent', async () => {
     value: fakeDb(),
   })
   let sent: unknown[] = []
-  let open = () => {
+  let open = (
+    identity = () => Promise.resolve<string | null>(null),
+    time = clock(),
+  ) => {
     let { client, server } = pair()
     server.emit('open')
     client.emit('open')
     return appClient({
       url: 'https://vale.test/api/',
-      clock: clock(),
+      clock: time,
       connect: () => client,
       fetch: () => Promise.reject(new Error('Unexpected request')),
       read: () => Promise.reject(new Error('Unexpected read')),
       line: (q) => q,
       vocabulary: () => Promise.resolve(wordsOf(vocab.docs)),
-      identity: () => Promise.resolve(null),
+      identity,
       send: (_key, entities) => {
         sent.push(...entities)
-        return Promise.reject(new Error('Unexpected write'))
+        return Promise.resolve({ ok: true, aliases: {}, bundles: entities })
       },
       recover: false,
       engine: () => Promise.resolve(engine),
@@ -51,9 +54,16 @@ test('a page-only row is kept across a reload and never sent', async () => {
   try {
     await first.apply({ entity: { eid: spot }, local: {}, seen: { x: 1 } })
     first.close()
-    next = open()
+    // Who is signed in names the vault, and here the answer is slow.
+    let who = Promise.withResolvers<string | null>()
+    let time = clock()
+    next = open(() => who.promise, time)
+    await next.prepareEdits()
     // The patch does not repeat the mark: the row this browser kept wears it.
-    await next.apply({ entity: { eid: spot }, seen: { x: 2 } })
+    let patched = next.apply({ entity: { eid: spot }, seen: { x: 2 } })
+    await time.advance(60_000)
+    who.resolve(null)
+    await patched
     let rows = await next.query('.seen&.local') as unknown as {
       seen: unknown
     }[]

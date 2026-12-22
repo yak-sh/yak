@@ -544,16 +544,6 @@ export let appClient = (opts: Options) => {
     update()
     return Object.assign(watching.close, { ready: watching.first })
   }
-  // The wait for this browser's rows is bounded: who is signed in names the
-  // vault, and a slow answer holds no write for long.
-  let restored = (restoring: Promise<void>) =>
-    new Promise<void>((done) => {
-      let cancel = opts.clock.after(2000, () => done())
-      void restoring.then(() => {
-        cancel()
-        done()
-      })
-    })
   let applying = 0
   let write = async (
     patches: Patch | Patch[],
@@ -568,11 +558,12 @@ export let appClient = (opts: Options) => {
     try {
       let bundles = input as Bundle[]
       // A row the page does not hold may be one this browser keeps, and a
-      // patch to it is the store's until it is back.
+      // patch that does not repeat `local` would go to the store, so it waits
+      // for the vault. Nothing is delivered before who is signed in is known.
       if (
         restoring &&
         bundles.some((b) => b?.entity?.eid && !page.ent(b.entity.eid))
-      ) await restored(restoring)
+      ) await restoring
       if (
         server || bundles.some((b) =>
           typeof b?.entity?.eid !== 'string' ||
