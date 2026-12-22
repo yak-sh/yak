@@ -46,6 +46,11 @@ export let apex = (host: string): boolean => {
     (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
 }
 
+// The domain name a www hostname stands for, `herbusiness.com` for
+// `www.herbusiness.com`, or null for any other name.
+let bareOf = (host: string): string | null =>
+  host.startsWith('www.') && apex(host.slice(4)) ? host.slice(4) : null
+
 // A www name takes no mail: its CNAME leaves no room for an MX, and nobody
 // writes to an address there.
 let takesMail = (host: string) => !host.startsWith('www.')

@@ -380,6 +380,8 @@ let boot = async (
       // The Visits dataset, kept in memory: what the kernel counts (views.ts,
       // funnel.ts) is read off `views`.
       VIEWS: views,
+      // A connected domain's site, which answers (domain-zone.ts `answers`).
+      SITE_FETCH: () => Promise.resolve(new Response(null)),
       // A model that says nothing, priced from a page of our own: an app's
       // break starts its space's Operator (unseen.ts `fix`), and no test
       // reaches Workers AI or its catalogue.
