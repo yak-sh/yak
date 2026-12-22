@@ -1,9 +1,21 @@
 # @yaks/file
 
-Files as entities. A **file** is a path read in a **root**, and anything in the
-graph refers to it by its eid instead of repeating the path. A **place** in a
-file is the lines an entity sits at. A **look** at a volume says how full it is
-and what fills it, one a day.
+`@yaks/file` records files as entities, so anything in the graph can refer to
+one by its eid instead of repeating its path. It also measures how full a
+computer's disks are and what fills them.
+
+```sh
+deno add jsr:@yaks/file
+```
+
+## Terms
+
+- A **file** is a path read in a root.
+- A **root** is any entity paths are read in, such as a repository or a volume.
+- A **volume** is a filesystem as a [machine](../machine/README.md) mounts it.
+- A **place** is the lines of a file an entity sits at (`lines`).
+- A **look** says how full a volume is on one day and what fills it
+  (`occupancy`).
 
 ## Components
 
@@ -32,16 +44,22 @@ those numbers, holding the text it quoted as `content{body}`.
 
 ## Placing a path
 
+The main export is pure. It derives eids, places an absolute path on a mount,
+and says a size in bytes as a reader takes it in:
+
 ```ts
-import { fileOf, joined, placed, volumeOf } from '@yaks/file'
-import { assertEquals } from '@std/assert'
+import { fileOf, joined, onVolume, placed, size, volumeOf } from '@yaks/file'
+import { equal } from '@yaks/testing'
 
 let at = placed(['/', '/mnt/data'], '/mnt/data/photos/cat.jpg')
-assertEquals(at, { mount: '/mnt/data', path: 'photos/cat.jpg' })
-assertEquals(joined(at!.mount, at!.path), '/mnt/data/photos/cat.jpg')
+equal(at, { mount: '/mnt/data', path: 'photos/cat.jpg' })
+equal(joined(at!.mount, at!.path), '/mnt/data/photos/cat.jpg')
 
 let volume = volumeOf('machine-eid', '/mnt/data')
-assertEquals(fileOf(volume, 'photos/cat.jpg'), fileOf(volume, 'photos/cat.jpg'))
+let [file] = onVolume(volume, at!.path)
+equal(file.entity.eid, fileOf(volume, 'photos/cat.jpg'))
+equal(file.file, { path: 'photos/cat.jpg', root: volume })
+equal(size(41_300_000), '41.3 MB')
 ```
 
 A machine's volumes are rows. A path sits on the one with the longest mount that
@@ -56,6 +74,23 @@ addressed `local://` (written the first time a graph asks), and
 `onDisk(g, absolute)` is the bundle that makes a path on it a file. Both read
 the graph once per graph; a volume written later is seen by processes started
 after it.
+
+```ts
+import { onDisk } from '@yaks/file/local'
+import { fileDoc } from '@yaks/file/vocab'
+import { graph } from '@yaks/graph'
+import { docs } from '@yaks/machine/vocab'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([...docs, fileDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+// The first call writes this computer and its root volume.
+await g.apply(await onDisk(g, '/home/me/notes.md'))
+let [file] = await g.read('.file')
+equal((file.file as { path: string }).path, 'home/me/notes.md')
+```
 
 ## Local files and uploads
 
@@ -121,6 +156,33 @@ volume. The day's `occupancy` row keeps those paths beside the filesystem's
 size, used and available bytes. A later look that day replaces the earlier, so a
 run of days is the trend.
 
+`pass(graph, looking, now)` is one round of the duty. `looking` is how the disks
+are read and walked, this computer's own unless given:
+
+```ts
+import { volumeOf } from '@yaks/file'
+import { here } from '@yaks/file/local'
+import { occupancyOf } from '@yaks/file/occupancy'
+import { pass } from '@yaks/file/service'
+import { fileDoc } from '@yaks/file/vocab'
+import { graph } from '@yaks/graph'
+import { docs } from '@yaks/machine/vocab'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([...docs, fileDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let now = Date.parse('2030-01-01T12:00:00Z')
+await pass(g, {
+  disks: async () => [{ mount: '/', size: 1000, used: 600, free: 400 }],
+  walk: async () => ({ counted: 500, paths: { 'home/': 400 } }),
+}, now)
+let volume = volumeOf(await here(g), '/')
+let [day] = await g.get([occupancyOf(volume, '2030-01-01')], ['occupancy'])
+equal((day.occupancy as { used: number }).used, 600)
+```
+
 ```ts
 import { lines, walked } from '@yaks/file/occupancy'
 import { equal } from '@yaks/testing'
@@ -152,3 +214,14 @@ a tenth of what is used start open, each path's change since a week before, its
 largest files and day by day. The file the graph keeps its pages in says how
 many of them are free, from @yaks/journal's `kept{file, free}`. The page reads
 only the rows; opening it measures nothing.
+
+## Limits
+
+This package records paths and measures disks. Reading a repository's trees and
+commits is [@yaks/git](../git/README.md)'s, and running commands on a machine is
+[@yaks/machine](../machine/README.md)'s. `@yaks/file/io` is the host filesystem
+other packages read and write through, so that they import no runtime's own.
+
+## License
+
+Apache-2.0

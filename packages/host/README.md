@@ -6,6 +6,21 @@ tools, effects, caller attribution and shutdown signal. The concrete host owns
 connections, directories and resource lifetime; a plugin never receives a SQL
 driver or a state directory.
 
+```sh
+deno add jsr:@yaks/host
+```
+
+## Terms
+
+A [plugin](../graph/README.md#plugins-and-transactions) is a named contribution
+to a graph. A **config** is the list of plugins a host composes, each a package
+name or `{use, with, words, facets}` (`Config`). A **facet** is a plugin's
+subpath, such as `./vocab` or `./graph`. A **role** selects the facets one
+process serves. A plugin **lends** a host a named capability, such as a mail
+sender, that other plugins ask for by that name.
+
+## A plugin factory
+
 A plugin factory receives a `Host` and its configured options. It keeps the host
 reference when its graph or tools are still being assembled:
 
@@ -36,12 +51,11 @@ equal(stopped(), true)
 
 ## Assembly
 
-A **facet** is a plugin's subpath, such as `./vocab` or `./graph`. A **role**
-selects the facets its process serves: `graph` loads vocabulary and graph hooks,
-`web` loads routes and UI contributions, `effects` loads effect handlers, and a
-plugin's own role loads its service. Tool implementations load on their first
-call. `Load` supplies modules or `null` for a subpath a plugin does not export;
-an import failure is an error.
+A role selects the facets its process serves: `graph` loads vocabulary and graph
+hooks, `web` loads routes and UI contributions, `effects` loads effect handlers,
+and a plugin's own role loads its service. Tool implementations load on their
+first call. `Load` supplies modules or `null` for a subpath a plugin does not
+export; an import failure is an error.
 
 `assembly(config, roles, load, opts)` loads those facets and builds their
 vocabulary. Its `words` lets the concrete host prepare storage before
@@ -87,17 +101,49 @@ declarations replace plugin declarations and extensions of the same name;
 extensions in `opts.docs` still add to plugin components. Duplicate plugin
 declarations are errors even when the graph shadows that name.
 
-The complete in-memory binding example runs in
-[`assembly_example_test.ts`](./assembly_example_test.ts), where it binds the
-host, writes a book through the graph and reads it back. The vocabulary plan is
-prepared independently of those binding and graph operations.
+This binds an assembly with no plugins to storage in memory, then writes a book
+through its graph. The plan is made before any storage is opened:
 
 ```ts
-import { assembly } from '@yaks/host'
+import { assembly, type Load } from '@yaks/host'
+import { memoryBlobs } from '@yaks/blob'
+import { effects } from '@yaks/effects'
+import { ram } from '@yaks/ram'
+import { ramVault } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
 
-// const plan = await assembly(config, ['graph'], load, { docs })
-// const { host } = plan.bind(binding) // host-supplied storage, effects and resources
-// await host.graph.apply([{ entity: { eid: 'b' }, book: { title: 'Dune' } }])
+let load: Load = () => Promise.resolve(null)
+let plan = await assembly({ plugins: [] }, ['graph'], load, {
+  docs: [{
+    $defs: {
+      book: { component: true, properties: { title: { type: 'string' } } },
+    },
+  }],
+})
+
+let blobs = memoryBlobs()
+let { host } = plan.bind({
+  host: {
+    me: 'example',
+    vault: ramVault(),
+    blobs,
+    artifacts: blobs,
+    stopping: new AbortController().signal,
+    duties: () => Promise.resolve(),
+    end: () => Promise.resolve(),
+    bury: () => Promise.resolve([]),
+    gone: () => Promise.resolve(false),
+  },
+  storage: (host) => ram(host.vocab),
+  effects: (host, disabled) =>
+    effects(host.vocab, {
+      disabled,
+      owes: 'declared',
+      write: (bundles) => host.graph.apply(bundles),
+    }),
+})
+await host.graph.apply([{ entity: { eid: 'b' }, book: { title: 'Dune' } }])
+equal((await host.graph.get(['b']))[0].book, { title: 'Dune' })
 ```
 
 `Binding.storage` receives the host and a shared query-extension list. After
@@ -112,6 +158,47 @@ a plugin's graph facet offers, or one the binding lends in `Binding.host`, never
 both. A caller asking several searches of the same words embeds them once with
 `meaning.embed`, where the index offers it, and gives each the `vector`.
 `Binding.search` combines the host's text search with it.
+
+## Vocabulary without a graph
+
+`wordsOf(vocabs, own?, opts?)` loads the vocabulary documents of a config's
+`./vocab` facets and the graph's own, without opening anything. It answers the
+`docs`, the loaded [vocabulary](../vocab/README.md#vocabulary) and the declared
+`tools()`.
+
+```ts
+import { wordsOf } from '@yaks/host/words'
+import { equal } from '@yaks/testing'
+
+let words = wordsOf([], [{
+  $defs: {
+    book: { component: true, properties: { title: { type: 'string' } } },
+  },
+}])
+equal(words.docs.some((doc) => 'book' in (doc.$defs ?? {})), true)
+```
+
+## Config options
+
+A host reads each option a config writes as a reference, `{"secret": NAME}` or
+`{"binding": NAME}`, when it is accessed (`@yaks/host/config`).
+`configured(config, reveal)` answers each plugin with its options, `words` and
+`facets`, and `holding(env)` is a `reveal` that reads both kinds from one
+object, such as a Worker's env.
+
+```ts
+import { configured, holding } from '@yaks/host/config'
+import { equal } from '@yaks/testing'
+
+let env = { KEY: 'k1' }
+let [[plugin, options]] = configured(
+  { plugins: [{ use: '@yaks/mail', with: { key: { secret: 'KEY' } } }] },
+  holding(env),
+)
+equal([plugin, options.key], ['@yaks/mail', 'k1'])
+env.KEY = 'k2'
+equal(options.key, 'k2')
+```
 
 ## Storage capabilities
 
@@ -140,6 +227,15 @@ does not compose: `meet(config, requirements)` throws `Unmet`, a `CallError`
 naming each plugin missing. A plugin listed with its `graph` facet left out is
 not composed.
 
+```ts
+import { meet } from '@yaks/host/config'
+import { equal, throws } from '@yaks/testing'
+
+let config = { plugins: ['@yaks/blob', '@yaks/task'] }
+equal(meet(config, ['@yaks/blob']), undefined)
+throws(() => meet(config, ['@yaks/fts']), 'this store requires @yaks/fts')
+```
+
 A plugin removed from a store on purpose leaves the config and drops its
 requirement from the store, which for a SQLite store is one statement
 ([@yaks/sqlite](../sqlite/README.md#the-plugins-a-store-requires)).
@@ -160,6 +256,23 @@ workspace. Explicit sandbox disposal stops execution and retains writable files
 in recoverable trash; `sandbox_restore` returns the retained resource. See
 [@yaks/machine](../machine/README.md) for execution and
 [@yaks/sandbox](../sandbox/README.md) for lifecycle and adapter configuration.
+
+## What plugins lend
+
+`lending(graphs, host, kind, lent?)` (`@yaks/host/lending`) gathers what the
+plugins' graph facets lend of one kind: `senders`, `texters`, `chatters`,
+`embedders`, `keepers`, `notices`, `arrivals`, `mailDomains` or `payments`. One
+name has one lender: a second fails composition.
+
+```ts
+import { lending } from '@yaks/host/lending'
+import { equal } from '@yaks/testing'
+
+let post = { send: () => Promise.resolve({ id: 'letter-1' }) }
+let provider = { senders: () => ({ post }) }
+let senders = lending([[provider, {}, '@acme/post']], {}, 'senders')
+equal(Object.keys(senders!), ['post'])
+```
 
 ## Mail senders
 
@@ -219,20 +332,17 @@ equal(sent.map((message) => message.subject), ['Friday'])
 ## Hosts that route mail themselves
 
 A host that composes no graph, such as a Worker, names its mail providers in a
-config too, and asks their graph facets with `lending` (`@yaks/host/lending`)
-for what each lends by name: `senders`, the `notices` readers of a provider's
-signed word about a letter it carried (a `Notice`: the receipt, and the tags the
-letter was sent with, which say whose it was, or the `letters` it received, as
-`Incoming`s, for a provider that takes mail in by webhook), and the `arrivals`
-that read a letter the runtime handed the host, in the runtime's own shape, as
-an `Incoming`. A request its provider did not sign rejects as `Unsigned`. Its
-`mailDomains` set a domain up for sending and receiving (`setup`), read the DNS
-records it needs with whether each has `arrived` (`read`), and `remove` it, each
-domain named by its domain name, never the provider's id for it. The host reads
-each option a config writes as a reference through `configured(config,
-reveal)`:
-`{"secret": NAME}` and `{"binding": NAME}`, read when accessed; `holding(env)`
-reads both from a Worker's env.
+config too, and asks their graph facets with `lending` for what each lends by
+name: `senders`, the `notices` readers of a provider's signed word about a
+letter it carried (a `Notice`: the receipt, and the tags the letter was sent
+with, which say whose it was, or the `letters` it received, as `Incoming`s, for
+a provider that takes mail in by webhook), and the `arrivals` that read a letter
+the runtime handed the host, in the runtime's own shape, as an `Incoming`. A
+request its provider did not sign rejects as `Unsigned`. Its `mailDomains` set a
+domain up for sending and receiving (`setup`), read the DNS records it needs
+with whether each has `arrived` (`read`), and `remove` it, each domain named by
+its domain name, never the provider's id for it. The host reads those providers'
+options with `configured` (see Config options).
 
 ## Embedders
 
@@ -291,6 +401,17 @@ words: a subscription changed (`about: 'subscription'`, the subscription read on
 asking), or, on a seller's account, the seller changed, the seller revoked the
 host, a checkout completed (`Paid`), or a payment was refunded, disputed, lost
 or restored, its payment and tags read on asking. @yaks/stripe lends one.
+
+A cart rides a checkout's tags as one string:
+
+```ts
+import { packed, unpacked } from '@yaks/host/payments'
+import { equal } from '@yaks/testing'
+
+let cart = [{ product: '8f14e45f-ceea-467f-a0e1-1a2b3c4d5e6f', qty: 2 }]
+equal(unpacked(packed(cart)), cart)
+equal(unpacked('not a cart'), [])
+```
 
 ## Failure reporting
 

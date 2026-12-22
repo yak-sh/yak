@@ -4,10 +4,9 @@ SQLite storage and hibernatable WebSocket support for
 [@yaks/graph](../graph/README.md) in a Cloudflare Durable Object. The
 application supplies the vocabulary, plugins, and request authorization.
 
-Graph data persists in the object's embedded SQLite database. A **bundle** is
-one entity's components represented as a JSON object; a **batch** is a list of
-bundles applied in one transaction. Socket subscriptions are saved in WebSocket
-attachments so they can be restored after the object hibernates.
+Graph data persists in the object's embedded SQLite database, and socket
+subscriptions are saved in WebSocket attachments so they can be restored after
+the object hibernates.
 
 For graph write phases and adapter responsibilities, see the
 [graph architecture](../graph/ARCHITECTURE.md).
@@ -17,6 +16,20 @@ For graph write phases and adapter responsibilities, see the
 ```sh
 deno add jsr:@yaks/durable-object jsr:@yaks/graph jsr:@yaks/vocab jsr:@yaks/api
 ```
+
+## Terms
+
+[Bundle, batch](../graph/README.md#data-model) and
+[storage](../graph/README.md#storage) are @yaks/graph's. This package adds:
+
+- An **object** is one Durable Object: a named instance of a class, with its own
+  SQLite database and alarm. A **stub** is a caller's handle on one.
+- A **ceiling** is the rows an object may read and write in each **window**, a
+  span of time.
+- A **work** is a named job an object's alarm runs (`Work`).
+- A **spec** is what differs between one kind of object and another (`Spec`).
+- A **door** takes a request to an object and answers its response: the object's
+  own `serve`, or a caller's `Door` to one.
 
 ## Storage and sockets
 
@@ -36,8 +49,15 @@ cursor's `rowsRead` and `rowsWritten` with a value-free SQL shape.
 `profile(emit)` collects these samples in memory. `flush()` emits its first
 nonempty summary immediately and subsequent summaries at most once per minute.
 
+When a trace context is subscribed, the SQL driver emits one `sql` span per
+statement. Its code name comes from the SQL AST, never rendered values. The
+span's `rowsRead` and `rowsWritten` counts are the runtime cursor's billed
+counts, not the number of returned rows; `statements` includes failed calls.
+These measurements are charged inclusively to enclosing spans through
+[@yaks/trace](../trace/README.md). Recording adds no SQL reads or writes.
+
 Cloudflare bills every row a statement reads or writes and offers no cap on it,
-so every driver counts its statements against its object's **ceiling**
+so every driver counts its statements against its object's ceiling
 (`./ceiling.ts`): the rows the object may read and write in a minute and in an
 hour (`WINDOWS`). Two conditions are reported as they happen:
 
@@ -110,6 +130,30 @@ message and own properties it was thrown with, never its class
 enhanced error serialization, on from compatibility date 2026-04-21), so a
 caller asks `stopped(error)`, which knows it by its name and its `retry.after`.
 `crossed(error)` in `./testing.ts` hands an error over the same way.
+
+This ceiling refuses past ten written rows a minute. Past its written rows it
+still reads:
+
+```ts
+import { ceiling } from '@yaks/durable-object/ceiling'
+import { equal } from '@yaks/testing'
+
+let told: string[] = []
+let rows = ceiling({
+  windows: [{ ms: 60_000, read: 1_000_000, written: 10 }],
+  now: () => 0,
+  refuse: true,
+  report: (error) => told.push(error.name),
+})
+rows.count({
+  shape: () => 'insert into "book"',
+  rowsRead: 0,
+  rowsWritten: 11,
+  returned: 0,
+})
+equal(told, ['Runaway'])
+equal([rows.stopped(true), rows.stopped(false)], [60_000, 0])
+```
 
 `sockets(subs, ctx)` connects hibernatable WebSockets to
 [@yaks/api](../api/README.md) subscriptions. The API registry re-evaluates saved
@@ -284,6 +328,24 @@ stands at `BACKSTOP`, so an instance cut off mid-slice is rung again. A work
 that fails is reported and tried again `RETRY` (a minute) on; one the ceiling
 stopped waits for its window. A write that owes work calls `clock.arm(at)`,
 which keeps an alarm already set sooner.
+
+```ts
+import { clock } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
+
+let at: number | null = null
+let alarm = clock(
+  {
+    getAlarm: async () => at,
+    setAlarm: async (next) => void (at = next),
+  },
+  {},
+  { now: () => 1000 },
+)
+await alarm.arm(5000)
+await alarm.arm(9000)
+equal(at, 5000)
+```
 
 ```ts
 import { Durable, type State } from '@yaks/durable-object'
@@ -467,8 +529,8 @@ of it or more, on the runtime's clock unless given one), and a test hands its
 own.
 
 ```ts
-import { assertEquals } from '@std/assert'
 import { moved, replaced } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
 
 let error = new Error('Durable Object reset because its code was updated.')
 let reset = {
@@ -478,7 +540,7 @@ let reset = {
   },
 }
 // This instance was reset: the next one runs the work again, so no report.
-assertEquals(moved(error) && replaced(reset), true)
+equal(moved(error) && replaced(reset), true)
 ```
 
 ## The door to an object
@@ -519,12 +581,35 @@ original sender keeps its own trip until it answers or reaches `patience`.
 `wait` wraps the full wait so a host can name it. Wrap a resending door so
 reading the shared body participates in its retries.
 
+```ts
+import { coalesced, doorOf } from '@yaks/durable-object/door'
+import { equal } from '@yaks/testing'
+
+let sends = 0
+let door = coalesced(
+  doorOf(async () => new Response(`answer ${++sends}`)),
+  (request) => request.method == 'GET',
+)
+let [a, b] = await Promise.all([door('/list'), door('/list')])
+equal([await a.text(), await b.text(), sends], ['answer 1', 'answer 1', 1])
+```
+
 `sharedReads()` answers every caller that asks one key while its read runs from
 that one read, each with its own copy of the bytes:
 `shared(key, read, signal?)`. An answered read answers nobody after it. A caller
 whose signal aborts stops waiting, but the read runs to its answer, and a caller
 asking meanwhile still shares it, so a request sent again while the first is
 under way never runs the same work twice beside it.
+
+```ts
+import { sharedReads } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
+
+let shared = sharedReads(), runs = 0
+let read = () => shared('page 3', async () => new Response(`read ${++runs}`))
+let [a, b] = await Promise.all([read(), read()])
+equal([await a.text(), await b.text(), runs], ['read 1', 'read 1', 1])
+```
 
 `resending(door, { report?, wait? })` sends a call again, as `retried` paces it,
 when the runtime reset the object or lost the call: thrown, or answered as a
@@ -539,8 +624,8 @@ is sent again, a write is not, and a kill for the object's limits or a refusal
 for memory goes to `report` before anything else sees it.
 
 ```ts
-import { assertEquals } from '@std/assert'
 import { doorOf, resending, stubOf } from '@yaks/durable-object/door'
+import { equal } from '@yaks/testing'
 
 let sends = 0
 let ns = {
@@ -560,8 +645,8 @@ let door = resending(
   doorOf((req) => stubOf(ns, 'ada', 'enam').fetch(req), ['x-who']),
   { wait: () => Promise.resolve() },
 )
-assertEquals(await (await door('/query')).text(), 'ok')
-assertEquals(sends, 2)
+equal(await (await door('/query')).text(), 'ok')
+equal(sends, 2)
 ```
 
 What a call says beyond that is the caller's: yaks.app's kernel names the
@@ -641,10 +726,3 @@ deno task check:types packages/durable-object/conform.ts
 ## License
 
 Apache-2.0
-
-When a trace context is subscribed, the SQL driver emits one `sql` span per
-statement. Its code name comes from the SQL AST, never rendered values. The
-span's `rowsRead` and `rowsWritten` counts are the runtime cursor's billed
-counts, not the number of returned rows; `statements` includes failed calls.
-These measurements are charged inclusively to enclosing spans through
-[@yaks/trace](../trace/README.md). Recording adds no SQL reads or writes.

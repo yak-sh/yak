@@ -22,6 +22,19 @@ deno add jsr:@yaks/workerd
 # or: npx jsr add @yaks/workerd
 ```
 
+## Terms
+
+A **config** is the list of
+[plugins](../graph/README.md#plugins-and-transactions) a Worker is made from,
+each with its options, in the shape `yak` reads from `yak.json`. A
+[facet](../host/README.md#assembly) is one of a plugin's subpaths; the
+**`./worker` facet** (`WorkerFacet`) is what a plugin adds to a Worker. An
+**invocation** is one entry into the Worker: a request, a letter, a queue batch
+or a call on one of its classes. A **door** here is the function that
+authenticates a request (`door()`, type `Door`). A
+[bundle](../graph/README.md#data-model) is one entity's components as a JSON
+object.
+
 ## Exports
 
 All exports are available from `@yaks/workerd`:
@@ -53,8 +66,8 @@ Six subpaths serve a Worker made from a config:
 
 ## A Worker from a config
 
-A Worker's config is the shape `yak` reads from `yak.json`: a list of plugins,
-each with options. Each plugin contributes a `./worker` facet (`WorkerFacet`):
+`compose(config, facets)` returns the Worker module: its default export, and its
+classes by name. Each plugin's `./worker` facet may give:
 
 - `routes(options, env)`: the paths it answers. The router asks the plugins in
   the config's order, and a request takes the first route that matches it and
@@ -84,6 +97,28 @@ A Worker resolves no module at run time, so a build step writes the facets'
 imports out (`@yaks/workerd/gen` `written`), with the config beside them as
 data, and the entry hands both to `compose`:
 
+```ts
+import { compose } from '@yaks/workerd'
+import { equal } from '@yaks/testing'
+
+let yak = compose({ plugins: ['hello'] }, {
+  hello: {
+    routes: () => [{
+      method: 'GET',
+      path: '/',
+      handle: () => new Response('hello'),
+    }],
+  },
+})
+let at = (path: string) =>
+  yak.default.fetch(new Request(`https://x.test${path}`), {})
+equal(await (await at('/')).text(), 'hello')
+equal((await at('/missing')).status, 404)
+```
+
+The entry a deploy builds imports the generated module, so it does not run as a
+test:
+
 ```ts ignore
 // worker.ts
 import { compose } from '@yaks/workerd/compose'
@@ -92,6 +127,17 @@ import { config, facets } from './worker-facets.ts' // written from the config
 let shop = compose(config, facets)
 export default shop.default
 export let { Shop } = shop.classes
+```
+
+`written(config)` returns that module's text:
+
+```ts
+import { written } from '@yaks/workerd/gen'
+import { equal } from '@yaks/testing'
+
+let text = written({ plugins: ['@acme/shop'] })
+equal(text.includes('import * as worker0 from "@acme/shop/worker"'), true)
+equal(text.includes('export let facets'), true)
 ```
 
 A config naming this package first answers `/_yak/version` with the deploy
@@ -168,18 +214,27 @@ your Worker's secret configuration.
 `door()` reads a configured cookie, or a bearer token when that cookie is
 absent, and passes the credential and request to `verify`:
 
-```ts ignore
+```ts
+import { door } from '@yaks/workerd'
+import { equal } from '@yaks/testing'
+
 let authenticate = door({
   cookie: 'shop_session',
-  verify: async (token, request) => {
-    let member = await verifyToken(token, request)
-    return member ? { by: member } : null
-  },
+  verify: (token) => token == 'good' ? { by: 'ada' } : null,
   required: true,
 })
+let asks = (cookie: string) =>
+  new Request('https://shop.example', { headers: { cookie } })
+equal(await authenticate(asks('shop_session=good')), { by: 'ada' })
+let refused = false
+try {
+  await authenticate(asks('shop_session=bad'))
+} catch {
+  refused = true
+}
+equal(refused, true)
 ```
 
-`verifyToken` above is application code returning a member entity ID or `null`.
 `verify` must return an actor such as `{ by: memberId, via: sessionId }`, or
 `null`. The bearer token is not retried if a present cookie is empty or fails
 verification. Omit `cookie` to read only the bearer token. Bearer scheme
@@ -192,7 +247,18 @@ upgrades and replaces client-supplied `$actor` values with the verified actor.
 The application and graph plugins still need to enforce authorization.
 
 Use the separate `cookies(request)` and `bearer(request)` helpers to implement a
-different credential-selection policy.
+different credential-selection policy:
+
+```ts
+import { bearer, cookies } from '@yaks/workerd'
+import { equal } from '@yaks/testing'
+
+let request = new Request('https://shop.example', {
+  headers: { cookie: 'a=one%20two', authorization: 'bearer t' },
+})
+equal(cookies(request), { a: 'one two' })
+equal(bearer(request), 't')
+```
 
 ## WebSocket upgrades
 
@@ -217,15 +283,26 @@ instance. The outer Worker selects an object and forwards the request:
 
 ```ts
 import { forward, type Namespace } from '@yaks/workerd'
+import { equal } from '@yaks/testing'
 
 type Env = { SHOPS: Namespace }
 
-export default {
+let worker = {
   fetch: (request: Request, env: Env) => {
     let shop = new URL(request.url).hostname.split('.')[0]
     return forward(env.SHOPS, shop, request)
   },
 }
+
+// A stand-in for the binding, which answers with the object's name.
+let env: Env = {
+  SHOPS: {
+    idFromName: (name) => name,
+    get: (id) => ({ fetch: async () => new Response(String(id)) }),
+  },
+}
+let res = await worker.fetch(new Request('https://ada.shop.example/query'), env)
+equal(await res.text(), 'ada')
 ```
 
 `forward(namespace, name, request)` calls `idFromName(name)`, gets the object's
@@ -255,6 +332,170 @@ The same name selects the same object within the namespace. Validate the
 selected name and authorize the caller's access to that graph. A subdomain, path
 segment, or client header identifies a destination; it does not prove access
 rights.
+
+## Rate limiting
+
+`@yaks/workerd/rate` bounds how often one source may ask, over a
+[Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+`source(request)` is the caller's address (`cf-connecting-ip`), and
+`within(limiter, key, failed)` answers whether this call is admitted. With no
+binding or no key it admits, and a binding that throws is told to `failed` and
+admits too. `tooMany()` is the 429 answer.
+
+```ts
+import { source, tooMany, within } from '@yaks/workerd/rate'
+import { equal } from '@yaks/testing'
+
+let left = 1
+let limiter = { limit: async () => ({ success: left-- > 0 }) }
+let request = new Request('https://shop.example', {
+  headers: { 'cf-connecting-ip': '203.0.113.7' },
+})
+let admit = () => within(limiter, source(request), console.error)
+equal([await admit(), await admit()], [true, false])
+equal(tooMany().status, 429)
+equal(tooMany().headers.get('retry-after'), '60')
+```
+
+## Caching
+
+`@yaks/workerd/cache` reads through caches.
+`stored(cache, request, draw,
+options)` answers from the local Cache API, or
+draws the answer and fills the cache behind it. It stores only a whole `GET`
+answer marked `public`, and reads around a cache that has not answered within
+`patience` ms (500).
+
+```ts
+import { stored } from '@yaks/workerd/cache'
+import { equal } from '@yaks/testing'
+
+let shelf = new Map<string, Response>(), fills: Promise<unknown>[] = []
+let cache = {
+  match: async (req: Request) => shelf.get(req.url)?.clone(),
+  put: async (req: Request, res: Response) => void shelf.set(req.url, res),
+}
+let drawn = 0
+let ask = () =>
+  stored(
+    cache,
+    new Request('https://shop.example/list'),
+    async () => {
+      drawn++
+      return new Response('books', {
+        headers: { 'cache-control': 'public, max-age=60' },
+      })
+    },
+    { hold: (work) => void fills.push(work), failed: console.error },
+  )
+equal(await (await ask()).text(), 'books')
+await Promise.all(fills)
+equal(await (await ask()).text(), 'books')
+equal(drawn, 1)
+```
+
+`storedBytes` does the same for immutable bytes under a key. `kept` keeps an
+origin's last whole answer and serves it when the origin has not answered in
+time. `through` asks an entrypoint behind Cloudflare's cache and falls back to
+answering in-process, `hit` says whether the cache answered, and `purging` is
+the `purge(tags)` that such an entrypoint answers.
+
+`@yaks/workerd/purge` sends purges through one Durable Object, `Purger`, which
+keeps the account's purge allowance. `purger(site)` sends one purge at a time
+and collects the tags asked for meanwhile into the next one.
+`purge(purgers,
+tags, spread?)` calls the `Purger` through its binding, and with
+`spread` waits `SPREAD` (2.5 s) past the send, for the purge to reach every
+colo. `promptly` returns as soon as a purge has to wait for the allowance.
+
+```ts
+import { purger } from '@yaks/workerd/purge'
+import { equal } from '@yaks/testing'
+
+let sent: string[][] = []
+let purge = purger({
+  purge: async (tags: string[]) => {
+    sent.push(tags)
+    return { success: true, errors: [] }
+  },
+})
+await purge(['app:a'])
+equal(sent, [['app:a']])
+```
+
+## Counting and timing a request
+
+`@yaks/workerd/hops` counts the round trips a request makes:
+`tallying(tally,
+work)` runs `work` with a `Map` as its tally, and `hop(name)`
+adds to it wherever the trip is made.
+
+```ts
+import { hop, tallying } from '@yaks/workerd/hops'
+import { equal } from '@yaks/testing'
+
+let tally = new Map<string, number>()
+await tallying(tally, async () => {
+  hop('store')
+  hop('store')
+})
+equal(tally.get('store'), 2)
+```
+
+`@yaks/workerd/waits` says what a slow request is waiting on.
+`waiting(name,
+run)` names a wait, and `watching(run, ms, expired)` answers
+`expired(elapsed,
+waits, waited)` when `run` has not answered within `ms`,
+`waits` being those still pending.
+
+```ts
+import { waiting, watching } from '@yaks/workerd/waits'
+import { equal } from '@yaks/testing'
+
+let res = await watching(
+  async () => {
+    await waiting('store', () => new Promise<void>(() => {}))
+    return new Response('ok')
+  },
+  1,
+  (_elapsed, waits) =>
+    new Response(waits.map((w) => w.name).join(), { status: 503 }),
+)
+equal([res.status, await res.text()], [503, 'store'])
+```
+
+## Reporting failures
+
+`@yaks/workerd/defects` reports an invocation's failures into the queue bound as
+`ERRORS`, for the [tracker](../tracker/README.md) to read.
+`within(env, tags,
+run)` sets the invocation's context. `caught(error, tags)`
+reports a failure where it is caught, one thrown object once, and reports
+nothing for a refusal of the caller's own input. `refusing` and `responding` are
+a door's catch-all: `refusing(error, tags)` returns the status a refusal keeps
+and throws on anything else, and `responding(run, tags)` answers a failure as a
+JSON response.
+
+```ts
+import { caught, within } from '@yaks/workerd/defects'
+import type { Bundle } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let queued: Bundle[] = [], pending: Promise<void>[] = []
+let env = {
+  ERRORS: { send: async (rows: Bundle[]) => void queued.push(...rows) },
+}
+within(
+  env,
+  { step: 'checkout' },
+  () => caught(new Error('no till'), {}),
+  undefined,
+  { retain: (work) => void pending.push(work) },
+)
+await Promise.all(pending)
+equal(queued.some((row) => !!row.error), true)
+```
 
 ## Compatibility
 

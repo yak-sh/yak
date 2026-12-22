@@ -1,11 +1,109 @@
 # @yaks/connections
 
 The outside services a yaks graph can reach, and the links between a space or a
-person and one. An **integration** is an outside service as data; a
-**connection** is one link through an integration, owned by a space or a person,
-holding the credential it uses. No key or token is ever graph data: a connection
-is also a [@yaks/secrets](../secrets) secret, so the graph holds a handle, the
-vault holds the credential, and code that calls out is handed a sentinel.
+person and one. No key or token is ever graph data: the graph holds a handle,
+the vault holds the credential, and code that calls out is handed a sentinel.
+
+```sh
+deno add jsr:@yaks/connections
+```
+
+## Terms
+
+A [bundle](../graph/README.md#data-model) is one entity's components as a JSON
+object. A vault, a secret and a sentinel are [@yaks/secrets](../secrets)'. This
+package adds:
+
+- An **integration** is an outside service as data.
+- A **connection** is one link through an integration, owned by a space or a
+  person, holding the credential it uses. It is also a @yaks/secrets secret.
+- A **needed connection** is one with no credential yet: an ask for one.
+- A **`uses` link** is the edge from an app to the connection it calls out
+  through, and its **binding** is the name the app's code reads it by.
+- A **broker** signs a person in through its own app and hands back access
+  tokens (see Brokers).
+
+## An app that asks for a key
+
+An app says what it needs, a person gives the key, and the app's code is handed
+a sentinel. `need` returns bundles for the caller to apply, the connection
+first; `connect` and `resolve` act on the graph and vault they are given.
+
+```ts
+import {
+  connect,
+  connectionsDoc,
+  disconnect,
+  install,
+  list,
+  need,
+  resolve,
+} from '@yaks/connections'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { provisionalDoc } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { platformDoc } from '@yaks/platform/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { ramVault, secrets, secretsDoc } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+// The host's own `space` and `app`, beside the vocabularies this one stands on.
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  {
+    $defs: {
+      space: { component: true, type: 'object', properties: {} },
+      app: { component: true, type: 'object', properties: {} },
+      published: platformDoc.$defs!.published,
+      featured: platformDoc.$defs!.featured,
+    },
+  },
+  edgeDoc,
+  secretsDoc,
+  provisionalDoc,
+  connectionsDoc,
+], [edgeKeywords])
+let vault = ramVault()
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [
+    secrets(vault, (b) => g.apply(b, { trusted: true }), vocab),
+    edges(vocab),
+  ],
+})
+await g.apply([
+  { entity: { eid: 'kitchen' }, space: {} },
+  { entity: { eid: 'recipes' }, app: {} },
+])
+let texts = { name: 'texts', hosts: ['api.texts.example'] }
+await g.apply(await install(g.read, [texts]), { trusted: true })
+
+let [connection] = await g.apply(
+  await need(g.read, {
+    owner: 'kitchen',
+    app: 'recipes',
+    integration: 'texts',
+  }),
+)
+let ctx = { graph: g, vault, redirect: 'https://kitchen.example/back' }
+await connect(ctx, connection.entity.eid, { key: 'private-key' })
+let used = await resolve(ctx, 'recipes', 'texts')
+equal(used?.connection.entity.eid, connection.entity.eid)
+equal(String(used?.sentinels.key).includes('private-key'), false)
+
+// The owner's connections, the `uses` links and the integrations behind them.
+let owned = await list(g.read, 'kitchen')
+equal(owned.some((b) => b.entity.eid == connection.entity.eid), true)
+
+// Disconnecting leaves the app asking again.
+await disconnect(ctx, connection.entity.eid)
+equal(await resolve(ctx, 'recipes', 'texts'), undefined)
+```
 
 Its `./views` facet draws connections as integration title, account and how each
 stands (`standing`), and names the apps whose `uses` links the host holds. An
@@ -160,15 +258,15 @@ yaks.app's speech sends to `api.elevenlabs.io` as a bearer token. `lulu` is
 built: Lulu's print API, its fields the account's client `key` and `secret`,
 sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
 for a token (Basic or form body, the egress swaps either) and every book it
-orders is charged to that Lulu account; PrintBound prints through it, and any
-app that prints books uses its own. Its logo is a plain mark, not Lulu's.
-`openrouter` is built: its sign-in needs no registered client, and its exchange
-answers an API key (`answers: 'key'`, @yaks/oauth), kept as the connection's
-grant. `gmail` is brokered by Nango's CASA-verified Google app
-(`broker: {name: 'nango', integration: 'google-mail', managed: true}`, D-439).
-Its grant is the whole mailbox (`https://mail.google.com/`), the fixed scope
-Nango's app is verified for, and it sends its token to `gmail.googleapis.com`
-alone. Google blocks a sign-in to Nango's app that asks for any other scope:
+orders is charged to that Lulu account, and each app that prints books uses its
+own. Its logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in
+needs no registered client, and its exchange answers an API key
+(`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
+brokered by Nango's CASA-verified Google app
+(`broker: {name: 'nango', integration: 'google-mail', managed: true}`). Its
+grant is the whole mailbox (`https://mail.google.com/`), the fixed scope Nango's
+app is verified for, and it sends its token to `gmail.googleapis.com` alone.
+Google blocks a sign-in to Nango's app that asks for any other scope:
 `gmail.settings.basic`, which Gmail's filters need, made every Gmail sign-in
 answer "This app is blocked". Filters stay out of reach until an app of ours is
 verified for that scope. Gmail stands in for Nango's own listing of Gmail
@@ -178,10 +276,10 @@ earlier, directly as the `google` client asking for `gmail.send`, keeps using
 its existing grant until reconnected. A space's own mailbox is one of its gmail
 connections, chosen as the mailbox (@yaks/platform/gmail-mailbox).
 `google-calendar` and `google-drive` are brokered by Nango's managed Google apps
-the same way (M-20): Calendar's fixed grant is `calendar`, every calendar read
-and written, and Drive's is `drive`, every file read, made and shared. Each
-sends its token to `www.googleapis.com` alone. A calendar connection made
-earlier, directly as the `google` client asking for `calendar.events` and
+the same way: Calendar's fixed grant is `calendar`, every calendar read and
+written, and Drive's is `drive`, every file read, made and shared. Each sends
+its token to `www.googleapis.com` alone. A calendar connection made earlier,
+directly as the `google` client asking for `calendar.events` and
 `calendar.calendarlist.readonly`, keeps signing in that way until it is
 connected again. `google-search-console` is built on the `google` client: it
 asks for `webmasters`, which reads a site's search numbers and submits its
@@ -190,11 +288,11 @@ sitemaps, asks for offline access, sends its token to
 is in testing mode, where only the people Google lists may sign in, so yaks.app
 offers it only on a connections page opened with
 `?enable=google-search-console`. Each Google API an integration calls through
-the `google` client is enabled once in its Cloud project (project 538693127965);
-until then Google refuses every call with "API has not been used in project … or
-it is disabled". `openai` is built for the native harness's ChatGPT sign-in; it
-uses a public OAuth client, asks for a refreshable grant, and sends its bearer
-to `chatgpt.com`. `openai-api` takes an OpenAI project key and sends it to
+the `google` client is enabled once in its Cloud project; until then Google
+refuses every call with "API has not been used in project … or it is disabled".
+`openai` is built for the native harness's ChatGPT sign-in; it uses a public
+OAuth client, asks for a refreshable grant, and sends its bearer to
+`chatgpt.com`. `openai-api` takes an OpenAI project key and sends it to
 `api.openai.com`.
 
 An integration reached by OAuth signs in as the client it names
@@ -376,6 +474,27 @@ its vault, and the redirect):
   no other, following no redirect, and once more with a refreshed token when the
   service answers 401.
 
+`standing(connection, integration?)` computes how a connection stands from its
+credential and marks:
+
+```ts
+import { standing } from '@yaks/connections'
+import { equal } from '@yaks/testing'
+
+let entity = { eid: 'c' }
+let secret = { name: 'connection:1', value: 'handle' }
+equal(standing({ entity }).state, 'unconnected')
+equal(standing({ entity, secret }).state, 'untried')
+equal(
+  standing({ entity, secret }, { check: 'GET https://api.example/me' }).state,
+  'connecting',
+)
+equal(
+  standing({ entity, secret, refused: { reason: 'expired' } }),
+  { state: 'unconnected', reason: 'expired' },
+)
+```
+
 ## MCP servers
 
 `./mcp` is a person's remote MCP servers as commands:
@@ -541,6 +660,26 @@ out.
   answer a missing logo with its web app's page). Only a body `isSvg` holds is a
   logo; a service with none wears `initialLogo(title)`.
 
+`find(offers, words)` is the search over those offers:
+
+```ts
+import { find, type Offer } from '@yaks/connections'
+import { equal } from '@yaks/testing'
+
+let offer = (name: string, title: string, categories: string[]): Offer => ({
+  name,
+  title,
+  categories,
+  hosts: [],
+})
+let offers = [
+  offer('slack', 'Slack', ['communication']),
+  offer('gmail', 'Gmail', ['email']),
+]
+equal(find(offers, 'mail').map((o) => o.name), ['gmail'])
+equal(find(offers, 'sla').map((o) => o.name), ['slack'])
+```
+
 ## Hosting it
 
 `@yaks/connections/vocab` declares the components and the tools
@@ -578,6 +717,16 @@ The key never enters the task, a comment, or an agent's context.
 `@yaks/connections/form` is the one box a key is pasted in: `keyBox` (plain
 markup, which yaks.app's pages draw) and `givenOf`, which reads it back, and
 `KeyForm`, a live page's.
+
+```ts
+import { givenOf, KEY } from '@yaks/connections/form'
+import { equal } from '@yaks/testing'
+
+let form = new FormData()
+form.set('key', ' k ')
+equal(givenOf(form, [KEY]), { key: 'k' })
+equal(givenOf(new FormData(), [KEY]), 'Enter the API key.')
+```
 
 ## Terminal sign-in
 
@@ -645,3 +794,7 @@ yak auth yaks.app --key
 
 The grant never goes on the command line or into a tool-call record.
 `YAKS_TOKEN` remains the sandbox's graphless credential.
+
+## License
+
+Apache-2.0

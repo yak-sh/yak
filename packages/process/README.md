@@ -7,11 +7,26 @@ processes while recording their state in a graph.
 deno add jsr:@yaks/process
 ```
 
+## Terms
+
+A [bundle](../graph/README.md#data-model) is one entity's components as a JSON
+object, and a batch is a list of bundles committed in one transaction. The
+[host](../host/README.md#terms) is the process that opened the graph.
+
+- A **service** is a program that should be running, as data: an entity wearing
+  `service`.
+- A **run** is one attempt at a process this package launched: its eid, pid and
+  `done`, which settles with the exit code (`Run`).
+- A **pass** is one round of `supervise`: it compares the services with the
+  processes and starts or stops what differs.
+- A **hold** is something that keeps a process open while it winds down, with
+  what it does when interrupted.
+
 ## Stored components
 
 <a id="the-components"></a>
 
-A **bundle** is one entity's components as a JSON object. This package defines:
+This package defines:
 
 | Component                                  | Meaning                        |
 | ------------------------------------------ | ------------------------------ |
@@ -52,14 +67,6 @@ On Linux, if the wrapper cannot write the exit record beside the logs, it writes
 the provider's exit code and the failed write's reason to the systemd user
 manager's runtime filesystem. A replacement watcher can recover that record. The
 watcher retries a graph write that runs out of disk space.
-
-`@yaks/process/trash` supplies the host filesystem's shared `trash(path, root?)`
-and `restore(record)` operations. Each private record retains `source.json` with
-its original path and time plus `data` with the original bytes. The default root
-is `~/.yak/trash/files`, including files made in temporary directories.
-`restore` returns the restored path. If the original path is occupied, it
-chooses a free name. The box's nightly backup evicts older records above its
-local trash budgets.
 
 ## Launching and adopting processes
 
@@ -119,14 +126,14 @@ Only the detaching differs by operating system:
 Any other OS is refused at launch. `opts.os` picks another OS's launcher, which
 is how a Linux machine tests the macOS one.
 
-The process that opens a graph is the **host**. `started()` returns the bundle
-that records the host's process entity, named by the command a person ran
-(`yak task new Buy the cake`, which is also how it reads wherever it is named,
-./views.ts), `ended()` records its exit, and `selfEid()` returns the stable
-in-memory entity ID for that host run. The host can sign writes with this
-entity, so `created.by` identifies the specific program run that wrote a row. A
-host's row also says which roles it serves (`process.roles`, from @yaks/cli
-`compose`): `graph`, `web`, `effects`, or a plugin's service by its name.
+`started()` returns the bundle that records the host's process entity, named by
+the command a person ran (`yak task new Buy the cake`, which is also how it
+reads wherever it is named, ./views.ts), `ended()` records its exit, and
+`selfEid()` returns the stable in-memory entity ID for that host run. The host
+can sign writes with this entity, so `created.by` identifies the specific
+program run that wrote a row. A host's row also says which roles it serves
+(`process.roles`, from @yaks/cli `compose`): `graph`, `web`, `effects`, or a
+plugin's service by its name.
 
 A Worker thread that opens a graph is a host of its own, with its own row in the
 pid it runs in. The pid lives on after the thread, so its `exit` is what
@@ -164,8 +171,33 @@ equal(ending.exit, { code: 0 })
 
 ## Supervision
 
-`supervise(store, options)` returns one reconciliation pass. Call it from the
-host's timer: `setInterval(supervise(store(graph)), 2000)`.
+`supervise(store, options)` returns a function that runs one pass. Call it from
+the host's timer: `setInterval(supervise(store(graph)), 2000)`. A pass answers
+the runs it started. This one refuses the only service, so it starts nothing:
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { processDoc, processes, store, supervise } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { sessionDoc } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+// `stop` is @yaks/session's component, so its vocabulary loads too.
+let vocab = loadVocab([processDoc, sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [processes()] })
+await g.apply([{
+  entity: { eid: 's' },
+  service: { command: 'deno run -A effects.ts', restart: 'always' },
+}])
+let pass = supervise(store(g), {
+  refuse: (command) => command.includes('effects.ts'),
+})
+equal(await pass(), [])
+equal((await g.read('.process')).length, 0)
+```
 
 Each pass starts services without a process, restarts eligible exited services
 with exponential backoff capped by the configured `ceiling`, stops entities
@@ -175,10 +207,9 @@ state. The `refuse` option prevents specified commands from being supervised and
 always refuses the supervisor's own command.
 
 `Store` is the minimal persistence interface used by launch and supervision:
-`apply()` writes a **batch** (a list of bundles committed in one transaction),
-`get()` reads given rows, `running()` reads processes without an exit, and
-`services()` reads service entities. `store(graph)` implements it with graph
-reads.
+`apply()` writes a batch, `get()` reads given rows, `running()` reads processes
+without an exit, and `services()` reads service entities. `store(graph)`
+implements it with graph reads.
 
 ## Exports
 
@@ -197,19 +228,64 @@ The main module exports:
 Additional entry points are `@yaks/process/vocab`, `@yaks/process/graph` and
 `@yaks/process/wind`.
 
+## Commands
+
 `@yaks/process/command` launches commands with independent stdin, stdout and
-stderr modes. `ipc: true` adds a parent-child channel separate from those
-streams; `disconnected()` from `@yaks/process/system` settles in the child when
-its parent closes the channel or exits, including an exit before the child
-starts listening. A child's `kill()` signals it by pid and leaves that channel
-open, so a child told to drain is not also told its parent is gone.
-`detached: true` gives the child its own session and process group, led by its
-pid. Where util-linux's `setsid` is on `PATH`, the child starts through it: Deno
-would otherwise fork to detach, copying the parent's page tables on the calling
-thread (about 50 ms per GB of the parent's memory). `started` settles once the
-child runs and rejects when it cannot start (a missing program), before any of
-its streams is used. `unref()` lets the parent exit while the child runs, its
-piped streams included; `ref()` holds the parent open again.
+stderr modes, without recording anything in a graph. `command(program, options)`
+offers `spawn()`, `output()` and `outputSync()`:
+
+```ts
+import { command, found } from '@yaks/process/command'
+import { equal } from '@yaks/testing'
+
+let { success, stdout } = await command('sh', {
+  args: ['-c', 'echo hi'],
+  stdout: 'piped',
+}).output()
+equal([success, new TextDecoder().decode(stdout)], [true, 'hi\n'])
+// The executable a bare name runs from `PATH`.
+equal(found('sh', '/nowhere:/bin'), '/bin/sh')
+```
+
+`ipc: true` adds a parent-child channel separate from those streams;
+`disconnected()` from `@yaks/process/system` settles in the child when its
+parent closes the channel or exits, including an exit before the child starts
+listening. A child's `kill()` signals it by pid and leaves that channel open, so
+a child told to drain is not also told its parent is gone. `detached: true`
+gives the child its own session and process group, led by its pid. Where
+util-linux's `setsid` is on `PATH`, the child starts through it: Deno would
+otherwise fork to detach, copying the parent's page tables on the calling thread
+(about 50 ms per GB of the parent's memory). `started` settles once the child
+runs and rejects when it cannot start (a missing program), before any of its
+streams is used. `unref()` lets the parent exit while the child runs, its piped
+streams included; `ref()` holds the parent open again.
+
+## Trash
+
+`@yaks/process/trash` supplies the host filesystem's shared `trash(path, root?)`
+and `restore(record)` operations. Each private record retains `source.json` with
+its original path and time plus `data` with the original bytes. The default root
+is `~/.yak/trash/files`, including files made in temporary directories.
+`restore` returns the restored path. If the original path is occupied, it
+chooses a free name. The box's nightly backup evicts older records above its
+local trash budgets.
+
+```ts
+import { restore, trash } from '@yaks/process/trash'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+try {
+  await Deno.writeTextFile(`${dir}/note`, 'hello')
+  let record = await trash(`${dir}/note`, `${dir}/trash`)
+  equal(await restore(record!), `${dir}/note`)
+  equal(await Deno.readTextFile(`${dir}/note`), 'hello')
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
+```
+
+## Module reach
 
 `@yaks/process/modules` says which modules a set of roots reaches:
 `modules(roots, cwd)` runs `deno info` in the tree at `cwd`, under its config
@@ -226,6 +302,20 @@ with no deadline; a second forces them. `wind.done` settles with the interrupt's
 code once every hold has answered. There is one `wind` per process; `winding()`
 makes another for a test.
 
+```ts
+import { equal } from '@yaks/testing'
+import { winding } from '@yaks/process/wind'
+
+let wind = winding()
+let said: string[] = []
+wind.hold({
+  drain: () => said.push('drain'),
+  force: () => said.push('force'),
+})
+wind.interrupt(143)
+equal([await wind.done, said], [143, ['drain']])
+```
+
 ## Workspace execution
 
 File-and-command execution belongs to
@@ -233,6 +323,11 @@ File-and-command execution belongs to
 records `process.workspace` and its original `process.cwd`. Changing a session's
 default workspace does not change process recovery or stop that process. Sandbox
 provisioning belongs to [@yaks/sandbox](../sandbox/README.md).
+
+## Limits
+
+This package runs processes on the machine its host is on. Running commands in a
+chosen directory or another machine is [@yaks/machine](../machine/README.md)'s.
 
 ## Linux isolation
 
