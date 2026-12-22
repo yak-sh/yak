@@ -1681,7 +1681,7 @@ own persona may name another by its own `using`, or its person's machine
 (below). Where neither names one, or a provider the Worker lacks the keys of
 serves it, the Operator runs on the first of config.ts `agents.operator` whose
 provider the Worker holds every credential of: `gpt-6.2-sol` on OpenAI when
-`OPENAI_OPERATOR_API_KEY` is set, `claude-opus-5-5` on Anthropic when
+`OPENAI_OPERATOR_API_KEY` is set, `claude-opus-5-6` on Anthropic when
 `ANTHROPIC_API_KEY` is, and otherwise `@cf/zai-org/glm-5.3` on Workers AI. Each
 provider is served by a plugin config.ts `operatorProviders` names, lent the
 platform's transport and keys (providers.ts); no layer imports a provider. Its
