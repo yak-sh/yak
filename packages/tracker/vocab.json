@@ -10,6 +10,9 @@
       "description": "A sample of a mistake with an occurrence count, minted by the reporter so resends land once.",
       "index": [
         [
+          "at"
+        ],
+        [
           "level",
           "at"
         ]
