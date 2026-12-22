@@ -341,6 +341,31 @@ test('the activity fold shows a tool in flight and stays open when the result ar
   )
 })
 
+// How long the turn has run sits beside what it says, counted up by the
+// page's own clock; a screen reader hears the words and not the time.
+test('the words say what the turn is doing, and how long it has been at it', () => {
+  using p = page([asked, call, result])
+  let since = () =>
+    p.box.querySelector('[data-task]')?.getAttribute('data-turn-since')
+  let time = () => p.box.querySelector('[data-since] time.Time')
+  equal(since(), at)
+  equal(time()?.getAttribute('datetime'), at)
+  equal(time()?.hasAttribute('data-lasting'), true)
+  equal(
+    p.box.querySelector('[data-since]')?.getAttribute('aria-hidden'),
+    'true',
+  )
+  equal(p.box.querySelector('[data-now]') != null, true)
+  let later = entry('thinking', 4, {
+    content: { body: 'And my places' },
+    using: {},
+    created: { at: '2026-11-13T12:00:09.000Z' },
+  })
+  p.talk.heard(frame('task-1', [asked, call, result, later], names, 3).operator)
+  equal(since(), '2026-11-13T12:00:09.000Z')
+  equal(time()?.getAttribute('datetime'), '2026-11-13T12:00:09.000Z')
+})
+
 test('a step under way says what the Operator is doing, until one says it is done', () => {
   using p = page([asked, answer])
   let doing = () =>

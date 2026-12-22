@@ -78,6 +78,7 @@ export let parsed = (at: ParentNode): Held | null => {
     now: talk.querySelector('[data-now]')?.textContent ?? '',
     pending: d.pending != null,
     ...d.doing ? { doing: d.doing } : {},
+    ...d.turnSince ? { since: d.turnSince } : {},
     earlier: Number(d.earlier ?? 0),
     ...d.more != null ? { more: true } : {},
     lines: rows.map((r) => ({
@@ -651,6 +652,7 @@ export let mountTalk = (
         lines?: Lines
         now?: string
         doing?: string
+        turn?: { since: string } | null
         caption?: string
         writing?: boolean
       },
@@ -666,6 +668,7 @@ export let mountTalk = (
           now: o.now ?? '',
           pending: !!o.now,
           ...o.doing ? { doing: o.doing } : {},
+          since: o.turn?.since,
         },
       }
       put(o.lines.entries, () => draw())
@@ -819,11 +822,11 @@ export let mountTalk = (
      * it back, should the stop fail */
     stopped: () => {
       if (!held) return () => {}
-      let { now, pending } = held
-      held = { ...held, now: 'Stopped.', pending: false }
+      let { now, pending, since } = held
+      held = { ...held, now: 'Stopped.', pending: false, since: undefined }
       draw()
       return () => {
-        if (held) held = { ...held, now, pending }
+        if (held) held = { ...held, now, pending, since }
         draw()
       }
     },

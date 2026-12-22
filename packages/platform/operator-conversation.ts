@@ -32,7 +32,7 @@ import {
   type Line,
   TAKE,
 } from '@yaks/ux/conversation'
-import { State } from '@yaks/ui/parts'
+import { State, Time } from '@yaks/ui/parts'
 import {
   drawLines,
   type Line as Drawn,
@@ -81,6 +81,8 @@ export type Held = {
   pending: boolean
   /** what the yak beside the box shows (mascot.ts `Doing`) */
   doing?: string
+  /** when the turn under way began (`turnOf`), for its time */
+  since?: string
   /** how many lines came before those it holds */
   earlier: number
   more?: boolean
@@ -140,6 +142,8 @@ export type TalkProps = {
   now: string
   pending: boolean
   doing?: string
+  /** when the turn under way began (`turnOf`), for its time */
+  since?: string
   from?: string | number
   earlier?: number
   more?: boolean
@@ -161,8 +165,10 @@ export let replyFold = (task: string, key: string) =>
 
 /** The conversation: its lines, and under them what it is doing now, in
  * words and a breathing dot, the one place the page says it (the aside lists
- * only helpers); the yak beside the box shows it too. A line under way (a
- * step it is taking, a reply being written) already says what it is doing,
+ * only helpers); the yak beside the box shows it too. Beside the words it
+ * says how long the step it is at has run (`since`, from `turnOf`), counted
+ * up by the page's clock. A line under way (a step it is taking, a reply
+ * being written) already says what it is doing,
  * so the words are left out while one shows and the turn is under way; a
  * helper's row is the helper's own work, not the conversation's, and leaves
  * them in. How many lines came
@@ -175,6 +181,7 @@ export let Talk = (
     now,
     pending,
     doing,
+    since,
     from,
     earlier = 0,
     more,
@@ -218,6 +225,14 @@ export let Talk = (
         State,
         pending ? { mod: 'active' } : {},
         h('span', { 'data-now': '' }, now),
+        since
+          ? h(
+            'span',
+            { 'data-since': '', 'aria-hidden': 'true' },
+            ' · ',
+            h(Time, { at: since, lasting: true, tabIndex: -1 }),
+          )
+          : null,
       )
       : undefined,
     'data-task': task,
@@ -225,6 +240,7 @@ export let Talk = (
     'data-from': from,
     'data-pending': pending ? '' : undefined,
     'data-doing': pending ? doing : undefined,
+    'data-turn-since': since,
     'data-earlier': before || undefined,
     'data-more': more ? '' : undefined,
   })

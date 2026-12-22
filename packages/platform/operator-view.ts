@@ -750,7 +750,8 @@ export let talk = (
     from?: number
   } = {},
 ) => {
-  let working = now(entries, names)
+  let turn = turnOf(entries, names)
+  let working = turn?.what ?? ''
   let eid = task.entity.eid
   return renderToString(h(
     Host.Provider,
@@ -777,6 +778,7 @@ export let talk = (
         now: working,
         pending: !!working,
         doing: working ? doingOf(entries) : undefined,
+        since: turn?.since,
         from,
         more,
         e: {
