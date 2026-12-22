@@ -600,7 +600,8 @@ integration before sign-in, or return a callback without terminal input. A
 callback may include a website session, kept only in the connection's vault
 record as `website_session`; it is not the OAuth bearer.
 `@yaks/connections/authorize-cli` exports `authorizeCLI`, `authIO`, `readHidden`
-and their types for hosts that supply terminal sign-in.
+and their types for hosts that supply terminal sign-in. The masked line reader
+is `@yaks/cli/hidden`'s.
 
 ```ts ignore
 // A host supplies its graph and vault and may discover integrations in prepare.

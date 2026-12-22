@@ -31,6 +31,7 @@ import * as files from '@yaks/file/io'
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
 import { lineOf, safe, sketch, toolHelp, wrap } from './show.ts'
+import { hidden } from './hidden.ts'
 import { commandOf, titleOf } from './tool.ts'
 import { nearest } from './nearest.ts'
 import { timed } from '@yaks/api/timing'
@@ -563,6 +564,12 @@ let disk: Reads = {
   cwd: system.cwd,
   file: (path) => files.readTextFile(path),
   stdin: () => new Response(system.stdin.readable).text(),
+  // Only a person at a terminal is prompted; a pipe is read whole.
+  get hidden() {
+    return system.stdin.isTerminal()
+      ? (prompt: string) => (console.error(prompt), hidden())
+      : undefined
+  },
 }
 
 /**

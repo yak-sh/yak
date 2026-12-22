@@ -64,7 +64,9 @@ export let sketch = (
   let names = positional.map((n) => n.replace(/\.\.\.$/, ''))
   let forward = t.forward
   let named = bare ? [] : Object.keys(props).filter(
-    (n) => !names.includes(n) && n != forward && !omit.includes(n),
+    (n) =>
+      !names.includes(n) && n != forward && !omit.includes(n) &&
+      !props[n]?.secret,
   )
   return [
     ...positional.map((n, i) => need.has(names[i]) ? `<${n}>` : `[${n}]`),
@@ -101,6 +103,7 @@ export let toolHelp = (
     let p = props[n]
     let about = [
       p.description ?? '',
+      p.secret ? 'read from a hidden prompt, or stdin' : '',
       p.enum ? `one of ${p.enum.join(', ')}` : '',
       p.default !== undefined ? `default ${JSON.stringify(p.default)}` : '',
     ].filter(Boolean).join(' — ')

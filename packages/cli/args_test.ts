@@ -3,6 +3,7 @@ import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import {
   appGrammar,
   argsFor,
+  type Grammar,
   type Reads,
   saidIn,
   Usage,
@@ -501,4 +502,70 @@ test('a name=value the schema lacks is refused, never taken as a positional', as
     path: 'p/q=r',
   })
   assertEquals(await argsFor(update, ['--', 'id=T-1']), { app: 'id=T-1' })
+})
+
+let keyed: Grammar = {
+  name: 'secret_set',
+  positional: ['name'],
+  inputSchema: {
+    type: 'object',
+    required: ['name', 'value'],
+    properties: {
+      name: { type: 'string' },
+      value: { type: 'string', secret: true },
+    },
+  },
+}
+
+test('a secret property is pasted at a hidden prompt on a terminal', async () => {
+  let asked: string[] = []
+  assertEquals(
+    await argsFor(keyed, ['openai'], {
+      ...reads,
+      hidden: (prompt) => (asked.push(prompt), ' sk-pasted\n'),
+    }),
+    { name: 'openai', value: 'sk-pasted' },
+  )
+  assertEquals(asked.length, 1)
+  assert(asked[0].includes('value'))
+})
+
+test('a secret property is read from stdin where nobody is at a terminal', async () => {
+  assertEquals(
+    await argsFor(keyed, ['openai'], { ...reads, stdin: () => 'sk-piped\n' }),
+    { name: 'openai', value: 'sk-piped' },
+  )
+})
+
+test('a secret property named on the line is refused before anything is read', async () => {
+  for (
+    let argv of [
+      ['openai', '--value', 'sk-typed'],
+      ['openai', '--value=sk-typed'],
+      ['openai', 'value=sk-typed'],
+      ['openai', '--value', '-'],
+    ]
+  ) {
+    let read = 0
+    let error = await assertRejects(
+      () =>
+        argsFor(keyed, argv, {
+          ...reads,
+          stdin: () => (read++, 'sk-piped'),
+          hidden: () => (read++, 'sk-pasted'),
+        }),
+      Usage,
+      '--value is never typed on the command line: run it without --value and paste, or pipe the value in',
+    )
+    assert(!error.message.includes('sk-typed'))
+    assertEquals(read, 0)
+  }
+})
+
+test('a required secret that arrives empty is a usage error', async () => {
+  await assertRejects(
+    () => argsFor(keyed, ['openai'], { ...reads, stdin: () => '\n' }),
+    Usage,
+    'got no value',
+  )
 })

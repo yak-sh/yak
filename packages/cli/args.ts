@@ -71,6 +71,9 @@ export type Reads = {
   stdin: () => string | Promise<string>
   /** The command’s working directory, for tools that accept `cwd`. */
   cwd?: () => string
+  /** One line asked for under `prompt` and typed or pasted without echo.
+   * Present only where a person is at a terminal to type it. */
+  hidden?: (prompt: string) => string | Promise<string>
 }
 
 /** A parsed command line: options in the order they were given (a bare flag
@@ -204,6 +207,10 @@ export let clearable = (tool: Grammar): string[] => {
  * expands (`@path`, `-`) before its type is consulted, and the whole object is
  * then validated against the schema, which is also what fills in its defaults.
  *
+ * A property marked `secret: true` is never an argument. Naming it on the
+ * line is refused; left off, its value is `reads.hidden` at a terminal and
+ * otherwise all of stdin, trimmed.
+ *
  * Throws {@link Usage} — exit code 2 — for anything the command line got
  * wrong.
  */
@@ -219,6 +226,15 @@ export let argsFor = async (
     ? { ...tool, inputSchema: fileSchema(tool.inputSchema) }
     : tool
   let { pairs, spare } = scanned(grammar, argv)
+  let secrets = Object.keys(props).filter((name) => props[name]?.secret)
+  // Refused before anything expands, so a `-` here never drains stdin.
+  for (let name of secrets) {
+    if (pairs.some(([n]) => n == name) || name == rest && spare.length) {
+      throw new Usage(
+        `--${name} is never typed on the command line: run it without --${name} and paste, or pipe the value in`,
+      )
+    }
+  }
   let out: Record<string, unknown> = {}
   for (let [name, raw] of pairs) {
     let value = raw === true || raw === null ? raw : valueOf(
@@ -234,6 +250,21 @@ export let argsFor = async (
 
   if (props.cwd && out.cwd === undefined && reads?.cwd) {
     out.cwd = reads.cwd()
+  }
+
+  let need = ((tool.inputSchema ?? {}) as Schema).required ?? []
+  for (let name of reads ? secrets : []) {
+    let value = reads!.hidden
+      ? await reads!.hidden(`Paste ${name} and press Enter (input hidden):`)
+      : await reads!.stdin()
+    if (value.trim()) out[name] = value.trim()
+    else if (need.includes(name)) {
+      throw new Usage(
+        `${
+          commandOf(tool)
+        } got no ${name}: paste it at the prompt, or pipe it in`,
+      )
+    }
   }
 
   // Forwarded words keep their spelling until the receiving schema parses

@@ -69,3 +69,20 @@ test('a tool help is its own schema, read out', () => {
     'yak app_list\n\n  (no arguments)',
   )
 })
+
+test('help shows a secret as prompted for, never as an option to type', () => {
+  let help = toolHelp({
+    name: 'secret_set',
+    positional: ['name'],
+    inputSchema: {
+      type: 'object',
+      required: ['name', 'value'],
+      properties: {
+        name: { type: 'string' },
+        value: { type: 'string', secret: true },
+      },
+    },
+  })
+  assertEquals(help.split('\n')[0], 'yak secret_set <name>')
+  assertStringIncludes(help, 'read from a hidden prompt, or stdin')
+})

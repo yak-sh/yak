@@ -169,3 +169,17 @@ test('completion refuses invalid preceding values and missing flag values', asyn
   assertEquals(await said('session list --scope fleet '), [])
   assertEquals(await said('session list -- --'), [])
 })
+
+test('a secret property is never offered as an option', async () => {
+  let keyed: Grammar = {
+    name: 'secret_set',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        value: { type: 'string', secret: true },
+      },
+    },
+  }
+  assertEquals(await complete([keyed], 'secret_set --'), ['--name'])
+})

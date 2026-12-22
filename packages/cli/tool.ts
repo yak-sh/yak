@@ -11,6 +11,9 @@
  * enough to decide how the argument on the command line becomes a value. */
 export type Prop = {
   file?: boolean
+  /** true = a key or password: read from a hidden prompt or stdin, never
+   * typed on the command line */
+  secret?: boolean
   type?: string | string[]
   short?: string
   description?: string

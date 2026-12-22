@@ -137,7 +137,9 @@ export let complete = async (
       return emit(kept(said.map((v) => `--${name}=${v}`), partial))
     }
     return kept(
-      names.filter((n) => !state.given.has(n)).map((n) => `--${n}`),
+      // A secret is never typed on the line, so it is never offered.
+      names.filter((n) => !state.given.has(n) && !props(t)[n]?.secret)
+        .map((n) => `--${n}`),
       partial,
     )
   }

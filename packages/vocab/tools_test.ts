@@ -430,3 +430,21 @@ test('a date or date-time argument is read in the time grammar into one form', (
   )
   assertThrows(() => read('date-time', 'soon'), Error, 'wants a time')
 })
+
+test('a vocabulary may mark a tool input secret', () => {
+  let [tool] = toolsIn(
+    {
+      $defs: {
+        secret_set: {
+          tool: true,
+          description: 'Keep a key.',
+          input: { value: { type: 'string', secret: true } },
+        },
+      },
+    } as Parameters<typeof toolsIn>[0],
+  )
+  assertEquals(
+    (tool.inputSchema!.properties as Record<string, unknown>).value,
+    { type: 'string', secret: true },
+  )
+})

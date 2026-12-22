@@ -4,6 +4,7 @@ import * as system from '@yaks/process/system'
 import { command } from '@yaks/process/command'
 import { resolvers } from '@yaks/fp'
 import { Refused } from '@yaks/graph/errors'
+import { hidden, readHidden } from '@yaks/cli/hidden'
 import { OAuthError } from '@yaks/oauth'
 import type { Authorization, AuthReply } from './authorize.ts'
 import {
@@ -14,6 +15,7 @@ import {
 } from './loopback.ts'
 import { REDIRECT } from './signin.ts'
 export type { Authorization } from './authorize.ts'
+export { readHidden }
 
 export type AuthIO = {
   say: (line: string) => void
@@ -22,84 +24,6 @@ export type AuthIO = {
   listen?: Listen
   /** Open a page in this machine's browser; false where it can't. */
   browse?: (url: string) => Promise<boolean>
-}
-
-let START = '\x1b[200~'
-let END = '\x1b[201~'
-
-/** Read one private line, including a terminal's bracketed paste protocol. */
-export let readHidden = async (
-  read: () => Promise<Uint8Array | null>,
-  mask: (shown: boolean) => void = () => {},
-): Promise<string> => {
-  let input: number[] = []
-  let escape = ''
-  let pasted = false
-  let shown = false
-  let text = () => new TextDecoder().decode(new Uint8Array(input)).trim()
-  for (;;) {
-    let chunk = await read()
-    if (!chunk) return text()
-    for (let byte of chunk) {
-      if (escape) {
-        escape += String.fromCharCode(byte)
-        if (escape == START || escape == END) {
-          pasted = escape == START
-          escape = ''
-        } else if (!START.startsWith(escape) && !END.startsWith(escape)) {
-          escape = ''
-        }
-        continue
-      }
-      if (byte == 27) {
-        escape = '\x1b'
-        continue
-      }
-      if (byte == 3) throw new Refused('Authorization cancelled')
-      if (byte == 10 || byte == 13) {
-        if (!pasted) return text()
-        continue
-      }
-      if (byte == 8 || byte == 127) {
-        input.pop()
-        if (!input.length && shown) mask(shown = false)
-        continue
-      }
-      if (byte < 32) continue
-      input.push(byte)
-      if (input.length > 16384) throw new Refused('Return URL is too long')
-      if (!shown) mask(shown = true)
-    }
-  }
-}
-
-let hidden: AuthIO['hidden'] = async (signal, onEnd) => {
-  signal?.throwIfAborted()
-  let bytes = new Uint8Array(1024)
-  let raw = system.stdin.isTerminal()
-  let ended = false
-  if (raw) system.stdin.setRaw(true)
-  try {
-    if (raw) system.stderr.writeSync(new TextEncoder().encode('\x1b[?2004h'))
-    let line = await readHidden(
-      async () => {
-        let n = await system.stdin.read(bytes, signal)
-        ended = n == null
-        return n == null ? null : bytes.subarray(0, n)
-      },
-      (shown) =>
-        system.stderr.writeSync(
-          new TextEncoder().encode(shown ? '****' : '\b\b\b\b    \b\b\b\b'),
-        ),
-    )
-    if (ended && !line) onEnd?.()
-    return line
-  } finally {
-    if (raw) {
-      system.stdin.setRaw(false)
-      system.stderr.writeSync(new TextEncoder().encode('\x1b[?2004l\n'))
-    }
-  }
 }
 
 type Desk = { os: string; env: Record<string, string | undefined> }

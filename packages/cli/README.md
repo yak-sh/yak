@@ -771,6 +771,12 @@ repeated list options; `--` ends option parsing. Invalid input throws `Usage`.
 File and stdin expansion (`@path`, `-`, `@-`) happens only when the host
 supplies `Reads{file, stdin}`; without it, those words stay literal.
 
+A property marked `secret: true` (a key, a password) is never an argument:
+naming it on the line is a `Usage`. With `Reads` it is read from
+`reads.hidden(prompt)`, which the command supplies at a terminal, and otherwise
+from stdin, trimmed. `@yaks/cli/hidden` exports that masked reader (`hidden`,
+`readHidden`).
+
 `complete(tools, line, look?)` returns a promise of whole replacement words, not
 suffixes. `line` may be a string or a words array. It offers commands, options
 and schema values (enums, booleans and examples), recognizing both option-value
@@ -886,7 +892,7 @@ version the cache is not stamped with lists the tools again and stamps them with
 it. A command line the cached schema refuses, such as an argument a release
 added, is read against a fresh list once before it is refused.
 
-The package exports eight entry points:
+The package exports these entry points:
 
 - `@yaks/cli` exports command parsing, schema conversion, display and completion
   helpers, MCP transport, token and roster storage, config reading, remote tool
