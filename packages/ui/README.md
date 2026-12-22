@@ -85,6 +85,10 @@ with it. Pass `empty` for a fallback or `empty={true}` for a card that can stand
 on its title bar alone. `Card.TitleBar` supplies the same layout to a dialog. A
 DOM renderer can pass its element builder to `drawTitleBar`.
 
+A card with `mod: 'button'` is one of many to pick from, as in a catalog. It has
+no bar: a large `mark` sits centred above the title, with the status and
+subtitle under it.
+
 ## Parts and rendering
 
 A **part** is a React component with a named CSS class, such as `Dot`, rendering
