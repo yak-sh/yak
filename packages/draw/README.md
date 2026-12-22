@@ -9,7 +9,8 @@ Jeff, verbatim: "Use tiny images if you want the whole book. Use few images if
 you want to proof the quality". So a drawing is:
 
 - **small** by default: low quality, at most 1024 pixels on its longer side
-  (`tiny`), whatever `size` the picture is meant for;
+  (`tiny`), whatever `size` the picture is meant for, grown to the model's
+  minimum of 655,360 pixels when it falls below it (keeping its shape);
 - **full quality** only with `proof`, at most three a session on the default
   budget;
 - **free** with `mock`: a grey placeholder at the size, from @yaks/mock, to

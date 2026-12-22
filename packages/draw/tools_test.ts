@@ -81,3 +81,13 @@ test('a session proofs a few on the default budget, more on one it names', async
   for (let i = 0; i < 3; i++) await fresh({ proof: true })
   await throws(() => fresh({ proof: true }), 'drew 3 pictures at full quality')
 })
+
+test('a proof at a size below the model minimum is grown to it, keeping its shape', async () => {
+  let { as, asked } = await setup()
+  await as({ size: '512x512', proof: true })
+  equal(asked.at(-1)?.input, {
+    quality: 'max',
+    size: '816x816',
+    output_format: 'png',
+  })
+})

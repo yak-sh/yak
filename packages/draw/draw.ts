@@ -19,15 +19,35 @@ export let BUDGET = 5
  * book does, draws full quality within it. */
 export let PROOF = 3
 
+/** The fewest pixels the image model draws. A smaller size is refused by the
+ * model as below its minimum pixel budget. */
+export let MIN_PIXELS = 655_360
+
+let round16 = (n: number) => Math.max(16, Math.round(n / 16) * 16)
+let up16 = (n: number) => Math.max(16, Math.ceil(n / 16) * 16)
+let fmt = (w: number, h: number) => `${w}x${h}`
+
+/// atLeast(512, 512) -> [816, 816]
+/// atLeast(2400, 3040) -> [2400, 3040]
+/** A size grown to the model's minimum pixel budget, keeping its shape, each
+ * side a multiple of 16 as the image models take it. A size already at the
+ * minimum stays as it is. */
+export let atLeast = (w: number, h: number): [number, number] => {
+  if (w * h >= MIN_PIXELS) return [w, h]
+  let g = Math.sqrt(MIN_PIXELS / (w * h))
+  return [up16(w * g), up16(h * g)]
+}
+
 /// tiny('2784x2176') -> '1024x800'
-/// tiny('640x480') -> '640x480'
-/** A picture's size shrunk to at most `long` pixels on its longer side, each
- * side a multiple of 16 as the image models take it. */
+/// tiny('640x480') -> '944x704'
+/// tiny('512x512') -> '816x816'
+/** A picture's size shrunk to at most `long` pixels on its longer side, then
+ * grown to the model's minimum pixel budget if it falls below it, each side a
+ * multiple of 16 as the image models take it. */
 export let tiny = (size: string, long = 1024): string => {
   let [w, h] = size.split('x').map(Number)
   let k = Math.min(1, long / Math.max(w, h))
-  let side = (n: number) => Math.max(16, Math.round(n * k / 16) * 16)
-  return `${side(w)}x${side(h)}`
+  return fmt(...atLeast(round16(w * k), round16(h * k)))
 }
 
 /** How a drawing is made: small and cheap, or at full quality to proof. */
@@ -35,10 +55,15 @@ export type Look = { quality: 'low' | 'max'; size: string }
 
 /// look('2400x3040', false) -> { quality: 'low', size: '816x1024' }
 /// look('2400x3040', true) -> { quality: 'max', size: '2400x3040' }
+/// look('512x512', true) -> { quality: 'max', size: '816x816' }
 /** A drawing's quality and size: Jeff's "Use tiny images if you want the
- * whole book. Use few images if you want to proof the quality". */
-export let look = (size: string, proof: boolean): Look =>
-  proof ? { quality: 'max', size } : { quality: 'low', size: tiny(size) }
+ * whole book. Use few images if you want to proof the quality". A proof is
+ * drawn at the requested size, grown to the minimum if it falls below it. */
+export let look = (size: string, proof: boolean): Look => {
+  if (!proof) return { quality: 'low', size: tiny(size) }
+  let [w, h] = size.split('x').map(Number)
+  return { quality: 'max', size: fmt(...atLeast(w, h)) }
+}
 
 /** What a session's drawings so far have spent, and how many were full
  * quality, from their rows' `cost.dollars` and `drawing.quality`. */
