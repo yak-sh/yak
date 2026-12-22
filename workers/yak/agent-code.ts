@@ -287,13 +287,12 @@ export let coded = <T extends Options>(
         space: SPACE,
         app: {
           ...APP,
-          description:
-            'An app slug to use for connection sentinels and the optional draft.',
+          description: 'An app slug for connection sentinels and the draft.',
         },
         draft: str(
-          'An open draft id from app_files or app_list. Omit to use this ' +
-            'conversation’s draft, or live files if it has none. Use "new" ' +
-            'to start from live and open a separate draft on the first file write.',
+          'An open draft id from app_files or app_list. Omit for this ' +
+            'conversation’s draft, else live files. "new" opens a separate ' +
+            'draft from live on the first file write.',
         ),
         ...ctx.env.REPLS
           ? {
