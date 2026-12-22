@@ -758,9 +758,10 @@ local tasks MCP and `yak admin` CLI expose the matching commands.
 For an authorized staging change, send a form-encoded `POST` to the same path
 with the same selector, the staging session cookie, and
 `Origin: https://yaks.fyi`. Send `spaces` for an allowance, `tier` and `reason`
-for a comp, or `house=true` or `house=false` for the selling account. Use the
-connector's `tools/list` to discover tools for app and space operations such as
-`space_sell`.
+for a comp, `tier`, `from` and `until` to give a plan or `paid` (dollars) and
+`method` to record a payment for one, or `house=true` or `house=false` for the
+selling account. Use the connector's `tools/list` to discover tools for app and
+space operations such as `space_sell`.
 
 ## Migration passes: expand, then contract
 

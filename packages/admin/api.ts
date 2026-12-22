@@ -613,6 +613,14 @@ export let givePlan = (
   period: { tier: string; from: string; until: string },
 ): Promise<SpacePlan> =>
   said(posted(apex('/api/plan'), { space, ...period }, session))
+/** Record a payment for a space's plan received outside the payment
+ * provider, against the plan's current period. */
+export let payPlan = (
+  session: string,
+  space: string,
+  payment: { paid: string; method: string; reference: string; at: string },
+): Promise<SpacePlan> =>
+  said(posted(apex('/api/plan'), { space, ...payment }, session))
 
 /** One person's allowance of free spaces (workers/yak free-spaces.ts), or a
  * role's, every seat of it in the `yak` space without one of their own: a

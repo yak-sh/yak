@@ -6,6 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
 import type { Plan, Space } from './directory-types.ts'
 import { paid, type Tier } from './plans.ts'
+import { paying, type Payment, periodPayments } from './plan-payment.ts'
 
 type At = Pick<Space, 'eid' | 'plan'>
 
@@ -16,7 +17,9 @@ export type Refusal = { code: string; message: string }
 
 /** A space's plan as `yak admin plan` reads it: the tier it is on now, and
  * the `plan` row's period and how it is paid. `subscribed` says a provider's
- * subscription stands behind it; a plan given here has none. */
+ * subscription stands behind it; a plan given here has none. `payments` are
+ * those received outside the provider for the plan's current period, and
+ * `paying` is whether the space pays for its plan now (./plan-payment.ts). */
 export type SpacePlan = {
   space: string
   tier: Tier | null
@@ -25,10 +28,14 @@ export type SpacePlan = {
       subscribed: boolean
     }
     | null
+  paying: boolean
+  payments: Payment[]
 }
 
 export let planShown = (
   { slug, tier, plan }: Pick<Space, 'slug' | 'tier' | 'plan'>,
+  payments: readonly Payment[] = [],
+  now: number = Date.now(),
 ): SpacePlan => ({
   space: slug,
   tier,
@@ -40,6 +47,8 @@ export let planShown = (
     method: plan.method ?? null,
     subscribed: !!plan.subscription,
   },
+  paying: paying(plan, payments, now),
+  payments: periodPayments(plan, payments),
 })
 
 let DAY = 86_400_000

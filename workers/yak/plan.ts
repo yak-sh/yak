@@ -1,13 +1,19 @@
-// A space's plan, read, or given for a period with no subscription (D-517).
+// A space's plan, read, or given for a period with no subscription, and a
+// payment for it received outside the payment provider, recorded (D-517).
 // The ordinary graph door cannot write the plan's stamped properties; this
 // door vouches for it, to an owner of the platform alone.
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
+import { mint } from '@yaks/graph'
 import { givenPlan, planShown } from '@yaks/platform/plan-given'
+import { paidPlan } from '@yaks/platform/plan-payment'
+import * as news from '@yaks/platform/owner-news'
+import { paid, planTier } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { granted } from './billing.ts'
+import { heard as told } from './owner-news.ts'
 
 let json = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status })
@@ -30,7 +36,50 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let space = await dir.space(said('space'))
   if (!space) return json(404, 'no_space', 'no space has that name')
-  if (!form) return Response.json(planShown(space))
+  let shown = async () => {
+    let now = (await dir.space(space.slug)) ?? space
+    return Response.json(planShown(now, await dir.planPayments(now)))
+  }
+  if (!form) return shown()
+  if (form.has('paid')) {
+    let record = paidPlan(
+      space,
+      {
+        dollars: said('paid'),
+        method: said('method'),
+        reference: said('reference'),
+        at: said('at'),
+      },
+      who.person!,
+      mint(),
+    )
+    if ('refused' in record) {
+      let { code, message } = record.refused
+      return json(code == 'no_plan' ? 409 : 400, code, message)
+    }
+    await stamp(env, { entities: [record.bundle] }, {
+      actor: { by: who.person! },
+    })
+    let payment = record.bundle.plan_payment
+    let tier = planTier(space.plan)
+    let owners = await dir.owners(space)
+    if (owners.length && paid(tier)) {
+      told(env, owners, (rows) =>
+        news.planPaid(
+          space.slug,
+          news.namedOf(rows.get(owners[0])!),
+          tier!,
+          space.plan?.per ?? undefined,
+          {
+            invoice: record.bundle.entity.eid,
+            cents: payment.cents,
+            currency: payment.currency,
+            outside: true,
+          },
+        ))
+    }
+    return shown()
+  }
   let given = givenPlan(space, {
     tier: said('tier'),
     from: said('from'),
@@ -52,5 +101,5 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (given.bundle.plan.tier == 'pro') {
     await granted(env, dir, space, { subscribed: false, pro: true })
   }
-  return Response.json(planShown((await dir.space(space.slug)) ?? space))
+  return shown()
 }

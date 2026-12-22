@@ -1665,6 +1665,77 @@
       },
       "wire": false
     },
+    "plan_payment": {
+      "$id": "urn:uuid:2397abca-8435-411f-a2e0-2541df732310",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "one payment a space made for its plan outside the payment provider: a check, a bank transfer or cash against a paper invoice. Its own entity per payment received. Whether a space is paying is computed from its plan and these (@yaks/platform/plan-payment `paying`).",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:2072adc0-3157-4bf0-9722-1e6266ff8936",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade",
+          "stamped": true,
+          "description": "the space whose plan it pays for"
+        },
+        "cents": {
+          "$id": "urn:uuid:0b5c7ab5-89a0-4b0a-afb6-e6c2e5f941bd",
+          "type": "integer",
+          "stamped": true,
+          "description": "what was received, in the currency's smallest unit"
+        },
+        "currency": {
+          "$id": "urn:uuid:c78cde72-b816-43a7-b2af-8305ce81694c",
+          "type": "string",
+          "stamped": true,
+          "description": "the currency's ISO code in lower case, like usd"
+        },
+        "at": {
+          "$id": "urn:uuid:0589f2fe-597c-4c5b-b6d9-5d19b2ae6c09",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the money was received"
+        },
+        "method": {
+          "$id": "urn:uuid:b89f74e5-6dcd-47d3-a31c-dc101ae6dadb",
+          "type": "string",
+          "enum": ["check", "transfer", "cash"],
+          "stamped": true,
+          "description": "how it came"
+        },
+        "reference": {
+          "$id": "urn:uuid:7a0e76b9-3493-4143-9236-d4db8eee654c",
+          "type": "string",
+          "stamped": true,
+          "description": "what names it where it came from, such as a check number"
+        },
+        "from": {
+          "$id": "urn:uuid:2e9ead44-9204-4975-87a9-9617d2dee59b",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the plan period it pays began"
+        },
+        "until": {
+          "$id": "urn:uuid:477b834e-f4eb-49e0-8825-1037575e6deb",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the plan period it pays runs out"
+        },
+        "by": {
+          "$id": "urn:uuid:71d3284e-95a1-4122-955f-9f018ea7112c",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "stamped": true,
+          "description": "the person who recorded it"
+        }
+      }
+    },
     "durable_retirement": {
       "$id": "urn:uuid:b679c68a-19bb-4378-b975-0974589c15bd",
       "component": true,

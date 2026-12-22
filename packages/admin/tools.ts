@@ -22,7 +22,7 @@ import { given, read as configAt, used } from '@yaks/cli/config'
 import type { Options as TrackerOptions } from '@yaks/tracker/routes'
 import { type Account, account } from './account.ts'
 import { ADMIN, isFleetAddress } from '@yaks/platform/bots'
-import { perUnit } from '@yaks/platform/price'
+import { amount, perUnit } from '@yaks/platform/price'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { funnelLines } from '@yaks/platform/funnel'
 import { cameFrom, firstApps, firstsLines, weekly } from '@yaks/platform/firsts'
@@ -57,6 +57,7 @@ import {
   operatorGraph,
   operatorPage,
   operatorSpaces,
+  payPlan,
   planNow,
   refund,
   relocateIn,
@@ -934,7 +935,10 @@ export let runs = (
       let space = String(a.space)
       let tier = word(a, 'tier')
       let from = word(a, 'from'), until = word(a, 'until')
-      if (tier != null && !(from && until)) {
+      if (tier == 'paid' && !from) {
+        throw new CallError('amount', 'say the dollars received, like 4190')
+      }
+      if (tier != null && tier != 'paid' && !(from && until)) {
         throw new CallError(
           'period',
           'give the period as two days, like 2026-12-21 2027-12-21',
@@ -943,6 +947,13 @@ export let runs = (
       let at = await acting(a)
       let now = tier == null
         ? await planNow(at.bearer, space)
+        : tier == 'paid'
+        ? await payPlan(at.bearer, space, {
+          paid: from!,
+          method: word(a, 'method') ?? '',
+          reference: word(a, 'reference') ?? '',
+          at: word(a, 'at') ?? '',
+        })
         : await givePlan(at.bearer, space, { tier, from: from!, until: until! })
       let day = (at: string | null | undefined) => at?.slice(0, 10) ?? '?'
       let p = now.plan
@@ -955,7 +966,17 @@ export let runs = (
             } to ${day(p.until)}, paid by ${p.method ?? 'unknown'}, ${
               p.subscribed ? 'on a subscription' : 'given with no subscription'
             }`
-            : 'no plan'),
+            : 'no plan') +
+          `; ${now.paying ? 'paying' : 'not paying'}` +
+          (now.payments ?? []).map((m) =>
+            `\n  ${
+              m.currency == 'usd'
+                ? amount(m.cents)
+                : `${m.cents / 100} ${m.currency}`
+            } by ${m.method}${m.reference ? ` ${m.reference}` : ''}, received ${
+              day(m.at)
+            }`
+          ).join(''),
       )]
     }),
 

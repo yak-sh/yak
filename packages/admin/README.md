@@ -240,9 +240,19 @@ organization that pays a paper invoice by check. The plan ends on its own when
 the period runs out, and giving the next period renews it. A plan a Stripe
 subscription holds is not replaced. Only the platform role may give one.
 
+`paid` records money that came outside Stripe, in dollars, as one
+`plan_payment{space, cents, currency, at, method, reference, from, until, by}`
+row against the plan's current period. `--method` is `check`, `transfer` or
+`cash`; `--at` is the day it came, today when left out. The read lists the
+period's payments and says whether the space is paying: its plan gives a paid
+tier and either its subscription is paid up or a payment covers today
+(@yaks/platform/plan-payment `paying`). A comp, a trial and a period given but
+not yet paid are not paying.
+
 ```sh
 yak admin plan ada --as admin@bot.yak.sh
 yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh
+yak admin plan ada paid 4190 --method check --reference 1042 --at 2027-01-12 --as admin@bot.yak.sh
 ```
 
 ## Support conversations

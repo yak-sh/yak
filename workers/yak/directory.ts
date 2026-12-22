@@ -207,6 +207,7 @@ import type { Row as GrantRow } from './grant-rows.ts'
 import { principals, type Stamp, stampOf, writers } from './stamps.ts'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
+import type { Payment } from '@yaks/platform/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-choice'
 import { sharing } from './lib/shared.ts'
 import type { BrowserSession } from './browser-sessions.ts'
@@ -796,6 +797,7 @@ export type Row = MeteredRow & {
   inviting?: { hour?: string | null; sent?: number | null }
   referral_code?: { code?: string; share?: string }
   referral?: { inviter?: Id; invitee: Id }
+  plan_payment?: Omit<Payment, 'by'> & { space: Id; by?: Id | null }
   badge_referral?: { app: Id; space: Id }
   preview_link?: {
     code: string
@@ -5397,6 +5399,20 @@ export let directoryRows = (rows: {
       ),
     friendOfOwner: (space: string, person: string) =>
       ownerFriend(query, space, person),
+    // What a space paid for its plan outside the payment provider, oldest
+    // first (@yaks/platform/plan-payment).
+    planPayments: async (space: Pick<Space, 'eid'>): Promise<Payment[]> =>
+      (await query(line`.plan_payment.space=${space.eid}`))
+        .flatMap((r) => {
+          if (!r.plan_payment) return []
+          let { space: _, by, ...p } = r.plan_payment
+          return [{
+            ...p,
+            reference: p.reference ?? null,
+            by: by ? idOf(by) ?? null : null,
+          }]
+        })
+        .sort((a, b) => a.at.localeCompare(b.at)),
     // Everyone who owns a space, by person eid.
     owners: async (space: Pick<Space, 'eid'>): Promise<string[]> =>
       (await query(line`.member.space=${space.eid}&.member.role=owner`))

@@ -149,6 +149,7 @@
     "./people-browser": "./people-browser.ts",
     "./plan-invoice": "./plan-invoice.ts",
     "./plan-given": "./plan-given.ts",
+    "./plan-payment": "./plan-payment.ts",
     "./payment-rows": "./payment-rows.ts",
     "./donation-loans": "./donation-loans.ts",
     "./payment-view": "./payment-view.ts",

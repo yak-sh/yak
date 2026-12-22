@@ -1646,11 +1646,11 @@
     "admin_plan": {
       "tool": true,
       "destructive": false,
-      "idempotent": true,
+      "idempotent": false,
       "noun": "admin",
       "verb": "plan",
-      "title": "Read a space's plan, or give it one for a period",
-      "description": "Read a space's plan: its tier, period and how it is paid. With a tier and two days, give the space that plan for the period with no subscription, paid by an invoice outside Stripe; it reads as the free plan once the period ends, and giving the next period renews it. A plan a subscription holds is not replaced. Only the platform role may give one.\n\n  yak admin plan ada --as admin@bot.yak.sh\n  yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh",
+      "title": "Read a space's plan, give it one for a period, or record a payment for it",
+      "description": "Read a space's plan: its tier, period, how it is paid, the payments recorded for the period and whether the space is paying. With a tier and two days, give the space that plan for the period with no subscription, paid by an invoice outside Stripe; it reads as the free plan once the period ends, and giving the next period renews it. A plan a subscription holds is not replaced. With `paid` and the dollars received, record a payment that came outside Stripe (a check, a bank transfer or cash) against the plan's current period; a space is paying when its subscription is paid up or such a payment covers today, and a comp never is. Only the platform role may give a plan or record a payment.\n\n  yak admin plan ada --as admin@bot.yak.sh\n  yak admin plan ada pro 2026-12-21 2027-12-21 --as admin@bot.yak.sh\n  yak admin plan ada paid 4190 --method check --reference 1042 --at 2027-01-12 --as admin@bot.yak.sh",
       "input": {
         "space": {
           "type": "string",
@@ -1660,17 +1660,35 @@
           "type": "string",
           "enum": [
             "plus",
-            "pro"
+            "pro",
+            "paid"
           ],
-          "description": "the tier to give"
+          "description": "the tier to give, or `paid` to record a payment"
         },
         "from": {
           "type": "string",
-          "description": "the day the period begins, like 2026-12-21"
+          "description": "the day the period begins, like 2026-12-21; with `paid`, the dollars received, like 4190"
         },
         "until": {
           "type": "string",
           "description": "the day the period runs out, like 2027-12-21"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "check",
+            "transfer",
+            "cash"
+          ],
+          "description": "with `paid`, how the money came"
+        },
+        "reference": {
+          "type": "string",
+          "description": "with `paid`, what names the payment, such as the check number"
+        },
+        "at": {
+          "type": "string",
+          "description": "with `paid`, the day it came, like 2027-01-12; today when left out"
         },
         "as": {
           "type": "string",
