@@ -13,10 +13,10 @@ import { ran, workerBreak } from './dispatch.ts'
 import { declared, owned } from './directory-fixture.ts'
 import { declarationOf } from './declaration.ts'
 import { driver } from '@yaks/durable-object'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
-import { durable } from './store-state-probe.ts'
 import { slotsOf } from './store-schema.ts'
 import { platform } from './deploy-probe.ts'
+import { operators } from './operator-service-probe.ts'
+import { platform as hosted } from './directory-probe.ts'
 import { call, type Ctx, recompileRelease, releaseNotice } from './tools.ts'
 import * as apps from './apps.ts'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
@@ -481,8 +481,7 @@ test('updates carry every crossed required source mark but exclude the installed
 })
 
 let restored = await (async () => {
-  await using scenario = installing('restore-words')
-  let host = lifecycleStores(scenario.env)
+  await using scenario = hosted('restore-words', { BUILDER: operators })
   let f = await fixture(scenario.env, scenario.dir)
   // The source accepted this vocabulary before the platform reserved cost.
   // Seed its stored declaration; every release below keeps its own bytes.
@@ -492,9 +491,10 @@ let restored = await (async () => {
   let home = (await f.dir.space('ada'))!
   let original = (await f.dir.app(home, 'recipes'))!
   let name = storeName(home, original)
-  let physical = durable(name)
-  slotsOf(() => driver(physical)).write('vocab', words)
-  host.restore(name, physical)
+  scenario.object(name)
+  let { storage } = scenario.states.get(name)!
+  slotsOf(() => driver(storage)).write('vocab', words)
+  scenario.evict(name)
   let blobs = r2Objects(scenario.env.BLOBS)
   let files: Record<string, string> = {}
   for (

@@ -1,8 +1,8 @@
+import { metaOf } from '@yaks/platform/meta'
 import { equal, ok, test } from '@yaks/testing'
-import { signed } from '@yaks/graph'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
 import {
@@ -22,10 +22,8 @@ import {
 } from './operator-signup.ts'
 import { drain } from './operator-store.ts'
 import { rootOf } from '@yaks/platform/operator-root'
-import { stores } from './app-store-probe.ts'
-import { appVocab } from './vocab.ts'
 import { declared } from './directory-fixture.ts'
-import { url } from './directory.ts'
+import { appStore, url } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Role } from '@yaks/platform/directory-types'
 
@@ -69,11 +67,6 @@ let app = (await dir.app(space, 'notices'))!
 let board = (await dir.app(space, 'bulletin'))!
 await declared(env, space, app)
 await declared(env, space, board)
-let at = stores(env, appVocab(), (name) => ({
-  app: name == board.store
-    ? { eid: board.eid, mode: 'public', manifest: {} }
-    : { eid: app.eid, mode: 'private', manifest: {} },
-}))
 let store = operatorMemory()
 let seen: ModelRequest[] = [], replies: string[] = [], texts: string[] = []
 let script: Item[][] | undefined
@@ -306,20 +299,20 @@ await dir.apply({
 }, { 'x-yak-person': member, 'x-yak-role': 'owner' })
 // The owner's notice: a row filed with no writer would be a stranger's
 // (T-1879), and its reading would leave the turn no tools.
-await at('church/notices').graph.apply(
-  signed([{
-    entity: { eid: crypto.randomUUID() },
-    doc: { title: 'Sunday service at ten' },
-  }], { by: member }),
-  { trusted: true },
-)
-await at(board.store!).graph.apply(
-  signed([{
-    entity: { eid: crypto.randomUUID() },
-    doc: { title: 'Choir practice Thursday at seven' },
-  }], { by: member }),
-  { trusted: true },
-)
+await metaOf(appStore(env.STORE, space, app)).apply([{
+  entity: { eid: crypto.randomUUID() },
+  doc: { title: 'Sunday service at ten' },
+}], {
+  'x-yak-person': member,
+  'x-yak-role': 'owner',
+})
+await metaOf(appStore(env.STORE, space, board)).apply([{
+  entity: { eid: crypto.randomUUID() },
+  doc: { title: 'Choir practice Thursday at seven' },
+}], {
+  'x-yak-person': member,
+  'x-yak-role': 'owner',
+})
 await store.g.apply([
   {
     entity: { eid: crypto.randomUUID() },

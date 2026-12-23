@@ -1,12 +1,13 @@
+import { KERNEL } from '@yaks/platform/meta'
+import { appStore } from './directory.ts'
 import { line } from '@yaks/query'
 import { short } from '@yaks/id'
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Item } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { declared } from './directory-fixture.ts'
-import { stores } from './app-store-probe.ts'
-import { appDoc, appVocab } from './vocab.ts'
+import { appDoc } from './vocab.ts'
 import { TOOLS } from './tools.ts'
 import { reaching } from './agent.ts'
 import { inReach } from './declared.ts'
@@ -71,7 +72,10 @@ await dir.apply({
 }, owner)
 app = (await dir.app(space, 'notices'))!
 await declared(env, space, app, { vocab: appDoc(words), tools: {} })
-stores(env, appVocab(words))
+await appStore(env.STORE, space, app)('/vocab', {
+  method: 'POST',
+  body: JSON.stringify(words),
+}, KERNEL)
 let notices = await reaching(ctx, await inReach(ctx))
 let meeting = async (title: string, id = crypto.randomUUID()) => {
   await notices.apply([{ entity: { eid: id }, meeting: { title } }])

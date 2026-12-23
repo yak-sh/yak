@@ -8,7 +8,7 @@ import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
-import { stores } from './app-store-probe.ts'
+import { platform as hosted } from './directory-probe.ts'
 import { call } from './tools.ts'
 import { countedIn, foresee, noted, serve, trackedIn } from './unseen.ts'
 import { closing, folds, line } from '@yaks/tracker/unseen'
@@ -341,10 +341,9 @@ test('app_errors says a break once, and its id archives every time', () => {
 })
 
 test('app_errors shows a session error from its content', async () => {
-  await using p = platform('unseen-secret')
+  await using p = hosted('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
-  stores(env)
   let store = metaOf(appStore(env.STORE, space, app))
   await store.apply([
     { entity: { eid: 'session-1' }, session: { id: 'one' } },
@@ -370,10 +369,9 @@ test('app_errors shows a session error from its content', async () => {
 // for later (@yaks/api/log `parked`): the listing still answers, since the
 // stamp is bookkeeping the caller never asked for.
 test('app_errors lists while its store keeps the stamp it was told', async () => {
-  await using p = platform('unseen-secret')
+  await using p = hosted('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
-  stores(env)
   await metaOf(appStore(env.STORE, space, app)).apply([
     { entity: { eid: '$error' }, error: { code: 'http_500' } },
   ], KERNEL)
@@ -405,10 +403,9 @@ test('app_errors lists while its store keeps the stamp it was told', async () =>
 // STORE_PATIENCE: the tracker's breaks answer alone, and the answer says the
 // store's own rows were left out (bug c8ff82c4).
 test("app_errors answers from the tracker while the app's store wakes", async () => {
-  await using p = platform('unseen-secret')
+  await using p = hosted('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
-  stores(env)
   await noted({
     request: 'page /cookbook/',
     message: 'tracked while waking',

@@ -8,8 +8,7 @@ import {
   type ServingCopyState,
 } from '@yaks/durable-object/serving-copy'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
@@ -47,7 +46,6 @@ let p = platform(SECRET, bindings, {
     return storage(driver(db), vocab, { schemaReady: () => true })
   },
 })
-lifecycleStores(p.env, (_name, from) => durable(from))
 let { space } = await seeded(p.env)
 let ctx: Ctx = {
   env: p.env,
@@ -195,7 +193,7 @@ test('draft worker bindings upload bytes whose rows the live Store cannot read',
     let live = appStore(draftEnv.STORE, space, app!, draftEnv)
     equal(
       await live.consume(
-        `/query?q=.entity.eid=${file.eid}`,
+        `/query?q=${encodeURIComponent(`.entity.eid=${file.eid}&.blob`)}`,
         (r) => r.json(),
         {},
         ADA_OWNS,

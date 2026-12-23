@@ -8,10 +8,9 @@ import { rootOf } from '@yaks/platform/operator-root'
 import type { Item, Model, Request } from '@yaks/model'
 import { comp } from '../../packages/graph/testing.ts'
 import { stopAll } from '@yaks/session'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { appStore } from './directory.ts'
-import { stores } from './app-store-probe.ts'
 import { operating } from './operator.ts'
 import {
   conversationOf,
@@ -24,7 +23,7 @@ import { TOOLS } from './tools.ts'
 import { operatorContext } from './operator.ts'
 import { servingCopy } from './serving-probe.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { appDoc, appVocab } from './vocab.ts'
+import { appDoc } from './vocab.ts'
 import { withKinds } from '@yaks/platform/app-commands'
 import { declared } from './directory-fixture.ts'
 import { trashSpace } from './erase.ts'
@@ -87,10 +86,6 @@ let fixture = async () => {
         },
       },
     },
-  })
-  stores(env, appVocab(words), {
-    declaration: words,
-    app: { eid: app.eid, mode: 'public', manifest: words },
   })
   let accepted = await appStore(env.STORE, space, app)('/vocab', {
     method: 'POST',

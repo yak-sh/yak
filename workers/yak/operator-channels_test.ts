@@ -1,4 +1,5 @@
 import { askOperator } from './operator-testing.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { retried } from '@yaks/platform/operator-retried'
 import { retryOf } from '@yaks/platform/operator-retry'
 import { line as ql } from '@yaks/query'
@@ -20,13 +21,12 @@ import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { type Item, type Model, ModelError, type Request } from '@yaks/model'
 import { recordStatuses } from '@yaks/platform/operator-record'
-import { type Directory, directoryOf } from './directory.ts'
+import { appStore, type Directory, directoryOf } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { declared } from './directory-fixture.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
-import { platform } from './directory-rows-probe.ts'
-import { stores } from './app-store-probe.ts'
-import { appDoc, appVocab } from './vocab.ts'
+import { platform } from './directory-probe.ts'
+import { appDoc } from './vocab.ts'
 import {
   callable,
   operatorMemory,
@@ -138,7 +138,10 @@ let fixture = async () => {
   }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
   app = (await dir.app(space, 'notices'))!
   await declared(p.env, space, app, { vocab: appDoc(words), tools: {} })
-  stores(p.env, appVocab(words))
+  await appStore(p.env.STORE, space, app)('/vocab', {
+    method: 'POST',
+    body: JSON.stringify(words),
+  }, KERNEL)
   let service = operatorService(
     p.env,
     held,
