@@ -57,7 +57,7 @@ test('a hedged read whose sibling answers is not a stall', async () => {
           : Promise.resolve('held')
       },
     },
-    { get: 10_000 },
+    { get: { answer: 10_000, hedged: true } },
     time,
     () => {
       lapsed++
@@ -98,6 +98,41 @@ test('a queue send that never answers is a stall, though a later send answered',
   await time.advance(10_000)
   equal(await answer, STALLED)
   equal(lapsed.length, 1)
+})
+
+test('a write that never answers is a stall, though another to its key answered', async () => {
+  let time = clock(0), lapsed: unknown[][] = [], calls = 0
+  let bucket = fenced(
+    {
+      put: (_key: string, _value: string) =>
+        ++calls == 1 ? new Promise<string>(() => {}) : Promise.resolve('kept'),
+    },
+    { put: 10_000 },
+    time,
+    (call, key) => void lapsed.push([call, key]),
+  )
+  let answer = bucket.put('k', 'a').catch((e: Error) => e.message)
+  await time.advance(1_000)
+  equal(await bucket.put('k', 'b'), 'kept')
+  await time.advance(9_000)
+  equal([await answer, lapsed], [STALLED, [['put', 'k']]])
+})
+
+test("a call's wait can come from its arguments, and none is no limit", async () => {
+  let time = clock(0), lapsed: unknown[] = []
+  let bucket = fenced(
+    { put: (_key: string, _size?: number) => new Promise<string>(() => {}) },
+    { put: { answer: (_key, size) => size as number | undefined } },
+    time,
+    (_call, key) => void lapsed.push(key),
+  )
+  void bucket.put('large', 300).catch(() => {})
+  void bucket.put('small', 100).catch(() => {})
+  void bucket.put('stream')
+  await time.advance(299)
+  equal(lapsed, ['small'])
+  await time.advance(100_000)
+  equal(lapsed, ['small', 'large'])
 })
 
 test('an answer of null is an answer, not a stall', async () => {
@@ -158,7 +193,13 @@ let bodies = (...answers: (() => Promise<string>)[]) => {
       get: (_key: string) =>
         Promise.resolve({ size: 3, text: answers.shift()! }),
     },
-    { get: { answer: 100, body: ({ size = 0 }) => ({ text: 100 * size }) } },
+    {
+      get: {
+        answer: 100,
+        body: ({ size = 0 }) => ({ text: 100 * size }),
+        hedged: true,
+      },
+    },
     time,
     (call, key) => void lapses.push([call, key]),
   )

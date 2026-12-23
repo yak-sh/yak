@@ -691,21 +691,41 @@ let CONFIRM_WAIT = 'apply_confirm_wait'
 // restarts (`#readRewind`). A healthy read takes under a second, and is asked
 // again after one (@yaks/blob `HEDGE`); a caller's read waits 10 s in all.
 let REWIND_WAIT = 5_000
-// How long a bucket read or queue send may take before the object restarts
+// How long a bucket call or queue send may take before the object restarts
 // instead of holding its callers (`fenced`). A read is asked again after a
-// second (@yaks/blob `HEDGE`) and a caller waits 10 s in all. Writes to the
-// bucket are not fenced: a restart can cut a write in flight, and the write
-// path does not yet say how to resume one.
+// second (@yaks/blob `HEDGE`) and a caller waits 10 s in all.
 // A body has the same wait, and the time its bytes take at 1 MB a second, so a
 // large file still arriving is not taken for a hang.
 let bodyWaits = ({ size = 0 }: { size?: number }) => {
   let ms = 10_000 + size / 1_000
   return { arrayBuffer: ms, text: ms, json: ms }
 }
+// A put that lands can be slow: one took 13 s in a Store, and ones queued
+// behind others in the `yak` Worker 22 s (December 2026). So it has 30 s, and
+// the time its bytes take. One whose body is a stream has no wait yet (T-9684).
+//
+// A restart can cut a put or delete whose bytes land anyway, or never do. Each
+// one the Store makes is safe to make again, and its rows say it is owed:
+// - an eid filter's put is planned in `eids-remake` until it is told;
+// - a rewind's pages count for nothing until the pointer with their count is
+//   kept, which is before the file moves, and are dropped only once replayed;
+// - an erase drops bytes while the trash still names them;
+// - an upload's or a drawing's bytes are kept before any row names them, so
+//   what is left names nothing missing: an effect that was keeping them runs
+//   again, and a call or request that was fails to its caller, who holds them.
+let putWait = (_key: unknown, value: unknown) => {
+  if (value instanceof ReadableStream) return
+  let size = typeof value == 'string'
+    ? value.length
+    : (value as ArrayBuffer | ArrayBufferView).byteLength
+  return 30_000 + size / 1_000
+}
 let BUCKET_WAITS = {
-  get: { answer: 10_000, body: bodyWaits },
+  get: { answer: 10_000, body: bodyWaits, hedged: true },
   head: 10_000,
   list: 10_000,
+  put: { answer: putWait },
+  delete: 10_000,
 }
 let QUEUE_WAITS = { send: 10_000 }
 // How long a stalled Store waits for its report to be taken before it
@@ -4689,7 +4709,16 @@ export class Store extends Durable {
         ? await nextDirect(this.#graph)
         : null,
       this.#credentialDraftsOwed() ? now : null,
+      this.#eidsOwed(),
     )
+
+  // When a filter whose making was cut off is to be made again
+  // (eid-keeper.ts): its plan outlives the instance, and its alarm may not.
+  #eidsOwed = (): number | null =>
+    this.#keepsEids() ? this.#eidsPlanned()?.at ?? null : null
+
+  #eidsPlanned = (): { at: number; failures: number } | null =>
+    JSON.parse(this.#get('eids-remake') ?? 'null')
 
   #credentialDraftsOwed = () =>
     this.#get('name') == PLATFORM_STORE && vaulted(this.#bind) &&
@@ -6327,7 +6356,7 @@ export class Store extends Durable {
     eids: () => everyEid(this.#sql),
     kept: () => JSON.parse(this.#get('eids') ?? 'null'),
     keep: (k) => this.#put('eids', JSON.stringify(k)),
-    pending: () => JSON.parse(this.#get('eids-remake') ?? 'null'),
+    pending: () => this.#eidsPlanned(),
     plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
     arm: (at) => this.#arm(at, 'eid filter'),
     put: async (key, bytes) => void await this.#bind.BLOBS!.put(key, bytes),
@@ -7008,7 +7037,12 @@ export class Store extends Durable {
             this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
           if (!this.#started.ran && !this.#dormant) {
             await this.#arm(
-              earliest(next, effect, unread ? this.#soon() : null),
+              earliest(
+                next,
+                effect,
+                unread ? this.#soon() : null,
+                this.#eidsOwed(),
+              ),
               'listing recovery',
             )
           }

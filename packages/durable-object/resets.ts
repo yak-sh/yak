@@ -280,16 +280,22 @@ export let STALLED = 'Durable Object reset because its start stalled'
  */
 export let stalled = (e: unknown): boolean => says(e, [STALLED])
 
-/** How long each named call may take, in ms. `body` bounds the calls made on
- * what it answers, such as reading a stored object's bytes, told the answer so
- * a large object can be given longer than a small one. */
+/** How long each named call may take, in ms. `answer` may be worked out from
+ * the call's arguments, so a large write is given longer than a small one, and
+ * a call it gives no number has no limit. `body` bounds the calls made on what
+ * a call answers, such as reading a stored object's bytes, told the answer.
+ * `hedged` says callers ask again beside a call still unanswered and take
+ * whichever answers first, as `loadObject` does. */
 export type Waits = Record<
   string,
   number | {
-    answer: number
-    body: (answer: { size?: number }) => Record<string, number>
+    answer: number | ((...args: unknown[]) => number | undefined)
+    body?: (answer: { size?: number }) => Record<string, number>
+    hedged?: boolean
   }
 >
+
+type Limit = Exclude<Waits[string], number>
 
 /** Hears a call that ran out its wait: its name, its first argument, and the
  * error it fails with once this is done. */
@@ -305,11 +311,12 @@ export type Lapse = (
  * error the call fails with once `lapse` is done, in the async context of the
  * caller, so a report it files carries the caller's tags. A bucket can answer a
  * read and never send its bytes, so the calls on an answer are bounded too,
- * under the key that was read. A hedged
- * sibling call for the same key (`loadObject` asks again beside a read still
- * unanswered) that answers after this call began means its caller already has
- * the answer, so the stray call is left pending and no reset follows. A method
- * with no wait, and a value that is not a function, pass through unchanged.
+ * under the key that was read. Where a call is `hedged`, a sibling for the
+ * same key that answers after this call began means its caller already has the
+ * answer, so the stray call is left pending and no reset follows. Any other
+ * call has a caller of its own still waiting, whatever its siblings did. A
+ * method with no wait, and a value that is not a function, pass through
+ * unchanged.
  */
 export let fenced = <T extends object>(
   target: T,
@@ -329,7 +336,7 @@ export let fenced = <T extends object>(
   let fence = <T extends object>(
     target: T,
     waits: Waits,
-    read?: { call: string; key: unknown },
+    read?: { call: string; key: unknown; hedged: boolean },
   ): T =>
     new Proxy(target, {
       get(binding, name) {
@@ -340,15 +347,13 @@ export let fenced = <T extends object>(
           ? waits[name]
           : undefined
         if (wait == null) return method.bind(binding)
-        let { answer, body } = typeof wait == 'number'
-          ? { answer: wait, body: undefined }
-          : wait
+        let { answer, body, hedged = read?.hedged ?? false } =
+          typeof wait == 'number' ? { answer: wait } as Limit : wait
         let call = read ? `${read.call} ${String(name)}` : String(name)
         return (...args: unknown[]) => {
-          // Only a call keyed by a string, a read's key, has hedged siblings. A
-          // queue send's rows never do, so one send's answer excuses no other.
+          let ms = typeof answer == 'number' ? answer : answer(...args)
+          if (ms == null) return method.apply(binding, args)
           let of = read ? read.key : args[0]
-          let keyed = typeof of == 'string'
           let key = `${call} ${String(of)}`
           let started = clock.now()
           return new Promise((ok, fail) => {
@@ -356,9 +361,9 @@ export let fenced = <T extends object>(
             // Followed as a promise: a `then` runs in its caller's async
             // context, which a clock's own callback need not.
             new Promise<void>((due) => {
-              cancel = clock.after(answer, due)
+              cancel = clock.after(ms, due)
             }).then(async () => {
-              if (keyed && (answered.get(key) ?? -Infinity) > started) return
+              if (hedged && (answered.get(key) ?? -Infinity) > started) return
               let error = new Error(STALLED)
               await lapse(call, of, error)
               throw error
@@ -366,10 +371,10 @@ export let fenced = <T extends object>(
             new Promise((held) => held(method.apply(binding, args))).then(
               (value) => {
                 cancel()
-                if (keyed) note(key)
+                if (hedged) note(key)
                 ok(
                   body && value && typeof value == 'object'
-                    ? fence(value, body(value), { call, key: of })
+                    ? fence(value, body(value), { call, key: of, hedged })
                     : value,
                 )
               },

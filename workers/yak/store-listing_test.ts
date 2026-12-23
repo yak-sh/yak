@@ -212,8 +212,11 @@ test('a start whose bucket reads hang is reported and restarts the store, never 
   await ctx.settled()
 })
 
-// A started store erasing a photo, whose bucket never answers the listing.
-let erasing = async (errors: ReturnType<typeof tracker>) => {
+// A started store erasing a photo, whose bucket never answers `hangs`.
+let erasing = async (
+  errors: ReturnType<typeof tracker>,
+  hangs: 'list' | 'delete' = 'list',
+) => {
   let { ctx, open, request, app, expected, owner } = await cookbook()
   let time = clock(Date.now())
   let space = mint(), photo = 'a'.repeat(64)
@@ -224,7 +227,12 @@ let erasing = async (errors: ReturnType<typeof tracker>) => {
       app: { space, slug: 'cookbook', store: name, access: 'public' },
     },
   ]
-  let listed: string[] = [], asked = resolvers<void>()
+  let calls: unknown[] = [], asked = resolvers<void>()
+  let hang = (key: unknown) => {
+    calls.push(key)
+    asked.resolve()
+    return new Promise(() => {})
+  }
   let store = open({
     ...testVersion('listing'),
     CLOCK: time,
@@ -233,11 +241,12 @@ let erasing = async (errors: ReturnType<typeof tracker>) => {
     BLOBS: {
       get: () => Promise.resolve(null),
       put: () => Promise.resolve(null),
-      list: ({ prefix }: { prefix: string }) => {
-        listed.push(prefix)
-        asked.resolve()
-        return new Promise(() => {})
-      },
+      head: () => Promise.resolve(null),
+      list: ({ prefix }: { prefix: string }) =>
+        hangs == 'list'
+          ? hang(prefix)
+          : Promise.resolve({ objects: [], truncated: false }),
+      delete: (keys: string[]) => hang(keys),
     },
   } as unknown as ReturnType<typeof testVersion>)
   let kernel = { 'x-yak-kernel': '1' }
@@ -251,20 +260,25 @@ let erasing = async (errors: ReturnType<typeof tracker>) => {
     ),
   )
   await Promise.race([asked.promise, answer])
-  let next = async () => {
-    let r = await open().fetch(request(listing, owner))
+  let next = async (trashed?: string) => {
+    let fresh = open()
+    let r = await fresh.fetch(request(listing, owner))
     equal([r.status, await r.text()], [200, expected])
+    if (trashed) {
+      let held = await fresh.fetch(request(`/trash?eid=${trashed}`, kernel))
+      ok((await held.text()).includes(trashed), 'the trash names the upload')
+    }
     await ctx.settled()
   }
-  return { ctx, time, listed, answer, next }
+  return { ctx, time, calls, photo, answer, next }
 }
 
 test('a bucket read that hangs after the start is reported once and restarts the store', async () => {
   let errors = tracker()
-  let { ctx, time, listed, answer, next } = await erasing(errors)
+  let { ctx, time, calls, answer, next } = await erasing(errors)
   using _db = ctx.storage
   await time.advance(9_000)
-  equal([listed.length, ctx.pitr.aborts, errors.filed()], [1, 0, []])
+  equal([calls.length, ctx.pitr.aborts, errors.filed()], [1, 0, []])
   await time.advance(1_000)
   equal(await answer, [500, STALLED])
   equal(ctx.pitr.aborts, 1)
@@ -274,9 +288,98 @@ test('a bucket read that hangs after the start is reported once and restarts the
     name,
     'BLOBS.list',
   ])
-  ok(stall.key.includes(listed[0]), stall.key)
+  ok(stall.key.includes(String(calls[0])), stall.key)
   equal(more, [])
   await next()
+})
+
+test('a bucket delete that hangs is reported once and restarts the store, its upload still named in the trash', async () => {
+  let errors = tracker()
+  let { ctx, time, calls, photo, answer, next } = await erasing(
+    errors,
+    'delete',
+  )
+  using _db = ctx.storage
+  await time.advance(9_000)
+  equal([calls.length, ctx.pitr.aborts, errors.filed()], [1, 0, []])
+  await time.advance(1_000)
+  equal(await answer, [500, STALLED])
+  equal(ctx.pitr.aborts, 1)
+  equal(errors.filed().map(({ fault, store, call }) => [fault, store, call]), [
+    [STORE_STALL, name, 'BLOBS.delete'],
+  ])
+  await next(photo)
+})
+
+test('a bucket put that hangs is reported once and restarts the store, which puts it again', async () => {
+  let { ctx, open, request, owner } = await cookbook()
+  using _db = ctx.storage
+  let time = clock(Date.now()), errors = tracker()
+  let asked = resolvers<string>()
+  let bound = (put: (key: string) => Promise<unknown>) =>
+    ({
+      ...testVersion('listing'),
+      CLOCK: time,
+      ERRORS: errors.ERRORS,
+      STORE: namespace(() => Response.json([], { headers: { [EPOCH]: '1' } })),
+      BLOBS: { get: () => Promise.resolve(null), put },
+    }) as unknown as ReturnType<typeof testVersion>
+  let store = open(bound((key) => {
+    asked.resolve(key)
+    return new Promise(() => {})
+  }))
+  let toast = [{
+    entity: { eid: mint() },
+    recipe: {},
+    doc: { title: 'Toast' },
+  }]
+  equal((await store.fetch(request('/apply', owner, toast))).status, 200)
+  await ctx.settled()
+
+  // What the restarted object finds: the storage as it stood at the abort,
+  // with the alarm that was firing spent.
+  let left: ReturnType<typeof ctx.storage.checkpoint> | undefined
+  ctx.abort = () => {
+    ctx.pitr.aborts++
+    left ??= ctx.storage.checkpoint()
+  }
+  await ctx.storage.deleteAlarm()
+  let rung = errors.run(() => store.alarm())
+  let key = await asked.promise
+  await time.advance(29_000)
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  await time.advance(2_000)
+  await rung
+  equal(ctx.pitr.aborts, 1)
+  equal(errors.filed(), [
+    { fault: STORE_STALL, store: name, call: 'BLOBS.put', key },
+  ])
+
+  // A full start owes the put again, as the fitted reader below does.
+  let whole = state(name, left)
+  using _whole = whole.storage
+  let started = new Store(whole, bound(() => Promise.resolve()))
+  equal((await started.fetch(request('/vocab', owner))).status, 200)
+  await whole.settled()
+  // Its own instant: a start can arm a later alarm for other work.
+  let plan = slotsOf(() => driver(whole.storage)).read('eids-remake')
+  equal(await whole.storage.getAlarm(), JSON.parse(plan!).at)
+
+  let after = state(name, left)
+  using _after = after.storage
+  let kept: string[] = []
+  let fresh = new Store(
+    after,
+    bound((key) => Promise.resolve(void kept.push(key))),
+  )
+  let answer = await fresh.fetch(request('/query?q=.recipe%26%3Fdoc', owner))
+  let rows = await answer.json() as { doc: { title: string } }[]
+  equal(rows.map((r) => r.doc.title).sort(), ['Cake', 'Toast'])
+  await after.settled()
+  ok(await after.storage.getAlarm() != null, 'the put is still owed')
+  await fresh.alarm()
+  equal(kept, [key])
+  await after.settled()
 })
 
 test('a stalled store restarts though the report of it hangs too', async () => {
