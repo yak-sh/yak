@@ -282,7 +282,7 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     let limited = await send('Potluck Sunday.')
     assertEquals(limited.delivered.length, 2)
     assertEquals(limited.bounced.length, 2)
-    assertStringIncludes(limited.bounced[0].text.reason, '100 texts a day')
+    assertStringIncludes(limited.bounced[0].text.reason, '100 texts for today')
     let broadcast = [...m.broadcasts.values()].find((b) =>
       b.body == 'Potluck Sunday.'
     )!

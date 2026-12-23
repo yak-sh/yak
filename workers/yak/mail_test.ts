@@ -671,7 +671,7 @@ test('a provider failure comes to rest on the letter', async () => {
   let row = await read(store, NOTE)
   assertEquals(
     (row.bounced as { reason?: string }).reason,
-    '550 mailbox unavailable',
+    'The letter did not leave: the mail service did not accept it.',
   )
   assertEquals(row.delivered, undefined)
 })
@@ -684,7 +684,7 @@ test('a deploy with no binding bounces rather than swallows', async () => {
   let row = await read(store, NOTE)
   assertEquals(
     (row.bounced as { reason?: string }).reason,
-    'this deploy has no mail binding',
+    'The letter did not leave: the mail service did not accept it.',
   )
 })
 
@@ -795,7 +795,7 @@ test('a letter that bounced costs the space nothing', async () => {
   await settled(store)
   assertEquals(
     ((await read(store, NOTE)).bounced as { reason?: string }).reason,
-    '550 mailbox unavailable',
+    'The letter did not leave: the mail service did not accept it.',
   )
   // An attempt is not a letter: nothing left, so nothing is counted.
   assertEquals((await spent()).emails ?? 0, 0)
