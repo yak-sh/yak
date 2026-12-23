@@ -75,7 +75,6 @@ export let DISCLOSURE =
 
 /** The number a person is texted at, the words and moment they agreed, and
  * the space whose Operator texts them. */
-import type { Texting } from '@yaks/platform/directory-types'
 export type { Texting } from '@yaks/platform/directory-types'
 
 /** The directory row that stops texts to `person`, who keeps their number. */

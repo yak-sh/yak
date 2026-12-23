@@ -70,7 +70,7 @@ import type {
 } from './directory-types.ts'
 import { MODES } from '@yaks/member'
 import { ownerFriend } from './friends.ts'
-import { appCodes, appStanding } from './app-authority.ts'
+import { appStanding } from './app-authority.ts'
 import { offerBlock } from './offer.ts'
 import {
   batching,
@@ -190,17 +190,8 @@ export type Held = {
   link?: { code: string; name: string | null; phone: string | null }
 }
 
-/** An invite link (invite.ts), and who joined by it, once someone has. */
-export type InviteLink = {
-  eid: string
-  code: string
-  to: string
-  roles: string[]
-  name: string | null
-  phone: string | null
-  by: string | null
-  used: string | null
-}
+import type { InviteLink } from './invite.ts'
+export type { InviteLink } from './invite.ts'
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
 export { MODES }
 

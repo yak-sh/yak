@@ -74,7 +74,7 @@ export let part = (store: Meta) => ({
     if (!store.restoreTrash) {
       throw new Refused('this directory cannot restore trash')
     }
-    return store.restoreTrash(id, eids, headers)
+    return await store.restoreTrash(id, eids, headers)
   },
   purgeTrash: async (id: string, eids: string[]) => {
     if (!store.purgeTrash) {
@@ -264,7 +264,7 @@ export let stamp = async (
     ...(actor?.by ? { 'x-yak-person': actor.by } : {}),
     ...(actor?.via ? { 'x-yak-via': actor.via } : {}),
   }
-  return store.apply(mutation.entities, headers, apply)
+  return await store.apply(mutation.entities, headers, apply)
 }
 
 // `stamp` for rows that each stand alone, like the meter's readings, a page

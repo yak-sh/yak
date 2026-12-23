@@ -6,7 +6,6 @@ import type { Door, Namespace } from '@yaks/durable-object/door'
 import { jittered } from '@yaks/durable-object/resets'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
-import { line } from '@yaks/query'
 import { appCopyOf, copyOf } from '@yaks/platform/directory-copy'
 import {
   type App,

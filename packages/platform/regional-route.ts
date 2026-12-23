@@ -8,7 +8,6 @@ import {
   fenceRegionalCopies,
   REGIONAL_LEASE_MS,
   regionalAnswerFits,
-  type RegionalLease,
   regionalLeaseCurrent,
 } from '@yaks/durable-object/regional-serving-copy'
 
