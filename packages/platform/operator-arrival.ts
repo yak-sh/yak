@@ -45,7 +45,7 @@ export let SCREENS: Set<string> = new Set([
 ])
 
 // The channels that name an app by its eid, on no screen of it.
-let APPS = new Set(['error', 'app'])
+let APPS = new Set(['error', 'app', 'platform'])
 
 // The channels of a call: words said on it, and its notes.
 let CALLS = new Set(['voice', 'notes'])

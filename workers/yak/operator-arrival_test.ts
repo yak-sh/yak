@@ -1,6 +1,5 @@
 // Words sent from a screen of yaks.app are saved as their person's item, with
-// no request, and an effect gives them to their conversation. Requests saved
-// before are still taken in.
+// no request, and an effect gives them to their conversation.
 import { receive, type Request } from '@yaks/platform/operator-receive'
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
@@ -16,7 +15,6 @@ import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
 import { answering, fixesIn } from './operator-host.ts'
-import { effectInvocation } from '@yaks/effects'
 import type { Ctx } from './tools.ts'
 import { meta } from './speaks.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -91,24 +89,6 @@ test('it is given to their conversation and answered once, however often it is s
   equal([taken, resent], [1, 1])
   equal(await answerOf(id), 'Done.')
   equal(await fixesIn(store, person), [])
-})
-
-let old = crypto.randomUUID()
-await store.g.apply([{
-  entity: { eid: old },
-  operator_request: { space, person, channel: 'chat' },
-  doc: { body: 'Queued before the deploy' },
-}, effectInvocation('operator_receive', old)], { trusted: true })
-await drain(store)
-
-test('a request queued by older code is still taken in and answered', async () => {
-  equal(await answerOf(old), 'Done.')
-  equal(await store.g.read('.effect.handler=operator_receive'), [])
-  equal(
-    (await store.g.read(line`.operator_request&.fields=entity.eid`))
-      .map((b) => b.entity.eid),
-    [old],
-  )
 })
 
 for (let channel of ['update', 'page']) {
@@ -234,15 +214,3 @@ for (let [channel, door] of Object.entries(DOORS)) {
     }
   })
 }
-
-test('a text queued as a request by older code is still answered', async () => {
-  sent = []
-  let eid = crypto.randomUUID()
-  await phoned.g.apply([{
-    entity: { eid },
-    operator_request: { space, person, channel: 'text', ...came },
-    doc: { body: 'Sent before the deploy' },
-  }, effectInvocation('operator_receive', eid)], { trusted: true })
-  await drain(phoned)
-  equal(sent.map((r) => r.address), [ANN])
-})

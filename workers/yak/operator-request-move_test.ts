@@ -1,20 +1,19 @@
-// Requests kept by an older release, as `operator_request`, are taken in by the
-// arrival they are given: one still queued, and one that failed and is retried.
+// Requests kept by an older release, as `operator_request`, move to the item and
+// arrival words are kept as now; one that failed is taken in when it is retried.
 import { equal, test } from '@yaks/testing'
-import type { Comp } from '@yaks/graph'
-import { effectInvocation } from '@yaks/effects'
-import { inputOf } from '@yaks/session/intake'
-import { askedOf, lastAsked } from '@yaks/platform/operator-arrival'
+import type { Bundle, Comp } from '@yaks/graph'
+import { askedOf } from '@yaks/platform/operator-arrival'
 import { retried } from '@yaks/platform/operator-retried'
-import { queuedRequests } from '@yaks/platform/operator-request-move'
+import { requestBackfill, REQUESTS } from '@yaks/platform/operator-request-move'
+import { seenBy } from '@yaks/platform/operator-access'
+import { durable } from '../../packages/durable-object/testing.ts'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain, operatorStore } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
-import { breakTask } from '@yaks/platform/task-rows'
 import { answering } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 
@@ -42,24 +41,6 @@ let answerOf = async (id: string) =>
   ((await answering(store, await store.g.get([id])))[0]
     .operator_answer as Comp | undefined)?.text
 
-test('a break queued by older code is fixed in its app’s task, with what it said of itself kept', async () => {
-  let id = crypto.randomUUID()
-  let app = crypto.randomUUID(), about = crypto.randomUUID()
-  await store.g.apply([{
-    entity: { eid: id },
-    operator_request: { space, person, channel: 'error', app, about },
-    doc: { body: 'Fix this error' },
-  }, effectInvocation('operator_receive', id)], { trusted: true })
-  await drain(store)
-  let [row, task, input] = await store.g.get([id, breakTask(app), inputOf(id)])
-  let asked = askedOf(row)!
-  equal([asked.app, asked.about, asked.person], [app, about, person])
-  equal(!!task?.task, true)
-  equal(asked.session, (input.entry as Comp).session)
-  equal(await answerOf(id), 'Done.')
-  equal(await store.g.read('.effect.handler=operator_receive'), [])
-})
-
 test('an older request that failed is taken in again when it is retried', async () => {
   let id = crypto.randomUUID()
   await store.g.apply([{
@@ -75,30 +56,88 @@ test('an older request that failed is taken in again when it is retried', async 
   equal(await answerOf(id), 'Done.')
 })
 
-test('a text queued by older code keeps its person and number for what reads its conversation', async () => {
-  let id = crypto.randomUUID()
-  let came = { address: '+12695550142', reply_to: '+12695550100' }
-  await store.g.apply([{
-    entity: { eid: id },
-    operator_request: { space, person, channel: 'text', ...came },
-    doc: { body: 'Is it Friday?' },
-  }], { trusted: true })
-  await store.g.apply([effectInvocation('operator_receive', id)], {
-    trusted: true,
-  })
-  await queuedRequests(store.g)
-  let session = crypto.randomUUID()
-  await store.g.apply([{ entity: { eid: session }, session: {} }], {
-    trusted: true,
-  })
-  await store.g.apply([{
-    entity: { eid: id },
-    operator_arrival: { session },
-  }], { trusted: true })
-  let { asked } = (await lastAsked(store.g, session))!
-  equal([asked.person, asked.address, asked.reply_to], [
-    person,
-    came.address,
-    came.reply_to,
-  ])
+let at = '2026-10-01T12:00:00.000Z'
+let phones = { address: '+12695550142', reply_to: '+12695550100' }
+let [bea, app, about, session, other] = Array.from(
+  { length: 5 },
+  () => crypto.randomUUID(),
+)
+// Each older request, and what else its row held.
+let older: [Comp, Comp?][] = [
+  [{ channel: 'chat', app: 'recipes', page: '/recipes/', threaded: true }],
+  [{ channel: 'error', app, about }],
+  [{ channel: 'platform', app }],
+  [{ channel: 'machine', about, resume: session }],
+  [{ channel: 'text', ...phones, via: 'telnyx' }],
+  [{ channel: 'signup', ...phones }],
+  [{ channel: 'voice', ...phones, via: 'telnyx', attested: true, call: 'c' }],
+  [{
+    channel: 'operator-handoff',
+    address: 'home',
+    from: session,
+    from_space: other,
+  }],
+]
+let rowOf = (request: Comp, person: string): Bundle => ({
+  entity: { eid: crypto.randomUUID() },
+  operator_request: { space, person, session, ...request },
+  doc: { body: 'secret words' },
+})
+
+test('older requests become items whole, theirs alone throughout, and start nothing', async () => {
+  let kept = await operatorStore(durable())
+  let marks = kept.marks!
+  let told = older.map(([request]) => rowOf(request, person))
+  // Answered with no turn, as what an app told was: it names no session.
+  let bare = rowOf({ channel: 'app', app }, person)
+  delete (bare.operator_request as Comp).session
+  let letter = {
+    ...rowOf({ channel: 'letter', address: 'cy@example.com' }, person),
+    mail: { from: 'cy@example.com' },
+  }
+  await kept.g.apply([
+    { entity: { eid: space } },
+    ...[app, about, other].map((eid) => ({ entity: { eid } })),
+    { entity: { eid: session }, session: {} },
+    ...[person, bea].map((eid) => ({ entity: { eid }, person: {} })),
+    ...told,
+    bare,
+    letter,
+    ...Array.from({ length: 50 }, () => rowOf({ channel: 'chat' }, person)),
+  ], { trusted: true, now: at })
+  marks.del(REQUESTS)
+  let ids = [...told, bare].map((b) => b.entity.eid)
+  let asked = async () => (await kept.g.get(ids)).map((b) => askedOf(b))
+  let reads = () =>
+    Promise.all(
+      [[person, true], [person, false], [bea, true], [bea, false]].map(
+        async ([who, member]) =>
+          (await seenBy(kept, {
+            person: String(who),
+            member: !!member,
+          }).read('(.operator_request|.operator_arrival)&.fields=entity.eid'))
+            .length,
+      ),
+    )
+  let left = async () => (await kept.g.read('.operator_request')).length
+  let before = await asked()
+  let runs = (await kept.g.read('.effect')).length
+  equal([await left(), await reads()], [60, [60, 60, 0, 0]])
+  // A closed write window leaves them as they were; the next try goes on.
+  equal(await requestBackfill({ ...kept, waiting: () => 1 }), true)
+  equal(await requestBackfill(kept), true)
+  equal([await left(), await reads()], [10, [60, 60, 0, 0]])
+  equal(await requestBackfill(kept), false)
+  equal([await left(), await reads()], [0, [60, 60, 0, 0]])
+  equal(
+    await asked(),
+    before.map((b) => {
+      let { space: _, ...said } = b!
+      return said
+    }),
+  )
+  equal((await kept.g.read('.effect')).length, runs)
+  let [held] = await kept.g.get([letter.entity.eid])
+  equal([!!held.text, (held.created as Comp).at], [false, at])
+  equal([marks.get(REQUESTS), await requestBackfill(kept)], ['done', false])
 })

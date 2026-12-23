@@ -319,7 +319,9 @@ export class Builder extends Durable {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       await this.#stored()
       // The caller wakes us again once it has any other answer still under way.
-      if (this.#asked == 1) this.#resume()
+      if (this.#asked == 1 && this.#owed && await this.#standing()) {
+        if (this.#asked == 1) this.#resume()
+      }
       return new Response(null, { status: 204 })
     }
     // An app a subscription watches committed (graph.ts `#herald`): each
@@ -1224,6 +1226,23 @@ export class Builder extends Durable {
         } catch (e) {
           caught(e, { request: 'operator sessions' })
         }
+        // How its older words came, as an item says it. The passes that read
+        // the files an older request lists go first.
+        try {
+          let [{ requestBackfill }, { ATTACHMENTS }, { FILES }] = await Promise
+            .all([
+              import('@yaks/platform/operator-request-move'),
+              import('./attachment-move.ts'),
+              import('@yaks/platform/operator-file-marks'),
+            ])
+          while (
+            store.marks?.get(ATTACHMENTS) == 'done' &&
+            store.marks.get(FILES) == 'done' && !store.waiting?.() &&
+            await requestBackfill(store)
+          );
+        } catch (e) {
+          caught(e, { request: 'operator requests' })
+        }
         // A commit here wakes those waiting on this store's commits, and
         // stirs the subscriptions over it, one stir at a time: one under way
         // already looks after the commit.
@@ -1424,10 +1443,11 @@ export class Builder extends Durable {
     }
   }
 
-  override async alarm(): Promise<void> {
-    if (this.ceiling.stopped(true)) return await super.alarm()
-    let revivals = this.#revivals
-    let space: Space | null
+  // Whether the space stands, so its Operator may work: one in the trash
+  // starts nothing until it is restored (`/revive`), however its store came to
+  // be opened. Nothing where the directory cannot say yet, with an alarm armed
+  // to ask again.
+  async #standing(): Promise<boolean | undefined> {
     try {
       let eid = this.ctx.id?.name
       if (!eid) {
@@ -1435,14 +1455,21 @@ export class Builder extends Durable {
         let { spaceOf } = await import('@yaks/platform/operator-root')
         eid = await spaceOf((await this.#stored()).store)
       }
-      space = eid ? await dirPart.directoryAt(this.#env).at(eid) : null
+      let space = eid ? await dirPart.directoryAt(this.#env).at(eid) : null
+      return !!space && !space.trashed
     } catch (error) {
-      caught(error, { request: 'operator alarm admission' })
+      caught(error, { request: 'operator admission' })
       let wait = stopped(error) ? error.retry.after : RETRY
       await this.clock.arm(Date.now() + wait)
-      return
     }
-    if (space && !space.trashed) return await super.alarm()
+  }
+
+  override async alarm(): Promise<void> {
+    if (this.ceiling.stopped(true)) return await super.alarm()
+    let revivals = this.#revivals
+    let standing = await this.#standing()
+    if (standing == null) return
+    if (standing) return await super.alarm()
     // Leave a restore's alarm in place if it overtook the directory read.
     if (revivals == this.#revivals) await this.#ctx.storage.deleteAlarm?.()
   }
@@ -1577,6 +1604,23 @@ export class Builder extends Durable {
             if (store.marks?.get(SESSIONS) == 'done') return null
             if (store.marks?.get(ATTACHMENTS) != 'done') return waiting()
             return backfill(sessionBackfill(store))
+          },
+          // How its older words came, as an item says it
+          // (operator-request-move.ts), after the passes that read the files
+          // an older request lists.
+          requests: async () => {
+            let [{ requestBackfill, REQUESTS }, { ATTACHMENTS }, { FILES }] =
+              await Promise.all([
+                import('@yaks/platform/operator-request-move'),
+                import('./attachment-move.ts'),
+                import('@yaks/platform/operator-file-marks'),
+              ])
+            if (store.marks?.get(REQUESTS) == 'done') return null
+            if (
+              store.marks?.get(ATTACHMENTS) != 'done' ||
+              store.marks.get(FILES) != 'done'
+            ) return waiting()
+            return backfill(requestBackfill(store))
           },
           // What a conversation raised, in @yaks/session's `escalation`
           // (operator-escalation-move.ts).

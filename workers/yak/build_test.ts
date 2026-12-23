@@ -430,6 +430,16 @@ test('an alarm from before the Builder was named clears itself when its space is
   assertEquals(o.ctx.pending.size, 0)
 })
 
+test('a wake starts nothing the Operator of a trashed space owes', async () => {
+  let o = await seeded()
+  await (await posted(o, '/operator/conversation')).text()
+  await Promise.all(o.ctx.pending)
+  await trashSpace(o.env, dirOf(o.env), o.space, o.held)
+  await o.ctx.storage.deleteAlarm()
+  assertEquals((await posted(o, WAKE)).status, 204)
+  assertEquals(await armed(o), false)
+})
+
 test('an alarm delivered after a space is erased does not open the Builder store', async () => {
   let { env } = platform(SECRET)
   let ctx = Object.assign(state('', false), {

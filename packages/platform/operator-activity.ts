@@ -330,17 +330,22 @@ let GIVEN: Record<string, string | undefined> = {
 
 // Work the platform or a letter started in the person's conversation, with its
 // answer.
-// Older words came in a request, which lists them itself.
+// Words that say how they came are listed by that themselves.
 let started = async (
   g: Pick<Graph, 'read' | 'get'>,
   rows: Bundle[],
 ): Promise<ActivityItem[]> => {
   let items = rows.flatMap((b) => text(comp(b, 'intake').item) ?? [])
   let held = items.length
-    ? await g.get(items, ['operator_request', 'mail', 'doc'])
+    ? await g.get(items, [
+      'operator_request',
+      'operator_arrival',
+      'mail',
+      'doc',
+    ])
     : []
   let requests = new Set(
-    held.filter((b) => b.operator_request).map((b) => b.entity.eid),
+    held.filter((b) => askedOf(b)).map((b) => b.entity.eid),
   )
   let subjects = new Map(
     held.filter((b) => b.mail).map((b) => [
@@ -399,7 +404,7 @@ export let operatorActivity = async (
         line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
       ),
       g.read(
-        line`.operator_item.person=${person}&.operator_arrival.channel=texted,fixed&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
+        line`.operator_item.person=${person}&.operator_arrival.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
       ),
       g.read(
         line`(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})&.entry.session.session_authority.channel!=error&.entry.session.operator_session.channel!=error&!entry.session.session.source&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,

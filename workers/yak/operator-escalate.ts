@@ -73,13 +73,16 @@ let replyOf = (
   row?: Bundle,
 ): { about: string; address?: string } | undefined => {
   let request = askedOf(row) as Request | undefined
+  let mail = part<Comp | undefined>(row, 'mail')
   if (request) {
-    let { channel, about, address } = request
+    let { channel, about } = request
+    // A letter's sender is its own to say.
+    let address = request.address ??
+      (mail?.from ? String(mail.from).trim().toLowerCase() : undefined)
     return (channel == 'letter' || channel == 'texted') && about
       ? { about, address }
       : undefined
   }
-  let mail = part<Comp | undefined>(row, 'mail')
   return mail?.reply_to && !row!.deliver
     ? {
       about: String(mail.reply_to),

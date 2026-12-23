@@ -369,6 +369,10 @@ export let BOUNDARIES = [
   // code before it reads only `operator_session`
   // (@yaks/platform/operator-session-move, T-9709).
   'yak/store/operator-session/1',
+  // How words came to an Operator is an item's `operator_arrival`, and code
+  // before it finds the older ones only as `operator_request`
+  // (@yaks/platform/operator-request-move, T-9996).
+  'yak/store/operator-request/1',
   // Every space born before the starter became $20 keeps the $100 it held
   // (starter-move.ts, T-1313).
   'yak/store/starter-kept/1',
