@@ -51,7 +51,7 @@ call's answer or saved row is checked outside the timing.
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `operation-records`    | search; design new/decide; effect retry/drop; memory source/around/target/thread/session; connection need/list; mail show/reply/send/check; persona sync and its check; visualize anatomy/activity; vector check; builder build/supply/choose; cites check/verify | Mail goes to the stash; a build is planned only  |
 | `operation-sessions`   | session list/peek/wait/brief/check/spawn/stop/new/send/cache/listen; model list                                                                                                                                                                                   | A model that answers at once; a canned catalogue |
-| `operation-boundaries` | code sync; admin fee; serve ready; land; restart                                                                                                                                                                                                                  | Canned `git`, `deno doc`, `systemctl`, yaks.app  |
+| `operation-boundaries` | code sync; admin fee; serve ready                                                                                                                                                                                                                                 | Canned `git`, `deno doc`, yaks.app               |
 
 `hook-waits` measures the SessionStart, SubagentStart, SessionEnd and
 PostToolUse HTTP handlers in process, without a listener or child process. These
@@ -73,9 +73,12 @@ rather than leaving a second hard-coded list behind.
 
 ### What these figures are not
 
-- `land`, `restart` and `code sync` time the box's deciding and graph writes,
-  never Git, a push, `deno doc` or a unit starting. Each `land` and `restart`
-  figure is 100 decisions.
+- `code sync` times the box's deciding and graph writes, never Git or
+  `deno doc`.
+- `land` and `restart` have no figure: their time is Git, a push and units
+  starting, and against stand-ins what is left is microseconds. A real
+  `yak land` over a second is reported (packages/cli/slow.ts); `yak restart`
+  only queues its handover, which nothing here times.
 - `cites check` and `cites verify` are of cited records; a cited file also asks
   Git.
 - `admin fee` stands for the account lookup and request the admin tools share.

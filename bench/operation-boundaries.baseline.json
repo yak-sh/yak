@@ -30,22 +30,6 @@
       "median": 23.34649999999965,
       "reference": "c5effd880d645f9ec0f277e31f66f61672902f67",
       "tolerance": 0.95
-    },
-    {
-      "name": "handler/land",
-      "unit": "ms",
-      "better": "lower",
-      "median": 1.8624999999992724,
-      "reference": "c5effd880d645f9ec0f277e31f66f61672902f67",
-      "tolerance": 0.59
-    },
-    {
-      "name": "handler/restart",
-      "unit": "ms",
-      "better": "lower",
-      "median": 2.014000000002852,
-      "reference": "c5effd880d645f9ec0f277e31f66f61672902f67",
-      "tolerance": 0.768
     }
   ],
   "reference": "c5effd880d645f9ec0f277e31f66f61672902f67"
