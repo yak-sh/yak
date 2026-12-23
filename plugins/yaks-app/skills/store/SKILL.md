@@ -781,8 +781,8 @@ What `me()` returns:
 
 ## Signing in your app's customers
 
-An app never builds a sign-in of its own, because it already has one:
-`_yaks/signin` under the app's address, at
+An app never builds a sign-in of its own, because it already has one: the
+sign-in page at `/_yaks/signin` under the app's address, at
 `https://<space>.yaks.app/<app>/_yaks/signin` or, on the app's own domain,
 `https://<domain>/_yaks/signin`. Send customers, members or not, to
 `me().signIn` (or `e.signIn` from a refusal), which names that page. They type
