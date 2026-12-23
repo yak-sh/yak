@@ -130,10 +130,11 @@ ran, which is not an assertion.
 ## Seeing it fail
 
 A test that passes either way restates the code. The proof is watching it catch
-the bug: take the fix out (revert the code hunk in the worktree, or break it on
-purpose), run the test, see it fail, put the fix back, and say so in the report.
-Breaking the code several ways and seeing each caught is the same proof,
-stronger.
+the bug: take the fix out (`git apply -R` a patch of your source diff kept in
+`.scratch/`, or break the code on purpose), run the test, see it fail, put the
+fix back, and say so in the report. One stash list serves every worktree, so a
+patch is what stays yours. Breaking the code several ways and seeing each caught
+is the same proof, stronger.
 
 ## Running
 
