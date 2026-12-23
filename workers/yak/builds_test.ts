@@ -17,7 +17,7 @@ import {
   diagnosed,
   rebuild,
 } from './builds.ts'
-import { failure } from '@yaks/cloudflare/builds'
+import { deployed, failure } from '@yaks/cloudflare/builds'
 import type { Env } from './env.ts'
 import type { Meta } from '@yaks/platform/meta'
 import { mint } from '@yaks/graph'
@@ -609,6 +609,39 @@ test('builds: a host deploy names what Wrangler said, not its wrapper', () => {
     failure(['--- deploy staging', wrapper, at]).reason,
     'Uncaught (in promise) Error: Store deploy failed with code 1 at ' +
       'workers/yak/wrangler.ts:2192',
+  )
+})
+
+test('builds: triggers that failed are named, and the version that went live is not denied', () => {
+  let failed = failure([
+    '--- deploy yak',
+    '✘ [ERROR] Trigger configuration for "yak" was only partially updated:',
+    '',
+    '  ',
+    '    Workflows:',
+    '      - Workflow "yak-video-poster": A request to the Cloudflare API (/accounts/a/workflows/yak-video-poster) failed.',
+    '        - workflows.api.error.internal_server [code: 10001]',
+    '  ',
+    '  Successful trigger changes were not rolled back.',
+    'Failed: error occurred while running deploy command',
+  ])
+  assertEquals(failed, {
+    step: 'deploy yak',
+    reason: 'Trigger configuration for "yak" was only partially updated: ' +
+      'Workflows: Workflow "yak-video-poster": A request to the ' +
+      'Cloudflare API (/accounts/a/workflows/yak-video-poster) failed: ' +
+      'workflows.api.error.internal_server [code 10001]',
+  })
+  assertEquals(
+    deployed(failed),
+    'the kernel went live without all its triggers; nothing after it deployed',
+  )
+  assertEquals(
+    deployed({
+      ...failed,
+      reason: failed.reason.replace('"yak"', '"yak-out"'),
+    }),
+    'production did not deploy',
   )
 })
 

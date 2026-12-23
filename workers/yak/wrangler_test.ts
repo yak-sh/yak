@@ -1476,6 +1476,31 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
   assertEquals(await deploy('Uploaded yak'), [1])
 })
 
+test('a serving version deployed again applies its triggers, unless refused', async () => {
+  let again = async (declined: boolean, code = 0) => {
+    let ran: string[] = []
+    let result = await stagedDeploy(
+      ['versions', 'deploy', 'v1@100%', '--yes', '--env', 'staging'],
+      () => Promise.reject(new Error('nothing to upload')),
+      (args) => {
+        ran.push(args.join(' '))
+        return Promise.resolve(code)
+      },
+      () => declined,
+      () => {},
+    )
+    return [result, ...ran]
+  }
+  let promote = 'versions deploy v1@100% --yes --env staging'
+  assertEquals(await again(false), [
+    0,
+    promote,
+    'triggers deploy --env staging',
+  ])
+  assertEquals(await again(true), [0, promote])
+  assertEquals(await again(false, 1), [1, promote])
+})
+
 test('the dashboard warm targets the promoted version without signing in', async () => {
   let version = crypto.randomUUID()
   let calls: Request[] = []

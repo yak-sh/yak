@@ -151,7 +151,7 @@ export let diagnosed = async (
   if (!b.commit && logged) b = named(b, logged)
   let summary = typeof detail == 'string'
     ? `Details unavailable: ${detail}`
-    : `Step: ${detail.step}; error: ${detail.reason}; ${deployed(detail.step)}`
+    : `Step: ${detail.step}; error: ${detail.reason}; ${deployed(detail)}`
   let link = buildUrl(env, b)
   return {
     ...b,

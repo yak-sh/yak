@@ -57,7 +57,7 @@ export let buildRead = async (
     `commit    ${commitOf(log) ?? 'unnamed'}`,
     `last step ${step}`,
     `error     ${reason}`,
-    `if failed ${deployed(step)}`,
+    `if failed ${deployed({ step, reason })}`,
     `lines     ${log.length}, the last ${Math.min(last, log.length)} below`,
     ...last ? ['', ...log.slice(-last).map(scrub)] : [],
   ]

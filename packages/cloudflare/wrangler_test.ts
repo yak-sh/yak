@@ -108,3 +108,45 @@ test('a binding Cloudflare could not generate is asked again; an invalid script 
   )
   assertEquals(done.code, 0)
 })
+
+test("a deploy's failed triggers are each judged, whichever answered last", () => {
+  let item = (name: string, why: string) =>
+    `    - Workflow "${name}": A request to the Cloudflare API (/accounts/a/workflows/${name}) failed.\n      - ${why}`
+  let judged = (items: string[], statuses: number[]) => {
+    let output =
+      `Trigger configuration for "yak" was only partially updated:\n\n  Workflows:\n${
+        items.join('\n')
+      }\n\nSuccessful trigger changes were not rolled back.`
+    let log = statuses.map((s) => `-- START CF API RESPONSE: Said ${s}\n---\n`)
+      .join('')
+    let error = failure(['triggers', 'deploy'], {
+      code: 1,
+      output: `\x1b[31m✘ [ERROR]\x1b[0m ${output}\n`,
+      log: log + output,
+    })
+    return 'fault' in error
+  }
+  let internal = item('a', 'internal error [code: 10001]')
+  let refused = item('b', 'Invalid binding [code: 10021]')
+  assertEquals(judged([internal], [200, 500, 200]), true)
+  assertEquals(judged([internal], [200, 403, 200]), false)
+  assertEquals(judged([internal], [500, 403, 200]), false)
+  assertEquals(judged([internal, refused], [500, 400, 200]), false)
+  assertEquals(judged([internal, refused], [400, 500]), false)
+  assertEquals(
+    judged([item('a', 'Please slow down [code: 971]')], [200, 200]),
+    true,
+  )
+  assertEquals(
+    judged([
+      item('a', 'workflows.api.error.internal_server [code: 10001]'),
+    ], [400, 200]),
+    true,
+  )
+  assertEquals(judged(['    - fetch failed'], [200]), true)
+  assertEquals(
+    judged([internal, '    - Workflow "b" has "schedules" configured.'], [500]),
+    false,
+  )
+  assertEquals(judged([internal], []), false)
+})

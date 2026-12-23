@@ -427,10 +427,10 @@ when a build of the branch already waits, which started nothing.
 (Workers CI read; the Builds API refuses every account-owned one).
 `buildLog({CF_ACCOUNT, token}, uuid, {fetch?, caught?})` reads every page and
 answers the lines, or why they are unread; `failure(lines)` names the failing
-step and its error, `commitOf(lines)` the commit checked out, `deployed(step)`
-what that step left deployed, and `scrub(line)` replaces what is shaped like a
-credential. `logsOf` is the three together. yaks.app's failed-build consumer and
-the box's `yak admin builds` both read through it.
+step and its error, `commitOf(lines)` the commit checked out,
+`deployed(failure)` what that step left deployed, and `scrub(line)` replaces
+what is shaped like a credential. `logsOf` is the three together. yaks.app's
+failed-build consumer and the box's `yak admin builds` both read through it.
 
 ```ts
 import { environment, script, serving } from '@yaks/cloudflare/deployed'

@@ -132,6 +132,24 @@ let REPO = /(?:file:\/\/)?\/opt\/buildhome\/repo\//g
 // reason on the lines under it. The code alone often says nothing.
 let REFUSED = /^A request to the Cloudflare API\b.* failed$/
 
+// Wrangler puts a version live before its triggers (crons, queue consumers,
+// workflows), and lists the triggers that failed under this line.
+let PARTIAL = /^Trigger configuration for "([^"]*)" was only partially updated/
+
+/** The first trigger Wrangler lists as failed, with Cloudflare's reason. */
+let trigger = (lines: string[]) => {
+  let said = lines.map((line) => line.trim()).filter(Boolean)
+  let end = said.findIndex((line) =>
+    /\[code:/.test(line) || /^Successful trigger changes/.test(line)
+  )
+  if (end >= 0 && /\[code:/.test(said[end])) end++
+  return said.slice(0, end < 0 ? 3 : end)
+    .map((line) =>
+      line.replace(/^- /, '').replace(/\s*\[code:.*/, '').replace(/[.:]$/, '')
+    )
+    .filter(Boolean).join(': ')
+}
+
 /** The statement at `i`, with the reason Cloudflare gave, the repo place and
  * the code printed under it. */
 let statement = (lines: string[], i: number) => {
@@ -143,9 +161,10 @@ let statement = (lines: string[], i: number) => {
   let place = near.match(/\/repo\/([^\s:)'"]+):(\d+)/)
   let code = near.match(/\[code:\s*(\d+)\]/)?.[1]
   let text = lines[i].trim().replace(MARKER, '').replace(REPO, '')
-    .replace(/\.$/, '')
-  let why = REFUSED.test(text) &&
-    following.slice(0, next < 0 ? undefined : next)
+    .replace(/[.:]$/, '')
+  let under = following.slice(0, next < 0 ? undefined : next)
+  let why = PARTIAL.test(text) ? trigger(under) : REFUSED.test(text) &&
+    under
       .map((line) => line.replace(/\[code:.*/, '').trim().replace(/\.$/, ''))
       .find(Boolean)
   if (why) text += `: ${why}`
@@ -177,15 +196,18 @@ export let failure = (lines: string[]): Failure => {
   return { step, reason: at < 0 ? label : statement(lines, at) }
 }
 
-/** What a failing step left deployed: staging deploys after production, so
- * only its own failure leaves production's deploy standing. */
-export let deployed = (step: string): string =>
+/** What a failure left deployed: staging deploys after production, so its
+ * failure leaves production's deploy standing, and the kernel's triggers are
+ * applied after its version went live. */
+export let deployed = ({ step, reason }: Failure): string =>
   step == 'deploy staging'
     ? 'production deployed; staging did not'
+    : PARTIAL.exec(reason)?.[1] == 'yak'
+    ? 'the kernel went live without all its triggers; nothing after it deployed'
     : 'production did not deploy'
 
-/// deployed('deploy staging') -> 'production deployed; staging did not'
-/// deployed('deno task check') -> 'production did not deploy'
+/// deployed({ step: 'deploy staging', reason: '' }) -> 'production deployed; staging did not'
+/// deployed({ step: 'deno task check', reason: '' }) -> 'production did not deploy'
 
 /** The account and the user-owned token a build's log is read with. */
 export type Reader = Account & { token: string }

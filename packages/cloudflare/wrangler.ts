@@ -79,8 +79,9 @@ let RACED = /\[code: (?:10007|10195|100146|100312)\]/
 // on 2026-12-16 a staging Store version upload answered "binding VAULT of type
 // d1 failed to generate. Please try again later or contact support. [code:
 // 10021]". Its code alone says nothing: 10021 is also a script that fails
-// validation, which no retry gets past.
-let TRY_AGAIN = /\bPlease try again later\b/i
+// validation, which no retry gets past. On 2026-12-23 a Workflow trigger
+// answered "workflows.api.error.internal_server [code: 10001]".
+let TRY_AGAIN = /\bPlease try again later\b|\.internal_server\b/i
 
 // Cloudflare asking for a slower pace: HTTP 429, whose JSON error is 971
 // ("Please wait and consider throttling your request speed"). Deploys landing
@@ -100,13 +101,46 @@ let SESSION = /\/workers\/assets\/upload\b/
 // the final API error, never an earlier request that Wrangler recovered from.
 let REQUEST =
   /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (\/\S+) -> (\d{3})\b[^\n]*/
+let RESPONSE = /-- START CF API RESPONSE:[^\n]*\b(\d{3})\s*$/gm
+let statuses = (log: string) => [...log.matchAll(RESPONSE)].map((m) => m[1])
+let passing = (status: string) => status.startsWith('5') || status == '429'
+
+// Wrangler sends a Worker's triggers side by side and lists the ones that
+// failed under one error, each with Cloudflare's reasons indented below it.
+// The log's last response can then be a trigger that succeeded, so each listed
+// failure is judged: by its own words, or by the log's last responses that
+// were errors, as many as Wrangler lists. One that asking again can't get past
+// makes the whole step permanent.
+let PARTIAL = /Trigger configuration for "[^"\n]*" was only partially updated/
+let API_FAILED = /A request to the Cloudflare API(?: \([^\n]+\))? failed\./
+let listed = (output: string) => {
+  let bullets = [...output.matchAll(/^([ \t]*)- .*$/gm)]
+  let depth = Math.min(...bullets.map((b) => b[1].length))
+  let tops = bullets.filter((b) => b[1].length == depth)
+  return tops.map((b, i) => output.slice(b.index, tops[i + 1]?.index))
+}
+let partial = (heading: string, output: string, log: string) => {
+  let unworded = listed(output).filter((item) =>
+    !/^\s*- fetch failed\b/.test(item) &&
+    !(API_FAILED.test(item) &&
+      (RACED.test(item) || THROTTLED.test(item) || TRY_AGAIN.test(item)))
+  )
+  if (!unworded.length) return listed(output).length > 0
+  if (!unworded.every((item) => API_FAILED.test(item))) return false
+  let at = log.lastIndexOf(heading)
+  let failed = statuses(at < 0 ? log : log.slice(0, at))
+    .filter((status) => Number(status) >= 400)
+    .slice(-listed(output).filter((item) => API_FAILED.test(item)).length)
+  return failed.length > 0 && failed.every(passing)
+}
+
 let transient = ({ output, log = '' }: StepResult) => {
   output = stripVTControlCharacters(output).split('[ERROR]').at(-1)!
+  let heading = PARTIAL.exec(output)?.[0]
+  if (heading) return partial(heading, output, log)
   if (INTERNAL.test(output) || UNREACHED.test(output)) return true
   let malformed = output.includes('Received a malformed response from the API')
-  let failed = /A request to the Cloudflare API(?: \([^\n]+\))? failed\./.exec(
-    output,
-  )
+  let failed = API_FAILED.exec(output)
   if (!malformed && !failed) return false
   if (
     failed &&
@@ -120,14 +154,10 @@ let transient = ({ output, log = '' }: StepResult) => {
       failed?.[0] ?? 'Received a malformed response from the API',
     )
     let before = at < 0 ? log : log.slice(0, at)
-    status = [
-      ...before.matchAll(/-- START CF API RESPONSE:[^\n]*\b(\d{3})\s*$/gm),
-    ]
-      .at(-1)?.[1]
+    status = statuses(before).at(-1)
   }
   return status
-    ? status.startsWith('5') || status == '429' ||
-      (malformed && Number(status) < 400)
+    ? passing(status) || (malformed && Number(status) < 400)
     : malformed
 }
 

@@ -1735,7 +1735,9 @@ export let staged = (args: string[]) => {
  * first when it puts a version live; `declined` says whether the guard
  * refused, and then the triggers stay as the live version left them. A
  * pending Durable Object migration, which only `wrangler deploy` applies,
- * deploys in one step, its look before the upload. */
+ * deploys in one step, its look before the upload. A serving version deployed
+ * again (`kernelStep`) uploads nothing, but still applies its triggers: the
+ * build that made it may have failed at them after it went live. */
 export let stagedDeploy = async (
   args: string[],
   upload: (args: string[]) => Promise<StepResult>,
@@ -1745,6 +1747,10 @@ export let stagedDeploy = async (
   wentLive?: (version: string) => void,
 ): Promise<number> => {
   let steps = staged(args)
+  if (command(args) == 'versions') {
+    let again = await run(args)
+    return again || declined() ? again : await run(steps.triggers)
+  }
   let { code, output } = await upload(steps.upload)
   if (code && MIGRATING.test(output)) {
     note('a Durable Object migration is pending; deploying in one step')
@@ -1902,7 +1908,7 @@ if (import.meta.main) {
     let args = override.length
       ? [...without(UPDATE_MODE, argv), ...override]
       : argv
-    return door && command(args) == 'deploy'
+    return door && deploying(args)
       ? stagedDeploy(
         args,
         (args) =>
