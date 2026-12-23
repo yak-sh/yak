@@ -46,7 +46,9 @@ let oddOf = (from: string, day: string, n: number) =>
  * helper that works as nobody with a seat ({@link investigatorOf}), so with
  * a guest's tools. Its report reaches the conversation of one person whose
  * role allows what was asked (operator-route.ts), an owner first, as every
- * helper's does, and the rest are told at once where it is looked into. One
+ * helper's does, and the rest are told at once where it is looked into. Where
+ * only the person it came in as may decide it (a sole owner, whose number a
+ * caller may be showing), it reaches their own conversation. One
  * conversation has one looked into at a time and {@link ODD_REPORTS} a day.
  * Reported by someone with no seat, it spends that visitor's share of the
  * space's budget (operator_session `visitor`).
@@ -133,16 +135,22 @@ export let oddReport = (
     let seats = (await ctx.dir.roles(space)).toSorted((a, b) =>
       Number(b.role == 'owner') - Number(a.role == 'owner')
     )
-    let deciders = (await Promise.all(
-      holders(
-        seats,
-        args.tool == null ? undefined : needed(String(args.tool)),
-      ).filter((p) => p != person).map(async (p) => {
+    let able = holders(
+      seats,
+      args.tool == null ? undefined : needed(String(args.tool)),
+    )
+    let talking = async (people: string[]) =>
+      (await Promise.all(people.map(async (p) => {
         let at = await rootAt(store, space.eid, p)
         let [row] = await store.g.get([at], ['session'])
         return row?.session ? [{ person: p, at }] : []
-      }),
-    )).flat()
+      }))).flat()
+    // Someone else first: the words may not be this person's own. With nobody
+    // else, their conversation is where they will read of it.
+    let deciders = await talking(able.filter((p) => p != person))
+    if (!deciders.length) {
+      deciders = await talking(able.filter((p) => p == person))
+    }
     if (!deciders.length) {
       throw refuse(
         'missing',

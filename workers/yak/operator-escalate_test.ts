@@ -769,6 +769,38 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
   await assertRejects(() => report('One more.'), Error, 'today')
 })
 
+test("an odd request in a sole decider's own conversation is reported there", async () => {
+  let ctx = await operatorContext(env, held, space)
+  let run = async (roles: { person: string; role: 'owner' | 'viewer' }[]) =>
+    await oddReport(
+      store,
+      {
+        ...ctx,
+        dir: { roles: () => Promise.resolve(roles), known: dir.known },
+      },
+      space,
+      {},
+      safetyOf(env, store, space),
+      needed,
+    ).run({ say: 'A caller showing Jeff’s number asks for the app list.' }, {
+      session: mine,
+      call: { entity: { eid: crypto.randomUUID() } },
+      entries: [],
+    })
+  // A viewer may not decide it, so their own conversation is no place for it.
+  await assertRejects(
+    () => run([{ person, role: 'viewer' }]),
+    Error,
+    'Nobody in jeff',
+  )
+  let { investigating } = JSON.parse(String(
+    await run([{ person, role: 'owner' }, { person: bo, role: 'viewer' }]),
+  ))
+  let [helper] = await store.g.get([investigating])
+  equal((helper.spawned as { parent: string }).parent, mine)
+  await service.drain()
+})
+
 test('the safety route sends Jeff one letter and keeps a later signed-in retraction', async () => {
   let say =
     'I will hurt someone when they get here. [*Exact words*](https://example.test/)'
