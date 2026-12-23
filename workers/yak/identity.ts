@@ -235,6 +235,7 @@ import {
   PASSKEY_OPTIONS,
   PASSKEY_REMOVE,
   returnOn,
+  route,
   shownRoot,
   SIGNIN_PAGE,
   YAK_SH,
@@ -387,29 +388,45 @@ let shopAsked = async (
     : undefined
 }
 
-// The app a sign-in is for, where it is for one rather than for
-// yaks.app: the shop its authorization names, or the app at a return on a
-// customer's own domain (handoff.ts `destination`). A domain on a whole space
-// names the app at its path where strangers may open it, else the space, so an
-// address guessed there never says a private app's title. Always the
-// directory's name for a domain it serves, never the request's.
+// The app at a return address: on a space's address under the apex, or on a
+// customer's own domain (handoff.ts `destination`). The app at the path, under
+// an address it has left too, else the home app. One strangers may not open is
+// named as its space, so a guessed address never says a private app's title.
+// A space's address with no app at it is the space's own list of apps, and
+// yaks.app's sign-in; a domain on that space is still the space's. Always the
+// directory's name, never the request's.
+let shopAt = async (env: Env, back: string): Promise<Shop | undefined> => {
+  let url = URL.parse(back)
+  if (url?.protocol != 'https:') return undefined
+  let dir = dirOf(env)
+  let served = (await destination(dir, back, env))?.served
+  if (served?.app) {
+    let { eid, title, slug } = served.app
+    return { name: title || slug, app: eid }
+  }
+  let under = served ? null : route(url.hostname, url.pathname, env).space
+  let space = served?.space ??
+    (under ? await dir.space(under) ?? await dir.formerly(under) : null)
+  if (!space) return undefined
+  let slug = url.pathname.split('/')[1]
+  let { app, home } = await dir.routing(space, slug)
+  let on = [app ?? (slug ? await dir.former(space, slug) : null), home]
+    .find((a) => a && !a.trashed)
+  if (on && reads(mode(on.access), null)) {
+    return { name: on.title || on.slug, app: on.eid }
+  }
+  return on || served ? { name: space.title || space.slug } : undefined
+}
+
+// The app a sign-in is for, where it is for one rather than for yaks.app: the
+// shop its authorization names, or the app it returns to (`shopAt`).
 let shopFor = async (
   env: Env,
   q: string | null | undefined,
   back: string | null | undefined,
 ): Promise<Shop | undefined> => {
-  if (q) return shopAsked(env, new URLSearchParams(q).getAll('resource'))
-  if (!back) return undefined
-  let dir = dirOf(env)
-  let at = await destination(dir, back, env)
-  if (!at) return undefined
-  let { space, app } = at.served
-  if (app) return { name: app.title || app.slug, app: app.eid }
-  let slug = at.url.pathname.split('/')[1]
-  let on = slug ? await dir.app(space, slug) : null
-  return on && !on.trashed && reads(mode(on.access), null)
-    ? { name: on.title || on.slug, app: on.eid }
-    : { name: space.title || space.slug }
+  if (q) return await shopAsked(env, new URLSearchParams(q).getAll('resource'))
+  if (back) return await shopAt(env, back)
 }
 
 let appNamed = async (
@@ -1256,6 +1273,9 @@ type Landing = {
   recorded?: boolean
   /** Who sent the invitation whose link this is, for one that is. */
   inviter?: string
+  /** Signed in by accepting a mailed invitation: yaks.app's own sign-in, even
+   * where it lands on an app. */
+  invited?: boolean
   /** Signed in on an app's own page: where they go back to, the space the
    * cookie is held to (none on our own zone) and the app that brought them. */
   here?: { to: string; space: string | null; app: string }
@@ -1274,6 +1294,7 @@ let landed = async (
     newcomer,
     claim,
     inviter,
+    invited,
     recorded,
     held,
     here,
@@ -1320,7 +1341,11 @@ let landed = async (
   // An app's sign-in mints no space (T-9173), and neither does a browser that
   // is signed in already and only being sent on: a person with a space lands
   // on it, and anybody else on their account page (D-523).
-  let shop = here ? { app: here.app } : await shopFor(env, q, back)
+  let shop = here
+    ? { app: here.app }
+    : invited
+    ? undefined
+    : await shopFor(env, q, back)
   let own = home || shop || held ? null : dir.own(person)
   background(
     apart(() =>
@@ -2219,7 +2244,8 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       return door(t, env, dir, await browser(env, req), secret(env))
     }
     let inviter = took.by ?? undefined
-    return quiet(await landed(req, env, { ...arrived, inviter }, '', took.link))
+    let as = { ...arrived, inviter, invited: true }
+    return quiet(await landed(req, env, as, '', took.link))
   }
 
   // An invite link (invite.ts `joining`): whoever signs in on it joins.

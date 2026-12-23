@@ -165,8 +165,8 @@ test('a stranger cannot exhaust the victim’s asks or burn the victim’s maile
   )
 })
 
-// A shop on its own domain, a domain on the whole space holding it, and a
-// private app beside it.
+// A shop, a private app beside it, and two domains: one on the shop and one on
+// the whole space holding both.
 let shop = crypto.randomUUID(), place = crypto.randomUUID()
 let slug = unique('press')
 let own = `${slug}.example.com`, whole = `all-${slug}.example.com`
@@ -179,6 +179,7 @@ await meta(k).apply([
   {
     entity: { eid: shop },
     app: { space: place, slug: 'books', access: 'public' },
+    former: { slug: 'shelf' },
     doc: { title: 'Bound Books' },
   },
   {
@@ -221,25 +222,32 @@ test('signing in to an app on its own domain names it, on the card and in the le
   assertStringIncludes(await pressed.text(), 'Sign in to Bound Books')
 })
 
-test('a domain on a whole space names an open app, and never a private one', async () => {
-  for (
-    let [path, name] of [
-      ['/books/', 'Bound Books'],
-      ['/ledger/', 'The Press'],
-      ['/', 'The Press'],
-    ]
-  ) {
-    assertEquals(
-      (await card(`https://${whole}${path}`)).title,
-      `Sign in to ${name}`,
-    )
+test('a space’s address or its domain names an open app, never a private one', async () => {
+  for (let host of [whole, `${slug}.${k.host}`]) {
+    for (
+      let [path, name] of [
+        ['/books/', 'Bound Books'],
+        ['/shelf/', 'Bound Books'],
+        ['/ledger/', 'The Press'],
+      ]
+    ) {
+      assertEquals(await card(`https://${host}${path}`), {
+        title: `Sign in to ${name}`,
+        sold: false,
+      })
+    }
   }
+  assertEquals(
+    (await card(`https://${whole}/`)).title,
+    'Sign in to The Press',
+  )
 })
 
-test('a return on yaks.app or an unknown host keeps the platform’s words', async () => {
+test('a return to no app keeps the platform’s words', async () => {
   for (
     let back of [
-      `https://${slug}.${k.host}/books/`,
+      `https://${slug}.${k.host}/`,
+      `https://${k.host}/docs`,
       'https://unknown.example/books/',
     ]
   ) {
@@ -302,4 +310,25 @@ test('the same address signing in at yaks.app later gets a space', async () => {
   let later = await signIn(k, returning.email)
   assertEquals(later.person, await returning.person())
   assertEquals((await k.dir.seats(later.person, 'owner')).length, 1)
+})
+
+test('a return to an app on a yaks.app address mints no space', async () => {
+  let email = `${unique('visitor')}@example.net`
+  let back = `https://${slug}.${k.host}/books/`
+  let asked = await post('/login', { address: email, return: back })
+  let browser = asked.headers.getSetCookie()
+    .find((c) => c.startsWith('yak_session='))?.split(';')[0] ?? ''
+  await asked.body?.cancel()
+  let code = await mailed(k, email)
+  let inn = await post(
+    '/login/code',
+    { address: email, code, return: back },
+    browser,
+  )
+  await inn.body?.cancel()
+  assertEquals(inn.headers.get('location'), back)
+  let [found] = await meta(k).query(personLine(email)) as {
+    entity: { eid: string }
+  }[]
+  assertEquals(await k.dir.seats(found.entity.eid, 'owner'), [])
 })

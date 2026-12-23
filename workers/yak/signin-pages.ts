@@ -124,10 +124,11 @@ let carried = (q: string | null, back?: string | null) =>
       : null,
   )
 
-// The sign-in card's first line. When `back` is a page on a space, it names
-// that address: somebody who tapped "sign in" on a friend's app reads where
-// they are going, not a pitch for building apps. Only a host under the apex is
-// named; any other address is the door's to judge, and the card says nothing.
+// Where `back` is a page on a space, the line naming that address, on a card
+// that names no app (identity.ts `shopAt`) and on a letter's link: somebody
+// who tapped "sign in" there reads where they are going, not a pitch for
+// building apps. Only a host under the apex is named; any other address is the
+// door's to judge, and the card says nothing.
 let onSpace = (back: string | null, env: Host) => {
   let to = back && URL.canParse(back) ? new URL(back) : null
   return to?.hostname.endsWith(`.${apex(env)}`)
@@ -174,9 +175,9 @@ let copying = (copy: Copy) => ({
 // `copy` is the published app `back` installs, when it is one (`copying`).
 //
 // `shop` names the one app the sign-in is for (identity.ts `appNamed`): the
-// one an assistant asks to use (app-mcp.ts), or the one on its own domain that
-// sent them here. Its customer reads the shop's name, never a pitch for
-// building apps.
+// one an assistant asks to use (app-mcp.ts), or the one whose address, on
+// yaks.app or its own domain, they are going back to. Its customer reads the
+// shop's name, never a pitch for building apps.
 //
 // `by` names whoever's invite link a stranger opened (referral.ts `linkOf`):
 // the card says who invited them and what their own space starts with, and
