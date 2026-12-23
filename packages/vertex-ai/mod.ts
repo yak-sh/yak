@@ -258,6 +258,8 @@ export let vertex = (options: Options): Model => {
       req,
       url + (image ? ':generateContent' : ':streamGenerateContent?alt=sse'),
       body,
+      // Uncompressed for the reason a video is (`film`).
+      image ? { 'accept-encoding': 'identity' } : {},
     )
     await acknowledged(req, {})
     if (!image) {
