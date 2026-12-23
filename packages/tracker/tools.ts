@@ -164,7 +164,12 @@ export let bugs = (
 /** A bug read: the bug, a page of its retained occurrences, newest first,
  * and the requests they ran during; how many occurrences it retains; and,
  * where older ones remain, the last one read, which `after` reads past. */
-export type Shown = { rows: Bundle[]; occurrences: number; next?: string }
+export type Shown = {
+  rows: Bundle[]
+  occurrences: number
+  next?: string
+  attempts?: Bundle[]
+}
 
 /** A bug and its `size` newest retained occurrences past the one `cursor`
  * names, at most 100, with no copies written locally. */
@@ -189,8 +194,18 @@ export let bug = async (
     ),
   ]
   let companions = requests.length ? await g.get(requests, ['request']) : []
+  let attempts = !cursor && g.vocab.comp('fix_attempt')
+    ? await g.read(
+      and(
+        eq('fix_attempt.bug', row.entity.eid),
+        fields('fix_attempt'),
+        limit(100),
+      ),
+    )
+    : []
   return {
     rows: [row, ...page, ...companions],
+    ...attempts.length ? { attempts } : {},
     occurrences: await counted(
       g,
       and(eq('error.bug', row.entity.eid), count()),

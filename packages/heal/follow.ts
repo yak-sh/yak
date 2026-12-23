@@ -12,6 +12,7 @@ import { absent, and, eq, fields, list, or, present } from '@yaks/query'
 import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
 import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
+import { attempts } from './outcomes.ts'
 
 // Only the platform's tracker records failures in people's apps (tagged
 // `source: app`); archiving the bug there leaves the owner's record alone.
@@ -152,6 +153,9 @@ export let follow = (
   scope?: string,
 ) => Promise<Settle> => {
   let decide = fixing(g, options)
+  // Scope the acknowledgement to a tracker's address: a box copy and the
+  // authoritative platform copy may both hold the same bug.
+  let published = new Map<string, string>()
   // What a decision reads off a task, never its computed components.
   let parts = [
     'task',
@@ -211,6 +215,9 @@ export let follow = (
           '`yak <tool> --app <space>/<app> --as admin`. A session’s own account ' +
           'holds no seat in a person’s space, so a call without --as is refused.'
         : '',
+      'If you end a turn without fixing the bug, leave a short comment on its task with ' +
+      'what you verified, what remains uncertain, the next useful check, and any commits. ' +
+      'If you already left that comment, update it only when the findings change.',
       'Start with a representative occurrence and the failing code. Follow ' +
       'leads that can distinguish a cause; do not read more occurrences or ' +
       'history just because they are available. If the evidence runs out, stop. ' +
@@ -247,8 +254,7 @@ export let follow = (
   return async (bugs, url, mutate, scope) => {
     bugs = bugs.filter((bug) => bug.bug)
     let { fix, home, fixers, turn } = decide(
-      bugs.filter((bug) => !bug.resolved && !bug.archived)
-        .map((bug) => bug.entity.eid),
+      bugs.map((bug) => bug.entity.eid),
     )
     // Where each bug's work item may be: a task an about edge links, or the
     // derived one. A pass writes only derived tasks and their edges, so one
@@ -376,6 +382,23 @@ export let follow = (
         read,
         session,
         knocks: told ? [] : knocks,
+      }
+    }
+    let record = async (bug: Bundle, task: Bundle | undefined) => {
+      if (!task) return
+      for (
+        let attempt of await attempts(
+          g,
+          bug,
+          task,
+          await fixers(bug.entity.eid),
+        )
+      ) {
+        let key = `${url}|${scope ?? ''}|${attempt.entity.eid}`
+        let outcome = JSON.stringify(attempt.fix_attempt)
+        if (published.get(key) == outcome) continue
+        await mark(mutate, [attempt])
+        published.set(key, outcome)
       }
     }
     // Whether the decision wrote the box.
@@ -538,14 +561,20 @@ export let follow = (
       if (!bug.bug) return
       if (!candidates.has(bug.entity.eid)) await locate([bug.entity.eid])
       let eids = candidates.get(bug.entity.eid)!
+      let closed = bug.resolved || bug.archived
+      // A departing bug remains owed until the tracker acknowledges its
+      // fixer history and the box has applied the closure.
+      if (closed) await record(bug, await taskIn(eids))
       let wrote = true
       try {
         wrote = await reconcile(bug, eids)
       } finally {
         if (wrote) { for (let eid of eids) known.delete(eid) }
       }
-      if (bug.resolved || bug.archived) return
-      await take(g, bug, await taskIn(eids), fixers, mutate)
+      if (closed) return
+      let task = await taskIn(eids)
+      await take(g, bug, task, fixers, mutate)
+      await record(bug, task)
     }
     return Object.assign(settle, {
       turn: (bug: Bundle) =>

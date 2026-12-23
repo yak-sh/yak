@@ -19,6 +19,7 @@ import { effectDoc, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { computed, derived, trackerDoc } from '@yaks/tracker/vocab'
 import { effects as handlers, type Options } from '@yaks/tracker/effects'
+import { attemptEid } from '@yaks/tracker'
 import { ingest } from '@yaks/tracker/intake'
 import { timingDoc } from '@yaks/timing/vocab'
 import { caught, origin, type Sink, withheld } from '@yaks/tracker/report'
@@ -271,17 +272,31 @@ export let store = (storage: Storage, config: Config) => {
   // a resolution back.
   let mark = async (
     bug: string,
-    name: 'resolved' | 'archived' | 'taken' | 'reopened',
+    name: 'resolved' | 'archived' | 'taken' | 'reopened' | 'fix_attempt',
     said: Partial<Explanation> & {
       task?: string
       reason?: string
       settle?: boolean
+      session?: string
+      outcome?: string
+      commits?: string
     } = {},
   ): Promise<void> => {
     // A fixer's mark has no tool: only heal writes it, through this door.
-    if (name == 'taken') {
+    if (name == 'taken' || name == 'fix_attempt') {
       let row = await survivor(g, bug)
       if (!row?.bug) throw new CallError('bug', `not a bug: ${bug}`)
+      if (name == 'fix_attempt') {
+        let { session = '', outcome, commits } = said
+        let eid = attemptEid(row.entity.eid, session)
+        let [held] = await g.get([eid], ['fix_attempt'])
+        let old = held?.fix_attempt as Comp | undefined
+        if (old?.outcome == outcome && old?.commits == commits) return
+        return void await g.apply([{
+          entity: { eid },
+          fix_attempt: { bug: row.entity.eid, session, outcome, commits },
+        }], { trusted: true })
+      }
       return void await g.apply([{
         entity: { eid: row.entity.eid },
         taken: said.task ? { task: said.task } : {},

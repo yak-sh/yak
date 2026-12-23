@@ -565,3 +565,40 @@ test('tracker /scrub refuses a reader and withholds the credentials stored rows 
     tags: { request: 'page /emberwild/~token/' },
   })
 })
+
+let attempt = await (async () => {
+  let tracker = fixture()
+  let bug = crypto.randomUUID(), session = crypto.randomUUID()
+  await tracker.graph.apply([{
+    entity: { eid: bug },
+    bug: { fault: 'attempt' },
+  }], { trusted: true })
+  let marker = await sign({
+    scope: platform,
+    person: 'box',
+    admin: true,
+    mark: true,
+    exp: Date.now() / 1000 + 60,
+  }, secret)
+  let route = door(tracker, platform, secret)
+  let send = (body: Record<string, unknown>) =>
+    route(request('/fix-attempt', marker, { bug, session, ...body }))
+  let show = async () =>
+    (await route(request(`/bugs?bug=${bug}`, marker))).json()
+  return { bug, session, send, show }
+})()
+test('the signed tracker records one outcome per fixer and shows it on the bug', async () => {
+  let { bug, session, send, show } = attempt
+  equal((await send({ outcome: 'failed', commits: 'short' })).status, 400)
+  equal((await send({ outcome: 'failed', commits: '' })).status, 200)
+  let fixed = { outcome: 'resolved', commits: 'a'.repeat(40) }
+  equal((await send(fixed)).status, 200)
+  equal((await send(fixed)).status, 200)
+  let shown = await show()
+  equal(shown.attempts.map((row: { fix_attempt: Comp }) => row.fix_attempt), [{
+    bug,
+    session,
+    ...fixed,
+  }])
+  ok(!shown.rows[0].resolved)
+})

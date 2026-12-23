@@ -122,6 +122,7 @@ let doors = {
   resolved: 'resolve',
   archived: 'archive',
   taken: 'take',
+  fix_attempt: 'fix-attempt',
   reopened: 'reopen',
 }
 let marks: string[] = Object.values(doors)

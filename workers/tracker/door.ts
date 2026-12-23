@@ -28,6 +28,7 @@ let marks = {
   '/resolve': 'resolved',
   '/archive': 'archived',
   '/take': 'taken',
+  '/fix-attempt': 'fix_attempt',
   '/reopen': 'reopened',
 } as const
 
@@ -348,6 +349,8 @@ async (request: Request): Promise<Response> => {
         recur: 2000,
         settle: 'boolean',
       }
+      : name == 'fix_attempt'
+      ? { session: 36, outcome: 20, commits: 6600 }
       : name == 'archived'
       ? { reason: 2000 }
       : {}
@@ -357,6 +360,22 @@ async (request: Request): Promise<Response> => {
     let { bug, ...rest } = body as
       & { bug: string }
       & Record<string, string | boolean>
+    if (
+      name == 'fix_attempt' && (
+        typeof rest.session != 'string' || !uuid.test(rest.session) ||
+        !['unresolved', 'failed', 'stopped', 'resolved', 'archived'].includes(
+          String(rest.outcome),
+        ) ||
+        typeof rest.commits != 'string' || rest.commits &&
+          !rest.commits.split(',').every((sha) =>
+            /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)
+          )
+      )
+    ) {
+      return json({
+        error: 'fix attempt requires a session, outcome and full commit SHAs',
+      }, 400)
+    }
     try {
       await tracker.mark(bug, name, rest)
     } catch (error) {

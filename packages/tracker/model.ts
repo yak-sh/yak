@@ -7,7 +7,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 export type Desk = Pick<Graph, 'vocab' | 'get' | 'read' | 'apply'>
 export type Level = 'fatal' | 'error' | 'warning'
 /** A mark a fixer or a resolution puts on a bug. */
-export type Mark = 'taken' | 'resolved' | 'archived'
+export type Mark = 'taken' | 'resolved' | 'archived' | 'fix_attempt'
 export type Frame = {
   file: string
   line?: number

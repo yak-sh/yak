@@ -359,6 +359,37 @@
         }
       }
     },
+    "fix_attempt": {
+      "$id": "urn:uuid:17b9b666-8a8c-43a4-9556-e4552c897647",
+      "component": true,
+      "type": "object",
+      "description": "A fixer's observed outcome and landed commits for a tracker bug. One row per bug and fixer session.",
+      "properties": {
+        "bug": {
+          "$id": "urn:uuid:11191f1c-33ef-4729-8730-b23a8c085aeb",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "index": true
+        },
+        "session": {
+          "$id": "urn:uuid:d523eb89-5e97-4f6e-bfa4-da3e8e65508f",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "outcome": {
+          "$id": "urn:uuid:a37139fb-26b1-4a10-99c9-623bf1e9b49f",
+          "type": "string",
+          "enum": ["unresolved", "failed", "stopped", "resolved", "archived"]
+        },
+        "commits": {
+          "$id": "urn:uuid:9d46560f-c829-4cd2-9cce-1b660eb29fe8",
+          "type": "string",
+          "description": "Comma-separated full SHAs of commits landed on this bug's task by the fixer."
+        }
+      }
+    },
     "taken": {
       "$id": "urn:uuid:6c179ff5-44c5-462b-af98-9859c11aa98e",
       "component": true,

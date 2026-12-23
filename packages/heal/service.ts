@@ -105,7 +105,15 @@ let vocab = loadVocab([
   pick(kernelDoc, 'entity', 'resolved', 'archived'),
   provenanceDoc,
   pick(docDoc, 'doc'),
-  pick(trackerDoc, 'bug', 'during', 'regressed', 'taken', 'resolved'),
+  pick(
+    trackerDoc,
+    'bug',
+    'during',
+    'regressed',
+    'taken',
+    'resolved',
+    'fix_attempt',
+  ),
 ], [kernelKeywords])
 
 /** A headless tracker subscription. Closing it releases the whole client. */

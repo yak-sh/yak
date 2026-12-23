@@ -284,6 +284,8 @@ let markOf = (b: Bundle): Mark | undefined =>
     ? 'archived'
     : b.taken
     ? 'taken'
+    : b.fix_attempt
+    ? 'fix_attempt'
     : undefined
 
 /** What a mark says beside its stamps, which the Worker writes itself. */
@@ -404,7 +406,14 @@ export let poll = (
     mutate: async (bundles) => {
       for (let b of bundles) {
         let name = markOf(b)
-        if (name) await doors.mark(b.entity.eid, name, saying(b[name]))
+        if (name) {
+          let { bug, ...said } = saying(b[name])
+          await doors.mark(
+            name == 'fix_attempt' ? bug : b.entity.eid,
+            name,
+            said,
+          )
+        }
       }
       return bundles
     },

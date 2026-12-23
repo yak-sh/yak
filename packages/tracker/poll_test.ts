@@ -56,8 +56,17 @@ test('a poll answers every page of the platform tracker, and marks reach it', as
     { entity: { eid: 'b' }, archived: {} },
     { entity: { eid: 'c' }, doc: { title: 'no mark' } },
     { entity: { eid: 'd' }, taken: { task: 'T-7' } },
+    {
+      entity: { eid: 'attempt' },
+      fix_attempt: { bug: 'd', session: 's', outcome: 'failed', commits: '' },
+    },
   ])
-  equal(marks, ['resolved a race', 'archived b', 'taken d T-7'])
+  equal(marks, [
+    'resolved a race',
+    'archived b',
+    'taken d T-7',
+    'fix_attempt d s failed ',
+  ])
   open.close()
 })
 

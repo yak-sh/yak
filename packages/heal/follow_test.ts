@@ -27,6 +27,7 @@ import { notifyDoc } from '@yaks/notify/vocab'
 import { accountEid, limitRows, modelDoc } from '@yaks/model'
 import { processDoc } from '@yaks/process'
 import { wakeDoc } from '@yaks/wake/vocab'
+import { gitDoc } from '../git/vocab.ts'
 import { adminDoc } from '../admin/vocab.ts'
 import { watches } from '@yaks/client'
 import { api, subscriptions } from '@yaks/api'
@@ -39,6 +40,7 @@ import { computed, trackerDoc } from '@yaks/tracker/vocab'
 import { Unavailable } from '@yaks/tracker/remote'
 import { valueIn } from '@yaks/tools/value'
 import { HARNESS } from '@yaks/harness/default'
+import { harnessDoc } from '@yaks/harness/vocab'
 import { healDoc } from './vocab.ts'
 import { fixing } from './fix.ts'
 import { owed } from './follow.ts'
@@ -72,7 +74,7 @@ let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
   $defs: Object.fromEntries(names.map((name) => [name, doc.$defs![name]])),
 })
 let vocab = loadVocab([
-  pick(kernelDoc, 'entity', 'completed', 'cancelled', 'about'),
+  pick(kernelDoc, 'entity', 'completed', 'cancelled', 'about', 'comment'),
   pick(provenanceDoc, 'created'),
   edgeDoc,
   pick(docDoc, 'doc'),
@@ -85,6 +87,8 @@ let vocab = loadVocab([
   pick(processDoc, 'process', 'exit'),
   pick(healDoc, 'fixer', 'nofix'),
   pick(adminDoc, 'deployed'),
+  pick(gitDoc, 'commit'),
+  pick(harnessDoc, 'lands'),
   pick(notifyDoc, 'knock'),
   pick(wakeDoc, 'wake'),
 ], [kernelKeywords, edgeKeywords])
@@ -101,6 +105,7 @@ let trackerVocab = loadVocab([
     'during',
     'regressed',
     'taken',
+    'fix_attempt',
     'resolved',
     'archived',
   ),
@@ -1284,6 +1289,10 @@ await put(hitAgain.g, [
     entity: { eid: taskEid(bug) },
     cancelled: { at: '2026-10-02T00:00:02.000Z' },
   },
+  {
+    entity: (await rows(hitAgain.g, 'fixer'))[0].entity,
+    created: { at: '2026-10-02T00:00:02.000Z' },
+  },
 ])
 await hitAgain.replay()
 test('a cancelled task stays cancelled until its bug hits again', async () => {
@@ -1736,9 +1745,16 @@ test('a live deploy wakes a waiting fixer once even with an unchanged tracker', 
   await put(f.g, [{
     entity: { eid: 'a'.repeat(40) },
     deployed: { live: '2026-10-02T00:00:10.000Z' },
+    commit: { message: 'Repair slot selection\nMore details' },
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before + 1)
+  let wake = (await rows(f.g, 'entry')).find((row) =>
+    String(comp(row, 'content')?.body).includes('deployment went live')
+  )!
+  equal(comp(wake, 'entry').session, holder)
+  ok(String(comp(wake, 'content').body).includes('a'.repeat(40)))
+  ok(String(comp(wake, 'content').body).includes('Repair slot selection'))
   await put(f.g, [{
     entity: { eid: crypto.randomUUID() },
     entry: { session: holder },
@@ -2552,7 +2568,13 @@ test('unmuting the home project resumes pending bugs without duplicating work', 
 // Each reopening has its own knock, even when starts are muted. A restarted
 // follower finds the work already open.
 let mutedRegression = await regression()
-await put(mutedRegression.g, [{ entity: { eid: project }, nofix: {} }])
+await put(mutedRegression.g, [
+  { entity: { eid: project }, nofix: {} },
+  {
+    entity: (await rows(mutedRegression.g, 'fixer'))[0].entity,
+    created: { at: '2026-10-02T00:00:01.000Z' },
+  },
+])
 test('successive regressions each knock once while fixer starts are muted', async () => {
   let { g, tracker } = mutedRegression
   await mutedRegression.replay()
@@ -2577,6 +2599,7 @@ test('successive regressions each knock once while fixer starts are muted', asyn
     entity: { eid: bug },
     resolved: null,
     regressed: { at: '2026-10-02T00:00:04.000Z' },
+    bug: { hits: 9, last: '2026-10-02T00:00:04.000Z' },
   }])
   await mutedRegression.replay()
   equal(await count(g, 'knock'), 3)
@@ -2882,4 +2905,62 @@ let nowhere = await marks({})
 let gate = await marks({ spot: 'bench/ci.ts:587' }, { kind: 'ci' })
 test('a new bug that names its culprit or its spot is marked low_risk', () => {
   equal([spotted, named, nowhere, gate], [true, true, false, false])
+})
+
+let handoff = await settledCase()
+let landed = 'f'.repeat(40)
+let lander = crypto.randomUUID()
+await put(handoff.f.g, [{
+  entity: { eid: handoff.holder },
+  session: { ended: true },
+  created: { at: '2026-10-02T00:00:04.000Z' },
+}, {
+  entity: { eid: lander },
+  lands: { from: handoff.holder },
+}, {
+  entity: { eid: landed },
+  commit: { target: taskEid(bug), message: 'Fix one cause' },
+  $actor: { via: lander },
+}, {
+  entity: { eid: 'e'.repeat(40) },
+  commit: { target: taskEid(bug), message: 'Landed by someone else' },
+  $actor: { via: crypto.randomUUID() },
+}])
+test('a replacement inherits the previous findings and the tracker records its landed commit', async () => {
+  let { f, holder } = handoff
+  try {
+    await report(f, 8, '2026-10-02T00:00:03.000Z')
+    await f.replay()
+    equal(await count(f.g, 'fixer'), 1)
+    equal(await count(f.g, 'comment'), 1)
+    let [attempt] = await f.tracker.read('.fix_attempt')
+    equal(attempt.fix_attempt, {
+      bug,
+      session: holder,
+      outcome: 'unresolved',
+      commits: landed,
+    })
+    await report(f, 9)
+    await f.replay()
+    await f.replay()
+    equal(await count(f.g, 'fixer'), 2)
+    let [comment] = await rows(f.g, 'comment')
+    equal(comp(comment, 'comment').target, taskEid(bug))
+    ok(
+      String(comp(comment, 'doc').body).includes(
+        'The turn is done, but the bug is not resolved.',
+      ),
+    )
+    let request = (await rows(f.g, 'entry')).find((entry) =>
+      comp(entry, 'entry').session != holder && entry.using
+    )!
+    ok(
+      String(comp(request, 'content').body).includes(
+        String(comp(comment, 'doc').body),
+      ),
+    )
+    equal(await count(f.g, 'comment'), 1)
+  } finally {
+    f.close()
+  }
 })
