@@ -4,8 +4,9 @@
 // marks on their own lines and the walkthrough marks on their own
 // conversations. A socket stands by the seat its handshake read, and the
 // directory saying a seat moved is what reads it again.
+import { spaceUpdates } from '@yaks/platform/update-rows'
 import { clock, equal, test, until } from '@yaks/testing'
-import { updateCards, updatesIn } from '@yaks/platform/update-rows'
+import { updateCards } from '@yaks/dashboard/update-rows'
 import { operatorDrafts } from '@yaks/platform/operator-drafts'
 import { appRepairs } from '@yaks/platform/space-apps'
 import { operatorSettings } from '@yaks/platform/operator-settings'
@@ -194,7 +195,7 @@ test('a person’s Updates cards are live: a notice shows as it is written', asy
       for (let b of (f.bundles ?? []) as Bundle[]) held.set(b.entity.eid, b)
       for (let gone of (f.removed ?? []) as string[]) held.delete(gone)
     }
-    return updatesIn([...held.values()], space).map((u) => u.words)
+    return spaceUpdates([...held.values()], space).map((u) => u.words)
   }
   try {
     equal(shown(), ['Send the invitation?'])

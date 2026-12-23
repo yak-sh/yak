@@ -387,9 +387,8 @@ grouped approximately by function, **not** by dependency order.
   DNS record written, or refunding it once where it can't be, and `renew()`
   keeping renewal beside the space's plan. A registry is a port;
   @yaks/cloudflare/registrar is one.
-- **[@yaks/dashboard](./dashboard)** — the places an app offers in its sidebar,
-  and how they are drawn: links, sections of them, and the badges counting what
-  waits on a person.
+- **[@yaks/dashboard](./dashboard)** — the signed-in app around a person's work:
+  the places an app offers in its sidebar, and the Updates that wait on them.
 - **[@yaks/draft](./draft)** — what a person has typed and not yet sent:
   `draft{by, place, text}` on an entity derived from the person and the place,
   kept by the store and seen by every interface they use until it is sent or

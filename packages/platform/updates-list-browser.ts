@@ -25,7 +25,9 @@ import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { updateCards, updateOffers, updateWords } from './update-rows.ts'
+import { updateCards } from '@yaks/dashboard/update-rows'
+import { offerWords, updateOffers } from './update-rows.ts'
+import { updateWords } from '@yaks/dashboard/vocab'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import {
   type Apps,
@@ -177,7 +179,7 @@ let start = (doc: Document = document) => {
       let { person } = JSON.parse(root.dataset.updatesView!) as UpdatesView
       let stop = bindUpdates(
         root,
-        pageGraph([updateWords, sideWords], person),
+        pageGraph([updateWords, offerWords, sideWords], person),
       )
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)

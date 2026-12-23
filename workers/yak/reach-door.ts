@@ -55,7 +55,7 @@ import {
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE, personLine } from '@yaks/platform/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
-import { cardsSpace, updateRows } from '@yaks/platform/update-rows'
+import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/platform/operator-drafts'
 import { talkAsked, warmTalk } from '@yaks/platform/operator-talk'
 import {

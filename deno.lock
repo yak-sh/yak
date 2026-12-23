@@ -4195,9 +4195,13 @@
       "packages/dashboard": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/fts@0.2.43",
+            "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/task@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
             "npm:lucide@1.31.0",
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0"

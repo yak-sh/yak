@@ -44,7 +44,9 @@ import {
   VIEW_ATTR,
 } from './dashboard-view.ts'
 import { appRepairs, spaceApps, spaceAppsWords } from './space-apps.ts'
-import { updateCards, updateOffers, updateWords } from './update-rows.ts'
+import { updateCards } from '@yaks/dashboard/update-rows'
+import { offerWords, updateOffers } from './update-rows.ts'
+import { updateWords } from '@yaks/dashboard/vocab'
 import { keepTurn } from './operator-timing-browser.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 
@@ -244,7 +246,13 @@ let start = (doc: Document = document) => {
     let stop = bindShown(
       root,
       pageGraph(
-        [dashboardWords, spaceAppsWords, updateWords, ...actionWords],
+        [
+          dashboardWords,
+          spaceAppsWords,
+          updateWords,
+          offerWords,
+          ...actionWords,
+        ],
         person,
       ),
     )

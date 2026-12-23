@@ -1,7 +1,7 @@
 # @yaks/dashboard
 
-The places an app offers in its sidebar, and how they are drawn: links, sections
-of them, and the badges counting what waits on a person.
+The signed-in app around a person's work: the places an app offers in its
+sidebar, and the Updates that wait on them.
 
 ## Terms
 
@@ -11,6 +11,9 @@ of them, and the badges counting what waits on a person.
   it has one.
 - An **Updates badge** (`Across`) counts what waits on a person in one space, or
   in all their spaces.
+- An **Update** (`Update`) is one thing for a person to read or answer. A
+  space's Updates are held as `updateCard{space, rank, update}` rows, one each,
+  which a page graph watches (`updateCards(space)`).
 
 ## Example
 
@@ -30,11 +33,27 @@ let drawn = renderToStaticMarkup(section({
 equal(drawn.includes('None yet.'), true)
 ```
 
+A page draws the rows with what needs the person first, then the newest:
+
+```ts
+import { updateRows, updatesIn } from '@yaks/dashboard/update-rows'
+import { equal } from '@yaks/testing'
+
+let update = { eid: 'a', at: '2026-01-01', unread: true, dismissed: false }
+let rows = updateRows('ada', 'oak', [
+  { ...update, needs: false, words: 'Built.' },
+  { ...update, eid: 'b', needs: true, words: 'Which color?' },
+])
+equal(updatesIn(rows, 'oak').map((u) => u.words), ['Which color?', 'Built.'])
+```
+
 ## Exports
 
-| subpath    | what it exports                                                                               |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `./places` | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf` |
+| subpath         | what it exports                                                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./places`      | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                             |
+| `./update-rows` | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder` |
+| `./vocab`       | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                   |
 
 It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus. It makes no
 request and knows no host: the host says what the places are, styles them

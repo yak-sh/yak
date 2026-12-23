@@ -297,7 +297,7 @@ export let listsOf = async (
 
 /** Where one of a person's Updates is on their Updates page, which an
  * alert of it opens at. */
-export { updateAnchor } from '@yaks/platform/update-rows'
+export { updateAnchor } from '@yaks/dashboard/update-rows'
 
 /** How many rows of `lists` wait on the person: those of the lists that
  * wait, on the side's one bell beside their Updates. */

@@ -5,14 +5,8 @@ import { parseHTML } from 'linkedom'
 import { AHEAD, bindUpdates } from './updates-list-browser.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 import { cardsView, type UpdatesView } from './updates-view.ts'
-import {
-  offerRows,
-  SHOWN,
-  type Update,
-  updateCards,
-  updateOffers,
-  updateRows,
-} from './update-rows.ts'
+import { offerRows, SHOWN, type Update, updateOffers } from './update-rows.ts'
+import { updateCards, updateRows } from '@yaks/dashboard/update-rows'
 import { graph } from './page-graph_fixture_test.ts'
 import { drawnRows } from './page-graph.ts'
 import { sideApps } from './side-rows.ts'

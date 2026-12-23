@@ -84,9 +84,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   graph transcripts, leaving admission, storage, and execution to the caller.
 - **@yaks/copy**: An app's copy as a file of keyed snippets: read by key, filled
   by slot, set by key, one snippet per line.
-- **@yaks/dashboard**: The places an app offers in its sidebar, and how they are
-  drawn: links, sections of them, and the badges counting what waits on a
-  person.
+- **@yaks/dashboard**: The signed-in app around a person's work: the places an
+  app offers in its sidebar, and the Updates that wait on them.
 - **@yaks/data-editor**: A store's rows as forms, from the words it declares:
   the kinds it keeps and a field per property, the row form a row is added,
   edited and deleted with, what a row holds shown as words, and the data editor

@@ -42,13 +42,11 @@ import { messageLine } from './friends-dock-view.ts'
 import type { Bundle } from '@yaks/graph'
 import {
   newsOrder,
-  SHOWN,
   type Shown,
-  type Update,
   updateAnchor,
   type UpdateFilter,
-  updatesIn,
-} from './update-rows.ts'
+} from '@yaks/dashboard/update-rows'
+import { SHOWN, spaceUpdates, type Update } from './update-rows.ts'
 
 /** The space a card is drawn in: what links into it, and its Operator's
  * name. */
@@ -811,7 +809,10 @@ export let spotOf = (
  * page lists them. */
 export let placedIn = (rows: Bundle[], spaces: Spot[]): Placed[] =>
   spaces.flatMap((space) =>
-    updatesIn(rows, space.eid).map((u) => ({ ...u, space }))
+    spaceUpdates(rows, space.eid).map((u) => ({
+      ...u,
+      space,
+    }))
   ).sort(newsOrder)
 
 // Which space and Operator an update came from, leading to that space's own

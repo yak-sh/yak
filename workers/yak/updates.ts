@@ -40,12 +40,11 @@ import {
 } from '@yaks/platform/updates-view'
 import {
   newsOrder,
-  offerRows,
-  SHOWN,
   type UpdateFilter,
   updateRows,
   updateSearch,
-} from '@yaks/platform/update-rows'
+} from '@yaks/dashboard/update-rows'
+import { offerRows, SHOWN } from '@yaks/platform/update-rows'
 import { appRows } from '@yaks/platform/side-rows'
 import type { MarkedApp } from '@yaks/platform/routes'
 import { drawnRows } from '@yaks/platform/page-graph'

@@ -28,12 +28,11 @@ import { isMade } from './operator-docs.ts'
 import { type Choice, showing, shown as shownBy } from '@yaks/task'
 import {
   type Place,
-  SHOWN,
   type Shown,
-  type Update,
   type UpdateFilter,
   updateSearch,
-} from './update-rows.ts'
+} from '@yaks/dashboard/update-rows'
+import { SHOWN, type Update } from './update-rows.ts'
 
 export type { Place, Shown, Update }
 import { refuse } from '@yaks/tools/arguments'

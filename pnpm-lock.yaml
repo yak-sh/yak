@@ -1680,12 +1680,24 @@ importers:
 
   packages/dashboard:
     dependencies:
+      '@yaks/fts':
+        specifier: 0.2.43
+        version: link:../fts
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
       lucide:
         specifier: 1.31.0
         version: 1.31.0

@@ -240,11 +240,8 @@ import {
   DEFERRED as DASHBOARD_DEFERRED,
   VIEW_ATTR as DASHBOARD,
 } from '@yaks/platform/dashboard-view'
-import {
-  offerRows,
-  type UpdateFilter,
-  updateRows,
-} from '@yaks/platform/update-rows'
+import { offerRows } from '@yaks/platform/update-rows'
+import { type UpdateFilter, updateRows } from '@yaks/dashboard/update-rows'
 import { updatesAt, updatesControls } from '@yaks/platform/updates-view'
 
 // What this page draws, as markup: the edge where its parts become text.

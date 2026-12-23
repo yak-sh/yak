@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { updateResults } from './jump-updates.ts'
-import { updateFilter } from './update-rows.ts'
+import { updateFilter } from '@yaks/dashboard/update-rows'
 import { cardsView } from './updates-view.ts'
 
 test('a search hit in archived notes opens the matching card in its space', () => {

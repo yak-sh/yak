@@ -33,7 +33,8 @@ import {
 import { INVITE_CODE } from './site-nav.ts'
 import { INVITE_PANE } from './invite-view.ts'
 import { type ListedApp, listedOf } from './space-apps.ts'
-import { type Update, updateAnchor, updatesIn } from './update-rows.ts'
+import { spaceUpdates, type Update } from './update-rows.ts'
+import { updateAnchor } from '@yaks/dashboard/update-rows'
 import { appMarkImage, managePath, versionPath, windowPath } from './routes.ts'
 
 /** What the Dashboard says beside its rows: whose it is, its space, where
@@ -96,7 +97,7 @@ export let dashboardOf = (
     ...opening,
     did: worked(operator, releasesOf(rows, eid), titles),
     working: now ? `“${now.asked}”` : undefined,
-    updates: updatesIn(rows, eid),
+    updates: spaceUpdates(rows, eid),
   }
 }
 

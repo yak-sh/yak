@@ -40,11 +40,8 @@ import {
   SIGNED_IN,
   signedInOf,
 } from '@yaks/platform/account-rows'
-import {
-  updateCards,
-  updateOffers,
-  updatesIn,
-} from '@yaks/platform/update-rows'
+import { updateCards } from '@yaks/dashboard/update-rows'
+import { spaceUpdates, updateOffers } from '@yaks/platform/update-rows'
 import type { UpdatesView } from '@yaks/platform/updates-view'
 import { draftRows } from '@yaks/platform/operator-drafts'
 import {
@@ -237,7 +234,7 @@ test('a friend who removes you from their tab leaves the friends list, and addin
   equal(await rowsOf(bea, FRIEND_MESSAGES), [])
   equal((await send()).status, 400)
   let removedSpace = (await k.dir.own(removed.person)).eid
-  let history = updatesIn(
+  let history = spaceUpdates(
     await rowsOf(removed, updateOffers(removedSpace)),
     removedSpace,
   )
@@ -253,7 +250,7 @@ test('a friend who removes you from their tab leaves the friends list, and addin
   )
   let own = (await k.dir.own(remover.person)).eid
   equal(
-    updatesIn(await rowsOf(remover, updateOffers(own)), own)
+    spaceUpdates(await rowsOf(remover, updateOffers(own)), own)
       .map((u) => u.friend?.person),
     [removed.person],
   )
@@ -300,7 +297,7 @@ test('a tab reads its person’s Updates in a space: a friend’s request from t
   let cy = await signIn(k)
   let own = (await k.dir.seated(ada.person)).find((s) => s.own)!.space.eid
   let offered = async (who: Tab) =>
-    updatesIn(await rowsOf(who, updateOffers(own)), own)
+    spaceUpdates(await rowsOf(who, updateOffers(own)), own)
       .map((u) => u.friend?.person)
   equal(await offered(ada), [])
   // Cy asks Ada: their side is yes, Ada's not yet written.
@@ -312,7 +309,7 @@ test('a tab reads its person’s Updates in a space: a friend’s request from t
   equal(await offered(ada), [cy.person])
   equal(await offered(bea), [], 'a space they hold no seat in')
   await tellIn(own, ada.person)
-  let told = updatesIn(await rowsOf(ada, updateCards(own)), own)
+  let told = spaceUpdates(await rowsOf(ada, updateCards(own)), own)
   equal(told.map((u) => u.words), ['An update'])
   equal(await rowsOf(bea, updateCards(own)), [])
   await k.dir.stamp({
@@ -970,7 +967,7 @@ test('an Updates page loads the scripts that take its card actions and draw its 
   ) as { person: string; rows: Bundle[] }
   equal(drawn.person, bea.person)
   equal(
-    updatesIn(drawn.rows, own.eid).map((u) => u.eid),
+    spaceUpdates(drawn.rows, own.eid).map((u) => u.eid),
     [...view.querySelectorAll<HTMLElement>('[data-key]')].map((c) =>
       c.dataset.key
     ),

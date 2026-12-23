@@ -12,7 +12,7 @@ import { markdown } from '@yaks/ui/prose'
 import type { Bundle } from '@yaks/graph'
 import type { Choice } from '@yaks/task'
 import { chatPath, talkPath, taskEntityPath } from './routes.ts'
-import { updateAnchor } from './update-rows.ts'
+import { updateAnchor } from '@yaks/dashboard/update-rows'
 import {
   grouped,
   type TaskApp,

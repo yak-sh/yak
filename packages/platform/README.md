@@ -1013,9 +1013,10 @@ module that draws them and a `-browser` module that runs it in the browser.
   `credential-drafts`, `credential-draft-move`, `passkeys`, `passkey-browser`,
   `consent`.
 - Administration: `admin-nav`, `admin-visits`, `admin-visits-view`.
-- Updates and tasks: `updates-view`, `updates-day`, `update-rows`,
-  `update-waiting`, `updates-browser`, `updates-list-browser`, `tasks-view`,
-  `task-rows`, `talk-views`, `talk-views-browser`, `work-standing`.
+- Updates and tasks: `updates-view`, `updates-day`, `update-rows` (yaks.app's
+  own cards over `@yaks/dashboard/update-rows`), `update-waiting`,
+  `updates-browser`, `updates-list-browser`, `tasks-view`, `task-rows`,
+  `talk-views`, `talk-views-browser`, `work-standing`.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
   `side-browser`, `sidecar-view`, `app-sidecar`, `app-sidecar-view`,
   `app-canvas`, `app-canvas-view`, `app-canvas-browser`, `app-window-view`,

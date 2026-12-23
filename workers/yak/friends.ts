@@ -6,7 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
 import { appReads, appStanding } from '@yaks/platform/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
-import { updateSearch } from '@yaks/platform/update-rows'
+import { updateSearch } from '@yaks/dashboard/update-rows'
 import { codeIn } from '@yaks/platform/referral'
 import {
   type Request as FriendRequest,

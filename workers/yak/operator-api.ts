@@ -24,7 +24,7 @@ import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
 import { after, type Clock, system } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
-import { cardsSpace, updateRows } from '@yaks/platform/update-rows'
+import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import {
   draftRows,
   draftsSpace,

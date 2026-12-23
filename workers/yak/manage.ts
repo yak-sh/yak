@@ -74,7 +74,7 @@ import {
   type Talk,
   talkPath,
 } from '@yaks/platform/routes'
-import { type UpdateFilter, updateFilter } from '@yaks/platform/update-rows'
+import { type UpdateFilter, updateFilter } from '@yaks/dashboard/update-rows'
 import type { Roster } from '@yaks/platform/directory-route'
 import { REACH } from '@yaks/platform/page-graph'
 import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
