@@ -135,6 +135,7 @@
     "./operator-reach": "./operator-reach.ts",
     "./operator-settings-view": "./operator-settings-view.ts",
     "./operator-settings-browser": "./operator-settings-browser.ts",
+    "./operator-machine": "./operator-machine.ts",
     "./operator-machine-helper": "./operator-machine-helper.ts",
     "./operator-matches": "./operator-matches.ts",
     "./operator-matches-view": "./operator-matches-view.ts",

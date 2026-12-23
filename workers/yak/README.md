@@ -1750,21 +1750,21 @@ completions start no model turn in either thread.
 With `machine` (a space the caller owns whose tunnel goes to their own machine,
 as `mcp_server.machine` names one), the helper runs on that machine instead of
 in the sandbox, for the space's Operator alone and only where the machine
-already answers its steps (operator.ts `machineFor`). The machine is asked once,
-`POST /session/spawn` through the tunnel (@yaks/spawn/routes), with the brief,
-title and model; it files the brief as a task and starts an agent on it through
-its own spawn path and providers, recorded `by` the persona its tunnel config
-names and `via` the session standing there for the chat. Here the helper is the
-same child of the chat, holding the brief and
-`operator_machine{space, task,
-session, names}`, and nothing here runs it. The
-run's report knocks that standing session, the machine tells it back on the
-`machine` channel naming the task (`about`), and those words are the helper's
-answer (@yaks/platform/operator-machine-helper `machineReport`), reaching the
-chat as any helper's report does. A stop of the helper here (`operator_stop` on
-it or the chat above it) asks the machine to stop the run, `POST /session/stop`
-with its session there, as an effect of the helper's stop entry
-(`operator_machine_stop`, @yaks/platform/operator-machine-helper
+already answers its steps (@yaks/platform/operator-machine `machineFor`). The
+machine is asked once, `POST /session/spawn` through the tunnel
+(@yaks/spawn/routes), with the brief, title and model; it files the brief as a
+task and starts an agent on it through its own spawn path and providers,
+recorded `by` the persona its tunnel config names and `via` the session standing
+there for the chat. Here the helper is the same child of the chat, holding the
+brief and `operator_machine{space, task,
+session, names}`, and nothing here runs
+it. The run's report knocks that standing session, the machine tells it back on
+the `machine` channel naming the task (`about`), and those words are the
+helper's answer (@yaks/platform/operator-machine-helper `machineReport`),
+reaching the chat as any helper's report does. A stop of the helper here
+(`operator_stop` on it or the chat above it) asks the machine to stop the run,
+`POST /session/stop` with its session there, as an effect of the helper's stop
+entry (`operator_machine_stop`, @yaks/platform/operator-machine-helper
 `stopOnMachine`). The machine opens both paths to the Operator by listing them
 under its tunnel's `callers.operator.routes`.
 
@@ -1819,26 +1819,26 @@ work. Interrupted requests remain in the graph and can be continued explicitly;
 they do not resume automatically.
 
 A platform admin who owns a space with a tunnel can choose to be answered by
-their own machine instead (operator.ts `machineFor`, the one place that says
-admins only). The choice is the space persona's `using{provider, model}` naming
-the provider `machine`; no persona names it unless its owner sets it, so by
-default their Operator runs on the hosted model like everyone's. Once chosen,
-words of theirs that name no model record `using{provider: machine, model}`, the
-model the persona names, else the first config.ts `agents.machine` names. The
-provider `machine` (`provider{name, transport: 'machine'}`) is @yaks/model's
-forwarding provider over the space's tunnel (tunnel.ts `machine`), so each step
-is a POST to `/model/step` on the machine, which answers it from the providers
-its own config serves, by the model's name. The space is charged nothing for
-such a step, and no price is asked for its model. Anyone else's turn in the same
-space (a member's, a stranger's text, a form) runs on the hosted model as
-before, and so do words that name their own model, as a call's do.
-`operator_chat` takes `provider: "machine"` with a `model` from the machine's
-owner alone. The machine answers only the conversation itself: what it starts (a
-`fork`, a `spawn`, a `helper_spawn` naming no `machine`) runs on the hosted
-model as every Operator's helpers do, the stronger one where it asked the
-machine for its stronger one (operator.ts `children`, @yaks/session
-`ChildLimits.using`), and the space pays for it. A helper runs on the machine
-only where `helper_spawn` names it.
+their own machine instead (@yaks/platform/operator-machine `machineFor`, the one
+place that says admins only). The choice is the space persona's
+`using{provider, model}` naming the provider `machine`; no persona names it
+unless its owner sets it, so by default their Operator runs on the hosted model
+like everyone's. Once chosen, words of theirs that name no model record
+`using{provider: machine, model}`, the model the persona names, else the first
+config.ts `agents.machine` names. The provider `machine`
+(`provider{name, transport: 'machine'}`) is @yaks/model's forwarding provider
+over the space's tunnel (tunnel.ts `machine`), so each step is a POST to
+`/model/step` on the machine, which answers it from the providers its own config
+serves, by the model's name. The space is charged nothing for such a step, and
+no price is asked for its model. Anyone else's turn in the same space (a
+member's, a stranger's text, a form) runs on the hosted model as before, and so
+do words that name their own model, as a call's do. `operator_chat` takes
+`provider: "machine"` with a `model` from the machine's owner alone. The machine
+answers only the conversation itself: what it starts (a `fork`, a `spawn`, a
+`helper_spawn` naming no `machine`) runs on the hosted model as every Operator's
+helpers do, the stronger one where it asked the machine for its stronger one
+(operator.ts `children`, @yaks/session `ChildLimits.using`), and the space pays
+for it. A helper runs on the machine only where `helper_spawn` names it.
 
 A step the machine fails before its first output (the tunnel or the machine does
 not answer, a provider's allowance is spent, a provider takes no such input) is

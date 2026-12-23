@@ -4879,8 +4879,9 @@ export type Listed = {
   invited?: Someone[]
   standing: ReturnType<typeof standingOf>
   // The caller's own machine answers their Operator turns here: the space's
-  // tunnel reaches it and they are the admin who owns it (operator.ts
-  // `machineFor`), so a client can offer the agent standing there.
+  // tunnel reaches it and they are the admin who owns it
+  // (@yaks/platform/operator-machine `machineFor`), so a client can offer the
+  // agent standing there.
   machine?: true
 }
 

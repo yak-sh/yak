@@ -93,7 +93,6 @@ import {
   modelResults,
   onward,
   type Price,
-  type Request as Step,
   windows,
   withheld as withheldFrom,
   type Withholds,
@@ -107,8 +106,13 @@ import {
   machineTurns,
   namesFor,
   onMachine,
-  turnOf,
 } from '@yaks/model/machine'
+import {
+  homeOf,
+  hostedLine,
+  machineFor,
+  wholeTurn,
+} from '@yaks/platform/operator-machine'
 import {
   BudgetError,
   resumeWaiting,
@@ -1712,44 +1716,6 @@ export let chainOf = (
   return all.filter((c, i) => all.findIndex((d) => key(d) == key(c)) == i)
 }
 
-/**
- * The machine that answers an Operator's model steps for `person` in `space`,
- * as the `fetch` that reaches it through the space's tunnel, or null: the
- * space has a tunnel, the person is its owner (tunnel.ts `machine`), and they
- * are a platform admin. The machine is told its owner's Operator asks, and in
- * which conversation (`via`). The provider and the step's route are anyone's
- * (@yaks/model/step); this is the one place that says only an admin's
- * Operator is served by a machine (D-153799). Everyone else's turn in the
- * same space, a member's or a stranger's, is answered by a hosted model: an
- * Operator has the permissions of the person it is talking with, and a
- * subscription is its owner's alone. Even for them the machine answers only
- * words that name it, or every turn where their space's persona chose it
- * (`using{provider: machine}`); otherwise their Operator runs on the hosted
- * model as everyone's does.
- */
-export let machineFor = async (
-  env: Env,
-  space: Pick<Space, 'eid' | 'tunnel' | 'tunnelTrashed'>,
-  person: string,
-  open: () => Directory = operatorDirectory(env),
-  via?: Calling['via'],
-): Promise<typeof fetch | null> => {
-  if (!space.tunnel || space.tunnelTrashed || !person) return null
-  // Whether they are the admin and whether the tunnel is theirs are asked at
-  // once: neither needs the other's answer.
-  let [chief, fetch] = await Promise.all([
-    admin({ dir: open(), person }),
-    import('./tunnel.ts').then((t) =>
-      t.machine(env, space.eid, person, {
-        caller: 'operator',
-        space: space.eid,
-        via,
-      })
-    ),
-  ])
-  return chief ? fetch : null
-}
-
 // What an Operator session works with, kept on it (`operator_session`) so
 // every step, in whichever wake of the object, reads it again: the space, and
 // the person whose reach it has.
@@ -2096,10 +2062,6 @@ let routeOf = (request?: Comp) => {
 
 // Who the Operator's replies name: yaks.app, where it failed, and itself.
 
-// What a conversation is told when its person's own machine could not answer
-// a step and a hosted model answers instead (`operating`'s `fell`).
-let HOSTED =
-  "The person's own machine did not answer this request, so a hosted model is answering instead of their subscription, and the space pays for it. Tell them so in one short sentence in your reply, once. Carry on with what they asked."
 // How long after the person's words go in the notes that follow them (the
 // runner's `arriving`) may still hold a step's context back: about as long as
 // the context takes to read. The wait runs from when the notes began, beside
@@ -2243,13 +2205,19 @@ export let operating = (
   let mine = operatorChoice(env, true)
   let reachMachine = options.machine ??
     ((space: Space, person: string, via?: Calling['via']) =>
-      machineFor(
-        env,
-        space,
-        person,
-        options.directory ?? operatorDirectory(env),
-        via,
-      ))
+      machineFor(space, person, {
+        admin: () =>
+          admin({
+            dir: (options.directory ?? operatorDirectory(env))(),
+            person,
+          }),
+        reach: async () =>
+          (await import('./tunnel.ts')).machine(env, space.eid, person, {
+            caller: 'operator',
+            space: space.eid,
+            via,
+          }),
+      }))
   // A machine serves only its person's own conversation. What that
   // conversation starts, a fork or a helper, asks the hosted model as every
   // Operator's helpers do. A helper runs on a machine only where helper_spawn
@@ -2340,12 +2308,7 @@ export let operating = (
   ) => {
     let there = await reachMachine(space, person, via)
     if (there) return there
-    let owned = (await dir().seats(person, 'owner')).filter((s) =>
-      s.space.eid != space.eid && !s.space.trashed &&
-      s.space.tunnel && !s.space.tunnelTrashed
-    )
-    let home = (owned.find((s) => s.own) ??
-      (owned.length == 1 ? owned[0] : undefined))?.space
+    let home = homeOf(await dir().seats(person, 'owner'), space.eid)
     return home ? reachMachine(home, person, via) : null
   }
   let machineAt = async (session?: string, only = false) => {
@@ -2788,50 +2751,7 @@ export let operating = (
       ? usingForDesign(g, using)
       : using
   }
-  // The line that tells a conversation a hosted model is answering it
-  // (`operator_hosted`), while its machine has not answered since: said once,
-  // until the machine answers again. A helper's step says nothing of its own;
-  // its conversation's next step meets the same machine.
-  let hosting = async (session: string) => {
-    let [line] = await g.read(
-      q`.entry.session=${session}&.operator_hosted&!completed&.limit=1&.fields=entity.eid`,
-    )
-    return line?.entity.eid
-  }
-  // The sessions read this wake with no such line standing.
-  let clear = new Set<string>()
-  let returned = async (session: string) => {
-    if (clear.has(session)) return
-    let line = await hosting(session)
-    if (line) {
-      await g.apply([{ entity: { eid: line }, completed: {} }], {
-        trusted: true,
-      })
-    }
-    clear.add(session)
-  }
-  let fell = async (req: Step, error: ModelError): Promise<Step> => {
-    let session = await sessionOf(req.call)
-    if (
-      !session || await topOf(g, session) != session ||
-      await hosting(session)
-    ) return req
-    clear.delete(session)
-    await g.apply([{
-      entity: { eid: mint() },
-      entry: { session, from: 'the system' },
-      notice: {},
-      content: { body: HOSTED },
-      operator_hosted: { code: error.code },
-    }], { trusted: true })
-    return {
-      ...req,
-      items: [...req.items, {
-        kind: 'user',
-        text: 'From the system:\n' + HOSTED,
-      }],
-    }
-  }
+  let { fell, returned } = hostedLine(g, sessionOf)
   let charged = Object.fromEntries(
     Object.entries(implementations).filter(([p]) => !onMachine(p))
       .map(([p, m]) => [p, accounting(m, p)]),
@@ -2883,19 +2803,6 @@ export let operating = (
     MACHINE,
     true,
   )
-  // Only words a person said go so. The machine's agent answers a whole turn
-  // with its own tools, so a turn the platform started (`system`), which acts
-  // through the Operator's (notification_send, updates_dismiss), goes to the
-  // machine a step at a time.
-  let turns = async (session: string | undefined, req: Step) => {
-    if (!session || !turnOf(req) || await topOf(g, session) != session) {
-      return false
-    }
-    let [newest] = await g.read(
-      q`.entry.session=${session}&.intake&!notice&?system&.order=-entry.seq&.limit=1`,
-    )
-    return !newest?.system
-  }
   // A file goes to the machine as it is where the hosted model a step falls
   // to reads it so: the box's own providers read the same pictures and PDFs,
   // and the agent carrying the person's conversation is shown them beside
@@ -2915,7 +2822,9 @@ export let operating = (
       let hosted = await current()
       let session = await sessionOf(req.call)
       let own = [
-        ...await turns(session, req) ? [{ model: turn, name: req.model }] : [],
+        ...await wholeTurn(g, session, req)
+          ? [{ model: turn, name: req.model }]
+          : [],
         ...namesFor(req.model, agents.machine)
           .map((name) => ({ model: lent, name })),
       ]
