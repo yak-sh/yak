@@ -719,6 +719,13 @@ A form question whose `fills` is `interests.choices` adds what the person ticked
 to their own `interests`, which their entry shows to the app's editors and
 owners and to no viewer.
 
+**What a model's turn wrote: `turn`.** A property declared `"stamped": true`
+with `"turn": "talk.villager"` is filled by the store, never by a page: when
+your app's model calls an `apply` command, the store copies that component and
+property of the transcript the turn ran in. Any other write of the component
+clears it. Use it when everyone needs to know which of your app's voices wrote a
+row and the conversation is private (<https://yaks.app/docs/models.md>).
+
 ## Kinds: what a whole one carries
 
 A kind names a combination of components: what makes an entity a meal, and what
