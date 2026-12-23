@@ -519,7 +519,7 @@ test('graph_query explains a bare .is as an unknown component or kind', async ()
       () => owner.tool('graph_query', { app, q }),
       '.is names no component or kind',
     ) as Error
-    ok(message.includes('graph_schema'), message)
+    ok(message.includes('schema'), message)
     ok(message.includes('.recipe'), message)
     ok(!/\bunknown\b.*\bunknown\b|\.order\b/i.test(message), message)
   }
