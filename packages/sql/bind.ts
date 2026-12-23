@@ -5184,7 +5184,22 @@ let indexedRelation = (
       where: ctx.present && root.comp != ctx.present
         ? and(
           where ?? TRUE,
-          root.index ? probed(ctx, ctx.present) : owned(ctx, ctx.present),
+          // Where fewer wear it than the root, it is probed on the root's key,
+          // so a row without it is passed over before its entity is read: a
+          // session's 127,823 entries each read theirs to find none
+          // `droppable`, 650 ms where 40 will do (bug 8276600f). One nearly
+          // every row wears turns none away, and is probed after. A path's
+          // seek finds few rows, fewer than telling the two apart may read.
+          root.index
+            ? probed(
+              ctx,
+              ctx.present,
+              root.pred &&
+                ctx.rarest?.([root.comp, ctx.present]) == ctx.present
+                ? ctx.d.ownerKey(root.comp)
+                : undefined,
+            )
+            : owned(ctx, ctx.present),
         )
         : where,
       order: ctx.present || root.index
