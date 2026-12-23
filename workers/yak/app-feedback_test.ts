@@ -53,9 +53,21 @@ let answering = model.asked.filter(({ input }) =>
 let path = `/support/${thread}`
 let notices = await get(talkPath('updates', slug), owner.cookie)
 let form = await get(path, owner.cookie)
+let read = async (args: object) =>
+  String(
+    (await connector(k, owner.cookie).answer('operator_read', {
+      space: slug,
+      ...args,
+    })).text,
+  )
+let [begun] = JSON.parse(await read({})).conversations
+let heard = await read({ task: begun.entity.eid })
 
-test('visitor feedback and followups reach the app’s space with the page context', () => {
-  for (let line of [text, more, path]) assertStringIncludes(notices, line)
+test('visitor feedback and followups wait in the owner’s conversation, not their Updates, with the page context on the thread', () => {
+  for (let line of [text, more, path]) {
+    assertStringIncludes(heard, line)
+    ok(!notices.includes(line))
+  }
   for (let line of [step, 'Reply and resolve']) assertStringIncludes(form, line)
 })
 

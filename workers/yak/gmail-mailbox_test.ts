@@ -13,6 +13,7 @@ import { line } from '@yaks/query'
 import { counting } from '../../packages/d1/testing.ts'
 import { connecting, connectionsOf, ownConnections } from './connections.ts'
 import { KERNEL } from '@yaks/platform/meta'
+import { rootOf } from '@yaks/platform/operator-root'
 import { meta } from './speaks.ts'
 import { rfc822 } from './probe.ts'
 import { directoryOf } from './directory.ts'
@@ -507,11 +508,17 @@ test('a Gmail reply is filed and reaches the member whose Operator wrote', async
     'tester@example.net',
   )
   assert((asked.operator_request as { person: string }).person != member)
-  let told = await operator.g.read(
-    line`.notification.to=${member}&*`,
-  )
-  assertEquals(told.length, 1)
-  assertEquals(await operator.g.read(line`.notification.to=${m.person}&*`), [])
+  // The member's conversation alone holds it, and no Update is posted.
+  let told = async (person: string) =>
+    (await operator.g.read(
+      line`.entry.session=${rootOf(m.space.eid, person)}&.notice&*`,
+    )).filter((b) =>
+      String((b.content as { body?: string })?.body).includes(
+        'tester@example.net replied to the letter',
+      )
+    ).length
+  assertEquals([await told(member), await told(m.person)], [1, 0])
+  assertEquals(await operator.g.read('.notification'), [])
 })
 
 test('the Connections page stops using a Gmail account as the mailbox, and chooses it again', async () => {
