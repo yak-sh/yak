@@ -1,12 +1,6 @@
 // Binds the platform directory to the Worker namespace and app declarations.
 export * from '@yaks/platform/directory'
-export {
-  FRESH,
-  over,
-  type Part,
-  part,
-  seeding,
-} from '@yaks/platform/directory-door'
+export { over, type Part, part, seeding } from '@yaks/platform/directory-door'
 import { type Actor, type Bundle } from '@yaks/graph'
 import type { Door, Namespace } from '@yaks/durable-object/door'
 import { jittered } from '@yaks/durable-object/resets'

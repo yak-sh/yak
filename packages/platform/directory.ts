@@ -21,7 +21,6 @@ import {
   spaceOf,
   trashedOf,
 } from './directory-space.ts'
-import { SEED_DIRECTORY } from './directory-seed.ts'
 export { type HostStage, newcomerIs, type Row } from './directory-row.ts'
 export {
   addresses,
@@ -46,7 +45,7 @@ export { LAST_OWNER, type MeteredSpace, spaceOf } from './directory-space.ts'
 export { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 export { appUrl as url } from './host.ts'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
-import { builtIn, roleLevel } from '@yaks/member'
+import { roleLevel } from '@yaks/member'
 import {
   ABOUT,
   LIVE,
@@ -112,7 +111,7 @@ import {
   servingDirectory,
   type ServingDirectoryOptions,
 } from './directory-copy.ts'
-import { FRESH } from './directory-door.ts'
+import { grantNames, reachLine } from '@yaks/member/reach'
 import { Refused } from '@yaks/graph/errors'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
 import { type Restored, trashSearch } from './trash-wire.ts'
@@ -131,7 +130,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from './dashboard.ts'
 import type { Host as HostEnv } from './host.ts'
 import { type Upstream, upstreamOf } from './upstream.ts'
-import { type Actor, type Bundle } from '@yaks/graph'
+import type { Bundle } from '@yaks/graph'
 import {
   type Catalog,
   type Listed,
@@ -1243,7 +1242,6 @@ let revised = async (
       {
         headers: {
           [EPOCH]: '1',
-          [FRESH]: '1',
           [STATIC_QUERY]: '1',
           ...hint ? { [PAGE_ROUTE]: hint } : {},
         },
@@ -1318,18 +1316,6 @@ let paged = (
 
 let callerName = (row: Row | undefined) =>
   row && nameOf(row.doc?.title, row.email?.address ?? '') || null
-
-let grantNames = (rows: Row[]): Map<string, string[]> => {
-  let names = new Map<string, string[]>()
-  for (let { grant } of rows) {
-    if (!grant) continue
-    let app = idOf(grant.app)
-    let roles = names.get(app) ?? []
-    roles.push(grant.access)
-    names.set(app, roles)
-  }
-  return names
-}
 
 // What a seat's space is read with (`spaceOf`).
 let SEAT_SPACE = ['space.slug', 'space.store', ...SPACE_PARTS]
@@ -4474,26 +4460,12 @@ export let directoryRows = (rows: {
       guest?: true
     }[]> => {
       if (!person) return []
-      let mine = line`.members_space.member.person=${person}`
-      let granted = line`.grants_app.grant.person=${person}`
-      let spacesIn = withGrants
-        ? line`(${sub(mine)})|(.apps${sub(granted)})`
-        : mine
-      let appsOfSeats = line`.app.space${sub(mine)}`
-      let appsIn = withGrants
-        ? line`(${sub(appsOfSeats)})|(${sub(granted)})`
-        : appsOfSeats
       let since = wrote(META_STORE)
-      // Each row with the parts `spaceOf` and `appOf` read, and no others:
-      // an app's whole row is much more than the reach says of it. No app in
-      // the trash is reached, and a space's trash only grows, so none is read
-      // whole to be dropped.
-      let rows = await query(chain([
-        line`(.member.person=${person})`,
-        withGrants ? line`|(.grant.person=${person})` : NONE,
-        line`|(.space&(${sub(spacesIn)})&${sub(SPACE_ABOUT)})`,
-        line`|(.app&(${sub(appsIn)})&${sub(LIVE)}&${sub(ABOUT)})`,
-      ]))
+      let rows = await query(reachLine(person, {
+        withGrants,
+        space: SPACE_ABOUT,
+        app: line`${sub(LIVE)}&${sub(ABOUT)}`,
+      }))
       let spaces = new Map(
         rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),
       )

@@ -17,23 +17,6 @@ import { STATIC_QUERY } from './door.ts'
 import { trashPage } from './trash-wire.ts'
 
 let PAGED = 250
-let TTL = 30_000
-// Each store's kept answers, and how many times a write has cleared them: a
-// read keeps its answer only if no write landed while it was under way, or
-// one begun before a write would keep what the write changed.
-type Cache = Map<string, { at: number; body: string }> & { writes: number }
-let caches = new WeakMap<Meta, Cache>()
-let cached = (store: Meta) => {
-  let held = caches.get(store)
-  if (!held) caches.set(store, held = Object.assign(new Map(), { writes: 0 }))
-  return held
-}
-let cleared = (store: Meta) => {
-  let cache = cached(store)
-  cache.clear()
-  cache.writes++
-}
-
 // One seed per isolate, awaited by the write door and by nothing else
 // (T-33176). It used to sit in front of every read, which cost a round trip
 // to the meta store on every cold isolate — and an isolate is cold for
@@ -60,13 +43,6 @@ export let seeding = (store: Meta) =>
 
 let notFound = () => new Response('not found', { status: 404 })
 
-// A read that must not be a moment old, asked for by the caller. App rows
-// always use this door so a release selects the consumer and its homes from
-// one directory answer. Other reads keep the 30-second cache unless their
-// caller asks fresh. The header is the kernel's own — a client's copy never
-// reaches here, since this part is only ever called with `bound`.
-export let FRESH = 'x-yak-fresh'
-
 // The headers an ordinary caller carries through to the store. The directory
 // binding is internal; its `stamp` door passes the kernel header separately
 // for platform-owned properties that an ordinary graph write cannot set.
@@ -83,7 +59,7 @@ let forwarded = (req: Request) =>
     VOUCH.map((h) => [h, req.headers.get(h)]).filter(([, v]) => v),
   ) as Record<string, string>
 
-/** The directory's cached read and seeded write boundary over its meta store.
+/** The directory's read and seeded write boundary over its meta store.
  * In-process callers hold this interface; {@link over} carries it over HTTP. */
 export let part = (store: Meta) => ({
   trash: (eids?: string[], page?: TrashPage): Promise<Trash[]> => {
@@ -98,9 +74,7 @@ export let part = (store: Meta) => ({
     if (!store.restoreTrash) {
       throw new Refused('this directory cannot restore trash')
     }
-    let applied = await store.restoreTrash(id, eids, headers)
-    cleared(store)
-    return applied
+    return store.restoreTrash(id, eids, headers)
   },
   purgeTrash: async (id: string, eids: string[]) => {
     if (!store.purgeTrash) {
@@ -114,17 +88,8 @@ export let part = (store: Meta) => ({
     }
     await store.purgeTrashEntities(eids)
   },
-  query: async (asked: Line, fresh = false): Promise<string> => {
-    let cache = cached(store)
-    let hit = fresh ? null : cache.get(asked)
-    if (hit && hit.at > Date.now() - TTL) return hit.body
-    let writes = cache.writes
-    let body = JSON.stringify(await store.query(asked))
-    if (body != '[]' && cache.writes == writes) {
-      cache.set(asked, { at: Date.now(), body })
-    }
-    return body
-  },
+  query: async (asked: Line): Promise<string> =>
+    JSON.stringify(await store.query(asked)),
   apply: async (bundles: Bundle[], headers: Record<string, string> = {}) => {
     await seeding(store)
     let admitted = Object.fromEntries(
@@ -135,9 +100,7 @@ export let part = (store: Meta) => ({
         )
         .map((name) => [name, headers[name]]),
     )
-    let applied = await store.apply(bundles, admitted)
-    cleared(store)
-    return applied
+    return store.apply(bundles, admitted)
   },
 })
 
@@ -225,10 +188,7 @@ export let over = (store: Meta) => {
     if (url.pathname != '/query' || req.method != 'GET') return notFound()
     try {
       // The line as the directory's own client wrote it (`over`), whole.
-      let body = await door.query(
-        whole(url.searchParams.get('q') ?? ''),
-        !!req.headers.get(FRESH),
-      )
+      let body = await door.query(whole(url.searchParams.get('q') ?? ''))
       return new Response(body, {
         headers: { 'content-type': 'application/json' },
       })
@@ -250,7 +210,7 @@ export let fetch = (
   let url = new URL(req.url)
   let repairing = req.method == 'POST' && url.pathname == MEND_PATH
   // The serving-copy reader needs the revision captured beside the actual
-  // directory read, not a revision fetched after the answer. Bypass part's TTL.
+  // directory read, not a revision fetched after the answer.
   if (
     repairing || req.method == 'GET' &&
       (req.headers.get(EPOCH) == '1' || req.headers.get(STATIC_QUERY) == '1')
@@ -291,13 +251,12 @@ export let fetch = (
 // `counted`) and the plan a space is on, which are the
 // platform's word and never a person's. It goes straight at the meta store
 // carrying the kernel flag — `fetch` above forwards only what vouches for a
-// person, so that flag can never arrive from outside — and empties the cache,
-// because what it just changed is what the next read answers.
+// person, so that flag can never arrive from outside — for its own writes.
 export let stamp = async (
   store: Meta,
   mutation: { entities: Bundle[] },
   opts: { stamp?: boolean; actor?: Actor } = {},
-) => {
+): Promise<Bundle[]> => {
   knownOptions(opts, ['stamp', 'actor'])
   let { actor, ...apply } = opts
   let headers = {
@@ -305,18 +264,8 @@ export let stamp = async (
     ...(actor?.by ? { 'x-yak-person': actor.by } : {}),
     ...(actor?.via ? { 'x-yak-via': actor.via } : {}),
   }
-  let applied = await store.apply(mutation.entities, headers, apply)
-  cleared(store)
-  return applied
+  return store.apply(mutation.entities, headers, apply)
 }
-
-/** {@link stamp} with its directory given, as a package that writes there
- * takes it (@yaks/admin/action `Write`). */
-export let stamping = (env: { STORE: Namespace }) =>
-(
-  mutation: { entities: Bundle[] },
-  opts: { stamp?: boolean; actor?: Actor } = {},
-) => stamp(store, mutation, opts)
 
 // `stamp` for rows that each stand alone, like the meter's readings, a page
 // at a time (`PAGED`): each page is a write of its own, and the requests
@@ -327,7 +276,7 @@ export let stampInPages = async (
   store: Meta,
   entities: Bundle[],
   opts: { stamp?: boolean; actor?: Actor } = {},
-) => {
+): Promise<void> => {
   for (let i = 0; i < entities.length; i += PAGED) {
     await stamp(store, { entities: entities.slice(i, i + PAGED) }, opts)
   }
