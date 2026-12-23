@@ -433,6 +433,7 @@
     "./manifest": "./manifest.ts",
     "./kit-advice": "./kit-advice.ts",
     "./manifest-words": "./manifest-words.ts",
+    "./store-words": "./store-words.ts",
     "./released": "./released.ts",
     "./released-worker": "./released-worker.ts",
     "./local-worker": "./local-worker.ts",

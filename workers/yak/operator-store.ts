@@ -57,7 +57,7 @@ import {
   type OperatorStore,
 } from '@yaks/platform/operator-store'
 import { load, vocabFacets } from './operator-load.ts'
-import { vocabsOf } from './vocabs.ts'
+import { vocabsOf } from '@yaks/host/vocabs'
 
 // Its words alone, held to what its config names: read without loading any
 // of its graph facets, and shared by every store the isolate opens.

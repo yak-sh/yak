@@ -9,6 +9,7 @@
     "./roles": "./roles.ts",
     "./senders": "./senders.ts",
     "./keepers": "./keepers.ts",
+    "./vocabs": "./vocabs.ts",
     "./words": "./words.ts",
     "./config": "./config.ts",
     "./documents": "./documents.ts",
