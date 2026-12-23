@@ -100,7 +100,8 @@ import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { r2Objects, r2RawObjects, servedObjects } from '@yaks/platform/bucket'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { onHold } from './model-spend.ts'
-import { coldReadFiles, copyText } from './copy-files.ts'
+import { coldReadFiles, copyText } from '@yaks/platform/copy-files'
+import { copies } from './copy-files.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import { handRolledIn } from '@yaks/platform/toolkit'
 import { type Odd, oddLines, onPage } from '@yaks/copy'
@@ -1536,7 +1537,12 @@ let readings = (
   let odd = apart(() =>
     observing(ctx.env, { request: 'preview copy review' }, async () => {
       try {
-        return await coldReadFiles(ctx.env, space, await files, audience)
+        return await coldReadFiles(
+          copies(ctx.env),
+          space,
+          await files,
+          audience,
+        )
       } catch (error) {
         caught(error, where)
         return undefined

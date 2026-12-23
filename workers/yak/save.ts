@@ -37,20 +37,16 @@ import { declarationOf, keepDeclaration } from './declaration.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { copyText, writeCopyFiles } from './copy-files.ts'
+import { copyText, writeCopyFiles } from '@yaks/platform/copy-files'
+import { hashed } from '@yaks/platform/written'
+import { copies } from './copy-files.ts'
 import { atRelease, filesOf, staged } from '@yaks/platform/release-files'
 import type { Who } from './session.ts'
 import { clock } from '@yaks/workerd/timing'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import {
-  fullAt,
-  hashed,
-  released,
-  releaseNotice,
-  releaseUpdate,
-} from './tools.ts'
+import { fullAt, released, releaseNotice, releaseUpdate } from './tools.ts'
 import {
   overtaken,
   record,
@@ -283,7 +279,7 @@ export let saved = async (
     purgeInBackground: true,
     over: async (live) => {
       let draft = await edits(live)
-      return await writeCopyFiles(ctx.env, space, live, draft.texts)
+      return await writeCopyFiles(copies(ctx.env), space, live, draft.texts)
     },
   })
   return { version, keys }
@@ -352,7 +348,9 @@ export let addLanguage = async (
     over: async (live) => {
       let config = await added(live)
       return config
-        ? await writeCopyFiles(ctx.env, space, live, { [LOCALES]: config })
+        ? await writeCopyFiles(copies(ctx.env), space, live, {
+          [LOCALES]: config,
+        })
         : live
     },
   })

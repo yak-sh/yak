@@ -314,6 +314,7 @@ import {
   importReleases,
 } from '@yaks/platform/git-objects'
 import { digest } from '@yaks/graph/sha256'
+import { hashed } from '@yaks/platform/written'
 import {
   crossedPaths,
   deployDraftRefusal,
@@ -2265,14 +2266,19 @@ export let released = async (
       : target || repair || reviewing
       ? { files: next!, built: null }
       : await carried(
-        await c.time('copy', async () =>
-          (await import('./copy-files.ts')).releaseCopy(
-            ctx.env,
+        await c.time('copy', async () => {
+          let [{ releaseCopy }, { copies }] = await Promise.all([
+            import('@yaks/platform/copy-files'),
+            import('./copy-files.ts'),
+          ])
+          return await releaseCopy(
+            copies(ctx.env),
             space,
             standing,
             next!,
             copyFeedback,
-          )),
+          )
+        }),
       )
     let files = kept
       ? {
@@ -3305,15 +3311,6 @@ let shipBlob = async (
     }
   }
 }
-
-/** Files named by their sha, as a write records them. */
-export let hashed = (files: { path: string; bytes: Uint8Array }[]) =>
-  Promise.all(files.map(async (f) => ({
-    path: f.path.replace(/^\/+/, ''),
-    bytes: f.bytes,
-    sha: await digest(new Uint8Array(f.bytes)),
-    size: f.bytes.byteLength,
-  })))
 
 /** Why the space has no room for what a write sends, or '' when it has. */
 export let fullAt = (env: Env, space: Space, sent: Change[]) =>

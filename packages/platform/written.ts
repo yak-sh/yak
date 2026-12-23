@@ -1,3 +1,4 @@
+import { digest } from '@yaks/graph/sha256'
 import { type Row } from './directory-row.ts'
 import { releasesPrefix } from './file-root.ts'
 // What an app's files hold between deploys, and what each path has held
@@ -792,6 +793,17 @@ export type Change = {
   sha?: string
   size?: number | null
 }
+
+/** Files named by their sha, as a write records them. */
+export let hashed = (
+  files: { path: string; bytes: Uint8Array }[],
+): Promise<{ path: string; bytes: Uint8Array; sha: string; size: number }[]> =>
+  Promise.all(files.map(async (f) => ({
+    path: f.path.replace(/^\/+/, ''),
+    bytes: f.bytes,
+    sha: await digest(new Uint8Array(f.bytes)),
+    size: f.bytes.byteLength,
+  })))
 
 /** The files `files` holds once `changes` land: each path to its sha, or
  * gone where a change names none. */
