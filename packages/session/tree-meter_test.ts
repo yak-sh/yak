@@ -5,12 +5,12 @@ import { assertEquals } from '@std/assert'
 import { type Bundle, graph, identityEid } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { storage } from '@yaks/sqlite'
-import { mem } from '../sqlite/testing.ts'
+import { bounded, mem } from '../sqlite/testing.ts'
 import { accountEid, modelDoc } from '@yaks/model'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { sessionDoc } from './comp.ts'
-import { treeMeter } from './tree-meter.ts'
+import { measuredOf, treeMeter } from './tree-meter.ts'
 
 let vocab = loadVocab([sessionDoc, modelDoc, toolsDoc, provenanceDoc])
 let s = storage(mem(), vocab)
@@ -134,4 +134,23 @@ test('a meter read again counts what each session appended since, and nothing tw
       ['#quiet', 32, 32],
     ],
   )
+})
+
+// A tree of hundreds of sessions, on an engine that reads no longer a
+// statement than workerd does.
+let wide = storage(bounded({ sqlLength: 100_000 }), vocab)
+wide.install()
+let many = graph({ vocab, storage: wide })
+let helpers = Array.from({ length: 300 }, (_, i) => `helper-${i}`)
+await many.apply(
+  helpers.flatMap((eid) => [session(eid), ask(eid, 1)]),
+  { trusted: true },
+)
+await measuredOf(many, helpers[0], helpers)
+await many.apply([
+  { ...ask('helper-299', 2), entry: { session: 'helper-299', seq: 2 } },
+], { trusted: true })
+
+test('a tree of hundreds of sessions is metered again within what the engine reads', async () => {
+  assertEquals((await measuredOf(many, helpers[0], helpers)).length, 301)
 })

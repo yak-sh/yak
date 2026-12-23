@@ -228,6 +228,10 @@ export let belowOf = async (
 // it, so a later read asks only for what each session appended since.
 type Seen = { rows: Map<Eid, Bundle>; floor: Map<Eid, number> }
 const TREES = 64
+// How many sessions one read asks after. Each is an arm of its own, and a tree
+// of a few hundred in one statement was longer than workerd reads (bug
+// 55599897).
+const ARMS = 64
 let seen = new WeakMap<Graph, Map<Eid, Seen>>()
 
 let since = async (
@@ -249,7 +253,13 @@ let since = async (
       line`.entry.session=${s} .entry.seq>${tree.floor.get(s)!}`
     ),
   ]
-  for (let b of await read(arms.map((a) => `(${a})`).join('|'))) {
+  let rows: Bundle[] = []
+  for (let i = 0; i < arms.length; i += ARMS) {
+    rows.push(
+      ...await read(arms.slice(i, i + ARMS).map((a) => `(${a})`).join('|')),
+    )
+  }
+  for (let b of rows) {
     tree.rows.set(b.entity.eid, b)
     let at = comp(b, 'entry')
     let s = at?.session as Eid
