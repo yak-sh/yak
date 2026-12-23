@@ -24,7 +24,7 @@ import {
 import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { owner } from '@yaks/platform/tool-reach'
 import { APP, inApp, SPACE } from './tool.ts'
 import { EID, flag, refuse, str } from '@yaks/tools/arguments'

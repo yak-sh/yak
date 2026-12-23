@@ -62,7 +62,8 @@ import { reservation, reserved, settled } from './model-spend.ts'
 import { sessionAt, sessionReading } from './session.ts'
 import { activityViewer } from './stream.ts'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
-import { comp, ctxOf } from './connections.ts'
+import { ctxOf } from './connections.ts'
+import { comp } from '@yaks/platform/connection-reads'
 
 type LegacyLogin = {
   person: string

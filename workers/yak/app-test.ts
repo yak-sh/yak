@@ -26,7 +26,8 @@ import { appStore } from './directory.ts'
 import { compileEntry } from './esbuild.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { branches, branchWords } from './preview.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import {
   APP,
   type Args,

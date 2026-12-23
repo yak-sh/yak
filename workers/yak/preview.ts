@@ -142,7 +142,8 @@ import {
   viewer,
   within,
 } from '@yaks/platform/preview'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { clock } from './timing.ts'
 import { headed } from '@yaks/workerd/upgrade'
 import { type Args, type Ctx, inPreviewApp, reacquire } from './tool.ts'

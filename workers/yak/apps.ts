@@ -214,15 +214,14 @@ import {
   browsing,
   domainOf,
   newcomer,
-  nobody,
   SESSION,
   sessionPerson,
   sessionReading,
   titling,
-  vouched,
   type Who,
   whoIs,
 } from './session.ts'
+import { nobody, vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'
 import { agentPage, companion, MARKDOWN_GUIDE } from '@yaks/platform/agent-page'

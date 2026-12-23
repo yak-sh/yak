@@ -15,7 +15,7 @@ import {
   ServingCopy,
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { type Ctx, inApp, reacquire, renew, type Tool } from './tool.ts'
 
 let PERSON = 'b0000000-0000-4000-8000-0000000000bb'

@@ -32,7 +32,7 @@ import { GRANT } from '@yaks/platform/routes'
 import { granted, granting, owning } from '@yaks/platform/app-worker-grant'
 import { grantEid, Store, vouchOf } from './graph.ts'
 import type { Who } from './session.ts'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { storeOf } from './speaks.ts'
 
 let state = () => ({

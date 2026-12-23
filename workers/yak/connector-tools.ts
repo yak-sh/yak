@@ -32,12 +32,12 @@ import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import {
-  addingAt,
   ctxOf,
   ownConnection,
   ownersOf,
   spaceConnections,
 } from './connections.ts'
+import { addingAt } from '@yaks/platform/connection-reads'
 import { mailbox, url as appUrl } from './directory.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
@@ -48,7 +48,8 @@ import { vocabFacets } from './load.ts'
 import { peopleReach } from './people-reach.ts'
 import { workerKey } from './platform-keys.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
-import { titling, vouched } from './session.ts'
+import { titling } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
 import {
   admin,

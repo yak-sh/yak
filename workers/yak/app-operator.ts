@@ -47,7 +47,8 @@ import {
 import { aboutPath } from '@yaks/platform/space-switch'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { blobKey } from './uploads.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import type { Stored } from './graph.ts'
 
 /** App words wait in each owner's conversation as information, starting no

@@ -35,7 +35,8 @@ import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { linkOf } from './preview.ts'
 import { watching } from './reach.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { inAppCode } from './tool.ts'
 import {
   type AppDraft,

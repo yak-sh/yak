@@ -10,7 +10,7 @@ import { adminWho } from './asking.ts'
 import { screenshot } from '@yaks/feedback/page'
 import { r2RawObjects } from './lib/objects.ts'
 import { meta } from './speaks.ts'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import {
   answer,
   appAddress,

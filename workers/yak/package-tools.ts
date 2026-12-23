@@ -22,7 +22,8 @@ import { mailbox } from './directory.ts'
 import { shared } from './operator-tasks.ts'
 import { operatorWork } from './operator-tools.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { titling, vouched, type Who } from './session.ts'
+import { titling, type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import {
   APP,
   type Args,

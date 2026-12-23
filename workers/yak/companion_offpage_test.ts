@@ -16,7 +16,7 @@ import { parseTools } from '@yaks/tools/declared'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { hosting } from './directory-rows-probe.ts'
 import type { Dispatch } from '@yaks/platform/door'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { BEAT } from '@yaks/platform/running'
 
 let SECOND = 'b0000000-0000-4000-8000-000000000002'

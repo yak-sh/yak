@@ -15,7 +15,8 @@ import type { Env } from './env.ts'
 import { alertsRow, pushRow } from '@yaks/notify/alerts'
 import { stopping } from './operator-texts.ts'
 import { provePhone } from './phone-contact.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { personRows } from './side.ts'
 
 /** Do each of `bundles` as `person`, signed in as `who`, answering the rows

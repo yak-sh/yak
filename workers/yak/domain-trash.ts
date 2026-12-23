@@ -6,7 +6,7 @@ import { unmail } from './domain-mail.ts'
 import type { Who } from './session.ts'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
 import { unanswered } from '@yaks/domains/zone'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 
 export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
   if (!host.trashed) {

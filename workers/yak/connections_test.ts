@@ -39,10 +39,7 @@ import { barred, type Hold } from '@yaks/connections/hold'
 import {
   APPROVE,
   backTo,
-  CALLBACK,
   callback,
-  CLIENT,
-  comp,
   connecting,
   connectionNamed,
   connectionsOf,
@@ -54,6 +51,7 @@ import {
   type Said,
   spaceKeeps,
 } from './connections.ts'
+import { CALLBACK, CLIENT, comp } from '@yaks/platform/connection-reads'
 import { TOOLS } from './tools.ts'
 import { operating } from './operator.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'

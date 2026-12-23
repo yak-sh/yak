@@ -14,7 +14,8 @@ import { ELEVENLABS } from '@yaks/speech'
 import { clock, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
-import { comp, connecting, ctxOf } from './connections.ts'
+import { connecting, ctxOf } from './connections.ts'
+import { comp } from '@yaks/platform/connection-reads'
 import {
   directoryOf,
   fetch as directoryFetch,

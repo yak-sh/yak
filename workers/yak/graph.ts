@@ -509,7 +509,8 @@ import {
 import { type Reach, read, written } from './reach.ts'
 import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
 import { readDeletions } from '@yaks/graph/trash'
-import { vouched, vouchedAs, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched, vouchedAs } from '@yaks/platform/caller'
 import {
   mailbox,
   SEED_DIRECTORY,

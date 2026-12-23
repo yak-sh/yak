@@ -4782,6 +4782,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code

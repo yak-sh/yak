@@ -25,8 +25,7 @@ import type { Role } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { ADDRESS, hostOf } from '@yaks/platform/routes'
-import { agentEid, agentRow, instrumentEid } from '@yaks/platform/instrument'
-import type { Bundle } from '@yaks/graph'
+import { instrumentEid } from '@yaks/platform/instrument'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Withholds } from '@yaks/model'
 import type { Claims } from '@yaks/platform/token'
@@ -37,9 +36,7 @@ import {
   verifiedSession,
 } from './browser-cookie.ts'
 
-import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
-
-import type { Who } from '@yaks/platform/caller'
+import { nobody, type Who } from '@yaks/platform/caller'
 export type { Who } from '@yaks/platform/caller'
 
 /**
@@ -74,8 +71,6 @@ export type Caller = {
   /** Stable identity for a session's space, including across a rename. */
   spaceEid?: string
 }
-
-export let nobody: Who = { person: null, role: null }
 
 let liveSession = async (
   env: Env,
@@ -176,67 +171,6 @@ export let whoIs = async (
       : { session: browsers.sessionId(claims) },
   }
 }
-
-// The headers an app is handed in the cookie's place.
-export let vouched = (who: Who): Record<string, string> => ({
-  ...(who.person ? { 'x-yak-person': who.person } : {}),
-  ...(who.person && who.actor ? { 'x-yak-actor': who.actor } : {}),
-  ...(who.role ? { 'x-yak-role': who.role } : {}),
-  ...(who.roles ? { [APP_ROLES]: who.roles.join(',') } : {}),
-  ...(who.via ? { 'x-yak-via': instrumentEid(who.via) } : {}),
-  ...(who.person && who.browsers
-    ? { 'x-yak-browsers': who.browsers.join(',') }
-    : {}),
-  ...(who.administrative ? { 'x-yak-administrative': '1' } : {}),
-  ...(who.friend ? { [FRIEND_READER]: '1' } : {}),
-  ...(who.visit ? { 'x-yak-visit': '1' } : {}),
-  ...(who.passes?.length ? { [PASSES]: who.passes.join(',') } : {}),
-})
-
-/** The caller a store was handed, read back off the headers {@link vouched}
- * wrote, so a store can vouch the same caller to another store. The headers
- * say that a stranger is visiting, never whether their store is kept yet.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * let who = { person: 'ada', role: 'editor' as const, via: crypto.randomUUID() }
- * assertEquals(vouched(vouchedAs(new Headers(vouched(who)))), vouched(who))
- * ```
- */
-export let vouchedAs = (headers: Headers): Who => {
-  let browsers = headers.get('x-yak-browsers')
-  return {
-    person: headers.get('x-yak-person'),
-    role: headers.get('x-yak-role') as Role | null,
-    ...(headers.has(APP_ROLES)
-      ? { roles: headers.get(APP_ROLES)!.split(',') }
-      : {}),
-    ...(headers.has('x-yak-actor')
-      ? { actor: headers.get('x-yak-actor')! }
-      : {}),
-    ...(headers.has('x-yak-via') ? { via: headers.get('x-yak-via')! } : {}),
-    ...(browsers ? { browsers: browsers.split(',') } : {}),
-    ...(headers.get('x-yak-administrative') == '1'
-      ? { administrative: true }
-      : {}),
-    ...(headers.has(FRIEND_READER) ? { friend: true } : {}),
-    ...(headers.get('x-yak-visit') == '1' ? { visit: { kept: false } } : {}),
-    ...(headers.get(PASSES)
-      ? { passes: headers.get(PASSES)!.split(',').filter(Boolean) }
-      : {}),
-  }
-}
-
-/** The writer a platform record of this caller's act names (M-31958): the
- * agent holding the person's credential, or the person at their own browser.
- * `rows` is the agent's directory row, written with the record. */
-export let acting = (who: Who): { who: Who; rows: Bundle[] } =>
-  who.person && who.agent && !who.actor
-    ? {
-      who: { ...who, actor: agentEid(who.person, who.agent) },
-      rows: [agentRow(who.person, who.agent)],
-    }
-    : { who, rows: [] }
 
 // The header a write adds to that vouch: what to call this person, so the
 // store titles the person row it mints beside their rows (graph.ts `#vouching`)

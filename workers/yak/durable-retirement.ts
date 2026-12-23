@@ -16,7 +16,8 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { WRAPPER } from '@yaks/platform/app-worker-config'
 import { fenced, unfenced, waiting } from './versions.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 
 export type Pending = {
   eid: string

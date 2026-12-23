@@ -10,7 +10,7 @@ import { BRANCH, branchCosts } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { Store } from './graph.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { declared, platform } from './testing.ts'
 
 let p = platform('branch doors')

@@ -58,7 +58,8 @@ import {
   seated,
   settingsAt,
 } from './build-door.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
 import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'

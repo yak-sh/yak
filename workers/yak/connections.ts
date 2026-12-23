@@ -77,7 +77,6 @@ import {
   bindingOf,
   borrowed,
   BrokerError,
-  carry,
   catalogued,
   chatConnections,
   configuredConnections,
@@ -87,7 +86,6 @@ import {
   type Ctx,
   decline,
   disconnect,
-  envOf,
   fieldsOf,
   find,
   type Given,
@@ -99,18 +97,15 @@ import {
   kind,
   kinds,
   known,
-  knownAll,
   knownIn,
   lacking,
   lapsedHold,
   lend,
   list,
-  namesOf,
   need,
   type NewSignIn,
   type Offer,
   opens,
-  type Owners,
   type Path,
   probe,
   PUBLISHED,
@@ -129,22 +124,28 @@ import {
 } from '@yaks/connections'
 import { barred, type Hold, holdOf as heldOf } from '@yaks/connections/hold'
 import { edgeEid } from '@yaks/edge'
-import { sandboxed } from '@yaks/platform/installs'
 import { integrationLogo } from '@yaks/platform/routes'
-import { sampling } from '@yaks/platform/visits'
 import { PROVISIONAL } from '@yaks/effects'
 import { capOf, monthOf, spent } from '@yaks/egress'
 import type { Bundle, Comp, Taken } from '@yaks/graph'
 import { hooked, refusal } from '@yaks/hook'
 import { givenOf, loginFields } from '@yaks/connections/form'
 import { reveal, SECRET } from '@yaks/secrets'
-import { appStore, directory, scriptOf, walkTo } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import { appStore, directory, walkTo } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
+import {
+  CALLBACK,
+  CLIENT,
+  comp,
+  connectionReads,
+  holding,
+  integrationOf,
+  pageOf,
+} from '@yaks/platform/connection-reads'
+import { connectionApps } from '@yaks/platform/connection-apps'
 import { ceilings } from '@yaks/platform/plans'
-import { atCeiling } from '@yaks/platform/standing'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -154,7 +155,6 @@ import {
   CONNECTION_INSTALL,
   enabling,
   MANAGE,
-  manageAt,
   OURS,
   signInAt,
 } from '@yaks/platform/routes'
@@ -163,9 +163,8 @@ import { background, caught, caughtAs } from '@yaks/workerd/defects'
 import { apart, reached } from '@yaks/workerd/hops'
 import { opened, seal } from '@yaks/platform/token'
 import { mail } from './mail.ts'
-import { domainOf, lapsed, vouched, type Who, whoIs } from './session.ts'
+import { domainOf, lapsed, type Who, whoIs } from './session.ts'
 import { held as live } from './browser-sessions.ts'
-import { type Ctx as Asking } from './tool.ts'
 import { EID, refuse } from '@yaks/tools/arguments'
 export { EID }
 import { vaulted, vaultOf } from '@yaks/platform/vault'
@@ -180,51 +179,40 @@ import {
   offersOf,
 } from './catalog.ts'
 
-/** Where a service sends a person back after they sign in there. */
-export let CALLBACK = '/connections/callback'
+type Reading = Partial<Env> & Pick<Env, 'STORE'>
+let reads = connectionReads<Reading>({
+  meta: (env) => meta(env),
+  directory: (env) => dirOf(env as Env),
+})
+let { readOf } = reads
+
+/** The connections reads (@yaks/platform/connection-reads) over this Worker's
+ * directory. */
+export let {
+  ctxOf,
+  ownersOf,
+  logosOf,
+  spaceKeeps,
+  connectionNamed,
+  spaceConnections,
+  outsiders,
+  ownConnections,
+  ownConnection,
+} = reads
+
+/** What an app gets from its connections (@yaks/platform/connection-apps). */
+export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
+
 /** Where the account that approved a brokered connect begun by someone else
  * answers it, from the link mailed to it (`approving`). */
 export let APPROVE = '/connections/approve'
-/** Where yaks.app's OAuth client says what it is: the URL that is its id at a
- * service taking Client ID Metadata Documents, as ElevenLabs' MCP does. */
-export let CLIENT = '/connections/client.json'
 /** Where a service's webhooks for one app and connection arrive. */
 export let HOOKS = `${OURS}/hooks/`
 
 // The biggest webhook body kept, as a store keeps it: one blob.
 let HOOK_ROOM = 1_000_000
 
-export let comp = (b: Bundle | undefined, name: string): Comp =>
-  (b?.[name] ?? {}) as Comp
 let strs = (v: unknown): string[] => Array.isArray(v) ? v.map(String) : []
-
-// One app's use of a connection.
-let integrationOf = (b: Bundle | undefined) =>
-  String(comp(b, CONNECTION).integration)
-
-/** Where the logo of each integration `named` is drawn from
- * (@yaks/platform/routes `integrationLogo`), by what a call names it by: its
- * name, or a connection's eid (@yaks/session `integrationNamed`). `null` for
- * one with no logo or none known, which wears the plug. */
-export let logosOf = async (
-  read: Read,
-  env: Env,
-  named: string[],
-): Promise<Record<string, string | null>> => {
-  let eids = named.filter((n) => EID.test(n))
-  let held = eids.length
-    ? await read(line`.entity.eid=${eids}&.${CONNECTION}`)
-    : []
-  let nameOf = (n: string) =>
-    EID.test(n) ? integrationOf(held.find((b) => b.entity.eid == n)) : n
-  let integrations = await knownAll(read, [...new Set(named.map(nameOf))])
-  return Object.fromEntries(
-    named.map((n) => {
-      let i = knownIn(integrations, nameOf(n))
-      return [n, (i && integrationLogo(i, env)) ?? null]
-    }),
-  )
-}
 
 // The face of an integration, called by its name where it has no title. A
 // card in a grid has no instructions.
@@ -251,70 +239,6 @@ let faceOf = async (
   fields: fieldsOf(i),
   ...i?.mcp ? { mcp: i.mcp } : {},
 })
-
-// A read of the directory. Every read the verbs make is a filter line.
-let readOf =
-  (env: Partial<Env> & Pick<Env, 'STORE'>, live = false): Read => (said) => {
-    let q = said as Taken
-    return typeof q == 'string' ? meta(env).query(q, { live }) : []
-  }
-
-/** The verbs' context: the directory, the vault, and the person acting — or
- * the kernel, for what nobody in particular does (a token refreshed on the way
- * out, an app's bindings brought up to date). */
-export let ctxOf = (
-  env: Partial<Env> & Pick<Env, 'STORE'>,
-  who?: Who,
-  graph?: Ctx['graph'],
-): Ctx => {
-  return {
-    graph: graph ?? {
-      read: readOf(env),
-      apply: (bundles) => meta(env).apply(bundles, who ? vouched(who) : KERNEL),
-    },
-    vault: vaultOf(env),
-    fetch: env.CONNECTION_FETCH,
-    now: env.CLOCK?.now,
-    redirect: url(env, CALLBACK),
-    document: url(env, CLIENT),
-    report: (e) => caught(e, { request: 'connections' }),
-    detach: (work) =>
-      background(work.then(
-        () => {},
-        (e) => caught(e, { request: 'connections' }),
-      )),
-    admit: (owner) => admitted(env as Env, owner),
-  }
-}
-
-// The connections of `owner` among `rows` that hold a key or a grant, of any
-// integration: a needed one counts once it is given.
-let holding = (rows: Bundle[], owner: string) =>
-  rows.filter((b) =>
-    b[CONNECTION] && comp(b, CONNECTION).owner == owner && holds(b)
-  ).length
-
-// How many connections `space` holds with a key or a grant.
-let heldBy = async (
-  env: Partial<Env> & Pick<Env, 'STORE'>,
-  space: string,
-): Promise<number> =>
-  holding(
-    await readOf(env)(
-      line`.${CONNECTION}.owner=${space}&.${CONNECTION}&?${SECRET}`,
-    ),
-    space,
-  )
-
-// One more connection for `owner`, refused where it is a space whose plan
-// holds it to fewer (plans.ts `connections`). A person's own are not a
-// space's, and a space already holding more keeps every one.
-let admitted = async (env: Env, owner: string) => {
-  let space = await dirOf(env).at(owner)
-  let limit = space && ceilings(space.tier, space)?.connections
-  if (limit == null || await heldBy(env, owner) < limit) return
-  throw refuse('limit', atCeiling(space!, 'connections', env))
-}
 
 /** Settle each needed connection `owners` hold through a brokered
  * integration (@yaks/connections `settle`), or through `integration` alone
@@ -385,17 +309,6 @@ let settled = async (
   return made.reduce((n: number, m) => n + m, 0)
 }
 
-/** Whose space each app is in (@yaks/connections `Owners`): what its row in
- * the directory says. */
-export let ownersOf =
-  (env: Partial<Env> & Pick<Env, 'STORE'>): Owners => async (apps) =>
-    apps.length
-      ? Object.fromEntries(
-        (await readOf(env)(line`.entity.eid=${apps}&.app`))
-          .map((b) => [b.entity.eid, String(comp(b, 'app').space)]),
-      )
-      : {}
-
 // What a space's people call it, for each of these: its title, else its
 // address. The space at hand is known, and only the others are read.
 let spaceNames = async (read: Read, here: Space, spaces: string[]) => {
@@ -412,130 +325,6 @@ let spaceNames = async (read: Read, here: Space, spaces: string[]) => {
         )
       : [],
   ])
-}
-
-/** What an app's code reads as env.NAME from the connections it uses
- * (@yaks/connections `envOf`), and nothing where no vault is kept. */
-export let connectedEnv = async (env: Env, app: App) =>
-  vaulted(env) ? await envOf(ctxOf(env), app.eid) : {}
-
-/**
- * An app's running worker brought up to date with the connections it uses
- * (dispatch.ts): each `uses` link's binding set to the connection's sentinel,
- * or to its key for a direct link, and a binding whose connection holds no
- * credential any more taken off. The worker is the live release's script
- * (directory.ts `scriptOf`), so a connection made or attached after a deploy
- * reaches the app at once. A name no link gives is not this function's to
- * touch, except one in `gone`: a name its link was just taken from. An app
- * whose release built no worker has nothing to bind — a release's script is
- * uploaded bound already (deploy_worker.ts) — and neither has a deploy with no
- * vault or no Cloudflare token. A worker its release built and the namespace
- * doesn't have is a failure.
- */
-export let rebind = async (
-  env: Env,
-  space: Space,
-  app: App,
-  gone: string[] = [],
-  connections = ctxOf(env),
-) => {
-  if (!hasAppAccount(env) || !vaulted(env)) return
-  let { dropSecret, secrets, setSecret } = await import(
-    '@yaks/cloudflare/app-scripts'
-  )
-  let script = scriptOf(space, app)
-  let had = await secrets(env, script)
-  if (!had) {
-    if (!app.worker) return
-    throw Error(`${space.slug}/${app.slug}'s worker ${script} is not there`)
-  }
-  let want = await envOf(connections, app.eid)
-  let read = connections.graph.read
-  let links = await read(line`.edge.from=${app.eid}&.${USES}&*`)
-  let held = links.length
-    ? await read(
-      line`.entity.eid=${
-        links.map((l) => String(comp(l, 'edge').to))
-      }&.${CONNECTION}`,
-    )
-    : []
-  // Every name a link gives: its binding, or one for each field of several.
-  let names = async (l: Bundle) => {
-    let b = held.find((b) => b.entity.eid == comp(l, 'edge').to)
-    let i = b && await known(read, integrationOf(b))
-    let fields = i && keyed(i) ? fieldsOf(i) : fieldsOf()
-    return Object.values(
-      namesOf(String(comp(l, USES).binding), fields.map((f) => f.name)),
-    )
-  }
-  let owned = [...(await Promise.all(links.map(names))).flat(), ...gone]
-  for (let [name, value] of Object.entries(want)) {
-    await setSecret(env, script, name, value)
-  }
-  for (let name of had) {
-    if (owned.includes(name) && !(name in want)) {
-      await dropSecret(env, script, name)
-    }
-  }
-}
-
-/**
- * What a copy of an app asks its space for, read off the app it was copied
- * from (@yaks/connections `carry`): the bundles that make each ask, for an
- * install to write with the copy's row and an update before its release, and
- * the line its answer says of them, naming where each is connected. Nothing
- * is written here.
- */
-export let carried = async (
-  env: Env,
-  space: Space,
-  copy: { eid: string; slug: string },
-  source: string,
-) => {
-  let asks = await carry(readOf(env), {
-    source,
-    app: copy.eid,
-    owner: space.eid,
-  })
-  let loans = asks.filter((l) => comp(l, USES).lender != null)
-  let lent = loans.length
-    ? await readOf(env)(
-      line`.entity.eid=${
-        loans.map((l) => String(comp(l, 'edge').to))
-      }&.${CONNECTION}`,
-    )
-    : []
-  let named = (each: boolean) =>
-    asks.filter((l) =>
-      l[USES] && comp(l, USES).lender == null &&
-      !comp(l, USES).each == !each
-    ).map((l) =>
-      integrationOf(asks.find((b) => b.entity.eid == comp(l, 'edge').to))
-    )
-  let shared = named(false), each = named(true)
-  let borrowed = loans.map((l) =>
-    `${integrationOf(lent.find((b) => b.entity.eid == comp(l, 'edge').to))} ` +
-    `(${comp(l, USES).cap} calls per month)`
-  )
-  let own = `https://${space.slug}.${apex(env)}/${copy.slug}/api/connections/`
-  return {
-    asks,
-    said:
-      (borrowed.length
-        ? `\nborrows ${borrowed.join(', ')} from the app's maker; no key ` +
-          'or data is copied. An owner can connect a separate account for the space.'
-        : '') +
-      (shared.length
-        ? `\nasks for ${shared.join(', ')}: the person pastes each key or ` +
-          `signs in at ${pageOf(env, space.slug)}, never in this chat ` +
-          '(store_connection_list says how to get each)'
-        : '') +
-      (each.length
-        ? `\nasks each person who uses it to connect their own ${
-          each.join(', ')
-        }, at ${each.map((n) => own + encodeURIComponent(n)).join(', ')}`
-        : ''),
-  }
 }
 
 /** End connection `eid` and rebind its apps. Carrier callback cleanup is
@@ -1230,88 +1019,6 @@ let holdOf = async (
   )
 }
 
-let keptConnections = (env: Env, space: string, ids: string[]) =>
-  ids.length
-    ? readOf(env)(line`.entity.eid=${ids}&.${CONNECTION}.owner=${space}`)
-    : []
-
-/** Whether connection `connection` is space `space`'s own. */
-export let spaceKeeps = async (env: Env, space: string, connection: string) =>
-  EID.test(connection) &&
-  (await keptConnections(env, space, [connection])).length > 0
-
-/** Connection `connection` as a person knows it: its service's title, and
- * the account it signs in as where the service named one; null where there
- * is no such connection. */
-export let connectionNamed = async (env: Env, connection: string) => {
-  let read = readOf(env)
-  let [row] = EID.test(connection)
-    ? await read(line`.entity.eid=${connection}&.${CONNECTION}`)
-    : []
-  if (!row) return null
-  let c = comp(row, CONNECTION)
-  let i = await known(read, integrationOf(row))
-  let account = String(c.account ?? '')
-  return {
-    service: String(i?.title || c.title || integrationOf(row)),
-    ...account ? { account } : {},
-  }
-}
-
-/** The names of the space's own connections this app is linked to. */
-export let spaceConnections = async (env: Env, space: Space, app: App) => {
-  let links = await readOf(env)(line`.edge.from=${app.eid}&.${USES}`)
-  let ids = links.map((l) => String(comp(l, 'edge').to))
-  return (await keptConnections(env, space.eid, ids))
-    .map((row) => String(comp(row, CONNECTION).title || integrationOf(row)))
-    .sort()
-}
-
-/** Who outside space `space` would call out through connection `connection`
- * once app `app` (its slug or eid) is given it, `anyone` saying whether the
- * act opens the link or keeps it to members, in the person's words: nobody
- * where everyone holding a level on the app, and all the code running with
- * it, is the space's own, and then any of its apps may be given it without
- * asking (operator-approvals.ts). The act's choice, the link, and the
- * integration's default determine visitor access. Null where the connection
- * belongs to another space or the app is missing or trashed. */
-export let outsiders = async (
-  env: Env,
-  space: Space,
-  connection: string,
-  app: string,
-  anyone?: boolean,
-): Promise<string[] | null> => {
-  let dir = dirOf(env)
-  let [kept] = EID.test(connection)
-    ? await keptConnections(env, space.eid, [connection])
-    : []
-  let at = kept && await dir.findApp(space, app)
-  if (!at || at.trashed) return null
-  let read = readOf(env)
-  let [policy, [l], { held }] = await Promise.all([
-    known(read, integrationOf(kept)).then(visitorPolicy),
-    read(line`.entity.eid=${edgeEid(at.eid, USES, connection)}&.${USES}`),
-    dir.people([space.eid]),
-  ])
-  let open = visitorsAllowed(
-    policy,
-    anyone ?? comp(l, USES).anyone,
-  )
-  let seated = new Set(
-    held.flatMap((h) => h.held == 'seat' ? [h.person] : []),
-  )
-  return [
-    open && 'anyone who opens the app',
-    held.some((h) => h.on == at.eid && !seated.has(h.person)) &&
-    'people invited to this app alone',
-    !!at.join && Object.keys(at.join).length > 0 &&
-    'anyone its join policy lets in',
-    sampling(at) && !!at.demo && 'strangers trying its sample',
-    sandboxed(at) && 'code another space published',
-  ].filter((who): who is string => typeof who == 'string')
-}
-
 // The hosts a custom key may go to, as a person typed them.
 let hostsOf = (text: string): string[] =>
   text.toLowerCase().split(/[\s,]+/).filter(Boolean)
@@ -1332,88 +1039,6 @@ type Held = {
   /** the copy replacing a borrowed connection after a successful sign-in */
   app?: string
   binding?: string
-}
-
-// The connections page of a space, where a sign-in begun there comes back to.
-export let pageOf = (env: Host, space: string) =>
-  manageAt(space, 'connections', env)
-
-/** The connections page opened to add one integration, still naming it while
- * it is in its service's testing mode (`enabled`). */
-export let addingAt = (env: Env, space: string, i: Integration) =>
-  enabling(
-    `${pageOf(env, space)}#${encodeURIComponent(i.name)}`,
-    i.testing ? [i.name] : [],
-  )
-
-// The connections of `owners` among `held`: any `preferred` says first, then
-// in the owners' order, and for each owner one its service has not refused
-// before one it has.
-let ranked = (
-  held: Bundle[],
-  owners: string[],
-  preferred: (b: Bundle) => boolean = () => false,
-) =>
-  held
-    .filter((b) => owners.includes(String(comp(b, CONNECTION).owner)))
-    .sort((a, b) =>
-      Number(preferred(b)) - Number(preferred(a)) ||
-      owners.indexOf(String(comp(a, CONNECTION).owner)) -
-        owners.indexOf(String(comp(b, CONNECTION).owner)) ||
-      Number(!!a[REFUSED]) - Number(!!b[REFUSED])
-    )
-
-/** A person's own connected connection through each integration, held for
- * them by an agent working in `space` (the Operator), by the integration's
- * name: theirs, or else that space's when they own it, one its service has
- * not refused first. The Gmail a space chose as its mailbox, once connected
- * as that address, comes before them all for its owners. */
-export let ownConnections = async (
-  env: Env,
-  ctx: Pick<Asking, 'person' | 'dir'>,
-  space: Pick<Space, 'eid'>,
-): Promise<Map<string, Bundle>> => {
-  let [role, rows, [chosen]] = await Promise.all([
-    ctx.dir.role(space, ctx.person),
-    meta(env).query(
-      line`.${CONNECTION}.owner=${[
-        ctx.person,
-        space.eid,
-      ]}&.${SECRET}.value&*`,
-    ),
-    meta(env).query(mailboxQuery(space.eid)),
-  ])
-  let owners = role == 'owner' ? [ctx.person, space.eid] : [ctx.person]
-  let box = gmailMailboxOf(chosen)
-  let first = new Map<string, Bundle>()
-  for (let b of ranked(rows, owners, (b) => !!box && mailboxReady(box, b))) {
-    let name = String(comp(b, CONNECTION).integration)
-    if (!first.has(name)) first.set(name, b)
-  }
-  return first
-}
-
-/** A person's own connected connection through `integration`, held for them by
- * an agent working in `space` (the Operator): theirs, or else that space's when
- * they own it, one its service has not refused first. */
-export let ownConnection = async (
-  env: Env,
-  ctx: Pick<Asking, 'person' | 'dir'>,
-  space: Pick<Space, 'eid'>,
-  integration: string,
-): Promise<Bundle | undefined> => {
-  // Both owners' and the person's role are asked at once; the space's is
-  // theirs only when they own it.
-  let [role, held] = await Promise.all([
-    ctx.dir.role(space, ctx.person),
-    meta(env).query(
-      line`.${CONNECTION}.owner=${
-        [ctx.person, space.eid].filter(Boolean)
-      }&.${CONNECTION}.integration=${integration}&.${SECRET}.value&*`,
-    ),
-  ])
-  let owners = role == 'owner' ? [ctx.person, space.eid] : [ctx.person]
-  return ranked(held, owners)[0]
 }
 
 // A chat integration is heard on as soon as it is connected (chat.ts): by
@@ -2421,24 +2046,6 @@ export let own: Answer = async (
     caught(e, { request: `POST /api${path}` })
     return page(no(e instanceof Error ? e.message : "That didn't work."))
   }
-}
-
-/** The connection `eid` as the app `app` of the space `space` may hear and
- * speak through: the space's own, and one the app `uses`; else null. What a
- * webhook arrives through, and what an app's chat message is posted by
- * (chat.ts `appChatters`). */
-export let usedBy = async (
-  env: Partial<Env> & Pick<Env, 'STORE'>,
-  space: string,
-  app: string,
-  eid: string,
-): Promise<Bundle | null> => {
-  if (!EID.test(eid)) return null
-  let read = readOf(env)
-  let [b] = await read(line`.entity.eid=${eid}&.${CONNECTION}&*`)
-  if (!b || comp(b, CONNECTION).owner != space) return null
-  let used = await read(line`.edge.from=${app}&.edge.to=${eid}&.${USES}`)
-  return used.length ? b : null
 }
 
 // A webhook, kept in the app's store as the request it was.

@@ -345,7 +345,8 @@ import {
   sownSaid,
 } from './release-seed.ts'
 import { part, type Progress, progress } from '@yaks/effects/progress'
-import { acting, vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { acting, vouched } from '@yaks/platform/caller'
 import { type Clock, clock } from './timing.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'

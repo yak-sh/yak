@@ -35,9 +35,9 @@ import {
   sessionAt,
   signedOut,
   slid,
-  vouched,
   whoIs,
 } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { paged, paging } from './page-token.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL } from '@yaks/platform/meta'

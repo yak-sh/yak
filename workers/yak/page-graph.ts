@@ -20,7 +20,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { ACROSS } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { metaOf } from '@yaks/platform/meta'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { EID, refuse } from '@yaks/tools/arguments'
 
 /** A page's query of its app's store, as `who` with `headers` beside. The

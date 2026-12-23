@@ -728,7 +728,8 @@ export let appKey = async (
   let { CONNECTION, credential, grantedTo, used } = await import(
     '@yaks/connections'
   )
-  let { comp, ctxOf } = await import('./connections.ts')
+  let { ctxOf } = await import('./connections.ts')
+  let { comp } = await import('@yaks/platform/connection-reads')
   let c = ctxOf(env)
   let r = (await used(c, app.eid)).find((r) =>
     comp(r.connection, CONNECTION).integration == provider.name
@@ -749,7 +750,7 @@ export let appKey = async (
 // owns it (@yaks/connections/mcp `sharing`).
 let everyones = async (c: Pick<Connecting, 'graph'>, space: string) => {
   let { line } = await import('@yaks/query')
-  let { comp } = await import('./connections.ts')
+  let { comp } = await import('@yaks/platform/connection-reads')
   let owner = (r: Bundle) => String(comp(r, 'mcp_server').owner)
   let shared = await c.graph.read(
     line`.mcp_server.space=${space}&.mcp_server.everyone=true&*`,

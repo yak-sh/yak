@@ -41,7 +41,8 @@ import {
   roomName,
 } from './chat.ts'
 import { known } from '@yaks/connections'
-import { addingAt, ctxOf } from './connections.ts'
+import { ctxOf } from './connections.ts'
+import { addingAt } from '@yaks/platform/connection-reads'
 import { directoryOf } from './directory.ts'
 import { type Space } from '@yaks/platform/directory-types'
 import type { Room } from '@yaks/platform/operator-draw'

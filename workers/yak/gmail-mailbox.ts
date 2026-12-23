@@ -32,7 +32,8 @@ import {
   mailboxReady,
 } from '@yaks/platform/gmail-mailbox'
 import { line } from '@yaks/query'
-import { comp, ctxOf, pageOf } from './connections.ts'
+import { ctxOf } from './connections.ts'
+import { comp, pageOf } from '@yaks/platform/connection-reads'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

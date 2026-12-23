@@ -29,7 +29,8 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Grantee, McpPage } from '@yaks/platform/connections-page'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
-import { vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import type { Calling } from '@yaks/tunnel/hosted'
 import {
   argsOf,

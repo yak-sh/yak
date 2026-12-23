@@ -27,7 +27,7 @@ import {
   refresh,
   registryOf,
 } from './domains.ts'
-import { vouched } from './session.ts'
+import { vouched } from '@yaks/platform/caller'
 import { owner } from '@yaks/platform/tool-reach'
 import { type Ctx, inApp, inSpace, owns } from './tool.ts'
 

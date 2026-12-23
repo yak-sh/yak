@@ -151,7 +151,8 @@ import { meta } from './speaks.ts'
 import { type Reach, read, rereading, socketsOf, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
 import { admin, inAppRows } from './tool.ts'
-import { nobody, vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { nobody, vouched } from '@yaks/platform/caller'
 import type { Clock } from './timing.ts'
 import { updatesDesk } from './updates.ts'
 import {
@@ -163,7 +164,8 @@ import { accountApply, accountWrites } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/platform/people-rows'
 import { peopleApply } from './people-writes.ts'
-import { connecting, connectionsRow, pageOf } from './connections.ts'
+import { connecting, connectionsRow } from './connections.ts'
+import { pageOf } from '@yaks/platform/connection-reads'
 
 let TAGS = { request: 'reach door' }
 

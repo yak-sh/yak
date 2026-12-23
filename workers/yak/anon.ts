@@ -5,7 +5,7 @@ import {
 } from '@yaks/platform/anon'
 import { type Ctx, TOOLS } from './tools.ts'
 import type { Reach } from './reach.ts'
-import { nobody } from './session.ts'
+import { nobody } from '@yaks/platform/caller'
 import { apart } from './tool.ts'
 
 export { barred, openly, READS, SCOPE, scope } from '@yaks/platform/anon'

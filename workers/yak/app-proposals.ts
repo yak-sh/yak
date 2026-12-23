@@ -22,7 +22,8 @@ import {
 import type { Env } from './env.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { filesAt } from './release.ts'
-import { acting, vouched, type Who } from './session.ts'
+import { type Who } from './session.ts'
+import { acting, vouched } from '@yaks/platform/caller'
 import { APP, type Args, type Ctx, inAppRows, SPACE } from './tool.ts'
 import type { Row } from './tool-words.ts'
 
