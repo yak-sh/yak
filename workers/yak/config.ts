@@ -780,6 +780,7 @@ export let connector: Config = {
     'yak/library',
     '@yaks/maps',
     'yak/connections',
+    'yak/mcp-servers',
     'yak/member',
     'yak/app-roles',
     '@yaks/domains',

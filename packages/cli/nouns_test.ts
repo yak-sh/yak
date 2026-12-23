@@ -54,7 +54,6 @@ let cliFiles = [
   '../workers/yak/operator-channels.ts',
   '../workers/yak/operator-handoff.ts',
   '../workers/yak/connection-tools.ts',
-  '../workers/yak/connected-mcp.ts',
   '../workers/yak/numbers.ts',
   '../workers/yak/result-tools.ts',
   'extension/tools.ts',

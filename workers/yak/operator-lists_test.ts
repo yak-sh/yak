@@ -1,13 +1,13 @@
 // The lists a person's machine offers, read through their space's tunnel and
 // drawn in their Updates and beside their conversation with their Operator:
 // both ends in one process.
+import { call as callTool } from './tools.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, mint } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { createElement as h, Fragment } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { mcpConnect } from './connected-mcp.ts'
 import { machineOf } from './machine-testing.ts'
 import {
   answered,
@@ -54,8 +54,9 @@ await box.graph.apply([
 ], { trusted: true })
 
 let connect = async (lists?: unknown, more: Record<string, unknown> = {}) =>
-  await mcpConnect.run(
+  await callTool(
     await operatorContext(env, { person: ada }, space, () => dir),
+    'mcp_connect',
     {
       name: 'box',
       url: '/mcp',

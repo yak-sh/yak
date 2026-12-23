@@ -1,0 +1,130 @@
+{
+  "$id": "urn:uuid:90d0b70f-f732-4d18-aa46-9ebb2f3de65a",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "MCP servers across spaces",
+  "$defs": {
+    "mcp_connect": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Connect an MCP server",
+      "step": {
+        "doing": "Connecting %{name}…",
+        "done": "Connected %{name}",
+        "by": {
+          "name": {
+            "": {
+              "doing": "Connecting a service…",
+              "done": "Connected a service"
+            }
+          }
+        }
+      },
+      "description": "Connect or update an MCP server in a space, for you: that space's Operator uses its tools in turns with you, and apps you allow call them as you. An Operator connects it in its own space when space is omitted. When the server asks for a sign-in, give the person the returned link to that space's connections page, where they sign in; credentials never pass through this tool. Only url is needed: a new server is named what it calls itself, or by its host, and connecting it finds what it takes, a sign-in through its OAuth metadata, a key, or nothing (the reply's needs). A service whose integration names its own MCP server (`mcp`, as ElevenLabs' https://api.elevenlabs.io/v1/mcp) is connected by passing that address: the person signs in to their own account there. For a server on your own machine, pass machine (a space you own whose tunnel goes to it) and the server's path there as url, such as /mcp: it is connected in that space, reached through the tunnel with no sign-in, and only for you. A server that takes a key rather than a sign-in asks the person for it on the connections page; pass header when it names the header the key goes in.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "for": {
+          "type": "string",
+          "enum": [
+            "everyone",
+            "me"
+          ],
+          "description": "Who the space's Operator uses it with: everyone it works with, through your sign-in or key, which only a space's owner chooses; or me, you alone. Ask the person when they have not said. Left out, a new server is yours alone when it turns out to take your sign-in and everyone's when it takes a key or nothing, and an existing one keeps its choice."
+        },
+        "name": {
+          "type": "string",
+          "description": "A short, distinct name for this MCP server. Left out, a new one is called what it calls itself, or by its host."
+        },
+        "url": {
+          "type": "string",
+          "description": "The HTTPS Streamable HTTP MCP endpoint; with machine, its path on that machine, such as /mcp."
+        },
+        "machine": {
+          "type": "string",
+          "description": "A space you own whose tunnel goes to the machine this server runs on, by its slug. The server is then reached through the tunnel with no sign-in, and only for you."
+        },
+        "client_id": {
+          "type": "string",
+          "description": "An existing public OAuth client id, when the server does not support registration."
+        },
+        "header": {
+          "type": "string",
+          "description": "The request header the server takes a key in, such as X-API-Key, for a server that takes a key rather than a sign-in; '' sends it as Authorization: Bearer. The person gives the key itself on their connections page, never here."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "False disconnects its tools."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact remote tool names to expose; omission keeps the existing selection."
+        },
+        "lists": {
+          "type": "array",
+          "description": "The lists this server offers your Operator's page, drawn beside the conversation in this order with no model turn: each the server's tool called with args, whose rows are shown in its order. They replace the lists set before; [] removes them, and omission keeps them.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "What the list is called, such as What needs you."
+              },
+              "tool": {
+                "type": "string",
+                "description": "The tool that answers its rows, such as task_list."
+              },
+              "args": {
+                "type": "object",
+                "description": "What the tool is called with, in the server's own words, such as { query: '.task.status=open' }."
+              },
+              "waits": {
+                "type": "boolean",
+                "description": "True where its rows wait on you, so the count beside the conversation and on the installed page includes them."
+              }
+            },
+            "required": [
+              "title",
+              "tool"
+            ]
+          }
+        },
+        "mentions": {
+          "type": "string",
+          "description": "Where an id this server's rows carry, such as T-123, opens: an address with {id} where the id goes, such as https://tasks.yak.sh/{id}. Each such id in your Operator's replies is then a link there. An empty one links none."
+        }
+      },
+      "required": [
+        "url"
+      ]
+    },
+    "mcp_remove": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "openWorld": false,
+      "title": "Remove an MCP server",
+      "step": {
+        "doing": "Disconnecting a service…",
+        "done": "Disconnected a service"
+      },
+      "description": "Put one of your MCP servers in the trash, with its commands and the lists it shows your Operator. Its credential is kept, and the connections page brings it all back.",
+      "input": {
+        "server": {
+          "type": "string",
+          "description": "The id of the MCP server, from mcp_connect or commands (mcp:<id>)."
+        }
+      },
+      "required": [
+        "server"
+      ]
+    }
+  }
+}

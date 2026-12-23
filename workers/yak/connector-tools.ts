@@ -6,6 +6,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
 import type { Reach as Connecting } from '@yaks/connections/reach'
+import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { aimed } from '@yaks/platform/aim'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -19,6 +20,7 @@ import {
 } from '@yaks/vocab/tools'
 import { openedAttachment } from './attachments.ts'
 import { connector } from './config.ts'
+import { serversReach } from './connected-mcp.ts'
 import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
 import { domainReach } from './domain-reach.ts'
 import { load } from './gateway-load.ts'
@@ -41,6 +43,7 @@ import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 type Reaches =
   & Reach
   & Connecting
+  & Serving
   & ReturnType<typeof peopleReach>
   & ReturnType<typeof domainReach>
 
@@ -90,6 +93,7 @@ export let reachOf = (ctx: Ctx): Reaches => ({
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),
   },
+  servers: serversReach(ctx),
   attachment: (space, id) => openedAttachment(ctx.env, space, id),
 })
 

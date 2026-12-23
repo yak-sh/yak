@@ -7,6 +7,8 @@
     "./oauth": "./oauth.ts",
     "./servers": "./servers.ts",
     "./vocab": "./vocab.ts",
+    "./space-tools": "./space-tools.ts",
+    "./space-vocab": "./space-vocab.ts",
     "./rpc": "./rpc.ts",
     "./repl": "./repl.ts"
   },
@@ -31,7 +33,8 @@
     "@yaks/graph": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/ui": "0.2.43",
-    "@yaks/ux": "0.2.43"
+    "@yaks/ux": "0.2.43",
+    "@yaks/tools": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

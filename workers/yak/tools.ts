@@ -24,7 +24,6 @@ import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
 import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
-import { mcpConnect, mcpRemove } from './connected-mcp.ts'
 import { connectorTools } from './connector-tools.ts'
 import { uploadTools } from './upload-tools.ts'
 import { numberTools } from './numbers.ts'
@@ -9803,8 +9802,6 @@ export let TOOLS: Tool[] = [
   ...connectionTools,
   ...attachTools,
   ...mergeTools,
-  worded(mcpConnect),
-  worded(mcpRemove),
   ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({
   ...tool,

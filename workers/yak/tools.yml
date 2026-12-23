@@ -23,44 +23,6 @@
 # `guessed`: a call to one is answered with this tool's name rather than the
 # nearest spellings (@yaks/mcp `server`).
 
-mcp_connect:
-  title: Connect an MCP server
-  step:
-    doing: 'Connecting %{name}…'
-    done: 'Connected %{name}'
-    icon: make
-    by:
-      name:
-        '':
-          doing: 'Connecting a service…'
-          done: 'Connected a service'
-  description: >-
-    Connect or update an MCP server in a space, for you: that space's Operator
-    uses its tools in turns with you, and apps you allow call them as you. An
-    Operator connects it in its own space when space is omitted. When the
-    server asks for a sign-in, give the person the returned link to that
-    space's connections page, where they sign in; credentials never pass
-    through this tool. Only url is needed: a new server is named what it calls
-    itself, or by its host, and connecting it finds what it takes, a sign-in
-    through its OAuth metadata, a key, or nothing (the reply's needs). A
-    service whose integration names its own MCP server (`mcp`, as ElevenLabs'
-    https://api.elevenlabs.io/v1/mcp) is connected by passing that address:
-    the person signs in to their own account there. For a server on your own
-    machine, pass machine (a space you own whose tunnel goes to it) and the
-    server's path there as url, such as /mcp: it is connected in that space,
-    reached through the tunnel with no sign-in, and only for you. A server that
-    takes a key rather than a sign-in asks the person for it on the
-    connections page; pass header when it names the header the key goes in.
-mcp_remove:
-  title: Remove an MCP server
-  step:
-    doing: 'Disconnecting a service…'
-    done: 'Disconnected a service'
-    icon: delete
-  description: >-
-    Put one of your MCP servers in the trash, with its commands and the lists
-    it shows your Operator. Its credential is kept, and the connections page
-    brings it all back.
 space_new:
   title: Create a space
   step:

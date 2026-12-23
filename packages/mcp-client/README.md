@@ -191,6 +191,15 @@ refreshing them is @yaks/connections' and @yaks/oauth's.
 Discovery and registration use bounded deadlines, refuse redirects, and require
 HTTPS except on loopback addresses. Configure only trusted MCP servers.
 
+## Connecting a person's servers
+
+`@yaks/mcp-client/space-vocab` declares `mcp_connect` and `mcp_remove`, and
+`@yaks/mcp-client/space-tools` implements them. A host lists them only where it
+passes a `Reach` as their `reach` option: the space a call names, whether this
+channel reaches the person's servers, and how one is configured or removed.
+yaks.app lists them as the plugin `yak/mcp-servers`. A key or a sign-in is given
+on the person's connections page, never as an argument.
+
 ## Graph server definitions
 
 `@yaks/mcp-client/servers` is an optional adapter. It exports `serverOf` and

@@ -1,6 +1,7 @@
 // A person's MCP server on their own machine, asked the way their Operator
 // asks it: through the tunnel of a space they own, to a stub machine behind a
 // stub gateway.
+import { call as callTool } from './tools.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -16,7 +17,6 @@ import {
   connectedInstructions,
   connectedTools,
   heardFrom,
-  mcpConnect,
   runConnectedCommand,
 } from './connected-mcp.ts'
 import { ctxOf } from './connections.ts'
@@ -110,7 +110,7 @@ let turn = async (person: string, at = space) => {
 }
 let tasks = { name: 'tasks', url: '/mcp', machine: 'adas' }
 let owner = await turn(ada)
-let made = await mcpConnect.run(owner.ctx, {
+let made = await callTool(owner.ctx, 'mcp_connect', {
   ...tasks,
   allow: ['publish_mockup'],
 })
@@ -232,7 +232,7 @@ test('a server connected in a space reaches neither the person’s connector nor
 
 test('connecting a server on a machine discovers its tools as the space’s Operator, which the machine may alone be open to', async () => {
   box.requests.length = 0
-  let again = await mcpConnect.run(owner.ctx, tasks)
+  let again = await callTool(owner.ctx, 'mcp_connect', tasks)
   assertEquals(
     (again.value as { commands: { name: string }[] }).commands.map((c) =>
       c.name
@@ -249,7 +249,7 @@ test('a member’s turn is offered nothing of the owner’s machine, whatever ro
   let member = await turn(bob)
   assertEquals(member.named, [])
   await assertRejects(
-    () => mcpConnect.run(member.ctx, tasks),
+    () => callTool(member.ctx, 'mcp_connect', tasks),
     Error,
     'Only the owner',
   )

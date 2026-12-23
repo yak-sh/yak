@@ -2,12 +2,12 @@
 // in one process. The Operator's roster is the platform's, the machine is a
 // host composed from the box's own packages behind its tunnel's filter, and
 // the gateway between them is the stub that marks each request.
+import { call as callTool } from './tools.ts'
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
-import { mcpConnect } from './connected-mcp.ts'
 import { machineOf } from './machine-testing.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { sourceReference } from '@yaks/platform/operator-source'
@@ -83,7 +83,7 @@ let turn = async (who: string) => {
     })
   return { ctx, run, named: tools.map((t) => t.name) }
 }
-await mcpConnect.run((await turn(ada)).ctx, {
+await callTool((await turn(ada)).ctx, 'mcp_connect', {
   name: 'box',
   url: '/mcp',
   machine: 'adas',

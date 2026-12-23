@@ -12,7 +12,6 @@ import {
   type Ask,
   type ConnectedClients,
   type Listings,
-  type Offered,
   type RemoteCommand,
   remoteCommands,
   type Told,
@@ -25,13 +24,12 @@ import {
   grantees,
   revoke,
 } from '@yaks/connections'
-import { asCaller, type Ctx, inSpace, type Out, SPACE } from './tool.ts'
-import { refuse, str } from '@yaks/tools/arguments'
+import { asCaller, type Ctx, type Out } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { Grantee, McpPage } from '@yaks/platform/connections-page'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
-import type { Row } from './tool-words.ts'
 import type { Calling } from '@yaks/tunnel/hosted'
 import {
   argsOf,
@@ -40,6 +38,7 @@ import {
   type Tool as GraphTool,
 } from '@yaks/graph'
 import { MCPError, nameOf } from '@yaks/mcp-client'
+import type { Reach } from '@yaks/mcp-client/space-tools'
 import { CallError } from '@yaks/tools/errors'
 import { spanned } from '@yaks/workerd/hops'
 
@@ -402,174 +401,19 @@ let connectedTool = (
   },
 })
 
-// The lists a server offers the person's Operator page, as mcp_connect takes
-// them: none said leaves them, and each said replaces them all.
-let offered = (said: unknown): { lists?: Offered[] } => {
-  if (!Array.isArray(said)) return {}
-  return {
-    lists: said.map((l: Record<string, unknown>) => {
-      let { title, tool, args, waits } = l ?? {}
-      if (!String(title ?? '').trim() || !String(tool ?? '').trim()) {
-        throw refuse('arguments', 'Each list says its title and its tool.')
-      }
-      if (args != null && (typeof args != 'object' || Array.isArray(args))) {
-        throw refuse('arguments', 'A list’s args is an object.')
-      }
-      return {
-        title: String(title).trim(),
-        tool: String(tool).trim(),
-        args: (args ?? {}) as Record<string, unknown>,
-        waits: waits === true,
-      }
-    }),
-  }
-}
-
-export let mcpConnect: Row = {
-  name: 'mcp_connect',
-  destructive: false,
-  idempotent: true,
-  openWorld: true,
-  // A server is connected in a space, for the person connecting it: that
-  // space's Operator uses it in turns with them.
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      for: {
-        type: 'string',
-        enum: ['everyone', 'me'],
-        description:
-          "Who the space's Operator uses it with: everyone it works with, through your sign-in or key, which only a space's owner chooses; or me, you alone. Ask the person when they have not said. Left out, a new server is yours alone when it turns out to take your sign-in and everyone's when it takes a key or nothing, and an existing one keeps its choice.",
-      },
-      name: str(
-        'A short, distinct name for this MCP server. Left out, a new one is called what it calls itself, or by its host.',
-      ),
-      url: str(
-        'The HTTPS Streamable HTTP MCP endpoint; with machine, its path on that machine, such as /mcp.',
-      ),
-      machine: str(
-        'A space you own whose tunnel goes to the machine this server runs on, by its slug. The server is then reached through the tunnel with no sign-in, and only for you.',
-      ),
-      client_id: str(
-        'An existing public OAuth client id, when the server does not support registration.',
-      ),
-      header: str(
-        "The request header the server takes a key in, such as X-API-Key, for a server that takes a key rather than a sign-in; '' sends it as Authorization: Bearer. The person gives the key itself on their connections page, never here.",
-      ),
-      enabled: { type: 'boolean', description: 'False disconnects its tools.' },
-      allow: {
-        type: 'array',
-        items: { type: 'string' },
-        description:
-          'Exact remote tool names to expose; omission keeps the existing selection.',
-      },
-      lists: {
-        type: 'array',
-        description:
-          "The lists this server offers your Operator's page, drawn beside the conversation in this order with no model turn: each the server's tool called with args, whose rows are shown in its order. They replace the lists set before; [] removes them, and omission keeps them.",
-        items: {
-          type: 'object',
-          properties: {
-            title: str('What the list is called, such as What needs you.'),
-            tool: str('The tool that answers its rows, such as task_list.'),
-            args: {
-              type: 'object',
-              description:
-                "What the tool is called with, in the server's own words, such as { query: '.task.status=open' }.",
-            },
-            waits: {
-              type: 'boolean',
-              description:
-                'True where its rows wait on you, so the count beside the conversation and on the installed page includes them.',
-            },
-          },
-          required: ['title', 'tool'],
-        },
-      },
-      mentions: str(
-        "Where an id this server's rows carry, such as T-123, opens: an address with {id} where the id goes, such as https://tasks.yak.sh/{id}. Each such id in your Operator's replies is then a link there. An empty one links none.",
-      ),
-    },
-    required: ['url'],
-  },
-  run: async (ctx, args) => {
-    if (!reaches(ctx)) {
-      throw refuse(
-        'access',
-        'This channel cannot connect personal MCP servers.',
-      )
-    }
-    let on = typeof args.machine == 'string'
-      ? await ctx.dir.space(args.machine)
-      : undefined
-    if (on === null) {
-      throw refuse('missing', `No space is called ${args.machine}.`)
-    }
-    // A server on a machine is connected in the space whose tunnel goes
-    // there; any other, in the space the call names or is in.
-    let { space, who } = on
-      ? { space: on, who: null }
-      : await inSpace(ctx, args, true)
-    let owns = on != null || who?.role == 'owner'
-    if (args.for == 'everyone' && !owns) {
-      throw refuse(
-        'access',
-        `Only an owner of ${space.slug} connects a server for everyone in it; connect it for: 'me'.`,
-      )
-    }
-    // A server on a machine is there for the space's Operator, and the
-    // machine may open it to no other caller: its tools are discovered as
-    // that Operator sees them.
-    let asking: Calling | undefined = on
-      ? { caller: 'operator', space: on.eid }
-      : undefined
-    let value = await (await commands(ctx, asking, space.eid)).configure({
-      ...typeof args.name == 'string' ? { name: args.name } : {},
-      url: String(args.url),
-      ...on ? { machine: on.eid } : {},
-      ...typeof args.client_id == 'string' ? { client_id: args.client_id } : {},
-      ...typeof args.header == 'string' ? { header: args.header } : {},
-      ...typeof args.enabled == 'boolean' ? { enabled: args.enabled } : {},
-      ...args.for == 'everyone' || args.for == 'me'
-        ? { everyone: args.for == 'everyone' }
-        : owns
-        ? {}
-        : { everyone: false },
-      ...Array.isArray(args.allow) ? { allow: args.allow.map(String) } : {},
-      ...offered(args.lists),
-      ...typeof args.mentions == 'string'
-        ? { mentions: args.mentions.trim() || null }
-        : {},
-    })
-    return { text: '', value }
-  },
-}
-
-export let mcpRemove: Row = {
-  name: 'mcp_remove',
-  destructive: true,
-  idempotent: true,
-  openWorld: false,
-  input: {
-    type: 'object',
-    properties: {
-      server: str(
-        'The id of the MCP server, from mcp_connect or commands (mcp:<id>).',
-      ),
-    },
-    required: ['server'],
-  },
-  run: async (ctx, args) => {
-    if (!reaches(ctx)) {
-      throw refuse('access', 'This channel cannot remove personal MCP servers.')
-    }
-    let id = String(args.server).replace(/^mcp:/, '')
-    await (await commands(ctx)).remove(id)
-    return {
-      text: `The MCP server is in the trash, with its tools and lists. ${
-        url(ctx.env, '/manage/connections')
-      } brings it back.`,
-    }
-  },
-}
+/** What the MCP server tools (@yaks/mcp-client/space-tools) reach, as their
+ * caller. */
+export let serversReach = (ctx: Ctx): Reach['servers'] => ({
+  reached: reaches(ctx),
+  machine: (slug) => ctx.dir.space(slug),
+  // The machine may open a server on it to the space's Operator alone, so its
+  // tools are discovered as that Operator sees them.
+  configure: async (space, said) =>
+    await (await commands(
+      ctx,
+      said.machine ? { caller: 'operator', space: said.machine } : undefined,
+      space.eid,
+    )).configure(said),
+  remove: async (id) => await (await commands(ctx)).remove(id),
+  page: url(ctx.env, '/manage/connections'),
+})

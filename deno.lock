@@ -5201,6 +5201,7 @@
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/react@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/tools@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vocab@0.2.43",
