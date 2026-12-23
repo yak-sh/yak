@@ -49,7 +49,6 @@ import { save } from './views/Results.tsx'
 export let allDestinations = (): Item[] =>
   destinations(
     vocab,
-    owner.value,
     sessionQueries(vocab).all,
     destinationOffers(),
   )

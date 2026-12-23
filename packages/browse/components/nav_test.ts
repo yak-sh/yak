@@ -58,7 +58,7 @@ let pressed = (fine: boolean, ...eids: string[]) => {
     configurable: true,
   })
   try {
-    route.value = '/?page=recent'
+    route.value = '/recent'
     return eids.map((eid) => {
       openAt(eid, {} as MouseEvent)
       return [route.value, peeked.value.at(-1)?.eid]
@@ -72,8 +72,8 @@ let pressed = (fine: boolean, ...eids: string[]) => {
 
 test('a fine pointer peeks a link over the page, the next from the page in its place', () => {
   assertEquals(pressed(true, 'task', 'other'), [
-    ['/?page=recent', 'task'],
-    ['/?page=recent', 'other'],
+    ['/recent', 'task'],
+    ['/recent', 'other'],
   ])
 })
 

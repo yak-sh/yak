@@ -135,13 +135,13 @@ export let ranking = 'queue'
 /** The sidebar's pages, each listing what its query finds. */
 export let places: Line[] = [
   {
-    href: '/?page=projects',
+    href: '/projects',
     label: 'Projects',
     icon: Folder,
     page: { query: '.project !archived * .order=doc.title' },
   },
   {
-    href: '/?page=searches',
+    href: '/searches',
     label: 'Saved searches',
     icon: Bookmark,
     page: { query: '.board *' },

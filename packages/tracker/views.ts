@@ -22,7 +22,7 @@ export { occurrences, openBugs, relatedTraces } from './reading.ts'
 /** The page a browsing app's sidebar offers: the open bugs, worst first. */
 export let places: Line[] = [
   {
-    href: '/?page=bugs',
+    href: '/bugs',
     label: 'Bugs',
     icon: Bug,
     page: { query: openBugs },

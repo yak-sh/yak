@@ -8,7 +8,6 @@
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
-    "./routes": "./routes.ts",
     "./views": "./views.ts",
     "./ledger": "./ledger.ts",
     "./ui": "./ui.ts"

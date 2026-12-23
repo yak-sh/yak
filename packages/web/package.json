@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./routes": "./routes.ts",
+    "./addresses": "./addresses.ts",
     "./app": "./app.ts",
     "./outlived": "./outlived.ts",
     "./canvas": "./canvas.ts",

@@ -799,9 +799,9 @@ default), newest first, a line each.
 
 ## Adopted page
 
-The sidebar's **Adopted** (`/?page=adopted`, ./adopted-page.ts) lists every
-adoption, newest first, in a browser and a terminal: when, what changed (its
-title and `what`, and `reverted` where it was), the verdict in a line
+The sidebar's **Adopted** (`/adopted`, ./adopted-page.ts) lists every adoption,
+newest first, in a browser and a terminal: when, what changed (its title and
+`what`, and `reverted` where it was), the verdict in a line
 (`passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100)`),
 who, and a **Revert** button that calls `trial_revert`.
 
@@ -812,8 +812,8 @@ mark opening its attempt's page.
 
 ## Trials page
 
-The browsing app's sidebar offers **Trials** (`/?page=trials`), in a browser and
-a terminal (./views.ts, ./grid-page.ts). It lays out every attempt that returned
+The browsing app's sidebar offers **Trials** (`/trials`), in a browser and a
+terminal (./views.ts, ./grid-page.ts). It lays out every attempt that returned
 by what it ran with, read from the rows and never stored (./grid.ts):
 
 - One section per skill, across all its rounds (the standing suite's, the recall

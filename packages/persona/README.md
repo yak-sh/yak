@@ -534,8 +534,8 @@ the name is sent is the host's (yaks.app's Operator page posts it to `?name`).
 writer's desk: every persona and skill on one side, and the one open beside it,
 as an agent gets it.
 
-The sidebar offers it as **Context** (`places`), at `/?page=context`: every
-persona with the project it works for and every skill with its description
+The sidebar offers it as **Context** (`places`), at `/context`: every persona
+with the project it works for and every skill with its description
 (`Context.Page`). A field over them finds one by the words of its title and
 description; Enter opens the first, and Escape clears it. What is typed there is
 the person's draft, through the UX host's `drafts` (@yaks/ux).

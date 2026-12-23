@@ -19,7 +19,7 @@ export let tabs = [{ view: 'Context', icon: 'notebook-pen' }]
  * finds one. */
 export let places: Line[] = [
   {
-    href: '/?page=context',
+    href: '/context',
     label: 'Context',
     icon: NotebookPen,
     page: { view: 'Context.Page' },

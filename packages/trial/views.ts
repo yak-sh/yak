@@ -42,13 +42,13 @@ export let inspectViews = (): Promise<View[]> =>
  * and every change a trial decided (./adopted-page.ts). */
 export let places: Line[] = [
   {
-    href: '/?page=trials',
+    href: '/trials',
     label: 'Trials',
     icon: FlaskConical,
     page: { view: 'Trials.Page' },
   },
   {
-    href: '/?page=adopted',
+    href: '/adopted',
     label: 'Adopted',
     icon: GitCompareArrows,
     page: { view: 'Adopted.Page' },

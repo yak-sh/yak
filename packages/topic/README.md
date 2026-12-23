@@ -312,10 +312,10 @@ equal(all[0].under.map((s) => s.topic.entity.eid), ['ids'])
 equal(within(all, 'git').map((s) => s.topic.entity.eid), ['git'])
 ```
 
-The sidebar offers them as **Topics** (`places`), at `/?page=topics`: every
-topic with its cover (`Topics.Page`). A topic opens on its page, the `Topic`
-tab, beside the shelves, titles only, the topic lit and the shelves holding it
-open; stacked, as on a phone, the page comes first. The page alone is its
+The sidebar offers them as **Topics** (`places`), at `/topics`: every topic with
+its cover (`Topics.Page`). A topic opens on its page, the `Topic` tab, beside
+the shelves, titles only, the topic lit and the shelves holding it open;
+stacked, as on a phone, the page comes first. The page alone is its
 `Inspect.Page`, and a card's face (`Card.Topic`):
 
 - the head: its title and what contains it, each named from the answer that

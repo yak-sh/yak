@@ -32,7 +32,9 @@ import { cursorEid } from '../edge.ts'
 // The door keeps history: one page at a time, each at its own address.
 export { route } from '../history.ts'
 import { go, route } from '../history.ts'
-import { homeOffer } from './offers.ts'
+import { destinationOffers, homeOffer } from './offers.ts'
+import { builtinPages } from '../pages.ts'
+import { vocab } from '../types.ts'
 import { historyPort } from '@yaks/ui/history'
 
 export let navigate = (to: string, options: { replace?: boolean } = {}) => {
@@ -98,7 +100,7 @@ let linkAt = (ev: LinkEvent): Element | undefined => {
 export let visit = (to: string, ev: MouseEvent) => {
   let url = new URL(to, 'http://x')
   let id = !url.search && !url.hash &&
-    addressId(decodeURIComponent(url.pathname.slice(1)))
+    screenId(to)
   let eid = id ? routed(id) : undefined
   if (eid) openAt(eid, ev)
   else navigate(to)
@@ -123,9 +125,7 @@ export let eidOf = (id: string) => {
 // Whether the route names an id the server is still resolving — the App shows
 // a resolving state instead of a premature Lost while its one-row sub is open.
 export let screenResolving = (at = route.value) => {
-  let id = addressId(
-    decodeURIComponent(new URL(at, 'http://x').pathname.slice(1)),
-  )
+  let id = screenId(at)
   return !!id && resolvingId(id)
 }
 
@@ -143,8 +143,15 @@ export let screenBuried = (at = route.value): string | undefined => {
   return id && buriedId(id) ? id : undefined
 }
 
-let screenId = (at: string) =>
-  addressId(decodeURIComponent(new URL(at, 'http://x').pathname.slice(1)))
+let screenId = (at: string) => {
+  let path = new URL(at, 'http://x').pathname
+  if (dashboardPath(path)) return undefined
+  return addressId(decodeURIComponent(path.slice(1)))
+}
+
+let dashboardPath = (path: string) =>
+  builtinPages(vocab).includes(path) ||
+  destinationOffers().some((p) => p.href == path)
 
 // The plain-click half of an in-app anchor: modifiers and middle-click keep
 // their new-tab forms; a bare click (tap included) opens its entity as a link
@@ -249,12 +256,13 @@ export let linkProps = (e: Ent) => ({
 // nothing.
 export let screenTarget = (at = route.value) => {
   let url = new URL(at, 'http://x')
-  // `/?.task` and `/?page=<destination>` are pages of their own, not home.
+  if (dashboardPath(url.pathname)) return null
+  // A saved search and legacy page selectors are not the home page.
   if (
     url.pathname == '/' &&
     [...url.searchParams.keys()].some((k) => k != 'v' && k != 'task')
   ) return null
-  let id = addressId(decodeURIComponent(url.pathname.slice(1)))
+  let id = screenId(at)
   let home = homeOffer()
   if (id) {
     let eid = routed(id)

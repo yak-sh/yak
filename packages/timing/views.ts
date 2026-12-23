@@ -251,7 +251,7 @@ export let inspectViews = (): Promise<View[]> =>
 /** The page a browsing app's sidebar offers: every trace, newest first. */
 export let places: Line[] = [
   {
-    href: '/?page=traces',
+    href: '/traces',
     label: 'Traces',
     icon: Activity,
     page: { query: '.trace * .order=-trace.at' },

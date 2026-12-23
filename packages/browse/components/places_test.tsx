@@ -6,10 +6,11 @@ import { learn, vocab } from '../types.ts'
 import { assertEquals } from '@std/assert'
 import { act } from '@yaks/react/testing'
 import { config, owner } from '../live.ts'
-import { host } from '../host_testing.ts'
+import { host, reader } from '../host_testing.ts'
 import { bindHistory, route } from '../history.ts'
 import { searchOpen } from '../live.ts'
 import { AppSidebar } from './places.tsx'
+import { Page } from './App.tsx'
 import { offerPlaces } from './offers.ts'
 import { home as updates } from '@yaks/project/views'
 import { mount } from './mount.ts'
@@ -24,7 +25,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
   owner.value = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   offerPlaces({
     places: [{
-      href: '/?page=bugs',
+      href: '/bugs',
       label: 'Bugs',
       icon: [],
       page: { query: '.task' },
@@ -64,22 +65,22 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
     assertEquals(lines(), [
       ['Home', '/'],
       ['Chat with Ada', '/bbbbbbbbbb'],
-      ['New', '/?page=new'],
-      ['Favorites', '/?page=favorites'],
-      ['Recent', '/?page=recent'],
-      ['Bugs', '/?page=bugs'],
-      ['Sessions', '/?page=sessions'],
-      ['Schema', '/?page=map'],
-      ['Configuration', '/?page=config'],
+      ['New', '/new'],
+      ['Favorites', '/favorites'],
+      ['Recent', '/recent'],
+      ['Bugs', '/bugs'],
+      ['Sessions', '/sessions'],
+      ['Schema', '/map'],
+      ['Configuration', '/config'],
     ])
     assertEquals(lit(), 'Home')
     await send(line('Bugs'), 'click')
-    assertEquals([route.value, lit()], ['/?page=bugs', 'Bugs'])
+    assertEquals([route.value, lit()], ['/bugs', 'Bugs'])
     await send(line('Configuration'), 'click')
-    assertEquals([route.value, lit()], ['/?page=config', 'Configuration'])
+    assertEquals([route.value, lit()], ['/config', 'Configuration'])
     await send(root.querySelector('a[href="#search"]')!, 'click')
     assertEquals(searchOpen.value, true)
-    assertEquals(route.value, '/?page=config')
+    assertEquals(route.value, '/config')
     searchOpen.value = false
   } finally {
     free()
@@ -116,6 +117,69 @@ test('the owner’s Updates lead the sidebar, saying how many wait', async () =>
     wire.free()
     owner.value = undefined
     offerPlaces({})
+    config.host = prior
+  }
+})
+
+test('Recent interleaves records by last change, including untouched creations', async () => {
+  let prior = config.host
+  config.host = 'browser.test'
+  let stamp = (day: number) => ({ at: `2026-12-${day}T00:00:00Z` })
+  let records = [
+    {
+      entity: { eid: 'edited' },
+      task: {},
+      doc: { title: 'A task edited last' },
+      created: stamp(10),
+      updated: stamp(20),
+    },
+    {
+      entity: { eid: 'letter' },
+      mail: {},
+      doc: { title: 'A new letter' },
+      created: stamp(19),
+    },
+    {
+      entity: { eid: 'entry' },
+      entry: {},
+      doc: { title: 'A transcript line' },
+      created: stamp(21),
+    },
+    {
+      entity: { eid: 'design' },
+      design: {},
+      doc: { title: 'An older design' },
+      created: stamp(15),
+    },
+  ]
+  let read = reader(records)
+  let wire = host((a) => ({
+    bundles: /\.order=-(updated|created)\.at/.test(a.subscribe)
+      ? read(a.subscribe)
+      : [],
+  }))
+  let drawn = mount(<Page at='/recent' />)
+  try {
+    let text = () => drawn.root.textContent ?? ''
+    await until(() => text().includes('An older design'))
+    assertEquals(text().includes('A transcript line'), false)
+    assertEquals(
+      text().indexOf('A task edited last') < text().indexOf('A new letter'),
+      true,
+    )
+    assertEquals(
+      text().indexOf('A new letter') < text().indexOf('An older design'),
+      true,
+    )
+    assertEquals(
+      wire.asked().some(({ subscribe }) =>
+        subscribe.includes('.entity.eid=recent')
+      ),
+      false,
+    )
+  } finally {
+    drawn.free()
+    wire.free()
     config.host = prior
   }
 })

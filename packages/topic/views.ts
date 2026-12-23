@@ -21,7 +21,7 @@ export let tabs = [
  * finds one. */
 export let places: Line[] = [
   {
-    href: '/?page=topics',
+    href: '/topics',
     label: 'Topics',
     icon: Library,
     page: { view: 'Topics.Page' },

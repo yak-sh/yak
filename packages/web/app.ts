@@ -2,11 +2,14 @@
 // The door chooses a contribution; it knows neither that app's state nor views.
 import { subpath } from '@yaks/cli/facets'
 import { type Plug, used } from '@yaks/host/config'
+import type { Vocab } from '@yaks/vocab'
 
 /** Source assets an application contributes to the browser door. */
 export type Application = {
   entry: URL
   mount: URL
+  /** Non-entity page paths this application serves. */
+  pages?: (vocab: Vocab) => string[]
   /** Its sheets, in the order they are laid. */
   styles?: URL | URL[]
 }

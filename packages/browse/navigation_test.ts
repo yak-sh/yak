@@ -2,7 +2,8 @@ import { searchAt, searchPath } from './url.ts'
 import { test } from '@yaks/testing'
 import './testing.ts'
 import { assertEquals } from '@std/assert'
-import { reader } from './host_testing.ts'
+import { matcher } from '@yaks/match'
+import { loadVocab } from '@yaks/vocab'
 import { vocab } from './types.ts'
 import {
   configAt,
@@ -27,7 +28,7 @@ let entity = (favorite = false): Ent => ({
   kids: [],
 })
 let bugs = {
-  href: '/?page=bugs',
+  href: '/bugs',
   label: 'Bugs',
   icon: [],
   page: { query: '.task' },
@@ -45,49 +46,62 @@ test('a favorite is a reversible facet write', () => {
 })
 
 test('recent lists actual edits, independent of who opened a page', () => {
+  let created = { by: actor, at: '2026-10-01T00:00Z' }
+  let updated = { by: 'system', at: '2026-10-03T00:00Z' }
+  let later = { by: actor, at: '2026-10-04T00:00Z' }
   let rows = [
-    { entity: { eid: 'old' }, updated: { by: actor, at: '2026-10-01T00:00Z' } },
-    { entity: { eid: 'new' }, updated: { by: actor, at: '2026-10-03T00:00Z' } },
+    { entity: { eid: 'task' }, task: {}, created, updated },
+    { entity: { eid: 'design' }, design: {}, created },
     {
-      entity: { eid: 'theirs' },
-      updated: { by: 'b', at: '2026-10-04T00:00Z' },
+      entity: { eid: 'decision' },
+      task: {},
+      decision: {},
+      created,
+      updated: later,
     },
-    { entity: { eid: 'kept' }, favorite: {} },
+    {
+      entity: { eid: 'letter' },
+      mail: {},
+      created: { ...later, at: '2026-10-05T00:00Z' },
+    },
+    { entity: { eid: 'entry' }, entry: {}, updated: later },
+    { entity: { eid: 'step' }, task: {}, agent_step: {}, updated: later },
+    { entity: { eid: 'kept' }, favorite: {}, updated: later },
   ]
-  let all = destinations(vocab, actor, '', [])
-  let at = (key: string) => destinationAt(`/?page=${key}`, all)
-  let query = (key: string) => at(key)?.page?.query ?? ''
-  let read = (key: string) => reader(rows)(query(key)).map((b) => b.entity.eid)
-  assertEquals(read('recent'), ['theirs', 'new', 'old'])
+  let withBuilders = loadVocab([...vocab.docs, {
+    title: 'builder steps',
+    $defs: { agent_step: { component: true, type: 'object', properties: {} } },
+  }])
+  let all = destinations(withBuilders, '', [])
+  let query = (key: string) => destinationAt(`/${key}`, all)?.page?.query ?? ''
+  let read = (key: string) =>
+    matcher(query(key), withBuilders)(rows).map((b) => b.entity.eid)
+  assertEquals(read('recent').sort(), ['decision', 'design', 'letter', 'task'])
   assertEquals(read('favorites'), ['kept'])
-  assertEquals(
-    !!destinationAt('/?page=recent', destinations(vocab, undefined, '', [])),
-    true,
-  )
 })
 
 test('a package’s destination is listed once, has an address, and lights its line', () => {
-  let all = destinations(vocab, actor, '.session', [bugs, { ...bugs }])
+  let all = destinations(vocab, '.session', [bugs, { ...bugs }])
   assertEquals(all.filter((d) => d.href == bugs.href).length, 1)
-  assertEquals(destinationAt('/?page=bugs', all), bugs)
+  assertEquals(destinationAt('/bugs', all), bugs)
   assertEquals(destinationAt('/?@page=bugs', all), undefined)
   assertEquals(destinationAt('/?.bug&page=bugs', all), undefined)
   assertEquals(destinationAt('/?bugs=1', all), undefined)
   assertEquals(destinationAt('/T-1?bugs', all), undefined)
   let lines = places({ href: '/', label: 'Desk', icon: [] }, all, true)
-  assertEquals(placeAt('/?page=bugs', lines)?.label, 'Bugs')
+  assertEquals(placeAt('/bugs', lines)?.label, 'Bugs')
   assertEquals(placeAt('/', lines)?.label, 'Desk')
-  assertEquals(placeAt('/?page=map', lines)?.label, 'Schema')
+  assertEquals(placeAt('/map', lines)?.label, 'Schema')
   assertEquals(placeAt('/?q=bugs', lines), undefined)
   assertEquals(placeAt('/T-1', lines), undefined)
 })
 
 test('new entity pages read only plain page state', () => {
-  assertEquals(newAt('/?page=new&in=T-1&like=T-2'), {
+  assertEquals(newAt('/new?in=T-1&like=T-2'), {
     in: 'T-1',
     like: 'T-2',
   })
-  assertEquals(newAt('/?page=new&@in=T-1&@like=T-2'), {})
+  assertEquals(newAt('/new?@in=T-1&@like=T-2'), {})
   assertEquals(newAt('/?@page=new'), undefined)
 })
 

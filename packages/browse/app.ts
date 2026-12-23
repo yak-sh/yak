@@ -1,3 +1,6 @@
+import type { Application } from '@yaks/web/app'
+import { builtinPages } from './pages.ts'
+
 // Source assets a door serves without importing the app into its host process.
 export let entry: URL = new URL('./main.tsx', import.meta.url)
 let dashboard = (sheet: string) =>
@@ -11,8 +14,9 @@ export let styles: URL[] = [
 ]
 
 // The ./web facet contributes this app to whichever browser door is configured.
-export let app: { entry: URL; styles: URL[]; mount: URL } = {
+export let app: Application = {
   entry,
+  pages: builtinPages,
   styles,
   mount: new URL('./mount.tsx', import.meta.url),
 }

@@ -85,7 +85,7 @@ export let inspectViews = (): Promise<View[]> =>
 /** The page the sidebar offers: where the tokens went, over the days. */
 export let places: Line[] = [
   {
-    href: '/?page=spend',
+    href: '/spend',
     label: 'Spend',
     icon: Coins,
     page: { query: '.spend * .order=-spend.day', view: 'Spend.Page' },

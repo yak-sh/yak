@@ -80,7 +80,7 @@ export let inspectViews = (): Promise<View[]> =>
 /** The page the sidebar offers: what history keeps, over the days. */
 export let places: Line[] = [
   {
-    href: '/?page=history',
+    href: '/history',
     label: 'History',
     icon: History,
     page: { query: '.kept * .order=-kept.day', view: 'History.Page' },

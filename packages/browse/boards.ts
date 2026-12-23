@@ -57,7 +57,7 @@ export let searchPath = ({ query, view, columns }: Search): string =>
  * import { searchOf } from './boards.ts'
  * searchOf('/?.goal&v=Grid') // { query: '.goal', view: 'Grid', columns: [] }
  * searchOf('/?.goal&v=Debug&cols=doc') // { query: '.goal', view: 'Table', columns: ['doc'] }
- * searchOf('/?page=map') // undefined
+ * searchOf('/map') // undefined
  * ```
  */
 export let searchOf = (at: string): Search | undefined => {

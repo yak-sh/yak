@@ -20,7 +20,7 @@ export let tabs = [{ view: 'Disks', icon: 'hard-drive' }]
 /** The page the sidebar offers: every disk looked at, by machine. */
 export let places: Line[] = [
   {
-    href: '/?page=disks',
+    href: '/disks',
     label: 'Disks',
     icon: HardDrive,
     page: { view: 'Disks.Page' },

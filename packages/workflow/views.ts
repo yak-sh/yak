@@ -16,7 +16,7 @@ export let tabs = [{ view: 'Workflow', icon: 'workflow' }]
 /** The page the sidebar offers: every workflow, newest first. */
 export let places: Line[] = [
   {
-    href: '/?page=workflows',
+    href: '/workflows',
     label: 'Workflows',
     icon: Workflow,
     page: { query: '.workflow * .order=-created.at' },

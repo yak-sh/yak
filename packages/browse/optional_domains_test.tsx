@@ -56,7 +56,7 @@ test('a document-only vocabulary browses without task, session or box-only reads
       [...seen.root.querySelectorAll(
         '[data-side-part=places] .SideNav_Link .SideNav_Label',
       )].map((l) => l.textContent),
-      ['Home', 'New', 'Recent'],
+      ['Home', 'New'],
     )
     assertEquals(wire.asked().length, 0)
     // Its page holds the entity, and asks for no edges the store can't keep.

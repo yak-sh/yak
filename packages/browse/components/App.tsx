@@ -61,6 +61,7 @@ import {
 import { Updates } from './Updates.tsx'
 import { Layer } from '@yaks/ui'
 import { Icon as Glyph } from '@yaks/ui/Icon'
+import { Recent } from './Recent.tsx'
 import { QueryList } from './views/List.tsx'
 import { Id } from './views/Inline.tsx'
 import { refusalOf, retryOf } from './answered.ts'
@@ -116,7 +117,7 @@ let Resolving = ({ at }: { at: string }) => {
 // The one page the address names, under its bar: `/` is home (the owner, in
 // the home page a package offers, or the host's own list where none does),
 // `/T-123` that entity with `?v=` picking its view, `/?.task` a search,
-// `/?page=map` the schema and `/?page=<key>` a destination's list. The bar says what
+// `/map` the schema and `/<key>` a destination's list. The bar says what
 // the page is and holds what it offers: a filter, its views, its menu.
 export let Page = ({ at }: { at: string }) => {
   // Hold a route sub for the entity while it's the page — under a partial
@@ -140,7 +141,7 @@ export let Page = ({ at }: { at: string }) => {
   // Keep the addressed subscription when its answer resolves a human id to
   // a canonical eid. Its existing membership already proves that identity;
   // replacing it would throw away readiness and fetch the same row again.
-  let rootEid = offered
+  let rootEid = offered || place || making || schemaAt(at) || configAt(at)
     ? undefined
     : addressId(decodeURIComponent(url.pathname.slice(1))) ?? t?.eid
   useHold(rootEid && { entity: rootEid })
@@ -294,9 +295,9 @@ export let Page = ({ at }: { at: string }) => {
           ? (
             <>
               {place.page?.view && <PagePart view={place.page.view} />}
-              {place.page?.query && (
-                <QueryList eid={filter!} query={place.page.query} />
-              )}
+              {place.page?.query && (place.href == '/recent'
+                ? <Recent eid={filter!} query={place.page.query} />
+                : <QueryList eid={filter!} query={place.page.query} />)}
             </>
           )
           : !e && screenGone(at)
@@ -349,8 +350,7 @@ export let Page = ({ at }: { at: string }) => {
                     )
                     : (
                       <>
-                        Entities with documents, newest created first. Recent
-                        shows entities you opened, most recently opened first.
+                        Entities with documents, newest created first.
                       </>
                     )} Use the filter to narrow this list.
                 </Section.Sub>

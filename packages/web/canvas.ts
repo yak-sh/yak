@@ -16,7 +16,7 @@ import type { Options } from './routes.ts'
 type Views = {
   views?: Registry
   inspectViews?: unknown[]
-  places?: unknown[]
+  places?: { href: string; page?: unknown }[]
   home?: unknown
   tabs?: unknown[]
   pinned?: unknown
@@ -29,16 +29,24 @@ let draws = (facet: Views | null) =>
     facet?.home || facet?.tabs || facet?.pinned || facet?.ranking ||
     facet?.aside)
 
+let facetsOf = (plugins: Plug[]) =>
+  subpaths(plugins.map((p) => [used(p), 'views'])) as Promise<(Views | null)[]>
+
+/** Page paths contributed by the same views the canvas mounts. */
+export let viewPages = async (plugins: Plug[]): Promise<string[]> =>
+  (await facetsOf(plugins)).flatMap((facet) =>
+    (facet?.places ?? []).flatMap(({ href, page }) =>
+      page && /^\/[a-z][a-z0-9-]*$/.test(href) ? [href] : []
+    )
+  )
+
 /** What the canvas of `plugins` is made of, and the entry it bundles. */
 export let canvas = async (
   plugins: Plug[],
   options: Options = {},
 ): Promise<{ recipe: string; entry: Written }> => {
   let names = plugins.map(used)
-  let facets = await subpaths(names.map((p) => [p, 'views'])) as (
-    | Views
-    | null
-  )[]
+  let facets = await facetsOf(plugins)
   let views = names.filter((_, i) => draws(facets[i]))
   let chosen = await application(plugins, options.app)
   let specs = views.map((p) => import.meta.resolve(located(`${p}/views`)))

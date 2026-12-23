@@ -184,7 +184,7 @@ test('a search link dropped on the saved searches or the favorites saves it ther
   owner.value = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   offerPlaces({
     places: [{
-      href: '/?page=searches',
+      href: '/searches',
       label: 'Saved searches',
       icon: [],
       page: { query: '.board *' },

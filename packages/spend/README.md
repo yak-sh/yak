@@ -251,13 +251,12 @@ nothing is read and nothing is printed.
 
 ## The page
 
-`./views` offers the browsing app a `Spend` page in its sidebar (`/?page=spend`,
-which `./routes` also answers at `/spend`, the address `yak serve` prints when
-it starts): each account's plan limits against their pace, what each account ran
-up this week beside the total, then the week's tally beside the week before,
-ranked by dollars, over the list of days. An account is named by its provider
-where the provider keeps one, else by its directory (`.claude-work`). A day's
-row opens to that day's tally. The bars are @yaks/ui's `Meter`.
+`./views` offers the browsing app a `Spend` page in its sidebar at `/spend`:
+each account's plan limits against their pace, what each account ran up this
+week beside the total, then the week's tally beside the week before, ranked by
+dollars, over the list of days. An account is named by its provider where the
+provider keeps one, else by its directory (`.claude-work`). A day's row opens to
+that day's tally. The bars are @yaks/ui's `Meter`.
 
 Beside each row's dollars, its **week %** estimates what it cost on a
 subscription: its share of each plan's weekly limit. `rates` measures a plan's
@@ -290,7 +289,6 @@ requests whose rows have no cost.
 | `@yaks/spend/graph`   | `plugins()`, `untallied`, `late`                                                                                         |
 | `@yaks/spend/service` | the duty                                                                                                                 |
 | `@yaks/spend/tools`   | `yak spend show`, `tally` and `backfill`, and `shared`                                                                   |
-| `@yaks/spend/routes`  | `/spend`                                                                                                                 |
 | `@yaks/spend/views`   | the `Spend` page                                                                                                         |
 | `@yaks/spend/ledger`  | `spent`, `reconciled`: what one store's conversations spent                                                              |
 | `@yaks/spend/ui`      | `SpendingPage`, `spendingSearch`: a platform's spending across its spaces                                                |

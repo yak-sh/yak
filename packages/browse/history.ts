@@ -3,6 +3,7 @@
 // forward (the browser's, or Ctrl-O and Ctrl-F in a terminal, and H and L in
 // either) are the way back. An entry keeps how far its page was scrolled when it was left, so the
 // way back finds the place too.
+import { pageRedirect } from '@yaks/web/addresses'
 import { queryRedirect } from '@yaks/query'
 import { signal } from '@preact/signals-core'
 import {
@@ -24,7 +25,9 @@ let offset = 0
 let pathOf = (entry: HistoryEntry) => {
   let url = new URL(entry.path, 'http://x')
   url.pathname = localPath(url.pathname)
-  return (url.pathname == '/' ? queryRedirect(url) : undefined) ??
+  return (url.pathname == '/'
+    ? pageRedirect(url) ?? queryRedirect(url)
+    : undefined) ??
     url.pathname + url.search + url.hash
 }
 let arrive = (entry: HistoryEntry) => {
@@ -53,7 +56,7 @@ export let scrolledTo = (top: number): void => {
 /** Go to `to` in a new entry, or in place of this one. */
 export let go = (to: string, replace = false): void => {
   let url = new URL(to, 'http://x')
-  if (url.pathname == '/') to = queryRedirect(url) ?? to
+  if (url.pathname == '/') to = pageRedirect(url) ?? queryRedirect(url) ?? to
   let from = route.peek()
   if (to == from && !replace) return
   if (!replace) {

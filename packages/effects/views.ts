@@ -13,7 +13,7 @@ export let inspectViews = (): Promise<View[]> =>
  * busy it is, and the runs owed behind them. */
 export let places: Line[] = [
   {
-    href: '/?page=effects',
+    href: '/effects',
     label: 'Effects',
     icon: Gauge,
     page: { view: 'Effects.Page' },

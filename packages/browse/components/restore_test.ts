@@ -153,3 +153,13 @@ test('a legacy link never pulls back someone who moved on', async () => {
   await tick()
   assertEquals(route.value, '/')
 })
+
+test('kept destination entries are replaced with their plain address', () => {
+  using _ = context()
+  launch('/?page=new&in=T-7')
+  assertEquals([route.value, entries], ['/new?in=T-7', ['/new?in=T-7']])
+  navigate('/?page=recent#menu')
+  assertEquals(route.value, '/recent#menu')
+  navigate('/?.task&page=recent')
+  assertEquals(route.value, '/?.task&page=recent')
+})

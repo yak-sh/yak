@@ -143,3 +143,51 @@ test('the page and every file it loads but its canvas answer without the network
     globalThis.fetch = online
   }
 })
+
+test('dashboard paths serve directly and kept selectors redirect without losing state', async () => {
+  let host = await compose({
+    db: ':memory:',
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/id',
+      '@yaks/key',
+      '@yaks/alias',
+      '@yaks/doc',
+      '@yaks/provenance',
+      '@yaks/task',
+      '@yaks/project',
+      '@yaks/spend',
+      '@yaks/api',
+      '@yaks/web',
+      '@yaks/browse',
+    ],
+  }, ['graph', 'web'])
+  try {
+    await host.graph.apply([{
+      entity: { eid: mint() },
+      alias: { name: 'asks' },
+      doc: { title: 'Asks' },
+    }])
+    let get = (path: string) => host.handler!(new Request(`http://x${path}`))
+    for (
+      let path of ['/recent', '/new?in=P-1', '/projects', '/spend', '/asks']
+    ) {
+      equal((await get(path)).status, 200)
+    }
+    for (
+      let [old, path] of [
+        ['/?page=recent', '/recent'],
+        ['/?page=new&in=P-1&like=T-2', '/new?in=P-1&like=T-2'],
+        ['/?page=spend', '/spend'],
+        ['/?page=asks', '/asks'],
+      ]
+    ) {
+      let response = await get(old)
+      equal([response.status, response.headers.get('location')], [308, path])
+    }
+    equal((await get('/?.task&page=recent')).status, 200)
+    equal((await get('/nobody-home')).status, 404)
+  } finally {
+    await host.close()
+  }
+})

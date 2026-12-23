@@ -30,7 +30,8 @@ import { addressId } from '@yaks/id'
 import type { Vocab } from '@yaks/vocab'
 import { type Kept, kept } from '@yaks/cli/page'
 import { OUTDATED, RUNS, strong } from './outlived.ts'
-import { made } from './canvas.ts'
+import { made, viewPages } from './canvas.ts'
+import { pageRedirect } from './addresses.ts'
 import { dressing, page as html } from './page.ts'
 import { served } from './assets.ts'
 import { preload } from './preload.ts'
@@ -159,23 +160,44 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => {
       graph: host.graph,
       config: host.config ?? { db: ':memory:', plugins: [] },
     })
+  let app = () => application(host.config?.plugins ?? [], options.app)
+  let pages: Promise<Set<string>> | undefined
+  let dashboard = () =>
+    pages ??= app().then(async (chosen) =>
+      new Set([
+        ...chosen.pages?.(host.vocab) ?? [],
+        ...chosen.pages ? await viewPages(host.config?.plugins ?? []) : [],
+      ])
+    )
+  let known = async (path: string, request: Request) => {
+    if (
+      host.config && /^\/[a-z][a-z0-9-]*$/.test(path) &&
+      (await dashboard()).has(path)
+    ) {
+      return true
+    }
+    let person = (await host.who?.(request))?.by ?? null
+    return names(host.graph, path, { person })
+  }
+  let moved = (location: string) =>
+    new Response(null, {
+      status: 308,
+      headers: { location },
+    })
   let page = async (request: Request) => {
     let url = new URL(request.url)
-    let redirect = url.pathname == '/' || url.pathname == '/inspect'
-      ? queryRedirect(url)
-      : undefined
-    if (redirect) {
-      return new Response(null, {
-        status: 308,
-        headers: { location: redirect },
-      })
+    if (url.pathname == '/') {
+      let legacy = pageRedirect(url)
+      if (legacy && await known(new URL(legacy, url).pathname, request)) {
+        return moved(legacy)
+      }
+      let query = queryRedirect(url)
+      if (query) return moved(query)
     }
     return preload(await cached(request))
   }
-  let app = () => application(host.config?.plugins ?? [], options.app)
   let named = async (request: Request) => {
-    let person = (await host.who?.(request))?.by ?? null
-    if (await names(host.graph, new URL(request.url).pathname, { person })) {
+    if (await known(new URL(request.url).pathname, request)) {
       return page(request)
     }
     let lost = await page(new Request(request.url))
@@ -198,12 +220,10 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => {
       handle: (request) => {
         let url = new URL(request.url)
         url.pathname = '/'
-        return new Response(null, {
-          status: 308,
-          headers: {
-            location: queryRedirect(url) ?? '/' + url.search + url.hash,
-          },
-        })
+        return moved(
+          pageRedirect(url) ?? queryRedirect(url) ??
+            '/' + url.search + url.hash,
+        )
       },
     },
     {
