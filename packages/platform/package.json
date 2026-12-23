@@ -459,6 +459,7 @@
     "./manifest": "./manifest.ts",
     "./kit-advice": "./kit-advice.ts",
     "./manifest-words": "./manifest-words.ts",
+    "./store-roster": "./store-roster.ts",
     "./store-words": "./store-words.ts",
     "./released": "./released.ts",
     "./released-worker": "./released-worker.ts",

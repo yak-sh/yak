@@ -2636,7 +2636,7 @@ export let storeApi = async (
     let body = await req.json() as { output?: unknown }
     if (typeof body.output != 'string') return json(400, 'output_required')
     try {
-      let { callStored } = await import('./package-tools.ts')
+      let { callStored } = await import('@yaks/platform/store-roster')
       let [answer] = await callStored(
         store,
         'builder_choose',
