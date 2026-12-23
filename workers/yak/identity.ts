@@ -91,7 +91,7 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from '@cloudflare/workers-oauth-provider'
-import { opened, seal } from '@yaks/platform/token'
+import { cookieValue, opened, seal } from '@yaks/platform/token'
 import {
   agentsOf,
   disconnect,
@@ -124,8 +124,15 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { installVersion } from '@yaks/platform/install-icons'
 import {
   type Asked,
+  awayPage,
+  BEGAN,
+  type Errand,
+  errandIn,
   type Failed,
+  finished,
+  LAPSED,
   MISTYPED,
+  sendAway,
   shownName,
   signInPage,
 } from '@yaks/platform/signin-page'
@@ -204,6 +211,7 @@ import {
   askable,
   chatPath,
   dashboardPath,
+  foreign,
   hostOf,
   LOGOUT,
   MANAGE,
@@ -793,7 +801,9 @@ let secret = (env: Env) => {
 // so the cookie sticks to it and no other — and send them on with the token
 // stripped from the address and no referrer to carry it off the page. A token
 // that fails any check becomes a fresh sign-in on the platform, aimed back at
-// where they were, with consent asked again before a handoff is issued.
+// where they were, with consent asked again before a handoff is issued. So
+// does one for a sign-in this host's own page began (`began`) in a browser
+// that isn't the one that began it: no press was asked for it on yaks.app.
 export let handoff = async (req: Request, env: Env): Promise<Response> => {
   let url = new URL(req.url)
   let to = safeNext(url.searchParams.get('next') ?? '/')
@@ -804,7 +814,9 @@ export let handoff = async (req: Request, env: Env): Promise<Response> => {
     spender((bundles) => meta(env).apply(bundles, KERNEL)),
   )
   let at = await dirOf(env).serves(hostOf(req, env))
-  if (!hand || !at || hand.space && hand.space != at.space.eid) {
+  let elsewhere = !!hand?.began &&
+    cookieValue(req.headers.get('cookie'), BEGAN) != hand.began
+  if (!hand || elsewhere || !at || hand.space && hand.space != at.space.eid) {
     return redirect(
       `https://${apex(env)}/login?return=${
         encodeURIComponent(`https://${hostOf(req, env)}${to}`)
@@ -812,20 +824,19 @@ export let handoff = async (req: Request, env: Env): Promise<Response> => {
     )
   }
   await claimed(req, env, hand.person)
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: to,
-      'set-cookie': await minted(
-        req,
-        env,
-        secret(env),
-        hand.person,
-        at.space.eid,
-      ),
-      'referrer-policy': 'no-referrer',
-    },
+  let headers = new Headers({
+    location: to,
+    'set-cookie': await minted(
+      req,
+      env,
+      secret(env),
+      hand.person,
+      at.space.eid,
+    ),
+    'referrer-policy': 'no-referrer',
   })
+  if (hand.began) headers.append('set-cookie', finished)
+  return new Response(null, { status: 303, headers })
 }
 
 /**
@@ -1715,6 +1726,10 @@ let passkeyDoor = async (
   }
   if (path == PASSKEY) {
     let q = field('q'), back = field('return')
+    // Posted from the page an app sent them to (`awayPage`).
+    let app = field('app')
+    let errand = app ? await errandIn(secret(env), app) : null
+    if (app && !errand) return signCard(env, { why: LAPSED, status: 400 })
     let said = await passkeys.signedIn(
       env,
       secret(env),
@@ -1725,14 +1740,18 @@ let passkeyDoor = async (
     let arrived = 'person' in said
       ? await vouched(env, said.person, true, 'passkey')
       : null
+    let why = 'why' in said ? said.why : passkeys.UNKNOWN
     let answer = arrived
-      ? quiet(await landed(req, env, arrived, q, back))
-      : await signCard(env, {
-        q,
-        back,
-        why: 'why' in said ? said.why : passkeys.UNKNOWN,
+      ? errand
+        ? await returned(req, env, errand, arrived)
+        : quiet(await landed(req, env, arrived, q, back))
+      : errand
+      ? awayPage(env, errand, { stage: staged }, {
+        passkey: app,
+        said: why,
         status: 400,
       })
+      : await signCard(env, { q, back, why, status: 400 })
     answer.headers.append('set-cookie', passkeys.spent)
     return answer
   }
@@ -1846,6 +1865,34 @@ let quiet = (r: Response) => {
   return new Response(r.body, { status: r.status, headers })
 }
 
+// Somebody an app's page sent here (`Errand`) and now signed in, sent back to
+// that page's address: by the zone's cookie on our own zone, and on the app's
+// own domain by a handoff the browser that began there spends with no press.
+let returned = async (
+  req: Request,
+  env: Env,
+  errand: Errand,
+  arrived: Landing,
+) => {
+  let to = foreign(new URL(errand.to).hostname, env)
+    ? await handoffTo(
+      secret(env),
+      dirOf(env),
+      arrived.person,
+      errand.to,
+      Date.now(),
+      env,
+      errand.space,
+      errand.nonce,
+    )
+    : errand.to
+  if (!to) return lost(env)
+  let here = { to, space: null, app: errand.app }
+  return quiet(
+    await landed(req, env, { ...arrived, here }, '', errand.to),
+  )
+}
+
 /** An app's own sign-in page (@yaks/platform/signin-page, D-523), wired to
  * this sign-in: the same asks, limits, guesses and landing as yaks.app's
  * card, on the app's host. `mount` is the root the app answers at. */
@@ -1876,12 +1923,13 @@ export let appSignInPage = async (
   let land = async (to: string, arrived: Landing | null, c = clock()) =>
     arrived &&
     quiet(await landed(req, env, { ...arrived, here: here(to) }, '', to, c))
+  let icon = `${page.pathname}?icon&v=${installVersion(app)}`
   return signInPage(
     req,
     {
       name,
       lead: lead?.lead,
-      icon: `${page.pathname}?icon&v=${installVersion(app)}`,
+      icon,
       theme: app.theme,
     },
     mount,
@@ -1932,6 +1980,32 @@ export let appSignInPage = async (
       link: async (t, to) => {
         let once = (await passOf(t, secret(env)))?.once
         return once ? land(to, await spent(env, req, once, true)) : null
+      },
+      ways: async () => [
+        ...(await oidc.offered(env)).map(({ name, title, logo }) => ({
+          name,
+          label: `Continue with ${title}`,
+          logo,
+        })),
+        { name: 'passkey', label: 'Sign in with a passkey' },
+      ],
+      away: async (way, to) => {
+        let path = way == 'passkey'
+          ? PASSKEY
+          : Object.hasOwn(oidc.PROVIDERS, way)
+          ? oidc.beginPath(way as oidc.Named)
+          : null
+        if (!path) return null
+        return await sendAway(env, secret(env), path, {
+          name,
+          icon: new URL(icon, root).href,
+          theme: app.theme,
+          page: page.href,
+          to,
+          space: space.eid,
+          app: app.eid,
+          nonce: crypto.randomUUID(),
+        })
       },
       stage: staged,
     },
@@ -2076,10 +2150,19 @@ let clientName = async (env: Env, ask: AuthRequest) =>
 let ours = async (req: Request, env: Env): Promise<Response> => {
   let url = new URL(req.url)
   let path = url.pathname
+  let provider = oidc.routed(path)
+  // What an app's page sent somebody here with, to sign in by Google, Apple
+  // or a passkey (@yaks/platform/signin-page `sendAway`).
+  let sent = req.method == 'GET' &&
+      (path == PASSKEY || provider?.at == 'begin')
+    ? url.searchParams.get('app')
+    : null
   if (
-    env.SESSION_SECRET && req.method == 'POST' &&
-    (path == '/login' || path == '/login/code' ||
-      oidc.routed(path)?.at == 'begin') &&
+    env.SESSION_SECRET &&
+    (req.method == 'POST' &&
+        (path == '/login' || path == '/login/code' ||
+          provider?.at == 'begin') ||
+      sent && provider) &&
     !await browserOf(req, env.SESSION_SECRET, env)
   ) {
     return browsing(req, env, (browser) => ours(browser, env))
@@ -2276,9 +2359,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
         field('consent'),
       )
     ) {
-      return new Response('That sign-in page has expired. Sign in again.', {
-        status: 403,
-      })
+      return new Response(LAPSED, { status: 403 })
     }
     let to = await handoffTo(
       secret(env),
@@ -2365,11 +2446,25 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     if (answer) return answer
   }
 
+  // Somebody an app's page sent: off to the provider, or the passkey button.
+  if (sent) {
+    let errand = await errandIn(secret(env), sent)
+    if (!errand) return signCard(env, { why: LAPSED, status: 400 })
+    if (!provider) {
+      return awayPage(env, errand, { stage: staged }, { passkey: sent })
+    }
+    return await oidc.begin(env, provider.name, { app: sent }) ??
+      awayPage(env, errand, { stage: staged }, {
+        said: oidc.NOT_FINISHED(oidc.PROVIDERS[provider.name].title),
+        status: 503,
+      })
+  }
+
   // "Continue with Google" or Apple: another provider vouches for an address
   // (oidc.ts), and whoever wears it lands just as a code that opened would
   // land them: the person it already is, or somebody new with a space. A
-  // return posted as a form comes back here as a GET (`reposted`).
-  let provider = oidc.routed(path)
+  // return posted as a form comes back here as a GET (`reposted`). One an
+  // app's page began goes back to it (`returned`).
   if (provider?.at == 'callback' && req.method == 'POST') {
     return oidc.reposted(req, form)
   }
@@ -2389,13 +2484,21 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
   if (provider?.at == 'callback' && req.method == 'GET') {
     let { name } = provider
     let said = await oidc.complete(env, name, req)
-    let answer = 'why' in said
-      ? await signCard(env, {
-        q: said.q,
-        back: said.back,
-        why: said.why,
-        status: 400,
-      })
+    let errand = said.app ? await errandIn(secret(env), said.app) : null
+    let answer = said.app && !errand
+      ? await signCard(env, { why: LAPSED, status: 400 })
+      : 'why' in said
+      ? errand
+        ? awayPage(env, errand, { stage: staged }, {
+          said: said.why,
+          status: 400,
+        })
+        : await signCard(env, {
+          q: said.q,
+          back: said.back,
+          why: said.why,
+          status: 400,
+        })
       : await (async () => {
         let newcomer = await arrivingOn(env, req)
         let session = await sessionStart(req, env)
@@ -2404,15 +2507,12 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           newcomer,
           session,
           browser: instrumentEid(session.via),
-          app: !!await appNamed(env, said.q, said.back),
+          app: !!errand || !!await appNamed(env, said.q, said.back),
         })
-        return landed(
-          req,
-          env,
-          proving(arrived, said.address, newcomer),
-          said.q ?? '',
-          said.back ?? '',
-        )
+        let landing = proving(arrived, said.address, newcomer)
+        return errand
+          ? returned(req, env, errand, landing)
+          : landed(req, env, landing, said.q ?? '', said.back ?? '')
       })()
     // The return's address carried a code, which a Referer must not hand on.
     let out = quiet(answer)

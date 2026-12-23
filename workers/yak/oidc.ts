@@ -3,9 +3,10 @@
 // `identity`) over each provider given as data in PROVIDERS. Nothing here
 // knows Google or Apple but their rows.
 //
-// A sign-in begins at `POST /login/<name>`, which sends the browser to the
-// provider holding the attempt in a sealed cookie, and returns at
-// `/login/<name>/callback`, where the code is exchanged and the id_token read.
+// A sign-in begins at `POST /login/<name>`, or `GET /login/<name>?app=` for a
+// person an app's sign-in page sent (@yaks/platform/signin-page), which sends
+// the browser to the provider holding the attempt in a sealed cookie, and
+// returns at `/login/<name>/callback`, where the code is exchanged and the id_token read.
 // A provider that posts its return as a form (`response_mode: 'form_post'`,
 // which Apple requires once an address is asked for) returns by a cross-site
 // POST, which no SameSite=Lax cookie rides: neither the attempt's nor the
@@ -163,7 +164,8 @@ export let offered = async (env: Partial<Env>): Promise<Offered[]> => {
 
 // The attempt in flight, sealed into a cookie only the callback reads, with
 // what the sign-in card carried: an authorize request's query and the page to
-// hand them back to.
+// hand them back to, or the errand of the app's page that sent them here
+// (@yaks/platform/signin-page).
 let ATTEMPT = 'yak_oidc'
 let AGE = 600
 
@@ -172,6 +174,7 @@ type Held = {
   attempt: Attempt & { verifier: string }
   q?: string
   back?: string
+  app?: string
 }
 
 let flow = (
@@ -197,7 +200,7 @@ let flow = (
 export let begin = async (
   env: Env,
   name: Named,
-  carried: { q?: string; back?: string },
+  carried: { q?: string; back?: string; app?: string },
 ): Promise<Response | null> => {
   let registered = await clientOf(env, name)
   if (!registered || !env.SESSION_SECRET) return null
@@ -207,6 +210,7 @@ export let begin = async (
     attempt,
     ...carried.q ? { q: carried.q } : {},
     ...carried.back ? { back: carried.back } : {},
+    ...carried.app ? { app: carried.app } : {},
   }
   return new Response(null, {
     status: 303,
@@ -243,7 +247,7 @@ export let spent = (name: Named) =>
 /** What a return from `name` proved: the address it verified and what the
  * card carried, or why it proved nothing, said to the person. */
 export type Returned =
-  & { q?: string; back?: string }
+  & { q?: string; back?: string; app?: string }
   & ({ address: string; name?: string } | { why: string })
 
 export let NOT_FINISHED = (title: string) =>
@@ -278,7 +282,7 @@ export let complete = async (
   let held = sealed && env.SESSION_SECRET
     ? await opened<Held>('oidc', sealed, env.SESSION_SECRET)
     : null
-  let carried = { q: held?.q, back: held?.back }
+  let carried = { q: held?.q, back: held?.back, app: held?.app }
   let registered = await clientOf(env, name)
   if (!held || held.name != name || !registered) {
     return { ...carried, why: NOT_FINISHED(title) }

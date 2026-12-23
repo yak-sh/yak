@@ -23,6 +23,9 @@ export type Hand = {
   space?: string
   jti: string
   exp: number
+  /** What the browser must hold in the host's `BEGAN` cookie to be signed in
+   * without a consent press, for a sign-in that began on that host. */
+  began?: string
 }
 
 // A directory, just enough to verify a hostname is a customer's (directory.ts
@@ -95,6 +98,7 @@ export let handoffTo = async (
   now = Date.now(),
   env: Host = {},
   space?: string,
+  began?: string,
 ): Promise<string | null> => {
   let at = await destination(dir, back, env)
   if (!at || space && space != at.space) return null
@@ -105,6 +109,7 @@ export let handoffTo = async (
     space: at.space,
     jti: crypto.randomUUID(),
     exp: Math.floor(now / 1000) + HANDOFF_LIFE,
+    ...began ? { began } : {},
   }
   let to = new URL(`https://${host}${HANDOFF}`)
   to.searchParams.set('t', await seal('handoff', hand, secret))
@@ -128,7 +133,9 @@ export let opener = async (
   host: string,
   spend: (jti: string) => Promise<boolean>,
   now = Date.now(),
-): Promise<{ person: string; space: string | null } | null> => {
+): Promise<
+  { person: string; space: string | null; began?: string } | null
+> => {
   let h = await opened<Hand>('handoff', t, secret)
   let sec = Math.floor(now / 1000)
   if (
@@ -137,7 +144,11 @@ export let opener = async (
     h.space != null && (typeof h.space != 'string' || !h.space)
   ) return null
   return await spend(h.jti)
-    ? { person: h.person, space: h.space ?? null }
+    ? {
+      person: h.person,
+      space: h.space ?? null,
+      ...h.began ? { began: h.began } : {},
+    }
     : null
 }
 

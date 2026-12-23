@@ -1,6 +1,6 @@
 ---
 name: store
-description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; signing an app's own customers in with yaks.app's emailed or texted code, never a passcode the app stores; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
+description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; signing an app's own customers in with yaks.app's emailed or texted code, a passkey, Google or Apple, never a passcode the app stores; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
 ---
 
 # Frontend Data
@@ -790,6 +790,13 @@ their email address or a US mobile number there, receive a six-digit code by
 email or text, type it on the same page and come back signed in. The page reads
 who they are from `me().person`, and a worker from the `x-yak-person` header,
 which no client can forge (<https://yaks.app/docs/code.md>).
+
+The same page offers **Sign in with a passkey**, for a person who has added one
+on their yaks.app profile, and **Continue with Google** and **Continue with
+Apple** where yaks.app's own sign-in page offers them. Those happen at
+yaks.app's address, since a passkey is made for yaks.app and Google and Apple
+know yaks.app. The person comes back to the app signed in, at `<space>.yaks.app`
+or the app's own domain. An app builds nothing for any of them.
 
 The sign-in page shows the app's title and icon, `theme_color` on its button and
 `background_color` behind it (hex colours), and "on yaks.app" under the form.

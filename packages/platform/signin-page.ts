@@ -4,6 +4,13 @@
 // The page and what it reads off a request are here. Asking for a code,
 // spending one and setting this host's cookie are the host's (`Doors`), which
 // are yaks.app's sign-in's own, with its limits.
+//
+// The other ways in (Google, Apple, a passkey) happen at yaks.app's own
+// address: one client is registered with each provider, and a passkey is made
+// for yaks.app, whose ceremony only yaks.app's own origin may answer, since
+// any page on a space's address may run one. The page sends the person there
+// with a sealed `Errand` saying where they go back to (`sendAway`), and
+// `awayPage` is what is drawn there.
 import { markup } from '@yaks/html'
 import { mode, reads } from '@yaks/member'
 import { shown } from '@yaks/phone'
@@ -12,7 +19,16 @@ import { createElement as h, type ReactNode } from 'react'
 import { esc } from './escape.ts'
 import { type Host, url as hostUrl } from './host.ts'
 import { type Preview, tags } from './link-preview.ts'
-import { APP_GUIDE_CSS, returnOn, shownRoot, SIGNIN_PAGE } from './routes.ts'
+import {
+  APP_GUIDE_CSS,
+  PASSKEY,
+  PASSKEY_OPTIONS,
+  returnOn,
+  shownRoot,
+  SIGNIN_PAGE,
+} from './routes.ts'
+import { asset } from './site-assets.ts'
+import { opened, seal } from './token.ts'
 
 /** What a code that opened nothing is told. */
 export let MISTYPED =
@@ -21,6 +37,9 @@ export let MISTYPED =
 /** What a letter's link that opens nothing is told. */
 export let EXPIRED =
   'The sign-in link expired or was already used. Ask for a new code.'
+
+/** What a sign-in that began at an app and took too long is told. */
+export let LAPSED = 'That sign-in page has expired. Sign in again.'
 
 /** Why a code's letter never left, and whether the tracker heard of it. */
 export type Failed = { why: string; told: boolean }
@@ -58,8 +77,16 @@ export type Doors = {
   linked(t: string): Promise<{ email: string; back?: string } | null>
   /** spend a letter's link, as `code` spends a code */
   link(t: string, back: string): Promise<Response | null>
+  /** the ways in beside a code that this deploy offers */
+  ways(): Promise<Way[]>
+  /** send them to yaks.app to sign in that way and be handed back to `back`
+   * (`sendAway`), or null for a way that isn't one */
+  away(way: string, back: string): Promise<Response | null>
   stage: Stage
 }
+
+/** A way in beside a code, as its button says it, with its mark (an SVG). */
+export type Way = { name: string; label: string; logo?: string }
 
 export type Look = {
   name: string
@@ -152,6 +179,10 @@ let CSS = '.SignIn{min-height:100svh;display:grid;place-items:center;' +
   '.SignIn_Head{display:grid;gap:.5rem;justify-items:center;' +
   'text-align:center}' +
   '.SignIn_Why{color:var(--negative)}' +
+  '.SignIn_Ways:not([hidden]){display:grid;gap:.5rem}' +
+  '.SignIn_Ways>.Button{justify-self:stretch;justify-content:center;' +
+  'gap:.5rem}' +
+  '.SignIn_Or{color:var(--muted);text-align:center}' +
   '.SignIn_On{color:var(--muted);font-size:var(--small);text-align:center}'
 
 let LATER = '<div data-later=""></div>'
@@ -159,7 +190,7 @@ let LATER = '<div data-later=""></div>'
 let document = (
   app: Drawn,
   kids: ReactNode[],
-  doors: Doors,
+  doors: { stage: Stage },
   status = 200,
   later?: Promise<ReactNode>,
 ): Response => {
@@ -220,6 +251,29 @@ let send = (label: string) => h(Button, { type: 'submit', mod: 'go' }, label)
 
 type At = { action: string; back: string; env: Host }
 
+// One form, a button a way: the press says which in `with`.
+let waysForm = (at: At, ways: Way[]) =>
+  ways.length
+    ? [
+      h('p', { className: 'SignIn_Or' }, 'Or'),
+      h(
+        Form,
+        { method: 'post', action: at.action, className: 'SignIn_Ways' },
+        held('return', at.back),
+        ...ways.map((way) =>
+          h(
+            Button,
+            { key: way.name, type: 'submit', name: 'with', value: way.name },
+            way.logo
+              ? h('span', { dangerouslySetInnerHTML: { __html: way.logo } })
+              : null,
+            way.label,
+          )
+        ),
+      ),
+    ]
+    : []
+
 let addressForm = async (
   app: Drawn,
   at: At,
@@ -227,7 +281,7 @@ let addressForm = async (
   said?: string,
   status = 200,
 ) => {
-  let texts = await doors.texts()
+  let [texts, ways] = await Promise.all([doors.texts(), doors.ways()])
   return document(
     app,
     [
@@ -281,6 +335,7 @@ let addressForm = async (
             : null,
         ),
       ),
+      ...waysForm(at, ways),
     ],
     doors,
     status,
@@ -422,6 +477,11 @@ export let signInPage = async (
     return (pass && await doors.link(t, back(pass.back))) || expired()
   }
   let to = back(field('return'))
+  let way = field('with')
+  if (way) {
+    return await doors.away(way, to) ??
+      addressForm(app, at(to), doors, undefined, 400)
+  }
   let address = field('address')
   if (form.has('code')) {
     return await doors.code(address, field('code'), to) ??
@@ -431,4 +491,114 @@ export let signInPage = async (
   return 'why' in asked
     ? addressForm(app, at(to), doors, asked.why, asked.status)
     : codeForm(app, at(to), doors, asked.address, { letter: asked.letter })
+}
+
+/** What an app's page sends to yaks.app with a person signing in there: the
+ * app as its page looks, the page itself, where they go back to, the space and
+ * app signed in to, and what the browser that began here holds in `BEGAN`. */
+export type Errand = Omit<Look, 'lead'> & {
+  page: string
+  to: string
+  space: string
+  app: string
+  nonce: string
+}
+
+/** The cookie on an app's host saying this browser began a sign-in there. A
+ * handoff to that host is spent without a consent press only by the browser
+ * that holds what its token names. */
+export let BEGAN = '__Host-yak_began'
+
+// How long a sign-in begun at an app is good for, in seconds: a provider's
+// own screens and an app's page both have to be got through in it.
+let BEGUN = 1200
+
+let began = (nonce: string, age = BEGUN) =>
+  `${BEGAN}=${nonce}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`
+
+/** The cookie that forgets a sign-in once it has come back. */
+export let finished: string = began('', 0)
+
+/** Send a browser from an app's page to yaks.app's `path`, with `errand`
+ * sealed in its `app` query. */
+export let sendAway = async (
+  env: Host,
+  secret: string,
+  path: string,
+  errand: Errand,
+): Promise<Response> => {
+  let to = new URL(hostUrl(env, path))
+  let held = { ...errand, until: Date.now() + BEGUN * 1000 }
+  to.searchParams.set('app', await seal('app-signin', held, secret))
+  return new Response(null, {
+    status: 303,
+    headers: { location: to.href, 'set-cookie': began(errand.nonce) },
+  })
+}
+
+/** The errand `t` carries, or null for one that is none or has run out. */
+export let errandIn = async (
+  secret: string,
+  t: string | null | undefined,
+): Promise<Errand | null> => {
+  let held = t
+    ? await opened<Errand & { until: number }>('app-signin', t, secret)
+    : null
+  return held && held.until > Date.now() ? held : null
+}
+
+/** yaks.app's page for a person an app sent there, wearing the app's look:
+ * the passkey button for `passkey` (the errand, posted back with the answer),
+ * or `said`, why signing in failed, and the way back to the app's page. */
+export let awayPage = (
+  env: Host,
+  errand: Errand,
+  doors: { stage: Stage },
+  { passkey, said, status = 200 }: {
+    passkey?: string
+    said?: string
+    status?: number
+  } = {},
+): Response => {
+  let { name, icon, theme } = errand
+  let head = passkey
+    ? `<script type="module" src="${esc(asset(env, '_passkey.js'))}"></script>`
+    : ''
+  return document(
+    { name, icon, theme, head },
+    [
+      why(said),
+      // A passkey signs them in wherever the errand says, so it is said.
+      passkey
+        ? h('p', null, `This signs you in at ${new URL(errand.to).host}.`)
+        : null,
+      passkey
+        ? h(
+          Form,
+          {
+            method: 'post',
+            action: PASSKEY,
+            className: 'SignIn_Ways',
+            hidden: true,
+            'data-passkey': 'sign-in',
+            'data-passkey-options': PASSKEY_OPTIONS,
+          },
+          held('app', passkey),
+          h(Button, { type: 'submit', mod: 'go' }, 'Sign in with a passkey'),
+          h(Form.Hint, { role: 'alert', 'data-passkey-said': '' }),
+        )
+        : null,
+      h(
+        'p',
+        { className: 'SignIn_Or' },
+        h(
+          'a',
+          { href: `${errand.page}?return=${encodeURIComponent(errand.to)}` },
+          'Sign in another way',
+        ),
+      ),
+    ],
+    doors,
+    status,
+  )
 }

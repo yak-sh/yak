@@ -2,17 +2,47 @@
 // (@yaks/platform/signin-page, D-523): the address, the code from the letter,
 // then `me()` on that host, with nothing asked of yaks.app. The same page on
 // the space's address, and the letter's link spent on the host that asked.
+// Google and a passkey happen at yaks.app's own address and hand the browser
+// back to the app signed in, with no press to consent.
 import { line } from '@yaks/query'
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { registration } from '@yaks/connections'
+import { authenticator } from '@yaks/passkey/testing'
 import { connector, fresh, letter, signIn, unique } from './probe.ts'
+import { vaulted } from './testing.ts'
+import { PROVIDERS } from './oidc.ts'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 
+// Google's token endpoint, stood in for: every code is `gina`'s.
+let CLIENT = 'yaks-signin.apps.googleusercontent.com'
+let gina = `${unique('gina')}@example.net`
+let idToken = () =>
+  `e30.${
+    btoa(JSON.stringify({
+      iss: 'https://accounts.google.com',
+      aud: CLIENT,
+      sub: gina,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      email: gina,
+      email_verified: true,
+    })).replaceAll('=', '')
+  }.sig`
+
 let env!: Env
-let k = await fresh({}, (value) => env = value)
+let k = await fresh({
+  ...vaulted(),
+  SIGNIN_FETCH: () =>
+    Promise.resolve(
+      Response.json({ access_token: 'at', id_token: idToken() }),
+    ),
+}, (value) => env = value)
 cleanup(() => k.stop())
+await meta(env).apply([
+  registration(PROVIDERS.google.client, { id: CLIENT, secret: 'shh' }),
+], KERNEL)
 let owner = await signIn(k), agent = connector(k, owner.cookie)
 let app = unique('books')
 await agent.tool('app_new', { slug: app, title: 'Bound Books' })
@@ -165,4 +195,119 @@ test("the app's page on the space's address signs in for the apex", async () => 
   let session = inn.set.find((c) => c.startsWith('yak_session='))!
   ok(session.toLowerCase().includes(`domain=${k.host}`))
   ok((await me(b, `/${app}/api/me`)).person)
+})
+
+// On the app's page, press `way` and follow it to yaks.app's address.
+let sent = async (b: ReturnType<typeof browser>, at: string, way: string) => {
+  let page = read((await b.ask(at)).text)
+  ok(page.querySelector(`button[name=with][value=${way}]`))
+  let root = at.replace('_yaks/signin', '')
+  let away = await b.ask(at, { with: way, return: `${root}?order=7` })
+  equal(away.status, 303)
+  let to = new URL(away.location!)
+  equal(to.host, k.host)
+  return to.pathname + to.search
+}
+
+// Through Google and back to the callback, in the apex's browser.
+let google = async (apex: ReturnType<typeof browser>, begin: string) => {
+  let went = await apex.ask(begin)
+  equal(went.status, 303)
+  let to = new URL(went.location!)
+  equal(to.origin + to.pathname, PROVIDERS.google.authorize)
+  let state = to.searchParams.get('state')!
+  return apex.ask(`/login/google/callback?code=C&state=${state}`)
+}
+
+let path = (href: string) => {
+  let url = new URL(href)
+  return url.pathname + url.search
+}
+
+test("Google from the app's page at its own domain signs in there", async () => {
+  let b = browser(shop), apex = browser(k.host)
+  let back = await google(apex, await sent(b, '/_yaks/signin', 'google'))
+  equal(back.status, 303)
+  equal(new URL(back.location!).host, shop)
+  // No press to consent: the browser that began there is signed in.
+  let inn = await b.ask(path(back.location!))
+  equal([inn.status, inn.location], [303, '/?order=7'])
+  let person = (await me(b, '/api/me')).person!
+  ok(person)
+  equal(await k.dir.seats(person, 'owner'), [])
+})
+
+test('a handoff opened in another browser asks before signing it in', async () => {
+  let apex = browser(k.host)
+  let begin = await sent(browser(shop), '/_yaks/signin', 'google')
+  let back = await google(apex, begin)
+  let other = browser(shop)
+  let inn = await other.ask(path(back.location!))
+  equal(new URL(inn.location!).host, k.host)
+  ok(!inn.set.some((c) => c.startsWith('yak_session=')))
+})
+
+test("Google from the app's page on the space's address signs in there", async () => {
+  let host = `${owner.name}.${k.host}`
+  let b = browser(host), apex = browser(k.host)
+  let back = await google(
+    apex,
+    await sent(b, `/${app}/_yaks/signin`, 'google'),
+  )
+  equal([back.status, back.location], [303, `https://${host}/${app}/?order=7`])
+  ok(back.set.some((c) => c.startsWith('yak_session=')))
+})
+
+test("a passkey from the app's page is answered on yaks.app", async () => {
+  // Somebody with a passkey made on yaks.app.
+  let held = await signIn(k)
+  let device = await authenticator(`https://${k.host}`, held.person)
+  let mine = browser(k.host)
+  let jar: string[] = []
+  let [name, value] = held.cookie.split(/=(.*)/)
+  let kept = async (at: string, fields: Record<string, string> = {}) => {
+    let r = await k.at(k.host, at, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        cookie: [`${name}=${value}`, ...jar].join('; '),
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: String(new URLSearchParams(fields)),
+    })
+    jar = r.headers.getSetCookie().map((c) => c.split(';')[0])
+    return r
+  }
+  let made = await device.create(
+    await (await kept('/login/passkey/add/options')).json(),
+  )
+  await (await kept('/login/passkey/add', { passkey: JSON.stringify(made) }))
+    .body?.cancel()
+
+  let host = `${owner.name}.${k.host}`
+  let at = `/${app}/_yaks/signin`
+  let shown = await mine.ask(await sent(browser(host), at, 'passkey'))
+  let form = read(shown.text).querySelector('form[data-passkey=sign-in]')!
+  let errand = form.querySelector('input[name=app]')!.getAttribute('value')!
+  ok(read(shown.text).body.textContent!.includes(host))
+  let use = async (d: typeof device) => {
+    let asked = await mine.ask('/login/passkey/options', {})
+    let used = await d.get(JSON.parse(asked.text))
+    return mine.ask('/login/passkey', {
+      app: errand,
+      passkey: JSON.stringify(used),
+    })
+  }
+  // Any page on a space's address may run a ceremony for yaks.app, so only
+  // one answered on yaks.app's own origin signs anybody in.
+  let elsewhere = await use({
+    ...device,
+    get: (o) => device.get(o, { origin: `https://${host}` }),
+  })
+  equal(elsewhere.status, 400)
+  let inn = await use(device)
+  equal(
+    [inn.status, inn.location],
+    [303, `https://${host}/${app}/?order=7`],
+  )
 })
