@@ -1,5 +1,6 @@
 import { line, sub } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
+import { GRADES } from '@yaks/model/route'
 import { appendEntry } from './append.ts'
 import { workedOn } from './lease.ts'
 // Delegation is transcript structure, not a process handle. A spawned session
@@ -308,7 +309,8 @@ let delegation = (
           instructions: { type: 'string' },
           model: {
             type: 'string',
-            description: 'model name or existing model entity id',
+            description: 'model name, model entity id, or a tier: ' +
+              GRADES.join(', '),
           },
           effort: { type: 'string' },
         }
@@ -431,7 +433,15 @@ let delegation = (
       // A child is new work. The parent's realtime request is not the child's.
       delete using.realtime
       let models: Bundle[] = []
-      if (args.model != null) {
+      // A tier is routed when the child's first step runs, as `--tier` is.
+      let tier = GRADES.find((grade) => grade == args.model)
+      if (tier) {
+        delete using.provider
+        delete using.model
+        delete using.account
+        using.grade = tier
+        using.work ??= 'code'
+      } else if (args.model != null) {
         // A model is named by its id or by its own name. The provider in force
         // stays only while it serves the model; otherwise the resolver picks
         // one of the model's providers. A name nothing knows yet becomes a
@@ -443,6 +453,9 @@ let delegation = (
         let known = await row(g, said)
         let model = known?.model ? said : identityEid('model', [said])
         using.model = model
+        // A named model is asked for itself, not the parent's tier.
+        delete using.grade
+        delete using.account
         let held = known?.model ? known : await row(g, model)
         if (held && !held.pending) {
           let offers = await g.read(line`.serves .edge.to=${model}`)

@@ -534,3 +534,36 @@ test('a child naming a model nothing knows asks the provider in force, which ser
   assertEquals(await h.g.read(line`.serves .edge.to=${opus.entity.eid}`), [])
   h.close()
 })
+
+test("a child is asked by the tier or the model its spawn names, not its parent's", async () => {
+  let h = await harness()
+  let using = {
+    entity: { eid: 'u' },
+    entry: { session: 'p', seq: 1 },
+    using: { grade: 'strong', work: 'code' },
+  }
+  let calls = ['a', 'b']
+  h.g.apply([
+    { entity: { eid: 'p' }, session: {} },
+    using,
+    ...calls.map((eid, i) => ({
+      entity: { eid },
+      entry: { session: 'p', seq: i + 2 },
+      call: {},
+    })),
+  ])
+  let spawn = sessionTools(h.g).find((t) => t.name == 'spawn')!
+  let asked = async (model: string, call: string) => {
+    let child = await spawn.run({ prompt: 'one', model }, {
+      session: 'p',
+      call: { entity: { eid: call } },
+      entries: [using],
+    }) as string
+    let [input] = await h.g.read(line`.entry.session=${child}&.using&*`)
+    return input.using as Comp
+  }
+  assertEquals(await asked('small', 'a'), { grade: 'small', work: 'code' })
+  let named = await asked('opus', 'b')
+  assertEquals([named.grade, !!named.model], [undefined, true])
+  h.close()
+})
