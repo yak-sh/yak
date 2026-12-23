@@ -308,7 +308,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
             'Resume the chat or record a successful report without starting a turn.',
         },
         machine: str(
-          'A space you own whose tunnel goes to your machine, by its slug. Astra design work selected by the space owner or inherited from the parent’s Astra design runs in yaks.app’s sandbox.',
+          'A space you own whose tunnel goes to your machine, by its slug; omit it to run in yaks.app’s sandbox. Astra design work selected by the space owner or inherited from the parent’s Astra design runs in yaks.app’s sandbox.',
         ),
       },
       required: ['task', 'brief'],

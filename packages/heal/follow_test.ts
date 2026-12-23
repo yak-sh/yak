@@ -76,7 +76,7 @@ let vocab = loadVocab([
   pick(provenanceDoc, 'created'),
   edgeDoc,
   pick(docDoc, 'doc'),
-  pick(taskDoc, 'task', 'started', 'requires', 'blocked'),
+  pick(taskDoc, 'task', 'started', 'requires', 'blocked', 'low_risk'),
   pick(projectDoc, 'project', 'filed'),
   pick(personaDoc, 'person'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
@@ -2860,4 +2860,26 @@ test('a bug a person waits on starts its fixer past the cap', async () => {
   } finally {
     f.close()
   }
+})
+
+// A tracker names a bug's culprit or its spot, never both (@yaks/tracker
+// `placed`), and either one says where the fix goes.
+let marks = async (place: Comp, during?: Comp) => {
+  let at = await fixture()
+  await at.tracker.apply([
+    { entity: { eid: bug }, bug: place, ...during ? { during } : {} },
+  ], {
+    trusted: true,
+  })
+  await at.replay()
+  let [task] = await at.g.get([taskEid(bug)])
+  at.close()
+  return !!task.low_risk
+}
+let spotted = await marks({ spot: 'packages/a/mod.ts:3' })
+let named = await marks({ culprit: identityEid('symbol', ['a']) })
+let nowhere = await marks({})
+let gate = await marks({ spot: 'bench/ci.ts:587' }, { kind: 'ci' })
+test('a new bug that names its culprit or its spot is marked low_risk', () => {
+  equal([spotted, named, nowhere, gate], [true, true, false, false])
 })

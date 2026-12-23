@@ -22,8 +22,8 @@
 // - JSX compiles by the automatic runtime unless the options say otherwise,
 //   as Deno compiles a file naming its `@jsxImportSource`.
 //
-// TODO(D-135458 step 3): once packages resolve through package.json, tsc reads
-// them itself and this goes.
+// TODO(D-418 step 5): once Deno leaves the repo (its globals and resolver),
+// tsc reads the packages itself and this goes.
 
 /** A dependency of a module, as `deno info --json` reports it. */
 export type Dep = {
