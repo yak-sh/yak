@@ -430,6 +430,14 @@ test('an alarm from before the Builder was named clears itself when its space is
   assertEquals(o.ctx.pending.size, 0)
 })
 
+test('wakes that arrive together still take up owed work', async () => {
+  let o = await seeded()
+  await (await posted(o, '/operator/conversation')).text()
+  await Promise.all(o.ctx.pending)
+  let woke = await Promise.all([posted(o, WAKE), posted(o, WAKE)])
+  assertEquals([woke.map((r) => r.status), await armed(o)], [[204, 204], true])
+})
+
 test('a wake starts nothing the Operator of a trashed space owes', async () => {
   let o = await seeded()
   await (await posted(o, '/operator/conversation')).text()

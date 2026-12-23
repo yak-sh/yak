@@ -171,6 +171,8 @@ export class Builder extends Durable {
   #owed?: () => void
   // The answers this incarnation is giving now, until each has been read.
   #asked = 0
+  // Which of those are wakes: nobody waits on one, so it holds no work back.
+  #waking = 0
   // What the object's large reads hold together, through body delivery: a
   // conversation, which can retain transcript rows, helper histories and its
   // rendered reply at once, and the admin's queries (`GRAPH`), whose answer
@@ -269,6 +271,8 @@ export class Builder extends Durable {
     }
     let tally: Tally = new Map()
     this.#asked++
+    let waking = url.pathname == WAKE
+    if (waking) this.#waking++
     let answer
     try {
       answer = await tallying(
@@ -279,7 +283,7 @@ export class Builder extends Durable {
       // An object past the rows it may read or write (@yaks/durable-object
       // `bounded`) answers how long to wait, at whichever door met it.
       if (!stopped(e)) {
-        this.#gone()
+        this.#gone(waking)
         throw e
       }
       answer = refuse(e)
@@ -290,11 +294,12 @@ export class Builder extends Durable {
     }
     if (this.#owed) headers.set(OWED, '1')
     // Under way until its caller has read it (`onceRead`).
-    return onceRead(headed(answer, headers), () => this.#gone())
+    return onceRead(headed(answer, headers), () => this.#gone(waking))
   }
 
-  #gone() {
+  #gone(waking: boolean) {
     this.#asked--
+    if (waking) this.#waking--
   }
 
   async #answer(
@@ -319,9 +324,7 @@ export class Builder extends Durable {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       await this.#stored()
       // The caller wakes us again once it has any other answer still under way.
-      if (this.#asked == 1 && this.#owed && await this.#standing()) {
-        if (this.#asked == 1) this.#resume()
-      }
+      if (this.#asked == this.#waking) await this.#resume()
       return new Response(null, { status: 204 })
     }
     // An app a subscription watches committed (graph.ts `#herald`): each
@@ -1433,14 +1436,19 @@ export class Builder extends Durable {
   // the Operator's start-up run as the answer was read, or on a timer as the
   // handler returned, held a first visit to /manage/checks 81-140 ms
   // (T-149700).
-  #resume() {
+  //
+  // The work is claimed before the directory is asked whether the space
+  // stands, so a wake beside this one never leaves it to neither. A space in
+  // the trash starts nothing: its restore arms the alarm (`/revive`).
+  async #resume() {
     let owed = this.#owed
+    if (!owed) return
     this.#owed = undefined
-    try {
-      owed?.()
-    } catch (e) {
-      caught(e, { request: 'operator resume' })
-    }
+    let work = this.#standing().then((standing) => {
+      if (standing) owed()
+    }).catch((e) => caught(e, { request: 'operator resume' }))
+    this.#ctx.waitUntil?.(work)
+    await work
   }
 
   // Whether the space stands, so its Operator may work: one in the trash
