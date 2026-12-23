@@ -291,11 +291,21 @@ export type Waits = Record<
   }
 >
 
+/** Hears a call that ran out its wait: its name, its first argument, and the
+ * error it fails with once this is done. */
+export type Lapse = (
+  call: string,
+  key: unknown,
+  error: Error,
+) => void | Promise<void>
+
 /**
  * Every method of `target` named in `waits` answers within its wait or the
- * object is reset: `lapse` hears the call and its first argument, and the call
- * fails with `STALLED`. A bucket can answer a read and never send its bytes, so
- * the calls on an answer are bounded too, under the key that was read. A hedged
+ * object is reset: `lapse` hears the call, its first argument and the `STALLED`
+ * error the call fails with once `lapse` is done, in the async context of the
+ * caller, so a report it files carries the caller's tags. A bucket can answer a
+ * read and never send its bytes, so the calls on an answer are bounded too,
+ * under the key that was read. A hedged
  * sibling call for the same key (`loadObject` asks again beside a read still
  * unanswered) that answers after this call began means its caller already has
  * the answer, so the stray call is left pending and no reset follows. A method
@@ -305,7 +315,7 @@ export let fenced = <T extends object>(
   target: T,
   waits: Waits,
   clock: Clock,
-  lapse: (call: string, key: unknown) => void,
+  lapse: Lapse,
 ): T => {
   let answered = new Map<string, number>()
   let note = (key: string) => {
@@ -342,11 +352,17 @@ export let fenced = <T extends object>(
           let key = `${call} ${String(of)}`
           let started = clock.now()
           return new Promise((ok, fail) => {
-            let cancel = clock.after(answer, () => {
+            let cancel = () => {}
+            // Followed as a promise: a `then` runs in its caller's async
+            // context, which a clock's own callback need not.
+            new Promise<void>((due) => {
+              cancel = clock.after(answer, due)
+            }).then(async () => {
               if (keyed && (answered.get(key) ?? -Infinity) > started) return
-              lapse(call, of)
-              fail(new Error(STALLED))
-            })
+              let error = new Error(STALLED)
+              await lapse(call, of, error)
+              throw error
+            }).catch(fail)
             new Promise((held) => held(method.apply(binding, args))).then(
               (value) => {
                 cancel()
@@ -571,7 +587,7 @@ export let fencedBindings = <B extends object>(
   bindings: B,
   waits: Record<string, Waits>,
   clock: Clock,
-  lapse: (binding: string) => (call: string, key: unknown) => void,
+  lapse: (binding: string) => Lapse,
 ): B => {
   let made = new WeakMap<object, object>()
   return new Proxy(bindings, {

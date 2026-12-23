@@ -3,11 +3,12 @@ import { keyed } from '@yaks/sqlite/beside'
 import { writeLog } from '@yaks/sqlite/writes'
 import { keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
-import { mint } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
 import { STALLED } from '@yaks/durable-object/resets'
 import { resolvers } from '@yaks/fp'
 import { clock, equal, ok, test } from '@yaks/testing'
-import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
+import { ACROSS, BRANCH, STORE_STALL, WAKE, WHOLE } from '@yaks/platform/door'
+import { within } from '@yaks/workerd/defects'
 import { EPOCH } from './directory-copy.ts'
 import { Store } from './graph.ts'
 import { KV, slotsOf } from './store-schema.ts'
@@ -155,32 +156,65 @@ test('a store that borrows words starts whole only for a read that names one', a
   await ctx.settled()
 })
 
-test('a start whose bucket reads hang restarts the store, never serving past a rewind', async () => {
-  let { ctx, open, request, expected, owner } = await cookbook()
-  using _db = ctx.storage
-  let time = clock(Date.now())
-  let hung = open({
-    ...testVersion('listing'),
-    CLOCK: time,
-    BLOBS: { get: () => new Promise(() => {}) },
-  } as unknown as ReturnType<typeof testVersion>)
-  let answer = hung.fetch(request('/vocab', owner)).then(
+// The tracker's queue as a Store's invocation has it, and what it was sent.
+let tracker = (taken: () => Promise<void> = () => Promise.resolve()) => {
+  let rows: Bundle[] = []
+  let ERRORS = {
+    send: (batch: Bundle[]) => {
+      rows.push(...batch)
+      return taken()
+    },
+  }
+  return {
+    ERRORS,
+    run: <T>(work: () => T) => within({ ERRORS }, { request: 'Store' }, work),
+    filed: () =>
+      rows.filter((row) => row.error).map((row) => {
+        let { fault, tags } = row.error as {
+          fault: string
+          tags: Record<string, string>
+        }
+        return { fault, store: tags.store, call: tags.call, key: tags.key }
+      }),
+  }
+}
+
+let said = (answer: Promise<Response>) =>
+  answer.then(
     async (r) => [r.status, (await r.json()).message],
     (e) => [500, e.message],
   )
+
+test('a start whose bucket reads hang is reported and restarts the store, never serving past a rewind', async () => {
+  let { ctx, open, request, expected, owner } = await cookbook()
+  using _db = ctx.storage
+  let time = clock(Date.now()), errors = tracker()
+  let hung = open({
+    ...testVersion('listing'),
+    CLOCK: time,
+    ERRORS: errors.ERRORS,
+    BLOBS: { get: () => new Promise(() => {}) },
+  } as unknown as ReturnType<typeof testVersion>)
+  let answer = said(errors.run(() => hung.fetch(request('/vocab', owner))))
   await time.advance(4_000)
-  equal(ctx.pitr.aborts, 0)
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
   await time.advance(2_000)
   equal(await answer, [500, STALLED])
   equal(ctx.pitr.aborts, 1)
+  equal(errors.filed(), [{
+    fault: STORE_STALL,
+    store: name,
+    call: 'BLOBS.get',
+    key: `.store-rewinds/${name}`,
+  }])
   let next = await open().fetch(request(listing, owner))
   equal([next.status, await next.text()], [200, expected])
   await ctx.settled()
 })
 
-test('a bucket read that hangs after the start restarts the store', async () => {
+// A started store erasing a photo, whose bucket never answers the listing.
+let erasing = async (errors: ReturnType<typeof tracker>) => {
   let { ctx, open, request, app, expected, owner } = await cookbook()
-  using _db = ctx.storage
   let time = clock(Date.now())
   let space = mint(), photo = 'a'.repeat(64)
   let rows = [
@@ -194,6 +228,7 @@ test('a bucket read that hangs after the start restarts the store', async () => 
   let store = open({
     ...testVersion('listing'),
     CLOCK: time,
+    ERRORS: errors.ERRORS,
     STORE: namespace(() => Response.json(rows, { headers: { [EPOCH]: '1' } })),
     BLOBS: {
       get: () => Promise.resolve(null),
@@ -210,20 +245,50 @@ test('a bucket read that hangs after the start restarts the store', async () => 
     request('/apply', kernel, [{ entity: { eid: photo }, blob: { bytes: 4 } }]),
   )
   equal(kept.status, 200, await kept.text())
-  let answer = store.fetch(request('/trash/erase', kernel, { eids: [photo] }))
-    .then(
-      async (r) => [r.status, (await r.json()).message],
-      (e) => [500, e.message],
-    )
+  let answer = said(
+    errors.run(() =>
+      store.fetch(request('/trash/erase', kernel, { eids: [photo] }))
+    ),
+  )
   await Promise.race([asked.promise, answer])
+  let next = async () => {
+    let r = await open().fetch(request(listing, owner))
+    equal([r.status, await r.text()], [200, expected])
+    await ctx.settled()
+  }
+  return { ctx, time, listed, answer, next }
+}
+
+test('a bucket read that hangs after the start is reported once and restarts the store', async () => {
+  let errors = tracker()
+  let { ctx, time, listed, answer, next } = await erasing(errors)
+  using _db = ctx.storage
   await time.advance(9_000)
-  equal([listed.length, ctx.pitr.aborts], [1, 0])
+  equal([listed.length, ctx.pitr.aborts, errors.filed()], [1, 0, []])
   await time.advance(1_000)
-  equal(ctx.pitr.aborts, 1)
   equal(await answer, [500, STALLED])
-  let next = await open().fetch(request(listing, owner))
-  equal([next.status, await next.text()], [200, expected])
-  await ctx.settled()
+  equal(ctx.pitr.aborts, 1)
+  let [stall, ...more] = errors.filed()
+  equal([stall.fault, stall.store, stall.call], [
+    STORE_STALL,
+    name,
+    'BLOBS.list',
+  ])
+  ok(stall.key.includes(listed[0]), stall.key)
+  equal(more, [])
+  await next()
+})
+
+test('a stalled store restarts though the report of it hangs too', async () => {
+  let errors = tracker(() => new Promise(() => {}))
+  let { ctx, time, answer, next } = await erasing(errors)
+  using _db = ctx.storage
+  await time.advance(10_000)
+  equal([errors.filed().length, ctx.pitr.aborts], [1, 0])
+  await time.advance(1_000)
+  equal(await answer, [500, STALLED])
+  equal(ctx.pitr.aborts, 1)
+  await next()
 })
 
 test('a fitted private listing checks fresh standing and keeps its policy floor', async () => {

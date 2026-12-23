@@ -475,6 +475,7 @@ import {
   SENT,
   signedQuery,
   STATIC_QUERY,
+  STORE_STALL,
   STORE_TIMEOUT,
   STORE_WAKE_TIMEOUT,
   WAKE,
@@ -525,9 +526,11 @@ import {
   bound,
   caught,
   defect,
+  deliverDefect,
   filed,
   invocationKey,
   refusing,
+  reported as onRecord,
   stopped,
 } from '@yaks/workerd/defects'
 import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
@@ -704,6 +707,9 @@ let BUCKET_WAITS = {
   list: 10_000,
 }
 let QUEUE_WAITS = { send: 10_000 }
+// How long a stalled Store waits for its report to be taken before it
+// restarts: the queue can be stuck along with the call that stalled.
+let STALL_REPORT_WAIT = 1_000
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -1570,18 +1576,12 @@ export class Store extends Durable {
     // Every bucket and queue call the Store makes, its traces, eid filter,
     // uploads and mover included, answers within its wait or the object
     // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is fenced.
-    let lapse = (binding: string) => (call: string, key: unknown) => {
-      console.warn(
-        'yak store stalled',
-        JSON.stringify({ store: this.#name(), binding, call, key }),
-      )
-      this.#ctx.abort?.(STALLED)
-    }
     bind = fencedBindings(
       bind,
       { BLOBS: BUCKET_WAITS, ERRORS: QUEUE_WAITS },
       clockOf(time),
-      lapse,
+      (binding) => (call, key, error) =>
+        this.#stall(`${binding}.${call}`, key, error),
     )
     this.#bind = bind
     this.#rules = rules
@@ -9196,7 +9196,7 @@ export class Store extends Durable {
   // the sales it has to put back. An instance's bucket reads can hang while
   // the next instance's answer at once, so one still waiting after REWIND_WAIT
   // restarts the object, in words its callers send again on. The door reports
-  // it, since a report sent from here can hang with the reads. Live, both
+  // it too, since a report sent from here can hang with the reads. Live, both
   // reads and the report hung for over a minute while the object's answers and
   // its calls to other objects went out (bug 9e9b3e3e, 2026-12-22 14:53 UTC).
   #readRewind(name: string) {
@@ -9206,12 +9206,42 @@ export class Store extends Durable {
       reading.then((held) => ({ held })),
       REWIND_WAIT,
       clockOf(this.#time),
-    ).then((read) => {
+    ).then(async (read) => {
       if (read) return read.held
-      console.warn('yak store stalled', JSON.stringify({ store: name }))
-      this.#ctx.abort?.(STALLED)
-      throw new Error(STALLED)
+      let error = new Error(STALLED)
+      await this.#stall('BLOBS.get', `.store-rewinds/${name}`, error)
+      throw error
     })
+  }
+
+  #stalling?: Promise<void>
+
+  // A call that never answered: file it, then restart the object. Calls that
+  // stall together are one stall. `error` is what the call fails with, on file
+  // here, so no catch it passes files it again. The line is what is left when
+  // the report cannot be sent.
+  #stall(call: string, asked: unknown, error: Error): Promise<void> {
+    onRecord(error)
+    return this.#stalling ??= (async () => {
+      let store = this.#name()
+      // A queue send's rows are no key.
+      let key = typeof asked == 'string'
+        ? asked
+        : Array.isArray(asked)
+        ? undefined
+        : JSON.stringify(asked)
+      console.warn('yak store stalled', JSON.stringify({ store, call, key }))
+      await within(
+        deliverDefect(
+          new Error(`The Store restarted: ${call} did not answer`),
+          { store, call, key },
+          { fault: STORE_STALL },
+        ).catch((e) => console.error('yak store stall not reported', e)),
+        STALL_REPORT_WAIT,
+        clockOf(this.#time),
+      )
+      this.#ctx.abort?.(STALLED)
+    })()
   }
 
   #rewindMark(): { id: string; orders?: number } | null {

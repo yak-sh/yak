@@ -23,6 +23,8 @@ import { directory } from './directory.ts'
 import { EPOCH } from './directory-copy.ts'
 import { caught, within } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
+import { STALLED } from '@yaks/durable-object/resets'
+import { STORE_STALL } from '@yaks/platform/door'
 import type { Bundle, Comp } from '@yaks/graph'
 
 // Every store door here sends again without pausing.
@@ -59,6 +61,25 @@ let rethrown = async (filed: boolean) => {
 
 test('an error thrown on an answer the store filed is not filed again', async () => {
   assertEquals([await rethrown(true), await rethrown(false)], [0, 1])
+})
+
+test('a store that restarted on a stall is filed under the stall, and asked again', async () => {
+  let reports: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (rows: Bundle[]) => (reports.push(...rows), Promise.resolve()),
+    },
+  }
+  let { store } = storeOf([new Error(STALLED), 'ok'], 'ada/cookbook')
+  let answer = await within(env, {}, () => store('/query'), clock())
+  assertEquals(await answer.text(), 'ok')
+  assertEquals(
+    reports.filter((row) => row.error).map((row) => {
+      let { fault, tags } = row.error as { fault: string; tags: Comp }
+      return [fault, tags.store]
+    }),
+    [[STORE_STALL, 'ada/cookbook']],
+  )
 })
 
 test('a request sums statement counts from each store response', async () => {

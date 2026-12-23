@@ -64,6 +64,7 @@ import {
 import {
   opaque,
   retried,
+  stalled,
   unserved,
   untouched,
 } from '@yaks/durable-object/resets'
@@ -458,6 +459,11 @@ let STORE_WAIT = 'store_wait'
  * caller waited on it: a stalled store is one bug, not one for each door
  * that met it. */
 export let STORE_TIMEOUT = 'store graph timeout'
+
+/** The fault a Store that restarted itself, because a call it waited on never
+ * answered, is filed under: by the Store, which knows the call, and by the
+ * door that met the restart, since the Store's own report can be stuck too. */
+export let STORE_STALL = 'store stalled'
 
 /** The fault a Store that held a wake (`WAKE`) past its caller's wait on a
  * fresh stub is filed under, with what it was waiting on then. */
@@ -1065,7 +1071,11 @@ export let storeOf = (
   }
   return relaying(resending(doorOf(open, name, app), {
     report: (e, path) =>
-      defect(e, { request: `store ${path.split('?')[0]}`, store: name }),
+      defect(
+        e,
+        { request: `store ${path.split('?')[0]}`, store: name },
+        stalled(e) ? { fault: STORE_STALL } : {},
+      ),
     // Report a store still behind under the word it refused. A resend the
     // newer code answered reports nothing.
     settled: (failure, path) => {

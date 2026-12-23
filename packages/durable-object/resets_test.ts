@@ -1,3 +1,4 @@
+import { resolvers } from '@yaks/fp'
 import { clock, equal, test } from '@yaks/testing'
 import { fenced, fencedBindings, STALLED } from './resets.ts'
 
@@ -21,6 +22,26 @@ test('a call that never answers within its wait names the stall and fails with S
   await time.advance(2_000)
   equal(await answer, STALLED)
   equal(lapsed, [['get', 'k']])
+})
+
+test('a stalled call fails once its lapse is done, with the error the lapse heard', async () => {
+  let time = clock(0), told = resolvers<void>()
+  let heard: Error[] = [], failed: unknown[] = []
+  let bucket = fenced(
+    { get: (_key: string) => new Promise<string>(() => {}) },
+    { get: 10_000 },
+    time,
+    (_call, _key, error) => {
+      heard.push(error)
+      return told.promise
+    },
+  )
+  let answer = bucket.get('k').catch((e) => failed.push(e))
+  await time.advance(11_000)
+  equal([heard.length, failed.length], [1, 0])
+  told.resolve()
+  await answer
+  equal(failed[0] == heard[0], true)
 })
 
 test('a hedged read whose sibling answers is not a stall', async () => {
@@ -139,7 +160,7 @@ let bodies = (...answers: (() => Promise<string>)[]) => {
     },
     { get: { answer: 100, body: ({ size = 0 }) => ({ text: 100 * size }) } },
     time,
-    (...lapse) => lapses.push(lapse),
+    (call, key) => void lapses.push([call, key]),
   )
   return { time, lapses, bucket }
 }
