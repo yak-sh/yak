@@ -12,13 +12,15 @@ import { line } from '@yaks/query'
 import { posterKey } from './blob-posters.ts'
 import { sizesPrefix } from './blob-images.ts'
 
-/** What an erase took: every entity it erased, and which of them were
- * uploads whose bytes go too. */
-export type Erased = { erased: string[]; uploads: string[] }
-
-/** What an erase answers the app: the entities, and the uploads' files and
- * the bytes they freed in the space's storage. */
-export type Freed = Erased & { files: number; bytes: number }
+/** What an erase answers the app: every entity it erased, which of them were
+ * uploads, and the uploads' files and the bytes they freed in the space's
+ * storage. */
+export type Freed = {
+  erased: string[]
+  uploads: string[]
+  files: number
+  bytes: number
+}
 
 /** Writes the deletes as the caller, so the app's rules and the platform's
  * effects on a delete (`delete_upload`) run as for any delete. */
@@ -45,14 +47,17 @@ let blobOf = (b: Bundle) =>
  * still standing are deleted through `write`, then they and every attachment
  * naming an upload among them leave the trash and history
  * (@yaks/graph/trash `purgeEntities`). Unrelated rows deleted beside them stay
- * recoverable. The uploads' bytes are the host's to drop ({@link dropUploads}). */
+ * recoverable. The uploads' bytes are the host's to `drop` ({@link dropUploads}),
+ * answering how many that freed. They go while the trash still names the
+ * uploads, so an erase cut off there finds them again when it is retried. */
 export let erase = async (
   graph: Graph,
   eids: string[],
   write: Write,
-): Promise<Erased> => {
+  drop: (shas: string[]) => number | Promise<number> = () => 0,
+): Promise<Freed> => {
   let ids = [...new Set(eids)]
-  if (!ids.length) return { erased: [], uploads: [] }
+  if (!ids.length) return { erased: [], uploads: [], files: 0, bytes: 0 }
   let standing = (await graph.get(ids)).filter((b) => !dead(b))
   let naming = graph.vocab.comp('attachment')
     ? await graph.read(line`.attachment.blob=${ids}`)
@@ -77,8 +82,9 @@ export let erase = async (
         .map((b) => b.entity.eid),
     ]),
   ]
+  let bytes = uploads.length ? await drop(uploads) : 0
   await purgeEntities(graph, erased)
-  return { erased, uploads }
+  return { erased, uploads, files: uploads.length, bytes }
 }
 
 /** Remove each upload's bytes from `objects` under the app's `prefix`, and

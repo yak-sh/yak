@@ -10,7 +10,6 @@ import { json } from '@yaks/api'
 import { appReader, vouchOf, writer } from '@yaks/platform/app-authority'
 
 import { type Restored, trashPage } from '@yaks/platform/trash-wire'
-import type { Freed } from '@yaks/platform/upload-erase'
 
 /** The Store's trash doors (`trashDoor`). */
 export let TRASH_DOORS = [
@@ -77,9 +76,7 @@ export let trashDoor = async (
       throw new Refused('this store cannot erase')
     }
     let { erase } = await import('@yaks/platform/upload-erase')
-    let out = await erase(graph, eidsOf(eids), as)
-    let bytes = out.uploads.length && drop ? await drop(out.uploads) : 0
-    return json({ ...out, files: out.uploads.length, bytes } satisfies Freed)
+    return json(await erase(graph, eidsOf(eids), as, drop))
   }
   if (url.pathname == '/trash/purge-entities') {
     if (!graph.storage.purgeTrash) {

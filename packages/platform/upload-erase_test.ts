@@ -52,9 +52,28 @@ test('erasing an upload already in the trash takes it out for good', async () =>
   equal([await trashed(B), await trashed('use-b')], [0, 0])
 })
 
+test('an erase cut off while its bytes are dropped finishes when it is retried', async () => {
+  let { g, write, trashed } = await album()
+  let cut = await erase(g, [A], write, () => {
+    throw new Error('restarted')
+  }).catch((e) => e.message)
+  equal(cut, 'restarted')
+  let dropped: string[][] = []
+  let out = await erase(g, [A], write, (shas) => (dropped.push(shas), 4))
+  equal(dropped, [[A]])
+  equal([out.uploads, out.files, out.bytes], [[A], 1, 4])
+  equal(out.erased.toSorted(), [A, 'use-a', 'use-a2'])
+  equal([await trashed(A), await trashed('use-a')], [0, 0])
+})
+
 test('erasing a row of the app’s own erases it and frees no bytes', async () => {
   let { g, write, trashed } = await album()
-  equal(await erase(g, ['note'], write), { erased: ['note'], uploads: [] })
+  equal(await erase(g, ['note'], write), {
+    erased: ['note'],
+    uploads: [],
+    files: 0,
+    bytes: 0,
+  })
   equal([(await g.read('.note')).length, await trashed('note')], [0, 0])
 })
 

@@ -5,6 +5,7 @@ import { keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
 import { STALLED } from '@yaks/durable-object/resets'
+import { resolvers } from '@yaks/fp'
 import { clock, equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
 import { EPOCH } from './directory-copy.ts'
@@ -49,7 +50,7 @@ let cookbook = async (access = 'public') => {
     new Request('http://store' + WAKE, {
       headers: { 'x-store': name, 'x-yak-kernel': '1' },
     })
-  return { ctx, open, wake, request, row, expected, owner, person }
+  return { ctx, open, wake, request, app, row, expected, owner, person }
 }
 
 let read = async (answer: Response) =>
@@ -172,6 +173,54 @@ test('a start whose bucket reads hang restarts the store, never serving past a r
   await time.advance(2_000)
   equal(await answer, [500, STALLED])
   equal(ctx.pitr.aborts, 1)
+  let next = await open().fetch(request(listing, owner))
+  equal([next.status, await next.text()], [200, expected])
+  await ctx.settled()
+})
+
+test('a bucket read that hangs after the start restarts the store', async () => {
+  let { ctx, open, request, app, expected, owner } = await cookbook()
+  using _db = ctx.storage
+  let time = clock(Date.now())
+  let space = mint(), photo = 'a'.repeat(64)
+  let rows = [
+    { entity: { eid: space }, space: { slug: 'ada', store: 'ada' } },
+    {
+      entity: { eid: app },
+      app: { space, slug: 'cookbook', store: name, access: 'public' },
+    },
+  ]
+  let listed: string[] = [], asked = resolvers<void>()
+  let store = open({
+    ...testVersion('listing'),
+    CLOCK: time,
+    STORE: namespace(() => Response.json(rows, { headers: { [EPOCH]: '1' } })),
+    BLOBS: {
+      get: () => Promise.resolve(null),
+      put: () => Promise.resolve(null),
+      list: ({ prefix }: { prefix: string }) => {
+        listed.push(prefix)
+        asked.resolve()
+        return new Promise(() => {})
+      },
+    },
+  } as unknown as ReturnType<typeof testVersion>)
+  let kernel = { 'x-yak-kernel': '1' }
+  let kept = await store.fetch(
+    request('/apply', kernel, [{ entity: { eid: photo }, blob: { bytes: 4 } }]),
+  )
+  equal(kept.status, 200, await kept.text())
+  let answer = store.fetch(request('/trash/erase', kernel, { eids: [photo] }))
+    .then(
+      async (r) => [r.status, (await r.json()).message],
+      (e) => [500, e.message],
+    )
+  await Promise.race([asked.promise, answer])
+  await time.advance(9_000)
+  equal([listed.length, ctx.pitr.aborts], [1, 0])
+  await time.advance(1_000)
+  equal(ctx.pitr.aborts, 1)
+  equal(await answer, [500, STALLED])
   let next = await open().fetch(request(listing, owner))
   equal([next.status, await next.text()], [200, expected])
   await ctx.settled()
