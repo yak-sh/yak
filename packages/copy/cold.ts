@@ -29,9 +29,25 @@ export let coldAsk = ({ text, for: audience }: Page): string =>
     text.trim(),
   ].join('\n')
 
-let plain = (s: string) =>
-  s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
-    .replace(/\s+/g, ' ').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
+let tidy = (s: string) =>
+  s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ').replace(/^[\s"']+|[\s"']+$/g, '')
+let plain = (s: string) => tidy(s).toLowerCase()
+
+let segments = new Intl.Segmenter(undefined, { granularity: 'word' })
+let isWord = (s: string) =>
+  [...segments.segment(s)].filter((part) => part.isWordLike).length == 1
+
+// Whether a line shows `word` as a label of its own, not as part of a longer
+// one. A browser runs inline controls together ("RefreshAgent guide"), so a
+// label may touch its neighbor, but a space joins words of one label.
+let labels = (line: string, word: string) => {
+  let parts = line.split(word)
+  return parts.slice(1).some((after, i) =>
+    !/\s$/.test(parts[i]) && !/^[\s\p{Ll}]/u.test(after) &&
+    !(/^\p{Ll}/u.test(word) && /\p{L}$/u.test(parts[i]))
+  )
+}
 
 /// odd('{"odd": [{"line": "No photos, ever!", "why": "nobody asked"}, {"line": "made up", "why": "x"}]}', { text: 'Gallery\nNo photos, ever!' }) -> [{ line: 'No photos, ever!', why: 'nobody asked' }]
 /** The odd lines a cold reader's reply names that the page holds. A line
@@ -62,12 +78,21 @@ export let odd = (reply: string, { text }: Page): Odd[] => {
 }
 
 /// onPage([{ line: 'No photos, ever!', why: 'nobody asked' }, { line: 'Elsewhere', why: 'x' }], 'Gallery\nNo photos, ever!') -> [{ line: 'No photos, ever!', why: 'nobody asked' }]
+/// onPage([{ line: 'health', why: 'a key' }], 'Spiritual health') -> []
 /** The odd lines a page's text holds, however it spaces, cases or quotes
  * them: what a read of an app's words ({@link appWords}) names of one of its
- * pages. */
+ * pages. A single word is held only where it is a label of its own, as written
+ * or in capitals: a key such as `health` is not the label "Spiritual health",
+ * nor `settings` the label "Settings". */
 export let onPage = (lines: Odd[], text: string): Odd[] => {
   let page = plain(text)
-  return lines.filter(({ line }) => plain(line) && page.includes(plain(line)))
+  let rows = text.split(/[\n\t]/).map(tidy)
+  return lines.filter(({ line }) => {
+    let said = tidy(line)
+    return isWord(said)
+      ? rows.some((row) => labels(row, said) || labels(row, said.toUpperCase()))
+      : said && page.includes(plain(said))
+  })
 }
 
 /** A cold reader over `ask`, one model call per page: `ask` sends the
@@ -95,8 +120,10 @@ export let isWorded = (path: string): boolean =>
 let comments = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/.*$/gm
 
 let hidden = /<(script|style|template)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi
+// Not `data-copy-title` or another attribute that ends in one of these names:
+// its value is a key, which no visitor sees.
 let named =
-  /\b(?:placeholder|title|alt|aria-label|label)\s*=\s*(?:"([^"{}]+)"|'([^'{}]+)')/g
+  /(?<![\w-])(?:placeholder|title|alt|aria-label|label)\s*=\s*(?:"([^"{}]+)"|'([^'{}]+)')/g
 let between = />([^<>{}]*\p{L}[^<>{}]*)</gu
 let entity = (s: string) =>
   s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')

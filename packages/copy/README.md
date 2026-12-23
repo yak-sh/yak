@@ -314,7 +314,8 @@ An app no browser has opened is read from its files: `appWords(files)` is the
 words its pages show (`copy.json`'s snippets, the text and worded attributes of
 markup, the text between JSX tags), a line each, and `isWorded(path)` says which
 files hold any. `onPage(odd, text)` keeps the lines of such a read that one page
-shows.
+shows. A single word counts as shown only where it is a label of its own, so a
+key such as `health` is not taken for the label "Spiritual health".
 
 ```ts
 import { appWords, isWorded, onPage } from '@yaks/copy'

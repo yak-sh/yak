@@ -52,6 +52,23 @@ suite('a cold reader', ({ it }) => {
       ['x'],
     ))
 
+  it('takes a single word only for a label of its own, never for part of one', () => {
+    let held = (line: string, text: string) =>
+      onPage([{ line, why: 'x' }], text).length == 1
+    let text = 'Home\nSpiritual health\nSpiritual gifts\nSettings\nREFRESH'
+    equal(['health', 'gifts', 'settings'].filter((l) => held(l, text)), [])
+    equal(['Settings', '“Settings”', 'Refresh'].map((l) => held(l, text)), [
+      true,
+      true,
+      true,
+    ])
+    equal(held('spiritual  Health', text), true)
+    // Inline controls run together in a browser's text.
+    equal(held('Refresh', 'RefreshAgent guide'), true)
+    equal(held('Settings', 'HomeSettings'), true)
+    equal(held('health', 'Unhealthy'), false)
+  })
+
   it("is shown an app's words: its copy, markup and JSX, never its code", () => {
     let cases: [string, Record<string, string>, string][] = [
       ['copy snippets and lists', {
@@ -66,6 +83,10 @@ suite('a cold reader', ({ it }) => {
         'main.tsx':
           `<input placeholder="Search recipes" aria-label='Search' value={q} />`,
       }, 'Search recipes\nSearch'],
+      ['no copy key or other data attribute', {
+        'index.html':
+          '<a data-copy-title="settings" data-label="health" title="Your settings">Open</a>',
+      }, 'Open\nYour settings'],
       ['no code, nor a copy file that is not JSON yet', {
         'copy.json': '{"a": ',
         'app.ts': 'let a = b < c && d > e',
