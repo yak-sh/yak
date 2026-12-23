@@ -20,7 +20,7 @@ let kill = (type: string, status: string) => ({
   sum: { requests: 2 },
 })
 
-let asked: Record<string, string>[] = []
+let asked: Record<string, unknown>[] = []
 let answers = [[
   kill('alarm', 'exceededCpu'),
   kill('hibernation', 'exceededMemory'),
