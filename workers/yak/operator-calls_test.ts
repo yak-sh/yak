@@ -91,9 +91,11 @@ let signer = await crypto.subtle.generateKey('Ed25519', true, [
 ]) as CryptoKeyPair
 let b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)))
 
+let RETIRING = '+18885550111'
+
 let fixture = async () => {
   let p = platform('calls', {
-    PHONE_SENDER: { via: 'telnyx', number: NUMBER },
+    PHONE_SENDER: { via: 'telnyx', number: NUMBER, retiring: [RETIRING] },
     TELNYX_API: telnyxApi.url,
     TELNYX_API_KEY: 'a-key',
     TELNYX_PUBLIC_KEY: b64(
@@ -197,7 +199,9 @@ test('everyone the platform knows by number is answered, streamed to the stream 
   )
   equal(await ring(ANA), ['answer'])
   equal(await ring('+12695550199'), ['reject'])
-  // A call to another number is not the Operator's to take.
+  // The number it is retiring is still answered; any other is not the
+  // Operator's to take.
+  equal(await ring(JEFF, RETIRING), ['answer'])
   equal(await ring(JEFF, '+18885550100'), [])
 })
 

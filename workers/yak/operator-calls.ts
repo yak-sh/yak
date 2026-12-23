@@ -91,7 +91,7 @@ import { apex } from '@yaks/platform/host'
 import { clockItem, timePolicy } from '@yaks/platform/local-time'
 import { safetyStance } from '@yaks/platform/operator-safety'
 import { countedSpend } from './meter.ts'
-import { phoneAt } from './phones.ts'
+import { phoneAt, platformAt } from './phones.ts'
 import {
   CALL_MODELS,
   isOn,
@@ -288,7 +288,8 @@ export let rang = async (env: Env, via: string, ring: Ring) => {
   let phone = await phoneAt(env)
   let options = phone?.transport()
   if (options?.via != via || !phone?.caller) return
-  if (!options.number || ring.to != options.number) return
+  // A number it is retiring still answers, as it does a text.
+  if (!options.number || !await platformAt(env, ring.to, phone)) return
   let caller = phone.caller()
   let who = await reached(env, ring)
   if (!who) return await caller.reject(ring.id)
