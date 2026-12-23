@@ -980,6 +980,9 @@ the runtime's bindings and compiled WebAssembly.
   seconds to put on the space. `./compiler-toolkit` says which toolkit a release
   was compiled with and whether it is behind. `./package-files` serves the
   modules compiles share, kept by `./shared-files`.
+- `./workbench`: `workbenches(host)` runs each person's sandbox in a space, and
+  each app store's, over the directory and spend counter its host lends: the
+  hold on a place, the grant its commands wear, the seconds it is billed.
 - `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
   and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
   container reaches it by.

@@ -1,0 +1,669 @@
+// The sandbox, called the workbench in code (T-34264): a person's private
+// container in a space, where an agent runs commands and keeps files while it
+// works: a script over an attachment, an API call, a compile whose artifact is
+// shipped into an app as ordinary files. It is the sandbox workspace this host lends
+// file-and-command tools through @yaks/sandbox/cloudflare; computers and sandbox
+// provisioning are separate from that Workspace interface.
+//
+// Owner, 2026-09-05: "and can we also give the agent some sandbox tools so
+// they could compile rust, etc. if they needed to?"
+//
+// One sandbox per person per space (T-37893), so a person's Operator and
+// the same person's own agent over the connector reach one workbench rather
+// than two. It is a Cloudflare Container behind a Durable
+// Object (`@cloudflare/sandbox`), which the deploy provisions from
+// the stable sandbox/base/Dockerfile image: Cloudflare's own sandbox image plus pinned
+// Rust, Python, Go and Zig toolchains — `zig cc` is the C and C++ path to
+// wasm — and `wasm-bindgen` and `wasm-opt` beside them. Nothing rarer than
+// those, because an image is disk, disk is money, and every megabyte of it is
+// pulled before the first command runs; a build that wants something else
+// installs it for the session with apt or a registry, and the container it
+// installed into keeps it until it sleeps, after retaining its changed files.
+//
+// The binding is typed, never imported, the way every other binding in this
+// kernel is (env.ts). @cloudflare/sandbox is a Worker package: it imports
+// `cloudflare:workers`, which Deno cannot load, so a value import here would
+// take every test that reaches a tool down with it. The one place its name
+// appears as a value is yak-sandbox's entry (workers/yak/sandbox), the Worker
+// that holds the Durable Object class and its container, where no test looks. What that costs is the two lines of
+// `getSandbox` we actually use — the object per name and the idle timeout —
+// written out below beside the SDK function each mirrors.
+//
+// What it costs, and who says so. A container bills for the wall time it is
+// awake, so the seconds counted here are the seconds from the first sandbox
+// call in a build to the moment the build lets it go ({@link Spend}) — the
+// figure Cloudflare bills on, not a sum of command durations. Past
+// {@link BUDGET} the tools refuse in a sentence, the way every other ceiling
+// on this platform refuses (@yaks/platform/standing): the person reading it
+// asked for an app, not for a stack trace. The month's seconds land on
+// `meter.seconds` (meter.ts `countedSpend`) — its own property beside `models`,
+// because a model call and a container-second are billed separately and one
+// number made of both is a number nobody can add up.
+//
+// What keeps it from running forever: @yaks/sandbox/cloudflare `SLEEP`. The
+// container sleeps on its own after that long idle, which is where the
+// billing stops. Shutdown retains changed files in R2; the next call restores
+// them.
+// Processes end at shutdown. Snapshots have no expiry or automatic purge.
+//
+// Its network is the whole internet. It is the person's box: whatever runs in
+// it runs because they or their agent asked, and an agent a prompt has turned
+// already acts as them, sandbox or not. So a list of hosts it may reach
+// protected nothing, and stopped it cloning from GitHub. Only HTTP to this
+// platform and its spaces' addresses passes through the kernel on its way out
+// (workers/yak/sandbox, `SandboxOutbound`); the rest leaves the container
+// directly.
+//
+// It is signed in as the caller (T-34387) without holding the caller's token.
+// Every command runs with `YAKS_HOST` and `YAKS_TOKEN` in its environment, and
+// `YAKS_TOKEN` is a placeholder: a sentinel (@yaks/secrets) made for this one
+// container ({@link placeholder}). On its way to this platform, or to its
+// space's Git door, the kernel puts the token of the grant the container
+// wears (grants.ts) in its Authorization header ({@link swapped}), as an app's calls out get
+// a connection's key (./outbound.ts, @yaks/egress); sent anywhere else it stays
+// a placeholder. So the `yak` CLI
+// the live platform supplies, and plain `curl`, reach the platform's own door
+// as the person whose build this is, narrowed to this space. One grant per
+// container rather than one per command ({@link signed}), and it dies with the
+// container ({@link destroyed}). The placeholder rides the SDK's per-invocation
+// env and is never exported into a shell.
+import { type Line } from '@yaks/query'
+import {
+  type Box,
+  type CloudflareProvider,
+  cloudflareProvider,
+  hold,
+  type Holds,
+  holds,
+  type Lending,
+  lending,
+  named,
+  NAP,
+  POOL_BUSY,
+  type Sandboxes,
+  TIMEOUT,
+} from '@yaks/sandbox/cloudflare'
+import { granted, Refused } from '@yaks/egress'
+import { DOORS } from '@yaks/git/address'
+import { sentinel } from '@yaks/secrets'
+import { META_STORE } from './directory.ts'
+import type { Space } from './directory-types.ts'
+import type { Fetcher } from './door.ts'
+import { AWAKE } from './plans.ts'
+import { WOKE } from './operator-timing.ts'
+import { evicted, jittered, retried } from '@yaks/durable-object/resets'
+import type { Namespace } from '@yaks/durable-object/door'
+import type { Clock } from '@yaks/fp'
+import { type Grant, ledger, mint, type Rows, tokenOf } from './grants.ts'
+import { apex, type Host, spaceHost, url } from './host.ts'
+import { refuse } from '@yaks/tools/arguments'
+import { refusedSpend, sandboxBusy } from './standing.ts'
+import { caught } from '@yaks/workerd/defects'
+import { elapsed, valuesOnly } from '@yaks/workerd/hops'
+import { type Meta } from './meta.ts'
+import type { Bundle } from '@yaks/graph'
+import type { Workspace } from '@yaks/machine'
+
+/**
+ * The container time one build has spent, and when it started spending it.
+ * `since` is null until the first sandbox call: a build that never reaches
+ * for the workbench costs nothing and counts nothing.
+ *
+ * It is a mutable object on purpose: the tools that spend it are rows in the
+ * platform table (tools.ts), and the call that pays for it (tools.ts `bench`)
+ * reads what they spent.
+ */
+export type Spend = {
+  since: number | null
+  // The grant this build's commands run under, asked for once and awaited by
+  // every command after ({@link signed}). It sits here rather than in a
+  // closure because it belongs to the build, exactly as the seconds do.
+  signing?: Promise<Record<string, string>>
+  person?: string
+}
+
+export let spending = (): Spend => ({ since: null })
+
+/** The seconds a build has held the container awake, rounded up — and never
+ * zero once it has one, because a container that woke at all cost more than a
+ * second of somebody's machine to start. */
+export let seconds = (s: Spend, now: number = Date.now()): number =>
+  s.since == null ? 0 : Math.max(1, Math.ceil((now - s.since) / 1000))
+
+/** The most container time one build may spend. Ten minutes is a Rust
+ * release build with room to spare, and a runaway loop stopped well before
+ * it costs anything anybody would notice. */
+export let BUDGET: number = 600
+
+/** Where the `yaks` CLI and `curl` inside the container aim: this platform as
+ * a whole origin, since what a script pastes into curl is `$YAKS_HOST/mcp`. */
+export let sandboxHost = (env: Host = {}): string => url(env)
+export let HOST: string = sandboxHost()
+
+/** A container by its Durable Object's id: what its calls out are said to
+ * come from (workers/yak/sandbox), and so what the ledger knows it by. */
+export let idOf = (sandboxes: Sandboxes, name: string): string =>
+  String(sandboxes.idFromName(name))
+
+// The secret's bytes, one array per secret: @yaks/secrets keeps the HMAC key
+// it imports under the salt array it is handed (sentinel.ts `signing`), so
+// fresh bytes each call would import the key again for every placeholder.
+let salts = new Map<string, Uint8Array>()
+let salt = (secret: string) => {
+  let held = salts.get(secret)
+  if (!held) salts.set(secret, held = new TextEncoder().encode(secret))
+  return held
+}
+
+/** What a container holds in place of its grant's token: a sentinel of its id
+ * under the platform's secret. It names the container rather than the grant,
+ * so a process started under one grant still calls in after the next is
+ * minted, and only the container it was made for can have it swapped. */
+export let placeholder = (secret: string, container: string): Promise<string> =>
+  sentinel(salt(secret), `sandbox:${container}`)
+
+/** How long the grant in the container's environment lives, in hours: the
+ * whole build budget plus the nap that outlasts it, so the token is alive for
+ * as long as anything in the container could still be running and dead soon
+ * after. Well under the day grants.ts allows at most. */
+export let LIFE: number = (BUDGET + NAP) / 3600
+
+/** No container bound here — the workerd probes and a test run, where the
+ * binding does not exist. Said as a sentence, because a model reads it. */
+export let NO_BOX: string =
+  'No sandbox is running here: the sandbox is a container and ' +
+  'this runtime has none. Work through the other tools, and write an app ' +
+  'in files a browser runs — html, css and js — so nothing needs compiling.'
+
+// The holds this isolate has made, per container binding (@yaks/sandbox/
+// cloudflare `hold`): a call whose person already holds a place with more
+// than half of it left reads no `lent` row, so a stalled directory read is paid
+// once in a hold rather than in every sandbox call (bug 860dea81).
+let made = new WeakMap<object, Holds>()
+let holdsOf = (ns: object) => {
+  let had = made.get(ns)
+  if (!had) made.set(ns, had = holds())
+  return had
+}
+
+/** What a build says when it has spent its sandbox time. */
+let overBudget = (spent: number) =>
+  `This build has used ${spent} seconds of sandbox time and each build gets ` +
+  `${BUDGET}. Your deployed changes are still live, and you can keep editing app files. ` +
+  'Ask to continue in a new build if you need more sandbox time.'
+
+/** What a grant is made and unmade with: the secret it is sealed under and
+ * the ledger it is written in (grants.ts). */
+export type Keys = Host & {
+  SESSION_SECRET?: string
+  OAUTH_KV?: unknown
+  DIRECTORY?: Fetcher
+}
+
+/** What running a sandbox takes from a host's environment. */
+export type Bound = Keys & {
+  WORKBENCH?: Sandboxes
+  STORE?: unknown
+  META?: Meta
+  CLOCK?: Clock
+}
+
+// A call into a box or its workspace, sent again while the runtime resets
+// the object, each pause waited out on the env's clock.
+let retrying = (env: Bound) => <T>(send: () => T | Promise<T>) =>
+  elapsed(
+    'workbench_wait',
+    async () => {
+      try {
+        return await retried(send, true, evicted, jittered(env.CLOCK))
+      } catch (error) {
+        if (error instanceof Error && error.message == POOL_BUSY) {
+          throw refuse('unavailable', POOL_BUSY)
+        }
+        throw error
+      }
+    },
+  )
+
+// Workbench owns persistence across idle shutdowns as well as disposal. Each
+// of its workspace RPCs restores a cold filesystem before it runs, so a call
+// is one round trip; its prepare RPC does only that, which `workbench` times
+// as the wake.
+let prepared = (_ref: unknown, box: Box) =>
+  (box as Box & { prepare(): Promise<void> }).prepare()
+let retained = async (_ref: unknown, box: Box) => {
+  await box.destroy()
+}
+
+// Whether a grant has enough life left to hand to a command. One command may
+// run for {@link TIMEOUT}, so a grant with less than that left is one that
+// would die under the command holding it — mint a fresh one instead.
+let alive = (g: Grant | null, now: number): g is Grant =>
+  !!g && g.exp * 1000 - now > TIMEOUT
+
+/** Authenticate a platform request without lending the token to app code or
+ * replacing placeholders in caller-controlled content. Redirects return to
+ * the container, whose next request is authorized independently. */
+export let routed = async (
+  platform: string,
+  lend: Loan[],
+  req: Request,
+  send: typeof fetch = fetch,
+): Promise<Response> => {
+  let url = new URL(req.url)
+  let trusted = url.hostname == platform
+    ? url.pathname == '/mcp'
+    : DOORS.test(url.pathname) &&
+      lend.some((g) => g.hosts.includes(url.hostname))
+  if (!trusted) return send(req)
+  let auth = req.headers.get('authorization')
+  if (!auth) return send(req)
+  try {
+    return await granted(
+      lend,
+      new Request(url.origin, { headers: { authorization: auth } }),
+      (signed) => {
+        let headers = new Headers(req.headers)
+        headers.set(
+          'authorization',
+          new Request(signed).headers.get('authorization')!,
+        )
+        return send(new Request(req, { headers, redirect: 'manual' }))
+      },
+    )
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e
+    return new Response(`yaks.app refused this call: ${e.message}`, {
+      status: 403,
+    })
+  }
+}
+
+/**
+ * What has been spent so far, counted and the clock started over. The count
+ * is meter.ts's `countedSandbox`, passed in rather than imported: both stay in the host, not in the provider.
+ */
+export let paid = async (
+  spend: Spend,
+  count: (seconds: number) => Promise<unknown>,
+  now: () => number = Date.now,
+): Promise<number> => {
+  let spent = seconds(spend, now())
+  if (!spent) return 0
+  spend.since = null
+  await count(spent)
+  return spent
+}
+
+/** A credential lent for one call: what stands for it, and where it may go. */
+export type Loan = { sentinel: string; value: string; hosts: string[] }
+
+/** What a host lends its sandboxes: its directory, and its spend counter. */
+export type WorkbenchHost = {
+  /** the directory's rows, where a container's grant is kept */
+  directory: (env: Keys) => Rows
+  meta: (env: { STORE: Namespace; META?: Meta }) => Meta
+  stamp: (env: { STORE: Namespace }, rows: Bundle[]) => Promise<Bundle[]>
+  count: (
+    env: { STORE: Namespace },
+    space: Space,
+    seconds: number,
+    now: Date,
+  ) => Promise<unknown>
+}
+
+/** A person's sandbox, opened for one build. */
+export type Opened = Awaited<ReturnType<CloudflareProvider['connect']>> & {
+  provider: CloudflareProvider
+  ref: { id: string }
+}
+
+/** The sandboxes of one host's spaces. */
+export type Workbenches = {
+  awake: (
+    env: Bound,
+    space: Space,
+    person: string,
+    now?: number,
+  ) => Promise<void>
+  signed: (
+    env: Keys,
+    container: string,
+    space: Space,
+    person: string,
+    now?: number,
+  ) => Promise<Record<string, string>>
+  lent: (env: Keys, container: string) => Promise<Loan[]>
+  swapped: (
+    env: Keys,
+    container: string,
+    req: Request,
+    send?: typeof fetch,
+  ) => Promise<Response>
+  workbench: (
+    env: Bound,
+    space: Space,
+    person: string,
+    spend: Spend,
+    opts?: {
+      now?: () => number
+      time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
+    },
+  ) => Promise<Opened>
+  destroyed: (env: Bound, space: Space, person: string) => Promise<boolean>
+  destroyedAll: (env: Bound, space: Space) => Promise<boolean>
+  purgedAll: (env: Bound, space: Space) => Promise<boolean>
+  storeWorkspace: <T>(
+    env: Bound & { STORE: Namespace },
+    space: Space,
+    app: string,
+    use: (workspace: Workspace) => Promise<T>,
+  ) => Promise<T>
+}
+
+/** Sandboxes (above) over the directory `host` lends. */
+export let workbenches = (host: WorkbenchHost): Workbenches => {
+  // Who is awake in each space is the directory's: a `lent` row per person and
+  // space (@yaks/sandbox/cloudflare `hold`), written by the platform, never by a
+  // person. No directory bound (a probe, a test of the container alone) holds
+  // nothing. A hold moves no route and no seat, so the call that wrote it is
+  // answered on the seat it was admitted with (agent.ts `answered`).
+  let lendingOf = (
+    env: { STORE?: unknown; META?: Meta },
+  ): Lending | undefined => {
+    if (!env.STORE && !env.META) return
+    let bound = env as { STORE: Namespace; META?: Meta }
+    return {
+      read: (line) => host.meta(bound).query(line as Line),
+      apply: (bundles) =>
+        valuesOnly(META_STORE, () => host.stamp(bound, bundles)),
+    }
+  }
+
+  /**
+   * This person's sandbox in this space, counted awake — refused where other
+   * members already hold as many in this space as its plan allows.
+   */
+  let awake = async (
+    env: Bound,
+    space: Space,
+    person: string,
+    now = Date.now(),
+  ) => {
+    let store = lendingOf(env)
+    if (!env.WORKBENCH || !store) return
+    let was = await hold(
+      store,
+      space.eid,
+      person,
+      AWAKE[space.tier ?? 'free'],
+      now,
+      holdsOf(env.WORKBENCH),
+    )
+    if (!was.held) throw refuse('limit', sandboxBusy(space, was.awake, env))
+  }
+
+  // The grants a container wears (grants.ts `ledger`), kept in the directory.
+  // Every caller is handed the Worker's whole env, which the directory's
+  // in-process door reads when no binding is wired.
+  let bookOf = (env: Keys) =>
+    ledger(
+      env.OAUTH_KV,
+      host.directory(env),
+    )
+
+  /**
+   * The container's environment: the platform to talk to, and the placeholder
+   * for the grant that is the caller. `yaks` reads both by name and so does a
+   * `curl` written by hand, so a command in the sandbox reaches the same tools
+   * the person's own agent has — as the person, narrowed to this space, and no
+   * longer than the container lives ({@link LIFE}).
+   *
+   * One grant per container, not one per command: the ledger row (grants.ts
+   * `wear`), under the container's id, is what the next wake reuses and what
+   * {@link swapped} reads the token from, since the token itself is kept
+   * nowhere and re-derived from what the ledger holds. A grant revoked by hand
+   * (tools.ts `grant`) is gone from the ledger, so the next wake mints rather
+   * than wearing a dead one.
+   *
+   * Nothing to sign with — no secret, no KV, which is every probe and every
+   * test — is an empty environment rather than a refusal: the workbench still
+   * compiles, and `yaks` inside it says it is not signed in.
+   */
+  let signed = async (
+    env: Keys,
+    container: string,
+    space: Space,
+    person: string,
+    now = Date.now(),
+  ): Promise<Record<string, string>> => {
+    let book = bookOf(env)
+    let secret = env.SESSION_SECRET
+    if (!book || !secret) return {}
+    let was = await book.wearing(container)
+    // A personal container reuses only its person's still-valid grant.
+    let has = was?.person == person ? await book.held(was.person, was.id) : null
+    if (!alive(has, now)) {
+      // The grant's row is the container's credential, never a route or a seat
+      // in the space, so the call whose command minted it is still answered on
+      // the seat it was admitted with (agent.ts `answered`): counted as a
+      // routing write, it read the seat and the space's apps again after the
+      // command, 1.5 s on a busy directory (bug 860dea81).
+      let { grant } = await valuesOnly(META_STORE, () =>
+        mint(secret, book, {
+          person,
+          space,
+          hours: LIFE,
+        }, now))
+      await book.wear(container, grant, now)
+    }
+    return {
+      YAKS_TOKEN: await placeholder(secret, container),
+      YAKS_HOST: sandboxHost(env),
+    }
+  }
+
+  // What a container's placeholder stands for on one call: the token of the
+  // grant it wears, lent as @yaks/egress lends a credential, to this platform
+  // and the address of the one space the grant reaches, where a clone of its
+  // apps knocks (git_door.ts). None when it wears none.
+  let lent = async (env: Keys, container: string) => {
+    let book = bookOf(env)
+    let secret = env.SESSION_SECRET
+    let was = book && await book.wearing(container)
+    let grant = was && await book!.held(was.person, was.id)
+    if (!grant || !secret) return []
+    return [{
+      sentinel: await placeholder(secret, container),
+      value: await tokenOf(grant, secret),
+      hosts: [apex(env), ...grant.space ? [spaceHost(env, grant.space)] : []],
+    }]
+  }
+
+  /** A container's platform sign-in: only the connector and its space's Git
+   * door receive credentials, in Authorization alone. App Workers may echo
+   * every byte they receive, so neither their requests nor arbitrary request
+   * content can stand for the grant. */
+  let swapped = async (
+    env: Keys,
+    container: string,
+    req: Request,
+    send: typeof fetch = fetch,
+  ): Promise<Response> =>
+    routed(apex(env), await lent(env, container), req, send)
+
+  // The grant the container was wearing, taken back. Telemetry rather than a
+  // failure, like the destroy it rides with: the grant dies of old age anyway,
+  // and a container nobody could revoke for is not a reason to fail the caller
+  // who was closing their space.
+  let bared = async (env: Keys, space: Space, holder: string) => {
+    try {
+      let book = bookOf(env)
+      if (!book) return
+      let was = await book.wearing(holder)
+      if (!was) return
+      await book.drop(was.person, was.id)
+      await book.bare(holder)
+    } catch (e) {
+      caught(e, { request: 'sandbox grant', space: space.slug })
+    }
+  }
+
+  /** The host lends its configured provider after checking the build's budget
+   * and the space's count of sandboxes awake, holding this one awake in it.
+   * Billing starts at first need; grants are supplied only to command invocations.
+   * `time` times the container's wake as its own stage ({@link WOKE}), which
+   * includes installing its `yak` as it starts (workers/yak/sandbox). */
+  let workbench = async (
+    env: Bound,
+    space: Space,
+    person: string,
+    spend: Spend,
+    { now = Date.now, time = (_, work) => work() }: {
+      now?: () => number
+      time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
+    } = {},
+  ) => {
+    let ns = env.WORKBENCH
+    if (!ns) throw new Error(NO_BOX)
+    let spent = seconds(spend, now())
+    if (spent >= BUDGET) throw refuse('limit', overBudget(spent))
+    let first = spend.since == null
+    if (spend.person != null && spend.person != person) {
+      throw new Error('a sandbox build belongs to one person')
+    }
+    spend.person = person
+    await awake(env, space, person, now())
+    let ref = { id: named(space.eid, person) }
+    let provider = cloudflareProvider(ns, {
+      ephemeral: true,
+      trash: retained,
+      retry: retrying(env),
+      clock: env.CLOCK,
+      env: () => spend.signing ??= signed(env, idOf(ns, ref.id), space, person),
+      sleepError: (e) =>
+        caught(e, { request: 'sandbox sleep', space: space.slug }),
+    })
+    let lent = await (first ? provider.request!(ref) : provider.connect(ref))
+    await time(
+      WOKE,
+      () => retrying(env)(() => prepared(ref, ns.get(ns.idFromName(ref.id)))),
+    )
+    spend.since ??= now()
+    return { ...lent, provider, ref }
+  }
+
+  /**
+   * This person's container in the space, destroyed. Answers whether there was a binding to
+   * destroy one through at all.
+   *
+   * A container that would not die is telemetry, never a failed caller: it
+   * sleeps on its own (@yaks/sandbox/cloudflare `SLEEP`) and stops billing there. Its caller
+   * wants that: a space that is being closed (erase.ts, T-34371), where the
+   * half-built tree inside it is part of what `/privacy` says goes with the
+   * space.
+   */
+  let destroyed = async (
+    env: Bound,
+    space: Space,
+    person: string,
+  ) => {
+    if (!env.WORKBENCH) return false
+    try {
+      await cloudflareProvider(env.WORKBENCH, {
+        ephemeral: true,
+        trash: retained,
+        retry: retrying(env),
+      }).dispose({ id: named(space.eid, person) })
+    } catch (e) {
+      caught(e, { request: 'sandbox destroy', space: space.slug })
+    }
+    // And the grant it was wearing goes with it: a token that outlived its
+    // container is a bearer nobody is holding. It is read off the ledger rather
+    // than passed in, so erasing a space (erase.ts) revokes the grant a call
+    // minted in some other request.
+    await bared(env, space, idOf(env.WORKBENCH, named(space.eid, person)))
+    return true
+  }
+
+  /** Every member's container in the space, destroyed, those of members who
+   * have since left included: every sandbox the space has lent. Its `lent`
+   * rows go with the space's own row, which they die with. */
+  let destroyedAll = async (env: Bound, space: Space) => {
+    let store = lendingOf(env)
+    if (!env.WORKBENCH || !store) return false
+    for (let { to } of await lending(store, space.eid)) {
+      await destroyed(env, space, to)
+    }
+    return true
+  }
+
+  /** A person's workbench and retained snapshots, purged after their space's
+   * owner confirms permanent deletion through the shared confirmation page. */
+  let purgedAll = async (env: Bound, space: Space) => {
+    let store = lendingOf(env)
+    let ns = env.WORKBENCH
+    if (!ns || !store) return false
+    for (let { to } of await lending(store, space.eid)) {
+      let name = named(space.eid, to)
+      await retrying(env)(() =>
+        (ns.get(ns.idFromName(name)) as Box & { purge(): Promise<void> })
+          .purge()
+      )
+      await bared(env, space, idOf(ns, name))
+    }
+    return true
+  }
+
+  /** A store's workspace lives in its own container. Its commands wear no
+   * person's workbench credential. */
+  let storeWorkspace = async <T>(
+    env: Bound & { STORE: Namespace },
+    space: Space,
+    app: string,
+    use: (workspace: Workspace) => Promise<T>,
+  ): Promise<T> => {
+    let ns = env.WORKBENCH
+    if (!ns) throw refuse('workspace', NO_BOX)
+    let id = named(space.eid, app)
+    let now = () => env.CLOCK?.now() ?? Date.now()
+    let no = refusedSpend(space, 'seconds', env, 0, new Date(now()))
+    if (no) throw refuse('limit', no)
+    await awake(env, space, app, now())
+    let provider = cloudflareProvider(ns, {
+      ephemeral: true,
+      retry: retrying(env),
+      clock: env.CLOCK,
+      sleepError: (e) => caught(e, { request: 'store sandbox sleep', app }),
+    })
+    let spend = spending()
+    spend.since = now()
+    try {
+      return await use((await provider.request!({ id })).workspace)
+    } catch (error) {
+      // A full pool started no container, so its wait is not the space's.
+      if (error instanceof Error && error.message == POOL_BUSY) {
+        spend.since = null
+      }
+      throw error
+    } finally {
+      await paid(
+        spend,
+        (seconds) => host.count(env, space, seconds, new Date(now())),
+        now,
+      )
+    }
+  }
+
+  return {
+    awake,
+    signed,
+    lent,
+    swapped,
+    workbench,
+    destroyed,
+    destroyedAll,
+    purgedAll,
+    storeWorkspace,
+  }
+}

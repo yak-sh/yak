@@ -36,18 +36,14 @@ import { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import { platform } from './deploy-probe.ts'
 import { held, ledger } from './grants.ts'
 import {
-  awake,
   BUDGET,
-  destroyed,
   HOST,
   LIFE,
   NO_BOX,
   seconds,
-  signed,
   spending,
-  swapped,
-  workbench,
-} from './sandbox.ts'
+} from '@yaks/platform/workbench'
+import { awake, destroyed, signed, swapped, workbench } from './sandbox.ts'
 import { SENTINEL } from '@yaks/secrets'
 import { routed, tallying, wrote } from '@yaks/workerd/hops'
 import { HELD, named } from '@yaks/sandbox/cloudflare'

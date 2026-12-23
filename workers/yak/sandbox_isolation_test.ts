@@ -11,13 +11,8 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
 import { sandboxDoc } from '@yaks/sandbox/vocab'
-import {
-  destroyed,
-  destroyedAll,
-  lent,
-  spending,
-  workbench,
-} from './sandbox.ts'
+import { spending } from '@yaks/platform/workbench'
+import { destroyed, destroyedAll, lent, workbench } from './sandbox.ts'
 import { cloudflareProvider, named } from '@yaks/sandbox/cloudflare'
 
 let space = { eid: 'isolation', slug: 'isolation' } as Space

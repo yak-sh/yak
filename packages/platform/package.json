@@ -686,7 +686,8 @@
     "./app-compiler": "./app-compiler.ts",
     "./compiler-toolkit": "./compiler-toolkit.ts",
     "./package-files": "./package-files.ts",
-    "./shared-files": "./shared-files.ts"
+    "./shared-files": "./shared-files.ts",
+    "./workbench": "./workbench.ts"
   },
   "runs": {
     "./operator-chat": [
