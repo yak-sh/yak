@@ -17,8 +17,10 @@ test('large outputs snapshot transparently, survive reopen and source mutation',
     await h.g.apply([{ entity: { eid: 'result' }, content: { body: text } }])
     const entry = (await h.g.read('.entity.eid=result&*'))[0]
     const stub = await outputView(h.g, entry)
-    assert(stub.length < 2000)
-    const { id: handle, revision } = JSON.parse(stub)
+    assert(stub.length < 5000)
+    const handle = stub.match(/entity=([\da-f-]{36})/)![1]
+    const [kept] = await h.g.read(line`.entity.eid=${handle}&*`)
+    const { revision } = kept.context_output as { revision: string }
     assertEquals(await outputView(h.g, entry), stub)
     assertEquals((await h.g.read('.context_output&*')).length, 1)
     await h.g.apply([{
@@ -140,7 +142,7 @@ test('model receives bounded tool result, UI keeps original and prompt/user stay
     )
     assert(sent?.kind == 'result' || sent?.kind == 'user')
     const output = sent.kind == 'result' ? sent.output : sent.text
-    assert(output.length < 2000)
+    assert(output.length < 5000)
     assert(output.includes('graph_value_read'))
     assertEquals(
       requests[0].items.find((i) => i.kind == 'user')?.text.replace(
@@ -203,5 +205,41 @@ test('fork projections reuse snapshots and escaped reads stay bounded', async ()
     assert(reply.length < 16384)
   } finally {
     h.close()
+  }
+})
+
+test('a tool whose answer is instructions reaches the model whole', async () => {
+  let h = await harness()
+  let requests: Request[] = []
+  let text = 'Follow this line.\n'.repeat(2000)
+  let a = await local({
+    h,
+    name: 'fake',
+    tools: [{
+      name: 'guide',
+      description: 'Read the guide.',
+      parameters: { type: 'object' },
+      whole: true,
+      run: () => text,
+    }],
+    model: (req) => {
+      requests.push(req)
+      return Promise.resolve({
+        id: 'r' + requests.length,
+        model: 'fake',
+        items: requests.length == 1
+          ? [{ kind: 'call' as const, id: 'c1', name: 'guide', args: '{}' }]
+          : [{ kind: 'assistant' as const, text: 'done' }],
+      })
+    },
+  })
+  try {
+    await a.idle(await a.start('read the guide'))
+    let sent = requests.flatMap((r) => r.items).map((i) =>
+      i.kind == 'result' ? i.output : i.kind == 'user' ? i.text : ''
+    )
+    assert(sent.some((s) => s.includes(text)))
+  } finally {
+    await a.close()
   }
 })

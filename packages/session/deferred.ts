@@ -39,6 +39,45 @@ export let LOADER: Pick<Tool, 'name' | 'title' | 'step' | 'description'> = {
 let line = (t: Tool) =>
   `- ${t.name}: ${t.title ?? t.description.split(/(?<=\.)\s/)[0].slice(0, 120)}`
 
+/** A tool as a request declares it. */
+type Declared = Pick<Tool, 'name' | 'description' | 'parameters'>
+
+/**
+ * The tools a request declares while the provider still caches the last one's
+ * (`sent`): those definitions as they were sent, less any no longer offered,
+ * then the ones loaded since. A provider caches tools ahead of the whole
+ * conversation, so one reworded description would have every running session
+ * pay for its conversation again. A reworded or newly offered tool waits until
+ * the cache expires or a checkpoint is cut; a call always runs the tool as it
+ * is now.
+ *
+ * ```ts
+ * import { steady } from './deferred.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let tool = (name: string, description = name) =>
+ *   ({ name, description, parameters: {} })
+ * let now = [tool('read', 'reworded'), tool('new'), tool('loaded')]
+ * let sent = [tool('read'), tool('gone')]
+ * equal(steady(now, sent, (name) => name == 'loaded'), [
+ *   tool('read'),
+ *   tool('loaded'),
+ * ])
+ * ```
+ */
+export let steady = <T extends Declared>(
+  now: T[],
+  sent: T[],
+  loaded: (name: string) => boolean,
+): T[] => {
+  let offered = new Set(now.map((t) => t.name))
+  let had = new Set(sent.map((t) => t.name))
+  return [
+    ...sent.filter((t) => offered.has(t.name)),
+    ...now.filter((t) => !had.has(t.name) && loaded(t.name)),
+  ]
+}
+
 /** The turn's available deferred tools, independent of the loader schema. */
 export let catalog = (tools: Tool[]): string =>
   tools.filter((t) => t.deferred && !t.withheld).map(line).sort().join('\n')
@@ -179,8 +218,7 @@ export let loading = (offered: Tool[], separate = false): Tool[] => {
  * named or a call among them called.
  *
  * ```ts
- * import { found } from '@yaks/tools/registry'
-import { toolEid } from '@yaks/tools/result'
+ * import { toolEid } from '@yaks/tools/result'
  *
  * let tool = (name: string, deferred = false) =>
  *   ({ name, description: name, parameters: {}, deferred, run: () => name })

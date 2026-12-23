@@ -108,6 +108,7 @@ export let skillRead: NamedTool = {
     additionalProperties: false,
   },
   readOnly: true,
+  whole: true,
   run: async (call, g) => {
     let session = who(call)?.via
     if (!session) throw new Refused('skill_read needs a session')

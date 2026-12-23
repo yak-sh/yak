@@ -32,7 +32,7 @@
 // (T-2761).
 
 import { metered } from '@yaks/claude/limits'
-import { creditOverage, type Limit } from '@yaks/model'
+import { creditOverage, type Limit, type Part } from '@yaks/model'
 import { claudeStops } from './claude-control.ts'
 import { hookRecall } from './hook-recall.ts'
 export type { Limit }
@@ -835,9 +835,25 @@ export let codexRollout: Reader = (e) => {
     ...(e.type == 'session_meta' && system
       ? { fixed: [{ source: 'system', parts: [['system', system.length]] }] }
       : {}),
+    ...(e.type == 'response_item' && it.type == 'additional_tools'
+      ? { fixed: [{ source: 'tools', parts: codexTools(it.tools) }] }
+      : {}),
     ...(limits.length ? { limits } : {}),
   }
 }
+
+// The tools Codex sends, listed by namespace, each named as a call names it.
+let codexTools = (tools: unknown): Part[] =>
+  list(tools).flatMap((t) =>
+    t.type == 'namespace'
+      ? list(t.tools).map((own) =>
+        toolPart({
+          ...own,
+          name: t.name == 'functions' ? own.name : `${t.name}.${own.name}`,
+        })
+      )
+      : [toolPart(t)]
+  )
 
 // Codex's plan limits, as a token count reports them: a primary window and
 // perhaps a secondary one, each a percentage used and when it resets.

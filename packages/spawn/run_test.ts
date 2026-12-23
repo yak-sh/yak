@@ -1114,6 +1114,7 @@ test('when no Claude account has room, Codex continues the same session from its
   let claudeHome = `${dir}/.claude-teams`
   let codexHome = `${dir}/.codex`
   let commands: string[] = []
+  let codexThread = '01a27a82-7328-7832-9a64-23796adeae88'
   let codexArgs: string[] = []
   let instruction = ''
   let errors: unknown[] = []
@@ -1175,17 +1176,34 @@ test('when no Claude account has room, Codex continues the same session from its
         if (spec.command != 'codex') return playing(store, spec, opts)
         codexArgs = spec.args ?? []
         instruction = spec.stdin ?? ''
+        // Each request's own usage is in the rollout Codex keeps; its stream
+        // ends with the whole thread's.
+        await Deno.mkdir(`${codexHome}/sessions/2026/11/15`, {
+          recursive: true,
+        })
+        await Deno.writeTextFile(
+          `${codexHome}/sessions/2026/11/15/rollout-1-${codexThread}.jsonl`,
+          [[10, 1], [20, 2]].map(([input_tokens, output_tokens], i) =>
+            JSON.stringify({
+              type: 'token_usage_record',
+              payload: {
+                response_id: `r${i}`,
+                usage: { input_tokens, output_tokens },
+              },
+            }) + '\n'
+          ).join(''),
+        )
         await Deno.writeTextFile(
           `${dir}/S1.out`,
           [
-            { type: 'thread.started', thread_id: 'codex-thread' },
+            { type: 'thread.started', thread_id: codexThread },
             {
               type: 'item.completed',
               item: { type: 'agent_message', text: 'Continued on Codex.' },
             },
             {
               type: 'turn.completed',
-              usage: { input_tokens: 1, output_tokens: 2 },
+              usage: { input_tokens: 900, output_tokens: 90 },
             },
           ].map((line) => JSON.stringify(line)).join('\n') + '\n',
           { append: true },
@@ -1207,7 +1225,12 @@ test('when no Claude account has room, Codex continues the same session from its
     assertStringIncludes(instruction, 'The file has been edited.')
     assert(!instruction.includes('obsolete text'))
     let [row] = await g.get(['S1'])
-    assertEquals(comp(row, 'session').id, 'codex-thread')
+    assertEquals(comp(row, 'session').id, codexThread)
+    let counted = (await entries(g)).map((b) => comp(b, 'usage')?.input_tokens)
+    assertEquals(counted.filter((n) => [10, 20, 900].includes(Number(n))), [
+      10,
+      20,
+    ])
     assert(
       (await entries(g)).some((b) =>
         comp(b, 'content')?.body == 'Continued on Codex.'

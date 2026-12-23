@@ -125,16 +125,24 @@ let expiry = (entries: Bundle[], session: string): number | undefined => {
 }
 
 /** What a session's newest ask sent (its `sending`, which names its
- * instructions), while the prefix it cached is still in the provider's prompt
- * cache. An ask whose expiry is unknown keeps none. */
+ * instructions, tools and listing), while the prefix it cached is still in the
+ * provider's prompt cache. An ask whose expiry is unknown keeps none, and
+ * neither does one a checkpoint follows: the conversation is sent anew then,
+ * so what leads it is read again at little cost. */
 export let cachedSending = (
   entries: Bundle[],
   session: string,
   now: number = Date.now(),
 ): Comp | undefined =>
-  (expiry(entries, session) ?? -Infinity) > now
+  (expiry(entries, session) ?? -Infinity) > now && !recut(entries)
     ? newestAsk(entries)?.sending as Comp | undefined
     : undefined
+
+// Whether a checkpoint was written since the newest ask.
+let recut = (entries: Bundle[]): boolean => {
+  let ask = newestAsk(entries)
+  return !!ask && entries.some((b) => b.checkpoint && seqOf(b) > seqOf(ask))
+}
 
 /** Whether the prefix a session's newest ask cached is known to have expired,
  * so the next request pays for its whole context whatever it sends. An

@@ -627,7 +627,11 @@ export let lend = <H extends Host>(
   let model = opts.model ?? implementations[provider ?? ''] ?? unserved
   let tools = opts.resultText ? opts.tools ?? [] : [
     ...opts.tools ?? [],
-    ...[resultTool(h.g), ...valueTools(async (id) => (await h.g.get([id]))[0])]
+    ...[
+      resultTool(h.g),
+      ...valueTools(async (id) => (await h.g.get([id]))[0])
+        .map((t) => ({ ...t, whole: true })),
+    ]
       .filter((t) => !opts.tools?.some((own) => own.name == t.name)),
   ]
   let remote = opts.remote ?? (() => Promise.resolve([]))

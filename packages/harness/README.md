@@ -382,7 +382,10 @@ continuation prefix unchanged.
 The harness supplies `result_query` for jq inspection and `graph_value_read` and
 `graph_value_search` from `@yaks/blob`, including with custom tool sets. Tool
 results over 16,384 UTF-8 bytes are replaced in model requests by a summary with
-an id, size, shape and preview. The full result remains in the transcript and
+an id, size, shape and preview. Plain text, such as a command's output, is cut
+past 12,000 bytes to its start, its end and the lines between that report a
+failure, under a line naming its id. A tool marked `whole` (`skill_read`, the
+value readers) is never cut. The full result remains in the transcript and
 blob-backed storage. This applies equally to shell output, graph tools and
 third-party MCP tools. Programs and connector clients receive complete answers.
 User messages and instruction snapshots are unchanged. Set `outputLimit` on

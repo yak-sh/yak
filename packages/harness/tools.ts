@@ -106,6 +106,7 @@ export let graphTools = (
     description: t.description,
     parameters: inputSchemaOf(t),
     ...t.readOnly ? { readOnly: true } : {},
+    ...t.whole ? { whole: true } : {},
     // A call, signed as the session that asked: `by` the actor it works for
     // and `via` the session itself (@yaks/session `speaking`), so the runner
     // lands what the function answered in that actor's name.

@@ -1,7 +1,7 @@
 import { taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { drop } from './dropping.ts'
-import { catalog, loading, schemas } from './deferred.ts'
+import { catalog, loading, schemas, steady } from './deferred.ts'
 import {
   checkpointOf,
   elide,
@@ -32,7 +32,7 @@ import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { after, type Clock } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
-import { instructionsOf, toldRow } from './told.ts'
+import { instructionsOf, toldOf, toldRow } from './told.ts'
 import { transient } from '@yaks/graph/read'
 // The runner's one step. `react(graph, session)` reads the newest entry of a
 // transcript and does the one next thing it calls for: a pending input or
@@ -296,6 +296,10 @@ export type Tool = Declared & {
   makes?: Modality[]
   /** Omit this tool from new model requests in a forked transcript. */
   excludeFromForks?: boolean
+  /** Its answer reaches the model whole, however long: instructions to
+   * follow, or a page the model asked for by its size. Any other answer is
+   * sent as the host's `Deps.resultText` words it. */
+  whole?: boolean
   /** The runner holds it, but this turn does not, for this reason: it is
    * neither listed, sent nor run, and a `tool_load` naming it is told the
    * reason (./deferred.ts). */
@@ -742,6 +746,23 @@ let toolsSent = async (g: Graph, ask?: Bundle): Promise<Request['tools']> => {
   return Array.isArray(sent)
     ? sent.filter((t) => typeof t?.name == 'string')
     : []
+}
+
+// What a host lists ahead of the conversation (the skills there are) as one
+// instruction: the text `held`, the cached request, sent, else as it reads now.
+let listing = async (
+  g: Graph,
+  now: Item[],
+  held?: Comp,
+): Promise<Item[]> => {
+  if (!now.length || now.some((i) => i.kind != 'instruction' || i.from)) {
+    return now
+  }
+  let sent = typeof held?.listed == 'string'
+    ? (await toldOf(g, [held.listed])).get(held.listed)
+    : undefined
+  let text = now.flatMap((i) => i.kind == 'instruction' ? [i.text] : [])
+  return [{ kind: 'instruction', text: sent ?? text.join('\n\n') }]
 }
 
 // The prose of each line among `entries` that holds some, read in place.
@@ -1863,9 +1884,10 @@ export let react = async (
       : undefined
   const sameScope = scope == null ||
     comp(newestAsk(entries) ?? {} as Bundle, 'sending')?.scope === scope
-  const cached = deps.runCall || deps.requestInstructions || !sameScope
+  const warm = deps.runCall || deps.requestInstructions || !sameScope
     ? undefined
-    : await instructionsOf(g, cachedSending(entries, session))
+    : cachedSending(entries, session)
+  const cached = await instructionsOf(g, warm)
   // The instructions in force: an input's text, or the row an ask names.
   // Read only by a step that may ask the model.
   let inherited: Promise<string | undefined> | undefined
@@ -2460,6 +2482,24 @@ export let react = async (
   let declared = schemas(tools, toolHistory, priorTools).map(
     ({ name, description, parameters }) => ({ name, description, parameters }),
   )
+  // The tools and the listing lead the conversation in the provider's cache,
+  // so while it is warm for this model both stand as they were sent. A line
+  // that selected its own tools since is given those.
+  let selectedSince = entries.findLast((b) =>
+    kindOf(b) != 'ask' && Array.isArray(comp(b, 'sending')?.tools)
+  )
+  let holding = warm && preceding && comp(preceding, ASK)?.to === modelEid
+    ? warm
+    : undefined
+  if (
+    holding && !(selectedSince && seqOf(selectedSince) > seqOf(preceding!))
+  ) {
+    let sent = await toolsSent(g, preceding)
+    let deferred = new Set(tools.filter((t) => t.deferred).map((t) => t.name))
+    if (sent.length) {
+      declared = steady(declared, sent, (name) => deferred.has(name))
+    }
+  }
   // A provider may keep inline tool declarations from the anchored request.
   if (requested?.cachePrefix?.tools && heldOffer.length) {
     let offered = new Map(declared.map((t) => [t.name, t]))
@@ -2514,11 +2554,22 @@ export let react = async (
   // Results and inputs are projected from the prose read just above, and
   // neither answers the other, so they are asked together. Inputs must wait
   // for withProse: their replies are found by the content each line holds.
+  let calledBy = new Map(
+    entries.filter((b) => b.call).map((b) => [
+      b.entity.eid,
+      toolEntities.get(String(comp(b, CALL)?.to)),
+    ]),
+  )
+  let resultText = deps.resultText &&
+    ((b: Bundle) =>
+      calledBy.get(String(comp(b, 'result')?.call))?.whole
+        ? Promise.resolve(textOf(b))
+        : deps.resultText!(b))
   const [results, inputs] = await Promise.all([
-    deps.resultText
+    resultText
       ? Promise.all(
         window.filter((b) => b.result).map(async (b) =>
-          [b.entity.eid, await deps.resultText!(b)] as const
+          [b.entity.eid, await resultText!(b)] as const
         ),
       ).then((pairs) => new Map(pairs))
       : undefined,
@@ -2594,7 +2645,9 @@ export let react = async (
       if (late.every((b, i) => seqOf(b) == from + 1 + i)) seen = late.at(-1)
     }
     media = attachments
-    dynamic = request ?? []
+    dynamic = deps.requestInstructions
+      ? request ?? []
+      : await listing(g, request ?? [], holding)
     moment = [...own ?? [], ...task].map((item) =>
       message(item, item.from ?? 'the system')
     )
@@ -2749,7 +2802,7 @@ export let react = async (
     fixed: Math.max(0, measured - historyWeight),
     ...limits,
     media,
-    resultText: deps.resultText,
+    resultText,
     inputText: inputs,
   }
   let summarizing = !from && sending?.window == null
@@ -2872,6 +2925,11 @@ export let react = async (
   // exactly what the model was offered and told.
   let offer = req.tools.length ? sha256(JSON.stringify(req.tools)) : ''
   let told = req.instructions ? toldRow(req.instructions) : undefined
+  let listed = !turnItems && dynamic.length == 1 &&
+      dynamic[0].kind == 'instruction' && !dynamic[0].from &&
+      g.vocab.prop('sending', 'listed')
+    ? toldRow(dynamic[0].text)
+    : undefined
   let grade = served?.grade ?? using?.grade
   let turnMeter: Record<string, Comp> = g.vocab.comp('turn_meter')
     ? {
@@ -2893,13 +2951,14 @@ export let react = async (
         },
       }
       : {},
-    ...sending || told || executor || offer || from
+    ...sending || told || listed || executor || offer || from
       ? {
         sending: {
           ...sending,
           instructions: null,
           from: from ?? null,
           told: told?.entity.eid ?? null,
+          ...listed ? { listed: listed.entity.eid } : {},
           ...authority == null ? {} : { scope: authority },
           ...deps.projection ? { projection: deps.projection } : {},
           // What it was offered, deferred tools too: a resumed ask sends
@@ -2963,6 +3022,7 @@ export let react = async (
   let keep = [
     ...offer ? [{ entity: { eid: offer }, offer: { tools: req.tools } }] : [],
     ...told ? [told] : [],
+    ...listed ? [listed] : [],
   ]
   let stored = new Set(
     (await g.get(keep.map((b) => b.entity.eid))).flatMap((b) =>

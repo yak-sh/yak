@@ -2062,6 +2062,13 @@
           "death": "keep",
           "description": "on an ask, the system instructions it sent, as the told row named by their sha256"
         },
+        "listed": {
+          "$id": "urn:uuid:8cb2aef1-79d0-4665-8ef4-383c916568bf",
+          "type": "string",
+          "ref": "told",
+          "death": "keep",
+          "description": "on an ask, what its host listed ahead of the conversation (the skills it may load), as the told row holding that text"
+        },
         "scope": {
           "$id": "urn:uuid:a6934439-63a9-457e-bbbf-5c78cbf9f5cd",
           "type": "string",

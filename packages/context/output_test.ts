@@ -32,7 +32,7 @@ test('bounded output retains its immutable snapshot under a UUID handle', () => 
     handle,
     /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   )
-  assertEquals(JSON.parse(view).id, handle)
+  assertMatch(view, new RegExp(`entity=${handle}`))
   const [stored] = rows
   assertEquals(stored.entity.eid, handle)
   assertEquals((stored.context_output as Comp).body, body)
@@ -68,4 +68,23 @@ test('a result read without its value is viewed by the value it keeps', async ()
   }, 512)
   assertEquals(read, whole)
   assertEquals(JSON.parse(read).bytes > 512, true)
+})
+
+test("a long command's output shows its start, its end and what failed, and is kept whole", async () => {
+  let ok = Array(2000).fill('ok 1234567')
+  let log = ['began', ...ok, 'Error: no such file', ...ok, '1 failed'].join(
+    '\n',
+  )
+  let sent = await outputView(g, {
+    entity: { eid: crypto.randomUUID() },
+    content: { body: log },
+  })
+  assertEquals(sent.length < 5000, true)
+  for (let shown of ['\nbegan\n', '\n2002: Error: no such file\n']) {
+    assertEquals(sent.includes(shown), true)
+  }
+  assertEquals(sent.endsWith('\n1 failed'), true)
+  let id = sent.match(/entity=([\da-f-]{36})/)![1]
+  let [kept] = await g.get([id], ['context_output'])
+  assertEquals((kept.context_output as Comp).body, log)
 })

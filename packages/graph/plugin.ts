@@ -246,6 +246,9 @@ export type Tool<R = Bundle[]> = {
   /** this tool only reads — a client may call it without asking the user
    * first */
   readOnly?: boolean
+  /** its answer reaches a model whole, never cut for its length: it is
+   * instructions to follow, such as a skill's */
+  whole?: boolean
   /** A host boundary returns bundles already applied by the tool or its host.
    * The runner records the call and result, but neither signs nor applies its
    * successful answer. This is independent of `readOnly`: an applied writer

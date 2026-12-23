@@ -37,7 +37,7 @@ let SHAPES: [
   [
     'parts',
     'What the context was made of',
-    'Each part of what the requests carried, at what it cost as it was paid: read from the cache, written to it, sent fresh, or generated. A part is paid for on every request it rides in. The totals are measured; the split across parts is estimated from their sizes.',
+    'Each part of what the requests carried, at what it cost as it was paid: read from the cache, written to it, sent fresh, or generated. A part is paid for on every request it rides in. The totals are measured; the split across parts is estimated from their sizes. `unseen` is what a provider sent but its log never shows, such as its own system prompt.',
     30,
     4,
     [['read', 'tokens'], ['written', 'tokens'], ['fresh', 'tokens'], [

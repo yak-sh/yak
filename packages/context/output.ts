@@ -3,8 +3,17 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { snapshot } from './mod.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { resultBytes, resultSummary } from './result.ts'
+import { trim } from './trim.ts'
 
 export const OUTPUT_LIMIT = 16_384
+
+/** The most bytes of plain text (a command's output, a file) sent whole: a
+ * result is sent again with every later request, so a long one costs most
+ * after it is read. */
+export const TEXT_LIMIT = 12_000
+
+/** The characters a longer text is trimmed to ({@link trim}). */
+export const TEXT_SHOWN = 4_000
 export type KeepOutput = (value: unknown, source: Bundle) => Promise<unknown>
 
 /** JSON answers retain their structure; ordinary tool prose remains text. */
@@ -25,7 +34,10 @@ let valued = async (g: Graph, entry: Bundle): Promise<Comp> => {
   return (row?.result as Comp | undefined) ?? result
 }
 
-/** The source entry remains unchanged. Hosts may supply a scoped snapshot store. */
+/** A result as the model reads it: whole within `limit`, else a summary naming
+ * the complete copy kept in the graph. Plain text past {@link TEXT_LIMIT} is
+ * shown by its start, its end and its failing lines. The source entry remains
+ * unchanged. Hosts may supply a scoped snapshot store. */
 export const outputView = async (
   g: Graph,
   entry: Bundle,
@@ -40,16 +52,25 @@ export const outputView = async (
   // example) stays useful even when its backing rows carry large bodies, so
   // the value is read only where there is no prose or too much of it: a
   // transcript is read without its results' values (@yaks/session `reach`).
-  let fits = new TextEncoder().encode(text).length <= limit
-  if (fits && text.length > 0) return text
+  let size = new TextEncoder().encode(text).length
+  let fits = size <= limit
+  let long = !keep && size > TEXT_LIMIT
+  if (fits && !long && text.length > 0) return text
   // A result keeps its tool's answer as data in `result{value}`; an answer
   // not yet landed carries it in `output{value}`.
   let kept = (await valued(g, entry)).value ??
     (entry.output as Comp | undefined)?.value
   let value = kept ?? outputValue(text)
-  if (fits && resultBytes(value) <= limit) return text
+  let prose = !keep && typeof value == 'string'
+  if (fits && !(long && prose) && (text || resultBytes(value) <= limit)) {
+    return text
+  }
   if (keep) return JSON.stringify(await keep(value, entry))
-  let body = kept == null ? text : JSON.stringify(value)
+  let body = prose
+    ? value as string
+    : kept == null
+    ? text
+    : JSON.stringify(value)
   let revision = (await snapshot(body, entry.entity.eid)).revision
   let handle = derivedEid('output:' + entry.entity.eid + ':' + revision)
   let [existing] = await g.get([handle], ['context_output'])
@@ -60,6 +81,14 @@ export const outputView = async (
     }], { trusted: true })
   } else if ((existing.context_output as Comp).body !== body) {
     throw new Error('Stored output snapshot does not match its revision')
+  }
+  if (prose) {
+    let shown = trim(value as string, Math.min(limit, TEXT_SHOWN))
+    return `[${shown.lines} lines, ${size || resultBytes(value)} bytes, too ` +
+      `long to send whole. All of it is kept as ${handle}: read more with ` +
+      `graph_value_read or graph_value_search (entity=${handle}, ` +
+      `component=context_output, property=body), or result_query.]\n` +
+      shown.text
   }
   let summary = resultSummary(handle, value)
   summary.message =

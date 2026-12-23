@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { claude, codex, type Event, subagent } from './readers.ts'
+import { claude, codex, codexRollout, type Event, subagent } from './readers.ts'
 
 let say = (content: unknown, more: Event = {}) => ({
   type: 'user',
@@ -308,4 +308,21 @@ test('codex: imported tool outcomes mark refusals and leave external errors alon
     execution: {},
   })
   assertEquals(error, { message: 'token=ghp_0123456789abcdef' })
+})
+
+test('a Codex rollout names the tools it sends, as a call names them', () => {
+  let tool = (name: string) => ({ type: 'function', name })
+  let said = codexRollout({
+    type: 'response_item',
+    payload: {
+      type: 'additional_tools',
+      tools: [
+        { type: 'namespace', name: 'functions', tools: [tool('exec')] },
+        { type: 'namespace', name: 'clock', tools: [tool('sleep')] },
+      ],
+    },
+  })
+  assertEquals(said.fixed?.map((f) => [f.source, f.parts.map(([k]) => k)]), [
+    ['tools', ['tool exec', 'tool clock.sleep']],
+  ])
 })

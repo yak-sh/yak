@@ -352,6 +352,16 @@ one would change all of it. A runner holding many tools sends the few most turns
 use, and the rest cost a line each. A deferred tool runs whenever it is called;
 only what is sent changes.
 
+While the provider still caches the newest ask's request, the next one leads
+with what that ask sent: its instructions, its tool definitions (`steady`,
+./deferred.ts), and what the host lists ahead of the conversation
+(`Deps.requestItems`, kept as `sending.listed`). A tool reworded or added since,
+or an edited skill description, is sent once the cache expires or a checkpoint
+is cut. Tools a line selects or loads are sent at once, a tool no longer offered
+is left out at once, and a call always runs the tool as it is now. A host that
+resends its own instructions each ask (`Deps.requestInstructions`) is sent
+everything as it reads now.
+
 A turn that names its tools is offered those, and the call's result is an entry:
 
 ```ts
