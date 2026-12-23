@@ -195,9 +195,10 @@ following up until it is live or they say to stop.
 
 A setup that has waited 25 days for its nameservers is removed, and the space's
 owners are told by email. Nothing about the domain has changed when that
-happens. A domain that was live and then changed to other nameservers keeps its
-setup for at least a week, and the owners are told by email when it is gone.
-`domain_connect` again remakes it.
+happens. The hostnames the setup made go with it; one that was attached or live
+before stays on Domains, and the email names it. A domain that was live and then
+changed to other nameservers keeps its setup for at least a week, and the owners
+are told by email when it is gone. `domain_connect` again remakes it.
 
 ### Moving the domain's registration to yaks.app
 
