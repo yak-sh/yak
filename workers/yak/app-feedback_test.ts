@@ -21,7 +21,13 @@ let model = {
   ...scripted,
   run: async (name: string, input: unknown) => {
     let out = await scripted.run(name, input) as object
-    return isAnswer(input) ? { ...out, response: answers.shift() } : out
+    if (isAnswer(input)) return { ...out, response: answers.shift() }
+    if (!JSON.stringify(input).includes('You translate the interface')) {
+      return out
+    }
+    let { messages } = input as { messages: { content: string }[] }
+    let { source } = JSON.parse(messages[1].content)
+    return { ...out, response: JSON.stringify({ copy: source }) }
   },
 }
 let isAnswer = (input: unknown) =>
@@ -147,4 +153,39 @@ test('the owner can resolve in the same conversation, and the visitor’s Operat
   ok(latest.completed)
   ok(model.asked.some(({ input }) => JSON.stringify(input).includes(fixed)))
   for (let line of [progress, fixed, path]) ok(!updates.includes(line))
+})
+
+let agent = connector(k, owner.cookie)
+let app = { space: slug, app: 'board' }
+await agent.tool('app_files', {
+  ...app,
+  files: [
+    { path: 'index.html', content: '<h1 data-copy="hero">Hi</h1>' },
+    { path: 'copy.json', content: '{"hero":"Hi"}' },
+    {
+      path: 'copy.locale.json',
+      content: '{"default":"en","suggestions":true,"languages":{"fr":{}}}',
+    },
+  ],
+})
+await agent.tool('app_deploy', app)
+let note = 'Say salut, not bonjour.'
+let suggested = await k.at(`${slug}.${k.host}`, '/board/api/copy/suggest', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ locale: 'fr', key: 'hero', note }),
+})
+await k.settled()
+let after = await get(talkPath('updates', slug), owner.cookie)
+
+test('a visitor’s translation suggestion asks the owner’s Operator, not their Updates', () => {
+  equal(suggested.status, 200)
+  ok(
+    model.asked.some(({ input }) => {
+      let sent = JSON.stringify(input)
+      return sent.includes('may need this person to act') &&
+        sent.includes('salut, not bonjour')
+    }),
+  )
+  ok(!after.includes('salut, not bonjour'))
 })

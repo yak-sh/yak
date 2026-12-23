@@ -392,7 +392,8 @@ export let suggested = async (
     }
   }
   await verify(await served(raw, app, ctx.env))
-  let [owner] = await ctx.dir.owners(space)
+  let owners = await ctx.dir.owners(space)
+  let [owner] = owners
   if (!owner) {
     throw refuse('missing', 'The app has no owner to receive this note.')
   }
@@ -419,17 +420,30 @@ export let suggested = async (
       },
       over: async (live) => {
         await verify(live)
-        let { appNotice } = await import('./app-operator.ts')
-        await appNotice(
-          ctx.env,
-          space,
-          app,
-          owner,
-          'copy-' + sha256(JSON.stringify([app.version, lang, key, note])),
-          `Translation feedback for ${lang} snippet ${JSON.stringify(key)}: ${
-            JSON.stringify(note)
-          }`,
-        )
+        let id = 'copy-' +
+          sha256(JSON.stringify([app.version, lang, key, note]))
+        let said = `Translation feedback for ${lang} snippet ${
+          JSON.stringify(key)
+        }: ${JSON.stringify(note)}`
+        // A visitor's suggestion asks each owner's Operator, as their other
+        // words do (support-reply.ts). A member's own note waits to be read.
+        if (member) {
+          let { appNotice } = await import('./app-operator.ts')
+          await appNotice(ctx.env, space, app, owner, id, said)
+        } else {
+          let { recordEvent } = await import('./build-door.ts')
+          await Promise.all(owners.map((to) =>
+            recordEvent(ctx.env, space.eid, {
+              id,
+              to,
+              subject: `Translation suggestion on the app ${app.slug}`,
+              words: said,
+              about: app.eid,
+              needs: true,
+              heard: true,
+            })
+          ))
+        }
         return live
       },
     },

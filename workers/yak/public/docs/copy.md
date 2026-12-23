@@ -224,6 +224,9 @@ optional button alongside the snippet. The button appears on translated pages.
 <button data-copy-suggest="hero.title" hidden></button>
 ```
 
+A visitor's suggestion also asks each owner's Operator, which decides whether
+that owner needs to know.
+
 ## Text a script draws
 
 A script can read the default file from `./copy.json`. In a multilingual app,
