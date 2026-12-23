@@ -62,6 +62,7 @@ import { minted } from '@yaks/graph/mint'
 import { boundArgs, effectEid, invocationOf } from './invocation.ts'
 import { writers } from '@yaks/graph/provenance'
 import { filter } from '@yaks/match'
+import { dead } from '@yaks/graph/bundle'
 import {
   type And,
   and,
@@ -1028,11 +1029,22 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   // afresh, since a caller can register handlers after building the graph.
   let watches = () =>
     slots.some((s) => !!s.run || !!pooled && owesAll && !!s.effect)
-  let owe: Hook = (bundles, tx, _err, context) => {
+  let owe: Hook = (bundles, tx, err, context) => {
+    let gone = new Set<Eid>(), due = false
+    for (let b of bundles) {
+      if (dead(b)) gone.add(b.entity.eid)
+      else if (unheld(b)) due = true
+    }
     // A run written down outright (`enqueue`, a retry) is due and nobody
     // holds it. The store hears only other processes' commits (`watch`), so
     // it is left work, as a run a slot owed and this worker could not claim.
-    if (bundles.some(unheld)) left.add(context?.transaction ?? bundles[0])
+    if (due) left.add(context?.transaction ?? bundles[0])
+    return after(
+      gone.size ? pooled!.forget(tx, [...gone]) : undefined,
+      () => record(bundles, tx, err, context),
+    )
+  }
+  let record: Hook = (bundles, tx, _err, context) => {
     if (generation(bundles) > depth) return bundles
     // A pool row owes no declared component event. Patterns still inspect
     // the batch: a join can match a different, non-pool subject.

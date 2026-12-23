@@ -12,7 +12,8 @@
 // because the run was committed with the write. A run reads the target as it
 // stands when it runs, except for what the commit removed, which is gone by
 // then: a removal's row keeps that, as `before` (./trace.ts). Any number of
-// processes work the pool, and a row is run by the one that claims it.
+// processes work the pool, and a row is run by the one that claims it. A run
+// not yet started leaves with its target, in the commit that deletes it.
 //
 // A claim is the row's own lease — owner, token, expiry — written through the
 // graph's own `apply()` with its precondition (@yaks/graph `$was`): the claim
@@ -368,6 +369,11 @@ export type Pool = {
     found: [Slot, Event][],
     gen: number,
   ) => Owed[] | Promise<Owed[]>
+  /** Erase, inside the transaction that deletes their targets, the
+   * `created` and `changed` runs no attempt has started: they read a target
+   * that is gone. A removal's run, and one whose commit captured its
+   * arguments, still have what they need and stay. */
+  forget: (tx: Tx, gone: Eid[]) => void | Promise<void>
   /** Start what this process claimed as it wrote it, once the commit is
    * done. */
   start: (owed: Owed[]) => void
@@ -1672,6 +1678,27 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         ? after(tx.get(calls, [EFFECT]), persist)
         : persist([])
     },
+    // By attempts rather than lease: a single-owner store writes no lease,
+    // and a run under way there may be the one deleting its own target.
+    forget: (tx, gone) =>
+      after(
+        tx.read(
+          and(eq(`${EFFECT}.target`, list(...gone))),
+          { unordered: true },
+          [EFFECT],
+        ),
+        (runs) => {
+          let idle = runs.filter((b) => {
+            let run = b[EFFECT] as Comp
+            return run.state == 'pending' && !run.attempts &&
+              (run.kind == 'created' || run.kind == 'changed') &&
+              run.invocation == null
+          })
+          return idle.length
+            ? (tx.discard ?? tx.remove)(idle.map((b) => b.entity))
+            : undefined
+        },
+      ),
     start: (owed) =>
       apart(() => {
         for (let run of owed) {

@@ -363,6 +363,10 @@ not scan application entities to discover targets. The write that creates work
 records its run in the same transaction, and unfinished runs remain available
 after a process stops.
 
+Deleting an entity also erases the `created` and `changed` runs waiting on it,
+in the same transaction, since they would find no target. A `removed` run stays,
+as does a run that has started or that carries captured arguments.
+
 A run is the pool's bookkeeping rather than anyone's data, so `effect` is
 declared `journal: false` ([@yaks/vocab](../vocab/README.md#the-format)): a
 [journal](../journal/README.md) records nothing of a run, from the commit that

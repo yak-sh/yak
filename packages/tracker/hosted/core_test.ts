@@ -6,6 +6,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { capture, trail } from '../report.ts'
+import { group, trim } from '../group.ts'
 import { options, platform, store, vocab } from './core.ts'
 import { batch, consume } from './queue.ts'
 import { settling } from './object.ts'
@@ -401,4 +402,26 @@ test('a page trail and the occurrence it joins, in one batch either way, are kep
     let [row] = await g.graph.get([occurrence])
     equal([!!row.error, (row.breadcrumbs as Comp)?.items], [true, items])
   }
+})
+
+test('an occurrence its bug trims away owes no frames', async () => {
+  // Grouped by hand, as nothing drains the pool here: every run waits.
+  let { graph: g } = fixture()
+  let ids = [1, 2, 3, 4].map(() => crypto.randomUUID())
+  let bug: string | undefined
+  for (let [i, id] of ids.entries()) {
+    let at = `2026-10-02T00:00:0${i}Z`
+    await g.apply(capture(Error('broken'), { eid: id, at, sink: () => {} }), {
+      trusted: true,
+    })
+    bug = await group(g, id)
+  }
+  let owed = async () =>
+    new Set(
+      (await g.read('.effect.handler=error_frames *'))
+        .map((b) => (b.effect as Comp).target),
+    )
+  equal(await owed(), new Set(ids))
+  await trim(g, bug!, 2)
+  equal(await owed(), new Set(ids.slice(2)))
 })
