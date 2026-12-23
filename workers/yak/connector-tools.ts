@@ -1,3 +1,7 @@
+import { installWarning } from './installed-icons.ts'
+import { vocabAt } from './reach.ts'
+import { archive, serve } from './unseen.ts'
+import { unwritten } from './vocab.ts'
 import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // The connector's declared tools (config.ts `connector`), each bound to the
 // person calling: its words and schema are its package's declaration, its code
@@ -315,6 +319,25 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   },
   refreshServing: (app) => withdrew(ctx.env, app),
   attachmentBytes: (space, id, who) => attachmentBytes(ctx.env, space, id, who),
+  diagnostics: {
+    archive: ({ space, app, who }, selection) =>
+      archive(ctx.env, space, app, who, selection),
+    open: ({ space, app, who }, late) =>
+      serve(
+        ctx.env,
+        space,
+        who,
+        app,
+        true,
+        undefined,
+        undefined,
+        undefined,
+        late,
+      ),
+    words: async ({ space, app }) =>
+      unwritten(await vocabAt(ctx.env, space, app)),
+    icon: ({ space, app }) => installWarning(ctx.env, space, app),
+  },
   trash: {
     bin: (args, over) => inBin(ctx, args, over),
     discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),

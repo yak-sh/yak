@@ -1,3 +1,4 @@
+import { type Diagnostics, errors } from './app-errors-tool.ts'
 import * as trash from './app-trash-tools.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -44,6 +45,7 @@ export type AppWork = {
   refreshServing: (app: string) => Promise<unknown>
   attachmentBytes: (space: Space, id: string, who: Who) => Promise<Uint8Array>
   trash: trash.Trash
+  diagnostics: Diagnostics
   reported: (space?: Space) => void
 }
 
@@ -64,6 +66,8 @@ export let runs = (
   { reach, apps }: { reach: Reach; apps: AppWork },
 ): Runs => ({
   ...trash.runs(apps, (out) => answer(out, apps)),
+  app_errors: async (call) =>
+    answer(await errors(reach, apps.diagnostics, argsOf(call)), apps),
   store_restore: async (call) =>
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>

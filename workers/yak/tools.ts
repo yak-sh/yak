@@ -1,5 +1,9 @@
 export { writesFiles } from '@yaks/platform/file-operation'
-import { appDeclarations, fileInputs } from '@yaks/platform/app-tools-vocab'
+import {
+  appDeclarations,
+  errorSelection,
+  fileInputs,
+} from '@yaks/platform/app-tools-vocab'
 import { toolsSaid } from '@yaks/vocab/tools'
 import { token } from '@yaks/graph/sha256'
 import {
@@ -211,7 +215,6 @@ import { metaOf } from '@yaks/platform/meta'
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
 import { tooLong } from './standing.ts'
-import { installWarning } from './installed-icons.ts'
 import { trash } from './erase.ts'
 import { listable } from './shelf.ts'
 import { meta } from './speaks.ts'
@@ -285,8 +288,7 @@ import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
 import { sow, type Sown, type Text } from '@yaks/platform/seed'
 import { said as sentence } from '@yaks/api/log'
-import { folds, line } from '@yaks/tracker/unseen'
-import { archive, countedIn, serve } from './unseen.ts'
+import { countedIn } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
 import { count } from '@yaks/text/money'
@@ -686,24 +688,11 @@ export let opOf = fileOperation
 let list = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
 
-// What app_errors says when the app's own store was still waking: its rows
-// (pre-tracker breaks, its sessions' errors) are left out of this answer.
-let STORE_WAKING =
-  "this app's store was still starting, so errors its own sessions " +
-  'recorded there are not listed; call app_errors again to see them.'
-
-// `seen: true` is "I have seen them all", the same as `all`.
-let errorsToArchive = (args: Args) => {
-  let fixed = list(args.fixed, 'fixed')
-  let seen = args.seen === true ? ['all'] : list(args.seen, 'seen')
-  return fixed.length || seen.length ? { fixed, seen } : undefined
-}
-
 /** The app calls that can use platform-admin standing. The connector's
  * early lookup must ask with the same standing as the tool. */
 export let appAdminStanding = (name: string, args: Args): boolean => {
   if (name == 'app_files') return !writesFiles(opOf(args))
-  if (name == 'app_errors') return !errorsToArchive(args)
+  if (name == 'app_errors') return !errorSelection(args)
   if (name == 'app_deploy') return args.clean_page_links != null
   return name == 'app_versions'
 }
@@ -6080,48 +6069,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
             ? ''
             : ` — ${lost(`${spaceHost(ctx.env, space.slug)}/${drop}/`)}`
         }`,
-        space,
-      }
-    },
-  },
-  app_errors: {
-    run: async (ctx, args) => {
-      let done = errorsToArchive(args)
-      // Archiving is a write, so it wants a writer; reading the list does
-      // not, and a viewer of the space still gets to see what is broken.
-      let { space, app, who } = await inApp(ctx, args, !!done, !done)
-      let gone = done ? await archive(ctx.env, space, app, who, done) : 0
-      // A store still waking leaves its own rows out of this answer rather
-      // than holding it (unseen.ts `STORE_PATIENCE`), and says so.
-      let waking = false
-      let [seen, words, icon] = await Promise.all([
-        serve(
-          ctx.env,
-          space,
-          who,
-          app,
-          true,
-          undefined,
-          undefined,
-          undefined,
-          () => waking = true,
-        ),
-        vocabAt(ctx.env, space, app),
-        installWarning(ctx.env, space, app),
-      ])
-      let said = [
-        ...(gone ? [`archived ${gone}`] : []),
-        ...folds(seen).map(line),
-      ]
-      // Beside what broke, what the app's vocabulary leaves unsaid: an
-      // agent sees it here every time it looks, until it is written.
-      let warned = [
-        ...unwritten(words),
-        ...icon ? [icon] : [],
-        ...waking ? [STORE_WAKING] : [],
-      ].map((one) => `warning: ${one}`)
-      return {
-        text: [said.join('\n') || 'no open errors', ...warned].join('\n'),
         space,
       }
     },

@@ -1,3 +1,5 @@
+import type { Comp } from '@yaks/graph'
+import { text } from '@yaks/tools/arguments'
 import type { VocabDoc } from '@yaks/vocab'
 import { slotted } from '@yaks/vocab/tools'
 import { TOOLS_EXAMPLE } from '@yaks/tools/declared'
@@ -67,6 +69,7 @@ export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
       [
         'app_delete',
         'app_erase',
+        'app_errors',
         'app_restore',
         'app_versions',
         'attachment_read',
@@ -77,3 +80,15 @@ export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
     ),
   ),
 }))
+
+let ids = (v: unknown, what: string) =>
+  v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
+
+/** Whether app_errors is archiving instead of only reading. */
+export let errorSelection = (
+  args: Comp,
+): { fixed: string[]; seen: string[] } | undefined => {
+  let fixed = ids(args.fixed, 'fixed')
+  let seen = args.seen === true ? ['all'] : ids(args.seen, 'seen')
+  return fixed.length || seen.length ? { fixed, seen } : undefined
+}
