@@ -99,6 +99,8 @@ export type Line = {
   value: string
   priority?: number
   arrived?: boolean
+  /** what its name points at now, which this one changes */
+  now?: string
 }
 
 /** Where a hostname's mail is, and the provider's name that carries it. */
@@ -229,7 +231,7 @@ export type Opened<
   /** why the space's plan has no room for this domain, or null: `held` is
    * how many serve the space already ({@link others}) */
   gated: (held: number | null) => string | null
-  /** what to say at an apex, after APEX_WAYS */
+  /** what to say at an apex whose site record is listed, after APEX_WAYS */
   apexHelp: string
   /** refuse unless the provider can be reached */
   reachable: () => void
@@ -242,7 +244,6 @@ export type Opened<
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */
   challenge: (k: K) => Record<string, unknown>
-  records: (host: string, challenge: Record<string, unknown>) => Line[]
   /** read `row` from its provider, `k` as just read, keeping its stage and
    * setting up again one the provider dropped */
   refresh: (row: R, k: K | null) => Promise<Reading>
@@ -347,7 +348,10 @@ let serving = (
 // which their registrar asks for beside it.
 let recordLine = (r: Line) =>
   `  ${r.type}  ${r.name}  →  ${r.value}` +
-  (r.priority == null ? '' : `  (priority ${r.priority})`)
+  (r.priority == null ? '' : `  (priority ${r.priority})`) +
+  (r.now
+    ? `  (change the record there now, ${r.now}; do not add a second)`
+    : '')
 
 // The mailboxes a place has at its mail domain: at an app's domain every one
 // is the app's; at a space's, an app's name is that app and any other is the
@@ -372,9 +376,9 @@ let STEPPED = (host: string) =>
   (apex(host)
     ? 'Where its DNS provider is known to take a record at the domain name, the'
     : 'The') +
-  ` space's owners also have adding ${host}'s records as a step in ` +
-  'Finish setting up on yaks.app, written for its DNS provider, which ' +
-  'checks itself off once the domain is live.'
+  ` space's owners also have connecting ${host} as a step in Finish setting ` +
+  'up on yaks.app, which leads to the Operator and checks itself off once the ' +
+  'domain is live.'
 
 // A bare name that takes no record: nothing is set up for its web address, so
 // no request to it reaches the platform.
@@ -751,8 +755,10 @@ export let domainTools = <
           }])
           if (to && forward) return await sent(to, mail)
           let m = mail ? await p.mail.setUp(mail) : null
+          let row = custom && (await p.hosts()).find((h) => h.eid == mine.eid)
+          let now = row ? await p.refresh(row, custom) : null
           let recs = [
-            ...custom ? p.records(name, verification) : [],
+            ...now?.records ?? [],
             ...m?.records ?? [],
           ]
           return {
@@ -769,6 +775,7 @@ export let domainTools = <
               (recs.length
                 ? `Its records, where ${name}'s DNS is managed:\n\n` +
                   recs.map(recordLine).join('\n') +
+                  (now?.read ? `\n\n${now.read}` : '') +
                   (mail && m?.records.length ? `\n\n${dmarc(mail.name)}` : '')
                 : mail && m
                 ? unready(name, mail.name, m)
@@ -843,11 +850,14 @@ export let domainTools = <
             `${name} is attached to ${place(space, app)}. ${
               serving(name, app, to, stage == 'active')
             }\n\n` +
-            `Add these records where ${name}'s DNS is managed:\n\n` +
+            `Set these records where ${name}'s DNS is managed:\n\n` +
             [...recs, ...m?.records ?? []].map(recordLine).join('\n') +
-            '\n\n' + (apex(name) ? p.apexHelp : '') +
+            '\n\n' +
+            (apex(name) && recs.some((r) => r.type != 'TXT')
+              ? p.apexHelp
+              : '') +
             `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
-            'day. The domain is live within minutes of its records being ' +
+            'day. The domain is live within minutes of its last record being ' +
             `found. domain_status(hostname: '${name}') says where it is.` +
             `\n\n${STEPPED(name)}`,
           space,

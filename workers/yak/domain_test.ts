@@ -24,6 +24,7 @@ import {
   attached,
   client,
   connector,
+  dnsCname,
   dnsMx,
   dnsNs,
   dnsTxt,
@@ -808,6 +809,87 @@ let watched = async () => {
     },
   }
 }
+
+let inUse = await watched()
+
+test('a name showing a site elsewhere keeps its record until its certificate is issued, then is changed', async () => {
+  let { k, host, held, look } = inUse
+  let old = host.slice('www.'.length)
+  let acme = { name: `_acme-challenge.${host}`, value: 'certificate-token' }
+  let web = async () =>
+    (await look.page()).records!.filter((r) => !r.mail)
+      .map((r) => [r.type, r.name, !!r.arrived])
+  await dnsCname(k, host, `${old}.`)
+  // Asked for over HTTP, its certificate is asked for again by TXT.
+  await domainState(k, host, {
+    status: 'pending',
+    ssl: { status: 'pending_validation', method: 'http' },
+  })
+  await look.page()
+  assertEquals((await domainState(k, host)).ssl?.method, 'txt')
+  let pending = {
+    method: 'txt',
+    validation_records: [{ txt_name: acme.name, txt_value: acme.value }],
+  }
+  await domainState(k, host, {
+    ssl: { ...pending, status: 'pending_validation' },
+  })
+  let proof = await held()
+  assertEquals(await web(), [['TXT', proof.name, false], [
+    'TXT',
+    acme.name,
+    false,
+  ]])
+  assertStringIncludes((await look.page()).hint!, 'Leave the record')
+  let said = JSON.stringify(await look.status())
+  assert(!said.includes('origin.saas'), said)
+  assertStringIncludes(said, 'Leave the record')
+  // Accepted on its TXT alone, it still waits for the certificate.
+  await dnsTxt(k, proof.name, proof.value)
+  await dnsTxt(k, acme.name, acme.value)
+  await domainState(k, host, { status: 'active' })
+  assertEquals(await web(), [['TXT', proof.name, true], [
+    'TXT',
+    acme.name,
+    true,
+  ]])
+  // Ready, it asks for the change, and is not live before the name moves.
+  await domainState(k, host, { ssl: { ...pending, status: 'active' } })
+  let page = await look.page()
+  assertEquals([page.stage, page.hint], ['pending', undefined])
+  assertEquals(
+    page.records!.find((r) => r.type == 'CNAME')!.purpose,
+    `Change the record for ${host} from ${old} to origin.saas.yaks.app.`,
+  )
+  await dnsCname(k, host, 'origin.saas.yaks.app.')
+  assertObjectMatch(await look.step(), { state: 'done' })
+})
+
+let atCloudflare = await watched()
+
+test('a name in use whose DNS is at Cloudflare is changed once its certificate is issued, and live once accepted', async () => {
+  let { k, host, held, look } = atCloudflare
+  let old = host.slice('www.'.length)
+  await dnsNs(k, old, 'ada.ns.cloudflare.com.', 'bob.ns.cloudflare.com.')
+  await dnsCname(k, host, `${old}.`)
+  let { name, value } = await held()
+  await dnsTxt(k, name, value)
+  let cname = async () =>
+    (await look.page()).records?.find((r) => r.type == 'CNAME')?.purpose
+  // Its TXT does not get the hostname accepted there, so it stays pending.
+  await domainState(k, host, {
+    status: 'pending',
+    ssl: { status: 'pending_validation', method: 'txt' },
+  })
+  assertEquals(await cname(), undefined)
+  await domainState(k, host, { ssl: { status: 'active', method: 'txt' } })
+  assertEquals(
+    await cname(),
+    `Change the record for ${host} from ${old} to origin.saas.yaks.app.`,
+  )
+  await domainState(k, host, { status: 'active' })
+  assertObjectMatch(await look.step(), { state: 'done' })
+})
 
 // What the tracker was told that holds `words`.
 let heard = (k: Awaited<ReturnType<typeof kernel>>, words: string) =>

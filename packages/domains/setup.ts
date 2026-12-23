@@ -9,6 +9,9 @@
  * sentences and the "Change the record for X from Y to Z" purpose; `setupOf`
  * asks DNS for nothing.
  *
+ * A name that already shows a site somewhere else (`elsewhere`) keeps showing
+ * it until the new one is ready: its site record is held back until then.
+ *
  * @module
  */
 
@@ -28,17 +31,49 @@ export let purposeOf = (
     ? `Lets ${platform} confirm that you control ${name}.`
     : `Makes ${name} show your ${platform} site.`
 
+/** What `host` points at now, when that is not `origin`: the name its CNAME
+ * holds, or else its address. Undefined when it points at nothing, or here.
+ * `answers` are what DNS says at `host`, and `ours` at `origin`: a flattened
+ * record has no CNAME to read, only the same addresses. */
+export let elsewhere = (
+  host: string,
+  origin: string,
+  answers: Answer[],
+  ours: Answer[] = [],
+): string | undefined => {
+  let addresses = (all: Answer[]) =>
+    all.filter((a) => a.type == 1).map((a) => a.data)
+  let names = answers.filter((a) => a.type == 5)
+  let here = addresses(ours)
+  if (names.some((a) => plain(a.data) == plain(origin))) return
+  if (addresses(answers).some((a) => here.includes(a))) return
+  let name = names.find((a) => plain(a.name) == plain(host)) ?? names[0]
+  return name ? name.data.replace(/[.]$/, '') : addresses(answers)[0]
+}
+
+/** What its owner reads while a name in use keeps its record: the change that
+ * would move it comes last. */
+export let leaveBe = (platform: string, name: string): string =>
+  `Leave the record for ${name} as it is for now. Its last change appears ` +
+  `here once ${platform} is ready to show your site there.`
+
 /** The one sentence a record's setup step gives: the change to make where its
  * name already holds another value (`now`), else what the record is for.
- * `lined` and `setupOf` both write their lines here. `r` is named in full. */
+ * An address is held by a record of another type, which this one replaces. `r`
+ * is named in full. */
 export let lineOf = (
   platform: string,
   name: string,
   r: Rec,
   now?: string,
 ): string =>
-  now
+  now && /^[0-9.]+$/.test(now)
+    ? `Replace the A record for ${plain(r.name)} (${now}) with this ` +
+      `${r.type} record. At Cloudflare, set Proxy status to DNS only.`
+    : now
     ? `Change the record for ${plain(r.name)} from ${now} to ${r.value}.`
+    : r.name.startsWith('_acme-challenge.')
+    ? `Lets ${platform} get the security certificate for ${name} before it moves.`
     : purposeOf(platform, name, r.type)
 
 // The value a record's name holds where the record asks for another, out of
@@ -51,27 +86,6 @@ let heldBy = (answers: Answer[], r: Rec): string | undefined => {
   // Without the dot DNS ends a name in, which no provider's form shows.
   if (now && plain(now) != plain(r.value)) return now.replace(/[.]$/, '')
 }
-
-let held = async (resolve: Resolve, r: Rec): Promise<string | undefined> =>
-  r.type == 'CNAME'
-    ? heldBy((await resolve(r.name, 'CNAME')).Answer ?? [], r)
-    : undefined
-
-/** Each of `records` (named in full) for the domain `name`, with its line in
- * the setup step as `purpose`: what it is for, or, where its name already holds
- * another value that the record replaces, to change that one. DNS is asked
- * through `resolve`, and not of a record already `found`. `setupOf` gives the
- * same lines from the answers it is handed. */
-export let lined = <R extends Rec & { found?: boolean }>(
-  records: R[],
-  platform: string,
-  name: string,
-  resolve: Resolve,
-): Promise<(R & { purpose: string })[]> =>
-  Promise.all(records.map(async (r) => {
-    let now = r.found ? undefined : await held(resolve, r)
-    return { ...r, purpose: lineOf(platform, name, r, now) }
-  }))
 
 /** A record a person adds, by its type, and whether it has been found. */
 export type Sought = { type: string; found?: boolean }
@@ -88,14 +102,18 @@ export let FINISHING: string = 'We are finishing up. Nothing more to do.'
 
 /** A domain's setup in lines an assistant can read out: each record, found or
  * not, and, once every one is found and until it is `live`,
- * {@link FINISHING}. */
-export let reading = (records: Sought[], live: boolean): string => {
+ * {@link FINISHING}, or what is `held` back ({@link leaveBe}). */
+export let reading = (
+  records: Sought[],
+  live: boolean,
+  held?: string,
+): string => {
   let missing = waitingOn(records)
   return [
     ...records.filter((r) => r.found)
       .map((r) => `✓ The ${r.type} record has been found.`),
     ...missing.map((m) => `… ${m}`),
-    ...missing.length || live ? [] : [`… ${FINISHING}`],
+    ...held ? [`… ${held}`] : missing.length || live ? [] : [`… ${FINISHING}`],
   ].join('\n')
 }
 
@@ -279,30 +297,6 @@ export let onlyForwards = (
   { name, to }: { name: string; to?: string | null },
   host?: DnsHost,
 ): boolean => apex(name) && to == `www.${name}` && !takesBare(host)
-
-// What to do where the provider is not known.
-let unknownWhere = (zone: string) =>
-  `Sign in where the DNS for ${zone} is managed, usually the company the domain ` +
-  'was bought from. Open the DNS settings there and add each record, typing the ' +
-  'Name as shown; @ stands for the domain name.'
-
-// What to do about a record at the domain name where the provider is not known.
-let unknownApex =
-  'If the provider refuses a record at the domain name, add the record type the ' +
-  'provider offers for a name that points elsewhere, with the same value.'
-
-/** What to do where a record is added, for `host`'s provider, or for any
- * provider in the zone `zone` when it is not known. `atApex` says the record is
- * at the domain name, where an unknown provider may refuse it. */
-export let directionsOf = (
-  zone: string,
-  host: DnsHost | undefined,
-  atApex: boolean,
-): string =>
-  [
-    host ? host.where(zone) : unknownWhere(zone),
-    !host && atApex ? unknownApex : '',
-  ].filter(Boolean).join('\n\n')
 
 /** The setup for a domain: the provider's name and page, each record to add
  * with what it is for and whether it is found, whether the name only forwards,

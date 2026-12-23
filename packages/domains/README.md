@@ -187,13 +187,9 @@ equal(remaining(first, 1200, credit, expires), 200)
 - `DnsHost.bare`: the record type the provider's form takes for the bare name:
   `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun and Gandi, `ANAME` at
   Name.com. Absent where it takes none.
-- `DnsHost.where(zone)` and `DnsHost.page(zone)`: how to add a record in the
-  provider's panel, and the page it is on.
+- `DnsHost.page(zone)`: the page the provider's records are edited on.
 - `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
   itself, otherwise what comes before the zone.
-- `directionsOf(zone, host, atApex)`: what to do where a record is added for
-  `host`'s provider, or for any provider when it is not known; `atApex` says the
-  record is at the domain name.
 
 Each row of `DNS_HOSTS` says in a comment which of its facts are verified and
 which are guessed.
@@ -316,17 +312,21 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
   person adds is for. A TXT record lets `platform` confirm that the person
   controls `name`; any other makes `name` show the person's site on `platform`.
   The setup step names each record by it, in place of its type and name.
-- `lined(records, platform, name, resolve)`: each record with that line as
-  `purpose` (`lineOf` words one record's line). Where a record's name already
-  holds another CNAME, the line says to change it and names the value it has
-  now.
+- `lineOf(platform, name, record, now?)`: a record's line: what it is for, or,
+  where its name points somewhere else (`now`), the change to make, naming what
+  it holds now.
+- `elsewhere(host, origin, answers, ours?)`: what `host` points at when that is
+  not `origin`, from DNS answers. A name in use keeps its record until the
+  platform would serve it at once.
+- `leaveBe(platform, name)`: the sentence that says to leave that record alone
+  until then. `reading` ends with it when given it as `held`.
 - `onlyForwards({ name, to }, host?)`: whether a bare name sent to its `www`
   name is at a DNS provider that takes no record at it. It gets no custom
   hostname and asks for no record; only its mail does.
 - `waitingOn(records)`: a sentence for each record (`{type, found}`) not found
   yet, and none once every one is.
-- `reading(records, live)`: the same as lines an assistant can read out. Once
-  every record is found, and until the domain is live, the last line is
+- `reading(records, live, held?)`: the same as lines an assistant can read out.
+  Once every record is found, and until the domain is live, the last line is
   `FINISHING`: what is left is the platform's to do.
 
 ```ts

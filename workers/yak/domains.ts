@@ -9,8 +9,11 @@
 // Unset, every door here refuses saying so: a domain half-attached would
 // leave a billable hostname at Cloudflare with nothing pointing at it.
 import {
+  certificateRecords,
+  certified,
   type Custom,
   custom,
+  prepared,
   provision as provisioned,
   release as released,
   revive,
@@ -18,6 +21,7 @@ import {
   type Step,
   steps,
   stuck,
+  validatedBy,
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
@@ -77,7 +81,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import { onlyForwards, purposeOf } from '@yaks/domains/setup'
+import { elsewhere, leaveBe, lineOf, onlyForwards } from '@yaks/domains/setup'
 import {
   doh,
   hasMx,
@@ -104,6 +108,8 @@ export type Rec = {
   name: string
   value: string
   found?: boolean
+  /** What its name points at now, which this one changes. */
+  now?: string
 }
 
 export let records = (
@@ -199,11 +205,28 @@ export let zoneOf = async (env: Env, host: string) => {
   return nearestZone(names, replies)
 }
 
-// Whether a record a person adds has arrived: a TXT once ownership stands, any
-// other (the CNAME) once Cloudflare sees the name resolve here.
+// Whether a record a person adds has arrived: the ownership TXT once that
+// stands, the CNAME once the name resolves here.
 let hasArrived = (how: Step[], r: Rec) =>
   how.find((s) => s.step == (r.type == 'TXT' ? 'ownership' : 'dns'))
     ?.state == 'done'
+
+// What `host` points at now when that is somewhere else
+// (@yaks/domains/setup `elsewhere`).
+let awayAt = async (env: Env, host: string) => {
+  let origin = `origin.saas.${hostApex(env)}`
+  let asked = async (name: string, type: Type) => {
+    let reply = await lookup(env, name, type)
+    if (reply.Status != 0 && reply.Status != 3) {
+      throw new Error(`${type} lookup for ${name}: DNS status ${reply.Status}`)
+    }
+    return reply.Answer ?? []
+  }
+  let answers = (await Promise.all([asked(host, 'CNAME'), asked(host, 'A')]))
+    .flat()
+  return elsewhere(host, origin, answers) &&
+    elsewhere(host, origin, answers, await asked(origin, 'A'))
+}
 
 /** Whether `row` is a bare name sent to www whose DNS provider takes no record
  * at it (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname.
@@ -220,12 +243,22 @@ export let forwardsOnly = async (
   return onlyForwards(row, where ? dnsHostOf(where.ns) : undefined)
 }
 
+/** How a hostname stands: its stage, the records to set now, whether its site
+ * record is `held` back while the name shows a site elsewhere, and whether it
+ * would serve (`ready`) once the name points here. */
+export type Look = {
+  stage: HostStage
+  records: Rec[]
+  held?: boolean
+  ready?: boolean
+}
+
 /** How `row` stands, advanced by this look (`refresh`). One that only forwards
  * (`forwards`) has nothing here to set up. */
 export let look = async (
   env: Env,
   row: Hostname,
-): Promise<{ stage: HostStage; records: Rec[]; forwards?: boolean }> =>
+): Promise<Look & { forwards?: boolean }> =>
   await forwardsOnly(env, row)
     ? { stage: 'pending', records: [], forwards: true }
     : await refresh(env, row, await customOf(env, row.name))
@@ -241,9 +274,11 @@ let standing = async (env: Env, row: Hostname) => {
 }
 
 // The records a person adds for `row`: as it stands, or as the row keeps them
-// when that could not be read.
+// when that could not be read, less the one that would move the name.
 let sought = (env: Env, row: Hostname, now: { records: Rec[] } | null) =>
-  now?.records.length ? now.records : records(row.name, env, row.verification)
+  now?.records.length
+    ? now.records
+    : records(row.name, env, row.verification).filter((r) => r.type == 'TXT')
 
 // The domain a hostname is of: the bare name for its `www`, else itself.
 let domainOf = (name: string) => bareOf(name) ?? name
@@ -326,23 +361,46 @@ let vouchedFor = (row: Hostname) =>
 // Previously active hostnames keep their standing; pending old rows still have
 // to prove ownership. Receipt, challenge and stage commit together, guarded
 // against another refresh or a detach/re-attach while the DNS lookup was away.
+// A name that shows a site elsewhere is brought up beside it: its certificate is
+// validated by TXT, and the record that moves the name is held back until the
+// hostname would serve at once. A name DNS cannot say this of is held too.
 // The answer is its stage and its records, each `found` once it has arrived,
 // or no records where the attachment was gone by then.
 export let refresh = async (
   env: Env,
   row: Hostname,
   found: Custom | null,
-): Promise<{ stage: HostStage; records: Rec[] }> => {
+): Promise<Look> => {
+  let serves = row.stage == 'active' && found?.status == 'active'
+  let away = serves ? undefined : await awayAt(env, row.name)
+    .catch((e) => report(e, 'look up where a domain points', row.name))
+  // Where the name's own DNS is at Cloudflare, proving the hostname ahead of the
+  // move is not supported, and one it accepts is routed here at once. So its
+  // word is enough that the name points here, and only the certificate is
+  // waited for before the move.
+  // developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/pre-validation/
+  let where = away === undefined ? undefined : await zoneOf(env, row.name)
+    .catch((e) => report(e, 'look up nameservers', row.name))
+  let atCloudflare = !!where && dnsHostOf(where.ns)?.name == 'cloudflare'
+  let method = away ? 'txt' as const : 'http' as const
   let now = !found && attaching(row, env.CLOCK?.now() ?? Date.now())
     ? null
     : await revive(zone(env), row.name, found)
+      .then((c) =>
+        serves || away === null ? c : validatedBy(zone(env), c, method)
+      )
       .catch((e) => report(e, 'set a dropped domain up again', row.name))
   let verification = challenge(row, now)
   let owned = vouchedFor(row) || !!await ownership(env, verification)
     .catch((e) => report(e, 'look up domain ownership', row.name))
   // One set up again just now has to come up anew. Any other that is live goes on
   // serving while its certificate is replaced.
-  let how = steps(now, owned, row.stage == 'active' && now == found)
+  let how = steps(
+    now,
+    owned,
+    row.stage == 'active' && now == found,
+    away !== undefined && !atCloudflare,
+  )
   let stage = stageOf(how)
   if (
     stage != row.stage || token(verification) != token(row.verification) ||
@@ -387,10 +445,32 @@ export let refresh = async (
     ? stuck(now)
     : undefined
   if (why) report(new Error(why), 'bring a domain up', row.name)
+  let ready = owned && prepared(now)
+  let unmoved = stage != 'active' && away !== undefined &&
+    how.find((s) => s.step == 'dns')?.state != 'done'
+  let movable = ready || (atCloudflare && owned && certified(now))
+  let held = unmoved && !(movable && away)
+  let certificate = await Promise.all(
+    certificateRecords(now).map(async (r) => ({
+      ...r,
+      found: !!await ownership(env, r)
+        .catch((e) => report(e, 'look up a certificate record', row.name)),
+    })),
+  )
   return {
     stage,
-    records: records(row.name, env, verification)
-      .map((r) => ({ ...r, found: hasArrived(how, r) })),
+    ready,
+    held,
+    records: [
+      ...records(row.name, env, verification)
+        .filter((r) => r.type == 'TXT' || !held)
+        .map((r) => ({
+          ...r,
+          found: hasArrived(how, r),
+          ...unmoved && away && r.type != 'TXT' ? { now: away } : {},
+        })),
+      ...certificate,
+    ],
   }
 }
 
@@ -570,10 +650,10 @@ let statusOf = async (
   let live = (now?.stage ?? host.stage) == 'active'
   let web = live || now?.forwards
     ? []
-    : sought(env, host, now).map(({ found, ...r }) => ({
+    : sought(env, host, now).map(({ found, now, ...r }) => ({
       ...r,
       arrived: !!found,
-      purpose: purposeOf(hostApex(env), host.name, r.type),
+      purpose: lineOf(hostApex(env), host.name, r, now),
     }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))
@@ -587,7 +667,13 @@ let statusOf = async (
       ? { status: unmoved(host.to!) }
       : { stage: live ? 'active' : 'pending' },
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
-    ...!now?.forwards && !live && apex(host.name) ? { hint: APEX_WAYS } : {},
+    ...now?.forwards || live
+      ? {}
+      : !now || now.held
+      ? { hint: leaveBe(hostApex(env), host.name) }
+      : apex(host.name)
+      ? { hint: APEX_WAYS }
+      : {},
     ...unmailed ? { mail: unmailed } : {},
   }
 }

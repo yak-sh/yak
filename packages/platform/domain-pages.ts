@@ -50,20 +50,22 @@ export type Domain = {
   records?: DnsRecord[]
   /** What is wrong, in a sentence, while it is stuck. */
   problem?: string
-  /** What to do at a bare domain, where DNS allows no CNAME. */
+  /** What to do at a bare domain, where DNS allows no CNAME, or which record
+   * to leave alone for now. */
   hint?: string
   /** Why its mail has no records to add yet, in a sentence. */
   mail?: string
 }
 
-/** One DNS record to add, and whether it has arrived. */
+/** One DNS record to add or change, and whether it has arrived. */
 export type DnsRecord = {
   type: string
   name: string
   value: string
   priority?: number
   arrived?: boolean
-  /** What it is for, in one sentence (@yaks/domains/setup `purposeOf`). */
+  /** What it is for, or the change to make, in one sentence
+   * (@yaks/domains/setup `lineOf`). */
   purpose?: string
   /** One of the records its mail needs, which the web does not. */
   mail?: boolean
@@ -259,7 +261,7 @@ let setup = (domain: Domain) => [
   domain.stage == 'pending' && h(
     Rows.Meta,
     { 'data-domain-stage': 'pending' },
-    'Setting up. Add the records below where this domain’s DNS is managed; this updates as each arrives. DNS usually takes minutes and can take a day.',
+    'Setting up. Make the changes below where this domain’s DNS is managed; this updates as each arrives. DNS usually takes minutes and can take a day.',
   ),
   domain.problem && h(
     Notice,

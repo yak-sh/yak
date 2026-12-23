@@ -134,7 +134,6 @@ let opened = (
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),
-    records: () => [],
     refresh: (row) =>
       Promise.resolve({
         read: '… dns: waiting',
@@ -347,7 +346,6 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
       provisioned.push(host)
       return Promise.resolve({ id: 'c' })
     },
-    records: (name) => [{ type: 'CNAME', name, value: 'origin' }],
     mail: { ...p.mail, setUp: () => Promise.resolve({ records: [mx] }) },
   }).domain_attach({ hostname: bare, to: www })
   equal(provisioned, [])

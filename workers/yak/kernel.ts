@@ -219,8 +219,12 @@ let settling = async (
     ? 'error'
     : 'pending'
   try {
-    if (attached) ({ stage } = await look(env, attached))
-    else await customOf(env, host)
+    if (attached) {
+      let now = await look(env, attached)
+      // A visitor here can come before DNS shows us that the name has moved.
+      if (now.ready) return null
+      stage = now.stage
+    } else await customOf(env, host)
   } catch (e) {
     // No CF_ZONE/CF_HOSTNAMES_TOKEN, or Cloudflare itself unreachable: the
     // cached stage above (or `pending`, where there is none at all) still

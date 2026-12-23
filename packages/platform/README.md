@@ -509,13 +509,9 @@ of its apps is a blocker until its stage is `active`. A name bought here, or
 under one, is none, since the platform holds its DNS, nor is a name on the
 platform's own zone, nor a bare domain unless its DNS provider is known to take
 a record at it, since a CNAME would cost the person the records the name already
-has. The blocker is written for the DNS provider the domain's nameservers name
-(@yaks/domains/dns-hosts): where to click there, a button to the provider's DNS
-page, and the records as that provider names them, each name and value with a
-Copy button; for a provider it does not know, the same in words any provider's
-panel fits, and the button opens the space's Domains page. While it is not live
-it opens to what it still waits on, in plain words. Reading the blocker asks
-Cloudflare, so it turns done on its own.
+has. While it is not live it says so in one plain line and leads to the space's
+Operator. The records are on the Domains page, under Set it up myself. Reading
+the blocker asks Cloudflare, so it turns done on its own.
 
 Done blockers stay in the card, checked, so a person sees how far they are; the
 next blocker that can be done opens by itself, and the card goes once every

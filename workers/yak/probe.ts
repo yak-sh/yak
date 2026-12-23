@@ -1528,9 +1528,10 @@ export let cloudflare = (
       let id = url.pathname.split('/').pop()
       let custom = [...held.values()].find((c) => c.id == id)
       if (!custom) return new Response(null, { status: 404 })
+      let { method } = (await req.json()).ssl
       return ok(Object.assign(custom, {
         status: 'pending',
-        ssl: { status: 'initializing' },
+        ssl: { status: 'initializing', method },
         ownership_verification: {
           ...custom.ownership_verification,
           value: crypto.randomUUID(),

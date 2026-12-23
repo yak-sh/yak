@@ -317,8 +317,16 @@ The **ownership TXT record** proves control of this hostname's DNS. Its name is
 attachment. Copy the exact name and value from `domain_attach` or
 `domain_status`; a token from an earlier attachment does not verify this one.
 
-Add both records where the domain's DNS is managed. For `www.example.com`, a
-panel that appends `example.com` needs `www` for the CNAME and
+**A name already showing a site** keeps showing it until yaks.app is ready.
+While the name points somewhere else, the CNAME is not listed, and nobody should
+change that record. Two TXT records come first: the ownership one, and one at
+`_acme-challenge.<hostname>` that lets the certificate be issued early. Once
+both are found and the certificate is issued, `domain_status` lists the CNAME
+with what the name holds now. The person changes that record; a name holds one
+CNAME, so they never add a second.
+
+Set the listed records where the domain's DNS is managed. For `www.example.com`,
+a panel that appends `example.com` needs `www` for the CNAME and
 `_cf-custom-hostname.www` for the TXT record. The TXT record's name is separate
 from the CNAME's, so they can coexist.
 
@@ -416,16 +424,17 @@ bare domain, as described under "Keeping their own DNS" above.
 
 ## Provisioning status
 
-`domain_status` says which of the two web records have been found, and whether
-the domain is live:
+`domain_status` says which of its web records have been found, and whether the
+domain is live:
 
 - **TXT record** — found once DNS answers the exact name and value the tool
   gives for this attachment. Until then, the person adds it.
-- **CNAME record** — found once the domain resolves to yaks.app. Until then, the
-  person has not added it yet, or it has not propagated.
-- **Finishing up** — both records are found, and yaks.app is putting the domain
-  live. Its HTTPS certificate is issued in this time. It needs no action from
-  anybody.
+- **CNAME record** — listed only when it is safe to set (see "A name already
+  showing a site" above), and found once the domain resolves to yaks.app. Until
+  then, the person has not added it yet, or it has not propagated.
+- **Finishing up** — every record is found, and yaks.app is putting the domain
+  live, issuing its HTTPS certificate if it has none yet. It needs no action
+  from anybody.
 
 Tell the person which record is still missing, or that yaks.app is finishing up,
 in plain words. Visitors see that setup is still in progress or that the domain

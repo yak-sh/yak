@@ -32,6 +32,8 @@ export type Custom = {
   ownership_verification?: { type: string; name: string; value: string }
   ssl?: {
     status?: string
+    method?: string
+    validation_records?: { txt_name?: string; txt_value?: string }[]
     validation_errors?: { message?: string }[]
   }
 }
@@ -80,16 +82,29 @@ export let custom = async (z: Zone, host: string): Promise<Custom | null> => {
   return found.find((c) => c.hostname == host) ?? null
 }
 
+/** How a certificate is validated. `http` needs no record of its own, and
+ * finishes only once the name points here. `txt` needs a TXT record, and
+ * finishes while the name still points elsewhere, so a name in use can move
+ * with its certificate already issued. Cloudflare may renew one validated by
+ * TXT over HTTP, while the hostname is active and its name points here.
+ * developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/security/certificate-management/issue-and-validate/validate-certificates/txt/
+ * developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/security/certificate-management/issue-and-validate/renew-certificates/ */
+export type Method = 'http' | 'txt'
+
 // The certificate a hostname is asked for with. Starting its validation over
-// takes the same method and type again.
-let SSL = { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } }
+// takes the method and type again.
+let ssl = (method: Method) => ({
+  method,
+  type: 'dv',
+  settings: { min_tls_version: '1.2' },
+})
 
 /** Ask for `host`, its certificate validated over HTTP. Certificate
  * validation is separate from ownership: Cloudflare can activate a hostname
  * from a leftover CNAME, so only its ownership TXT challenge proves who
  * controls the DNS. */
 export let provision = (z: Zone, host: string): Promise<Custom> =>
-  written(z, 'POST', '', { hostname: host, ssl: SSL })
+  written(z, 'POST', '', { hostname: host, ssl: ssl('http') })
 
 /** Give `host` back, answering whether there was one: a hostname Cloudflare
  * already dropped is a release with nothing left to do. */
@@ -109,7 +124,8 @@ let dropped = (c: Custom) => c.status == 'moved' || c.status == 'deleted'
  * challenge. One it lists as moved or deleted has its validation started
  * over, which puts it back to pending, so nothing is released first. Any
  * other is answered untouched: one that serves is never asked for again, and
- * one set up again waits until Cloudflare drops it again.
+ * one set up again waits until Cloudflare drops it again. Validation starts
+ * over by the method it had, as Cloudflare asks; `validatedBy` changes it.
  * developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/validation-status/#refresh-validation */
 export let revive = async (
   z: Zone,
@@ -118,7 +134,9 @@ export let revive = async (
 ): Promise<Custom> => {
   if (found) {
     return dropped(found)
-      ? await written(z, 'PATCH', `/${found.id}`, { ssl: SSL })
+      ? await written(z, 'PATCH', `/${found.id}`, {
+        ssl: ssl(found.ssl?.method == 'txt' ? 'txt' : 'http'),
+      })
       : found
   }
   try {
@@ -170,6 +188,41 @@ let CERT: Record<string, State> = {
 let read = (table: Record<string, State>, status = ''): State =>
   table[status] ?? (/_timed_out$/.test(status) ? 'error' : 'waiting')
 
+/** Whether the certificate of `c` is issued. */
+export let certified = (c: Custom | null): boolean =>
+  read(CERT, c?.ssl?.status) == 'done'
+
+/** `c` with its certificate validated by `method`, asked for again when it is
+ * waiting on the other one, or when a TXT validation ran out of time, which
+ * starts it over. One already issued is left as it is. */
+export let validatedBy = async (
+  z: Zone,
+  c: Custom,
+  method: Method,
+): Promise<Custom> =>
+  certified(c) || !c.ssl?.method ||
+    (c.ssl.method == method &&
+      !(method == 'txt' && /_timed_out$/.test(c.ssl.status ?? '')))
+    ? c
+    : await written(z, 'PATCH', `/${c.id}`, { ssl: ssl(method) })
+
+/** The TXT records a certificate validated by TXT waits on. */
+export let certificateRecords = (
+  c: Custom | null,
+): { type: string; name: string; value: string }[] =>
+  !c || certified(c) || c.ssl?.method != 'txt'
+    ? []
+    : (c.ssl.validation_records ?? []).flatMap((r) =>
+      r.txt_name && r.txt_value
+        ? [{ type: 'TXT', name: r.txt_name, value: r.txt_value }]
+        : []
+    )
+
+/** Whether Cloudflare serves `c` the moment its name points here: it accepted
+ * the hostname and issued its certificate. */
+export let prepared = (c: Custom | null): boolean =>
+  !!c && read(VALID, c.status) == 'done' && certified(c)
+
 // Why the certificate was refused, in the authority's own words.
 let refusals = (c: Custom | null) =>
   (c?.ssl?.validation_errors ?? []).flatMap((e) => e.message || [])
@@ -200,14 +253,20 @@ let serving = (c: Custom) =>
 /** How far `c` has come, in the order it happens, given whether its
  * ownership is `owned` already. With no hostname at Cloudflare (null),
  * everything after ownership waits. One that is `live` already is done for as
- * long as it serves, so a certificate being replaced is no wait. */
+ * long as it serves, so a certificate being replaced is no wait. One whose
+ * name points `elsewhere` waits on its record, since Cloudflare accepts a
+ * hostname on its ownership TXT alone. A certificate issued over HTTP shows the
+ * name does reach here, as one proxied at its owner's own Cloudflare does. */
 export let steps = (
   c: Custom | null,
   owned = false,
   live = false,
+  elsewhere = false,
 ): Step[] => {
   let on = live && !!c && serving(c)
+  let away = elsewhere && !(c?.ssl?.method == 'http' && certified(c))
   let points: State = on ? 'done' : dns(c)
+  if (away && points == 'done') points = 'waiting'
   let cert: State = on ? 'done' : read(CERT, c?.ssl?.status)
   if (refusals(c).length && cert != 'done') cert = 'error'
   return [

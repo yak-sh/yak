@@ -17,12 +17,14 @@ import {
 import {
   type Custom,
   custom,
+  prepared,
   provision,
   release,
   revive,
   stageOf,
   steps,
   stuck,
+  validatedBy,
 } from './hostnames.ts'
 
 let zone = { zone: 'zone', token: 'a-token' }
@@ -337,4 +339,43 @@ test('two people looking at once share the hostname one of them was given', asyn
     Error,
     'cloudflare: not allowed',
   )
+})
+
+test('a certificate changes how it is validated only while it is not issued', async () => {
+  let asks = async (ssl: Custom['ssl'], method: 'http' | 'txt') =>
+    (await recorded(
+      () => ok(MADE),
+      () => validatedBy(zone, { ...MADE, ssl }, method),
+    )).calls.map((c) => JSON.parse(c.body).ssl.method)
+  let waiting = { status: 'pending_validation', method: 'http' }
+  assertEquals(await asks(waiting, 'txt'), ['txt'])
+  assertEquals(await asks(waiting, 'http'), [])
+  assertEquals(await asks({ status: 'active', method: 'txt' }, 'http'), [])
+  // Its tokens ran out before the records were added, so it starts over.
+  assertEquals(
+    await asks({ status: 'validation_timed_out', method: 'txt' }, 'txt'),
+    ['txt'],
+  )
+})
+
+test('a hostname accepted while its name points elsewhere is not live', () => {
+  let c = { ...LIVE, ssl: { status: 'active', method: 'txt' } }
+  assertEquals(prepared(c), true)
+  assertEquals(stageOf(steps(c, true, false, true)), 'pending')
+  assertEquals(stageOf(steps(c, true)), 'active')
+})
+
+test('a dropped hostname starts over by the method it had', async () => {
+  for (let method of ['http', 'txt']) {
+    let { calls } = await recorded(
+      () => ok(MADE),
+      () =>
+        revive(zone, MADE.hostname, {
+          ...MADE,
+          status: 'moved',
+          ssl: { status: 'active', method },
+        }),
+    )
+    assertEquals(calls.map((c) => JSON.parse(c.body).ssl.method), [method])
+  }
 })

@@ -3,9 +3,10 @@ import { mint } from '@yaks/graph/mint'
 import type { Answer, Reply, Resolve } from './doh.ts'
 import { dnsHostOf } from './dns-hosts.ts'
 import {
-  directionsOf,
+  elsewhere,
   FINISHING,
-  lined,
+  leaveBe,
+  lineOf,
   lookedUp,
   mailChoices,
   onlyForwards,
@@ -32,55 +33,36 @@ test('each record says what it is for, in one plain sentence', () => {
   )
 })
 
-// DNS holding `answers`, each at its name.
-let dns = (...answers: Answer[]): Resolve => (name) =>
-  Promise.resolve({
-    Status: 0,
-    Answer: answers.filter((a) => a.name == name),
-  })
-
 let site = {
   type: 'CNAME',
   name: 'www.ada.com',
   value: 'origin.saas.yaks.app',
 }
 
-let lines = async (resolve: Resolve, ...records: (typeof site)[]) =>
-  (await lined(records, 'yaks.app', 'www.ada.com', resolve))
-    .map((r) => r.purpose)
-
-let adds = 'Makes www.ada.com show your yaks.app site.'
-
-test('a name already pointing elsewhere is changed, naming where it points', async () => {
+test('a name in use is changed, naming what it holds now', () => {
+  let line = (now?: string) => lineOf('yaks.app', site.name, site, now)
+  equal(line(), 'Makes www.ada.com show your yaks.app site.')
   equal(
-    await lines(dns({ name: site.name, type: 5, data: 'ada.com.' }), site),
-    [
-      'Change the record for www.ada.com from ada.com to origin.saas.yaks.app.',
-    ],
+    line('ada.com'),
+    'Change the record for www.ada.com from ada.com to origin.saas.yaks.app.',
   )
+  equal(line('192.0.2.7').includes('Replace the A record'), true)
 })
 
-test('a name holding nothing, or the value asked, gets the record added', async () => {
-  equal(await lines(dns(), site), [adds])
+test('a name is elsewhere until it points at the origin, by name or by address', () => {
+  let at = (...answers: Answer[]) =>
+    elsewhere(site.name, site.value, answers, [
+      answer(site.value, 1, '104.16.0.1'),
+    ])
+  equal(at(), undefined)
   equal(
-    await lines(
-      dns({ name: site.name, type: 5, data: 'Origin.saas.yaks.app.' }),
-      site,
-    ),
-    [adds],
+    at(answer(site.name, 5, 'ada.com.'), answer('ada.com', 1, '192.0.2.7')),
+    'ada.com',
   )
-})
-
-test('a TXT goes beside the TXT its name already holds', async () => {
-  let name = '_check.www.ada.com'
-  equal(
-    await lines(dns({ name, type: 16, data: '"old"' }), {
-      type: 'TXT',
-      name,
-      value: 'new',
-    }),
-    ['Lets yaks.app confirm that you control www.ada.com.'],
-  )
+  equal(at(answer(site.name, 1, '192.0.2.7')), '192.0.2.7')
+  equal(at(answer(site.name, 5, 'Origin.saas.yaks.app.')), undefined)
+  // A flattened record shows only the origin's addresses.
+  equal(at(answer(site.name, 1, '104.16.0.1')), undefined)
 })
 
 // The fakes are the live DNS answers read by curl on 2026-12-22, from
@@ -309,6 +291,11 @@ test('the lines read out mark what is found and what is waited on', () => {
   equal(marks(false, false), '……')
   equal(marks(true, false), '✓…')
   equal(marks(true, true, true), '✓✓')
+  let leave = leaveBe('yaks.app', 'www.ada.com')
+  equal(
+    reading([{ type: 'TXT', found: true }], false, leave).split('\n').at(-1),
+    `… ${leave}`,
+  )
   equal(
     reading(sought(true, true), false).split('\n').at(-1),
     `… ${FINISHING}`,
@@ -378,7 +365,7 @@ test('live needs every record found and the hostname active; a pending certifica
   equal([setup(true, true).live, setup(true, true).waiting], [true, undefined])
   equal(setup(false, true).live, false)
 })
-test('a name already holding another CNAME gets the change; setupOf and lined write it in one sentence', async () => {
+test('a name already holding another CNAME gets the change, in one sentence', () => {
   let value = `${TOKEN}.saas.yaks.app`
   let setup = setupOf({
     platform: 'yaks.app',
@@ -390,13 +377,6 @@ test('a name already holding another CNAME gets the change; setupOf and lined wr
   let sentence =
     `Change the record for www.ada.com from other.example to ${value}.`
   equal(setup.records[0].purpose, sentence)
-  let asked = await lined(
-    [{ type: 'CNAME', name: 'www.ada.com', value }],
-    'yaks.app',
-    'www.ada.com',
-    dns(answer('www.ada.com', 5, 'other.example.')),
-  )
-  equal(asked.map((r) => r.purpose), [sentence])
 })
 
 test('a fix names the cause and never the change, which the purpose carries', () => {
@@ -454,19 +434,6 @@ test('a www record is written as its provider names it', () => {
     'CNAME www',
     'TXT _cf-custom-hostname.www',
   ])
-})
-
-test('directions name the provider, or any provider when it is not known', () => {
-  let godaddy = dnsHostOf(['ns1.domaincontrol.com'])
-  equal(
-    directionsOf('ada.com', godaddy, false).includes('Domain Portfolio'),
-    true,
-  )
-  equal(/forward|redirect/i.test(directionsOf('ada.com', godaddy, true)), false)
-  let any = directionsOf('ada.com', undefined, true)
-  equal(any.includes('Sign in where the DNS for ada.com is managed'), true)
-  equal(any.includes('refuses a record at the domain name'), true)
-  equal(/forward|redirect/i.test(any), false)
 })
 
 test('a bare name sent to www where its provider takes no record at it has no record and forwards', () => {
