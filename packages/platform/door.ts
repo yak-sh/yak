@@ -962,7 +962,7 @@ export let storeOf = (
             // Workers Logs attaches the runtime trace to this line. Use the
             // retained tracker occurrence to find its invocation without logging
             // the Store name or query.
-            console.warn({
+            console.error({
               message: STORE_TIMEOUT,
               occurrence: occurrence.entity.eid,
               admission: tags.admission,

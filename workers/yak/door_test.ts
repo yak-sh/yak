@@ -184,7 +184,7 @@ test('a write its Store commits after a restart answers with its receipt', async
 
 for (let headers of [false, true]) {
   test(`a Store timeout can be traced ${headers ? 'after' : 'before'} response headers`, async () => {
-    using logged = stub(console, 'warn')
+    using logged = stub(console, 'error')
     let time = clock(), rows: Bundle[] = []
     let reply = Promise.withResolvers<Response>()
     let store = door(
