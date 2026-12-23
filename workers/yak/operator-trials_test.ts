@@ -1,9 +1,11 @@
 // A space's trial round run in its Operator's store: asked of the space's
-// providers and paid from its budget, stopped when the budget is spent, its
-// people told once it is over, and a member's pick written as theirs.
+// providers and paid from its budget, stopped when the budget is spent, the
+// conversation it was capped from told once it is over, and a member's pick
+// written as theirs.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import type { Model } from '@yaks/model'
+import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { load } from '@yaks/trial/round'
 import type { RoundFile } from '@yaks/trial/skill'
@@ -72,13 +74,19 @@ let ran = async (dollars: number) => {
     info: (name: string) => Promise.resolve({ name, context: 100_000, price }),
   })
   let store = operatorMemory()
+  let [session, person] = [mint(), mint()]
   trialRunning(store, p.env, {
     models: { fake },
     priced: () => Promise.resolve(price),
     provider: 'fake',
     name: 'fake-1',
-  })
-  let space = { by: eid }
+  }, () => Promise.resolve({ session }))
+  await store.g.apply([{
+    entity: { eid: session },
+    session: {},
+    operator_session: { space: eid, person, conversation: true },
+  }], { trusted: true })
+  let space = { by: eid, via: session }
   let { round } = await load(store.g, file, space)
   await store.g.apply([{
     entity: { eid: round },
@@ -88,7 +96,8 @@ let ran = async (dollars: number) => {
   await drain(store)
   let written = (await store.g.read('.writing *'))
     .filter((b) => (b.writing as { output?: unknown }).output)
-  let [told] = await store.g.read('.notification *')
+  let told = await store.g.read(line`.entry.session=${session}&*`)
+  assertEquals(await store.g.read('.notification'), [])
   return { store, eid, asked, written, told, round }
 }
 
@@ -99,18 +108,18 @@ test("a round is asked of the space's providers and paid from its budget", async
   let used = (await dir.at(eid))!.meter!.models
   // 100 tokens in at $1 and 20 out at $10 a million, twice.
   assert(Math.abs(used - 0.0006) < 1e-9, String(used))
-  assertEquals((told.notification as { to: string }).to, eid)
+  assertEquals(told.map((b) => !!b.notice), [true])
   assertStringIncludes(
-    String((told.doc as { body: string }).body),
+    String((told[0].content as { body: string }).body),
     '“Shorter pitches” ran: 2 of its writers and judges came back, for under a cent.',
   )
 })
 
-test('a space whose budget is spent asks nothing, and its people hear why', async () => {
+test('a space whose budget is spent asks nothing, and its conversation hears why', async () => {
   let { asked, written, told } = await ran(0)
   assertEquals([asked.length, written.length], [0, 0])
   assertStringIncludes(
-    String((told.doc as { body: string }).body),
+    String((told[0].content as { body: string }).body),
     '2 left unasked, stopped by',
   )
 })

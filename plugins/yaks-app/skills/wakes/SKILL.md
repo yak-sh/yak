@@ -365,13 +365,13 @@ words to `./api/operator/tell`, through `env.APP`:
     })
     let { request } = await r.json()
 
-- **`say`** is what an owner is told, up to 4,000 characters. It reaches their
-  Updates as `The app <slug> says: …` and the way they chose to be alerted. It
-  also appears as information in their conversation with the Operator, if they
-  have one. It starts no Operator turn, reads no private context and spends no
-  model budget. The app's words grant no permission to email someone, write rows
-  or use an owner’s connections: an owner asks the Operator when they want it to
-  act on a notice.
+- **`say`** is what the Operator is told, up to 4,000 characters. It waits in
+  each owner's conversation with the Operator, as information that reads
+  `The app <slug> says: …`, and the Operator reads it on its next turn there and
+  tells them when it matters. It posts no Update, alerts nobody, starts no
+  Operator turn, reads no private context and spends no model budget. The app's
+  words grant no permission to email someone, write rows or use an owner’s
+  connections: an owner asks the Operator when they want it to act on a notice.
 - **`key`** names what is told, up to 200 characters. The same key from the same
   app is one request however often it is told, so a schedule that runs again, or
   a retried call, tells the Operator once. Answered `202` with `{request}` the

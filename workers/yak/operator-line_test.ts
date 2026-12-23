@@ -775,17 +775,15 @@ test("a text back is answered in its writer's own conversation, with only their 
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
   assertEquals(root.html.includes('Thank you; I will tell Jeff.'), false)
   let words = 'Tuesday at 3 works for us.'
-  // The reply, and the answer to the words Jeff left the chat after, once.
+  // The answer to the words Jeff left the chat after, once, and no Update of
+  // the reply.
   assertEquals(updates.map((u) => [u.subject, u.words]), [[
-    '+12695550142 replied to the text you sent them',
-    words,
-  ], [
     'Texted Dr Alvarez about Tuesday at 3',
     'Texted Dr Alvarez about Tuesday at 3.',
   ]])
   assertEquals(
-    letters.filter((l) => l.text?.includes(words)).map((l) => l.to),
-    ['jeff@example.com'],
+    letters.filter((l) => l.text?.includes(words)),
+    [],
   )
   assert(!root.html.includes('golf') && !theirs.html.includes('golf'))
   assertEquals(forged.status, 403)

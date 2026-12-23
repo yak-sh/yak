@@ -659,6 +659,7 @@ export class Builder extends Durable {
             )
           }
           let { operatorReply } = await import('./operator-host.ts')
+          let { beginning } = await import('./operator-channels.ts')
           return await operatorReply(
             await this.#stored(),
             space,
@@ -666,6 +667,7 @@ export class Builder extends Durable {
             await request.json(),
             () => this.#arming,
             request.headers.get('x-yak-person'),
+            beginning(this.#env, space, () => this.#work()),
           )
         }
         return await this.#operate(request, arrived, cold)

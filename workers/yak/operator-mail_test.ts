@@ -167,6 +167,7 @@ let root = await conversationOf(store, '/at', rootOf(eid, person))
 let writer = (await dir.personAt('alvarez@clinic.example'))!
 let theirs = await conversationOf(store, '/at', rootOf(eid, writer))
 let meter = (await dir.at(eid))!.meter!.emails
+let notices = await store.g.read('.notification&*')
 let answeredBack = letters.find((l) =>
   l.to == 'alvarez@clinic.example' && l.text?.includes('Thank you')
 )!
@@ -231,21 +232,27 @@ test("a reply to the letter is answered in its writer's own conversation and in 
   assertStringIncludes(root.html, 'alvarez@clinic.example replied')
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
   assertEquals(root.html.includes('Thank you; I will tell Jeff.'), false)
-  let alert = letters.find((l) =>
-    l.to == 'jeff@example.com' &&
-    l.subject == 'alvarez@clinic.example replied to the letter you sent them'
+  // No Update of the reply, so no letter alerting him to one.
+  assertEquals(
+    letters.filter((l) =>
+      l.to == 'jeff@example.com' &&
+      l.text?.includes('Tuesday at 3 works for us.')
+    ),
+    [],
   )
-  assert(alert)
-  assertStringIncludes(alert.text!, 'Tuesday at 3 works for us.')
+  assertEquals(
+    notices.filter((b) => JSON.stringify(b).includes('replied to the letter')),
+    [],
+  )
   assert(
     letters.some((l) =>
       l.to == 'jeff@example.com' &&
       l.subject == 'On it: writing to Dr Alvarez'
     ),
   )
-  // The letter, its reply and answer, and Jeff's alerts for the reply and
-  // for the completed turn he left in chat.
-  assertEquals(meter, 5)
+  // The letter, its reply and answer, and Jeff's alert for the
+  // completed turn he left in chat.
+  assertEquals(meter, 4)
 })
 
 test('a letter answering the reply threads on it and keeps its subject', () => {
@@ -349,6 +356,7 @@ test('the Operator intake refuses a reply from another letter recipient before r
       return undefined
     },
     writer,
+    () => Promise.reject(new Error('A refused reply begins nothing.')),
   )
   assertEquals(response.status, 403)
   assertEquals(await store.g.read('*'), before)
@@ -364,14 +372,47 @@ let autoReply = {
     'Auto-Submitted': 'auto-replied',
   }),
 }
-test('an authenticated machine at the recipient address tells the member without being answered', async () => {
+test("an authenticated machine at the recipient address is noted in the member's conversation, unanswered and alerting nobody", async () => {
   let turns = asked.length, mailed = letters.length
   await arrived(autoReply, env)
   await service.drain()
   assertEquals(asked.length, turns)
-  assertEquals(letters.slice(mailed).map((l) => l.to), ['jeff@example.com'])
+  assertEquals(letters.slice(mailed), [])
   let note = await conversationOf(store, '/at', rootOf(eid, person))
   assertStringIncludes(note.html, autoReply.text)
+})
+
+// A letter sent for someone who has never talked with the Operator.
+let quiet = crypto.randomUUID()
+await dir.apply({
+  entities: [
+    { entity: { eid: quiet }, person: {} },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { person: quiet, space: eid, role: 'editor' },
+    },
+  ],
+}, owner)
+await store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  operator_letter: { person: quiet },
+  mail: { to: 'alvarez@clinic.example', message_id: 'sent-quiet' },
+}], { trusted: true })
+
+test('a reply for someone who has never talked with the Operator begins their conversation with it', async () => {
+  let turns = asked.length
+  await arrived({
+    ...autoReply,
+    headers: new Headers({
+      From: 'alvarez@clinic.example',
+      'In-Reply-To': '<sent-quiet>',
+      'Auto-Submitted': 'auto-replied',
+    }),
+  }, env)
+  await service.drain()
+  let note = await conversationOf(store, '/at', rootOf(eid, quiet))
+  assertStringIncludes(note.html, autoReply.text)
+  assertEquals(asked.length, turns)
 })
 
 // An invitation the Operator wrote for Jeff (invite.ts `send`): its reader's
@@ -426,21 +467,24 @@ test("an invitee's reply is answered once, knowing the place and role the invita
   assertEquals(answers.length, 1)
 })
 
-// Jeff answers the alert that quoted Dr Alvarez's reply, and his mail client
-// quotes the alert below his words (T-1855). The turn hears his words as his,
+// Jeff answers a letter that quoted Dr Alvarez's reply, and his mail client
+// quotes the letter below his words (T-1855). The turn hears his words as his,
 // and the quoted letter, which the Operator wrote and kept, not as his.
-let alert = letters.find((l) =>
-  l.to == 'jeff@example.com' && /replied to the letter/.test(l.subject ?? '')
-)!
+let alert = 'Dr Alvarez wrote: Tuesday at 3 works for us.'
+await store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  operator_letter: { person },
+  mail: { to: 'jeff@example.com', message_id: 'sent-alert' },
+}], { trusted: true })
 let jeffAsked = asked.length
 await arrived(
   await reading(
     answer(
       'jeff-ok',
-      `sent-${letters.indexOf(alert) + 1}`,
+      'sent-alert',
       'Jeff Peterson <jeff@example.com>',
       `Sounds good, thanks.\n\nOn Fri, Nov 21, 2026 at 9:00 AM ${space.operator} <${from}> wrote:\n` +
-        alert.text!.split('\n').map((l) => `> ${l}`).join('\n'),
+        `> ${alert}`,
     ),
     env,
   ),

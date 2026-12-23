@@ -221,6 +221,7 @@ import {
 } from './operator-reads.ts'
 import {
   ANSWERING,
+  beginning,
   confirmOf,
   fromWhom,
   HEARSAY,
@@ -2565,7 +2566,13 @@ export let operating = (
   }
   // A space's trials are asked of its providers, charged to it.
   let lending: Lending = { models: implementations, priced, provider, name }
-  trialRunning(store, env, lending)
+  trialRunning(
+    store,
+    env,
+    lending,
+    (space, person) =>
+      beginning(env, space, () => Promise.resolve({ conversing }))(person),
+  )
   let trials: Trials = {
     asking: (round) => roundAsking(env, store, lending, round),
     notice: (round) => publicity(dir(), env, round),

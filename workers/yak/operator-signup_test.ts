@@ -4,7 +4,7 @@ import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'
 import { platform } from './directory-rows-probe.ts'
 import { operating } from './operator.ts'
-import { handleChannels } from './operator-channels.ts'
+import { beginning, handleChannels } from './operator-channels.ts'
 import {
   callable,
   operatorMemory,
@@ -126,6 +126,7 @@ env.BUILDER = {
           await req.json(),
           () => {},
           person,
+          beginning(env, spaceId, () => Promise.resolve(operator)),
         )
         : (await operatorRequest(
           operator,
@@ -229,6 +230,7 @@ let control = async (text: string) => {
     { arrival: { ...first, id: crypto.randomUUID(), text } },
     () => {},
     stranger,
+    beginning(env, spaceId, () => Promise.resolve(operator)),
   )
   return await response.json()
 }

@@ -50,8 +50,8 @@ export let eventWords = (
 export let eventEid = (id: string, person: string) =>
   derivedEid(`operator-event|${id}|${person}`)
 
-// The line that waits in conversation `session`, written by the space.
-let waits = (
+/** The line that waits in conversation `session`, written by the space. */
+export let waits = (
   eid: string,
   session: string,
   space: string,

@@ -270,7 +270,7 @@ test("a talking call's model knows the conversation as its session opens, and is
 
 // Asked aloud to take notes, the call is marked; once it ends, the Operator
 // writes them from every line the call kept, never its audio, into the
-// Updates of everyone in the space.
+// doc everyone in the space can read, with no Update.
 test('a voice room call with lines and a notes request yields notes when it ends', async () => {
   let { env, dir } = platform('voice-notes')
   let space = (await dir.at(
@@ -354,8 +354,8 @@ test('a voice room call with lines and a notes request yields notes when it ends
     true,
   )
   // The notes are a doc of their own, everyone's in the space, made from
-  // the request about the line where the call began; the notice in
-  // Updates points to it.
+  // the request about the line where the call began, and
+  // no Update is posted.
   let [doc] = await store.g.read('.doc&.output&*')
   equal([doc.doc, doc.owner], [
     { title: 'Notes of the Discord call', body: '- The barn opens Friday.' },
@@ -366,9 +366,5 @@ test('a voice room call with lines and a notes request yields notes when it ends
     String((asked.operator_request as Comp).about),
   ])
   equal((began.operator_call as Comp).began, true)
-  let notes = await store.g.read('.notification&*')
-  equal(notes.map((n) => [n.notification, (n.doc as Comp).title]), [[
-    { to: space.eid, about: doc.entity.eid },
-    'Notes of the Discord call',
-  ]])
+  equal(await store.g.read('.notification'), [])
 })

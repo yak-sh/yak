@@ -4,16 +4,17 @@
 // request it answers, which names its source (a call's notes request names
 // the line where the call began, `operator_request.about`). Notes recovered
 // from an Update without a request can name that line directly. Search finds it
-// like any doc, and the person's Update only points to it
-// (`notification{about}`), so dismissing the Update loses nothing.
+// like any doc, and a line in the conversation names it
+// (./operator-event.ts).
 //
 // Whose it is follows whom it was written for: one person's (a phone call's
 // caller) is written in their conversation, which makes it theirs
 // (./operator-owner.ts `MADE`); the space's (a voice room's) is written in
 // none, and is everyone's in it.
 //
-// Notes kept before were only an Update's words: `madeBackfill` moves each
-// into its doc in bounded alarm batches, and points the Update to it.
+// Notes were once told in an Update, and at first were only its words:
+// `madeBackfill` moves each into its doc in bounded alarm batches, and points
+// the Update to it.
 //
 // A call shows in its conversation where it began, as a line naming how
 // long it went on, which opens its notes (`callsOf`).
@@ -26,12 +27,12 @@ import { line, sub } from '@yaks/query'
 export let madeOf = (answer: string): string =>
   derivedEid('operator-made|' + answer)
 
-/** The Update the answer to a request on a channel answered in Updates was
- * told as, by the answer's eid (operator-updates.ts `notification`'s `id`). */
+/** The Update a call's notes were once told as, by the answer's eid
+ * (operator-updates.ts `notification`'s `id`). */
 export let toldOf = (answer: string): string =>
   derivedEid('operator-told|' + answer)
 
-/** What the Update pointing to a doc says, below its subject. */
+/** What an old Update pointing to a doc says, below its subject. */
 export let POINTED =
   'I kept them in the space, where I can find them for you any time.'
 

@@ -19,11 +19,12 @@ import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { notesOf } from './operator-calls.ts'
-import { notification, updatesOf } from '@yaks/platform/operator-updates'
+import { notification } from '@yaks/platform/operator-updates'
 import { seenBy } from '@yaks/platform/operator-access'
 import { rootOf } from '@yaks/platform/operator-root'
 import { conversationOf } from './operator-host.ts'
 import { parseHTML } from 'linkedom'
+import { line } from '@yaks/query'
 
 let NOTES = '- The barn opens Friday.'
 
@@ -57,7 +58,7 @@ let fixture = async () => {
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
-test("a phone call's notes are a doc of the caller's, found by their search, which their Update points to", async () => {
+test("a phone call's notes are a doc of the caller's, found by their search, which a line in their conversation names, with no Update", async () => {
   let { store, operator, space, person } = await fixture()
   let ticket = { person, via: 'telnyx', to: '+15550100' }
   let note = (
@@ -87,33 +88,31 @@ test("a phone call's notes are a doc of the caller's, found by their search, whi
       'barn Friday',
     )).some((b) => b.entity.eid == doc.entity.eid)
   equal([await find(person), await find(crypto.randomUUID())], [true, false])
-  let { updates } = await updatesOf(store, person, space.eid)
+  equal(await store.g.read('.notification'), [])
+  let named = await store.g.read(
+    line`.entry.session=${rootOf(space.eid, person)}&.channel.name=event&*`,
+  )
   equal(
-    updates.map((u) => [u.subject, u.words, u.about, u.doc]),
-    [[
-      'Notes of your call',
-      POINTED,
-      doc.entity.eid,
-      { title: 'Notes of your call', body: NOTES },
-    ]],
+    named.map((b) => [
+      comp(b, 'content')?.body,
+      !!b.notice,
+      String(comp(b, 'channel')?.framing).includes(doc.entity.eid),
+    ]),
+    [['“Notes of your call” is kept as a doc in the space.', true, true]],
   )
   // Their conversation shows the call where it began, opening its notes.
   let { html } = await conversationOf(store, '/at', rootOf(space.eid, person))
   let { document } = parseHTML(`<div>${html}</div>`)
-  let line = [...document.querySelectorAll('details')].find((d) =>
+  let shown = [...document.querySelectorAll('details')].find((d) =>
     d.querySelector('summary')?.textContent?.includes('call')
   )
   equal(
     [
-      line?.querySelector('summary')?.textContent?.trim(),
-      line?.textContent?.includes('The barn opens Friday.'),
+      shown?.querySelector('summary')?.textContent?.trim(),
+      shown?.textContent?.includes('The barn opens Friday.'),
     ],
     ['Phone call, under a minute · Notes', true],
   )
-  // Searching their Updates reads the notes it points to.
-  let found = async (q: string) =>
-    (await updatesOf(store, person, space.eid, 50, { q })).updates.length
-  equal([await found('barn friday'), await found('harbor')], [1, 0])
 })
 
 test('notes kept only as an Update are moved into a doc it points to, once', async () => {

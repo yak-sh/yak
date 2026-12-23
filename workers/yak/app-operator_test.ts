@@ -18,7 +18,6 @@ import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { drain } from './operator-store.ts'
-import { updatesOf } from '@yaks/platform/operator-updates'
 import { conversationOf } from './operator-host.ts'
 import type { Request } from '@yaks/model'
 import type { Env } from './env.ts'
@@ -61,12 +60,14 @@ test("an app's worker tells its Operator, and a key told again is one request", 
   assertEquals(await said(await tell(MINUTES)), [202, { request }])
   assertEquals(await said(await tell(MINUTES)), [200, { request }])
   await k.settled()
-  // A notice alone needs no conversation or model turn.
+  // Each owner's conversation is begun to hold it, and no Update is posted.
   let read = async (args: Record<string, unknown>) =>
-    JSON.parse(
-      String((await connector(k, cookie).answer('operator_read', args)).text),
-    )
-  assertEquals((await read({ space: slug })).conversations, [])
+    String((await connector(k, cookie).answer('operator_read', args)).text)
+  let [{ entity }] = JSON.parse(await read({ space: slug })).conversations
+  assertStringIncludes(
+    await read({ space: slug, task: entity.eid }),
+    MINUTES.say,
+  )
   for (let owner of await k.dir.owners(space)) {
     let response = await k.builder(space.eid).fetch(
       new Request('https://builder/operator/updates', {
@@ -80,10 +81,7 @@ test("an app's worker tells its Operator, and a key told again is one request", 
       }),
     )
     let { updates } = await response.json()
-    assertEquals(
-      updates.map((u: { words: string; about: string }) => [u.words, u.about]),
-      [[`The app township says: ${MINUTES.say}`, app.eid]],
-    )
+    assertEquals(updates, [])
   }
 })
 
@@ -161,15 +159,10 @@ let reopened = operating(store, p.env, {
 handleChannels(reopened, p.env)
 await drain(store)
 
-test('queued app words notify only the owner and remain passive information in their conversation', async () => {
+test("queued app words post no Update and are passive information in the owner's conversation alone", async () => {
   assertEquals(asks.length, 1)
   assertEquals(later.length, 0)
-  let { updates } = await updatesOf(store, owner, spaceId)
-  assertEquals(updates.map((u) => u.words), [malicious])
-  assertEquals(
-    (await updatesOf(store, crypto.randomUUID(), spaceId)).updates,
-    [],
-  )
+  assertEquals(await store.g.read('.notification'), [])
   let [note] = await store.g.read(
     line`.entry.session=${root} .channel.name=app &*`,
   )

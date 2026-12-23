@@ -50,7 +50,7 @@ import type { Env } from './env.ts'
 import { skillAt } from './skill-page.ts'
 import { accounted } from './meter.ts'
 import { onMachine } from '@yaks/platform/operator-machine'
-import { notification } from '@yaks/platform/operator-updates'
+import { waits } from '@yaks/platform/operator-event'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -110,7 +110,7 @@ export let answering =
 // Dollars as a person reads them; a run of a few calls may cost under a cent.
 let usd = (n: number) => n > 0 && n < 0.01 ? 'under a cent' : `$${n.toFixed(2)}`
 
-/** What the space's people are told once a run is over. */
+/** What the Operator is told once a run is over. */
 export let told = (round: Bundle, ran: Ran) => {
   let title = String(comp(round, 'doc').title ?? 'A trial round')
   let more = [
@@ -176,22 +176,49 @@ export let tappingAt = async (
     : undefined
 }
 
+/** A person's conversation in a space, with the row that begins it where it
+ * has not begun (operator-channels.ts `beginning`). */
+type Conversing = (
+  space: string,
+  person: string,
+) => Promise<{ session: string; fresh?: Bundle }>
+
+// A round that ran, as a line that waits in the conversation of whoever
+// capped it: the person the session it was capped from works for.
+let ended = async (
+  store: Store,
+  round: Bundle,
+  ran: Ran,
+  conversing: Conversing,
+) => {
+  let via = comp(round, 'capped').via
+  let [from] = via ? await store.g.get([String(via)], ['operator_session']) : []
+  let { space, person } = comp(from, 'operator_session')
+  if (!space || !person) return
+  let { session, fresh } = await conversing(String(space), String(person))
+  await store.g.apply([
+    ...fresh ? [fresh] : [],
+    waits(crypto.randomUUID(), session, String(space), {
+      to: String(person),
+      words: told(round, ran),
+      about: round.entity.eid,
+    }),
+  ], { trusted: true })
+}
+
 /** The store's trials run as its effect, through `lent`. */
-export let trialRunning = (store: Store, env: Env, lent: Lending) =>
+export let trialRunning = (
+  store: Store,
+  env: Env,
+  lent: Lending,
+  conversing: Conversing,
+) =>
   store.fx.handle(running(
     store.g,
     (round) => roundAsking(env, store, lent, round),
     {
       done: (round, ran) =>
-        ran.asked + ran.left
-          ? store.g.apply([
-            notification({
-              to: String(comp(round, 'capped').by),
-              words: told(round, ran),
-              about: round.entity.eid,
-            }),
-          ], { trusted: true })
-          : undefined,
+        ran.asked + ran.left ? ended(store, round, ran, conversing) : undefined,
     },
   ))
 
