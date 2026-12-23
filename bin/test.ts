@@ -371,19 +371,23 @@ export let died = (
 
 /// named({ name: 'c', file: 'w/c_test.ts', failed: [{ name: 'a', file: 'w/a_test.ts' }, { name: 'b' }] })
 ///   -> '\nERRORS\n\na => ./w/a_test.ts\n\nb\n\nc => ./w/c_test.ts\n'
+/// named({ name: 'c', failed: [{ name: 'a' }] }, true) -> '\nERRORS\n\na\n'
+/// named({ name: 'c', failed: [] }, true) -> ''
 /** The failures of a runtime that ended before its closing report, in that
  * report's own words: each test that failed, then the one it ended on, each
  * by its file where the runtime said it. A reader of the run's log
  * (bench/ci.ts `failing`) then knows what failed and where, as from a report
- * that came. */
+ * that came. A runtime the run `stopped`, because another stalled or the run
+ * lost its parent, did not fail on the test it was on, so that one is not
+ * named: named, it files a bug against whoever pushed last. */
 export let named = (
   { name, file, failed }: Pick<Progress, 'name' | 'file' | 'failed'>,
-) =>
-  `\nERRORS\n\n${
-    [...failed, { name, file }]
-      .map((f) => f.file ? `${f.name} => ./${f.file}` : f.name)
-      .join('\n\n')
-  }\n`
+  stopped = false,
+) => {
+  let said = [...failed, ...stopped ? [] : [{ name, file }]]
+    .map((f) => f.file ? `${f.name} => ./${f.file}` : f.name)
+  return said.length ? `\nERRORS\n\n${said.join('\n\n')}\n` : ''
+}
 
 /// failures('a ... ok (1ms)\n\nERRORS\n\nb => ./a_test.ts\nError: no\n\n\nFAILED | 1 passed | 1 failed (2ms)\n', '') -> 'ERRORS\n\nb => ./a_test.ts\nError: no\n\n'
 /// failures('', 'error: Module not found\n', 'test deno: 1') -> 'test deno: 1\nerror: Module not found\n'
@@ -822,7 +826,10 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       report(Deno.stdout, bytes(heard[i].out))
       report(Deno.stderr, bytes(heard[i].err))
     } else if (!ok && !reportedPart) red(out, err, why)
-    if (cut) report(Deno.stdout, new TextEncoder().encode(named(progress[i])))
+    if (cut) {
+      let said = named(progress[i], ending && i != stuck)
+      report(Deno.stdout, new TextEncoder().encode(said))
+    }
     if (!ok) failed.push(why)
   }
   // The closing word on a long run: which platforms were red, after every one
@@ -840,11 +847,14 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let GRACE = 2_000
   let parent = Deno.ppid
   let ending = false
+  // The platform that stalled, when that is why the run is ending.
+  let stuck: number | undefined
   // Ends the run: every platform ends, then each says what it said, so the
   // failure that came before a hang is in the report.
-  let end = (why: string) => {
+  let end = (why: string, stalledAt?: number) => {
     if (ending) return
     ending = true
+    stuck = stalledAt
     console.error(why)
     failed.push(why)
     // runTestCommands starts this coordinator as a session leader. End its
@@ -882,6 +892,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
           `test ${name}: timed out after ${
             Math.ceil(idle / 1000)
           }s on ${p.name}`,
+          i,
         )
         return
       }
