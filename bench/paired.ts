@@ -88,6 +88,10 @@ export let SLOWER = .1
 export let LEAN = 3.72
 /** The rounds of each stage. */
 export let STAGES = [3, 10, 30]
+/** The most benches the last stage measures, the slowest of those still past
+ * `SLOWER`: enough to report a slowdown, and a suite that slowed all over
+ * still finishes inside its time cap. */
+export let WORST = 10
 
 /** How far a bench's rounds lean above no change, in standard deviations:
  * Wilcoxon's signed-rank statistic of their log ratios. A few wild rounds
@@ -335,8 +339,11 @@ export let staged = async (
 ): Promise<Judgement> => {
   let evidence = await measure(STAGES[0])
   for (let rounds of STAGES.slice(1)) {
-    let names = evidence.comparisons.filter((b) => b.ratio > 1 + SLOWER)
-      .map((b) => b.name)
+    let past = evidence.comparisons.filter((b) => b.ratio > 1 + SLOWER)
+    if (rounds == STAGES.at(-1)) {
+      past = past.toSorted((a, b) => b.ratio - a.ratio).slice(0, WORST)
+    }
+    let names = past.map((b) => b.name)
     if (!names.length || evidence.error || evidence.verdict == 'failed') break
     evidence = await measure(rounds, names, evidence.revision)
   }

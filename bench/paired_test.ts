@@ -9,6 +9,7 @@ import {
   linkDependencies,
   staged,
   STAGES,
+  WORST,
 } from './paired.ts'
 
 // One sitting's round medians (wall), and their CPU times where given.
@@ -176,6 +177,16 @@ test('later stages measure only the benches still slower, at the same commit', a
     return Promise.resolve(found({ a: 1 }))
   })
   equal(asked.length, 1)
+  // A suite that slowed all over: the last stage takes only the slowest.
+  let all = Object.fromEntries(
+    Array.from({ length: WORST + 2 }, (_, i) => [`b${i}`, 2 + i]),
+  )
+  let counts: (number | undefined)[] = []
+  await staged((_rounds, names) => {
+    counts.push(names?.length)
+    return Promise.resolve(found(all))
+  })
+  equal(counts, [undefined, WORST + 2, WORST])
 })
 
 test('bracket orders reference/current/reference and closes on a failed adapter', async () => {

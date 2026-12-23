@@ -172,6 +172,26 @@ async function collect(
     let saved = async (q: string, mark: string) =>
       includes(JSON.stringify(await graph.read(whole(q))), mark)
     let decision = id(7)
+    // What the reads find is here before any write is timed, so a bench
+    // measured on its own has it too (bench/paired.ts `staged`).
+    for (
+      let [name, args] of [
+        ['memory_save', {
+          said: fresh('remembered words'),
+          title: 'Operation memory',
+          scope: PROJECT,
+        }],
+        ['topic_new', {
+          name: fresh('topic'),
+          body: 'Independent operation topics',
+        }],
+      ] as const
+    ) {
+      let answer = await ask('tools/call', { name, arguments: args })
+      if (answer.isError) {
+        throw new Error(`${name} setup: ${fault(JSON.stringify(answer))}`)
+      }
+    }
     let operations: Operation[] = [
       {
         family: 'task-new',
