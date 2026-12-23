@@ -53,6 +53,31 @@ test('a full runtime loads no more files and leaves them for another', async () 
   equal([loaded, result.rest], [['a.ts', 'b.ts'], ['c.ts']])
 })
 
+test('a run out of time ends its file, keeps what ran and leaves that file for another', async () => {
+  let ran: string[] = []
+  let result = await drive(
+    ['a.ts', 'b.ts', 'c.ts'],
+    (path) => {
+      from(path)
+      afterAll(() => void ran.push(`${path} ends`))
+      return Promise.resolve(['1', '2'].map((n) => ({
+        file: path,
+        name: `${path} ${n}`,
+        tags: [],
+        skip: false,
+        body: () => void ran.push(`${path} ${n}`),
+      })))
+    },
+    { over: () => ran.includes('b.ts 1'), output: () => {} },
+  )
+  equal(ran, ['a.ts 1', 'a.ts 2', 'a.ts ends', 'b.ts 1', 'b.ts ends'])
+  equal(result.outcomes.length, 3)
+  equal(result.rest, ['b.ts', 'c.ts'])
+  equal([Object.keys(result.loads), Object.keys(result.took)], [['a.ts'], [
+    'a.ts',
+  ]])
+})
+
 test('a file ends once its tests have run, before the next loads, and a failed end is its own', async () => {
   let events: string[] = []
   let output: string[] = []

@@ -6,6 +6,7 @@ import * as system from '@yaks/process/system'
 //
 //   main.ts [--tag=t]... [--platform=p] [--all] [--also=path]... [--keys=file]
 //     [--cases=file] [--timeout=ms] [--times=dir] [--rest=file] [--full=bytes] [--part=n]
+//     [--until=ms]
 //     [--verbose] path...
 //
 // A path is a test module (`*_test.ts`), a page whose examples run (a module
@@ -33,6 +34,10 @@ import * as system from '@yaks/process/system'
 // did not reach to that file as a JSON list, for a fresh runtime to run
 // (bin/test.ts).
 //
+// `--until` is the time, in epoch milliseconds, past which it starts no more
+// tests. The files then load in the order given, so the caller says which
+// matter most.
+//
 // Each test is said as it runs, a failure's error right after it, and the
 // closing report says every failure again; each error is cut short (./run.ts
 // `brief`) unless `--verbose`. The exit code is 1 when a test failed.
@@ -51,7 +56,7 @@ system.env.delete('DENO_AUDIT_PERMISSIONS')
 let observation = observe()
 
 let FLAGS =
-  /^--(tag|platform|also|keys|cases|timeout|times|rest|part|full)=(.*)$|^--(all|verbose)$/
+  /^--(tag|platform|also|keys|cases|timeout|times|rest|part|full|until)=(.*)$|^--(all|verbose)$/
 let odd = system.args.find((a) => a.startsWith('--') && !FLAGS.test(a))
 if (odd) {
   console.error(`main.ts: the runner has no flag ${odd}`)
@@ -79,6 +84,7 @@ let some: Record<string, string[]> = listed
 let rest = flag('rest').at(-1)
 let part = flag('part').at(-1)
 let GIB = 1024 ** 3
+let until = Number(flag('until').at(-1) ?? Infinity)
 let FULL = Number(flag('full').at(-1) ?? GIB)
 // Collect when the runtime grows, allow finalizers to close native handles,
 // and give back the memory they free (@yaks/process `trim`). Only a runner
@@ -166,9 +172,9 @@ let load = async (path: string) => {
 }
 // Examples load before test modules, while the runtime's import graph is small.
 let { outcomes, loading, loads, took, rest: unreached } = await drive(
-  [...pages, ...modules],
+  until < Infinity ? paths : [...pages, ...modules],
   load,
-  { timeout, verbose, full },
+  { timeout, verbose, full, over: () => Date.now() >= until },
 )
 // What a file kept for those after it ends with the runtime's files, as it
 // would have ended with the runtime's memory.

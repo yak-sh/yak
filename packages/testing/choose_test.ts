@@ -287,7 +287,7 @@ test('directory reads stay in the run and computed imports compete by distance',
         inspect: () => Promise.resolve(s),
       })
     equal((await pick(0)).run, ['listing_test.ts'])
-    equal((await pick(2)).run, ['loader_test.ts', 'listing_test.ts'])
+    equal((await pick(2)).run, ['listing_test.ts', 'loader_test.ts'])
   } finally {
     await Deno.remove(dir, { recursive: true })
   }

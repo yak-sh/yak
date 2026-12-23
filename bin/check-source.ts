@@ -12,21 +12,56 @@ export type Program = {
   getSemanticDiagnostics(file: string): Promise<readonly Diagnostic[]>
 }
 
+/** What a check found, and the sources it had no time to check. */
+export type Checked = { found: Diagnostic[]; left: string[] }
+
 /** Diagnostics of the project and the selected sources, including parsing
  * and binding failures. Imported types remain part of the native program.
  * Whole-program global diagnostics belong to --all: the native API's global
- * request checks every imported body before returning those diagnostics. */
-export let diagnostics = async (program: Program, roots: string[]) => {
-  let found = (await Promise.all([
-    program.getProgramDiagnostics(),
-    program.getConfigFileParsingDiagnostics(),
-    ...roots.flatMap((root) => [
-      program.getSyntacticDiagnostics(root),
-      program.getBindDiagnostics(root),
-      program.getSemanticDiagnostics(root),
-    ]),
-  ])).flat()
-  return [...new Map(found.map((d) => [JSON.stringify(d), d])).values()]
+ * request checks every imported body before returning those diagnostics.
+ * Sources are checked in the order given. Once `late` settles, those not yet
+ * checked are `left`, and what the others found is kept. */
+export let diagnostics = async (
+  program: Program,
+  roots: string[],
+  late: Promise<unknown> = new Promise(() => {}),
+): Promise<Checked> => {
+  let found: Diagnostic[] = []
+  let over = false
+  let out = late.then(() => {
+    over = true
+  })
+  // Whether the answers came in time.
+  let take = async (asked: Promise<readonly Diagnostic[]>[]) => {
+    let all = Promise.all(asked)
+    all.catch(() => {})
+    let got = await Promise.race([all, out])
+    if (got) found.push(...got.flat())
+    return !!got
+  }
+  let next = 0
+  if (
+    await take([
+      program.getProgramDiagnostics(),
+      program.getConfigFileParsingDiagnostics(),
+    ])
+  ) {
+    while (next < roots.length && !over) {
+      let root = roots[next]
+      if (
+        !await take([
+          program.getSyntacticDiagnostics(root),
+          program.getBindDiagnostics(root),
+          program.getSemanticDiagnostics(root),
+        ])
+      ) break
+      next++
+    }
+  }
+  return {
+    found: [...new Map(found.map((d) => [JSON.stringify(d), d])).values()],
+    left: roots.slice(next),
+  }
 }
 
 /** The native API's process lifetime, with a boundary tests can supply. */
@@ -38,12 +73,20 @@ export type API = {
 }
 
 /** Check one project and always close its compiler, including on failure. */
-export let check = async (api: API, config: string, roots: string[]) => {
+export let check = async (
+  api: API,
+  config: string,
+  roots: string[],
+  late: Promise<unknown> = new Promise(() => {}),
+): Promise<Checked> => {
   try {
-    let snapshot = await api.updateSnapshot({ openProjects: [config] })
+    let opened = api.updateSnapshot({ openProjects: [config] })
+    opened.catch(() => {})
+    let snapshot = await Promise.race([opened, late.then(() => undefined)])
+    if (!snapshot) return { found: [], left: roots }
     let project = snapshot.getProject(config)
     if (!project) throw new Error(`Cannot open native type project ${config}`)
-    return await diagnostics(project.program, roots)
+    return await diagnostics(project.program, roots, late)
   } finally {
     await api.close()
   }
@@ -69,11 +112,26 @@ export let format = (
 }
 
 if (import.meta.main) {
-  let [config, ...roots] = Deno.args
+  // `--until=<epoch ms>` first bounds the check; each source it leaves is said
+  // as `unchecked <path>`.
+  let until = Number(Deno.args[0].match(/^--until=(\d+)$/)?.[1] ?? NaN)
+  let bounded = !Number.isNaN(until)
+  let [config, ...roots] = bounded ? Deno.args.slice(1) : Deno.args
+  let late = bounded
+    ? new Promise((done) =>
+      Deno.unrefTimer(setTimeout(done, Math.max(0, until - Date.now())))
+    )
+    : undefined
   let { API } = await import('typescript-native/unstable/async')
-  let errors = await check(new API({ cwd: Deno.cwd() }), config, roots)
-  if (errors.length) {
-    console.log(errors.map((d) => format(d)).join('\n'))
+  let { found, left } = await check(
+    new API({ cwd: Deno.cwd() }),
+    config,
+    roots,
+    late,
+  )
+  for (let path of left) console.log(`unchecked ${path}`)
+  if (found.length) {
+    console.log(found.map((d) => format(d)).join('\n'))
     Deno.exitCode = 1
   }
 }

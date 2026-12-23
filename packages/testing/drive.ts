@@ -10,6 +10,8 @@ import { tick } from './wait.ts'
  * each file took whole.
  * Once `full` says the runtime holds all it should, after a file, the files
  * not yet loaded are left in `rest` for another runtime.
+ * Once `over` says time is out, no test starts, and the file it was on is left
+ * in `rest` with those after it, untimed: some of its tests did not run.
  * What it reports goes to `output`, the runtime's stdout unless given. */
 export let drive = async (
   paths: string[],
@@ -18,11 +20,13 @@ export let drive = async (
     timeout = 50_000,
     verbose = false,
     full = (): boolean | Promise<boolean> => false,
+    over = () => false,
     output = print,
   }: {
     timeout?: number
     verbose?: boolean
     full?: () => boolean | Promise<boolean>
+    over?: () => boolean
     output?: Print
   } = {},
 ) => {
@@ -31,7 +35,7 @@ export let drive = async (
   let loads: Record<string, number> = {}
   let took: Record<string, number> = {}
   for (let [i, path] of paths.entries()) {
-    if (i && await full()) {
+    if (over() || i && await full()) {
       return { outcomes, loading, loads, took, rest: paths.slice(i) }
     }
     output(`loading ${path}\n`)
@@ -40,12 +44,16 @@ export let drive = async (
     let tests = await load(path)
     let loaded = performance.now() - begun
     loading += loaded
-    loads[path] = loaded
-    outcomes.push(...await file(path, tests, timeout, loaded, verbose, output))
+    let ran = await file(path, tests, timeout, loaded, verbose, output, over)
+    outcomes.push(...ran)
     outcomes.push(...await end(path, timeout, verbose, output))
     // What the file put off to a later task, such as giving back the window a
     // closed view was lent (@yaks/react/draw), is done before the next loads.
     await tick()
+    if (ran.length < tests.length) {
+      return { outcomes, loading, loads, took, rest: paths.slice(i) }
+    }
+    loads[path] = loaded
     took[path] = Math.round(performance.now() - begun)
   }
   return { outcomes, loading, loads, took, rest: [] as string[] }

@@ -238,7 +238,8 @@ export let running = (count: number, path: string, loaded: number) =>
  * name is said as it starts and how it went ends the line, so what watches a
  * run knows which test it waits on. A failure's errors follow at once, `brief`
  * unless `verbose`: a runtime that dies later, before its closing report, has
- * still said why each test failed.
+ * still said why each test failed. Once `over` says time is out, the tests left
+ * do not run.
  */
 export let file = async (
   path: string,
@@ -247,11 +248,13 @@ export let file = async (
   loaded = 0,
   verbose = false,
   output: Print = print,
+  over: () => boolean = () => false,
 ): Promise<Outcome[]> => {
   if (!tests.length) return []
   output(paint(90, `${running(tests.length, path, loaded)}\n`))
   let out: Outcome[] = []
   for (let t of tests) {
+    if (over()) break
     output(`${t.name} ... `)
     let o = await one(t, timeout)
     output(how(o))

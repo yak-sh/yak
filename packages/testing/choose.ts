@@ -22,7 +22,8 @@ import { tested } from './find.ts'
 import { plan, sweep } from './load.ts'
 import { cases, naming } from './names.ts'
 
-/** What a run chose: the key of each runtime consumer of the change, those it runs,
+/** What a run chose: the key of each runtime consumer of the change, those it runs
+ * (a change's own run nearest first, so one cut short has run what matters most),
  * whether those import any of `paths` (true when the graph could not say),
  * and what a file read as this version of it last passed, where that is
  * known: another version's reads are not this one's. */
@@ -366,7 +367,8 @@ export let choose = async (
     } else {
       for (let f of candidates) if (await unpassed(f)) kept.add(f)
     }
-    let run = candidates.filter((f) => kept.has(f))
+    // Kept in the order chosen: changed files, then consumers by rank.
+    let run = [...kept]
     let typed = sources.filter((f) => !changed || s.reaches([f], changed))
     let roots = [...run.map(root), ...typed]
     return {

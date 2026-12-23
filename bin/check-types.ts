@@ -10,6 +10,13 @@
 // or a barrel. Main CI's `--all` checks every source through the compiler's
 // incremental command line; build info is shared across checkouts.
 //
+// A change's own check, `deno task check:types` with no paths or the one inside
+// `deno task test`, has a deadline. It runs on this computer and checks the
+// changed modules first, then up to NEAR of those importing them, in Deno's
+// program; it checks a host's program only for its changed entries. It says how
+// many it did not reach. Main's CI, which names the commit it compares with
+// (TASKS_TEST_BASE), checks all a push reaches.
+//
 // Deno, browser and Workers programs keep their globals separate. Each run's
 // project and examples are private; resolution, dependency digests and proven
 // roots are shared across checkouts. A root whose source, dependencies,
@@ -70,6 +77,23 @@ let NATIVE = `npm:@typescript/typescript-${
     Deno.build.arch
   ] ?? Deno.build.arch
 }@${TSC.match(/@([^/]+)\//)![1]}`
+
+/** How many modules a check with a deadline takes on: past the changed ones,
+ * each importer brings its own dependencies into the program to parse. */
+export let NEAR = 40
+
+/** What `deno task check:types` with no paths has, in milliseconds. */
+let OWN_MS = 7_000
+
+/// nearest(['a.ts', 'b.ts', 'c.ts', 'd.ts'], ['c.ts'], 2) -> ['c.ts', 'a.ts']
+/// nearest(['a.ts', 'b.ts', 'c.ts'], ['a.ts', 'c.ts'], 1) -> ['a.ts', 'c.ts']
+/** Of the `roots` a change reaches, every changed one, then others while there
+ * are fewer than `most`. */
+export let nearest = (roots: string[], changed: string[], most = NEAR) => {
+  let own = roots.filter((r) => changed.includes(r))
+  let rest = roots.filter((r) => !changed.includes(r))
+  return [...own, ...rest.slice(0, Math.max(0, most - own.length))]
+}
 
 /** The checkout, and the project directory in it. */
 let CHECKOUT = dirname(dirname(new URL(import.meta.url).pathname))
@@ -438,6 +462,7 @@ let reached = async (
   on: Host[],
   snapshot?: Promise<Survey | undefined>,
   bodiesOnly = false,
+  near = false,
 ) => {
   let all = await every()
   let s = snapshot
@@ -452,6 +477,19 @@ let reached = async (
   let roots = bodiesOnly
     ? all.filter((path) => changed.includes(path))
     : scope(s, all, changed)
+  if (near) {
+    let some = nearest(roots, changed)
+    return {
+      roots: some,
+      hosted: on.map((h) => ({
+        ...h,
+        entries: h.entries.filter((e) => changed.includes(e)),
+      })),
+      survey: s,
+      preact: [],
+      left: roots.length - some.length,
+    }
+  }
   let hosted = await Promise.all(on.map(async (h) => {
     let entries = hostEntries(s, h.entries, changed, h.platform.name)
     return {
@@ -466,7 +504,7 @@ let reached = async (
     hostEntries(s, all.filter(usesPreact), changed),
     roots,
   )
-  return { roots, hosted, survey: s, preact }
+  return { roots, hosted, survey: s, preact, left: 0 }
 }
 
 /// beside('a/b.ts', 3, 'tsx') -> `a/.b.ts.t3.${Deno.pid}.example.tsx`
@@ -518,6 +556,7 @@ let execute = async (
   command: string,
   args: string[],
   env?: Record<string, string>,
+  abort?: AbortSignal,
 ) => {
   let { success, stdout, stderr, signal } = await new Deno.Command(
     command,
@@ -525,11 +564,12 @@ let execute = async (
       args,
       env,
       cwd: CHECKOUT,
+      signal: abort,
       stdout: 'piped',
       stderr: 'piped',
     },
   ).output()
-  if (signal) {
+  if (signal && !abort?.aborted) {
     throw new Error(`${command} ${args.join(' ')} stopped by ${signal}`)
   }
   let text = new TextDecoder()
@@ -577,14 +617,27 @@ let compile = compiler(async (args, env) => {
 
 // The API host inherits the same Go budget as the command-line compiler.
 // It asks the native program for diagnostics only in the selected sources.
-let source = compiler((args, env) =>
-  execute(Deno.execPath(), [
-    'run',
-    '--no-lock',
-    '-A',
-    `${CHECKOUT}/bin/check-source.ts`,
-    ...args,
-  ], env), Deno.env.toObject())
+// It stops itself at `until`; one still opening its project then is ended.
+let source = (args: string[], until?: number) =>
+  compiler(
+    (args, env) =>
+      execute(
+        Deno.execPath(),
+        [
+          'run',
+          '--no-lock',
+          '-A',
+          `${CHECKOUT}/bin/check-source.ts`,
+          ...until == undefined ? [] : [`--until=${until}`],
+          ...args,
+        ],
+        env,
+        until == undefined
+          ? undefined
+          : AbortSignal.timeout(Math.max(0, until + 500 - Date.now())),
+      ),
+    Deno.env.toObject(),
+  )(args)
 
 /** Writes each example of `roots` beside its page, and names them. */
 let examples = async (roots: string[]) =>
@@ -683,6 +736,7 @@ let program = async (
   roots: string[],
   snapshot?: Survey,
   all = false,
+  until?: number,
 ) => {
   let docs = on.examples ? await examples(roots) : []
   let graph = `${on.dir}/graph.${Deno.pid}.ts`
@@ -852,17 +906,30 @@ let program = async (
         tsconfig,
         ...[...left, ...docs.filter((d) => left.includes(paged(d)))]
           .map((r) => `${CHECKOUT}/${r}`),
-      ])
+      ], until)
     let errors = reported(tsc.out)
     if (errors.length) console.error(`${on.name} types\n${errors.join('\n')}`)
-    if (!tsc.success && !/error TS/.test(tsc.out)) {
+    // The roots a deadline left, or whose examples it left: all of them when
+    // the check was ended before it could say.
+    let late = until != undefined && Date.now() >= until
+    let unchecked = new Set(
+      [...tsc.out.matchAll(/^unchecked (.+)$/gm)]
+        .map((m) => paged(m[1].slice(CHECKOUT.length + 1))),
+    )
+    if (!tsc.success && !tsc.out && late) unchecked = new Set(left)
+    if (unchecked.size) {
+      console.error(
+        `types: ${unchecked.size} of ${left.length} modules out of time, left to CI`,
+      )
+    } else if (!tsc.success && !/error TS/.test(tsc.out)) {
       console.error(tsc.out, tsc.err)
       return false
     }
     let red = failed(errors)
     if (red) {
       remember(
-        clear(graphed, roots, red).map((r) => proven.get(r)!),
+        clear(graphed, roots, red).filter((r) => !unchecked.has(r))
+          .map((r) => proven.get(r)!),
         TYPED,
       )
     }
@@ -903,6 +970,7 @@ let check = async (
   snapshot?: Survey,
   all = false,
   preact: string[] = [],
+  until?: number,
 ) => {
   let made = (roots: string[]) =>
     snapshot
@@ -921,28 +989,30 @@ let check = async (
             // Both renderers use the Deno slot so a fourth compiler doesn't
             // compete with the browser and Worker programs for memory.
             let react = !local.length ||
-              await program(deno(), local, snapshot, all)
+              await program(deno(), local, snapshot, all, until)
             let preact = !legacy.length ||
-              await program(deno('preact'), legacy, snapshot, all)
+              await program(deno('preact'), legacy, snapshot, all, until)
             return react && preact
           },
         }]
         : [],
       ...hosted.filter((h) => h.entries.length).map((h) => ({
         made: made(h.entries),
-        check: () => program(h.platform, h.entries, snapshot, all),
+        check: () => program(h.platform, h.entries, snapshot, all, until),
       })),
     ],
     run,
   )
 }
 
-/** Check the types of the modules the `changed` paths reach. */
+/** Check the types of the modules the `changed` paths reach: with a deadline
+ * (`until`, epoch milliseconds), the nearest of them. */
 export let types = async (
   changed: string[],
   run: Run = spawn,
   snapshot?: Promise<Survey | undefined>,
   bodiesOnly = false,
+  until?: number,
 ) => {
   let on = await hosts()
   let entry = (p: string) => on.some((h) => h.entries.includes(p))
@@ -951,18 +1021,22 @@ export let types = async (
       checked(p) || entry(p) || packageConfig(p) || workerConfig(p)
     )
   ) return true
-  let { roots, hosted, survey, preact } = await reached(
+  let { roots, hosted, survey, preact, left } = await reached(
     changed,
     on,
     snapshot,
     bodiesOnly,
+    until != undefined,
   )
-  return await check(roots, hosted, run, survey, false, preact)
+  if (left) console.error(`types: ${left} farther modules left to CI`)
+  return await check(roots, hosted, run, survey, false, preact, until)
 }
 
 if (import.meta.main) {
+  let began = Date.now()
   await backgroundCheck()
-  let code = await onRunner('check:types', Deno.args)
+  let own = !Deno.args.length && !Deno.env.get('TASKS_TEST_BASE')
+  let code = own ? undefined : await onRunner('check:types', Deno.args)
   if (code != undefined) Deno.exit(code)
   let all = Deno.args.includes('--all')
   let paths = Deno.args.filter((a) => !a.startsWith('--'))
@@ -979,6 +1053,10 @@ if (import.meta.main) {
       paths.length
         ? paths
         : await changes({ at: Deno.env.get('TASKS_TEST_BASE') }),
+      undefined,
+      undefined,
+      false,
+      own ? began + OWN_MS : undefined,
     )
   if (!ok) Deno.exit(1)
 }

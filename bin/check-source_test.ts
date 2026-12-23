@@ -34,7 +34,7 @@ let rig = () => {
 
 test('native source checking retains project errors and every diagnostic phase of selected sources', async () => {
   let { program, calls } = rig()
-  equal(await diagnostics(program, ['a.ts', 'b.ts']), [
+  equal((await diagnostics(program, ['a.ts', 'b.ts'])).found, [
     error(1),
     error(2),
     error(3),
@@ -53,6 +53,42 @@ test('native source checking retains project errors and every diagnostic phase o
     'bind b.ts',
     'types b.ts',
   ])
+})
+
+test('a check out of time keeps what it found and names the sources it left', async () => {
+  let { program } = rig()
+  let late = Promise.withResolvers<void>()
+  let checked = await diagnostics(
+    {
+      ...program,
+      getSemanticDiagnostics: (f) => {
+        if (f == 'a.ts') return Promise.resolve([error(6, f)])
+        late.resolve()
+        return new Promise(() => {})
+      },
+    },
+    ['a.ts', 'b.ts', 'c.ts'],
+    late.promise,
+  )
+  equal(checked.left, ['b.ts', 'c.ts'])
+  equal(checked.found.at(-1), error(6, 'a.ts'))
+})
+
+test('a project still opening when time is out leaves every source and closes', async () => {
+  let closed = false
+  let checked = await check(
+    {
+      updateSnapshot: () => new Promise(() => {}),
+      close: () => {
+        closed = true
+        return Promise.resolve()
+      },
+    },
+    '/c/tsconfig.json',
+    ['a.ts'],
+    Promise.resolve(),
+  )
+  equal([checked, closed], [{ found: [], left: ['a.ts'] }, true])
 })
 
 test('a native source check opens its configured project and closes after diagnostics', async () => {

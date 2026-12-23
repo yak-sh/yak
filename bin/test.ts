@@ -3,8 +3,9 @@
 // selects tests reached by branch and working changes. Changed tests, tests
 // naming edited code, direct consumers of other changes, tests that read a
 // changed file for itself, and tests listing a directory the change adds to or
-// removes from get priority. A broad change spends its consumer budget on
-// the nearest of them. Main's CI runs with `--reached`: every test the
+// removes from get priority, nearest first. That run has a deadline (`OWN_MS`),
+// its source checks beside it, on the computer it was asked on: what it does
+// not reach is counted and left to CI. Main's CI runs with `--reached`: every test the
 // push reaches, with no budget, so a consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
 // Paths narrow an explicit run.
@@ -19,6 +20,23 @@ import { preactImports, usesPreact } from './app-renderer.ts'
 /** Set in a run's environment, naming the run: every process it starts
  * inherits it, so a run started from inside one refuses. */
 export let RUN = 'TASKS_TEST_RUN'
+
+let began = Date.now()
+/** What a change's own run has from its start, in milliseconds: past the
+ * first it starts nothing more, and past the second it ends what is still
+ * running. With starting and closing it stays under ten seconds. */
+let OWN_MS = 6_500, END_MS = 7_800
+
+/// owns([]) -> true
+/// owns(['--verbose']) -> true
+/// owns(['--reached']) -> false
+/// owns(['packages/fp']) -> false
+/** Whether a run is a change's own, with a deadline: it names no paths or
+ * tags, and does not ask for every test or every test reached. */
+export let owns = (args: string[]) =>
+  args.every((a) =>
+    a.startsWith('--') && !/^--(all|reached|tag=.*|from=.*)$/.test(a)
+  )
 
 let reportOnly = Deno.args.some((a) => a.startsWith('--from='))
 let driver = import.meta.main && Deno.args[0] !== '--bulk'
@@ -42,7 +60,7 @@ if (driver) {
       if (!(e instanceof Deno.errors.NotFound)) throw e
     },
   )
-  // A run goes to the machine named for it, where it can, so its 4 GB are
+  // Any run but a change's own goes to the machine named for it, where it can, so its 4 GB are
   // not the box's (./elsewhere.ts). There it is this run in a copy of the
   // checkout, measured from the same commit, so it selects the same tests.
   // The files its change touches are formatted here, in the checkout that
@@ -55,12 +73,15 @@ if (driver) {
     // with the rest (packages/cli/vocab-ids.ts).
     let { mintIds } = await import('../packages/cli/vocab-ids.ts')
     await mintIds(new URL('../', import.meta.url))
-    let code = await onRunner('test', Deno.args, async (at) => {
-      if (Deno.args.includes('--all')) return
-      let { changes } = await import('./test-changes.ts')
-      let { format } = await import('./test-checks.ts')
-      await format(await changes({ at }))
-    })
+    // A change's own run is over in the time a run there takes to start.
+    let code = owns(Deno.args)
+      ? undefined
+      : await onRunner('test', Deno.args, async (at) => {
+        if (Deno.args.includes('--all')) return
+        let { changes } = await import('./test-changes.ts')
+        let { format } = await import('./test-checks.ts')
+        await format(await changes({ at }))
+      })
     if (code != undefined) Deno.exit(code)
   }
 }
@@ -459,11 +480,9 @@ export let RUNS = [
   rel(new URL('../workers/yak/runtime-resolve.ts', import.meta.url)),
 ]
 
-/** Time for nearby consumers, in milliseconds including test loading. */
+/** Time for a change's consumers, in milliseconds including test loading, by
+ * what each took before. The run's deadline holds whatever they take now. */
 export let SECONDS = 4_000
-// A change keeps its own tests. Direct consumers use the rest of this time,
-// with at least SECONDS available even when the edited tests cost more.
-let CONSUMER_MS = 42_000
 
 /// expected({ 'a_test.ts': { x: 100, y: 5 } })('a_test.ts') -> 125
 /// expected({})('a_test.ts') -> 20
@@ -531,7 +550,7 @@ export let chosen = async (
     edits: edited,
     listed: entries,
     budget: reached ? undefined : SECONDS,
-    consumerBudget: changedCases == undefined ? undefined : CONSUMER_MS,
+    consumerBudget: changedCases == undefined ? undefined : SECONDS,
     changedCases,
     cost: expected((await budget()).tests, took()),
     all,
@@ -573,6 +592,7 @@ export let prepare = async (
       changed: string[],
       snapshot?: Promise<Survey | undefined>,
       bodiesOnly?: boolean,
+      until?: number,
     ) => ReturnType<typeof check>
   } = {
     changes,
@@ -585,9 +605,11 @@ export let prepare = async (
       changed: string[],
       snapshot?: Promise<Survey | undefined>,
       bodiesOnly = false,
-    ) => check(changed, undefined, undefined, snapshot, bodiesOnly),
+      until?: number,
+    ) => check(changed, undefined, undefined, snapshot, bodiesOnly, until),
   },
   resolve = sourceSurvey,
+  until?: number,
 ) => {
   // `--reached` runs every test the change reaches, past the budget: main's
   // CI, where the consumers a change's own run leaves out must run.
@@ -633,6 +655,7 @@ export let prepare = async (
         changedFiles,
         snapshot.promise,
         changedPaths.every((path) => compared?.[path]?.bodies),
+        until,
       )
     ).catch((e) => (console.error(e), false))
   try {
@@ -686,7 +709,7 @@ export let prepare = async (
       changedCases,
     )
     if (!inspected) snapshot.resolve(undefined)
-    return { flags, paths, tags, files, keys, run, beyond, cases, ok }
+    return { flags, paths, tags, files, changed, keys, run, beyond, cases, ok }
   } catch (error) {
     snapshot.reject(error)
     await ok
@@ -726,6 +749,11 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   if (!Number.isInteger(jobs) || jobs < 1) throw new Error('invalid test jobs')
   let forwarded = flags.filter((f) => !f.startsWith('--jobs='))
   let runs = dealt(platforms(paths), jobs)
+  // Past `until` a runtime loads no more files; the run then ends what is
+  // still running.
+  let until = Number(
+    flags.findLast((f) => f.startsWith('--until='))?.slice(8) ?? Infinity,
+  )
   // A platform's runtimes, at once or after one another, each write their
   // times as a part of their own.
   let parts = new Map<string, number>()
@@ -815,6 +843,8 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let say = (i: number, status?: Deno.CommandStatus, reportedPart = false) => {
     if (progress[i].done) return
     progress[i].done = true
+    // One the deadline ended has only what failed before it to say.
+    if (late && !progress[i].failed.length) return
     let ok = status?.success ?? false
     // A runtime that died (out of memory, say) never listed its failures.
     let [out, err] = recent(i)
@@ -847,16 +877,19 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let GRACE = 2_000
   let parent = Deno.ppid
   let ending = false
+  let late = false
   // The platform that stalled, when that is why the run is ending.
   let stuck: number | undefined
   // Ends the run: every platform ends, then each says what it said, so the
   // failure that came before a hang is in the report.
-  let end = (why: string, stalledAt?: number) => {
+  let end = (why?: string, stalledAt?: number) => {
     if (ending) return
     ending = true
     stuck = stalledAt
-    console.error(why)
-    failed.push(why)
+    if (why) {
+      console.error(why)
+      failed.push(why)
+    } else late = true
     // runTestCommands starts this coordinator as a session leader. End its
     // whole process group, including test-spawned descendants, but this
     // process, which hears its own signal as nothing. A direct `--bulk`
@@ -898,6 +931,9 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       }
     }
   }, pulse)
+  if (until < Infinity) {
+    setTimeout(end, Math.max(0, until + END_MS - OWN_MS - Date.now()))
+  }
   let run = async (i: number) => {
     let { platform, name, files } = runs[i]
     let p = progress[i]
@@ -932,7 +968,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         children.delete(child)
         status = ended.success && status ? status : ended
         let next = await Deno.readTextFile(rest)
-        if (!next || ended.signal) break
+        if (!next || ended.signal || Date.now() >= until) break
         if (!verbose && !ended.success) {
           red(...recent(i), `test ${name}: ${ended.code}`)
         }
@@ -958,8 +994,9 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let b = await budget()
   let from = Deno.args.find((a) => a.startsWith('--from='))?.slice(7)
   if (from) Deno.exit(await say(b, await read(from), Deno.args))
-  let { flags, paths, tags, files, keys, run, beyond, cases, ok } =
-    await prepare(Deno.args, sqlite)
+  let until = owns(Deno.args) ? began + OWN_MS : undefined
+  let { flags, paths, tags, files, changed, keys, run, beyond, cases, ok } =
+    await prepare(Deno.args, sqlite, undefined, undefined, until)
   let whole = !paths.length && !tags.length && flags.includes('--all')
   let long = whole ? undefined : ahead(run, expected(b.tests, took()), paths)
   if (long) console.error(long)
@@ -982,6 +1019,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         ...flags,
         `--keys=${keyed}`,
         `--cases=${picked}`,
+        ...until == undefined ? [] : [`--until=${until}`],
         ...more,
         ...run,
       ],
@@ -991,6 +1029,23 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   let left = files.length - run.length - beyond
   let measured = await measure(suite, whole)
+  if (until != undefined) {
+    // A file the deadline stopped short of has no load time.
+    let loaded = new Set(
+      Object.values(measured.runs).flatMap((r) => Object.keys(r.loads ?? {})),
+    )
+    let missed = measured.code ? [] : run.filter((f) => !loaded.has(f))
+    beyond += missed.length
+    let own = missed.filter((f) => changed?.includes(f))
+    if (own.length) {
+      console.error(
+        `out of time for the change's own ${
+          own.join(', ')
+        }: name one to run it`,
+      )
+    }
+  }
+  await ok
   let code = await say(b, { ...measured, left, beyond }, Deno.args)
   // The tests' line closes on their own verdict; a failed source check says
   // its own last, so the run's last line is the run's verdict.

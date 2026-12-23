@@ -2,7 +2,8 @@
 // public API of each package it touches as JSR's publisher reads it (slow
 // types: an export without its declared type), and the types of what it
 // reaches. Runtime tests follow consumers. Main CI checks every module's
-// types, and every package's public API, after the push.
+// types, and every package's public API, after the push: a check a change's own
+// run has no time left for is said and left to it.
 
 import type { Survey } from '@yaks/testing/deps'
 import { types } from './check-types.ts'
@@ -69,13 +70,22 @@ export let checks = (changed: string[]): Check[] => {
 /** A check's effect boundary. Tests supply this with controlled results. */
 export let command = async (
   { name, args, env }: Check,
+  until?: number,
 ): Promise<boolean> => {
+  let signal = until == undefined
+    ? undefined
+    : AbortSignal.timeout(Math.max(0, until - Date.now()))
   let result = await new Deno.Command(Deno.execPath(), {
     args,
     env,
+    signal,
     stdout: 'piped',
     stderr: 'piped',
   }).output()
+  if (signal?.aborted && result.signal) {
+    console.error(`${name}: out of time, left to CI`)
+    return true
+  }
   if (!result.success) {
     console.error(`FAILED ${name}`)
     console.error(new TextDecoder().decode(result.stdout))
@@ -100,25 +110,31 @@ export let format = async (
 }
 
 /** Lint the change, dry-run its packages' publish and check the types of
- * what it reaches, after formatting. */
+ * what it reaches, after formatting; what is not done by `until` (epoch
+ * milliseconds) is left to CI. */
 export let check = async (
   changed: string[],
-  run = command,
+  run: typeof command = command,
   typed = (
     changed: string[],
     snapshot?: Promise<Survey | undefined>,
     bodiesOnly = false,
+    until?: number,
   ) =>
     types(
       changed,
-      (args) => run({ name: 'types', args }),
+      (args) => run({ name: 'types', args }, until),
       snapshot,
       bodiesOnly,
+      until,
     ),
   snapshot?: Promise<Survey | undefined>,
   bodiesOnly = false,
+  until?: number,
 ) =>
   (await Promise.all([
-    ...checks(changed).filter((c) => c.name != 'format').map((c) => run(c)),
-    typed(changed, snapshot, bodiesOnly),
+    ...checks(changed).filter((c) => c.name != 'format').map((c) =>
+      run(c, until)
+    ),
+    typed(changed, snapshot, bodiesOnly, until),
   ])).every(Boolean)
