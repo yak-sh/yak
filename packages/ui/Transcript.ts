@@ -561,6 +561,7 @@ export let specimens = (): Specimen[] => [
           h(Transcript.When, {
             at: '2026-11-06T15:42:00Z',
             now: 1794238920000,
+            timeZone: 'UTC',
           }),
         ),
         actionRow(

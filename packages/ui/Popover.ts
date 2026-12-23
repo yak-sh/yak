@@ -93,6 +93,7 @@ export let specimens = (): Specimen[] => [
           h(Popover.Time, {
             at: '2026-11-09T15:41:48Z',
             now: 1794238920000,
+            timeZone: 'UTC',
             lasting: true,
           } as never),
         ),
