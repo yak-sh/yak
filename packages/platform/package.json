@@ -289,6 +289,7 @@
     "./browser-session-rows": "./browser-session-rows.ts",
     "./chat-accounts": "./chat-accounts.ts",
     "./directory": "./directory.ts",
+    "./grants": "./grants.ts",
     "./directory-door": "./directory-door.ts",
     "./directory-decisions": "./directory-decisions.ts",
     "./directory-graph": "./directory-graph.ts",
