@@ -8,15 +8,15 @@
 // name another person, nor used twice. No Cloudflare provider import lives here
 // (unlike identity.ts), so this contract is unit-testable on its own; the
 // handler there adds only the cookie and the redirect.
-import type { Host } from '@yaks/platform/host'
+import type { Host } from './host.ts'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { opened, seal } from '@yaks/platform/token'
-import { foreign, HANDOFF } from '@yaks/platform/routes'
+import { opened, seal } from './token.ts'
+import { foreign, HANDOFF } from './routes.ts'
 
 export { HANDOFF }
-export let HANDOFF_LIFE = 60
+export let HANDOFF_LIFE: number = 60
 export type Hand = {
   person: string
   host: string
@@ -41,7 +41,7 @@ export let destination = async <T extends Served>(
   dir: Serves<T>,
   back: string,
   env: Host = {},
-) => {
+): Promise<{ host: string; space: string; url: URL; served: T } | null> => {
   let url
   try {
     url = new URL(back)
@@ -61,7 +61,7 @@ export let consenting = (
   person: string,
   back: string,
   space: string,
-) =>
+): Promise<string> =>
   seal(
     'handoff-consent',
     {
@@ -79,7 +79,7 @@ export let consented = async (
   back: string,
   space: string,
   token: string,
-) => {
+): Promise<boolean> => {
   let c = await opened<Consent>('handoff-consent', token, secret)
   return !!c && c.person == person && c.back == back && c.space == space &&
     typeof c.exp == 'number' && c.exp * 1000 > Date.now()
@@ -119,7 +119,7 @@ export let handoffTo = async (
 
 // A same-host relative path only: a scheme or a `//host` is coerced to '/', so
 // the handoff cannot be bent into a second open redirect off the app's domain.
-export let safeNext = (next: string) =>
+export let safeNext = (next: string): string =>
   next.startsWith('/') && !next.startsWith('//') ? next : '/'
 
 // The person a valid token names, or null. Valid means: written under this
@@ -158,20 +158,22 @@ export let opener = async (
 // are one transaction in the store's Durable Object, so two spends at once, or
 // from two locations, cannot both find it absent. `apply` is the store's
 // kernel write (identity.ts wires meta.ts); a spend that loses answers false.
-export let spender =
-  (apply: (bundles: Bundle[]) => Promise<unknown>, now = Date.now) =>
-  async (jti: string): Promise<boolean> => {
-    try {
-      await apply([{
-        entity: { eid: derivedEid(`handoff|${jti}`) },
-        handoff_spent: {
-          expires: new Date(now() + HANDOFF_LIFE * 1000).toISOString(),
-        },
-        $was: { entity: { eid: null } },
-      }])
-      return true
-    } catch (e) {
-      if (e instanceof Stale) return false
-      throw e
-    }
+export let spender = (
+  apply: (bundles: Bundle[]) => Promise<unknown>,
+  now = Date.now,
+): (jti: string) => Promise<boolean> =>
+async (jti: string): Promise<boolean> => {
+  try {
+    await apply([{
+      entity: { eid: derivedEid(`handoff|${jti}`) },
+      handoff_spent: {
+        expires: new Date(now() + HANDOFF_LIFE * 1000).toISOString(),
+      },
+      $was: { entity: { eid: null } },
+    }])
+    return true
+  } catch (e) {
+    if (e instanceof Stale) return false
+    throw e
   }
+}

@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Env } from './env.ts'
-import { HANDOFF } from './handoff.ts'
+import { HANDOFF } from '@yaks/platform/handoff'
 import { handler } from './kernel.ts'
 
 let policy = 'max-age=31536000; includeSubDomains'

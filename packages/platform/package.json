@@ -78,6 +78,8 @@
     "./anon": "./anon.ts",
     "./preauth": "./preauth.ts",
     "./signin": "./signin.ts",
+    "./handoff": "./handoff.ts",
+    "./identity-consent": "./identity-consent.ts",
     "./identity-ui": "./identity-ui.ts",
     "./page-presentation": "./page-presentation.ts",
     "./signin-copy": "./signin-copy.ts",
