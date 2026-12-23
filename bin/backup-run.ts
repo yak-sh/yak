@@ -61,7 +61,7 @@ try {
   let status = await child.status
   // Whole seconds from the launch to the exit, floored. The clock starts
   // before the spawn, so a run the timeout ended lasted at least its limit,
-  // and one stopped by hand lasted less.
+  // and one stopped before its limit lasted less.
   elapsed = Math.floor((performance.now() - began) / 1000)
   await forwarded
   diagnostic += decoder.decode()

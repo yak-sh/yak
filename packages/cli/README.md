@@ -1673,12 +1673,12 @@ stdout and stderr to the cron log, and retains only the last 8 KiB of stderr in
 the error. The report has `during.kind=backup` and `job`, `exit_code` and
 `elapsed_seconds` tags. `elapsed_seconds` is how long the run lasted, in whole
 seconds: at least its limit (`YAK_BACKUP_TIMEOUT`, an hour by default) when the
-timeout ended it, less when someone stopped it by hand. Intake groups it into a
-bug like other box errors. A successful backup writes no report. Reporting
-failure never changes the backup's exit code. A restore (`bin/backup restore`)
-is a person's: it runs unbounded and reports nothing. The newest seven completed
-nights stay in `snapshots/`; older and incomplete nights move to
-`trash/snapshots/`, which is never automatically purged.
+timeout ended it, less when someone stopped it before its limit. Intake groups
+it into a bug like other box errors. A successful backup writes no report.
+Reporting failure never changes the backup's exit code. A restore
+(`bin/backup restore`) is a person's: it runs unbounded and reports nothing. The
+newest seven completed nights stay in `snapshots/`; older and incomplete nights
+move to `trash/snapshots/`, which is never automatically purged.
 `bin/backup restore <new dir> trash/<night>` restores a completed trashed night.
 Failed and interrupted local snapshot work moves into private
 `~/.yak/trash/backups/` records with its original path, time and bytes. The
