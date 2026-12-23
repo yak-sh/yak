@@ -257,6 +257,9 @@ export let landing =
     let outcome = await run({
       cwd,
       allow: str(args['allow-revert']).split(',').filter(Boolean),
+      ...typeof args['expect-head'] === 'string'
+        ? { expectHead: args['expect-head'] }
+        : {},
       ...args['strict-push'] === true ? { strictPush: true } : {},
       report,
       write: (text) => {

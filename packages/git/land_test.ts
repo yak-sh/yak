@@ -45,6 +45,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     writer?: string,
     formatCommit?: string,
     strictPush?: boolean,
+    expectHead?: string,
   ) =>
     land({
       cwd: '/work',
@@ -61,6 +62,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
       writer,
       formatCommit,
       strictPush,
+      expectHead,
       // The lock shows in the calls, where it falls among the git commands.
       hold: (gitdir) => {
         calls.push({ args: ['hold'], cwd: gitdir })
@@ -335,6 +337,72 @@ for (
     }])
   })
 }
+
+let expected = 'a'.repeat(40)
+let move = 'b'.repeat(40)
+let head = 'rev-parse --verify refs/heads/work'
+let exact = (answers: Record<string, Answer | Answer[]> = {}) => {
+  let f = fixture({
+    [head]: { out: expected },
+    'rev-parse HEAD': { out: expected },
+    ...answers,
+  })
+  return {
+    ...f,
+    land: () =>
+      f.invoke(undefined, {}, {}, undefined, undefined, undefined, expected),
+  }
+}
+
+for (
+  let [when, answers] of [
+    ['before landing', { [head]: { out: move } }],
+    ['while acquiring the lock', {
+      [head]: [{ out: expected }, { out: move }],
+    }],
+  ] as [string, Record<string, Answer | Answer[]>][]
+) {
+  test(`an exact landing refuses a different branch head ${when}`, async () => {
+    let f = exact(answers)
+    await assertRejects(f.land, LandError, `expected ${expected}`)
+    assert(
+      !f.calls.some((c) => ['push', 'merge', 'rebase'].includes(c.args[0])),
+    )
+  })
+}
+
+test('an exact landing pushes and merges the SHA, without rewriting it', async () => {
+  let f = exact({
+    'diff --raw -z --no-renames --diff-filter=ACDMT main...HEAD': {
+      out: ':100644 100644 before after M\0deno.json\0',
+    },
+  })
+  assertEquals(await f.land(), { ...landed, landed: expected })
+  assert(
+    f.commands().includes(`push --quiet origin ${expected}:refs/heads/main`),
+  )
+  assert(f.commands().includes(`merge --ff-only ${expected}`))
+  assertEquals(f.formats, [])
+  assertEquals(f.locks, [])
+})
+
+test('an exact landing refuses when fast-forward would require rebasing', async () => {
+  let f = exact({ [`merge-base --is-ancestor main ${expected}`]: { code: 1 } })
+  await assertRejects(f.land, LandError, 'rebase would change exact commit')
+  assert(!f.calls.some((c) => ['push', 'merge', 'rebase'].includes(c.args[0])))
+})
+
+test('an exact landing refuses when its push fails', async () => {
+  let f = exact({
+    [`push --quiet origin ${expected}:refs/heads/main`]: {
+      code: 1,
+      err: refused,
+    },
+    'fetch --quiet origin main': { code: 128 },
+  })
+  await assertRejects(f.land, LandError, refused)
+  assert(!f.calls.some((c) => ['merge', 'rebase'].includes(c.args[0])))
+})
 
 test('a strict push failure leaves the base unmerged', async () => {
   let f = refusal({ 'fetch --quiet origin main': { code: 128 } })

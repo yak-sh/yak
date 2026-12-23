@@ -763,6 +763,12 @@ yak land                            # fast-forward this branch into the base
 yak land --allow-revert=a.ts,b.ts   # …and accept those files' rewind
 ```
 
+Use `yak land --expect-head=<full-sha>` to publish an exact commit from a
+trusted checkout. The branch head must match, and the commit must fast-forward
+the base and its configured upstream. This mode does not rebase, format or
+update the lockfile: those operations would change the commit. A SHA identifies
+the commit; it does not approve its contents.
+
 Use `yak land --strict-push` to refuse a local merge when a configured upstream
 cannot be pushed to. Without that option, a temporarily unreachable upstream
 does not prevent a local merge.

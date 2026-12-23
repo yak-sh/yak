@@ -9,7 +9,13 @@ let fixture = (code = 0, failure?: 'prepare' | 'queue') => {
   let cli = withRestart({
     name: 'land',
     description: 'Land a branch',
-    inputSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cwd: { type: 'string' },
+        'expect-head': { type: 'string' },
+      },
+    },
     run: (args) => (calls.push(args), code),
   }, (units) => {
     calls.push(['prepare', ...units])
@@ -39,6 +45,18 @@ test('land queues only the named units after a successful push and landing', asy
   equal(f.calls, [
     ['prepare', 'web', 'work'],
     { cwd: '/tree', 'strict-push': true },
+    'queue',
+    'Restart queued',
+  ])
+})
+
+test('land forwards the exact commit before queuing a restart', async () => {
+  let f = fixture()
+  let sha = 'a'.repeat(40)
+  equal(await f.run(`--expect-head=${sha}`, '--restart=work'), 0)
+  equal(f.calls, [
+    ['prepare', 'work'],
+    { 'expect-head': sha, 'strict-push': true },
     'queue',
     'Restart queued',
   ])

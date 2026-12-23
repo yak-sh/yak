@@ -196,6 +196,8 @@ export type LandOps = {
   /** wait for the shared checkout to be this landing's alone, given its Git
    * directory; the release ends that. {@link hold}, exclusive, by default */
   hold?: (gitdir: string) => Promise<() => void>
+  /** Publish only this exact branch-tip commit, without rewriting it. */
+  expectHead?: string
   /** Refuse to fast-forward if a configured upstream cannot be published to. */
   strictPush?: boolean
   /** where a failure land catches and carries on past is reported: a push
@@ -304,9 +306,10 @@ let blobs = (out: string) =>
 export let reverts = async (
   ask: (args: string[]) => Promise<string>,
   base: string,
+  tip = 'HEAD',
 ): Promise<Revert[]> => {
   let adds = adding(
-    await ask(['diff', '--numstat', '--no-renames', `${base}...HEAD`]),
+    await ask(['diff', '--numstat', '--no-renames', `${base}...${tip}`]),
   )
   if (!adds.size) return []
   let changed = [...adds.keys()]
@@ -315,7 +318,7 @@ export let reverts = async (
   // tree. `--no-renames` as the diff above: a move names both paths, or the
   // old one reads as the rebase's.
   let [log, raw, tree] = await Promise.all([
-    ask(['log', '--format=', '--name-only', '--no-renames', `${base}..HEAD`]),
+    ask(['log', '--format=', '--name-only', '--no-renames', `${base}..${tip}`]),
     ask([
       'log',
       `-${DEPTH}`,
@@ -327,7 +330,7 @@ export let reverts = async (
       '--no-renames',
       base,
     ]),
-    ask(['ls-tree', '-r', 'HEAD']),
+    ask(['ls-tree', '-r', tip]),
   ])
   let touched = new Set(lines(log))
   let found = changed.filter((f) => !touched.has(f))
@@ -494,10 +497,32 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   // Ancestry decides between the fast-forward and the rebase, and it is
   // asked before the merge because the guard's refusal has to come before the
   // merge too: once the base has fast-forwarded, the bad content has landed.
+  let expected = ops.expectHead
+  if (
+    expected !== undefined && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(expected)
+  ) {
+    throw new LandError('land: --expect-head needs a full commit SHA')
+  }
+  let ref = `refs/heads/${branch}`
+  let verify = async () => {
+    if (expected === undefined) return
+    let actual = await need('read branch head', tree, [
+      'rev-parse',
+      '--verify',
+      ref,
+    ])
+    if (actual !== expected) {
+      throw new LandError(
+        `land: ${branch} head is ${actual}, expected ${expected}; nothing landed`,
+      )
+    }
+  }
+  await verify()
+  let target = expected ?? branch
   let ancestry = async () => {
     let r = await git(
       tree,
-      ['merge-base', '--is-ancestor', base, branch],
+      ['merge-base', '--is-ancestor', base, target],
       false,
     )
     if (r.code != 0 && r.code != 1) {
@@ -511,14 +536,14 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     if (await ancestry()) return
     // The base has not moved: the branch is rebased onto it (or never left it),
     // so `base...HEAD` is the landing diff and the guard can read it.
-    let found = await reverts(read, base)
+    let found = await reverts(read, base, expected)
     let allow = new Set(ops.allow ?? [])
     let refuse = found.filter((r) => !allow.has(r.file))
     if (refuse.length) throw new LandError(await refusal(read, base, refuse))
     for (let r of found) {
       write(`land: --allow-revert — landing anyway:${why(r, base, '')}`, true)
     }
-    let changed = await read([
+    let changed = expected ? '' : await read([
       'diff',
       '--raw',
       '-z',
@@ -589,26 +614,32 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     let sha: string | undefined
     let landing: Commit[] = []
     try {
+      await verify()
       let moved = await ancestry() == 1
       if (!moved) {
-        await prepare(git, root, branch)
+        await prepare(git, root, target)
         landing = commits(
           await need('list landing commits', root, [
             'log',
             '--format=%H%x00%B%x01',
-            `HEAD..${branch}`,
+            `HEAD..${target}`,
           ]),
         )
       }
       // Under the lock nothing that lands moves the base, so what is pushed
       // contains it, and the fast-forward after the push follows it.
       if (!moved && up) {
-        let to = await publish(git, write, ops, root, branch, up)
+        let to = await publish(git, write, ops, root, target, up)
+        if (to && expected) {
+          throw new LandError(
+            `land: upstream moved; cannot fast-forward exact commit ${expected}`,
+          )
+        }
         if (to) await catchUp(git, write, root, base, up, to)
         moved = !!to
       }
       if (!moved) {
-        let merged = await git(root, ['merge', '--ff-only', branch])
+        let merged = await git(root, ['merge', '--ff-only', target])
         if (merged.code) {
           if (await ancestry() != 1) {
             throw new Error(message('git merge', merged))
@@ -660,6 +691,11 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   for (let round = 0; round < rounds; round++) {
     let landed = await forward()
     if (landed) return landed
+    if (expected) {
+      throw new LandError(
+        `land: ${base} moved; rebase would change exact commit ${expected}`,
+      )
+    }
     let shared = await pull()
     if (!shared) {
       // The rebase is left in progress on purpose: the caller resolves the
@@ -793,8 +829,9 @@ let publish = async (
   branch: string,
   up: Upstream,
 ): Promise<string | undefined> => {
+  let dest = ops.expectHead ? `refs/heads/${up.branch}` : up.branch
   let push = () =>
-    git(root, ['push', '--quiet', up.remote, `${branch}:${up.branch}`], false)
+    git(root, ['push', '--quiet', up.remote, `${branch}:${dest}`], false)
   let sent = await push()
   for (let n = 1; sent.code && n < tries && transient(sent); n++) {
     await sleep(backoff(n), undefined, ops.clock)
@@ -829,7 +866,7 @@ let publish = async (
         `names, then land again:\n${(sent.err || sent.out).trim()}`,
     )
   }
-  if (ops.strictPush) {
+  if (ops.strictPush || ops.expectHead) {
     throw new LandError(
       `${label} failed; nothing landed:\n${(sent.err || sent.out).trim()}`,
     )

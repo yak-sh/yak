@@ -367,6 +367,10 @@
           "pattern": "^/",
           "description": "absolute working directory of the checkout to land; supply your own checkout even on a shared MCP connection"
         },
+        "expect-head": {
+          "type": "string",
+          "description": "land this full commit SHA only if it is the current branch head and can fast-forward without rewriting; a failed push leaves the base unmerged"
+        },
         "strict-push": {
           "type": "boolean",
           "description": "if there is a configured upstream, refuse to land locally when the push fails"
