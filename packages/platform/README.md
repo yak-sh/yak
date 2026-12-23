@@ -1106,9 +1106,8 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-brief`, `operator-handoff`, `operator-memory`, `operator-replies`,
   `operator-safety`, `operator-sent`, `operator-settle`, `operator-wait`,
   `operator-watches`, `operator-tasks`, `operator-task-text`,
-  `operator-update-title`, `operator-file-marks`, `operator-machine`,
-  `operator-decisions`, `operator-alerts`, `operator-push`,
-  `operator-schedule-move`, `build-queue`.
+  `operator-update-title`, `operator-file-marks`, `operator-decisions`,
+  `operator-alerts`, `operator-push`, `operator-schedule-move`, `build-queue`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
   `wire-news`, `person-said`, `visitor-chat`, `visitor-stream`.

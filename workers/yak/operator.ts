@@ -108,7 +108,7 @@ import {
   namesFor,
   onMachine,
   turnOf,
-} from '@yaks/platform/operator-machine'
+} from '@yaks/model/machine'
 import {
   BudgetError,
   resumeWaiting,
@@ -2869,11 +2869,11 @@ export let operating = (
     ]),
   )
   // A step asked of the machine goes to each provider it lends and then to
-  // the hosted model (operator-machine.ts), which is charged as any hosted
+  // the hosted model (@yaks/model/machine), which is charged as any hosted
   // step is.
   let lent = accounting(implementations[MACHINE], MACHINE, true)
   // The person's own conversation asks the machine for the whole turn first
-  // (operator-machine.ts `machineTurns`).
+  // (@yaks/model/machine `machineTurns`).
   let turn = accounting(
     machineTurns(
       async (req) =>

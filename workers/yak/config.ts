@@ -17,7 +17,7 @@ import {
   toolFacets,
 } from '@yaks/platform/config'
 import { beside } from '@yaks/platform/facets'
-import type { Lends } from '@yaks/platform/operator-machine'
+import type { Lends } from '@yaks/model/machine'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
@@ -650,7 +650,7 @@ export let agents: {
     { provider: 'workers-ai', model: '@cf/zai-org/glm-5.3-flash' },
   ],
   // What an Operator asks its person's own machine for, where they chose it
-  // (operator-machine.ts): a model for each provider a machine lends, by the
+  // (@yaks/model/machine): a model for each provider a machine lends, by the
   // model's own name, in the order asked. The machine says which of its
   // providers answers each. The box's GPT-6.2 Sol has a 1M-token window.
   machine: [{ model: 'gpt-6.2-sol', context: 1_000_000 }],

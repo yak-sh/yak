@@ -466,7 +466,6 @@
     "./operator-model": "./operator-model.ts",
     "./app-models": "./app-models.ts",
     "./operator-images": "./operator-images.ts",
-    "./operator-machine": "./operator-machine.ts",
     "./operator-decisions": "./operator-decisions.ts",
     "./operator-alerts": "./operator-alerts.ts",
     "./operator-approval-card": "./operator-approval-card.ts",

@@ -9,7 +9,7 @@ import {
   type Thread,
   wire,
 } from './operator-draw.ts'
-import { onMachine } from './operator-machine.ts'
+import { onMachine } from '@yaks/model/machine'
 import { frame, helperFrame, helping, type Place } from './operator-view.ts'
 
 /** A helper's recorded work and execution location, before display labels. */

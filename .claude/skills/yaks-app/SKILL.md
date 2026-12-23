@@ -264,7 +264,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   costs money names its source too. An app's builders are `builders-and-builds`.
 - **A person's machine**: a space's tunnel (`tunnel.ts`) reaches its owner's
   machine. `machineFor` connects a platform admin's Operator to their model
-  providers. `@yaks/platform/operator-machine` holds model routing for both
+  providers. `@yaks/model/machine` holds model routing for both
   `machine` and `machine-only`.
 - **Drawing**: yak-raster (`raster/`), the Worker behind RASTER, draws an app's
   icon.svg as the icon.png a home screen reads (`raster.ts`). It is its own

@@ -769,7 +769,7 @@
     "operator_hosted": {
       "$id": "urn:uuid:27e49213-3322-4e9f-9206-344cbc86e3df",
       "component": true,
-      "description": "A line telling a conversation that a hosted model answers it in place of its person's own machine, which did not answer a step (operator-machine.ts). It stands until the machine answers again, which marks it `completed`; while it stands the conversation is not told again.",
+      "description": "A line telling a conversation that a hosted model answers it in place of its person's own machine, which did not answer a step (@yaks/model/machine `falling`). It stands until the machine answers again, which marks it `completed`; while it stands the conversation is not told again.",
       "properties": {
         "code": {
           "$id": "urn:uuid:9a99d882-5ef1-48af-97fc-7636355da2f0",

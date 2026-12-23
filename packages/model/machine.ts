@@ -1,22 +1,22 @@
-// An Operator's model steps on its person's own machine: the provider
-// `machine`, which forwards each step through the space's tunnel to the
-// providers that machine serves (@yaks/model/step), and what a step does when
-// the machine can't answer it.
+// A hosted conversation's model steps on its person's own machine, exported as
+// `@yaks/model/machine`: the provider `machine`, which forwards each step to
+// the providers that machine serves (./step.ts) over whatever `fetch` the host
+// reaches it by, and what a step does when the machine can't answer it.
 //
 // The machine is asked for a model by the model's own name, and which of its
 // providers answers is the machine's to say (@yaks/model `serving`). So the
-// Operator names no provider there: config.ts `agents.machine` lists one model
-// for each provider a machine lends, in the order asked. A step whose model
+// host names no provider there: it lists one model for each provider a machine
+// lends ({@link Lends}), in the order asked. A step whose model
 // the machine can't answer (the tunnel is down, the provider's allowance is
 // spent, the provider takes no such input) is asked of the next provider's
-// model, and then of the hosted model, which the space pays for as it pays
-// for every hosted step. A step nobody asked for at that moment (a knock, a
+// model, and then of the hosted model, which the host charges as it charges
+// every hosted step. A step nobody asked for at that moment (a knock, a
 // wake-up) has no hosted model to fall to: it waits for the machine.
 //
 // Before any step, a machine that carries on its person's conversation itself
 // is asked for the whole turn (@yaks/model/step `TURN`, @yaks/harness/turns):
 // it is sent the newest words after what was said before them, and its own
-// agent's reply is the step's, so the Operator writes it as its message and
+// agent's reply is the step's, so the conversation keeps it as its message and
 // the turn ends there. A machine
 // that can't answer the turn passes it to the legs above, as any leg does, and
 // each such failure is reported. A machine that restarts cuts the turn's answer
@@ -29,10 +29,10 @@ import {
   ModelError,
   type Request,
   spent,
-} from '@yaks/model'
-import { forwarding, TURN, turnWords } from '@yaks/model/step'
+} from './mod.ts'
+import { forwarding, TURN, turnWords } from './step.ts'
 
-/** The provider an Operator's machine-served steps are asked of
+/** The provider a conversation's machine-served steps are asked of
  * (`provider{name, transport: 'machine'}`). */
 export const MACHINE = 'machine'
 
@@ -52,7 +52,7 @@ export let onMachine = (provider: unknown): boolean =>
 export type Lends = { model: string; context?: number }[]
 
 /** One way to answer a step: a model, the name it is asked under, and whether
- * the space pays for it (a hosted model) rather than the machine's owner. */
+ * the host charges for it (a hosted model) rather than the machine's owner. */
 export type Leg = { model: Model; name: string; hosted?: boolean }
 
 /**
@@ -62,14 +62,14 @@ export type Leg = { model: Model; name: string; hosted?: boolean }
  * sent with them, after what was said before them,
  * each saying who it is from. What was said is the step's words and replies;
  * a call stands where it was made, without its arguments or what it answered.
- * Nothing else of the Operator's own goes, since the machine's agent answers
+ * Nothing else of the asking agent's own goes, since the machine's agent answers
  * with its own instructions and tools; it reads what was said before only to
  * begin the conversation there. None where the step begins no turn: it
  * follows the turn's own calls, asks typed questions, or wants media.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { turnOf } from './operator-machine.ts'
+ * import { turnOf } from '@yaks/model/machine'
  * let ask = (items: object[]) =>
  *   turnOf({ model: 'm', items, tools: [{ name: 't', description: '', parameters: {} }], instructions: 'Be the Operator.' } as never)
  * equal(ask([
@@ -137,7 +137,7 @@ let said = (i: Item): Item[] =>
  * ```ts
  * import { ModelError } from '@yaks/model'
  * import { equal } from '@yaks/testing'
- * import { machineTurns } from './operator-machine.ts'
+ * import { machineTurns } from '@yaks/model/machine'
  * let told: string[] = []
  * let failing = (code: string) =>
  *   machineTurns(() => Promise.reject(new ModelError(code)), (e) => told.push(e.code))
@@ -181,7 +181,7 @@ async (req) => {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { namesFor } from './operator-machine.ts'
+ * import { namesFor } from '@yaks/model/machine'
  * let lends = [{ model: 'a' }, { model: 'b' }]
  * equal(namesFor('a', lends), ['a', 'b'])
  * equal(namesFor('other', lends), ['other', 'a', 'b'])
@@ -207,7 +207,7 @@ export let namesFor = (asked: string, lends: Lends): string[] => [
  * ```ts
  * import { type Model, ModelError } from '@yaks/model'
  * import { equal } from '@yaks/testing'
- * import { falling } from './operator-machine.ts'
+ * import { falling } from '@yaks/model/machine'
  * let off: Model = () => Promise.reject(new ModelError('unreachable'))
  * let on: Model = (req) =>
  *   Promise.resolve({ id: 'r', model: req.model, items: [] })

@@ -1843,7 +1843,7 @@ A step the machine fails before its first output (the tunnel or the machine does
 not answer, a provider's allowance is spent, a provider takes no such input) is
 asked of the next model `agents.machine` names, where it names another provider
 of the machine's, and then of the hosted model, which the space pays for
-(operator-machine.ts `falling`). Every step asks the machine first, so nothing
+(@yaks/model/machine `falling`). Every step asks the machine first, so nothing
 needs resetting once it is back. The first step of a conversation that falls to
 the hosted model writes a line there (`operator_hosted{code}`) telling the model
 to say so once; the line stands until the machine answers that conversation

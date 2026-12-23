@@ -463,7 +463,7 @@ let helpersBy = async (store: Store, calls: Set<string>): Promise<Helper[]> =>
 // went to (`operator_machine`) and the model asked of it there; else the
 // model that answered its newest ask, or the one its input names, by its
 // label. Only a run off yaks.app names where it runs: its person's machine
-// where that model's provider is the machine (operator-machine.ts `MACHINE`),
+// where that model's provider is the machine (@yaks/model/machine `MACHINE`),
 // which answers each step. The renderer decides what to name.
 let ranOn = async (store: Store, row: Bundle, entries: Bundle[]) => {
   let machine = comp(row, 'operator_machine')

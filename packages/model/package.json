@@ -11,6 +11,7 @@
     "./sse": "./sse.ts",
     "./stall": "./stall.ts",
     "./step": "./step.ts",
+    "./machine": "./machine.ts",
     "./route": "./route.ts",
     "./image": "./image.ts"
   },

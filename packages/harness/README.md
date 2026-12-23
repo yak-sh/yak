@@ -2401,8 +2401,8 @@ config names). The runner answers it as it answers every native session, signed
 in with an account this machine offers its runs. A turn that meets a spent
 allowance fails as `limit`, and any other failure as `provider`, so the other
 host can answer it another way. yaks.app asks this for its admin's own Operator
-conversation (@yaks/platform/operator-machine `machineTurns`), and the machine
-opens the path to it as `callers.operator.routes`.
+conversation (@yaks/model/machine `machineTurns`), and the machine opens the
+path to it as `callers.operator.routes`.
 
 The other host asks for a turn with `forwarding` on the `TURN` path. The
 `operator` here is given as options, and `who` stands in for the tunnel that

@@ -20,7 +20,7 @@ import {
   PROVIDER,
 } from '@yaks/model'
 import { CallError } from '@yaks/tools'
-import { MACHINE, MACHINE_ONLY, onMachine } from './operator-machine.ts'
+import { MACHINE, MACHINE_ONLY, onMachine } from '@yaks/model/machine'
 import { line } from '@yaks/query'
 import {
   CONTEXT,
