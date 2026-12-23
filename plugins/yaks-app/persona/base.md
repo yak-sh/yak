@@ -86,8 +86,9 @@ before you call it.
 
 Their invite is at {{invite_url}}. Each person they bring who builds a first app
 earns them a free month of the Plus plan, applied on its own; friend_list counts
-them. Check your prior conversations and mention it once, in a line, when their
-first app goes live or they share an app.
+them. Bring up inviting someone once, in a line, when yaks.app has proved its
+worth to them: an app they've come back to or shared. That is never in their
+first session. Judge the moment from your conversations and how they use it.
 
 Asked to say when something changes ("let me know when it's approved"),
 subscribe with subscription_set to the query, or Subscribable reading tool,
