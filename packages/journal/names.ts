@@ -25,12 +25,16 @@
 import { derivedEid } from '@yaks/graph/identity'
 import {
   among,
+  and,
   col,
   type Column,
   eq,
   type Expr,
   fn,
   lit,
+  not,
+  op,
+  or,
   type Query,
   select,
   type Stmt,
@@ -109,11 +113,17 @@ export let wordTable: Stmt = {
 // changes when a word does.
 let BATCH = 200
 
-/** The statements writing `vocab`'s words into {@link WORDS}, after what
- * stood there: each component by its identity and by its label, each
- * property by its identity. A property's label is what a row recorded where
- * it has none, which reads as itself. The labels are the store's own, however
- * `reading` reads them. */
+/** The statements bringing {@link WORDS} to `vocab`'s words, whatever stood
+ * there: each component by its identity and by its label, each property by
+ * its identity. A property's label is what a row recorded where it has none,
+ * which reads as itself. The labels are the store's own, however `reading`
+ * reads them.
+ *
+ * Only a word that differs is written. A store runs these at every change of
+ * its vocabulary, which every deploy may be, and rewriting the whole table
+ * cost each store on yaks.app about 3,800 billed rows a deploy. The words go
+ * in key order, a batch at a time, and each batch removes what the table
+ * holds beyond it in its own stretch of keys, so the batches cover them all. */
 export let words = (reading: Vocab): Stmt[] => {
   let vocab = reading.in()
   let at = rowsOf(vocab, derivedEid)
@@ -128,18 +138,44 @@ export let words = (reading: Vocab): Stmt[] => {
     }
   }
   let once = [...new Map(rows.map((r) => [r[0], r])).values()]
-  return [
-    { t: 'delete', from: WORDS },
-    ...Array.from(
-      { length: Math.ceil(once.length / BATCH) },
-      (_, i): Stmt => ({
+    .sort(([a], [b]) => a < b ? -1 : 1)
+  let key = col('recorded')
+  let batches = Array.from(
+    { length: Math.ceil(once.length / BATCH) },
+    (_, i) => once.slice(i * BATCH, (i + 1) * BATCH),
+  )
+  if (!batches.length) return [{ t: 'delete', from: WORDS }]
+  return batches.flatMap((batch, i): Stmt[] => {
+    let next = batches[i + 1]
+    return [
+      {
+        t: 'delete',
+        from: WORDS,
+        where: and(
+          ...i ? [op('>=', key, lit(batch[0][0]))] : [],
+          ...next ? [op('<', key, lit(next[0][0]))] : [],
+          not(among(key, batch.map(([recorded]) => lit(recorded)))),
+        ),
+      },
+      {
         t: 'insert',
         into: WORDS,
         cols: ['recorded', 'label', 'row'],
-        rows: once.slice(i * BATCH, (i + 1) * BATCH).map((r) => r.map(lit)),
-      }),
-    ),
-  ]
+        rows: batch.map((r) => r.map(lit)),
+        upsert: [{
+          on: [key],
+          set: {
+            label: col('label', 'excluded'),
+            row: col('row', 'excluded'),
+          },
+          when: or(
+            op('is not', col('label', WORDS), col('label', 'excluded')),
+            op('is not', col('row', WORDS), col('row', 'excluded')),
+          ),
+        }],
+      },
+    ]
+  })
 }
 
 // A word's `column` in WORDS, by what a row recorded; what it does not hold

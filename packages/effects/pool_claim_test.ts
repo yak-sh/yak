@@ -321,6 +321,23 @@ for (let singleOwner of [false, true]) {
   })
 }
 
+test('a single owner joining runs its start-up work and writes nothing', async () => {
+  let w = worker([], { singleOwner: true, startup: 'join' })
+  let seen: string[] = [], wrote = 0
+  w.fx.handle({
+    alpha: () => void seen.push('a'),
+    beta: () => void seen.push('b'),
+  })
+  let apply = w.g.apply
+  w.g.apply = (bs, opts) => {
+    wrote += bs.length
+    return apply(bs, opts)
+  }
+  await w.p.work(w.g, undefined, 1)
+  await w.p.work(w.g, undefined, 1)
+  equal([seen, wrote], [['a', 'b'], 0])
+})
+
 let retried = async (w: ReturnType<typeof worker>, clock: { now: number }) => {
   let seen: string[] = [], fail = true
   w.fx.handle({

@@ -854,7 +854,9 @@ reusing existing outputs.
 
 `start: true` owes each joining shared worker one `started` run, targeting its
 `owner`. `startup: 'manual'` leaves that timing to the host; it is the default
-with `singleOwner: true`. `startup: 'join'` chooses joining explicitly. Each
+with `singleOwner: true`. `startup: 'join'` chooses joining explicitly; a single
+owner that joins starts these runs at once and keeps a row only for one that
+fails or waits for a slot, since it joins again whenever it starts again. Each
 `fx.startup(g)` call persists a fresh run for every handled start-up effect,
 without joining or executing handlers. A persistence failure rejects the call;
 after it succeeds, `work` executes those runs with ordinary attempts and

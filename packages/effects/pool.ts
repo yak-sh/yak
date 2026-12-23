@@ -1433,6 +1433,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       (opts.startup ?? (opts.singleOwner ? 'manual' : 'join')) == 'join'
     ) {
       try {
+        // A single owner joins again whenever it starts again, so a run it
+        // starts here needs no row to recover it (`starting`).
+        if (opts.singleOwner) return await starting(g, immediate)
         await startup(g)
       } catch (err) {
         ctx.report(err, {

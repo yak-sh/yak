@@ -7,7 +7,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { whole } from '@yaks/query'
-import { col, insert, lit, select, table } from '@yaks/sql'
+import { as, col, fn, insert, lit, select, table } from '@yaks/sql'
 import { loadVocab, metaDoc, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { bounded, mem, stepping } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
@@ -279,4 +279,40 @@ test('a component’s writes are sought from its _comp row, however long the jou
   equal(large.got, [['page', { title: 'Kickoff' }]])
   equal(large.got, small.got)
   ok(large.steps < small.steps + 200, `${small.steps} steps; ${large.steps}`)
+})
+
+test('writing the words again writes only the ones that changed', () => {
+  let more = Object.fromEntries(
+    Array.from({ length: 450 }, (_, i) => [
+      `extra_${i}`,
+      { component: true, type: 'object', properties: {} },
+    ]),
+  )
+  let before = words(undefined, true, more)
+  let { extra_7: _gone, ...fewer } = more
+  let after = words(['sheet', 'title', 'text'], true, {
+    ...fewer,
+    another: { component: true, type: 'object', properties: {} },
+  })
+  let s = store(before)
+  let held = (db: typeof s.db) =>
+    db.query(select({
+      cols: [col('recorded'), col('label'), col('row')],
+      from: table('journal_word'),
+      order: [col('recorded')],
+    }))
+  let write = (v: Vocab) => {
+    let count = () =>
+      Number(
+        s.db.query(select({ cols: [as(fn('total_changes'), 'n')] }))[0].n,
+      )
+    let from = count()
+    for (let stmt of ddl(v)) s.db.query(stmt)
+    return count() - from
+  }
+  equal(write(before), 0)
+  // extra_7 and the label `page` go; `another` and the label `sheet` come;
+  // the identity both labels name reads as the new one.
+  equal(write(after), 5)
+  equal(held(s.db), held(store(after).db))
 })
