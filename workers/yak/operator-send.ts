@@ -197,6 +197,10 @@ export let sessionSend = (
         }),
       )
     }
+    // The Operator reads an eid as its short id (operator-store.ts
+    // `readable`), so one is taken back.
+    let said = id
+    id = (await store.g.address([said])).get(said) ?? said
     let own = await topOf(store.g, context.session)
     let owner = await ownerOf(store, id)
     if (owner?.space == space.eid) {
@@ -212,7 +216,7 @@ export let sessionSend = (
           r.threads.some((t) => t.session == top)
         )
       if (!theirs || top == own) {
-        throw refuse('access', `No session ${id} you may wake.`)
+        throw refuse('access', `No session ${said} you may wake.`)
       }
       return answer(
         await toThread(
@@ -235,7 +239,7 @@ export let sessionSend = (
         line`.operator_handoff.task=${id}&.operator_handoff.person=${person}&.order=-created.at&.limit=1&.fields=entity.eid,operator_handoff`,
       )
       : []
-    if (!sent) throw refuse('missing', `No session ${id} you may wake.`)
+    if (!sent) throw refuse('missing', `No session ${said} you may wake.`)
     return answer(
       await handOff(env, store, space, person, context, {
         sent,

@@ -164,3 +164,19 @@ test('a wake-up set in a helper wakes the conversation it works for', async () =
   assertEquals(told.say, 'Look again.')
   assertEquals((row.wake as { target: string }).target, adas)
 })
+
+test('a session is named by the short id it is read as', async () => {
+  for (let session of ['cb9143d8', '30415926']) {
+    let eid = `${session}-1111-4222-8333-444455556666`
+    await store.g.apply([{
+      entity: { eid },
+      session: {},
+      spawned: { parent: adas },
+      operator_session: { space: space.eid, person: ada },
+    }], { trusted: true })
+    assertEquals(
+      JSON.parse(String(await send(ada, adas, { session }))),
+      { session: eid, status: 'sent' },
+    )
+  }
+})

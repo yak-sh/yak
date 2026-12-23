@@ -123,6 +123,11 @@ let script: Record<string, [string, unknown]> = {
     tool: 'app_list',
     args: {},
   }],
+  "Watch one app's meetings": ['subscription_set', {
+    say: 'The notices meetings moved.',
+    tool: 'graph_query',
+    args: { q: '.meeting&*', app: 'notices' },
+  }],
   'Watch a branch': ['subscription_set', {
     say: 'The branch moved.',
     tool: 'graph_query',
@@ -281,6 +286,13 @@ await ask('Watch my apps')
 let appsRefused = results.at(-1)!
 await ask('Watch a branch')
 let branchRefused = results.at(-1)!
+await ask("Watch one app's meetings")
+let byApp = (await store.g.read('.watch.tool=graph_query&*'))
+  .find((b) => b.entity.eid != byQuery.entity.eid)!
+await meeting('Library board: Monday at 4')
+await look()
+let [appHeard] = await firedFor(byApp)
+await ask(`Cancel ${short(byApp.entity.eid)}`)
 
 // The space's seats, read and watched as the person reads them: the
 // directory tells the Operator of each seat written in the space
@@ -472,6 +484,11 @@ test("subscription_set watches a reading tool's declared query, over the space o
 test('a tool whose answer is no store query is refused, and so is an argument its query has no part for', () => {
   assertStringIncludes(appsRefused, 'app_list is not subscribable')
   assertStringIncludes(branchRefused, 'branch plays no part in')
+})
+
+test('a graph_query watch takes app as the read does', () => {
+  assertStringIncludes((byApp.watch as { query: string }).query, '.in=notices')
+  assertStringIncludes(JSON.stringify(appHeard), 'Library board')
 })
 
 test('member_list says who is in the space as the person reads it: an owner every seat, anyone else their own', () => {

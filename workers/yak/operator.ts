@@ -283,7 +283,7 @@ import {
   steering,
 } from './operator-approvals.ts'
 import { heardIn, unvouched } from './operator-heard.ts'
-import { readIn } from './attachment-core.ts'
+import { inApp, readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
 import { SIGNUP, signupTools } from './operator-signup.ts'
 import { notificationSend, updatesDismiss } from './operator-alerts.ts'
@@ -927,7 +927,9 @@ let watchOf = (
 ): Tool['watch'] =>
   t.watch &&
   ((args) => ({
-    query: watchedOr(t.watch!, t.name, args).query,
+    // Over the apps, `app` and `space` narrow a watch as they do the read.
+    query:
+      watchedOr(t.watch!, t.name, local ? args : inApp(t.name, args)).query,
     ...local ? { local } : {},
   }))
 let watchable = (
