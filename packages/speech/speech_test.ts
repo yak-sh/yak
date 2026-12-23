@@ -9,6 +9,7 @@ import {
   DEEPGRAM,
   ELEVENLABS,
   type Format,
+  hangup,
   hear,
   type Keyed,
   OPENAI,
@@ -1148,6 +1149,18 @@ test('a call the provider’s own line carries is accepted with the session, the
   equal(stream.close().seconds, 0)
 })
 
+test('hanging up says whether the provider still held the call, and any other refusal rejects', async () => {
+  let answering = (status: number) =>
+    hangup({
+      provider: OPENAI,
+      key: 'k1',
+      call: 'rtc_1',
+      fetch: () => Promise.resolve(new Response('no', { status })),
+    })
+  equal([await answering(200), await answering(404)], [true, false])
+  await assertRejects(() => answering(500), SpeechError, 'answered 500')
+})
+
 test('a joined call’s stream that drops is lost, not ended', () => {
   let s = socket()
   let told: unknown[] = []
@@ -1165,7 +1178,7 @@ test('a joined call’s stream that drops is lost, not ended', () => {
     },
   })
   s.fire('close', undefined, 1006)
-  equal(told, ['the stream closed'])
+  equal(told, ['the stream closed: 1006'])
 })
 
 test('OpenAI’s webhook says which call rang, with its headers', () => {
@@ -1324,7 +1337,7 @@ test('GPT-Live refused before its session started opens again on the next model,
   equal(told, [
     'refused: No access to model `gpt-live-1.1`',
     'refused: Too long.',
-    'lost: the stream closed',
+    'lost: the stream closed: 1006',
   ])
 })
 

@@ -412,7 +412,8 @@ export type Around = {
   done: (
     call: { seconds: number; heard: number; turns: Timed[]; ended: string },
   ) => Promise<void>
-  hangup: () => Promise<void>
+  /** hang the call up; false where its provider no longer held it */
+  hangup: () => Promise<boolean | void>
   minutes?: number
   /** Time for the last microphone frames to be transcribed after End. */
   drain?: number
@@ -623,8 +624,10 @@ let carry = (
   charging()
   // A call whose line the talking model carries is hung up once this side
   // lets it go, unless it ended: the caller would be left talking to a
-  // model with no Operator behind it.
-  let finish = (ended = 'us') => {
+  // model with no Operator behind it. Its stream may close uncleanly as the
+  // caller hangs up, so `dropped` is reported only where the call was still
+  // held, or hanging it up could not say.
+  let finish = (ended = 'us', dropped?: Error) => {
     if (over) return
     over = true
     if (carried.get(o.call) == again) carried.delete(o.call)
@@ -635,7 +638,14 @@ let carry = (
     } catch {
       // Already closed by the other side.
     }
-    if (!wire && ended != 'ended') o.hangup().catch(report)
+    if (!wire && ended != 'ended') {
+      o.hangup().then((held) => {
+        if (dropped && held !== false) report(dropped)
+      }, (error) => {
+        if (dropped) report(dropped)
+        report(error)
+      })
+    }
     Promise.all([charge(), o.done({ ...used, turns, ended }).catch(report)])
       .finally(finished)
   }
@@ -1282,8 +1292,12 @@ export let talking = (o: Talking): Call => {
         text: await ask(request),
         from: 'the Operator',
       }), speaking),
-    lost: (why) => {
-      c.report(new Error(`A call's talk stream was lost: ${why}`))
+    lost: (why, code) => {
+      let error = new Error(`A call's talk stream was lost: ${why}`)
+      if (!o.stream && code != undefined) {
+        return c.finish(`close ${code}`, error)
+      }
+      c.report(error)
       try {
         if (!c.over()) o.failed?.()
       } finally {
@@ -1458,7 +1472,7 @@ export let calling = async (
     drain?: number
     activity?: Talking['activity']
     failed?: Talking['failed']
-    hangup: () => Promise<void>
+    hangup: Around['hangup']
     /** how its audio travels, for the log */
     line: string
   },

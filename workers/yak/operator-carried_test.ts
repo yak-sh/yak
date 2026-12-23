@@ -145,7 +145,9 @@ test(
 
 // One carried call: the Operator's conversation around a stream joined to
 // the call, its socket a stand-in a test speaks into.
-let carried = () => {
+let carried = (
+  hangup: () => Promise<boolean> = () => Promise.resolve(true),
+) => {
   let on: Record<string, ((e: { data?: unknown; code?: number }) => void)[]> =
     {}
   let sent: unknown[] = []
@@ -173,7 +175,7 @@ let carried = () => {
     hello: 'Hi.',
     charge: () => Promise.resolve(),
     done: (call) => Promise.resolve(void done.push(call)),
-    hangup: () => Promise.resolve(void hungUp++),
+    hangup: () => (hungUp++, hangup()),
     report: (e) => void reported.push(e),
   })
   on.open.forEach((h) => h({}))
@@ -212,9 +214,35 @@ test('a carried call whose stream drops is hung up, not left with a model alone'
   let c = carried()
   c.close(1006)
   await c.call.ended
-  await until(() => c.hungUp() == 1)
+  await until(() => c.reported.length == 1)
+  equal(c.hungUp(), 1)
   equal(
     (c.reported[0] as Error).message,
-    "A call's talk stream was lost: the stream closed",
+    "A call's talk stream was lost: the stream closed: 1006",
+  )
+})
+
+test('a carried call whose stream closes uncleanly as the caller hangs up is not reported lost', async () => {
+  let c = carried(() => Promise.resolve(false))
+  c.close(1006)
+  await c.call.ended
+  await new Promise((r) => setTimeout(r))
+  equal([c.hungUp(), c.reported, c.done[0].ended], [1, [], 'close 1006'])
+})
+
+test('a carried call whose stream drops is reported when hanging up fails, and a model’s error always is', async () => {
+  let c = carried(() => Promise.reject(new Error('unreachable')))
+  c.close(1006)
+  await until(() => c.reported.length == 2)
+  let gone = carried(() => Promise.resolve(false))
+  gone.tell({ type: 'error', error: { message: 'Broken.' } })
+  await until(() => gone.reported.length == 1)
+  equal(
+    [...c.reported, ...gone.reported].map((e) => (e as Error).message),
+    [
+      "A call's talk stream was lost: the stream closed: 1006",
+      'unreachable',
+      "A call's talk stream was lost: Broken.",
+    ],
   )
 })

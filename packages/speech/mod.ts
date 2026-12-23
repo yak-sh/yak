@@ -1044,8 +1044,9 @@ let stream = (
   url: string,
   opening: string[],
   heard: (data: unknown) => void,
-  /** `why` is what the other side gave, where it said */
-  lost: (reason: string, clean?: boolean, why?: string) => void,
+  /** `reason` ends with the code and words the other side gave, if any;
+   * `code` is the one it closed with, none where it failed */
+  lost: (reason: string, code?: number) => void,
 ) => {
   let socket = (o.open ?? browser)(url, {
     authorization: o.provider.authorization(o.key),
@@ -1063,12 +1064,9 @@ let stream = (
   let dropped =
     (reason: string) => (event?: { code?: number; reason?: string }) => {
       let { code, reason: why } = event ?? {}
+      let gave = [code, why].filter(Boolean).join(' ')
       if (!closing) {
-        lost(
-          reason,
-          code == 1000 || code == 1001,
-          [code, why].filter(Boolean).join(' ') || undefined,
-        )
+        lost(gave ? `${reason}: ${gave}` : reason, code)
       }
       closing = true
       shut()
@@ -1227,8 +1225,11 @@ export type Talked = {
   plays?: () => void
   /** the call a joined stream steers ended: its stream closed cleanly */
   ended?: () => void
-  /** the stream failed or closed before `close` was asked */
-  lost?: (reason: string) => void
+  /** the stream failed or closed before `close` was asked: `code` is the one
+   * a turned model's stream closed with, none where it failed. A joined
+   * stream may close so as its caller hangs up; `hangup` says whether the
+   * call was still held. */
+  lost?: (reason: string, code?: number) => void
   /** a duplex model refused something it was sent, its stream still open */
   refused?: (reason: string) => void
 }
@@ -1532,9 +1533,13 @@ export let accept = (
 export let reject = (o: Calling & { call: string }): Promise<void> =>
   calling(o, carrier(o.provider).reject(o.call))
 
-/** A call the provider's own line carries, ended. */
-export let hangup = (o: Calling & { call: string }): Promise<void> =>
-  calling(o, carrier(o.provider).hangup(o.call))
+/** A call the provider's own line carries, ended: false where the provider
+ * no longer held it, as when the caller hung up first. */
+export let hangup = (o: Calling & { call: string }): Promise<boolean> =>
+  calling(o, carrier(o.provider).hangup(o.call)).then(() => true, (error) => {
+    if (error instanceof SpeechError && error.status == 404) return false
+    throw error
+  })
 
 /**
  * A model that hears and speaks in one stream: `send` takes the caller's raw
@@ -1884,8 +1889,10 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         }
       }
     },
-    (reason, clean) =>
-      joined && clean ? o.told.ended?.() : o.told.lost?.(reason),
+    (reason, code) =>
+      joined && (code == 1000 || code == 1001)
+        ? o.told.ended?.()
+        : o.told.lost?.(reason, code),
   )
   if (o.opens) script(o.opens)
   return {
@@ -2370,7 +2377,7 @@ export let checkSetup = (
         }
         wait()
       },
-      (reason, _, why) => done(why ? `${reason}: ${why}` : reason),
+      done,
     )
     deadline = time.after(CHECK_WAIT, done)
   })

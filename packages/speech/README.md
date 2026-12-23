@@ -383,7 +383,9 @@ model set up as `talk` sets one up, and `reject` and `hangup` end it.
 `talk({…, call})` then joins it instead of streaming: no `format`, nothing to
 `send` and no `told.audio`; the caller talking over the model stops what plays
 on the line, `told.plays()` says the model's audio began playing, and
-`told.ended()` that the call ended (its stream closed cleanly). Its audio never
+`told.ended()` that the call ended (its stream closed cleanly). OpenAI may close
+it another way as the caller hangs up, which is `told.lost(reason, code)`:
+`hangup` then answers false, since the call was no longer held. Its audio never
 heard here, a turn ends only when the model hears it end, and what the model
 says plays before the turn's words are heard. OpenAI's realtime models take
 calls this way.
