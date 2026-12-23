@@ -114,11 +114,44 @@ let purge = async (entries: Entry[]) => {
   }
 }
 
+/** Remove generated Deno code for managed worktrees that no longer exist.
+ * Deno keys these files by source path and Git only removes the source tree.
+ * A recent cache directory may still belong to a checkout being created. */
+export let pruneWorktreeCode = async (
+  worktrees: string,
+  deno: string,
+  before: number,
+): Promise<string[]> => {
+  if (!(await info(worktrees))?.isDirectory()) return []
+  let generated = join(deno, 'gen/file', worktrees)
+  if (!(await info(generated))?.isDirectory()) return []
+  let removed: string[] = []
+  for await (let entry of await fs.opendir(generated)) {
+    if (!entry.isDirectory()) continue
+    let path = join(generated, entry.name)
+    let stamp = await info(path)
+    if (!stamp?.isDirectory() || stamp.mtimeMs >= before) continue
+    if (await info(join(worktrees, entry.name))) continue
+    await fs.rm(path, { recursive: true, force: true })
+    removed.push(path)
+  }
+  return removed
+}
+
 if (import.meta.main && Deno.build.os == 'linux') {
   let home = homedir()
   let cache = Deno.env.get('XDG_CACHE_HOME') || join(home, '.cache')
   let deno = Deno.env.get('DENO_DIR') || join(cache, 'deno')
   let before = Date.now() - DAY
+  for (
+    let path of await pruneWorktreeCode(
+      join(home, '.yak/worktrees'),
+      deno,
+      before,
+    )
+  ) {
+    console.log(`storage upkeep: removed generated code for ${path}`)
+  }
   await purge(excess(
     await trashEntries(join(home, '.yak/trash/files')),
     8 * GiB,
