@@ -245,19 +245,23 @@ test('a scheduled call a busy service declined resumes without a failed attempt'
     plugins: [fx],
   })
   let calls = 0
-  let r = runner(g, {
-    tools: [{
-      ...echo,
-      run: (call, graph) => {
-        if (++calls == 1) throw new Busy('Inference is busy', 2000)
-        return echo.run(call, graph)
-      },
-    }],
-    report: (e) => reports.push(e),
-  })
+  // A host may build a runner for each attempt.
+  let built = () =>
+    runner(g, {
+      tools: [{
+        ...echo,
+        run: (call, graph) => {
+          if (++calls == 1) throw new Busy('Inference is busy', 2000)
+          return echo.run(call, graph)
+        },
+      }],
+      clock: time,
+      report: (e) => reports.push(e),
+    })
+  let r = built()
   fx.handle({
     call_ready: (event, _tx, _write, attempt) =>
-      r.due(event.entity.eid, { defer: attempt?.defer }),
+      built().due(event.entity.eid, { defer: attempt?.defer }),
   })
   let turn = async () => {
     await fx.work(g, AbortSignal.abort(), 1)
@@ -274,6 +278,8 @@ test('a scheduled call a busy service declined resumes without a failed attempt'
   await time.advance(2000)
   await turn()
   assertEquals((await g.read('.result ?content')).map(body), ['photo 2'])
+  // The call took as long as all its attempts, the wait between them included.
+  assertEquals(((await g.read('.result'))[0].result as Comp).ms, 2000)
   assertEquals(await g.read('.effect'), [])
   assertEquals([calls, reports], [2, []])
 })

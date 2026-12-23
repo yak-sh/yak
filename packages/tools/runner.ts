@@ -95,6 +95,8 @@ import { type Registry, registryOf } from './registry.ts'
 // flight finds the first's promise instead of racing it, and an effect finds
 // the call taken.
 let running = new WeakMap<Graph, Map<Eid, Promise<Bundle[]>>>()
+// When a deferred call first started, per graph for the same reason.
+let deferrals = new WeakMap<Graph, Map<Eid, number>>()
 
 /** A refusal as its answer says it: the code that classes it and its words. */
 export type Refusal = { code: string; said: string; summary?: string }
@@ -416,6 +418,9 @@ export let runner = (g: Graph, opts: Opts): Runner => {
   let { rules: plans, held: claimed, ending } = results(g.vocab, now)
   let inflight = running.get(g) ?? new Map<Eid, Promise<Bundle[]>>()
   running.set(g, inflight)
+  // `result.ms` counts every attempt of a call, the waits between them too.
+  let deferred = deferrals.get(g) ?? new Map<Eid, number>()
+  deferrals.set(g, deferred)
   // The calls this runner claimed and whose tool has not returned, with when
   // each started: what an interruption ends.
   let held = new Map<Eid, { call: Bundle; started: number }>()
@@ -625,7 +630,8 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     defer?: Defer,
   ): Promise<Bundle[]> => {
     let id = call.entity.eid
-    let started = now()
+    let started = deferred.get(id) ?? now()
+    deferred.delete(id)
     held.set(id, { call, started })
     // Writing the answer, where `keeps` says to. A rehearsal's answer is what
     // a write would have been, and is not written either.
@@ -694,6 +700,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       )
     } catch (error) {
       if (!defer || !(error instanceof Busy)) throw error
+      deferred.set(id, started)
       await g.apply([{
         entity: { eid: id },
         execution: { by: null },
@@ -773,6 +780,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     if (execution && (call.interrupted || execution.by != null)) {
       throw new UnfinishedCall(id)
     }
+    deferred.delete(id)
     let fault: Bundle = {
       entity: { eid: '$fault' },
       content: { body: why },
