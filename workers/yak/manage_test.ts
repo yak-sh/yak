@@ -20,8 +20,10 @@ import {
   onPlus,
   owned,
   saveAccount,
+  signedIn,
   signIn,
   spaceAct,
+  unique,
 } from './probe.ts'
 import {
   admits,
@@ -43,6 +45,7 @@ import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { mint } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { fetch as directoryFetch } from './directory.ts'
 
 // Who opens which of a space's pages: its owners its settings, everyone who
@@ -1330,4 +1333,85 @@ test('every manage page’s side lists the same entries', async () => {
   let space = await side(managePath('settings', sharedPicker.slug))
   assert(space.includes('Selling'), String(space))
   assertEquals(await side(managePath('profile')), space)
+})
+
+// People who came for an app of this space's and have no space of their own
+// (D-523): a buyer, one more for the button, and one let into the space.
+let used = (await k.dir.app((await k.dir.space(slug))!, 'private-notes'))!
+let customer = async () => {
+  let person = crypto.randomUUID()
+  // Whose customer they are is the platform's to write (`app_customer`).
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: person },
+      person: {},
+      email: { address: `${unique('buyer')}@example.net` },
+      doc: { title: 'Bea Buyer' },
+    }, {
+      entity: { eid: identityEid('app_customer', [used.eid, person]) },
+      app_customer: { app: used.eid, person },
+    }],
+  })
+  return { person, cookie: await signedIn(k, person) }
+}
+let bea = await customer(), cy = await customer(), mo = await customer()
+await dir.apply([{
+  entity: { eid: crypto.randomUUID() },
+  member: { space: used.space, person: mo.person, role: 'editor' },
+}])
+let owns = (person: string) => k.dir.seats(person, 'owner')
+
+test('a person with no space is sent to their account page, and gets no space', async () => {
+  let paths = [
+    MANAGE,
+    managePath('billing'),
+    managePath('friends'),
+    managePath('profile', 'none') + '?space=none',
+    '/login',
+  ]
+  for (let path of paths) {
+    let res = await get(path, bea.cookie)
+    if (path.startsWith(profile)) assertEquals(res.status, 200, path)
+    else assertEquals(res.headers.get('location'), to(profile), path)
+    await res.body?.cancel()
+  }
+  assertEquals(await owns(bea.person), [])
+})
+
+test('their account page shows who they are and the apps they use, with no space beside it', async () => {
+  let res = await get(profile, bea.cookie)
+  let { document } = parseHTML(await res.text())
+  assertEquals(res.status, 200)
+  assertEquals(document.querySelector('.Sidebar'), null)
+  assertEquals(document.querySelector('select'), null)
+  assertEquals(
+    document.querySelector('input[name=name]')?.getAttribute('value'),
+    'Bea Buyer',
+  )
+  assert(document.querySelector(`a[href="https://${host}/private-notes/"]`))
+  assertStringIncludes(
+    document.querySelector('main')!.textContent!,
+    'Start building on yaks.app',
+  )
+})
+
+test('Start building makes one space, however often it is pressed', async () => {
+  let press = async () => {
+    let res = await post(profile, { start: '1' }, cy.cookie)
+    await res.body?.cancel()
+    return [res.status, res.headers.get('location')]
+  }
+  let first = await press()
+  let again = await press()
+  let [seat, ...more] = await owns(cy.person)
+  assertEquals(more, [])
+  assertEquals(first, [303, to(chatPath(seat.space.slug))])
+  assertEquals(again, first)
+})
+
+test('a member with no space of their own still opens the space they work in', async () => {
+  let res = await get(MANAGE, mo.cookie)
+  await res.body?.cancel()
+  assertEquals(res.headers.get('location'), to(dashboardPath(slug)))
+  assertEquals(await owns(mo.person), [])
 })

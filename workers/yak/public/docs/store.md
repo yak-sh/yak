@@ -826,12 +826,14 @@ the title.
   a new phone or a forgotten device is one more code to the same address. A
   browser stays signed in while it is used, until ninety days pass without use.
 - **The first sign-in makes a free yaks.app account**, with no invitation, no
-  role in your space and no space of their own. A customer is not a member: what
-  they may do in the app is the app's own data. Record who owns what on the row,
-  set from the verified person (`x-yak-person` in the worker, written through
-  `env.APP`), or give the component `personal` so each person keeps their own
-  rows (<https://yaks.app/docs/components.md>). The worker checks that row
-  before it acts.
+  role in your space and no space of their own. On yaks.app they have an account
+  page with their passkeys, their signed-in browsers, the apps they use and a
+  button to start building, which makes their space. A customer is not a member:
+  what they may do in the app is the app's own data. Record who owns what on the
+  row, set from the verified person (`x-yak-person` in the worker, written
+  through `env.APP`), or give the component `personal` so each person keeps
+  their own rows (<https://yaks.app/docs/components.md>). The worker checks that
+  row before it acts.
 - **A buyer is the same person.** Checkout records the signed-in buyer, so their
   receipt and subscription follow them to another device once they sign in there
   (<https://yaks.app/docs/selling.md>).

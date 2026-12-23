@@ -98,6 +98,11 @@
   main > .Stack > .Card {
     text-align: left;
   }
+  /* The account page of a person with no space (customerPage): its cards
+     hold lists and fields, read from the left at any depth. */
+  .Account_Main .Card {
+    text-align: left;
+  }
   .Card .Body_Heading-2 {
     font-size: 1rem;
     font-weight: 800;

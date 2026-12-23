@@ -99,6 +99,7 @@ import {
   passkeysIn,
   personRows,
   pickable,
+  shared,
   sideApps,
   visitsRows,
 } from './side.ts'
@@ -428,10 +429,13 @@ export let manage = async (
   // `/manage` opens the Dashboard of the space the person opens first, and an
   // address from before the space was in the path (`?space=`, or none for
   // their own) is sent on to where its page is now, so links in letters keep
-  // working.
+  // working. A person with no space is sent to their account page.
   if ('first' in at || 'legacy' in at) {
     let account = 'legacy' in at && accountView(at.legacy)
-    let own = account || asked ? null : await dir.own(person)
+    let own = account || asked ? null : await opens(dir, person)
+    if (!account && !asked && !own) {
+      return redirect(hostUrl(env, managePath('profile')))
+    }
     // The Dashboard `/manage` opens waits on its Operator's part.
     if (own && 'first' in at) woken(env, own.eid)
     let slug = account ? '' : asked ?? own!.slug
@@ -463,10 +467,15 @@ export let manage = async (
       let [{ INVITE_TAB }, { paneAddress }, own] = await Promise.all([
         import('@yaks/platform/invite-view'),
         import('@yaks/platform/friends-pane'),
-        dir.own(person),
+        opens(dir, person),
       ])
       return redirect(
-        hostUrl(env, dashboardPath(own.slug) + paneAddress(INVITE_TAB)),
+        hostUrl(
+          env,
+          own
+            ? dashboardPath(own.slug) + paneAddress(INVITE_TAB)
+            : managePath('profile'),
+        ),
       )
     }
     return mine(
@@ -958,6 +967,12 @@ let createGivingApp = async (
   if (!app) throw new Error('Giving app creation returned no app')
   return app
 }
+
+// The space `/manage` opens for a person: their own, else the first they may
+// work in. None for a person who came for somebody's app and builds nothing
+// (D-523): their account page is all yaks.app shows them.
+let opens = async (dir: ReturnType<typeof directory>, person: string) =>
+  await dir.owned(person) ?? (await pickable(dir, person))[0]
 
 // Which space the side's selector holds on a page of the person's own: the
 // one whose pages this browser opened last, kept in a cookie of the
@@ -1591,7 +1606,8 @@ let sideShelf = (
   )
 
 // The space the side holds on a page of the person's own: the one `chosen`
-// among those they work in, else their own, with its apps they may open.
+// among those they work in, else the one `/manage` opens, with its apps they
+// may open. None where the person has no space (`opens`).
 let sideIn = async (
   env: Env,
   dir: ReturnType<typeof directory>,
@@ -1604,8 +1620,10 @@ let sideIn = async (
     sideShelf(dir, person, chosen),
   ])
   let found = seated.find((s) => s.slug == chosen)
-  let own = found ? undefined : await dir.own(person)
-  let { eid, slug, owner } = found ?? { ...own!, owner: true }
+  let own = found ? undefined : await dir.owned(person)
+  let held = found ?? (own ? { ...own, owner: true } : seated[0])
+  if (!held) return null
+  let { eid, slug, owner } = held
   let [apps, support] = await Promise.all([
     // A space chosen that is not theirs leaves their own to be read.
     found || !chosen
@@ -1658,7 +1676,7 @@ let mine = async (
     import('./desk-pages.ts'),
     reads[0],
     reads[1],
-    dir.own(person),
+    dir.owned(person),
     reads[2],
     payments(env),
     // The rows a page drawn from the page graph's reads is drawn from
@@ -1669,6 +1687,12 @@ let mine = async (
         .then((rows) => rows.flat()),
     sideIn(env, dir, person, reads[0], sideChosen(req)),
   ])
+  // No space to hold in a side: a person who came for somebody's app.
+  if (!side) {
+    return view == 'profile'
+      ? await spaceless(req, env, dir, who, { drawn, panes }, said)
+      : redirect(hostUrl(env, managePath('profile')))
+  }
   let space = side.slug
   // The Operator of the space the side holds wakes, as every page of a space
   // wakes it (`woken`), so its settings and chat, a press away, find it up.
@@ -1685,7 +1709,7 @@ let mine = async (
     shops: provider.shops.on(),
     supportAvailable: side.support,
     side: { eid: side.eid, apps: side.apps, name, admin: await reads[3] },
-    spaces: picks.some((s) => s.slug == own.slug) ? picks : [
+    spaces: !own || picks.some((s) => s.slug == own.slug) ? picks : [
       {
         slug: own.slug,
         title: own.title,
@@ -1702,6 +1726,52 @@ let mine = async (
     no: saying(req, said)?.no,
   }, env)
   return spend(req, q.has('space') ? keptIn(page, space) : page)
+}
+
+// The account page of a person with no space (D-523): their profile and the
+// apps they use, with no side and no Operator. Nothing here makes a space.
+let spaceless = async (
+  req: Request,
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  who: Owner,
+  read: Pick<DeskPage, 'drawn' | 'panes'>,
+  said?: Said,
+) => {
+  let person = who.person
+  let [desk, customer, others, phone] = await Promise.all([
+    import('./desk-pages.ts'),
+    dir.customers(person),
+    shared(dir, person),
+    dir.phoneAt(person),
+  ])
+  // Every app they use: as somebody's customer, and those shared with them.
+  let apps = new Map([
+    ...customer.map(({ space, app }) =>
+      [app.eid, {
+        eid: app.eid,
+        slug: app.slug,
+        title: app.title,
+        space: space.slug,
+      }] as const
+    ),
+    ...others.map((a) => [a.eid, a] as const),
+  ])
+  let { say, no } = saying(req, said) ?? {}
+  return spend(
+    req,
+    desk.customerPage(
+      {
+        person,
+        session: who.session,
+        ...read,
+        say,
+        no,
+      },
+      { apps: [...apps.values()], phone: phone ?? undefined },
+      env,
+    ),
+  )
 }
 
 // Linking the person's own account on a chat platform (`link`, one of
@@ -1768,6 +1838,16 @@ let account = async (
     return keptIn(
       redirect(hostUrl(env, chatPath(made.slug)), 303),
       made.slug,
+    )
+  }
+  // "Start building on yaks.app": the space a sign-up makes, and its
+  // Operator. Made once, however often it is asked.
+  if (view == 'profile' && form.has('start')) {
+    let { settle } = await identity()
+    let space = await settle(env, who.person)
+    return keptIn(
+      redirect(hostUrl(env, chatPath(space.slug)), 303),
+      space.slug,
     )
   }
   if (view != 'profile' && view != 'friends') return nothingHere(env)

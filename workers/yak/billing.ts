@@ -1061,7 +1061,15 @@ export let portal = async (env: Env, req: Request, at?: Space) => {
     return json(503, 'no_billing', 'the paid tier is not switched on here')
   }
   let dir = dirOf(env)
-  let space = at ?? await dir.own(person)
+  // Looking at billing makes nobody a space.
+  let space = at ?? await dir.owned(person)
+  if (!space) {
+    return json(
+      404,
+      'nothing_to_manage',
+      'This account has never paid for anything',
+    )
+  }
   if (await dir.role(space, person) != 'owner') {
     return json(
       403,

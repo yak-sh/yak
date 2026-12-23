@@ -5,7 +5,10 @@
  * Save bar; the passkeys they sign in with, each removed on its own, and a
  * button that adds one (./passkeys.ts); the chat platforms they linked their
  * own account on; and the browsers signed in as them, each signed out on its
- * own or all at once. The
+ * own or all at once. A
+ * person with no space (`spaceless`, D-523) is shown their name, the address
+ * or number they sign in with, their passkeys and their browsers, and none of
+ * what only yaks.app's customers choose. The
  * server draws it for the first paint, and the browser draws it again as the
  * rows move (./profile-browser.ts).
  *
@@ -63,6 +66,10 @@ export type ProfileView = {
   person: string
   apex: string
   session?: string
+  /** The person has no space: they came for somebody's app. */
+  spaceless?: boolean
+  /** The number they sign in with, said where they gave no address. */
+  phone?: string
 }
 
 /** A browser signed in as the person, by its session's eid. */
@@ -108,13 +115,9 @@ export let profileView = (
             }),
             'Shown to people in every space you’re in.',
           ),
-          h(
-            Form.Field,
-            null,
-            h(Form.Label, { as: 'p' }, 'Email'),
-            h('p', null, account.email),
-          ),
-          labeled(
+          account.email ? stated('Email', account.email) : null,
+          view.phone ? stated('Phone', view.phone) : null,
+          view.spaceless ? null : labeled(
             profileSections.skin.id,
             profileSections.skin.title,
             h(
@@ -126,7 +129,7 @@ export let profileView = (
             ),
             'How yaks.app looks on the web and in the iOS app.',
           ),
-          showing(account.hidden, 'profile'),
+          view.spaceless ? null : showing(account.hidden, 'profile'),
           mine.length > 1
             ? labeled(
               openFirst.id,
@@ -143,7 +146,7 @@ export let profileView = (
       ),
     ),
     passkeyCard(passkeys),
-    ...links.map(linkCard),
+    ...view.spaceless ? [] : links.map(linkCard),
     h(
       Card,
       heading(profileSections.browsers),
@@ -159,6 +162,15 @@ export let profileView = (
     ),
   ]
 }
+
+// What a person signs in with, said rather than changed here.
+let stated = (label: string, value: string) =>
+  h(
+    Form.Field,
+    null,
+    h(Form.Label, { as: 'p' }, label),
+    h('p', null, value),
+  )
 
 // Signing out `session`, or every browser: written through the page graph
 // (./profile-browser.ts), and without a script, posted.

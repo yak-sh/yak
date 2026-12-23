@@ -1291,10 +1291,11 @@ let landed = async (
   // minted in one write (directory.ts `own`), once, here, after the handover:
   // somebody owning spaces none marked theirs, or handed a newcomer's.
   let to = back && onZone(back, env)
-  // An app's sign-in mints no space (T-9173): a person who has one lands on
-  // it, and anybody else goes to their profile, never an Operator's chat.
+  // An app's sign-in mints no space (T-9173), and neither does a browser that
+  // is signed in already and only being sent on: a person with a space lands
+  // on it, and anybody else on their account page (D-523).
   let app = !!here || !!await appNamed(env, q, back)
-  let own = home || app ? null : dir.own(person)
+  let own = home || app || held ? null : dir.own(person)
   background(
     apart(() =>
       (own ? settle(env, person, own) : founding(env, person))
@@ -1370,19 +1371,15 @@ let landed = async (
   let land = (space: Pick<Space, 'slug'>) => hostUrl(env, chatPath(space.slug))
   return redirect(
     to ||
-      (home ? land(home) : app
-        ? await c.time(
-          'own',
-          () =>
-            dir.seats(person, 'owner').then((mine) => {
-              let o = mine.find((s) => s.own)
-              return o ? land(o.space) : hostUrl(env, managePath('profile'))
-            }),
-        )
-        : await c.time(
-          'own',
-          () => own!.then(land, () => hostUrl(env, MANAGE)),
-        )),
+      (home ? land(home) : await c.time(
+        'own',
+        () =>
+          (own ?? dir.owned(person)).then(
+            (space) =>
+              space ? land(space) : hostUrl(env, managePath('profile')),
+            () => hostUrl(env, MANAGE),
+          ),
+      )),
     set,
     303,
   )

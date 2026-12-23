@@ -25,6 +25,29 @@ let pages = [
   ['shared', icons['share-2'], 'Apps from other spaces'],
 ] as const
 
+/** Help and Sign out, at the foot of a person's account. */
+export let accountTools = (env: Host): Kids =>
+  h(
+    'div',
+    { key: 'account', className: 'Account_Tools' },
+    h(
+      Button,
+      { mod: 'quiet', href: helpAt(env), target: '_blank' },
+      h(Icon, { of: icons['circle-question-mark'] }),
+      'Help',
+    ),
+    h(
+      Form,
+      { method: 'post', action: url(env, LOGOUT) },
+      h(
+        Button,
+        { type: 'submit', mod: 'quiet' },
+        h(Icon, { of: icons['log-out'] }),
+        'Sign out',
+      ),
+    ),
+  )
+
 /** The page's content. */
 export let accountPage = (env: Host): Kids => [
   h(
@@ -58,24 +81,5 @@ export let accountPage = (env: Host): Kids => [
       ),
     ),
   ),
-  h(
-    'div',
-    { key: 'account', className: 'Account_Tools' },
-    h(
-      Button,
-      { mod: 'quiet', href: helpAt(env), target: '_blank' },
-      h(Icon, { of: icons['circle-question-mark'] }),
-      'Help',
-    ),
-    h(
-      Form,
-      { method: 'post', action: url(env, LOGOUT) },
-      h(
-        Button,
-        { type: 'submit', mod: 'quiet' },
-        h(Icon, { of: icons['log-out'] }),
-        'Sign out',
-      ),
-    ),
-  ),
+  accountTools(env),
 ]

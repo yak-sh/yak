@@ -772,6 +772,21 @@ test("a person's own space is one they own, not one they were invited to", async
   assertEquals((await m.dir.own(guest)).eid, mine.eid)
 })
 
+test('reading a person’s own space makes none and marks none', async () => {
+  let m = held()
+  let buyer = crypto.randomUUID(), old = crypto.randomUUID()
+  let space = crypto.randomUUID()
+  m.put(buyer, { person: {}, email: { address: 'ana@yaks.app' } })
+  m.put(old, { person: {}, email: { address: 'dana@yaks.app' } })
+  m.put(space, { space: { slug: 'dana' } })
+  m.put(crypto.randomUUID(), {
+    member: { space, person: old, role: 'owner' },
+  })
+  assertEquals(await m.dir.owned(buyer), null)
+  assertEquals((await m.dir.owned(old))?.eid, space)
+  assertEquals(m.hops.filter((h) => h.startsWith('POST')), [])
+})
+
 // T-135921: a second owner of a church's space renamed their own away from
 // their address, and settings opened on the church's.
 test("a person's own space stays theirs after they rename it", async () => {

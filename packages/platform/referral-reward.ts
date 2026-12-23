@@ -58,7 +58,7 @@ type RewardSpace = Pick<Space, 'eid' | 'plan' | 'comped' | 'trashed'>
 
 type Rewarding = {
   at(eid: string): Promise<RewardSpace | null>
-  own(person: string): Promise<RewardSpace>
+  owned(person: string): Promise<RewardSpace | null>
   owners(space: Pick<Space, 'eid'>): Promise<string[]>
   appAt(app: string): Promise<{ space: Pick<Space, 'eid'> } | null>
   referral(invitee: string): Promise<Referral | null>
@@ -73,7 +73,7 @@ type Rewarding = {
  * moves it once.
  */
 let grant = async (
-  dir: Pick<Rewarding, 'at' | 'own' | 'stamp'>,
+  dir: Pick<Rewarding, 'at' | 'owned' | 'stamp'>,
   lent: Plans,
   referral: Referral,
   now = new Date().toISOString(),
@@ -87,7 +87,7 @@ let grant = async (
   }
   let space = referral.badge
     ? await dir.at(referral.badge.space)
-    : referral.inviter && await dir.own(referral.inviter)
+    : referral.inviter && await dir.owned(referral.inviter)
   if (!space || space.trashed) return
   let subscription = billed(lent, space)
   let until = monthOn(
@@ -117,7 +117,7 @@ let grant = async (
 }
 
 export let reward = async (
-  dir: Pick<Rewarding, 'at' | 'own' | 'referral' | 'stamp'>,
+  dir: Pick<Rewarding, 'at' | 'owned' | 'referral' | 'stamp'>,
   lent: Plans,
   referral: Referral,
   now = new Date().toISOString(),

@@ -159,10 +159,16 @@ let request = async (
     throw new CallError('id', 'Reload Billing and try again.')
   }
   let [recipientSpace, name, replyTo] = await Promise.all([
-    dir.own(contract.provider),
+    dir.owned(contract.provider),
     dir.nameAt(who.person),
     dir.emailAt(who.person),
   ])
+  if (!recipientSpace) {
+    throw new CallError(
+      'arguments',
+      'The support provider has no space to receive the request.',
+    )
+  }
   await operatorDoor(
     env,
     recipientSpace,

@@ -249,33 +249,57 @@ test('a return on yaks.app or an unknown host keeps the platform’s words', asy
   }
 })
 
-test('an app sign-in mints no space; the same address signing in at yaks.app later gets one', async () => {
-  // The first person ever to sign in owns the platform (identity.ts `founding`),
-  // so a founder signs in first and the buyer is somebody else.
-  await signIn(k, `${unique('founder')}@${k.host}`)
-  let back = `https://${own}/checkout?book=1`
-  let buyer = `${unique('reader')}@example.net`
-  // A typed code is held to the browser that asked for it, so the code is
-  // typed from that same browser.
-  let asked = await post('/login', { address: buyer, return: back })
+// The first person ever to sign in owns the platform (identity.ts `founding`),
+// so a founder signs in first and each buyer is somebody else. A typed code is
+// held to the browser that asked for it, so it is typed from that browser.
+await signIn(k, `${unique('founder')}@${k.host}`)
+let checkout = `https://${own}/checkout?book=1`
+let buying = async () => {
+  let email = `${unique('reader')}@example.net`
+  let asked = await post('/login', { address: email, return: checkout })
   let browser =
     asked.headers.getSetCookie().find((c) => c.startsWith('yak_session='))
       ?.split(';')[0] ?? ''
   await asked.body?.cancel()
-  let code = await mailed(k, buyer)
-  let inn = await post(
-    '/login/code',
-    { address: buyer, code, return: back },
-    browser,
+  let code = await mailed(k, email)
+  return {
+    email,
+    person: async () => {
+      let [found] = await meta(k).query(personLine(email)) as {
+        entity: { eid: string }
+      }[]
+      return found.entity.eid
+    },
+    typed: () =>
+      post(
+        '/login/code',
+        { address: email, code, return: checkout },
+        browser,
+      ),
+  }
+}
+let reader = await buying(), returning = await buying()
+await (await returning.typed()).body?.cancel()
+await k.deliveries()
+
+test('an app sign-in sends the buyer back to the app and mints no space', async () => {
+  let inn = await reader.typed()
+  let { document } = parseHTML(await inn.text())
+  let fields = Object.fromEntries(
+    [...document.querySelectorAll('form[action="/login/handoff"] input')]
+      .map((i) => [i.getAttribute('name')!, i.getAttribute('value')!]),
   )
-  await inn.body?.cancel()
-  await k.deliveries()
-  let [found] = await meta(k).query(personLine(buyer)) as {
-    entity: { eid: string }
-  }[]
-  assert(found)
-  assertEquals((await k.dir.seats(found.entity.eid, 'owner')).length, 0)
-  let later = await signIn(k, buyer)
-  assertEquals(later.person, found.entity.eid)
+  let session = inn.headers.getSetCookie()
+    .find((c) => c.startsWith('yak_session='))!.split(';')[0]
+  let pressed = await post('/login/handoff', fields, session)
+  let to = new URL(pressed.headers.get('location')!)
+  let landed = await k.at(to.host, to.pathname + to.search)
+  assertEquals(new URL(landed.headers.get('location')!, to).href, checkout)
+  assertEquals(await k.dir.seats(await reader.person(), 'owner'), [])
+})
+
+test('the same address signing in at yaks.app later gets a space', async () => {
+  let later = await signIn(k, returning.email)
+  assertEquals(later.person, await returning.person())
   assertEquals((await k.dir.seats(later.person, 'owner')).length, 1)
 })

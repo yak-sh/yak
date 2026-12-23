@@ -521,6 +521,7 @@ export let narrowed = (
         : { ...got, role: r?.role ?? null, grants: undefined }
     },
     own: narrowedTo,
+    owned: narrowedTo,
     narrowedTo,
   }
   return self

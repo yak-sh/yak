@@ -1635,6 +1635,14 @@ let slugOf = (row: Row) =>
     ? slugFor(row.email.address)
     : `space-${crypto.randomUUID().slice(0, 6)}`
 
+// Which of the unmarked spaces a person owns is theirs, where one is: the
+// one their address names, else the only one.
+let ownAmong = (seats: Seat[], row: Row) => {
+  let wanted = slugOf(row)
+  return seats.find((s) => s.space.slug == wanted) ??
+    (seats.length == 1 ? seats[0] : undefined)
+}
+
 // A person who owns several spaces, none marked as theirs and none named by
 // their address: one renamed away from it before `member.own` (T-135921), so
 // which is theirs is a guess the tracker hears about until their seat is
@@ -6023,6 +6031,21 @@ export let directoryRows = (rows: {
     // numbered until nothing answers to it. What `own` mints, and what the
     // sign-in card offers a person before it does (T-32967).
     free: async (base: string) => await decided.free(base),
+    // The person's own space, or null where they have none: the read every
+    // page and door asks that may not make one. An account with no space is a
+    // person who came for somebody's app (D-523), so only what they do at
+    // yaks.app itself mints (`own`). Theirs is the space `own` would answer:
+    // the seat marked so, else the one their address names or the only one
+    // they own, else (reported) the first they own.
+    owned: async (person: string): Promise<Space | null> => {
+      let mine = await self.seats(person, 'owner')
+      let marked = mine.find((s) => s.own)
+      if (marked) return marked.space
+      if (mine.length < 2) return mine[0]?.space ?? null
+      let row = await one(line`.entity.eid=${person}`)
+      if (!row) throw erased()
+      return ownAmong(mine, row)?.space ?? unmarked(person, mine[0].space)
+    },
     // The person's own space, minted the moment they first need one — at
     // sign-in, or at the first tool call by someone who signed in before this
     // existed (T-32482). Theirs is the space whose seat says so (`member.own`),
@@ -6052,9 +6075,7 @@ export let directoryRows = (rows: {
       if (marked) return marked.space
       let row = await one(line`.entity.eid=${person}`)
       if (!row) throw erased()
-      let wanted = slugOf(row)
-      let found = mine.find((s) => s.space.slug == wanted) ??
-        (mine.length == 1 ? mine[0] : null)
+      let found = ownAmong(mine, row)
       if (found) {
         await self.apply({
           entities: [{ entity: { eid: found.seat }, member: { own: true } }],
@@ -6068,8 +6089,8 @@ export let directoryRows = (rows: {
           $own: { person, ...(want ? { want } : {}) },
         }],
       }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
-      let theirs = await self.seats(person, 'owner')
-      let space = (theirs.find((s) => s.own) ?? theirs[0])?.space
+      let seats = await self.seats(person, 'owner')
+      let space = (seats.find((s) => s.own) ?? seats[0])?.space
       if (!space) throw erased()
       return space
     },

@@ -188,6 +188,7 @@
     "./invite-binding": "./invite-binding.ts",
     "./invite-browser": "./invite-browser.ts",
     "./account-view": "./account-view.ts",
+    "./customer-view": "./customer-view.ts",
     "./shared-view": "./shared-view.ts",
     "./shared-browser": "./shared-browser.ts",
     "./account-browser": "./account-browser.ts",

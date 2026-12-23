@@ -17,7 +17,8 @@ import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { SearchButton } from '@yaks/platform/site-header'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { sideTree } from '@yaks/platform/side-tree'
-import { accountPage } from '@yaks/platform/account-view'
+import { accountPage, accountTools } from '@yaks/platform/account-view'
+import { startBuilding, usedApps } from '@yaks/platform/customer-view'
 import {
   accountFrame,
   type DeskFrame,
@@ -86,6 +87,7 @@ import {
   accountOf,
   chatLinksOf,
   ownPasskeysOf,
+  type Shared,
   sharedOf,
   signedInOf,
 } from '@yaks/platform/account-rows'
@@ -106,6 +108,7 @@ import { brand, Yak } from '@yaks/platform/mascot'
 
 import {
   type DeskPage,
+  home,
   type Kids,
   labeled,
   page,
@@ -285,11 +288,16 @@ let agentsPage = (at: DeskPage, env: Host, page: 'agents' | 'new') => {
 // Profile (Your account), drawn from the person's rows as the browser draws
 // it again (@yaks/platform/profile-view), which the page carries for its
 // first paint (`data-view`).
-let profile = (at: DeskPage, env: Host) => {
+let profile = (
+  at: DeskPage,
+  env: Host,
+  spaceless?: { phone?: string },
+) => {
   let view: ProfileView = {
     person: at.person ?? '',
     apex: apex(env),
     session: at.session,
+    ...spaceless ? { spaceless: true, phone: spaceless.phone } : {},
   }
   let rows = at.drawn ?? []
   return deskView(
@@ -306,6 +314,41 @@ let profile = (at: DeskPage, env: Host) => {
     ),
   )
 }
+
+// The account page of a person with no space (D-523, manage.ts `spaceless`):
+// their profile and the apps they use, out of the frame, which holds spaces.
+export let customerPage = (
+  at: Pick<
+    DeskPage,
+    'person' | 'session' | 'drawn' | 'panes' | 'say' | 'no'
+  >,
+  has: { apps: Shared[]; phone?: string },
+  env: Host = {},
+) =>
+  page(
+    env,
+    {
+      title: titles.account,
+      lead: 'Your name, your sign-in and the apps you use.',
+      status: at.no ? 400 : 200,
+      headers: {
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex',
+      },
+      skin: at.panes?.skin,
+      layout: 'Account',
+    },
+    h(
+      Stack,
+      { 'data-save-person': at.person },
+      said(at.say, at.no),
+      usedApps(has.apps, apex(env)),
+      startBuilding(),
+      profile({ ...at, space: '', apps: [] }, env, { phone: has.phone }),
+      accountTools(env),
+      home(env),
+    ),
+  )
 
 // The rows the page was drawn from, carried for its first paint
 // (@yaks/platform/page-graph `drawnRows`).
