@@ -73,13 +73,13 @@ test("a run goes without a server through its provider's own way of leaving one 
   // Claude reads them as settings for the run: the servers it never connects,
   // each by its name.
   let said = claude.argv({ ...job, without })
-  assertEquals(JSON.parse(said[said.indexOf('--settings') + 1]), {
-    deniedMcpServers: [
-      { serverName: 'claude.ai Google Drive' },
-      { serverName: 'plugin:stripe:stripe' },
-      { serverName: 'yaks.app' },
-    ],
-  })
+  let denied = (argv: string[]) =>
+    JSON.parse(argv[argv.indexOf('--settings') + 1]).deniedMcpServers
+  assertEquals(denied(said), [
+    { serverName: 'claude.ai Google Drive' },
+    { serverName: 'plugin:stripe:stripe' },
+    { serverName: 'yaks.app' },
+  ])
   assertEquals(said.slice(-2), ['--', '-x fix it'])
   // Codex reads them as one table of its config, each name a key of it, a
   // dotted name too.
@@ -89,8 +89,21 @@ test("a run goes without a server through its provider's own way of leaving one 
     'yaks.app': { enabled: false },
   })
   // Nothing to go without, nothing said.
-  assert(!claude.argv(job).includes('--settings'))
+  assertEquals(denied(claude.argv(job)), undefined)
   assertEquals(setting(codex.argv(job), 'mcp_servers'), undefined)
+})
+
+test("a run's CLI cuts a long command's output before its model reads it", () => {
+  let said = claude.argv(job)
+  let { bashOutputMaxChars } = JSON.parse(said[said.indexOf('--settings') + 1])
+  // Claude Code counts characters, Codex tokens.
+  assertEquals(
+    Number(setting(codex.argv(job), 'tool_output_token_limit')) * 4,
+    bashOutputMaxChars,
+  )
+  assert(bashOutputMaxChars > 0)
+  // A bare run has no commands to cut.
+  assert(!claude.argv({ ...job, bare: true }).includes('--settings'))
 })
 
 test('a run names its session to each server it is connected to', () => {

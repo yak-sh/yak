@@ -148,15 +148,22 @@ let connected = (j: Job): string[] =>
     ]
     : []
 
+// The most of one command's output a CLI's own loop shows its model, in
+// characters: past it Claude Code saves the output to a file and shows a
+// preview with its path, and Codex cuts out the middle. A result is sent again
+// with every later request, so a long one costs most after it is read.
+let SHOWN = 12_000
+
 // Claude reads settings for one run as JSON (`--settings`), over the person's
 // own files. A server its `deniedMcpServers` names is never connected, whether
 // the person's configuration, a plugin or their account lists it: none of its
 // tools is named to the model, and neither are its instructions.
 let settings = (j: Job): string[] =>
-  j.without?.length || j.subscription
+  !j.bare || j.subscription
     ? [
       '--settings',
       JSON.stringify({
+        ...j.bare ? {} : { bashOutputMaxChars: SHOWN },
         ...j.subscription
           ? {
             forceLoginMethod: 'claudeai',
@@ -317,6 +324,9 @@ export let codex: Adapter = {
       ...(j.effort ? ['-c', `model_reasoning_effort=${j.effort}`] : []),
       '-c',
       `project_doc_max_bytes=${WHOLE}`,
+      // Codex counts in tokens, about four characters each.
+      '-c',
+      `tool_output_token_limit=${SHOWN / 4}`,
       ...(j.persona ? ['-c', `developer_instructions=${toml(j.persona)}`] : []),
       ...configured(j),
       '--',

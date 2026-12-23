@@ -611,6 +611,11 @@ context. Claude is given the names as `deniedMcpServers` in `--settings`. Codex
 is given each as `enabled = false` in the same `-c mcp_servers={…}` table, which
 must name a server its config has. The person's own configuration is untouched.
 
+A long command's output is cut before a run's model reads it, since it is sent
+again with every later request. Claude Code (`bashOutputMaxChars`) saves output
+past 12,000 characters to a file and shows a preview with its path; Codex
+(`tool_output_token_limit`) cuts it to about as much.
+
 Adapters are functions and cannot be written in JSON. A server with its own
 provider passes them from a module (`ts ignore`: `mine` is yours to write):
 
