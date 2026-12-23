@@ -3,6 +3,7 @@ import {
   type Actor,
   type Bundle,
   type Comp,
+  dead,
   type Plugin,
   type ReadOpts,
 } from '@yaks/graph'
@@ -88,7 +89,10 @@ export let sessionAccess = (
           let missing = ids.filter((eid) => !allowed.has(eid))
           return after(missing.length ? tx.get(missing, []) : [], (held) => {
             let hidden = new Set(held.map((b) => b.entity.eid))
-            return rows.filter((b) => !hidden.has(b.entity.eid))
+            // A deleted row holds nothing to keep from anyone, and no scope
+            // admits one the store keeps no history of: it stays, so a write's
+            // answer names what it deleted.
+            return rows.filter((b) => dead(b) || !hidden.has(b.entity.eid))
           })
         },
       )

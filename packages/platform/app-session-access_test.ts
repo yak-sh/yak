@@ -122,6 +122,7 @@ let app = (() => {
       : { person: null, browsers: [instrumentEid(who)] }
   return {
     g,
+    reader,
     write: (who: string, rows: Bundle[]) => g.apply(signed(rows, actor(who))),
     seen: (line: string, who: string) =>
       (g.read(whole(line), reader(who)) as Bundle[]).map((b) => b.entity.eid),
@@ -148,6 +149,22 @@ test("a visitor's transcript is read and added to only from their browser", () =
       write('ada', [{ entity: { eid: 'hers' }, entry: { session: 'visit' } }]),
     Denied,
   )
+})
+
+// What the apply door answers: the rows a write changed, those it deleted
+// among them, in a store that keeps no history of what a deleted row held.
+test("a write's answer names the rows it deleted", () => {
+  let { g, write, reader } = app
+  write('tab', [
+    { entity: { eid: 'talk' }, session: {} },
+    { entity: { eid: 'line' }, entry: { session: 'talk' } },
+  ])
+  let made = write('tab', [{ entity: { eid: 'talk' }, $delete: true }])
+  let told = g.answer(made as Bundle[], reader('tab')) as Bundle[]
+  equal(told.map((b) => [b.entity.eid, !!b.tombstone]), [
+    ['talk', true],
+    ['line', true],
+  ])
 })
 
 // A transcript kept from before audiences were recorded is read by the

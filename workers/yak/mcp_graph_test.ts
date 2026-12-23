@@ -819,6 +819,49 @@ test('graph_apply adds and drops app edges through links', async () => {
   assertEquals(await rows(), [])
 })
 
+// The connector's write answers every row it changed, those the write itself
+// deleted among them, as @yaks/graph `apply` does.
+let tidy = connector(k, (await k.account()).cookie)
+await tidy.tool('app_new', { blank: true, slug: 'tidy', title: 'Tidy' })
+await tidy.tool('app_files', {
+  app: 'tidy',
+  files: [{
+    path: 'vocab.json',
+    content: vocabFile({
+      remark: { on: { type: 'string', ref: 'entity', death: 'cascade' } },
+      dwelling: { street: txt },
+      lodger: {
+        in: { type: 'string', ref: 'entity', death: 'detach', sustains: true },
+      },
+    }),
+  }],
+})
+await tidy.tool('app_deploy', { app: 'tidy' })
+
+test('graph_apply answers the rows a delete took with it', async () => {
+  let wrote = await tidy.tool('graph_apply', {
+    app: 'tidy',
+    bundles: [
+      { entity: { eid: '$said' }, doc: { title: 'Said' } },
+      { entity: { eid: '$reply' }, remark: { on: '$said' } },
+      { entity: { eid: '$home' }, dwelling: { street: 'Elm' } },
+      { entity: { eid: '$guest' }, lodger: { in: '$home' } },
+    ],
+  })
+  let [said, reply, home, guest] = ['$said', '$reply', '$home', '$guest']
+    .map((alias) => minted(wrote, alias))
+  let deleted = async (eid: string) =>
+    (JSON.parse(
+      await tidy.tool('graph_apply', {
+        app: 'tidy',
+        bundles: [{ entity: { eid }, $delete: true }],
+      }),
+    ) as Bundle[]).filter((b) => b.tombstone).map((b) => b.entity.eid)
+  assertEquals(await deleted(said), [said, reply])
+  // The last lodger gone, the dwelling it sustained goes with it.
+  assertEquals(await deleted(guest), [guest, home])
+})
+
 // A reduction asks about the selection, not its members, and is answered with
 // its value, as `/query` answers it — one app's or the whole reach's.
 test('graph_query answers a count and a tally as their value', async () => {

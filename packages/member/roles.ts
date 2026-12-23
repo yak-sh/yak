@@ -251,7 +251,9 @@ export let appRoles = (
         }),
         (found) => {
           let seen = new Set(found.map((b) => b.entity.eid))
-          return rows.filter((b) => seen.has(b.entity.eid))
+          // A deletion stays, so a write's answer names what it deleted: no
+          // scope admits a deleted row the store keeps no history of.
+          return rows.filter((b) => dead(b) || seen.has(b.entity.eid))
         },
       )
     },

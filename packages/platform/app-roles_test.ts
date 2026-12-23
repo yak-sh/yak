@@ -93,3 +93,11 @@ test('a coaching subscription follows the union when a team or ability changes',
     await sub.drop(to)
   }
 })
+
+test("a role holder's write answers the row it deleted", async () => {
+  let eid = mint()
+  await g.apply([row(eid, { practice: { team: teamB } })])
+  let made = await g.apply([{ entity: { eid }, $delete: true }])
+  let told = await g.answer(made, { person: coachA, level: 'editor', roles })
+  equal(told.map((b) => [b.entity.eid, !!b.tombstone]), [[eid, true]])
+})
