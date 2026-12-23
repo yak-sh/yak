@@ -10,7 +10,7 @@
 // it.
 import type { Comp, Eid, Graph, NamedTool } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
-import { Refused } from '@yaks/graph/errors'
+import { Arguments, Refused } from '@yaks/graph/errors'
 import type { Item } from '@yaks/model'
 import { lineage } from '@yaks/project'
 
@@ -111,7 +111,7 @@ export let skillRead: NamedTool = {
   whole: true,
   run: async (call, g) => {
     let session = who(call)?.via
-    if (!session) throw new Refused('skill_read needs a session')
+    if (!session) throw new Arguments('Give a session.')
     let title = String(argsOf(call).skill)
     let { graphSkill, skillLocation } = await import('@yaks/persona/skills')
     let skill = await graphSkill(g, title, await repository(g, session))

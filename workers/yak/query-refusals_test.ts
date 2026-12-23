@@ -309,10 +309,10 @@ test('graph_query refusals in a checks app speak its words', async () => {
           q: '.app ?created .fields=entity.eid,app.slug .limit=50000&.in=yak/platform',
         }),
       Error,
-      'exceeds the graph_query limit of 10000',
+      'exceeds the limit of 10000',
     )
     let [first, next] = Array.from(
-      wide.message.matchAll(/graph_query (\{"q":".+?"\})/g),
+      wide.message.matchAll(/(?:Read a page with|continue with) (\{.+?\})/g),
       (match) => JSON.parse(match[1]) as { q: string },
     )
     let apps = JSON.parse(await admin.tool('graph_query', first))

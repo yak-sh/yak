@@ -546,6 +546,11 @@
           "type": "object"
         },
         "then": { "type": "object" },
+        "example": {
+          "description": "Example arguments as typed at the CLI, without the command name.",
+          "type": "string",
+          "minLength": 1
+        },
         "positional": {
           "type": "array",
           "uniqueItems": true,

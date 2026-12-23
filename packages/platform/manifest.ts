@@ -304,7 +304,7 @@ export let repairManifest = (source: string): string => {
   try {
     doc = JSON.parse(source)
   } catch {
-    throw refuse('arguments', 'repair_vocab must be a JSON document')
+    throw refuse('arguments', 'Give a JSON vocabulary document.')
   }
   if (
     !object(doc) ||
@@ -320,7 +320,7 @@ export let repairManifest = (source: string): string => {
   ) {
     throw refuse(
       'arguments',
-      `repair_vocab declares components with properties under $defs — ${EXAMPLE}`,
+      `Declare components with properties under $defs — ${EXAMPLE}`,
     )
   }
   return source

@@ -176,3 +176,16 @@ test('a check whose own answer fails exits 1, and one that passes 0', async () =
   }
   equal((await asked(answering('fail'), query)).code, 0)
 })
+
+test('a warm refusal uses the CLI boundary even with drawn text requested', async () => {
+  let faults: string[][] = []
+  let show = { name: 'graph_show', readOnly: true } as Declared
+  let { code, said } = await asked(
+    await server(DB, () => Promise.resolve('drawn answer')),
+    show,
+    {},
+    { refused: (message, code) => faults.push([message, code]) },
+  )
+  equal([code, said], [1, ''])
+  equal(faults, [['graph_show: Give at least one id.', 'arguments']])
+})

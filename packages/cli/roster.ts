@@ -24,6 +24,7 @@ export type Result = {
   content?: { type: string; text?: string }[]
   structuredContent?: unknown
   isError?: boolean
+  _meta?: Record<string, unknown>
 }
 
 /** How @yaks/mcp's roster notice begins, which is how it is recognized. */

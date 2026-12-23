@@ -184,7 +184,7 @@ test('the command line is refused before the round trip', async () => {
   await assertRejects(
     () => args(['--app', 'r', '--pth', 'x']),
     Usage,
-    '--pth is not an option of app_files. Did you mean --path?',
+    '--pth is not an option. Did you mean --path?',
   )
   await assertRejects(() => args(['--path', 'index.html']), Usage)
   await assertRejects(() => args(['recipes']), Usage)
@@ -249,7 +249,7 @@ test('unknown options stay refused without a declared object rest', async () => 
       await assertRejects(
         () => argsFor(grammar, words),
         Usage,
-        'is not an option of',
+        'is not an option',
       )
     }
   }
@@ -495,7 +495,7 @@ test('a name=value the schema lacks is refused, never taken as a positional', as
   await assertRejects(
     () => argsFor(update, ['id=T-1', 'x']),
     Usage,
-    'id is not an option of app_files.',
+    'id is not an option.',
   )
   assertEquals(await argsFor(update, ['app=a', 'p/q=r']), {
     app: 'a',
@@ -566,6 +566,6 @@ test('a required secret that arrives empty is a usage error', async () => {
   await assertRejects(
     () => argsFor(keyed, ['openai'], { ...reads, stdin: () => '\n' }),
     Usage,
-    'got no value',
+    'No value given',
   )
 })

@@ -445,6 +445,8 @@ export type ToolDefinition = {
   positional?: readonly string[]
   /** Unmatched words preserved for another schema to parse. */
   forward?: string
+  /** Example arguments as typed at the CLI, without the command name. */
+  example?: string
   readOnly?: boolean
   /** the tool wrote its own changes and answers rows the graph already holds,
    * so the runner records the call and does not write the answer */
@@ -605,6 +607,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     inputSchema: { type: 'object' },
     outputSchema: { type: 'object' },
     ...GRAMMAR.properties,
+    example: { type: 'string', minLength: 1 },
     readOnly: { type: 'boolean' },
     applied: { type: 'boolean' },
     destructive: { type: 'boolean' },
@@ -772,6 +775,7 @@ let HINTS = [
   'step',
   'positional',
   'forward',
+  'example',
   'readOnly',
   'applied',
   'destructive',

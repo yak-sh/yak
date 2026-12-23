@@ -45,6 +45,7 @@ export type Schema = {
 export type Spelling = {
   positional?: readonly string[]
   forward?: string
+  example?: string
   input?: Record<string, { short?: string }>
   /** a lone entity it answers is drawn whole (@yaks/vocab `page`) */
   page?: boolean
@@ -77,6 +78,7 @@ type Said = Spelling & {
     positional?: readonly string[]
     rest?: string
     forward?: string
+    example?: string
     short?: Record<string, string>
   }
 }
@@ -114,6 +116,7 @@ export let spelling = (
   verb?: string
   positional?: readonly string[]
   forward?: string
+  example?: string
   inputSchema?: Schema
   page: boolean
 } => {
@@ -151,6 +154,7 @@ export let spelling = (
     verb: pair?.verb ?? said?.verb,
     positional,
     forward: said?.forward ?? said?.options?.forward,
+    ...said?.example ? { example: said.example } : {},
     inputSchema,
     page: said?.page === true,
   }

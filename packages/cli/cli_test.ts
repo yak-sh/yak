@@ -290,3 +290,36 @@ test('YAKS_TIMING enables timing only when set to 1', () => {
   }
   assertEquals(globals(['app_list'], () => undefined).timing, false)
 })
+
+test('the same missing argument names its command at each door', async () => {
+  let ask = client()
+  await initialize(ask)
+  let reply = await ask('tools/call', { name: 'graph_show', arguments: {} })
+  assertEquals(reply.isError, true)
+  assertEquals(saidBy(reply).text, 'graph_show: Give at least one id.')
+  let home = Deno.makeTempDirSync()
+  try {
+    for (let words of [['graph', 'show'], ['show', 'graph'], ['graph_show']]) {
+      let out: string[] = [], notes: string[] = []
+      let code = await cli([], {
+        ...YAK,
+        argv: words,
+        host: 'shop.test',
+        ask,
+        env: (name) => name == 'YAKS_HOME' ? home : undefined,
+        reads,
+        out: (line) => out.push(line),
+        note: (line) => notes.push(line),
+      })
+      let command = `yak ${words.join(' ')}`
+      assertEquals([code, out], [1, []])
+      assertEquals(notes.length, 1)
+      assert(notes[0].startsWith(`${command}: Give at least one id.`), notes[0])
+      assert(notes[0].includes(`Usage: ${command} [ids...]`), notes[0])
+      assert(notes[0].includes(`Example: ${command} T-12 M-34`), notes[0])
+      if (words.length == 2) assert(!notes[0].includes('graph_show'), notes[0])
+    }
+  } finally {
+    Deno.removeSync(home, { recursive: true })
+  }
+})

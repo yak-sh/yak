@@ -117,7 +117,7 @@ export let misread = (rpc: Rpc): CallError | undefined => {
   let args = rpc.method == 'tools/call' ? rpc.params?.arguments : undefined
   return args == null || object(args) ? undefined : refuse(
     'arguments',
-    `a tool's arguments are an object of its named parameters, ` +
+    `${rpc.params?.name}: arguments must be an object of named parameters, ` +
       `not ${Array.isArray(args) ? 'a list' : `a ${typeof args}`}`,
   )
 }

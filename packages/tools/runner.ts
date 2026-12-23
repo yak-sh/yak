@@ -231,7 +231,7 @@ let outrun = (id: Eid, tool: string): Bundle => ({
   entity: { eid: '$said' },
   content: {
     body: `${tool} is still running as call ${id}, and this server is ` +
-      'stopping. Its answer is kept on the call: read it with graph_query ' +
+      'stopping. Its answer is kept on the call: find it by querying ' +
       `.result.call=${id}. If the server ends before the tool returns, the ` +
       'call ends interrupted, and can be asked again.',
   },

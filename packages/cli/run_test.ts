@@ -564,7 +564,10 @@ test('a word nothing here has says where commands are listed, and how to sign in
 
 test('an undeclared positional is refused after fetching the app schema', async () => {
   assertEquals(await ran(appTools, ['command', 'add_recipe', 'lemon']), 2)
-  assert(printed.join('\n').includes('not lemon'), printed.join('\n'))
+  assert(
+    printed.join('\n').includes('Unexpected argument lemon'),
+    printed.join('\n'),
+  )
   assertEquals(asked, [{ name: 'commands', arguments: {} }])
 })
 
@@ -635,13 +638,14 @@ test('an option the schema does not declare is refused', async () => {
   await assertRejects(
     () => said(['root', '--unknown']),
     Usage,
-    '--unknown is not an option of session list.',
+    '--unknown is not an option.',
   )
 })
 
 let verbs: Command[] = ['list', 'new'].map((verb) => ({
   noun: 'session',
   verb,
+  ...verb == 'new' ? { example: `--title 'Fix it'` } : {},
   description: `${verb} sessions`,
   inputSchema: {
     type: 'object',
@@ -694,8 +698,9 @@ test('an unknown verb names the nearest of its noun’s, then the noun’s table
 test('an unknown option names the nearest one and the line to type, not the whole page', async () => {
   assertEquals(await ran(verbs, ['session', 'new', '--titel', 'x']), 2)
   assertEquals(printed, [
-    'yak: --titel is not an option of session new. Did you mean --title?\n\n' +
+    'yak session new: --titel is not an option. Did you mean --title?\n\n' +
     'Usage: yak session new [--title <string>] [--limit <integer>]\n' +
+    "Example: yak session new --title 'Fix it'\n" +
     '`yak session new --help` shows every option',
   ])
 })
@@ -846,7 +851,6 @@ test('yak lists the host from the list on disk, and never asks for it', async ()
   assert(page.endsWith(TAIL), page)
 })
 
-let graphBare = 'graph  The graph.\n\n`yak graph --help` lists its verbs'
 let graphPage = 'graph  The graph.\n  apply  Apply\n  query  Query\n\n' +
   "`yak graph <verb> --help` shows a verb's options"
 
@@ -891,10 +895,10 @@ test('a noun’s page is two aligned columns that fit the terminal', () => {
   )
 })
 
-test('a noun alone is its description, and its verbs are on its own page', async () => {
+test('a bare noun and both spellings of help show the same verbs', async () => {
   let nouns = () => Promise.resolve({ graph: 'The graph.' })
   assertEquals(await ran(tiered, ['graph'], { nouns }), 0)
-  assertEquals(printed, [graphBare])
+  assertEquals(printed, [graphPage])
   assertEquals(
     await ran([helpTool(), ...tiered], ['help', 'graph'], { nouns }),
     0,
@@ -927,7 +931,7 @@ test('a known noun answers an unknown word before any app stray', async () => {
     assertEquals(await ran(tools, ['admin'], opts), 0)
     let page = printed.join('\n')
     assert(page.includes('The admin commands.'), page)
-    assert(!page.includes('errors'), page)
+    assert(page.includes('errors'), page)
     assertEquals(await ran(tools, ['admin', 'about', '--as', 'admin'], opts), 2)
     let error = printed.join('\n')
     assert(error.includes('about'), error)

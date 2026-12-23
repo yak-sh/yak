@@ -89,6 +89,10 @@ export let lineOf = (
   omit: readonly string[] = [],
 ): string => `${commandOf(t)} ${sketch(t, omit)}`.trimEnd()
 
+/** The example arguments, preceded by the command as this door spells it. */
+export let exampleOf = (t: Grammar, command: string): string | undefined =>
+  t.example ? `Example: ${command} ${t.example}` : undefined
+
 // Rows of a label, a mark and what it means: the labels padded to one column,
 // the marks to another where any row has one, and the meaning wrapped to the
 // page and continued under its own start.
@@ -155,11 +159,13 @@ export let toolHelp = (
 ): string => {
   let { props, words, named, asked } = parts(t)
   let options = optionRows(t)
+  let example = exampleOf(t, `${program} ${commandOf(t)}`)
   // Where a value is asked for, only an option's text is worth a file.
   let texts = asked.length ? named : Object.keys(props)
   return [
     `Usage: ${program} ${lineOf(t)}`.trimEnd(),
     ...where,
+    ...(example ? [example] : []),
     ...(t.description ? ['', wrap(t.description, 76, '  ')] : []),
     ...(words.length
       ? [

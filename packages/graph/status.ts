@@ -14,6 +14,7 @@ export let SHOW_MISSING: string = 'ShowMissing'
  * request. */
 export let STATUS: Record<string, number> = {
   Refused: 400,
+  arguments: 400,
   [SHOW_MISSING]: 400,
   Unsupported: 400,
   SyntaxError: 400,

@@ -4,7 +4,7 @@
 // of the instruction files beside it.
 import type { Bundle, Comp, Eid, Graph, NamedTool } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
-import { Refused } from '@yaks/graph/errors'
+import { Arguments, Refused } from '@yaks/graph/errors'
 import { human, short } from '@yaks/id'
 import { type Built, line } from '@yaks/query'
 import {
@@ -246,7 +246,7 @@ export let readOpen = (how: Wear = {}): NamedTool => ({
   readOnly: true,
   run: async (call, g) => {
     let session = who(call)?.via
-    if (!session) throw new Refused('read_open needs a session')
+    if (!session) throw new Arguments('Give a session.')
     let asked = String(argsOf(call).read ?? '').trim()
     let names = await readsOf(g, session, how)
     let found = readAt(g, names, asked)

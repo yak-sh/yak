@@ -11,7 +11,7 @@ import * as systemProcess from '@yaks/process/system'
 
 import type { Bundle, Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
-import { Refused } from '@yaks/graph/errors'
+import { Arguments, Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { plan, sync } from '@yaks/mirror'
 import { link, personaMirror, remembered } from './files.ts'
@@ -70,7 +70,7 @@ export let runs = (host?: { config?: { db?: string } }): Runs => {
   return {
     persona_read: async (call, graph): Promise<Bundle[]> => {
       let said = String(argsOf(call).persona ?? '').trim()
-      if (!said) throw new Refused('persona_read needs a persona')
+      if (!said) throw new Arguments('Give a persona.')
       let worn = await wear(graph.storage, graph.vocab)(
         said,
       )

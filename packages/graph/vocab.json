@@ -13,6 +13,7 @@
       "tool": true,
       "noun": "graph",
       "verb": "apply",
+      "example": "--check '$new .doc.title=\"Example\"'",
       "title": "Apply atomic changes",
       "step": {
         "doing": "Updating the data in %{app}…",
@@ -191,6 +192,7 @@
       "tool": true,
       "noun": "graph",
       "verb": "query",
+      "example": "'.task.status=open .limit=10'",
       "title": "Query entities",
       "step": {
         "doing": "Looking through the data in %{app}…",
@@ -250,6 +252,7 @@
       "page": true,
       "noun": "graph",
       "verb": "show",
+      "example": "T-12 M-34",
       "title": "Show entities",
       "step": {
         "doing": "Looking up the details…",
@@ -325,6 +328,7 @@
       "tool": true,
       "noun": "graph",
       "verb": "schema",
+      "example": "--component doc",
       "title": "Read the schema",
       "step": {
         "doing": "Checking what %{app} keeps…",
@@ -368,6 +372,7 @@
     "search": {
       "tool": true,
       "verb": "search",
+      "example": "'release notes'",
       "title": "Search text",
       "step": {
         "doing": "Searching for “%{words}”…",
@@ -399,6 +404,7 @@
       "tool": true,
       "noun": "graph",
       "verb": "restore",
+      "example": "--ids T-12",
       "title": "Restore graph trash",
       "step": {
         "doing": "Bringing back deleted records…",

@@ -120,22 +120,22 @@ test('graph_schema reads several components however the names are sent', () => {
   assertThrows(
     () => read('space=yourname'),
     Refused,
-    'graph_schema takes component and kind, not space',
+    'Expected component or kind, not space',
   )
   assertThrows(
     () => read(['bok', 'book', 'shelv']),
     Refused,
-    "no component 'bok' (closest: book), 'shelv' (closest: shelf) — call graph_schema",
+    "no component 'bok' (closest: book), 'shelv' (closest: shelf) — omit arguments",
   )
   assertThrows(
     () => read('shelv'),
     Refused,
-    "no component 'shelv' (closest: shelf) — call graph_schema",
+    "no component 'shelv' (closest: shelf) — omit arguments",
   )
   assertThrows(
     () => read('training_entry'),
     Refused,
-    "no component 'training_entry' — call graph_schema",
+    "no component 'training_entry' — omit arguments",
   )
   // a kind's name, as the kinds index lists it, is the kind
   assertEquals(read('library'), ['shelf', 'book'])
@@ -481,7 +481,7 @@ await graphTests(async ({ test, store }) => {
     await assertRejects(
       () => shown('gone'),
       Refused,
-      `${unnamed('gone')}; graph_query by what it holds`,
+      `${unnamed('gone')}; query by what it holds`,
     )
     let searching = tier({ search: () => [] }).find((t) =>
       t.name == 'graph_show'
@@ -493,8 +493,8 @@ await graphTests(async ({ test, store }) => {
           books,
         ),
       Refused,
-      `${unnamed('gone')}; search finds an entity by its words, and ` +
-        'graph_query by what it holds',
+      `${unnamed('gone')}; search by its words or ` +
+        'query by what it holds',
     )
   })
 })

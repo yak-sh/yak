@@ -221,6 +221,7 @@ export type Tool<R = Bundle[]> = {
    * from the schema. */
   positional?: ToolDefinition['positional']
   forward?: ToolDefinition['forward']
+  example?: ToolDefinition['example']
   scope?: ToolDefinition['scope']
   /** a short human-readable title */
   title?: string

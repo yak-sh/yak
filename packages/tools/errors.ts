@@ -51,8 +51,8 @@ export let claimConflict = (error: Error): string | undefined => {
   let holder = typeof current == 'string'
     ? `The execution claim for call ${eid} belongs to runner ${current}.`
     : `Call ${eid} no longer has an execution claim.`
-  return `${holder} Read the call with graph_show. If it is running, wait for its result. ` +
-    `Read any recorded result with graph_query using .result.call=${eid}. ` +
+  return `${holder} Read the call by id. If it is running, wait for its result. ` +
+    `Find any recorded result by querying .result.call=${eid}. ` +
     'If you are updating pending calls, re-query with .call !execution !interrupted ' +
     'and your original filters, then retry with only the calls that still match.'
 }

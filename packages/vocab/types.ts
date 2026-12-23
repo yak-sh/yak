@@ -309,6 +309,7 @@ export type PropSchema = {
   then?: Record<string, unknown>
   positional?: readonly string[]
   forward?: string
+  example?: string
   short?: string
   // native
   format?: string

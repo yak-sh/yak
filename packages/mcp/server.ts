@@ -504,6 +504,7 @@ let spelling = (tool: NamedTool): Record<string, unknown> | undefined => {
     ...(tool.verb ? { verb: tool.verb } : {}),
     ...(tool.positional ? { positional: tool.positional } : {}),
     ...(tool.forward ? { forward: tool.forward } : {}),
+    ...(tool.example ? { example: tool.example } : {}),
     ...(tool.page ? { page: true } : {}),
     ...(Object.keys(input).length ? { input } : {}),
     ...(Object.keys(options).length ? { options } : {}),
@@ -784,7 +785,7 @@ export let server = (
       let isError = faulted(landed, id) || pending(landed, id)
       out = said(t, answer, isError)
       if (isError) out = { ...out, isError: true }
-      if (opts.text) {
+      if (opts.text && !isError) {
         out = {
           ...out,
           content: [{
@@ -818,7 +819,11 @@ export let server = (
     let unfit = misfit(t, out)
     if (unfit) await report(unfit, asked, t.name)
     settled(invocation, unfit ? { state: 'failed' } : outcome)
-    if (refusal) out._meta = { ...out._meta, [REFUSAL_CODE]: refusal.code }
+    if (refusal) {
+      out._meta = { ...out._meta, [REFUSAL_CODE]: refusal.code }
+      let first = out.content[0]
+      if (first?.type == 'text') first.text = `${name}: ${first.text}`
+    }
     out = noting(out, await advice(asked, name, refusal))
     if (opts.awaitNotice) await news
     if (input.timing === true) {

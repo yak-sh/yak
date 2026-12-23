@@ -164,7 +164,7 @@ export let build = async (
   return values.map((v) => {
     let owner = found.get(v)
     if (!owner) {
-      throw new CallError('refused', `build_of key ${v} has no owner`)
+      throw new CallError('refused', `No build owns the given key: ${v}`)
     }
     return owner
   })

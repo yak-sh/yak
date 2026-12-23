@@ -31,7 +31,8 @@ import * as files from '@yaks/file/io'
 
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
-import { lineOf, optionLines, safe, sketch, toolHelp, wrap } from './show.ts'
+import { optionLines, safe, sketch, toolHelp, wrap } from './show.ts'
+import { refusal } from './refusal.ts'
 import { hidden } from './hidden.ts'
 import {
   commandOf,
@@ -85,6 +86,8 @@ export type Ctx = {
   reads: Reads
   out: (line: string) => void
   note: (line: string) => void
+  /** Say a tool refusal with this command line’s spelling. */
+  refused?: (message: string, code: string) => void
   /** Every command this run can reach, including the ones that cost a
    * composition or a round trip. Gathered once; a list that cannot be fetched
    * is left out. */
@@ -460,27 +463,17 @@ export let usage = (
  * word and its description, then a row per verb in two columns. The left is
  * the verb and its positional arguments, padded to the widest; the right is
  * the verb's title, wrapped to `columns` and continued under its own start.
- * Options are left to each verb's `--help`, which the last line says. With
- * `verbs` false, the word and its description, and where its verbs are: what
- * a bare `yak graph` prints. Nothing where no tool here is typed under that
- * word.
+ * Options are left to each verb's `--help`. A bare noun gives the same page.
+ * Nothing where no tool here is typed under that word.
  */
 export let nounUsage = (
   tools: readonly Listed[],
   word: string,
-  opts: { columns?: number; name?: string; nouns?: Nouns; verbs?: boolean } =
-    {},
+  opts: { columns?: number; name?: string; nouns?: Nouns } = {},
 ): string | undefined => {
   let said = nouns(tools).find(([noun]) => noun && noun == word)
   if (!said) return undefined
   let head = groupHead(word, opts)
-  if (opts.verbs === false) {
-    return [
-      head,
-      '',
-      `\`${opts.name ?? 'yak'} ${word} --help\` lists its verbs`,
-    ].join('\n')
-  }
   let rows = said[1].map((t) => ({
     text: `${t.verb} ${sketch(t, [], true)}`.trimEnd(),
     title: titleOf(t),
@@ -531,18 +524,6 @@ let noVerb = (
   )
   return `${noun} has no verb called ${word}.` +
     (near.length ? ` Did you mean: ${near.join(', ')}?` : '') + `\n\n${page}`
-}
-
-// A command line its command refused: the error, the line to type, and where
-// every option is shown. Not the whole page.
-let refusal = (message: string, t: Command, opts: Opts): string => {
-  let program = opts.name ?? 'yak'
-  return [
-    `${program}: ${message}`,
-    '',
-    `Usage: ${program} ${lineOf(t)}`.trimEnd(),
-    `\`${program} ${commandOf(t)} --help\` shows every option`,
-  ].join('\n')
 }
 
 /**
@@ -974,7 +955,6 @@ export let cli = async (
         columns: c.tty?.columns,
         name: opts.name,
         nouns: groups,
-        verbs: help || rest.length > 1,
       })
       : undefined
     if (!found && !page) {
@@ -1015,7 +995,6 @@ export let cli = async (
             columns: c.tty?.columns,
             name: opts.name,
             nouns: groups,
-            verbs: help,
           })
           : undefined
         if (!found && !page) {
@@ -1065,6 +1044,14 @@ export let cli = async (
       }
       if (moved) c.config = config
     }
+    let command = [
+      opts.name ?? 'yak',
+      ...rest.slice(0, rest.length - found.args.length),
+    ]
+      .join(' ')
+    let refused = (message: string, code: string) =>
+      note(refusal(message, code, found!.verb, command))
+    c.refused = far.refused = refused
     try {
       let given = await argsFor(found.verb, found.args, c.reads).catch(
         async (e) => {
@@ -1087,7 +1074,7 @@ export let cli = async (
       )
     } catch (e) {
       if (!(e instanceof Usage)) throw e
-      note(refusal(e.message, found.verb, opts))
+      refused(e.message, e.code)
       return 2
     }
   } catch (e) {

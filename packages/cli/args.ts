@@ -31,6 +31,7 @@ export type Grammar = {
   verb?: string
   inputSchema?: Schema | Record<string, unknown>
   positional?: readonly string[]
+  example?: string
   /** Words retained verbatim for another schema to parse. */
   forward?: string
 }
@@ -176,7 +177,7 @@ let listed = (names: string[]): string =>
 let stranger = (flag: string, tool: Grammar): string => {
   let props = ((tool.inputSchema ?? {}) as Schema).properties ?? {}
   let near = nearest(flag.replace(/^-+/, ''), Object.keys(props))
-  return `${flag} is not an option of ${commandOf(tool)}.` +
+  return `${flag} is not an option.` +
     (near.length
       ? ` Did you mean ${listed(near)}?`
       : ` It takes ${listed(Object.keys(props))}.`)
@@ -260,9 +261,7 @@ export let argsFor = async (
     if (value.trim()) out[name] = value.trim()
     else if (need.includes(name)) {
       throw new Usage(
-        `${
-          commandOf(tool)
-        } got no ${name}: paste it at the prompt, or pipe it in`,
+        `No ${name} given: paste it at the prompt, or pipe it in`,
       )
     }
   }
@@ -302,7 +301,7 @@ export let argsFor = async (
 
   if (!tool.inputSchema) {
     if (Object.keys(out).length) {
-      throw new Usage(`${commandOf(tool)} takes no arguments`)
+      throw new Usage('This command takes no arguments')
     }
     return out
   }
@@ -514,7 +513,7 @@ export let scanned = (
     else if (rest && !given.has(rest)) put(rest, word)
     else if (rest || forward) spare.push(word)
     else {throw new Usage(
-        `${commandOf(tool)} takes ${listed(Object.keys(props))}, not ${word}`,
+        `Unexpected argument ${word}. Options: ${listed(Object.keys(props))}.`,
       )}
   }
   if (partial && rest && given.has(rest)) {

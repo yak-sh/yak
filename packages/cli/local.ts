@@ -41,7 +41,14 @@ import { signed } from '@yaks/graph/provenance'
 import type { AnatomyObservation } from '@yaks/code/anatomy'
 import type { Vocab } from '@yaks/vocab'
 import { EFFECT } from '@yaks/effects'
-import { answerOf, faulted, structured, toolEid } from '@yaks/tools/result'
+import {
+  answerOf,
+  faulted,
+  faultOf,
+  structured,
+  toolEid,
+  worded,
+} from '@yaks/tools/result'
 import { ailing } from '@yaks/tools/check'
 import { registry } from './answer.ts'
 import { shown } from './shown.ts'
@@ -521,12 +528,16 @@ export let tool = async (
   // reads as `structuredContent` (@yaks/tools `structured`).
   let answer = answerOf(landed, id)
   if (host.readable) answer = await host.readable(answer)
+  let code = (faultOf(landed, id)?.refusal as { code?: string } | undefined)
+    ?.code
+  let refused = typeof code == 'string' && !!c.refused
+  if (typeof code == 'string') c.refused?.(worded(answer, Infinity), code)
   if (c.json) {
     c.out(JSON.stringify(structured(declared, answer), null, 2))
-  } else if (!c.tui && !c.tty && host.text) {
+  } else if (!refused && !c.tui && !c.tty && host.text) {
     let text = await host.text(answer, declared, on)
     if (text) c.out(text)
-  } else {
+  } else if (!refused) {
     await shown(
       c,
       plugins(listing),

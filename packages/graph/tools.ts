@@ -65,7 +65,7 @@ import { minted } from './mint.ts'
 import { declared, graphDoc, MOST, queryPages } from './vocab.ts'
 import { formed } from './admit.ts'
 import { unwritten } from './unwritten.ts'
-import { Refused, SHOW_MISSING } from './errors.ts'
+import { Arguments, Refused, SHOW_MISSING } from './errors.ts'
 import {
   type Guide,
   proseOf,
@@ -160,7 +160,7 @@ let past = (ast: Query, args: Record<string, unknown>): Refused | undefined => {
     c.kind == 'near' || c.kind == 'text' || !directive(c) &&
       !(c.kind == 'pred' && c.op == '?')
   )
-  return filters ? undefined : new Refused(
+  return filters ? undefined : new Arguments(
     `The query selects every entity without a filter or page size. ${queryPages}`,
   )
 }
@@ -169,16 +169,15 @@ let tooWide = (ast: Query, args: Record<string, unknown>): Refused => {
   let { q: _, limit: _limit, fields: _fields, filters: _filters, ...scope } =
     args
   let clauses = ast.clauses.filter((c) => c.kind != 'limit')
-  let call = (q: Query) =>
-    `graph_query ${JSON.stringify({ ...scope, q: stringify(q) })}`
+  let call = (q: Query) => JSON.stringify({ ...scope, q: stringify(q) })
   let page = call(and(...clauses, limit(MOST)))
   let next = call(and(
     ...clauses.filter((c) => c.kind != 'after'),
     limit(MOST),
     after('<last entity.eid>'),
   ))
-  return new Refused(
-    `Requested page exceeds the graph_query limit of ${MOST} rows.`,
+  return new Arguments(
+    `Requested page exceeds the limit of ${MOST} rows.`,
     {},
     `Read a page with ${page}. In the same store, continue with ${next}, ` +
       'replacing <last entity.eid> with the last row’s entity.eid. Use .count for the total.',
@@ -424,7 +423,7 @@ export let showReferences = async (
   args: Record<string, unknown>,
 ): Promise<Shown & { clauses: string[] }> => {
   let { ids, clauses } = asked(args)
-  if (!ids.length) throw new Refused('graph_show needs at least one id')
+  if (!ids.length) throw new Arguments('Give at least one id.')
   let shown =
     await (clauses.length
       ? within(graph, ids, clauses, args)
@@ -498,32 +497,30 @@ let queryPatch = (graph: Graph, q: unknown): Bundle[] => {
       return clause
     })
     if (targets != 1) {
-      throw new Refused(
-        'graph_apply q patches one entity by id, not a selection: ' +
+      throw new Arguments(
+        'q patches one entity by id, not a selection: ' +
           "send q: '<eid> .component.property=value' to update it, or " +
           "q: '$new .component.property=value' to create one. " +
           'For several entities, send bundles: ' +
           '[{"entity":{"eid":"<eid>"},"component":{"property":"value"}}]. ' +
           'The array argument is bundles, not entities. ' +
-          'To change query matches, graph_query first, then send a bundle per returned eid.',
+          'To change query matches, read them first, then send a bundle per returned eid.',
       )
     }
     let patch = adopt(ast, graph.vocab, { strict: true })
     let eid = patch.entity?.eid
     if (typeof eid != 'string' || !eid) {
-      throw new Refused('graph_apply needs a nonempty entity.eid')
+      throw new Arguments('Give a nonempty entity.eid.')
     }
     if (!Object.keys(patch).some((name) => name != 'entity')) {
-      throw new Refused(
-        'graph_apply needs a component or property to write',
-      )
+      throw new Arguments('Give a component or property to write.')
     }
     // Addressing is the write door's job, just as for --bundles: names and
     // human ids must already exist; a fresh UUID or $name creates an entity.
     return formed([{ ...patch, entity: { eid } }])
   } catch (error) {
     if (error instanceof TypeError || error instanceof SyntaxError) {
-      throw new Refused(error.message)
+      throw new Arguments(error.message)
     }
     throw error
   }
@@ -553,17 +550,17 @@ export let runs = (seams: Seams = {}): Runs => {
       let { q, bundles, edits, links, id, text, path, was } = args
       let field = String(path ?? 'doc.body')
       if (id !== undefined && text === undefined) {
-        throw new Refused(`send text to replace ${field} on entity ${id}`)
+        throw new Arguments(`Give text to replace ${field} on entity ${id}.`)
       }
       if (text !== undefined && id === undefined) {
-        throw new Refused('text needs id')
+        throw new Arguments('text needs id.')
       }
 
       let editing = edits !== undefined || links !== undefined ||
         id !== undefined
       if (!editing && q === undefined && bundles === undefined) {
-        throw new Refused(
-          'graph_apply needs q or bundles, edits, links, or id with text. ' +
+        throw new Arguments(
+          'Give q or bundles, edits, links, or id with text. ' +
             'For example, send bundles: ' +
             '[{"doc":{"title":"…"}}] or ' +
             "q: '$new .doc.title=Example'.",
@@ -623,12 +620,12 @@ export let runs = (seams: Seams = {}): Runs => {
           fields ? `.fields=${fields}` : '',
         )
       )
-      if (!lines[0]) throw new Refused('graph_query needs a query line')
+      if (!lines[0]) throw new Arguments('Give a query line.')
       let opts = { requireContainsValue: true }
       let asts = batch(lines, opts)
       let asked = asts.map((ast, i) => {
         let ask = unfiltered(ast)
-        if (ask) throw new Refused(asksOnly(ast, ask))
+        if (ask) throw new Arguments(asksOnly(ast, ask))
         if (aggregate(ast)) return ast
         let wide = past(ast, args)
         if (wide) throw wide
@@ -677,8 +674,8 @@ export let runs = (seams: Seams = {}): Runs => {
       if (!rows.length) {
         throw new ShowMissing(
           `${said}; ${
-            find ? 'search finds an entity by its words, and ' : ''
-          }graph_query by what it holds`,
+            find ? 'search by its words or ' : ''
+          }query by what it holds`,
         )
       }
       return shownWith(
@@ -707,8 +704,10 @@ export let runs = (seams: Seams = {}): Runs => {
     graph_restore: async (call, graph) => {
       let args = argsOf(call)
       let ids = await deleted(graph, strings(args.ids)), id = str(args.id)
-      if (!id && !ids.length) throw new Refused('graph_restore needs id or ids')
-      if (id && ids.length) throw new Refused('graph_restore takes id or ids')
+      if (!id && !ids.length) throw new Arguments('Give id or ids.')
+      if (id && ids.length) {
+        throw new Arguments('Give either id or ids, not both.')
+      }
       let entries = await readTrash(
         graph,
         id ? undefined : ids,
@@ -719,7 +718,9 @@ export let runs = (seams: Seams = {}): Runs => {
         entries.find((entry) => entry.bundles.some((b) => b.entity.eid == eid))
       ).filter((entry): entry is Trash => !!entry)
       let chosen = id ? entries : [...new Set(newest)]
-      if (!chosen.length) throw new Refused('no matching graph trash')
+      if (!chosen.length) {
+        throw new Arguments('No deletion matches the given id or ids.')
+      }
       let notices: string[] = []
       let patches = await restoring(graph, chosen, {
         notice: (text) => notices.push(text),
@@ -745,8 +746,8 @@ export let runs = (seams: Seams = {}): Runs => {
       let set = words.map((w) => w.match(/^(\w+)=(.*)$/))
       let other = set.find((m) => m && !['component', 'kind'].includes(m[1]))
       if (other) {
-        throw new Refused(
-          `graph_schema takes component and kind, not ${other[1]}: it ` +
+        throw new Arguments(
+          `Expected component or kind, not ${other[1]}: this command ` +
             `describes every component this graph declares, so call it ` +
             `with no arguments for the index, or with component '<name>'`,
         )
@@ -783,11 +784,11 @@ export let runs = (seams: Seams = {}): Runs => {
         })
         notice = `no component ${
           missing.join(', ')
-        } — call graph_schema with no arguments for the index of components and kinds`
-        if (kind ? !v.kind(kind) : !kinds.size) throw new Refused(notice)
+        } — omit arguments for the index of components and kinds`
+        if (kind ? !v.kind(kind) : !kinds.size) throw new Arguments(notice)
       }
       if (kind && !v.kind(kind)) {
-        throw new Refused(
+        throw new Arguments(
           `'${kind}' is a component, not a kind — the kinds are ` +
             `${v.kinds.join(', ')}; ask for it as component instead`,
         )
@@ -811,7 +812,7 @@ export let runs = (seams: Seams = {}): Runs => {
         search: async (call: Bundle, graph: Graph) => {
           let args = argsOf(call)
           let words = str(args.words).trim()
-          if (!words) throw new Refused('search needs words')
+          if (!words) throw new Arguments('Give words to search for.')
           return (await find(words, { limit: num(args.limit) }))
             .map(compact(graph.vocab, words))
         },

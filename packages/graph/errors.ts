@@ -44,6 +44,11 @@ export class Refused extends Error {
   }
 }
 
+/** A graph tool's arguments did not describe an operation it can run. */
+export class Arguments extends Refused {
+  override name = 'arguments'
+}
+
 /** Refuse a caller's unknown options before any work starts. */
 export let knownOptions = (value: object, names: readonly string[]): void => {
   let unknown = Object.keys(value).filter((key) => !names.includes(key))

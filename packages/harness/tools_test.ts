@@ -426,8 +426,8 @@ let refused = await (async () => {
 
 test('a session’s refused graph tool call lands as a refusal, not an answer', () => {
   assertEquals(refused, {
-    refusal: { code: 'Refused' },
-    words: 'graph_show needs at least one id',
+    refusal: { code: 'arguments' },
+    words: 'Give at least one id.',
     state: 'failed',
   })
 })
