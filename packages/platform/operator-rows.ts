@@ -74,6 +74,7 @@ export { keptOffline, pageDrafts } from './operator-drafts-browser.ts'
 export { pageTalk } from './operator-talk-browser.ts'
 export { readConversation } from './operator-read-browser.ts'
 export { operatorReading, readingOf } from './operator-reading.ts'
+export { operatorStop } from './operator-stop.ts'
 export { heed, rereading } from './operator-talk.ts'
 
 export { keepTurn, takeTurn, turnClock } from './operator-timing-browser.ts'

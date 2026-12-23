@@ -616,6 +616,8 @@
     "./operator-api-page": "./operator-api-page.ts",
     "./operator-attachments": "./operator-attachments.ts",
     "./operator-reading": "./operator-reading.ts",
+    "./operator-stop": "./operator-stop.ts",
+    "./operator-stopped": "./operator-stopped.ts",
     "./dates": "./dates.ts",
     "./dates-browser": "./dates-browser.ts",
     "./mascot": "./mascot.ts",

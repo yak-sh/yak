@@ -5,7 +5,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { inSpace, SPACE } from './tool.ts'
 import { refuse, rejected, str } from '@yaks/tools/arguments'
-import { operatorDoor } from './build-door.ts'
+import { operatorStop } from '@yaks/platform/operator-stop'
+import { operatorDoor, storeApply } from './build-door.ts'
 import { writes } from '@yaks/member'
 
 let ask = async (
@@ -13,6 +14,8 @@ let ask = async (
   args: Args,
   path: string,
   write = path != '/operator/read',
+  door = (space: Space, who: Who): Promise<unknown> =>
+    operatorDoor(ctx.env, space, who, path.slice('/operator/'.length), args),
 ) => {
   if (write && ctx.remote === false) {
     throw refuse(
@@ -24,8 +27,6 @@ let ask = async (
   if (!writes(who.role)) {
     throw refuse('access', 'only a member who writes can read operator work')
   }
-  let door = (space: Space, who: Who) =>
-    operatorDoor(ctx.env, space, who, path.slice('/operator/'.length), args)
   // The Operator's refusal of the caller's arguments stays a refusal. A
   // read naming a task and no space means the one of the caller's spaces
   // whose Operator holds it, when the space it defaulted to does not.
@@ -409,7 +410,12 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
       },
       required: ['task'],
     },
-    run: (ctx, args) => ask(ctx, args, '/operator/stop'),
+    run: (ctx, args) =>
+      ask(ctx, args, '/operator/stop', true, async (space, who) => {
+        let task = String(args.task ?? '')
+        let [row] = await storeApply(ctx.env, space, who, [operatorStop(task)])
+        return { task, session: row.entity.eid, stopped: !!row.stop }
+      }),
   },
   {
     name: 'operator_retry',

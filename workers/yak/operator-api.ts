@@ -41,6 +41,8 @@ import {
   readingAsked,
   readingRow,
 } from '@yaks/platform/operator-reading'
+import { stopAsked } from '@yaks/platform/operator-stop'
+import { stopped } from '@yaks/platform/operator-stopped'
 import { talkAsked } from '@yaks/platform/operator-talk'
 import {
   type Matches,
@@ -53,7 +55,7 @@ import { repairsSpace } from '@yaks/platform/space-apps'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
-import type { ReadOpts } from '@yaks/graph'
+import type { Bundle, ReadOpts } from '@yaks/graph'
 import { mayWrite, sight } from '@yaks/platform/operator-access'
 import { spaceOf } from '@yaks/platform/operator-root'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -130,13 +132,15 @@ let lineIn = (body: string): string => {
   }
 }
 
-// The pick a posted `/apply` makes, or none for any other body.
-let pickIn = (body: string): Pick | undefined => {
+// The bundles a posted `/apply` writes, or none for a body that is not a
+// write, which @yaks/api refuses.
+let bundlesIn = (body: string): Bundle[] => {
   try {
     let said = JSON.parse(body)
-    return pickOf(Array.isArray(said) ? said : said?.bundles ?? [])
+    let bundles = Array.isArray(said) ? said : said?.bundles
+    return Array.isArray(bundles) ? bundles : []
   } catch {
-    return undefined
+    return []
   }
 }
 
@@ -480,8 +484,26 @@ export let operatorApi = (
   }
   // A pick on the Matches page is made as the person, and answered with the
   // round as it then stands.
-  let apply = async (request: Request, who: Asker): Promise<Response> => {
-    let said = who.contentApp ? undefined : pickIn(await request.clone().text())
+  let apply = async (
+    request: Request,
+    who: Asker,
+    administrative: boolean,
+  ): Promise<Response> => {
+    if (who.contentApp) return as(who)(request)
+    let bundles = bundlesIn(await request.clone().text())
+    let open = stopAsked(bundles)
+    if (open) {
+      let row = await stopped(store, who, open, administrative)
+      // Alike whether it is missing or another's. A 404 from here says the
+      // object has no such door (operator-page.ts `storeAnswer`).
+      return row ? Response.json([row]) : Response.json({
+        error: 'Denied',
+        message: 'That conversation is missing.\nCall operator_read with no ' +
+          'task to list your recent tasks and conversations in this space, ' +
+          'and pass one of their ids.',
+      }, { status: 403 })
+    }
+    let said = pickOf(bundles)
     if (said?.space != who.space) return as(who)(request)
     let { space, round, pair, chose, why } = said
     return Response.json(
@@ -526,7 +548,7 @@ export let operatorApi = (
         return url.pathname == '/query'
           ? query(asked, who)
           : url.pathname == '/apply'
-          ? apply(asked, who)
+          ? apply(asked, who, administrative)
           : as(who)(asked)
       }
       if (level === undefined) return live.accept(request, read)

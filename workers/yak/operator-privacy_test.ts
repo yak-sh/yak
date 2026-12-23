@@ -12,6 +12,7 @@ import { operatorFrames, operatorRequest } from './operator-host.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
+import { stopped } from '@yaks/platform/operator-stopped'
 import { rootOf } from '@yaks/platform/operator-root'
 import { platform } from './testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -202,9 +203,14 @@ test('request and transcript doors hide other people’s requests and tasks', as
   assertEquals(await miss(bea, task), await miss(bea, unknown))
   let own = await read(ada, 'read', { task })
   assertStringIncludes(JSON.stringify(own.body.entries), secret)
-  for (let path of ['stop', 'run']) {
-    assertEquals((await read(bea, path, { task })).status, 404)
-  }
+  assertEquals((await read(bea, 'run', { task })).status, 404)
+  let held = { person: bea, space }
+  assertEquals(await stopped(store, held, task), undefined)
+  assertEquals(await stopped(store, held, unknown), undefined)
+  assertEquals(
+    (await stopped(store, { person: ada, space }, task))?.entity.eid,
+    taskSession,
+  )
 })
 
 test('the Dashboard shows only the member’s own pending requests, excluding automatic repairs', async () => {

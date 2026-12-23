@@ -1192,7 +1192,7 @@ test('sending before the draft save lands spends the words in every tab', async 
 })
 
 test('Stop in the box stops the conversation it shows', () => {
-  assertEquals(stopped, [new URL(base).pathname + '?stop=1'])
+  assertEquals(stopped, [base + '/apply'])
 })
 
 test('the app beside the chat loads again when the Operator changes it, and only then', async () => {

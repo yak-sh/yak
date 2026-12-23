@@ -12,6 +12,7 @@ import {
   panelStyles,
   panelView,
 } from '@yaks/platform/operator-panel-view'
+import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
@@ -58,6 +59,7 @@ import {
   operatorDoor,
   seated,
   settingsAt,
+  storeApply,
   storeQuery,
 } from './build-door.ts'
 import { type Who } from './session.ts'
@@ -764,9 +766,13 @@ export let operatorAnswer = async (
   }
   if (q.has('stop') && req.method == 'POST') {
     let { task } = await req.json() as { task?: string }
-    return Response.json(
-      await operatorDoor(env, space, who, 'stop', { task }),
-    )
+    // A page opened before Stop went to the store's own door.
+    let [row] = await storeApply(env, space, who, [operatorStop(task ?? '')])
+    return Response.json({
+      task,
+      session: row.entity.eid,
+      stopped: !!row.stop,
+    })
   }
   if (req.method == 'POST') {
     let form = new FormData()
@@ -3212,7 +3218,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorScreen, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3342,7 +3348,7 @@ let draftClient = {
 let drafts = browserDrafts(draftClient, '${space.eid}:operator', { by: '${who.person}', report: failure('The draft could not sync. A copy is kept on this device.'), line: page.line, writer: crypto.randomUUID() })
 signal.addEventListener('abort', unheard, { once: true })
 // The box (operator-box.ts), mounted over what the server drew: what is sent
-// goes to this page's door, and Stop to its \`?stop=1\`. It sits over the foot
+// goes to this page's door, and Stop to its store. It sits over the foot
 // of the pane the conversation scrolls in, so the conversation's Newest stands
 // above it (\`--transcript-foot\`, @yaks/ui Transcript).
 let given = ${script(boxOf)}
@@ -3696,9 +3702,8 @@ let stop = async (b) => {
   doing('idle')
   turning(null)
   try {
-    let response = await fetch('${at}?stop=1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ task }) })
+    await store.apply([operatorStop(task)])
     if (signal.aborted) return
-    if (!response.ok) throw new Error('It could not be stopped. Try again.')
     boxed.set({ said: '', error: '' })
   } catch (error) {
     if (signal.aborted) return

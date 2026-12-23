@@ -145,7 +145,7 @@ export type PanelParts = {
     person: string
     graph: (words: VocabDoc[], person: string) => Client
     pane: () => HTMLElement
-    /** the conversation's lines before the sequence `before`, as HTML */
+    /** the conversation's lines before the sequence `before` */
     older: (
       before: string,
       signal: AbortSignal,

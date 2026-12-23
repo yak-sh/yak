@@ -25,6 +25,7 @@ import {
   newestFirst,
 } from '@yaks/platform/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
+import { sessionsOf } from '@yaks/platform/operator-stopped'
 import { CONTENT_CHAT, contentThread } from '@yaks/platform/operator-panel'
 import { PROPOSAL_REVIEW, proposalIntake } from './operator-proposal.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
@@ -267,18 +268,6 @@ let withHelpers = (entries: Bundle[], helpers: Helper[]) => [
   ...entries,
   ...helpers.flatMap((h) => h.entries),
 ]
-
-// A task's sessions, oldest first.
-let sessionsOf = async (store: Store, task: string) => {
-  let links = await store.g.read(q`.contains .edge.from=${task}`)
-  return (await store.g.get(links.map((b) => String(comp(b, 'edge')!.to))))
-    .filter((b) => b?.session)
-    .sort((a, b) =>
-      String(comp(a, 'created')?.at).localeCompare(
-        String(comp(b, 'created')?.at),
-      )
-    )
-}
 
 let entriesOf = async (store: Store, sessions: Bundle[]) =>
   (await Promise.all(sessions.map((b) => transcript(store.g, b.entity.eid))))
@@ -2919,32 +2908,9 @@ export let operatorRequest = async (
   let everyone = args.everyone === true && access.administrative
     ? operator.named
     : undefined
-  // A stop names its conversation by eid or short id, as a report does.
-  if (path == '/operator/stop' && typeof args.task == 'string' && args.task) {
-    let [eid] = await addressed(store.g, [args.task])
-    args = { ...args, task: eid ?? args.task }
-  }
-  // The platform's admin may stop anyone's, as it may retry anyone's.
-  let stopping = path == '/operator/stop' && access.administrative
   if (
-    (path == '/operator/stop' || path == '/operator/run') && args.task &&
-    !stopping && !await own(String(args.task))
+    path == '/operator/run' && args.task && !await own(String(args.task))
   ) return missing()
-  // A conversation stops with every helper under it, and a task with its
-  // newest session (@yaks/session `stopAll`).
-  if (path == '/operator/stop') {
-    let task = String(args.task ?? '')
-    let [row] = task ? await store.g.get([task]) : []
-    let session = row?.session
-      ? task
-      : row?.task
-      ? (await sessionsOf(store, task)).at(-1)?.entity.eid
-      : undefined
-    if (!session) throw refuse('missing', `no operator conversation ${task}`)
-    let { stopAll } = await import('@yaks/session')
-    let stopped = await stopAll(store.g, session, person)
-    return Response.json({ task, session, stopped })
-  }
   // The space's tasks and goals, as the connector reaches them
   // (operator-tasks.ts), their prose drawn as its reader reads it.
   if (path == '/operator/tool') {
