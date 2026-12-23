@@ -198,15 +198,17 @@ kept() {
   return "$status"
 }
 
-# A quick_check of each table in database $1, one statement a line, those with
-# the most rows first so that a long one does not start last.
+# A quick_check of each table in database $1, one statement a line, so ordered
+# that a long one does not start last: the full-text tables, whose check reads
+# their whole index and which have no row statistics, then those with the most
+# rows.
 checks() {
   local rows=null
   [ "$(sq -readonly "$1" "select count(*) from sqlite_schema where name = 'sqlite_stat1'")" = 0 ] ||
     rows='(select max(cast(stat as integer)) from sqlite_stat1 where tbl = l.name)'
   sq -readonly "$1" "select printf('PRAGMA quick_check(\"%w\")', name)
     from pragma_table_list l
-    where schema = 'main' and type <> 'view' order by $rows desc"
+    where schema = 'main' and type <> 'view' order by type = 'virtual' desc, $rows desc"
 }
 
 # quick_check walks the pages of every table and its indexes, sqlite_schema and
