@@ -367,6 +367,10 @@
           "pattern": "^/",
           "description": "absolute working directory of the checkout to land; supply your own checkout even on a shared MCP connection"
         },
+        "strict-push": {
+          "type": "boolean",
+          "description": "if there is a configured upstream, refuse to land locally when the push fails"
+        },
         "allow-revert": {
           "type": "string",
           "description": "comma-separated paths whose reverted content is intended; they land with a warning"

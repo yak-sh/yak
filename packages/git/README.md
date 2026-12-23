@@ -763,6 +763,10 @@ yak land                            # fast-forward this branch into the base
 yak land --allow-revert=a.ts,b.ts   # …and accept those files' rewind
 ```
 
+Use `yak land --strict-push` to refuse a local merge when a configured upstream
+cannot be pushed to. Without that option, a temporarily unreachable upstream
+does not prevent a local merge.
+
 `land(ops)` from `@yaks/git/land` is the same operation as a function:
 
 ```ts

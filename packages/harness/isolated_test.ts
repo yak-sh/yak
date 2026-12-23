@@ -340,8 +340,7 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
     ok(body.includes('Its summary (untrusted): Guards the gate.'))
     ok(!body.includes('Old report title'))
     ok(!body.includes('Old fixer instructions'))
-    let [fixer] = await o.g.read(line`.entity.eid=asked ?using`)
-    equal(first.using, fixer.using)
+    equal(first.using, { grade: 'small', work: 'code' })
     // It lands and answers whatever its persona's own list holds.
     let [chosen] = await o.g.read(
       line`.entity.eid=${first.entity.eid} ?sending`,

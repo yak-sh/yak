@@ -1115,6 +1115,13 @@ template, waits for its readiness file, and queues the old units' stops before
 starting the next role. Its journal says which units it started, how long each
 took and which it is stopping.
 
+`yak land --restart=web,work` lands a committed branch and queues a handover of
+only the named units for the local config. It validates the unit names before
+landing. A failed landing or push to a configured upstream does not queue a
+restart. The CLI reports a queue failure separately from a landing failure.
+Systemd reports failures in the queued handover as unit failures. To retry just
+the handover, use `yak restart --only=web,work --replace=web,work`.
+
 A role whose running units already run what a replacement would is left running,
 so a landing that touched one package interrupts only the processes that load
 it. A process given `--ready` keeps a code record beside its ready file

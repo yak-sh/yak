@@ -16,6 +16,7 @@ import { prepare } from './prepare.ts'
 import type { Command, Ctx } from './run.ts'
 import { traceCommand } from './trace_control.ts'
 import { warm } from './warm.ts'
+import { restartAfter, withRestart } from './land.ts'
 import { nounsIn } from '@yaks/vocab/runtime'
 import cliDoc from './vocab.json' with { type: 'json' }
 
@@ -94,5 +95,13 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
       },
     }))
   )
-  return [traceCommand(config), ...controls, ...tools]
+  return [
+    traceCommand(config),
+    ...controls,
+    ...tools.map((tool) =>
+      tool.name == 'land' && said.owners.land == '@yaks/git'
+        ? withRestart(tool, restartAfter(config, c.config!))
+        : tool
+    ),
+  ]
 }

@@ -257,6 +257,7 @@ export let landing =
     let outcome = await run({
       cwd,
       allow: str(args['allow-revert']).split(',').filter(Boolean),
+      ...args['strict-push'] === true ? { strictPush: true } : {},
       report,
       write: (text) => {
         let line = text.trimEnd()

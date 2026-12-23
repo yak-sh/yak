@@ -290,7 +290,9 @@ export let submitPatch = (
     let persona = comp(owner, 'session')?.persona
     // The lander holds the box's tools, so a model on trial never picks the
     // model that gets them.
-    let landerUsing = (asked?.using as Comp | undefined)?.only
+    let landerUsing = owner?.fixer
+      ? { grade: 'small', work: 'code' }
+      : (asked?.using as Comp | undefined)?.only
       ? await defaultUsing(g)
       : asked?.using
 

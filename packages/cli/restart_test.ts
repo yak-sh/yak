@@ -465,6 +465,16 @@ test('restart rolls configured mail even on its first installation', async () =>
   assertEquals(started(first).length, 1)
 })
 
+test('a targeted handover replaces only the named role even when others are stale', async () => {
+  let f = fixture(['yak-tracker@old.service'])
+  f.options.stale = () => Promise.resolve('code changed')
+  f.options.only = ['web']
+  f.options.replace = ['web']
+  await restart(f.options)
+  assertEquals(started(f).map((unit) => unit.split('@')[0]), ['yak-web'])
+  assertEquals(stopped(f), [['yak-web@old.service']])
+})
+
 // Exercise the OS lock too: three calls start before the first snapshot
 // completes.
 // Finish filesystem work outside the timed assertion.
@@ -534,7 +544,7 @@ test('restart queues the handover and its failure reporter without waiting for r
   let calls: [string, string[]][] = []
   let said = await queueRestart(
     launch,
-    { config: '/config/a b%".json', replace: ['yak-work'] },
+    { config: '/config/a b%".json', replace: ['yak-work'], only: ['yak-work'] },
     (command, args) => {
       calls.push([command, args])
       return Promise.resolve({ code: 0, stdout: '', stderr: '' })
@@ -550,6 +560,8 @@ test('restart queues the handover and its failure reporter without waiting for r
     'restart',
     '--handover',
     '--replace',
+    'yak-work',
+    '--only',
     'yak-work',
   ])
   assert(!args.includes('--wait'))

@@ -180,8 +180,8 @@ A new bug with a culprit or a source spot, that nobody waits on and that is not
 a regression or a CI failure, has its task marked `low_risk`. Its first fixer is
 then a small model on trial (@yaks/session `cheaply`): one of the models the
 low-risk routing row routes, at max effort, asked alone, so it waits for that
-plan and is never moved to another. Its lander asks the default. `model_bakeoff`
-compares the runs.
+plan and is never moved to another. Its lander asks for the small tier.
+`model_bakeoff` compares the runs.
 
 Three gates precede the request; a gate refusing it still leaves the task filed:
 

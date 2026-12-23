@@ -476,6 +476,12 @@ export let own: Command[] = [
           type: 'boolean',
           description: 'Run the supervised handover',
         },
+        only: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Restrict the handover to these unit names or shorthands.',
+        },
         replace: {
           type: 'array',
           items: { type: 'string' },
@@ -490,8 +496,9 @@ export let own: Command[] = [
       let { restart, queue } = await import('./restart.ts')
       let path = configPath(c.config)
       let replace = Array.isArray(args.replace) ? args.replace.map(String) : []
+      let only = Array.isArray(args.only) ? args.only.map(String) : []
       if (!args.handover) {
-        c.out(await queue(runtimeDir, { config: path, replace }))
+        c.out(await queue(runtimeDir, { config: path, replace, only }))
         return 0
       }
       c.out(
@@ -499,6 +506,7 @@ export let own: Command[] = [
           runtimeDir,
           processes: path ? read(path).processes : undefined,
           replace,
+          only,
         }),
       )
       return 0

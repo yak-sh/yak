@@ -44,6 +44,8 @@ export type RestartOptions = {
   /** Unit names or shorthand (`yak-web` or `web`) to hand over even when
    * they run this code. */
   replace?: string[]
+  /** Restrict the handover to these units. */
+  only?: string[]
 }
 
 type Run = (
@@ -94,12 +96,14 @@ let run: Run = async (command, args) => {
   }
 }
 
+type Selection = { config?: string; replace?: string[]; only?: string[] }
+
 /** Queue one supervised handover; its completion never holds the caller.
  * `launch` invokes this CLI, and `run` is the same command boundary as restart.
  * ExecStopPost reports failures even if systemd kills the handover. */
 export let queueRestart = async (
   launch: string[],
-  { config, replace = [] }: { config?: string; replace?: string[] } = {},
+  { config, replace = [], only = [] }: Selection = {},
   execute: Run = run,
 ): Promise<string> => {
   let aimed = config ? [...launch, '--config', config] : launch
@@ -129,6 +133,7 @@ export let queueRestart = async (
     'restart',
     '--handover',
     ...replace.flatMap((role) => ['--replace', role]),
+    ...only.flatMap((role) => ['--only', role]),
   ])
   if (result.code) {
     throw new Error(`Could not queue restart: ${result.stderr.trim()}`)
@@ -142,15 +147,16 @@ export let queueRestart = async (
  * restarts this way, a command and a serving process's tool alike. */
 export let queue = async (
   runtimeDir: string,
-  { config, replace }: { config?: string; replace?: string[] } = {},
+  { config, replace, only }: Selection = {},
   execute: Run = run,
 ): Promise<string> => {
   // A name the handover would refuse is refused here, where its caller hears
   // it, rather than in the background, where it is a failed unit.
-  replaced(
-    rolesOf({ processes: config ? read(config).processes : undefined }),
-    replace,
-  )
+  let roles = rolesOf({
+    processes: config ? read(config).processes : undefined,
+  })
+  replaced(roles, replace)
+  replaced(roles, only)
   let source = (path: string) =>
     runtimeSource(new URL(path, import.meta.url).href)
   let launch = [
@@ -167,6 +173,7 @@ export let queue = async (
   return queueRestart(launch, {
     config: config && disk.resolve(config),
     replace,
+    only,
   }, execute)
 }
 
@@ -298,14 +305,18 @@ export let restart = async (options: RestartOptions): Promise<string> => {
       ? JSON.parse(text)
       : undefined
     // A later handover may have kept a role this call asks to replace.
-    if (last && last.began > asked && !options.replace?.length) {
+    if (
+      last && last.began > asked && !options.replace?.length &&
+      !options.only?.length
+    ) {
       return `Coalesced into the restart that began at ${
         new Date(last.began).toISOString()
       }, after this call:\n${last.said}`
     }
     let began = clock()
     let said = await handover(options)
-    await held.write(JSON.stringify({ began, said }))
+    // A targeted handover cannot satisfy a queued full handover.
+    if (!options.only?.length) await held.write(JSON.stringify({ began, said }))
     return said
   } finally {
     held.close()
@@ -401,7 +412,8 @@ export let beforeStop = async (
 
 /** The roles a handover rolls: those given, else the config's processes, else
  * the box's. */
-let rolesOf = (
+/** Process roles from a config, or the default layout. */
+export let rolesOf = (
   options: Pick<RestartOptions, 'roles' | 'processes'>,
 ): Role[] =>
   options.roles ?? options.processes?.map((p) => ({
@@ -444,6 +456,8 @@ let handover = async (options: RestartOptions): Promise<string> => {
   let call = systemctl(options)
   let roles = rolesOf(options)
   let asked = replaced(roles, options.replace)
+  let only = replaced(roles, options.only)
+  if (only.size) roles = roles.filter((r) => only.has(r.unit))
   // Snapshot every role first: no candidate can be mistaken for an old unit.
   let listed = await call(
     'list-units',

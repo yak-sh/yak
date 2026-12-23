@@ -44,6 +44,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     locked: Answer = {},
     writer?: string,
     formatCommit?: string,
+    strictPush?: boolean,
   ) =>
     land({
       cwd: '/work',
@@ -59,6 +60,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
       allow,
       writer,
       formatCommit,
+      strictPush,
       // The lock shows in the calls, where it falls among the git commands.
       hold: (gitdir) => {
         calls.push({ args: ['hold'], cwd: gitdir })
@@ -333,6 +335,17 @@ for (
     }])
   })
 }
+
+test('a strict push failure leaves the base unmerged', async () => {
+  let f = refusal({ 'fetch --quiet origin main': { code: 128 } })
+  await assertRejects(
+    () => f.invoke(undefined, {}, {}, undefined, undefined, true),
+    LandError,
+    refused,
+  )
+  assert(!f.calls.some((c) => c.args[0] == 'merge'))
+  assertEquals(f.commands().filter((c) => c == 'release').length, 1)
+})
 
 test('a push the remote declines lands nothing and refuses the caller with its words', async () => {
   let declined = 'remote: - Push cannot contain secrets\n' +

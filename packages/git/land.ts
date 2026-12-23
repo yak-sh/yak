@@ -196,6 +196,8 @@ export type LandOps = {
   /** wait for the shared checkout to be this landing's alone, given its Git
    * directory; the release ends that. {@link hold}, exclusive, by default */
   hold?: (gitdir: string) => Promise<() => void>
+  /** Refuse to fast-forward if a configured upstream cannot be published to. */
+  strictPush?: boolean
   /** where a failure land catches and carries on past is reported: a push
    * the remote refused. The host's telemetry (@yaks/host `report`). */
   report?: (
@@ -825,6 +827,11 @@ let publish = async (
     throw new LandError(
       `${label} was declined, so nothing landed. Rewrite the commits it ` +
         `names, then land again:\n${(sent.err || sent.out).trim()}`,
+    )
+  }
+  if (ops.strictPush) {
+    throw new LandError(
+      `${label} failed; nothing landed:\n${(sent.err || sent.out).trim()}`,
     )
   }
   write(`${message(label, sent)} — landed locally, publish separately`, true)
