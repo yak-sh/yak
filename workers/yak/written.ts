@@ -85,17 +85,8 @@ export { type AppDraft, withLegacy }
 /** One file written into an app (the directory's `written` row): the sha it
  * left at the path, null where it deleted the file, and the sha it replaced,
  * null where there was none. */
-export type Written = {
-  eid: string
-  draft: string | null
-  commit?: string | null
-  path: string
-  sha: string | null
-  was: string | null
-  size: number | null
-  at: string | null
-  by: string | null
-}
+import type { Written } from '@yaks/platform/directory-types'
+export type { Written } from '@yaks/platform/directory-types'
 
 /**
  * How long a path's history keeps a write: thirty days, and never fewer than

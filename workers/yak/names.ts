@@ -1,5 +1,4 @@
 import {
-  fallbackName,
   keepName as keep,
   type NameSource,
   suppliedName,
@@ -8,9 +7,7 @@ import { KERNEL, type Meta } from '@yaks/platform/meta'
 
 export { suppliedName as chose }
 
-/** What to call someone in an app or on a page. */
-export let nameOf = (title: string | null | undefined, email: string) =>
-  suppliedName(title) ?? fallbackName(email)
+export { nameOf } from '@yaks/platform/named'
 
 /** Keep a name through the kernel's directory. */
 export let keepName = (

@@ -86,12 +86,8 @@ export let PSEUDONYM = 'users.yaks.app'
 
 /** The bindings minting needs: the bucket the bytes are in, the namespace the
  * object store answers on, and the apex its clone URLs are written at. */
-export type Bound = {
-  BLOBS?: Parameters<typeof r2Objects>[0]
-  STORE?: Namespace
-  META?: Meta
-  APEX?: string
-}
+import type { GitStorage as Bound } from '@yaks/platform/directory-types'
+export type { GitStorage as Bound } from '@yaks/platform/directory-types'
 
 /**
  * The directory, as the two calls this module makes of it. An effect has the

@@ -36,6 +36,10 @@ export let suppliedName = (value: unknown) => {
     : null
 }
 
+/** A person's display name, falling back to the local part of their email. */
+export let nameOf = (title: string | null | undefined, email: string): string =>
+  suppliedName(title) ?? fallbackName(email)
+
 /** A title someone supplied. An older title equal to the email's local part
  * was the sign-in fallback unless its source was recorded. */
 export let learnedName = (row: PersonName, email = row.email?.address) => {

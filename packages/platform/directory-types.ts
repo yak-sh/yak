@@ -375,3 +375,30 @@ export type Trashed = { at: string; by: string }
 
 /** Where a hostname's mail is, and the provider's name that carries it. */
 export type MailDomain = { name: string; via: string }
+
+export type Written = {
+  eid: string
+  draft: string | null
+  commit?: string | null
+  path: string
+  sha: string | null
+  was: string | null
+  size: number | null
+  at: string | null
+  by: string | null
+}
+
+export type Texting = {
+  number: string
+  consent: string
+  at: string
+  space?: string
+}
+
+/** Host capabilities an app's Git history needs. */
+export type GitStorage = {
+  BLOBS?: import('@yaks/blob').Bucket
+  STORE?: import('@yaks/durable-object/door').Namespace
+  META?: import('./meta.ts').Meta
+  APEX?: string
+}

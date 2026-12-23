@@ -287,6 +287,8 @@
     "./support-contract-view": "./support-contract-view.ts",
     "./browser-session-rows": "./browser-session-rows.ts",
     "./chat-accounts": "./chat-accounts.ts",
+    "./directory": "./directory.ts",
+    "./directory-door": "./directory-door.ts",
     "./directory-decisions": "./directory-decisions.ts",
     "./directory-graph": "./directory-graph.ts",
     "./directory-letter": "./directory-letter.ts",
