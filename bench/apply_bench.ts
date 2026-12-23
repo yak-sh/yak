@@ -25,7 +25,7 @@ for (let { mode, work, n, shape } of APPLY_CASES) {
         recorder = active ? applyRecording(fixtures.map((f) => f.g)) : undefined
         let bundles = applyBundles(work, n)
         b.start()
-        for (let f of fixtures) runApplies(f, bundles, shape)
+        for (let f of fixtures) await runApplies(f, bundles, shape)
         recorder?.finish()
         b.end()
         recorder?.stop()

@@ -133,13 +133,22 @@ export function applyBundles(work: 'edit' | 'create', n: number): Bundle[] {
     $actor: { by: eid(0), via: eid(0) },
   }))
 }
-export function runApplies(
-  f: Awaited<ReturnType<typeof applyFixture>>,
+/** Apply every bundle, each settled before the next. An apply answers at once
+ * unless another connection holds the file's write lock, as the checkpoint
+ * thread does for a moment once the WAL fills; then it answers a promise. Only
+ * that one is awaited, so the others are timed without a turn of the loop. */
+export async function runApplies(
+  f: { g: Pick<Awaited<ReturnType<typeof applyFixture>>['g'], 'apply'> },
   bundles: Bundle[],
   shape: 'alone' | 'batch',
-) {
-  if (shape == 'batch') return f.g.apply(bundles)
-  return bundles.flatMap((b) => f.g.apply([b]) as Bundle[])
+): Promise<Bundle[]> {
+  if (shape == 'batch') return await f.g.apply(bundles)
+  let out: Bundle[] = []
+  for (let b of bundles) {
+    let applied = f.g.apply([b])
+    out.push(...(applied instanceof Promise ? await applied : applied))
+  }
+  return out
 }
 export function verifyApplies(
   f: Awaited<ReturnType<typeof applyFixture>>,
@@ -161,7 +170,7 @@ export async function measureApplyCounts() {
       f = await applyFixture(mode)
       let bundles = applyBundles(work, n)
       counter.reset()
-      runApplies(f, bundles, shape)
+      await runApplies(f, bundles, shape)
       counts[`apply/${mode}/${work}-${shape}-${n}`] = {
         sqlPerApply: counter.count() / (shape == 'alone' ? n : 1),
         sqlPerBundle: counter.count() / n,
