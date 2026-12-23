@@ -434,10 +434,10 @@ changing anything.
 
 ## Troubleshooting a domain that stays pending
 
-- **A CAA record on their domain.** It says who may secure the domain for HTTPS,
-  and can shut yaks.app out. Look for one when every listed record is found and
-  an hour later the domain is still not live, or its site record is still not
-  listed; deleting it lets yaks.app through.
+- **A CAA record on their domain.** It lists who may secure the domain for
+  HTTPS, and the company yaks.app uses has to be on the list. Look for one when
+  every listed record is found and an hour later the domain is still not live,
+  or its site record is still not listed.
 - **Another record at the same name.** The site record cannot share its name
   with another address record. Once `domain_status` lists the site record, it
   replaces an old A record at `www`; until then the old one stays.
