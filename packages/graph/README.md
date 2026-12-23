@@ -1230,10 +1230,12 @@ equal(tools[0].name, 'book_list')
 ```
 
 `loadTools(docs, runs)` joins declarations to implementations and refuses a
-missing implementation. Its lazy form fetches implementations on first call.
-`runs(seams)` implements built-in operations; `tier(seams)` pairs them with
-`graphDoc`. The `graph_apply` implementation returns proposed bundles for the
-runner to apply. `search` is included only when `seams.search` is supplied.
+missing implementation. Its lazy form fetches implementations on first call. A
+third argument holds, under the same names, what reads the outcome of an
+interrupted call, for tools that declare `outlasts.recovers`. `runs(seams)`
+implements built-in operations; `tier(seams)` pairs them with `graphDoc`. The
+`graph_apply` implementation returns proposed bundles for the runner to apply.
+`search` is included only when `seams.search` is supplied.
 
 A value for a computed property, such as a `status` read from marks, is not
 written. The rest of the call is, and the answer carries a line naming the

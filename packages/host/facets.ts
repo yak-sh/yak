@@ -151,8 +151,15 @@ export type Meaning = {
  * through `host.storage` (@yaks/sqlite's storage scan, @yaks/embedding's vector
  * index), and a threshold or a relation name belongs in the config, not the
  * code. What a tool function is handed per call — the graph, the caller, the
- * arguments — still arrives on the tool context. */
-export type ToolsFacet = { runs?: (host: Host, options: Options) => Runs }
+ * arguments — still arrives on the tool context.
+ *
+ * `recovers` is keyed the same way, for the tools that declare
+ * `outlasts.recovers`: how a call ended whose runner disappeared, read from
+ * the tool's own records, or nothing where they do not say. */
+export type ToolsFacet = {
+  runs?: (host: Host, options: Options) => Runs
+  recovers?: (host: Host, options: Options) => Runs
+}
 
 /** `<plugin>/effects` — the code behind effects the composed vocabulary
  * declares (`effect: true`), keyed by the name each is declared under. A mail

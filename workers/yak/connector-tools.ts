@@ -466,17 +466,18 @@ let ran = async (
   ctx: Ctx,
   args: Comp,
   reported: AppWork['reported'] = () => {},
+  part: 'runs' | 'recovers' = 'runs',
 ): Promise<Bundle[]> => {
   let name = definition.name!
   let facet = await load(plugin, 'tools')
   // The tool takes its graphs from the reach: the connector is a door over
   // many stores and has no host or graph of its own.
-  let run = facet?.runs?.({} as Host, {
+  let run = facet?.[part]?.({} as Host, {
     ...options,
     ...plugin == 'yak/app-tools' ? { apps: appWork(ctx, reported) } : {},
     reach: reachOf(ctx, reported),
   })[name]
-  if (!run) throw new Error(`${plugin} declares ${name} and runs nothing`)
+  if (!run) throw new Error(`${plugin} declares ${name} and ${part} nothing`)
   return await run({
     entity: { eid: ctx.call ?? mint() },
     call: { args },
@@ -497,6 +498,18 @@ let bound = (declared: Declared): Tool => {
     declared.definition
   let name = definition.name!
   let input = inputOf(declared.definition)
+  // The answer, and the space it says it worked in, else the one entered.
+  let reporting = async (
+    ctx: Ctx,
+    args: Comp,
+    part: 'runs' | 'recovers',
+  ): Promise<[Bundle[], Out['space']]> => {
+    let report: { space: Out['space'] } | undefined
+    let said = await ran(declared, ctx, args, (space) => {
+      report = { space }
+    }, part)
+    return [said, report ? report.space : ctx.entered?.space]
+  }
   return {
     ...definition,
     name,
@@ -524,12 +537,16 @@ let bound = (declared: Declared): Tool => {
           args,
           (message) => refuse('arguments', message),
         )
-      let report: { space: Out['space'] } | undefined
-      let result = await ran(declared, ctx, checked, (space) => {
-        report = { space }
-      })
-      return outOf(result, report ? report.space : ctx.entered?.space)
+      return outOf(...await reporting(ctx, checked, 'runs'))
     },
+    ...outlasts?.recovers
+      ? {
+        recover: async (ctx: Ctx, args: Comp) => {
+          let [said, space] = await reporting(ctx, args, 'recovers')
+          return said.length ? outOf(said, space) : undefined
+        },
+      }
+      : {},
   }
 }
 

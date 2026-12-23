@@ -635,7 +635,7 @@
           "items": { "enum": ["noauth", "oauth2"] }
         },
         "outlasts": {
-          "description": "It may take longer than a client waits, so a door that can finishes the run after the call has answered. by: the arguments naming the run a repeated call joins, every argument when absent. progress: what a caller is told while it runs. resumable: a run interrupted before its first effect may start over.",
+          "description": "It may take longer than a client waits, so a door that can finishes the run after the call has answered. by: the arguments naming the run a repeated call joins, every argument when absent. progress: what a caller is told while it runs. resumable: a run interrupted before its first effect may start over. recovers: its code can say how an interrupted run ended.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -645,7 +645,8 @@
               "items": { "type": "string" }
             },
             "progress": { "type": "string" },
-            "resumable": { "type": "boolean" }
+            "resumable": { "type": "boolean" },
+            "recovers": { "type": "boolean" }
           }
         },
         "role": {

@@ -506,6 +506,9 @@ export type Outlasts = {
   progress?: string
   /** a run interrupted before its first effect may start over */
   resumable?: boolean
+  /** its code can say how an interrupted run ended, from its own records
+   * (@yaks/graph `Tool.recover`) */
+  recovers?: boolean
 }
 
 /**
@@ -644,6 +647,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
         by: NAMES,
         progress: { type: 'string' },
         resumable: { type: 'boolean' },
+        recovers: { type: 'boolean' },
       },
     },
     slots: NAMES,

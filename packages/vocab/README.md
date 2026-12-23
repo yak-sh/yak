@@ -903,8 +903,9 @@ These describe a tool to the door that serves it:
   not what the door asks of every tool.
 - `outlasts` says it may take longer than a client waits: `by` names the
   arguments that identify the run a repeated call joins, `progress` is what a
-  caller is told meanwhile, and `resumable` lets a run interrupted before its
-  first effect start over.
+  caller is told meanwhile, `resumable` lets a run interrupted before its first
+  effect start over, and `recovers` says its code can read how an interrupted
+  run ended.
 - `slots` names the `{{name}}` holes in its description. `slotted(tool, values)`
   fills them, and throws for a hole with no value.
 - `guessed` lists names callers reach for that no tool has.

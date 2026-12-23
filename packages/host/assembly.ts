@@ -826,12 +826,13 @@ export let assemble = (
         }
         for (let { docs, options, plugin, facets } of contributions) {
           if (facets !== undefined && !facets.includes('tools')) continue
+          let lent = () => ({
+            ...optionsOf(plugin, options),
+            ...view?.with?.[plugin],
+          })
           let tools = loadTools(docs, async () => {
             let code = await observedLoad(plugin, 'tools')
-            let runs = code?.runs?.(viewed(forPackage(plugin)), {
-              ...optionsOf(plugin, options),
-              ...view?.with?.[plugin],
-            }) ?? {}
+            let runs = code?.runs?.(viewed(forPackage(plugin)), lent()) ?? {}
             let declarations = toolsIn(docs)
             let names = declarations.map((d) => d.name ?? toolName(d))
             let joined = declarations.filter((d) =>
@@ -848,6 +849,9 @@ export let assemble = (
               )
             }
             return runs
+          }, async () => {
+            let code = await observedLoad(plugin, 'tools')
+            return code?.recovers?.(viewed(forPackage(plugin)), lent()) ?? {}
           }).map((tool) => ({ ...tool, ...toolIn(tool, plugin) }))
           sources.set(plugin, [...sources.get(plugin) ?? [], ...tools])
         }

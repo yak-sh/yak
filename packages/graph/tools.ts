@@ -92,31 +92,64 @@ export type Runs<R = Bundle[]> = Record<string, Tool<R>['run']>
  * `compose`). A declaration nothing implements throws then, on that call. */
 export type Later<R = Bundle[]> = () => Promise<Runs<R>>
 
+/** Join declarations to their implementations. `recovers` holds, under the
+ * same names, what reads the outcome of an interrupted call (`Tool.recover`),
+ * for the tools that declare `outlasts.recovers`; it is asked for only when
+ * one does. */
 export let loadTools = <R = Bundle[]>(
   docs: VocabDoc | VocabDoc[],
   runs: Runs<R> | Later<R>,
+  recovers: Runs<R> | Later<R> = {},
 ): NamedTool<R>[] => {
+  let decls = toolsIn(docs)
   if (typeof runs == 'function') {
+    let recovering = async () =>
+      typeof recovers != 'function'
+        ? recovers
+        : decls.some((d) => d.outlasts?.recovers)
+        ? await recovers()
+        : {}
     let joined: Promise<NamedTool<R>[]> | undefined
-    let tools = () => joined ??= runs().then((said) => loadTools(docs, said))
-    return toolsIn(docs).map((decl) => {
+    let tools = () =>
+      joined ??= Promise.all([runs(), recovering()])
+        .then(([run, recover]) => loadTools(docs, run, recover))
+    return decls.map((decl) => {
       let name = decl.name ?? toolName(decl)
-      let run = async (call: Bundle, graph: Graph) =>
-        (await tools()).find((t) => t.name == name)!.run(call, graph)
-      return { ...decl, name, run }
+      let found = async () => (await tools()).find((t) => t.name == name)!
+      return {
+        ...decl,
+        name,
+        run: async (call: Bundle, graph: Graph) =>
+          (await found()).run(call, graph),
+        ...decl.outlasts?.recovers
+          ? {
+            recover: async (call: Bundle, graph: Graph) =>
+              (await found()).recover!(call, graph),
+          }
+          : {},
+      }
     })
   }
-  return toolsIn(docs).map((decl) => {
+  let held = typeof recovers == 'function' ? {} : recovers
+  return decls.map((decl) => {
     let name = decl.name ?? toolName(decl)
-    let run = runs[name] ??
-      runs[[decl.noun, decl.verb].filter(Boolean).join('_')]
+    let keyed = [decl.noun, decl.verb].filter(Boolean).join('_')
+    let run = runs[name] ?? runs[keyed]
     if (!run) {
       throw new Error(
         `tool '${name}' is declared and not implemented — give loadTools a ` +
           `run under '${name}', or stop declaring it`,
       )
     }
-    return { ...decl, name, run }
+    if (!decl.outlasts?.recovers) return { ...decl, name, run }
+    let recover = held[name] ?? held[keyed]
+    if (!recover) {
+      throw new Error(
+        `tool '${name}' declares outlasts.recovers and nothing recovers it — ` +
+          `give loadTools a recovery under '${name}', or stop declaring it`,
+      )
+    }
+    return { ...decl, name, run, recover }
   })
 }
 

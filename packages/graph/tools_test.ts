@@ -1,3 +1,4 @@
+import type { Tool } from './plugin.ts'
 /// <reference lib="deno.ns" />
 // The join: declarations out of the vocabulary, runs out of the module.
 
@@ -497,4 +498,41 @@ await graphTests(async ({ test, store }) => {
         'query by what it holds',
     )
   })
+})
+
+test('a tool that declares recovery carries it, and only then', async () => {
+  let doc = (recovers: boolean) => ({
+    $defs: {
+      book_print: {
+        tool: true,
+        noun: 'book',
+        verb: 'print',
+        description: 'Print a book',
+        outlasts: { recovers },
+        inputSchema: { type: 'object' },
+      },
+    },
+  })
+  let runs = { book_print: () => [] }
+  let recovers = { book_print: () => [{ entity: { eid: 'printed' } }] }
+  let asked = 0
+  let later = () => {
+    asked++
+    return Promise.resolve(recovers)
+  }
+  let lazy = () => Promise.resolve(runs)
+  let call = { entity: { eid: 'c1' } }
+  let graph = {} as Parameters<NonNullable<Tool['recover']>>[1]
+  let answer = [{ entity: { eid: 'printed' } }]
+  let [now] = loadTools(doc(true), runs, recovers)
+  assertEquals(await now.recover!(call, graph), answer)
+  let [then] = loadTools(doc(true), lazy, later)
+  assertEquals(asked, 0)
+  assertEquals(await then.recover!(call, graph), answer)
+  assertEquals(asked, 1)
+  let [plain] = loadTools(doc(false), lazy, later)
+  assertEquals(plain.recover, undefined)
+  await plain.run(call, graph)
+  assertEquals(asked, 1)
+  assertThrows(() => loadTools(doc(true), runs), Error, 'nothing recovers it')
 })

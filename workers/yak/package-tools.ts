@@ -52,13 +52,13 @@ export let storedTools = (
   space?: string,
   observed?: Pick<Composition, 'attempted' | 'loaded' | 'runs'>,
 ): NamedTool[] =>
-  contributions(kind).flatMap(({ plugin, docs, options }) =>
-    loadTools(docs, async () => {
+  contributions(kind).flatMap(({ plugin, docs, options }) => {
+    let lent = { ...options, ...(space ? { space } : {}) }
+    return loadTools(docs, async () => {
       observed?.attempted(plugin, 'tools')
       let facet = await load(plugin, 'tools')
       observed?.loaded(plugin, 'tools', facet !== null)
-      let runs =
-        facet?.runs?.(host, { ...options, ...(space ? { space } : {}) }) ?? {}
+      let runs = facet?.runs?.(host, lent) ?? {}
       let definitions = toolsIn(docs)
       let joined = definitions.filter((d) =>
         typeof (runs[d.name!] ??
@@ -70,8 +70,8 @@ export let storedTools = (
         joined.length == definitions.length ? joined : [],
       )
       return runs
-    })
-  )
+    }, async () => (await load(plugin, 'tools'))?.recovers?.(host, lent) ?? {})
+  })
 
 // Read from the declarations the first time the connector asks, not when the
 // module loads: most requests an isolate starts for never list a tool. Beside
