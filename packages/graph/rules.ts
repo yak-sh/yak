@@ -440,6 +440,9 @@ export let sees = (rule: Rule, vocab: Vocab): string[] => {
     .filter((c) => c != 'entity' && !!vocab.comp(c))
 }
 
+let wearing = (b: Bundle | undefined, name: string): boolean =>
+  b?.[name] != null && typeof b[name] == 'object'
+
 /**
  * Run the rules of one phase over a batch: the bundles in, the bundles plus
  * what the rules produced out.
@@ -481,6 +484,14 @@ export let fire = (
     }
     if (ready.query) live.push([r, ready])
   }
+  // A component a rule requires, given by no patch and held by no entity here,
+  // keeps that rule from matching: known before any view is built.
+  let somewhere = (name: string): boolean =>
+    name == 'entity' ||
+    bundles.some((b) =>
+      wearing(b, name) || wearing(tick.of?.(b.entity.eid), name)
+    )
+  live = live.filter(([, ready]) => ready.requires.every(somewhere))
   if (!live.length) return bundles
   // One view per entity, not per patch: the phases add bundles to the batch
   // as they go, and a rule is about the entity, so it must not fire once per

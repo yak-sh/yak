@@ -68,8 +68,10 @@ export let unstamped = (
         `${named(b)}: only a trusted write may date itself ($at)`,
       )
     }
-    for (let [name, patch] of comps(b)) {
-      for (let k of Object.keys(patch ?? {})) {
+    for (let name of Object.keys(b)) {
+      let patch = reserved(name) ? undefined : b[name] as Comp | null
+      if (!patch) continue
+      for (let k of Object.keys(patch)) {
         if (vocab.prop(name, k)?.stamped && !restored?.(b, name, k)) {
           serverOwned(vocab, { eid: named(b), comp: name, prop: k })
         }

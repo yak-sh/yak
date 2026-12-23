@@ -25,7 +25,7 @@
 import { after, groupBy } from '@yaks/fp'
 import type { Vocab } from '@yaks/vocab'
 import type { Bundle, Comp, Eid } from './bundle.ts'
-import { composed, comps, dead } from './bundle.ts'
+import { composed, comps, dead, reserved } from './bundle.ts'
 import { Refused } from './errors.ts'
 
 /** Whether an id is an alias — a name for an entity whose id the graph picks. */
@@ -115,7 +115,8 @@ let pointsAt = (
   reads?: (comp: string, prop: string) => boolean,
 ): Eid[] => {
   let out: Eid[] = []
-  for (let [name, comp] of comps(b)) {
+  for (let name of Object.keys(b)) {
+    let comp = reserved(name) ? undefined : b[name] as Comp | null
     if (!comp) continue
     for (let prop of Object.keys(comp)) {
       let val = comp[prop]

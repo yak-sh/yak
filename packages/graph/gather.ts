@@ -42,7 +42,7 @@ import { and, eq, list, or, type Query as Ast } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { after, groupBy, isPromise } from '@yaks/fp'
 import type { Bundle, Comp, Eid } from './bundle.ts'
-import { comps, dead } from './bundle.ts'
+import { comps, dead, reserved } from './bundle.ts'
 import type { ReadTx, Tx } from './storage.ts'
 
 /**
@@ -173,7 +173,9 @@ export let merged = (held: Bundle | null, b: Bundle): Bundle => {
   ) {
     own().entity = { ...out.entity, archetype: b.entity.archetype }
   }
-  for (let [name, comp] of comps(b)) {
+  for (let name of Object.keys(b)) {
+    if (reserved(name)) continue
+    let comp = b[name] as Comp | null
     if (comp == null) {
       if (name in out) delete own()[name]
     } else {
@@ -194,7 +196,9 @@ export let reached = (bundles: Bundle[], vocab: Vocab): Eid[] => {
   let out = new Set<Eid>()
   for (let b of bundles) {
     out.add(b.entity.eid)
-    for (let [name, comp] of comps(b)) {
+    for (let name of Object.keys(b)) {
+      if (reserved(name)) continue
+      let comp = b[name] as Comp | null
       for (let prop in comp) {
         let value = comp[prop]
         if (value != null && vocab.prop(name, prop)?.category == 'ref') {

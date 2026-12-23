@@ -88,9 +88,13 @@ export let candidates = (needs: Need[], among: Index): Iterable<Bundle> => {
     let total = sets.reduce((sum, s) => sum + s.size, 0)
     if (total >= size) return
     size = total
-    best = sets.length == 1 ? sets[0].values() : sets.flatMap((s) => [
-      ...s.values(),
-    ])
+    if (sets.length == 1) {
+      best = sets[0].values()
+      return
+    }
+    let all: Bundle[] = []
+    for (let s of sets) for (let b of s.values()) all.push(b)
+    best = all
   }
   for (let n of needs) {
     if ('eids' in n) {
