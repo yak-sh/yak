@@ -781,7 +781,7 @@ test('a domain’s records tick on Domains as they arrive, and the step is done 
 // visitor, its owners in Finish setting up and on the Domains page, and the
 // connector. `kept` is its row, and `held` the challenge its provider holds it
 // to.
-let watched = async () => {
+let watched = async (html?: string) => {
   let k = await kernel()
   let slug = unique('jeff14')
   let host = `www.${unique('ourchurch')}.org`
@@ -789,6 +789,13 @@ let watched = async () => {
   let space = owner.eids[slug]
   await onPlus(k, space)
   let agent = connector(k, owner.cookie)
+  if (html) {
+    await client(k, `${slug}.yaks.app`, 'site', owner.cookie).put(
+      '/index.html',
+      html,
+    )
+    await agent.tool('app_deploy', { space: slug, app: 'site' })
+  }
   await agent.tool('domain_attach', {
     space: slug,
     app: 'site',
@@ -906,6 +913,33 @@ test('a name showing a site elsewhere keeps its record until its certificate is 
   )
   await dnsCname(k, host, 'origin.saas.yaks.app.')
   assertObjectMatch(await look.step(), { state: 'done' })
+})
+
+let timedOut = await watched('<!doctype html><h1>Our church</h1>')
+
+test('a domain whose HTTP certificate validation timed out retries and serves after issuance', async () => {
+  let { k, host, held } = timedOut
+  await dnsCname(k, host, 'origin.saas.yaks.app.')
+  await domainState(k, host, {
+    status: 'active',
+    ssl: { status: 'validation_timed_out', method: 'http' },
+  })
+
+  assertEquals((await k.at(host, '/')).status, 503)
+  assertObjectMatch((await domainState(k, host)).ssl!, {
+    status: 'initializing',
+    method: 'http',
+  })
+
+  let { name, value } = await held()
+  await dnsTxt(k, name, value)
+  await domainState(k, host, {
+    status: 'active',
+    ssl: { status: 'active', method: 'http' },
+  })
+  let page = await k.at(host, '/')
+  assertEquals(page.status, 200)
+  assertStringIncludes(await page.text(), '<h1>Our church</h1>')
 })
 
 let atCloudflare = await watched()

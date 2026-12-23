@@ -185,24 +185,26 @@ let CERT: Record<string, State> = {
 // A word neither table knows waits. A timeout is the one shape worth
 // recognising by pattern, because every one of them says the same thing and
 // the list of them grows.
+let timedOut = (status = '') => /_timed_out$/.test(status)
+
 let read = (table: Record<string, State>, status = ''): State =>
-  table[status] ?? (/_timed_out$/.test(status) ? 'error' : 'waiting')
+  table[status] ?? (timedOut(status) ? 'error' : 'waiting')
 
 /** Whether the certificate of `c` is issued. */
 export let certified = (c: Custom | null): boolean =>
   read(CERT, c?.ssl?.status) == 'done'
 
 /** `c` with its certificate validated by `method`, asked for again when it is
- * waiting on the other one, or when a TXT validation ran out of time, which
- * starts it over. One already issued is left as it is. */
+ * waiting on another method or validation timed out. One already issued is
+ * left as it is. Cloudflare rechecks validation immediately on PATCH.
+ * developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/reference/dcv-validation-backoff/ */
 export let validatedBy = async (
   z: Zone,
   c: Custom,
   method: Method,
 ): Promise<Custom> =>
   certified(c) || !c.ssl?.method ||
-    (c.ssl.method == method &&
-      !(method == 'txt' && /_timed_out$/.test(c.ssl.status ?? '')))
+    (c.ssl.method == method && !timedOut(c.ssl.status))
     ? c
     : await written(z, 'PATCH', `/${c.id}`, { ssl: ssl(method) })
 
