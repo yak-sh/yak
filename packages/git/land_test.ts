@@ -846,3 +846,17 @@ test('a pnpm failure is reported and the landing goes on', async () => {
   assertEquals(f.reports.map((r) => r.tags), [{ step: 'land: lock' }])
   assert(f.said.join('\n').includes('ERR_PNPM_FETCH_404'))
 })
+
+test('each landing stage says how long it took', async () => {
+  let f = fixture()
+  await f.invoke()
+  let timed = f.said.filter((line) => /^land: time \w+ \d+ ms$/.test(line))
+  assert(
+    timed.some((line) => line.startsWith('land: time hold ')),
+    f.said.join('\n'),
+  )
+  assert(
+    timed.some((line) => line.startsWith('land: time publish ')),
+    f.said.join('\n'),
+  )
+})

@@ -424,6 +424,16 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
     return r
   }
+  // A stage's time goes to the output beside Git's own, so a slow landing
+  // says which stage took the time.
+  let timed = async <T>(stage: string, run: () => Promise<T>): Promise<T> => {
+    let started = performance.now()
+    try {
+      return await run()
+    } finally {
+      write(`land: time ${stage} ${Math.round(performance.now() - started)} ms`)
+    }
+  }
   let must = (label: string, r: Ran) => {
     if (r.code) throw new Error(message(label, r))
     return r.out.trim()
@@ -554,9 +564,9 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     let files = regular(changed)
     let edited = new Set(files)
     if (files.length) {
-      let formatted = await (ops.format ?? format)(
-        files.map((f) => `./${f}`),
-        tree,
+      let formatted = await timed(
+        'format',
+        () => (ops.format ?? format)(files.map((f) => `./${f}`), tree),
       )
       write(formatted.out)
       write(formatted.err, true)
@@ -571,7 +581,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       named(changed).some(manifest) &&
       (await read(['ls-files', '--', lockfile])).trim()
     ) {
-      let locked = await (ops.lock ?? lock)(tree)
+      let locked = await timed('lock', () => (ops.lock ?? lock)(tree))
       write(locked.out)
       write(locked.err, true)
       if (locked.code) {
@@ -615,7 +625,10 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
         `land: ${base} has no resolvable upstream; nothing landed`,
       )
     }
-    let release = await (ops.hold ?? ((dir) => hold(dir, true)))(gitdir)
+    let release = await timed(
+      'hold',
+      () => (ops.hold ?? ((dir) => hold(dir, true)))(gitdir),
+    )
     let sha: string | undefined
     let landing: Commit[] = []
     try {
@@ -634,7 +647,10 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       // Under the lock nothing that lands moves the base, so what is pushed
       // contains it, and the fast-forward after the push follows it.
       if (!moved && up) {
-        let to = await publish(git, write, ops, root, target, up)
+        let to = await timed(
+          'publish',
+          () => publish(git, write, ops, root, target, up),
+        )
         if (to && expected) {
           throw new LandError(
             `land: upstream moved; cannot fast-forward exact commit ${expected}`,
