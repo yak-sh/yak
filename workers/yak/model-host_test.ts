@@ -146,7 +146,7 @@ let feeding = ({ bucket }: Finished, size = film.length) => {
         key == 'artifacts/' + artifact
           ? {
             size,
-            etag: 'v',
+            etag: (await bucket.head(key))!.etag,
             body: new ReadableStream({ start: feed.resolve }),
           }
           : await bucket.get(key),

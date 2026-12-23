@@ -1089,8 +1089,11 @@ test('a pin answers once no more than its bound waits on puts', () => {
 test('a file larger than a pin holds streams to its address', async () => {
   let { bucket, held } = memoryBucket()
   let streams: string[] = []
+  // It takes no multipart uploads, so every write is a put.
   let objects = bucketObjects({
     ...bucket,
+    createMultipartUpload: undefined,
+    resumeMultipartUpload: undefined,
     put: (key, value) => {
       if (value instanceof ReadableStream) streams.push(key.split('/')[0])
       return bucket.put(key, value)
