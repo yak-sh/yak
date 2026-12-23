@@ -4,6 +4,7 @@ import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { agentEid } from '@yaks/platform/instrument'
+import { readyTasks } from '@yaks/platform/operator-tasks'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { addressOf } from '@yaks/blob'
 import { platform } from './directory-rows-probe.ts'
@@ -47,7 +48,19 @@ let talk = async (
     }),
   )).json()
 
+// What the task review would take up after each commit that begins one.
+let { g } = service.store
+let { apply } = g
+let commits = 0
+let swept: string[] = []
+g.apply = (async (...a: Parameters<typeof apply>) => {
+  let out = await apply(...a)
+  commits++
+  swept.push(...(await readyTasks(g, g)).map((b) => b.entity.eid))
+  return out
+}) as typeof apply
 let started = await talk('conversation_start', { prompt: 'Hi.', request: 'r1' })
+g.apply = apply
 let again = await talk('conversation_start', { prompt: 'Hi.', request: 'r1' })
 await service.drain()
 await talk('conversation_send', { session: started.session, text: 'More.' })
@@ -67,6 +80,11 @@ test('words begun once and carried on are read back as their messages and every 
   )
   equal(lines.entries.some((b: { prompt?: unknown }) => b.prompt), true)
   equal(recent.conversations[0].session, started.session)
+})
+
+test("a conversation's task is never open work for the task review", () => {
+  equal(commits > 0, true)
+  equal(swept, [])
 })
 
 // An agent's words to the Operator are its own, said for the person

@@ -6,6 +6,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { ModelError } from '@yaks/model'
 import { recordStatuses, recordThread } from '@yaks/platform/operator-record'
+import { readyTasks } from '@yaks/platform/operator-tasks'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -154,6 +155,15 @@ test('an interrupted app repair resumes privately with the same app and error', 
   let notices = () =>
     store.g.read(q`.notification.to=${owner} .fields=entity.eid`)
   let before = await notices()
+  // What the task review would take up after each commit of the repair.
+  let { g } = store
+  let { apply } = g
+  let swept: string[] = []
+  g.apply = (async (...a: Parameters<typeof apply>) => {
+    let out = await apply(...a)
+    swept.push(...(await readyTasks(g, g)).map((b) => b.entity.eid))
+    return out
+  }) as typeof apply
   await run(async () => {
     await receive(
       store,
@@ -162,6 +172,8 @@ test('an interrupted app repair resumes privately with the same app and error', 
     )
     await drain(store)
   })
+  g.apply = apply
+  assertEquals(swept.includes(breakTask(app)), false)
   let [{ session, fault }] = await stalled()
   broken = false
   let [retry] = await run(async () => {

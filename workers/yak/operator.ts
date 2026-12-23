@@ -4845,6 +4845,10 @@ export let operating = (
     let newest = old ? await taskSession(g, task) : undefined
     let session = newest ?? o.session ?? crypto.randomUUID()
     if ((await g.get([input]))[0]) return { task, session, input }
+    if (!newest) await started(session, by, space)
+    let carried = await carrying(session, held, space, o)
+    // The task, its link and its session's channel are one commit, so the
+    // task review never reads a repair as open work.
     await g.apply([
       old ? { entity: { eid: task }, completed: null, cancelled: null } : {
         entity: { eid: task },
@@ -4853,15 +4857,13 @@ export let operating = (
         filed: { project: space.eid },
         $actor: { by },
       },
-    ], { trusted: true })
-    if (!newest) {
-      await started(session, by, space)
-      await g.apply([{
+      ...newest ? [] : [{
         entity: { eid: crypto.randomUUID() },
         edge: { from: task, to: session },
         contains: {},
-      }])
-    }
+      }],
+      carried,
+    ], { trusted: true })
     let [row] = await g.get([task])
     let handoff = o.channel == HANDOFF
     let root = handoff ? await rootAt(store, space.eid, held.person) : ''
@@ -4881,7 +4883,7 @@ export let operating = (
         o,
       ),
       [
-        await carrying(session, held, space, o),
+        carried,
         ...root
           ? [
             { entity: { eid: id }, operator_request: { session } },
@@ -5132,13 +5134,6 @@ export let operating = (
       },
       start: async (_, { words: { session }, said: body }) => {
         let task = conversationTask(session)
-        await g.apply([{
-          entity: { eid: task },
-          task: {},
-          doc: taskText(body),
-          filed: { project: space.eid },
-          $actor: { by: held.actor ?? held.person },
-        }], { trusted: true })
         await started(session, held.person, space)
         let parent = await rootAt(store, space.eid, held.person)
         if (!await conversed(store, parent)) {
@@ -5151,6 +5146,15 @@ export let operating = (
         return [
           ...await chatFork(g, parent, session),
           ...await readsBeside(session, body, space, false),
+          // The task and its link are one commit: unlinked, it reads as open
+          // work, and the task review took it up beside this conversation.
+          {
+            entity: { eid: task },
+            task: {},
+            doc: taskText(body),
+            filed: { project: space.eid },
+            $actor: { by: held.actor ?? held.person },
+          },
           {
             entity: { eid: derivedEid('operator-chat-task|' + session) },
             edge: { from: task, to: session },
