@@ -335,7 +335,7 @@ test('slash positionals and short flags come only from the declaration', async (
     },
   }
   assertEquals(await parse('/flag remember these words', tools), {
-    error: 'flag takes --text, not remember',
+    error: 'Unexpected argument remember. Options: --text.',
   })
   assertEquals(await parse('/flag --text "remember these words"', tools), {
     command: { name: 'flag', args: { text: 'remember these words' } },

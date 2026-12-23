@@ -87,7 +87,7 @@ test('a refusal inside a space keeps the space and never reaches the tracker', a
   equal(missing.isError, true)
   ok(
     missing.content[0].text.startsWith(
-      `App ${gone} not found in space ${space}.`,
+      `app_files: App ${gone} not found in space ${space}.`,
     ),
   )
   ok(missing.content[0].text.includes('Active apps (closest first): notes.'))

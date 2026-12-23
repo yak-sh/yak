@@ -79,7 +79,7 @@ test('graph_apply names the entity and field when a text replacement has no text
   for (let path of [undefined, 'content.body']) {
     await throws(
       () => owner.tool('graph_apply', { id, path }),
-      `send text to replace ${path ?? 'doc.body'} on entity ${id}`,
+      `Give text to replace ${path ?? 'doc.body'} on entity ${id}`,
     )
   }
 })
@@ -576,7 +576,7 @@ for (let q of ['.app&.tombstone', '.app.trashed']) {
     let no = await admin.tool('graph_query', { app: 'yak/platform', q })
       .then(() => '', (e: Error) => e.message)
     if (q == '.app.trashed') {
-      ok(no.startsWith('unknown property: app.trashed'), no)
+      ok(no.startsWith('graph_query: unknown property: app.trashed'), no)
       ok(no.includes('a component is no property of another'), no)
       ok(no.includes('.app&.trashed for presence'), no)
     }
@@ -599,7 +599,7 @@ test('graph_query keeps the vocabulary’s guidance for uses', async () => {
       (e: Error) => e.message,
     )
   let unknown = await refused(`${other}/shelf`, '.uses')
-  ok(unknown.startsWith('unknown prop: .uses'), unknown)
+  ok(unknown.startsWith('graph_query: unknown prop: .uses'), unknown)
   ok(unknown.includes('vocab.json'), unknown)
   let property = await refused('yak/platform', '.uses.connection')
   ok(property.includes('a component is no property of another'), property)
@@ -634,7 +634,7 @@ test('graph_query gives a working rewrite for person.email and qualifies session
   ) as Error
   ok(
     session.message.startsWith(
-      ".session is a component in the space's Operator store",
+      "graph_query: .session is a component in the space's Operator store",
     ),
   )
   ok(session.message.includes("self: true to graph_query with q: '.session'"))

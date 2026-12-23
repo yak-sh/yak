@@ -76,7 +76,7 @@ test('an app born in a space the box was given a site for is its private preview
   assertEquals(grace.access, 'private')
   assertEquals(grace.preview?.site, site)
   assert(said.includes(HELD(site)), said)
-  assertEquals((opened as Error).message, HELD(site))
+  assertEquals((opened as Error).message, `app_set: ${HELD(site)}`)
 })
 
 test("an app the space had before is not the site's preview", async () => {

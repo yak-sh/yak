@@ -34,7 +34,7 @@ test('the answer is prose, and says which call it came from', async () => {
 
 test('a persona nobody named, and one that is not a persona, are refused', async () => {
   let g = peopled()
-  await assertRejects(() => asked(g, {}), Error, 'needs a persona')
+  await assertRejects(() => asked(g, {}), Error, 'Give a persona.')
   await assertRejects(() => asked(g, { persona: 'm1' }), Error, 'no persona')
 })
 

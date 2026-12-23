@@ -82,12 +82,12 @@ test('query apply refuses ambiguous, unsupported and empty writes', () => {
       'book:dune .book.title="unclosed',
     ]
   ) assertThrows(() => write(q), Refused, undefined, q)
-  assertThrows(() => ask({}), Refused, 'needs q or bundles')
+  assertThrows(() => ask({}), Refused, 'Give q or bundles')
 })
 
 test('graph_apply requires both id and text for the replacement shorthand', () => {
   let q = 'book:dune .tag'
-  assertThrows(() => ask({ id: 'T-1', q }), Refused, 'send text to replace')
+  assertThrows(() => ask({ id: 'T-1', q }), Refused, 'Give text to replace')
   assertThrows(() => ask({ text: '', q }), Refused, 'text needs id')
 })
 
