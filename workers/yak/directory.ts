@@ -117,13 +117,20 @@ import {
   trashSearch,
 } from '@yaks/platform/trash-wire'
 import type { Reload } from '@yaks/platform'
-import { FREE_BUDGET_QUERY, freeBudgetOf } from '@yaks/platform/budget'
+import {
+  FREE_BUDGET_QUERY,
+  freeBudgetOf,
+  type Unmeasured,
+  unmeasuredBy,
+  unmeasuredRows,
+} from '@yaks/platform/budget'
 import {
   free,
   type Metered,
   meteredOf,
   type MeteredRow,
   meterOf,
+  monthOf,
   topUp,
   usesFreeBudget,
 } from '@yaks/platform/meter'
@@ -2708,6 +2715,8 @@ export type Listing = {
   bound: Bundle[]
   held: Held[]
   persons: Map<string, Known>
+  /** what of each space's month nothing has measured (budget.ts) */
+  unsure: Map<string, Unmeasured>
 }
 
 // The arms of a read answering who holds or is offered a place in the spaces
@@ -2776,6 +2785,7 @@ let listedIn = (rows: ReadRow[], seats: Seat[], viewer: string): Listing => {
   return {
     ...platform ? { fee: platform.fee?.bps ?? 0 } : {},
     freeMonthly: freeBudgetOf(platform),
+    unsure: unmeasuredBy(rows),
     seats,
     apps,
     drafts: openDraftIds(apps, draftRowsByApp(rows)),
@@ -3804,6 +3814,7 @@ export let directoryRows = (rows: {
           line`(.app_draft.app.app.space.${sub(mine)})`,
           line`(.binding.app.app.space.${sub(mine)})`,
           ...placed(line`.${sub(mine)}`),
+          unmeasuredRows(monthOf(new Date()), 'space', line`.${sub(mine)}`),
         ], '|'),
       )
       return listed(rows, person)
@@ -3825,6 +3836,7 @@ export let directoryRows = (rows: {
               line`(.app.space=${spaces}&${sub(ABOUT)})`,
               line`(.app_draft.app.app.space=${spaces})`,
               line`(.binding.app.app.space=${spaces})`,
+              unmeasuredRows(monthOf(new Date()), 'space', line`=${spaces}`),
             ]
             : [],
           ...owned.length ? placed(line`=${owned}`) : [],
@@ -4341,6 +4353,19 @@ export let directoryRows = (rows: {
       !!await one(line`.entity.eid=${eid}&.domain_renewal_paid`),
     // Registrations belong to the space that paid, including while unattached.
     // A page asks them by its walk (`walkTo`), ahead of knowing the eid.
+    // What of a space's month nothing has measured: asked by the walk to it
+    // where a page asks it ahead of knowing the space (manage.ts `rowsAhead`).
+    unmeasured: async (
+      space: Pick<Space, 'eid'> | { path: Built },
+      month: string,
+    ) =>
+      unmeasuredBy(
+        await query(unmeasuredRows(
+          month,
+          'space',
+          'path' in space ? space.path : line`=${space.eid}`,
+        )),
+      ),
     domainOrders: async (space: Pick<Space, 'eid'> | { path: Built }) =>
       (await query(
         line`.domain_order.space${

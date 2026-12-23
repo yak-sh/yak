@@ -6,6 +6,7 @@ import { type Bound, hook, type Plugin, type Tx } from '@yaks/graph'
 import { type ByDay, kept } from '@yaks/ui/chart'
 import { derivedEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
+import { line } from '@yaks/query'
 import {
   FREE_BUDGET_QUERY,
   freeBudgetOf,
@@ -39,7 +40,7 @@ let refundable = (tx: Tx, eid: string, month: string) =>
     if (!meter || meter.month != month) return 0
     return after(
       tx.read(
-        unmeasuredRows(month, 'space', [eid]),
+        unmeasuredRows(month, 'space', line`=${eid}`),
         {},
         ['model_reservation', 'model_estimate', 'cost'],
       ),

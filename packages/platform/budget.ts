@@ -3,7 +3,7 @@
 // budget.ts).
 import { perUnit } from './price.ts'
 import { PLATFORM_SPACE } from './names.ts'
-import { type Built, line } from '@yaks/query'
+import { type Built, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { type Id, idOf } from './listing.ts'
 
@@ -114,18 +114,45 @@ export let split = (drawn: number, of?: Unmeasured) => {
 type By = 'space' | 'person'
 
 /** The rows of `month` nothing has measured: all of them, or those of the
- * spaces or people in `ids`. */
+ * spaces or people `at` names, as `=` and their ids or as a walk to them. */
 export let unmeasuredRows = (
   month: string,
   by: By = 'space',
-  ids?: string[],
+  at?: Built,
 ): Built => {
-  if (!ids) {
+  if (!at) {
     return line`(.model_reservation.month=${month})|(.model_estimate.month=${month}&.cost.dollars>0)`
   }
   return by == 'space'
-    ? line`(.model_reservation.space=${ids}&.model_reservation.month=${month})|(.model_estimate.space=${ids}&.model_estimate.month=${month}&.cost.dollars>0)`
-    : line`(.model_reservation.person=${ids}&.model_reservation.month=${month})|(.model_estimate.person=${ids}&.model_estimate.month=${month}&.cost.dollars>0)`
+    ? line`(.model_reservation.space${
+      sub(at)
+    }&.model_reservation.month=${month})|(.model_estimate.space${
+      sub(at)
+    }&.model_estimate.month=${month}&.cost.dollars>0)`
+    : line`(.model_reservation.person${
+      sub(at)
+    }&.model_reservation.month=${month})|(.model_estimate.person${
+      sub(at)
+    }&.model_estimate.month=${month}&.cost.dollars>0)`
+}
+
+/** The {@link Unmeasured} of each space, or person, among `rows`; rows that
+ * are no hold or estimate are passed over. */
+export let unmeasuredBy = (
+  rows: Bundle[],
+  by: By = 'space',
+): Map<string, Unmeasured> => {
+  let paid = (r: Bundle) =>
+    (r.model_reservation ?? r.model_estimate) as Paid | undefined
+  let of = (r: Bundle) => {
+    let id = paid(r)?.[by]
+    return id ? idOf(id) : ''
+  }
+  return new Map(
+    [...Map.groupBy(rows.filter(paid), of)].map((
+      [id, mine],
+    ) => [id, unmeasuredOf(mine)]),
+  )
 }
 
 // How many ids one query names.
@@ -143,18 +170,15 @@ export let unmeasured = async (
     ? Array.from(
       { length: Math.ceil(ids.length / CHUNK) },
       (_, i) =>
-        unmeasuredRows(month, by, ids.slice(i * CHUNK, (i + 1) * CHUNK)),
+        unmeasuredRows(
+          month,
+          by,
+          line`=${ids.slice(i * CHUNK, (i + 1) * CHUNK)}`,
+        ),
     )
     : [unmeasuredRows(month, by)]
   let rows = (await Promise.all(queries.map((q) => read(q)))).flat()
-  let of = (r: Bundle) => {
-    let id = ((r.model_reservation ?? r.model_estimate) as Paid | undefined)
-      ?.[by]
-    return id ? idOf(id) : ''
-  }
-  return new Map(
-    [...Map.groupBy(rows, of)].map(([id, mine]) => [id, unmeasuredOf(mine)]),
-  )
+  return unmeasuredBy(rows, by)
 }
 
 // Dollars to the cent, as a person reads them.

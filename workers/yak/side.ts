@@ -99,7 +99,7 @@ import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'
 import { connectionLinks, directoryLinks } from '@yaks/platform/directory-jump'
 import { gauges } from '@yaks/platform/standing'
 import { budget, monthOf, spent } from '@yaks/platform/meter'
-import { split, unmeasured } from '@yaks/platform/budget'
+import { split } from '@yaks/platform/budget'
 import type { Who } from './session.ts'
 import { grantRows, GRANTS } from '@yaks/platform/agents'
 import {
@@ -662,7 +662,7 @@ let paymentRows = async (
         let now = new Date()
         let [paying, unsure] = await Promise.all([
           dir.withBudget(space),
-          unmeasured((q) => dir.read(q), monthOf(now), 'space', [space.eid]),
+          dir.unmeasured(walkTo(space.slug, space.eid), monthOf(now)),
         ])
         let draw = budget(paying, now)
         return allowancesRow(eid, {

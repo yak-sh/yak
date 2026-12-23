@@ -12,6 +12,8 @@ import {
 } from '@yaks/platform/meter'
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { reserved } from './model-spend.ts'
+import { personRows } from './side.ts'
+import { allowancesLine } from '@yaks/platform/payment-rows'
 import { ADA, as, SECRET } from './serving-data-probe.ts'
 
 let { dir, env } = platform(SECRET)
@@ -132,4 +134,23 @@ test('a budget reads measured spend apart from holds and estimates', async () =>
   )
   let { spent, held, estimated } = await res.json()
   equal([spent, held, estimated], [1, 6, 3])
+
+  // The listing and the Billing page carry the same rows in reads of their own.
+  let eid = space.eid
+  await dir.stamp({
+    entities: [{
+      entity: { eid: '$owns' },
+      member: { space: eid, person: ADA, role: 'owner' },
+    }],
+  })
+  let unsure = (await dir.listing(ADA)).unsure.get(eid)!
+  equal([unsure.held.models, unsure.estimated.models], [6, 3])
+  let [page] = await personRows(dir, ADA, allowancesLine(eid), env)
+  let { budget: drawn } = page.allowances as { budget: object }
+  equal(drawn, {
+    spent: 1,
+    held: 6,
+    estimated: 3,
+    limit: monthlyBudget('free', month) + STARTER,
+  })
 })
