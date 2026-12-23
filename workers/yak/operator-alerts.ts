@@ -55,6 +55,7 @@ import type { Tool } from '@yaks/session'
 import {
   answerPage,
   notificationSend as told,
+  type NotifyingFor,
   updatesDismiss as dismissing,
 } from '@yaks/platform/operator-alerts'
 import { writes } from '@yaks/member'
@@ -628,7 +629,7 @@ export let notificationSend = (
   ctx: Ctx,
   space: Space,
   store: Store,
-  repair?: string,
+  only?: NotifyingFor,
 ): Tool =>
   told(async ({ words, subject, about: named, via, from, key }) => {
     // Told from an app's chat, it is about that app, which its link opens.
@@ -662,7 +663,7 @@ export let notificationSend = (
     }
     let route = await routeFor(ctx.dir, ctx.person)
     return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
-  }, repair)
+  }, only)
 
 /** The Operator's `updates_dismiss` (@yaks/platform/operator-alerts): the
  * archive mark the person's own Dismiss writes (operator-updates.ts

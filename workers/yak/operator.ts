@@ -3269,7 +3269,7 @@ export let operating = (
         }),
         // Their chat beside the app alerts nobody, so once they leave it
         // this is how they hear.
-        notificationSend(ctx, space, store),
+        notificationSend(ctx, space, store, 'chat'),
       ]
     }
     let fork = comp(row, 'fork')
@@ -3430,7 +3430,12 @@ export let operating = (
       // Where the answer alerts nobody, sent whole: left to tool_load, a
       // model says it has no way to tell them (T-8018).
       {
-        ...notificationSend(ctx, space, store, recovery?.app),
+        ...notificationSend(
+          ctx,
+          space,
+          store,
+          recovery?.app ? { repair: recovery.app } : undefined,
+        ),
         ...UNTOLD.has(channel) || row?.occurrence ? { deferred: false } : {},
       },
       mailSend(env, ctx, space, store),
@@ -4178,7 +4183,7 @@ export let operating = (
         return app
           ? `You are assisting with ${
             app.app.title || app.app.slug
-          } in ${space.slug}. Work with its content through graph tools as the person asking. Their permissions decide which rows you can see and change. For requests that need source changes, submit their request with app_propose and tell them where it went. A space owner or full editor can release code, and a configured Operator reviewer can release an approved proposal. Report what changed or what you submitted in plain words.`
+          } in ${space.slug}. Work with its content through graph tools as the person asking. Their permissions decide which rows you can see and change. For requests that need source changes, submit their request with app_propose and tell them where it went. A space owner or full editor can release code, and a configured Operator reviewer can release an approved proposal. Report what changed or what you submitted in plain words. Your reply stays in this chat and alerts nobody: when they ask to be notified, or may have left before you finish, also tell them with notification_send.`
           : 'The person’s role no longer reaches this app. Tell them to ask a space owner for access.'
       }
       let topic = topicOf(row)
