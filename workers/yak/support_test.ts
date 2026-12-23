@@ -26,6 +26,7 @@ import {
   unique,
 } from './probe.ts'
 import type { Env } from './env.ts'
+import { ai } from './testing.ts'
 import { carrying } from './support-reply.ts'
 import { talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
@@ -428,6 +429,22 @@ test('a page may only attach a screenshot of its own, never a file reference', a
     ]
   ) {
     equal((await visitorFeedback({ text: 'Hi', screenshot })).status, 400)
+  }
+})
+
+test('a thread is titled by a summary of all its words', async () => {
+  let was = k.env.AI
+  k.env.AI = ai([{ text: 'Printing cuts off the margin' }]) as Env['AI']
+  try {
+    let me = await helped()
+    let { thread } = (await feedback(me.agent, {
+      app: 'board',
+      text: 'Hello. Printing from a phone cuts off the bottom margin.',
+    })).value
+    let { text } = await feedback(me.agent, { thread })
+    assertStringIncludes(text, `Thread ${thread}: Printing cuts off the margin`)
+  } finally {
+    k.env.AI = was
   }
 })
 

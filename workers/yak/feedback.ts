@@ -8,11 +8,10 @@ import {
 import { canAnswer, pageLines } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
 import { listPrice } from '@yaks/model'
-import { DESIGN_PROVIDER } from '@yaks/platform/operator-model'
 import { summarizeAsk } from '@yaks/platform/operator-update-title'
-import { operatorProviders } from './config.ts'
+import { agents, operatorProviders } from './config.ts'
 import { accounted } from './meter.ts'
-import { platform, served } from './providers.ts'
+import { platform, ready, served } from './providers.ts'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import { line } from '@yaks/query'
@@ -124,26 +123,27 @@ let receipt = (secret: string) => ({
 
 // What the words ask, in a line, billed to the platform. Null work where it
 // cannot be written: the thread then takes its first sentence (support.ts).
-let TITLER = 'gpt-5.4-nano'
-
 let summary = async (
   ctx: Ctx,
   words: string,
 ): Promise<string | undefined> => {
   let { env, dir, person } = ctx
   try {
-    let model = served(env, () =>
-      platform(env), operatorProviders)[DESIGN_PROVIDER]
+    // The cheap model of the first provider this Worker holds a key for.
+    let cheap = agents.free.find((c) =>
+      ready(env, c.provider, operatorProviders)
+    )
+    if (!cheap) throw new Error('no model provider holds a key')
     let ask = accounted(
       env,
       () => dir.platform(),
-      model,
-      () => Promise.resolve(listPrice(TITLER)),
+      served(env, () => platform(env), operatorProviders)[cheap.provider],
+      () => Promise.resolve(listPrice(cheap.model)),
       () => Promise.resolve({ visitor: person, person }),
-      DESIGN_PROVIDER,
+      cheap.provider,
     )
     let call = derivedEid(`support title|${ctx.call ?? words}`)
-    return await summarizeAsk(ask, TITLER, call, words) || undefined
+    return await summarizeAsk(ask, cheap.model, call, words) || undefined
   } catch (error) {
     // Reported whatever it is, a refusal or a spent budget too: the thread is
     // opened either way, so nothing else would ever say the title failed.
