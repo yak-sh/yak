@@ -176,9 +176,7 @@ for (
 }
 
 test('a repair request stays with the Operator even when the member owns the session', async () => {
-  let listed = await read(ada, 'work')
   for (let open of [repair, olderRepair]) {
-    assertEquals(JSON.stringify(listed.body).includes(open), false)
     assertEquals((await read(ada, 'conversation', { open })).status, 404)
     assertEquals((await chatPage(env, at, who(ada), open)).status, 404)
   }
@@ -217,7 +215,6 @@ test('request and transcript doors hide other people’s requests and tasks', as
       .map((b) => b.entity.eid)
   assertEquals((await asks(ada)).includes(request), true)
   assertEquals(await asks(bea), [])
-  assertEquals((await read(bea, 'work')).body, [])
   assertEquals((await read(bea, 'read')).body, {
     tasks: [],
     conversations: [],

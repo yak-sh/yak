@@ -1,18 +1,15 @@
 /** Whether the Builder can repeat this call if the connection is cut.
- * The work listing only reads. Opening a conversation can also mark its
- * notices read. A read of a task or conversation (operator_read) writes only
+ * Opening a conversation can also mark its notices read. A read of a task or conversation (operator_read) writes only
  * the store's legacy moves first, which finish what is left on a repeat.
  * Chat and repair requests with an ID keep one request across sends.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(operatorCall('read', { task: 'T-1' }), { replayable: true })
- * assertEquals(operatorCall('work', {}), { readOnly: true })
  * assertEquals(operatorCall('run', {}), undefined)
  * ```
  */
 export let operatorCall = (path: string, args: unknown) => {
-  if (path == 'work') return { readOnly: true }
   if (path == 'conversation' || path == 'read') return { replayable: true }
   let call = args as {
     request?: { channel?: unknown }

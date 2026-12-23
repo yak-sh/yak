@@ -2985,14 +2985,6 @@ export let operatorRequest = async (
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
-  if (path == '/operator/work') {
-    // Keep this listing read-only: the gateway can repeat it if its answer
-    // is lost. It does not need either of the legacy transcript migrations.
-    let everyone = args.everyone === true && held.administrative
-      ? operator.named
-      : undefined
-    return Response.json(await workOf(store, spaceId, person, everyone))
-  }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)
   await escalationsMoved(store)
@@ -3082,17 +3074,6 @@ export let operatorRequest = async (
         status: 409,
       })
     }
-  }
-  // What its Operator spent, for the platform's admin alone.
-  if (path == '/operator/spending') {
-    return everyone
-      ? Response.json(
-        await spendingOf(store, spaceId, person, everyone, Date.now(), {
-          details: args.details === true,
-          open: typeof args.open == 'string' ? args.open : undefined,
-        }),
-      )
-      : missing()
   }
   if (path == CONTRACT_REQUEST) {
     if (!access.administrative) return missing()
