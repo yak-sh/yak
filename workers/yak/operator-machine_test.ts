@@ -87,17 +87,24 @@ let turnAnswer = answering((req) => {
 })
 // Who the platform told the machine was asking, a step at a time.
 let callers: (string | null)[] = []
-let forwarded: { gateway: string; path: string; prompt: string }[] = []
+let forwarded: {
+  gateway: string
+  path: string
+  prompt: string
+  tools: string[]
+}[] = []
 let DISPATCH = {
   get: (gateway: string) => {
     if (!up) throw new Error('the machine is off')
     return {
       fetch: async (r: globalThis.Request) => {
         callers.push(r.headers.get(CALLER))
+        let sent = await r.clone().json()
         forwarded.push({
           gateway,
           path: new URL(r.url).pathname,
-          prompt: promptOf(await r.clone().json()),
+          prompt: promptOf(sent),
+          tools: (sent.tools ?? []).map((t: { name: string }) => t.name),
         })
         if (new URL(r.url).pathname != TURN) return answer(r)
         if (cuts && cuts--) return new Response(':\n\n')
@@ -249,6 +256,22 @@ test('an admin’s own conversation on a machine that carries it is a whole turn
       true,
     )
     assertEquals(sent.conversation, t.session)
+  } finally {
+    turning = false
+  }
+})
+
+test('a turn the platform started on such a machine is asked a step at a time, with the Operator’s tools', async () => {
+  turning = true
+  turned.length = 0
+  try {
+    for (let channel of ['support', 'event', 'platform']) {
+      let from = forwarded.length
+      let t = await turn(jeff, { channel })
+      assertEquals([t.box, t.hosted, turned.length], [[lent.model], 0, 0])
+      let [step] = forwarded.slice(from)
+      assertStringIncludes(step.tools.join(' '), 'notification_send')
+    }
   } finally {
     turning = false
   }

@@ -2861,8 +2861,19 @@ export let operating = (
     MACHINE,
     true,
   )
-  let turns = async (session: string | undefined, req: Step) =>
-    !!session && !!turnOf(req) && await topOf(g, session) == session
+  // Only words a person said go so. The machine's agent answers a whole turn
+  // with its own tools, so a turn the platform started (`system`), which acts
+  // through the Operator's (notification_send, updates_dismiss), goes to the
+  // machine a step at a time.
+  let turns = async (session: string | undefined, req: Step) => {
+    if (!session || !turnOf(req) || await topOf(g, session) != session) {
+      return false
+    }
+    let [newest] = await g.read(
+      q`.entry.session=${session}&.intake&!notice&?system&.order=-entry.seq&.limit=1`,
+    )
+    return !newest?.system
+  }
   // A file goes to the machine as it is where the hosted model a step falls
   // to reads it so: the box's own providers read the same pictures and PDFs,
   // and the agent carrying the person's conversation is shown them beside
