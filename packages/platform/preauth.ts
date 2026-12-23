@@ -75,10 +75,9 @@ export let spoken = (asked: unknown): string =>
 
 // A tool with nothing to look up: its whole answer to a caller who has not
 // signed in is a text written here, the same words for every one of them; its
-// row in tools.ts says what a signed-in caller hears. What it says about
-// itself is in tools.yml under its name, like every other row (tool.ts
-// `worded`), so the pre-auth list and the signed-in one cannot say different
-// things about one tool.
+// code (support-tools.ts) says what a signed-in caller hears. What it says
+// about itself is its declaration (vocab/support-tools.vocab.json), so the
+// pre-auth list and the signed-in one cannot say different things about it.
 //
 // Saying one text and reading nothing is the only shape a tool can have before
 // anyone has signed in, and it is what makes the public list safe to serve

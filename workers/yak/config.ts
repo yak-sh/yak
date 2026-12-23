@@ -541,6 +541,7 @@ export let worker = {
  * store's instead (`worker.stores`). */
 export let connector: Config = {
   plugins: [
+    'yak/support',
     'yak/library',
     'yak/screens',
     'yak/friends',

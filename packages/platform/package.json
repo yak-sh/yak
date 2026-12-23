@@ -679,6 +679,8 @@
     "./updates-read": "./updates-read.ts",
     "./updates-act": "./updates-act.ts",
     "./operator-tools": "./operator-tools.ts",
+    "./support-tools": "./support-tools.ts",
+    "./support-tools-vocab": "./support-tools-vocab.ts",
     "./operator-tools-vocab": "./operator-tools-vocab.ts",
     "./operator-stop": "./operator-stop.ts",
     "./operator-stopped": "./operator-stopped.ts",

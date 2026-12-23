@@ -248,12 +248,12 @@ export type Tool = {
   // directories require one on every tool, and a person picking through a
   // permission prompt reads it instead of the snake_case name.
   title: string
-  // How a call reads to the person it is done for, as tools.yml says: while
+  // How a call reads to the person it is done for, as its declaration says: while
   // it runs and once it answered, with %{name} filled in (@yaks/tools
   // `Steps`).
   step?: Steps
   description: string
-  // The names callers guess for it, as tools.yml says (@yaks/graph `Tool`).
+  // The names callers guess for it, as its declaration says (@yaks/graph `Tool`).
   guessed?: string[]
   // What this one does, as the four MCP hints (@yaks/graph `Tool`, emitted by
   // @yaks/mcp `annotated`). A host reads them to decide what it may call

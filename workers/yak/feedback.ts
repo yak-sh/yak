@@ -1,4 +1,3 @@
-import { description, feedback } from '@yaks/feedback'
 import {
   acknowledgement,
   type Capture,
@@ -14,7 +13,6 @@ import { source, within } from '@yaks/workerd/rate'
 import { caught, failing } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/token'
 import { meta } from './speaks.ts'
-import { EITHER } from './preauth.ts'
 import { VERSION } from '@yaks/platform/running'
 import { sessionAt, titling } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -35,10 +33,9 @@ import {
   transcript,
   valueOf,
 } from './support.ts'
-import { apart, type Args, type Ctx, ownSpace, SPACE } from './tool.ts'
+import { apart, type Args, type Ctx, ownSpace } from './tool.ts'
 import { asCaller } from '@yaks/platform/caller'
 import { text } from '@yaks/tools/arguments'
-import type { Row } from './tool-words.ts'
 import { metIn } from './app-errors.ts'
 import { metLines } from '@yaks/tracker/met'
 import type { Bundle } from '@yaks/graph'
@@ -317,34 +314,4 @@ export let readableThread = async (
   let door = support(ctx, {})
   let thread = await door.read(id)
   return thread && await door.opens(thread) ? thread : undefined
-}
-
-/** Hosted feedback uses the platform's existing support store and mail. */
-export let hostedFeedback: Row = {
-  name: feedback.name,
-  slots: { feedback: description },
-  destructive: feedback.destructive,
-  openWorld: feedback.openWorld,
-  security: EITHER,
-  input: {
-    ...feedback.input,
-    properties: {
-      ...feedback.input.properties,
-      space: SPACE,
-      reply: {
-        type: 'boolean',
-        description:
-          'As the owner of an app’s space, answer visitor feedback in thread with text. Post progress here as you work.',
-      },
-      complete: {
-        type: 'boolean',
-        description: 'Send the reply and mark the app feedback resolved.',
-      },
-      yak_version: {
-        type: 'string',
-        description: 'The yak release sending this feedback.',
-      },
-    },
-  },
-  run: (ctx, args) => submit(support(ctx, args), args),
 }

@@ -1643,7 +1643,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     if (earlier && !earlier.completed) {
       // Not caught: no tracker holds these words, so a thread that could not
       // take them is the Operator's to hear.
-      await feedback.hostedFeedback.run(ctx, {
+      await feedback.faultFeedback(ctx, {
         text: `${said}.${about ? naming(about.fault) : ''}`,
         thread,
       })

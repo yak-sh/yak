@@ -11,7 +11,6 @@ import { test } from '@yaks/testing'
 import * as io from '@yaks/file/io'
 import { hosted } from '@yaks/platform/host'
 import { assert, assertEquals } from '@std/assert'
-import { WORDS } from './content.ts'
 import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { answer, DOCS, NO_ARGS, PUBLIC } from './preauth.ts'
 import { IDEAS } from '../../plugins/yaks-app/prompts.ts'
@@ -130,13 +129,13 @@ test('the public tools are the signed-in ones, word for word', async () => {
   for (let t of PUBLIC) {
     let full = TOOLS.find((f) => f.name == t.name)
     assert(full, `${t.name} is public but not offered signed in`)
-    // Both lists say what tools.yml says (tool-words.ts `worded`), so they cannot
-    // drift; what is checked here is that the row is offered at all.
-    assertEquals(full.description, WORDS[t.name].description)
     assertEquals(full.input, NO_ARGS)
     // The same words either way: a tool that reads nothing cannot have a
     // second answer for a member.
-    assertEquals((await full.run({} as never, {})).text, t.text)
+    assertEquals(
+      (await full.run({ env: {}, dir: {}, person: '' } as never, {})).text,
+      t.text,
+    )
   }
   assert(TOOLS.length > PUBLIC.length, 'signing in has to be worth something')
 })
@@ -163,7 +162,7 @@ test('nothing public sells anything', () => {
   let sold =
     /(?:paid|monthly|annual) subscription|upgrade|pricing|\bplans?\b|billing|per month|free to|\$\d/i
   for (let t of PUBLIC) {
-    let said = WORDS[t.name]
+    let said = TOOLS.find((one) => one.name == t.name)!
     assertEquals(
       sold.test(`${said.title} ${said.description} ${t.text}`),
       false,

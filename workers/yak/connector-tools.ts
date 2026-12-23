@@ -1,3 +1,7 @@
+import type { Supporting } from '@yaks/platform/support-tools'
+import { NARROW } from '../../plugins/yaks-app/guide.ts'
+import { NOAUTH, publics, servedGuideText, SIGNIN, what } from './preauth.ts'
+import { faultFeedback } from './feedback.ts'
 import type { Browsed } from '@yaks/platform/managed-browser-tools'
 import { browserHost } from './managed-browser-tools.ts'
 import type { Mailboxing } from '@yaks/platform/gmail-mailbox-tool'
@@ -31,7 +35,6 @@ import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // is that package's `./tools`, and what it reaches is lent here as the caller.
 import type { Screening } from '@yaks/platform/screen-tools'
 import type { Loading } from '@yaks/platform/store-load-tool'
-import { NOAUTH, servedGuideText, SIGNIN } from './preauth.ts'
 import { storeLoadReach } from './store-load-reach.ts'
 import {
   type Bundle,
@@ -200,6 +203,7 @@ type Reaches =
   & Befriending
   & Numbered
   & Operated
+  & Supporting
   & Browsed
   & Mailboxing
   & Screening
@@ -276,6 +280,16 @@ export let reachOf = (
   ...domainReach(ctx),
   numbers: numberHost(ctx),
   operators: operatorsHost(ctx, workedIn),
+  support: {
+    person: ctx.person,
+    who: ctx.who,
+    directory: ctx.dir,
+    feedback: (args) => faultFeedback(ctx, args),
+    what: () => [what(ctx.env), NARROW],
+    stranger: () => publics(ctx.env).find(({ name }) => name == 'about')!.text,
+    standing: ctx.standing,
+    roster: ctx.roster,
+  },
   browsers: browserHost(ctx),
   mailbox: {
     now: () => ctx.env.CLOCK?.now() ?? Date.now(),

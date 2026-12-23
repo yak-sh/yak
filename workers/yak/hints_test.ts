@@ -11,51 +11,11 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { annotated, core } from '@yaks/mcp'
 import { stepOf } from '@yaks/tools/title'
-import { read } from '@yaks/yaml'
-import { connectorTools } from './connector-tools.ts'
-import { WORDS } from './content.ts'
 import { UNDO } from '../../plugins/yaks-app/guide.ts'
 import { packageTools } from './package-tools.ts'
 import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
-
-let sorted = (names: string[]) => [...names].sort()
-
-// A declared tool's words are its package's vocabulary's (connector-tools.ts).
-let DECLARED = new Set(connectorTools.map((t) => t.name))
-let WORDED = TOOLS.filter((t) => !DECLARED.has(t.name))
-
-// The words are the file's (tools.yml, M-34605), and this is the pair of
-// checks that keeps the file and the roster one list: a row whose name the
-// file does not know throws at load (tool-words.ts `worded`), and an entry no row
-// claims is a description nobody will ever read.
-test('the tool words are the file, and the file is the roster', () => {
-  let yml = read(
-    Deno.readTextFileSync(new URL('./tools.yml', import.meta.url)),
-    'tools.yml',
-  ) as Record<string, { title: string; description: string }>
-  assertEquals(sorted(Object.keys(yml)), sorted(Object.keys(WORDS)))
-  assertEquals(
-    sorted(Object.keys(yml)),
-    sorted(WORDED.map((t) => t.name)),
-    'tools.yml and the roster name different tools',
-  )
-  // And what a row wears is what its entry says — the one row with a slot
-  // (`guide`) says the pages there are, so its description grows from the
-  // file rather than matching it.
-  for (let t of WORDED) {
-    assertEquals(t.title, yml[t.name].title, t.name)
-    let said = yml[t.name].description
-    let hole = said.indexOf('{{')
-    assert(
-      hole == -1
-        ? t.description == said
-        : t.description.startsWith(said.slice(0, hole)),
-      `${t.name} does not say what tools.yml says`,
-    )
-  }
-})
 
 test('every platform tool has a title', () => {
   for (let t of TOOLS) {
@@ -176,7 +136,7 @@ test('annotated derives the four hints from the tool', () => {
 })
 
 // A check run reads as what it did: a dry run says it checked, and only the
-// real merge says it merged. tools.yml keeps the check run's words under `by`
+// real merge says it merged. The declaration keeps the check run's words under `by`
 // for `check`, and stepOf picks them by the argument's value (T-8792).
 test('a store_merge check run reads as checked, never as merged', () => {
   let merge = TOOLS.find((t) => t.name == 'store_merge')!

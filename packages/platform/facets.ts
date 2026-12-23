@@ -129,6 +129,10 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('managed-browser-tools-vocab'),
     tools: at('managed-browser-tools'),
   },
+  'yak/support': {
+    vocab: at('support-tools-vocab'),
+    tools: at('support-tools'),
+  },
   'yak/client': { routes: at('client-routes') },
 }
 

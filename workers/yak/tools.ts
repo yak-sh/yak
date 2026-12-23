@@ -3,7 +3,6 @@ import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
 import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { permit } from './newcomer.ts'
-import { hostedFeedback } from './feedback.ts'
 import { connectorTools } from './connector-tools.ts'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
@@ -46,9 +45,6 @@ import type { App, Space } from '@yaks/platform/directory-types'
 // module's own body runs.
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
-import type { Caller } from './asking.ts'
-import { NARROW } from '../../plugins/yaks-app/guide.ts'
-import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import type { Who } from './session.ts'
 import { unfenced } from '@yaks/platform/release-record'
@@ -62,7 +58,6 @@ import {
   type Shape,
   type Tool,
 } from './tool.ts'
-import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
@@ -70,54 +65,6 @@ import type { Need } from '@yaks/platform/operator-route'
 // roster it joins. Said again here because this is still the door every other
 // part of the Worker knows to ask.
 export { type Args, type Ctx, inApp, type Out, type Shape, type Tool }
-
-// The tool list, said out loud: the version that names it and every tool in
-// it. It is what `about` adds for a signed-in caller — the answer to "is my
-// list still the list", which a client cannot ask any other way.
-let rostered = (ctx: Ctx) =>
-  ctx.roster
-    ? `The tools here right now, roster ${ctx.roster.version}:\n` +
-      `${ctx.roster.names.join(', ')}\n\nIf a reply ever says the tool list ` +
-      'changed, that is this version moving: reconnect, or call about again ' +
-      'to see what is here.'
-    : ''
-
-// The apps in reach (standing.ts), whole: what each holds, the notes beside
-// it, and what the person has said in the space. `initialize` named the apps
-// and left the words out — a host classifies its instructions, and somebody
-// else's prose there reads as an attempt to steer the model (T-34632) — so
-// this is where they are handed over. Said here anyway for a second reason: a
-// client caches the instructions at connect and a person's apps move under it,
-// and an app made this morning is one the agent would otherwise not know to
-// put this afternoon's recipe in.
-let said = async (ctx: Ctx) => await ctx.standing?.() ?? ''
-
-// How a caller got in, said the way a person would say it (identity.ts
-// `Caller`).
-let HOW: Record<Caller['via'], string> = {
-  session: 'in a signed-in browser',
-  oauth: 'through a connector you signed in to',
-  grant: 'with a CLI grant',
-}
-
-// Who is asking, how they got in, and until when — the whoami a CLI has to
-// have and had nowhere to ask (T-34385). It rides on `about` rather than
-// standing as a tool of its own: "what is this place" and "who am I here" are
-// one question, and `about` is the one tool every client may call, signed in
-// or not — before signing in the answer to the second half is nobody, which is
-// what the fixed text already says.
-let whoami = async (ctx: Ctx) => {
-  let who = ctx.who
-  if (!who) return ''
-  let me = await ctx.dir.known(ctx.person)
-  return `You are signed in as ${me?.name ?? ctx.person}` +
-    `${me ? ` <${me.email}>` : ''}, ${HOW[who.via]}` +
-    `${who.grant ? ` ${who.grant}` : ''}` +
-    `${
-      who.space ? `, which reaches the space ${who.space} and no other` : ''
-    }` +
-    `${who.until ? `, until ${new Date(who.until * 1000).toISOString()}` : ''}.`
-}
 
 /** The app calls that can use platform-admin standing. The connector's
  * early lookup must ask with the same standing as the tool. */
@@ -233,48 +180,6 @@ export let recover = (
   TOOLS.find((tool) => tool.name == name)?.recover?.(ctx, args) ??
     Promise.resolve(undefined)
 
-let OURS: Row[] = [
-  hostedFeedback,
-  // And the tools anybody may call, signed in or not (preauth.ts, T-33030):
-  // each says one fixed text to a stranger and reads nothing. They are lifted
-  // here rather than listed only at the door, which is what makes the pre-auth
-  // list a subset of this one instead of a second surface that could drift
-  // from it.
-  ...PUBLIC.map((t): Row => ({
-    name: t.name,
-    input: NO_ARGS,
-    // It says one fixed paragraph and looks nothing up — the readable tool
-    // there is, and the one a host should never stop to ask about.
-    readOnly: true,
-    // And they say so in the signed-in list too, since the same tool cannot
-    // need signing in on one list and not the other. Both schemes, because
-    // both work: a token is welcome and none is needed (preauth.ts EITHER).
-    security: EITHER,
-    // A stranger hears the fixed text, which ends in how to sign in. A
-    // signed-in caller hears who they are, how they got in and until when
-    // (`whoami`, T-34385), what yaks.app is, how a read reaches their apps,
-    // the apps themselves, and what this door is listing right now with the
-    // version naming that list (T-34277) — so an agent whose cached list is
-    // old has one call that settles what it has, without reconnecting. Never
-    // the sign-in steps: a model reads those as its next step. The roster is
-    // answered as data too, since a client keeps its cached list by that
-    // version.
-    run: async (ctx) =>
-      ctx.person
-        ? {
-          text: (await Promise.all([
-            whoami(ctx),
-            what(ctx.env),
-            NARROW,
-            said(ctx),
-            rostered(ctx),
-          ])).filter(Boolean).join('\n\n'),
-          ...ctx.roster ? { value: { roster: ctx.roster } } : {},
-        }
-        : { text: publics(ctx.env).find((one) => one.name == t.name)!.text },
-  })),
-]
-
 let appTransferTools = new Set([
   'app_files',
   'app_preview',
@@ -310,7 +215,6 @@ let scoped = async <T>(tool: Tool, ctx: Ctx, work: () => Promise<T>) => {
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
-  ...OURS.map(worded),
   ...connectorTools,
 ].map(accounted).map((tool) => ({
   ...tool,

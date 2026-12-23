@@ -1,0 +1,61 @@
+{
+  "$id": "urn:uuid:e34a5c83-d7b8-471a-9556-ac78d938893a",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Support tools",
+  "$defs": {
+    "feedback": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "title": "Send feedback or reply to a visitor",
+      "step": {
+        "doing": "Sending feedback to the yaks.app team…",
+        "done": "Sent feedback to the yaks.app team",
+        "icon": "send"
+      },
+      "description": "{{feedback}} Pass app when it is known. When omitted, a signed-in MCP session uses the app it most recently opened through app_new, app_deploy, app_files, or app_preview. Space owners can answer visitor feedback with thread, text and reply: true. Post progress in that thread and include complete: true with the final reply. Use app_errors for errors in the app you are building. You can send feedback signed out. Sign in to read replies to account threads. Documentation is at https://yaks.app/docs/errors.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "boolean",
+          "description": "As the owner of an app’s space, answer visitor feedback in thread with text. Post progress here as you work."
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "Send the reply and mark the app feedback resolved."
+        },
+        "yak_version": {
+          "type": "string",
+          "description": "The yak release sending this feedback."
+        }
+      },
+      "slots": [
+        "feedback"
+      ]
+    },
+    "about": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read what yaks.app is",
+      "step": {
+        "doing": "Reading about yaks.app…",
+        "done": "Read about yaks.app",
+        "icon": "read"
+      },
+      "description": "What yaks.app is, what gets made here, and the standard for every yaks app. Signed out, it adds what works without an account and where to sign in, and reads nothing about anybody: the same answer for everyone. Signed in, it adds who you are signed in as, how (a browser, a connector, a CLI token) and until when, the tools this connector is listing right now, and every app you can reach: its address, what it holds, the notes it keeps and whatever the person has said in that space.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {}
+    }
+  }
+}

@@ -596,10 +596,9 @@ each at the boundary of what it serves:
 - pages.ts keeps the pages a space serves and the shell; the identity door's
   pages are signin-pages.ts (the sign-in's phone numbers, the connector's words)
   and the dashboard's are desk-pages.ts.
-- A tool row wears its words through tool-words.ts `worded`, not tool.ts, whose
-  refusals every door uses; connections.ts's and views.ts's rows are
-  connection-tools.ts and views-tools.ts. So the generated content.ts and yaml
-  leave the page.
+- A tool's words are its package's declaration, loaded with connector-tools.ts
+  and not with tool.ts, whose refusals every door uses. So they stay out of the
+  page.
 - gallery-row.ts is where an app stands in the gallery, what a space's index and
   badge read; gallery.ts reaches admin.ts only for its review.
 - `VERSION` is running.ts's, beside the deploy version it stands in for; `seedy`
