@@ -100,11 +100,11 @@ let MODULE = `${BUILT}.worker.js`
 // now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
 // tries again (wake.ts `reporting`) and a deploy is answered, not reported.
 //
-// Only the parsed catalog is kept, and one of them: a remake compiles in the
-// directory's own isolate, whose 128 MB it shares with every read and write
-// there. Its text beside it was at least 7.7 MB more, and the catalog before
-// stood until the next was read (bug 27e2aa3e). A compile that sends the
-// catalog writes it out again, in about 100 ms.
+// Only the parsed catalog is kept, and one of them: a compile shares its
+// isolate's 128 MB with every other request there. Its text beside it was at
+// least 7.7 MB more, and the catalog before stood until the next was read (bug
+// 27e2aa3e). A compile that sends the catalog writes it out again, in about
+// 100 ms.
 let catalogs = new Map<string, Catalog>()
 // The two kernels of a deploy answer the assets side by side for a few
 // seconds: a compile read toolkit.json from the kernel before and
