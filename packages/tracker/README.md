@@ -745,10 +745,11 @@ is the report door both serve: it answers 429 while `flooding` (`flood(rate)`
 counts a key's passes a minute), and files each admitted break with the release
 its page named, else the one `serving` says. The yaks.app report doors classify
 the sender with `@yaks/platform/report-audience` before intake. They count
-automated reports, including marked checks, by class in Workers Logs
-(`Automated page reports`) without creating app or platform bugs. The platform
-admits other captured failures into the tracker; the box hands them to the
-host's reporter, which spools them like any other.
+automated reports by class in Workers Logs (`Automated page reports`) without
+creating app or platform bugs. A break on a page one of our own checks opened
+(`utm_source=agent-check`) is filed like a person's. The platform admits other
+captured failures into the tracker; the box hands them to the host's reporter,
+which spools them like any other.
 
 ```ts
 import { door } from '@yaks/tracker/report'

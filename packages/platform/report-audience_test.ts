@@ -34,22 +34,25 @@ test('automated app reports count apart before filing and lookup', async () => {
       post(report, chrome.replace('Chrome/', 'HeadlessChrome/')),
       post(report, chrome, { verifiedBotCategory: 'Search Engine Crawler' }),
       post(report, 'Mozilla/5.0 (compatible; GPTBot/1.2)'),
-      post(
-        { ...report, page: `https://example.test/?utm_source=${CHECK}` },
-        chrome,
-      ),
     ]
   ) equal((await handle(request)).status, 204)
-  equal(counts, [{ bot: 2 }, { bot: 1 }, { verified: 1 }, { agent: 1 }, {
-    check: 1,
-  }])
+  equal(counts, [{ bot: 2 }, { bot: 1 }, { verified: 1 }, { agent: 1 }])
   equal([filed, reads, checks], [[], 0, 0])
 
-  let person = { ...report, message: 'something really broke' }
-  let checked = { ...report, page: `https://example.test/?utm_source=${CHECK}` }
-  equal((await handle(post([checked, person], chrome))).status, 204)
-  equal(counts.at(-1), { check: 1 })
-  equal([filed, reads, checks], [[[person.message, 1]], 1, 1])
+  // What a page our own check opened says broke is filed, though Cloudflare
+  // verifies the browser as a bot; a crawler's render beside it counts apart.
+  let checked = {
+    message: 'TypeError: e is not a function',
+    page: `https://example.test/?utm_source=${CHECK}`,
+  }
+  let crawled = post(
+    [report, checked],
+    chrome.replace('Chrome/', 'HeadlessChrome/'),
+    { verifiedBotCategory: 'Search Engine Crawler' },
+  )
+  equal((await handle(crawled)).status, 204)
+  equal(counts.at(-1), { verified: 1 })
+  equal([filed, reads, checks], [[[checked.message, 1]], 1, 1])
   equal((await handle(post({}, chrome))).status, 204)
   equal(checks, 2)
 })

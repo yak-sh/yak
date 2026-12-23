@@ -279,11 +279,13 @@ admin as an anonymous visitor:
   `yak_came` cookie. Its newcomer is then a test too. A stranger's press of
   "Make your own copy" counts apart the same way: open
   `/apps/<name>?utm_source=agent-check` before pressing, or post to
-  `/install?name=<name>&utm_source=agent-check`. `yak admin browse` tags
-  every page of ours it opens so, unless its address names a source of its
-  own. Page reports from marked checks, verified crawlers and recognizable
-  scripts count separately in Workers Logs (`Automated page reports`); they
-  don't file tracker bugs or notify an app's Operator.
+  `/install?name=<name>&utm_source=agent-check`. `yak admin browse`, and
+  `app_preview` of a released app, tag every page of ours they open so, unless
+  its address names a source of its own.
+- **What a tagged page says broke is filed**, in the app's `app_errors` and, for
+  a space with a member who is not a test account, in the platform tracker.
+  Reports from crawlers and recognizable scripts count separately in Workers
+  Logs (`Automated page reports`) and file nothing.
 - **To test tracker filing itself**, use a local test or a staging app rather
   than deliberately opening a production bug.
 

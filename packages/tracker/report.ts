@@ -800,9 +800,6 @@ export let flood = (rate: number): (key: string) => boolean => {
 // hands a Worker, so the list is Cloudflare's to keep, never a list of user
 // agents here to rot. A request that says nothing (any other runtime, or a
 // bot Cloudflare could not verify) reads as a person: the safe direction.
-// Cloudflare verifies its own rented browser too, the one an agent drives to
-// check a page, so a page whose address names its door's `check` as its
-// source is watched, whoever renders it.
 let unwatched = (request: Request): boolean =>
   !!(request as { cf?: { verifiedBotCategory?: string } }).cf
     ?.verifiedBotCategory
@@ -826,9 +823,6 @@ export type Filing = {
     | null
     | undefined
     | Promise<number | null | undefined>
-  /** the source (`utm_source`) an agent's check names in a page's address:
-   * its breaks are filed even from a verified bot's render */
-  check?: string
   /** Classifies a break, or the sender alone if the submission had none. */
   automated?: (broke?: Break) => string | undefined
   /** Receives per-class counts for this submission, without report text. */
@@ -843,10 +837,9 @@ let no = (status: number, error: string, message: string) =>
  * whoever was looking at the page, and asking a stranger to sign in first
  * would lose exactly the breaks nobody sees. What a verified bot's render
  * sends is dropped before the flood ceiling, so a bot never spends the
- * reports a person's page may need, save a page an agent opened to check it
- * (`check`). A host that classifies automation (`automated`) instead counts
- * those breaks apart, without filing them; past the person's ceiling the door
- * says stop. A no somebody meant is no break ({@link broken}), and each
+ * reports a person's page may need. A host that classifies automation
+ * (`automated`) instead decides which breaks count apart, without filing them;
+ * past the person's ceiling the door says stop. A no somebody meant is no break ({@link broken}), and each
  * break is filed with the release its page ran, else the one serving.
  *
  * ```ts
@@ -896,8 +889,7 @@ export let door =
         if (!breaks.length) return new Response(null, { status: 204 })
       }
     } else if (unwatched(request)) {
-      breaks = breaks.filter((b) => !!filing.check && b.source == filing.check)
-      if (!breaks.length) return new Response(null, { status: 204 })
+      return new Response(null, { status: 204 })
     }
     if (filing.flooding?.()) {
       return no(

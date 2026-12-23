@@ -3,8 +3,8 @@
 // agent checking yaks.app live drives a browser through, since the box it runs
 // on has none (T-1637). It answers what the browser visit renders: the
 // screenshots, the page's text, console, errors and status. Each page it
-// opens is tagged as an agent's check (@yaks/platform/bots `checking`), so
-// what the page reports breaking is filed like a person's.
+// opens is tagged as an agent's check (@yaks/platform/browser-visit
+// `asCheck`), so what the page reports breaking is filed like a person's.
 //
 // Test accounts browse with their session cookie, or with none, to see a page
 // as a stranger does. A visit may bring the page's document as a checkout
@@ -22,11 +22,7 @@
 // origin held by the browser for that visit.
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { apex } from '@yaks/platform/host'
-import {
-  ADMIN as ADMIN_BOT,
-  checking,
-  isFleetAddress,
-} from '@yaks/platform/bots'
+import { ADMIN as ADMIN_BOT, isFleetAddress } from '@yaks/platform/bots'
 import {
   ADMIN,
   ADMIN_BROWSE,
@@ -48,6 +44,7 @@ import { CallError, refused } from '@yaks/tools/errors'
 import { browserRequestId } from '@yaks/trace/browser'
 import {
   allowed,
+  asCheck,
   bounded,
   BROWSE_MOST,
   browsePermissions,
@@ -385,15 +382,13 @@ let prepared = async (
   if (!token && !look && !adminPage(url, env)) {
     return json(403, 'admin_page', `choose an ${ADMIN} page on ${apex(env)}`)
   }
-  // Every page of ours the visit opens names the fleet's checks as its
-  // source, so its page's report door files what it says broke, though
-  // Cloudflare verified the browser as a bot, and the funnel counts it apart
-  // from a person's (@yaks/platform/bots `CHECK`). A mockup is no page of
-  // ours, and is opened as named.
-  let mark = (href: string) =>
-    mockup == null ? checking(new URL(href, url).href) : href
-  let visit = {
-    url: mark(url),
+  // Every page of ours the visit opens is an agent's check
+  // (@yaks/platform/browser-visit `asCheck`), so its page's report door files
+  // what it says broke, though Cloudflare verified the browser as a bot, and
+  // the funnel counts it apart from a person's. A mockup is no page of ours,
+  // and is opened as named.
+  let opening = {
+    url,
     view: { ...PHONE, ...asked.view },
     cookies: mockup != null || asked.signedOut === true
       ? []
@@ -402,9 +397,7 @@ let prepared = async (
       : token
       ? held(token, env)
       : [await adminCookie(env, person)],
-    steps: steps.map((step) =>
-      'open' in step ? { ...step, open: mark(step.open) } : step
-    ),
+    steps,
     allow: browsePermissions(asked.allow),
     // axe-core belongs to app_preview. A browser visit reads the page and
     // takes the steps it was asked to take.
@@ -412,6 +405,7 @@ let prepared = async (
     ...html ? { html } : {},
     ...mockup != null ? { mockup } : {},
   }
+  let visit = mockup == null ? asCheck(opening) : opening
   if (allowed(visit) > BROWSE_MOST) {
     return json(
       400,

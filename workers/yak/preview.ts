@@ -179,6 +179,7 @@ import {
 } from './written.ts'
 import type { Objects } from '@yaks/blob'
 import {
+  asCheck,
   type Cookie,
   PREVIEW_VIEW,
   previewDelay,
@@ -1693,14 +1694,16 @@ let released = async (
     ctx,
     space,
     app,
-    {
+    // Tagged as a check, so what breaks on the released page is in
+    // `app_errors` though Cloudflare verifies this browser as a bot.
+    asCheck({
       url: at,
       view,
       cookies,
       steps,
       screenshot,
       scroll: !steps.length,
-    },
+    }),
     true,
     beside,
   ).catch((error) => {

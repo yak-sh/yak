@@ -9,6 +9,7 @@ import { type Clock, type Hold, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { browserRequestId } from '@yaks/trace/browser'
 import { nearest } from '@yaks/vocab'
+import { checking } from './bots.ts'
 import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
@@ -147,6 +148,32 @@ export type Step =
   | { push: unknown }
   | { offline: boolean }
   | { eval: string }
+
+/** A visit as one of our own checks makes it: every page it opens is tagged
+ * (bots.ts `checking`), so what breaks there is filed and the funnel counts
+ * it apart from a person's.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { asCheck } from '@yaks/platform/browser-visit'
+ *
+ * equal(asCheck({ url: 'https://x.test/a/', steps: [{ open: 'b' }] }), {
+ *   url: 'https://x.test/a/?utm_source=agent-check',
+ *   steps: [{ open: 'https://x.test/a/b?utm_source=agent-check' }],
+ * })
+ * ```
+ */
+export let asCheck = <V extends { url: string; steps?: Step[] }>(
+  visit: V,
+): V => ({
+  ...visit,
+  url: checking(visit.url),
+  steps: visit.steps?.map((step) =>
+    'open' in step
+      ? { ...step, open: checking(new URL(step.open, visit.url).href) }
+      : step
+  ),
+})
 
 export let PREVIEW_STEPS = 6
 export let PREVIEW_WAIT_EXAMPLE = 500

@@ -17,6 +17,7 @@ import {
   type Visit,
 } from '@yaks/platform/browser-visit'
 import { FIT } from '@yaks/platform/preview-fit'
+import { checking } from '@yaks/platform/bots'
 import { actions } from './browser/testing.ts'
 import { connector, fresh, type Kernel, seed } from './probe.ts'
 import { verify } from '@yaks/platform/token'
@@ -204,7 +205,7 @@ test('a preview with no current draft returns the live address and says why', as
 
 test('a preview with no current draft renders the private release signed in', async () => {
   let preview = await agent.answer('app_preview', { space, app: 'shut' })
-  equal(visits.at(-1)?.url, `https://${space}.${k.host}/shut/`)
+  equal(visits.at(-1)?.url, checking(`https://${space}.${k.host}/shut/`))
   assertStringIncludes(String(preview.text), 'No current draft is open.')
   assertStringIncludes(String(preview.text), 'as you see it signed in')
   assertStringIncludes(String(preview.text), 'The shut release')
@@ -213,7 +214,7 @@ test('a preview with no current draft renders the private release signed in', as
 test('a private release opens signed in as the caller, for its space alone', async () => {
   let said = await opened('shut')
   let visit = visits.at(-1)!
-  equal(visit.url, `https://${space}.${k.host}/shut/`)
+  equal(visit.url, checking(`https://${space}.${k.host}/shut/`))
   let [cookie] = visit.cookies!
   let claims = await verify(cookie.value, k.secret)
   equal([claims?.person, claims?.space], [owner.person, owner.eids[space]])
