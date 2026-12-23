@@ -624,11 +624,12 @@ test('archetype: stamps join the final set and value-only writes do not assign a
       },
     },
   }])
-  // Whom each pointer write named: an eid, or an integer id.
+  // Whom each pointer write named, an eid or an integer id: bound after the
+  // archetype it is set to.
   let pointed: unknown[] = []
   let d = spy(mem(), (sql, params) => {
     if (sql.startsWith('update "entity" set "archetype"')) {
-      pointed.push(params.at(-1))
+      pointed.push(params[1])
     }
   })
   let s = storage(d, v)
