@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { test } from '@yaks/testing'
-import { insert, render } from '@yaks/sql'
+import { insert } from '@yaks/sql'
 import { open } from './db.ts'
 import { mem } from './testing.ts'
 import { revision } from '@yaks/sql'
@@ -81,17 +81,13 @@ test('a file connection reads its versions once a transaction, and again after i
   let a = open(`${dir}/test.db`), b = open(`${dir}/test.db`)
   try {
     a.query(table('entity'))
-    let query = a.query, reads = 0
-    a.query = (s) => {
-      if (render(s).sql.includes('_version')) reads++
-      return query(s)
-    }
+    let version = a.version!, reads: string[] = []
+    a.version = (name) => (reads.push(name), version(name))
     let catalog = revision(a, 'catalog')
     unit(a, () => {
-      reads = 0
+      reads = []
       for (let i = 0; i < 10; i++) revision(a, 'catalog')
-      // One statement reads both versions.
-      assertEquals(reads, 1)
+      assertEquals(reads, ['schema_version', 'data_version'])
       a.query(insert('entity', { entity: 1 }))
       assert(revision(a, 'catalog') > catalog)
       catalog = revision(a, 'catalog')

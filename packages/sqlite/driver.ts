@@ -39,6 +39,12 @@ let naming =
 let render = (s: Stmt, v?: Vocab) =>
   renderStable(s, STOCK_VARIABLES, STOCK_DEPTH, v)
 
+// The version pragmas' text, written once.
+let VERSIONS = {
+  schema_version: render({ t: 'pragma', name: 'schema_version' }).sql,
+  data_version: render({ t: 'pragma', name: 'data_version' }).sql,
+}
+
 export let driver = (
   ran: (sql: string, params: Param[]) => Row[],
   opts: {
@@ -91,6 +97,7 @@ export let driver = (
     query,
     render,
     stored,
+    version: (name) => run(VERSIONS[name], [])[0]?.[name],
     inTransaction: opts.inTransaction,
     file: opts.file,
     statistics: opts.file ? 'sampled' : undefined,

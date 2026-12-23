@@ -51,6 +51,16 @@ let BOTH: Stmt = select({
   joins: [{ how: 'cross', src: call('pragma_data_version', [], 'd') }],
 })
 
+// The versions a check needs, from the engine where the driver reads them
+// there, else by a statement.
+let versionsOf = (driver: Driver, schema: boolean, data: boolean) =>
+  driver.version
+    ? {
+      schema_version: schema ? driver.version('schema_version') : undefined,
+      data_version: data ? driver.version('data_version') : undefined,
+    }
+    : driver.query(schema && data ? BOTH : schema ? SCHEMA : DATA)[0]
+
 // By connection (`Driver.connection`), and the drivers already speaking into
 // each one's state.
 let held = new WeakMap<object, State>()
@@ -272,9 +282,7 @@ export function revision(
     let inside = state.scopes.length > 0
     let schema = !(inside && state.seen.schema)
     let data = scope != 'schema' && !(inside && state.seen.data)
-    let versions = schema || data
-      ? driver.query(schema && data ? BOTH : schema ? SCHEMA : DATA)[0]
-      : undefined
+    let versions = schema || data ? versionsOf(driver, schema, data) : undefined
     if (schema) {
       let schemaVersion = versions?.schema_version
       if (schemaVersion !== state.schemaVersion) {

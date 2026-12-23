@@ -3,15 +3,7 @@ import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { Unknown } from '@yaks/vocab'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { type Bundle, graph } from '@yaks/graph'
-import {
-  among,
-  col,
-  compile,
-  type Driver,
-  render,
-  select,
-  table,
-} from '@yaks/sql'
+import { among, col, compile, type Driver, select, table } from '@yaks/sql'
 import { absent, and, or, parse, present } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { mem, seedIdentities, shop, spy } from './testing.ts'
@@ -437,12 +429,11 @@ test('archetype plans and gathers observe commits from another SQLite handle', a
     // Read units on a file are deferred; the peer may commit while the
     // reader keeps the snapshot its catalog and entity query share.
     file: true,
-    query: (s) => {
-      let result = db.query(s)
+    version: (name) => {
+      let result = db.version!(name)
       // The planner consults the connection's data version; a
       // commit landing right after it is the race this test stages.
-      let sql = render(s).sql
-      if (db == first && sql.includes('data_version')) {
+      if (db == first && name == 'data_version') {
         let hook = afterCatalog
         afterCatalog = undefined
         hook?.()
@@ -486,6 +477,7 @@ test('archetype plans and gathers observe commits from another SQLite handle', a
       assert(!(out instanceof Promise))
     }
     assertEquals(reader.rows('.marker .count'), [{ value: '', n: 1 }])
+    assertEquals(afterCatalog, undefined)
     assertEquals(reader.rows('.marker .count'), [{ value: '', n: 3 }])
     first.query({ t: 'drop', kind: 'table', name: 'marker' })
     let smaller = loadVocab([...shop.docs, archetypeDoc])

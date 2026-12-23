@@ -117,6 +117,13 @@ export type Driver = {
    * another (`{ ...driver }`) holds the same one.
    */
   stored?: { v?: Vocab }
+  /**
+   * One of SQLite's version pragmas, read from the engine itself: what
+   * {@link revision} asks in every transaction on a file. It is no statement
+   * of a caller's, so nothing renders, traces or hears it. A driver that
+   * leaves it out is asked by {@link query}.
+   */
+  version?: (name: 'schema_version' | 'data_version') => unknown
   /** The connection supplies component relations under their logical names. */
   views?: boolean
   /**
