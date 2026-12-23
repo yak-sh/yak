@@ -11,6 +11,7 @@ import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { operatorFrames, operatorRequest } from './operator-host.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
+import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
 import { rootOf } from '@yaks/platform/operator-root'
 import { platform } from './testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -207,12 +208,16 @@ test('request and transcript doors hide other people’s requests and tasks', as
 })
 
 test('the Dashboard shows only the member’s own pending requests, excluding automatic repairs', async () => {
-  let rows = (await read(ada, 'fixes')).body
-  assertEquals(
-    rows.map((r: { request: string }) => r.request).sort(),
-    [pending, request].sort(),
-  )
-  assertEquals((await read(bea, 'fixes')).body, [])
+  let fixes = async (person: string, at = space) =>
+    fixesOf(
+      await asking(store, { person, space })(
+        operatorFixes(at),
+      ) as Bundle[],
+      at,
+    ).map((f) => f.request).sort()
+  assertEquals(await fixes(ada), [pending, request].sort())
+  assertEquals(await fixes(bea), [])
+  assertEquals(await fixes(ada, unknown), [])
 })
 
 test('only a repair underway in the space counts, even for a different member', async () => {

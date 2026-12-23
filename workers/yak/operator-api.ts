@@ -104,6 +104,17 @@ export type Seating = {
 let personal = (asked: string) =>
   asked == UPDATE_WAITING || cardsSpace(asked) != undefined
 
+// The line a posted `/query` asks, or none for a body that is not one, which
+// @yaks/api refuses.
+let lineIn = (body: string): string => {
+  try {
+    let said = JSON.parse(body)
+    return String(said?.q ?? '')
+  } catch {
+    return ''
+  }
+}
+
 /** @yaks/api over `store`, its sockets among the object's (`ctx`). */
 export let operatorApi = (
   store: OperatorStore,
@@ -113,19 +124,28 @@ export let operatorApi = (
 ) => {
   let subs = subscriptions(store.g)
   let renewals = arm && socketRenewals(arm, { now: clock.now, keep: hold })
+  // What a person's Dashboard asks of the store, on its socket and its
+  // `/query` alike: their Updates cards, and their own requests in progress.
+  let cardsRead = async (asked: string, read?: ReadOpts) => {
+    let person = read?.person, space = await spaceOf(store)
+    if (!person || !space || cardsSpace(asked) != space) return []
+    let { updates } = await updatesOf(store, person, space, 50)
+    return updateRows(person, space, updates)
+  }
+  let fixesRead = async (asked: string, read?: ReadOpts) => {
+    let person = read?.person, space = await spaceOf(store)
+    if (!person || !space || fixesSpace(asked) != space) return []
+    let { fixesIn } = await import('./operator-host.ts')
+    return fixRows(person, space, await fixesIn(store, person, clock.now()))
+  }
   let waiting = computed(store.g, {
     affects: (bundles) => movesUpdates(store, bundles),
     hold,
     clock,
     read: async (line, read) => {
+      if (cardsSpace(line) != undefined) return cardsRead(line, read)
       let person = read?.person, space = await spaceOf(store)
       if (!person || !space) return []
-      let asked = cardsSpace(line)
-      if (asked != undefined) {
-        if (asked != space) return []
-        let { updates } = await updatesOf(store, person, space, 50)
-        return updateRows(person, space, updates)
-      }
       let count = await waitingOf(store, person, space)
       return [waitingBundle(person, { space, slug: '', count })]
     },
@@ -231,12 +251,7 @@ export let operatorApi = (
       ),
     hold,
     clock,
-    read: async (asked, read) => {
-      let person = read?.person, space = await spaceOf(store)
-      if (!person || !space || fixesSpace(asked) != space) return []
-      let { fixesIn } = await import('./operator-host.ts')
-      return fixRows(person, space, await fixesIn(store, person, clock.now()))
-    },
+    read: fixesRead,
     tags: { request: 'Operator fixes' },
   })
   // Whether each person holds a seat, as the directory last said for their
@@ -392,6 +407,15 @@ export let operatorApi = (
     let said = request.method == 'POST'
       ? await request.clone().text()
       : new URL(request.url).searchParams.get('q') ?? ''
+    if (!who.contentApp) {
+      let line = request.method == 'POST' ? lineIn(said) : said
+      let read = cardsSpace(line) != undefined
+        ? cardsRead
+        : fixesSpace(line) != undefined
+        ? fixesRead
+        : undefined
+      if (read) return Response.json(await read(line, { person: who.person }))
+    }
     let wait = /\b(attachment|artifact)\b/.test(said) && await owned()
     return wait || await as(who)(request)
   }

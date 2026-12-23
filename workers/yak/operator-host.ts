@@ -3098,9 +3098,6 @@ export let operatorRequest = async (
     let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
     return Response.json(await activeRepairs(store.g, spaceId, ids))
   }
-  if (path == '/operator/fixes') {
-    return Response.json(await fixesIn(store, person ?? ''))
-  }
   // The skills the space keeps, as the person reads them, for their
   // connected Claude (operator-skills.ts).
   if (path == '/operator/skills') {

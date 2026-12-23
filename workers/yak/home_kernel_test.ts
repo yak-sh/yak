@@ -566,7 +566,7 @@ test('the dashboard sends its frame while every Builder is still reading Updates
     let original = builder.fetch
     builder.fetch = async (req) => {
       let path = new URL(req.url).pathname
-      if (path == '/operator/updates' || path == '/operator/fixes') {
+      if (path == '/operator/updates' || path == '/api/query') {
         if ((await req.clone().text()).includes('"count":true')) {
           counts.push(slug)
         }

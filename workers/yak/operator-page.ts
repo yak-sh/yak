@@ -226,12 +226,7 @@ import {
   SLOT,
 } from '@yaks/platform/app-canvas-view'
 import { appRows } from '@yaks/platform/side-rows'
-import {
-  agentWork,
-  type Fix,
-  fixRows,
-  suggestions,
-} from '@yaks/platform/dashboard'
+import { agentWork, operatorFixes, suggestions } from '@yaks/platform/dashboard'
 import {
   dashboardActivity,
   dashboardOf,
@@ -2960,7 +2955,9 @@ export let dashboardPage = async (
         .then((rows) => recent = rows),
       spared(
         'fixes',
-        operatorDoor(env, space, who, 'fixes', {}) as Promise<Fix[]>,
+        storeQuery(env, space, who, operatorFixes(space.eid)) as Promise<
+          Bundle[]
+        >,
         [],
       ),
       spared(
@@ -3028,7 +3025,7 @@ export let dashboardPage = async (
       return finish([
         ...rows,
         ...work,
-        ...fixRows(person, space.eid, fixes),
+        ...fixes,
         ...(news?.read ?? []).flatMap((r) => [
           ...updateRows(person, r.space.eid, r.cards),
           ...offerRows(person, r.space.eid, r.offers),

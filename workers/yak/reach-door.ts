@@ -55,7 +55,7 @@ import {
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE, personLine } from '@yaks/platform/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
-import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
+import { cardsSpace } from '@yaks/dashboard/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/platform/operator-drafts'
 import { talkAsked, warmTalk } from '@yaks/platform/operator-talk'
 import {
@@ -72,19 +72,13 @@ import {
   settingsSpace,
   settingsWrite,
 } from '@yaks/platform/operator-settings'
-import type { Update } from '@yaks/platform/update-rows'
 import {
   matchesAsked,
   matchesRow,
   pickOf,
 } from '@yaks/platform/operator-matches'
 import { matchesOf } from './matches.ts'
-import {
-  dismissing,
-  type Fix,
-  fixesSpace,
-  fixRows,
-} from '@yaks/platform/dashboard'
+import { dismissing, fixesSpace } from '@yaks/platform/dashboard'
 import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
 import { repairStatus } from './app-errors.ts'
 import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
@@ -131,6 +125,7 @@ import {
   seated,
   settingsAt,
   SPACE,
+  storeQuery,
 } from './build-door.ts'
 import { choicesFor } from './operator-settings.ts'
 import { caught, defect } from '@yaks/workerd/defects'
@@ -411,31 +406,19 @@ export let reachDoor = async (
       let line = q.get('q') ?? ''
       let repairs = repairsSpace(line)
       if (repairs != undefined) return Response.json(await repairsOf(repairs))
-      let fixing = fixesSpace(line)
-      if (fixing != undefined) {
-        let seat = await seatIn(fixing)
-        if (!seat) return Response.json([])
-        let fixes = await operatorDoor(
-          env,
-          seat.space,
-          { ...who, role: seat.role },
-          'fixes',
-          {},
-        ) as Fix[]
-        return Response.json(fixRows(person, fixing, fixes))
-      }
-      let cards = cardsSpace(line)
-      if (cards != undefined) {
-        let seat = await seatIn(cards)
-        if (!seat) return Response.json([])
-        let { updates } = await operatorDoor(
-          env,
-          seat.space,
-          { ...who, role: seat.role },
-          'updates',
-          {},
-        ) as { updates: Update[] }
-        return Response.json(updateRows(person, cards, updates))
+      let theirs = fixesSpace(line) ?? cardsSpace(line)
+      if (theirs != undefined) {
+        let seat = await seatIn(theirs)
+        return Response.json(
+          seat
+            ? await storeQuery(
+              env,
+              seat.space,
+              { ...who, role: seat.role },
+              line,
+            )
+            : [],
+        )
       }
       let visits = visitsOf(line)
       if (visits) return Response.json(await visits.read())
