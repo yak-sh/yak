@@ -4,7 +4,7 @@
 // a name whose DNS is ours is attached the way a bought one is, since the
 // platform writes every record either one needs.
 import type { Bundle } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { pause } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
@@ -15,13 +15,14 @@ import {
   said,
   sentence,
   type SettlePorts,
+  unzoned,
   type Zones,
 } from '@yaks/domains/zone'
 import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
 import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { stamp } from './directory.ts'
+import { hostsAt, stamp } from './directory.ts'
 import { meta } from './speaks.ts'
 import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
 import {
@@ -182,12 +183,14 @@ export let connecting = (
 ): Omit<SettlePorts, 'zones' | 'resolve'> => ({
   graph,
   origin: `origin.saas.${hostApex(env)}`,
-  hosts: async (domain) =>
-    (await Promise.all(
-      [domain, `www.${domain}`].map((n) =>
-        graph.read(line`.hostname.name=${n}&?verified&?trashed`)
-      ),
-    )).flat()
+  // Only the names `space` holds: its zone is not written for whoever has
+  // attached a name of the domain since.
+  hosts: async (domain, space) =>
+    (await graph.read(
+      line`.hostname.name=${[domain, `www.${domain}`]}&${
+        sub(hostsAt(line`=${space}`))
+      }&?verified&?trashed`,
+    ))
       .filter((b: Bundle) => b.hostname && !b.trashed)
       .map((b) => {
         let h = b.hostname as {
@@ -206,7 +209,9 @@ export let connecting = (
           verification: h.verification,
           verified: b.verified,
         }
-      }),
+      })
+      // The bare name first.
+      .sort((a, b) => a.name.length - b.name.length),
   attach: attachMoving(env, graph),
   answers: async (url) => ((await got(env, url))?.status ?? 500) < 500,
   sends: async (url) => {
@@ -224,6 +229,14 @@ export let zonePorts = (env: Env, graph?: Graph): SettlePorts => ({
   resolve: (name, type) => lookup(env, name, type),
 })
 
+/** Remove the zone made for `space` for the domain `name`, as it is released
+ * for good (@yaks/domains/zone `unzoned`). A platform with no zones has
+ * none. */
+export let releaseZone = async (env: Env, space: string, name: string) => {
+  if (!env.CF_REGISTRAR_TOKEN) return
+  await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, { name, space })
+}
+
 /** Each domain `space` connected by its nameservers, at a glance
  * (@yaks/domains/zone `glanced`), by name. One that cannot be read just now
  * is getting ready, and the tracker hears why. */
@@ -231,7 +244,9 @@ export let zonedOf = async (
   env: Env,
   space: string,
 ): Promise<Map<string, Glanced>> => {
-  let rows = await graphOf(env).read(line`.domain_zone.space=${space}`)
+  let rows = await graphOf(env).read(
+    line`.domain_zone.space=${space}&!trashed`,
+  )
   let ports = {
     zones: zonesOf(env),
     resolve: (name: string, type: Parameters<SettlePorts['resolve']>[1]) =>

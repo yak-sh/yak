@@ -1,10 +1,14 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { matcher } from '@yaks/match'
+import { loadVocab } from '@yaks/vocab'
+import { domainsDoc } from './vocab.ts'
 import type { Answer, Resolve } from './doh.ts'
 import type { Rec } from './mod.ts'
 import {
   connected,
+  Full,
   glanced,
   kept,
   lacking,
@@ -209,8 +213,26 @@ test('a glance says where a domain stands and the one thing its owner does next'
   equal(nextStep(done, 'ada.com'), 'Live.')
 })
 
+// The directory's words a connected domain is kept in, and the trash.
+let vocab = loadVocab([
+  domainsDoc,
+  { $defs: { trashed: { component: true, type: 'object' } } },
+])
+
+// Each bundle written onto the row of its eid, as a store patches one.
+let patched = (rows: Bundle[], bundles: Bundle[]) => {
+  for (let { entity, ...comps } of bundles) {
+    let row = rows.find((r) => r.entity.eid == entity.eid) ??
+      rows[rows.push({ entity }) - 1]
+    for (let [name, comp] of Object.entries(comps)) {
+      if (comp === null) delete row[name]
+      else row[name] = { ...row[name] as object, ...comp as object }
+    }
+  }
+}
+
 // A provider's account in memory, saying each thing it was asked to do, and a
-// graph of plain bundles read by `domain_zone.name`.
+// graph of plain bundles.
 let world = (
   resolve: Resolve,
   { scanned = [], held = false }: { scanned?: Rec[]; held?: boolean } = {},
@@ -218,6 +240,7 @@ let world = (
   let zones = new Map<string, Standing & { records: Rec[] }>()
   let rows: Bundle[] = []
   let did: string[] = []
+  let wrote: Bundle[] = []
   let p: ZonePorts = {
     resolve,
     zones: {
@@ -251,16 +274,14 @@ let world = (
       },
     },
     graph: {
-      read: (q) => {
-        let name = /^\.domain_zone\.name="?(.*?)"?$/.exec(String(q))![1]
-        return Promise.resolve(
-          rows.filter((b) => (b.domain_zone as { name: string }).name == name),
-        )
+      read: (q) => Promise.resolve(matcher(q, vocab)(rows)),
+      apply: (bundles) => {
+        wrote.push(...bundles)
+        return Promise.resolve(patched(rows, bundles))
       },
-      apply: (bundles) => Promise.resolve(void rows.push(...bundles)),
     },
   }
-  return { p, zones, rows, did }
+  return { p, zones, rows, did, wrote }
 }
 
 let w = world(dns(...ada), { scanned: [mx] })
@@ -322,7 +343,7 @@ test('a domain another account holds is held, and gets no row', async () => {
   let { p, rows } = world(dns(...ada), { held: true })
   let got = await connected(p, { name: 'ada.com', space: 'space-a' })
   equal(got.stands, 'held')
-  equal(rows, [])
+  equal(rows.filter((b) => b.domain_zone), [])
 })
 
 test('a domain another space connected is refused', async () => {
@@ -332,10 +353,56 @@ test('a domain another space connected is refused', async () => {
   equal(w.did, after)
 })
 
+test('a zone no row names is refused and left alone', async () => {
+  let { p, zones, rows, did } = world(dns(...ada))
+  zones.set('ada.com', { ...zone, id: 'theirs', records: [] })
+  let refused = await connected(p, { name: 'ada.com', space: 'space-a' })
+    .catch((e) => e)
+  equal(refused instanceof CallError, true)
+  equal([did, rows], [[], []])
+})
+
+test('a zone is taken up by the space that bought its domain, once the registry holds it', async () => {
+  let { p, zones, rows } = world(dns(...ada))
+  zones.set('ada.com', { ...zone, id: 'ada.com', records: [] })
+  rows.push({
+    entity: { eid: 'order' },
+    domain_order: { name: 'ada.com', space: 'space-a' },
+  })
+  let asked = { name: 'ada.com', space: 'space-a' }
+  let early = await connected(p, asked).catch((e) => e)
+  equal(early instanceof CallError, true)
+  await p.graph.apply([{ entity: { eid: 'order' }, domain_registered: {} }])
+  equal((await connected(p, asked)).lacking, [])
+})
+
+test('a connect cut off once its zone was made finishes when run again', async () => {
+  let { p, zones } = world(dns(...ada))
+  let cut = async (name: string) => {
+    await p.zones.make(name)
+    throw new Error('cut off')
+  }
+  let asked = { name: 'ada.com', space: 'space-a' }
+  await connected({ ...p, zones: { ...p.zones, make: cut } }, asked)
+    .catch(() => {})
+  equal((await connected(p, asked)).lacking, [])
+  equal(lacking(mail, zones.get('ada.com')!.records, 'ada.com'), [])
+})
+
+test('a connect that gets no zone leaves no row', async () => {
+  let { p, rows } = world(dns(...ada))
+  let make = () => Promise.reject(new Full('the account takes no more'))
+  await connected({ ...p, zones: { ...p.zones, make } }, {
+    name: 'ada.com',
+    space: 'space-a',
+  }).catch(() => {})
+  equal(rows.filter((b) => b.domain_zone), [])
+})
+
 // A connected domain kept with nobody looking: its zone as the provider has
 // it, one hostname at the bare name, and what was told.
 let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
-  let { p, rows, did } = world(dns(...ada))
+  let { p, rows, did, wrote } = world(dns(...ada))
   let told: string[] = []
   let notes: string[] = []
   rows.push({ entity: { eid: 'row' }, domain_zone: { name: 'ada.com' } })
@@ -344,6 +411,7 @@ let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
     told,
     notes,
     rows,
+    wrote,
     p: {
       ...p,
       zones: {
@@ -396,7 +464,7 @@ test('a zone pending 25 days is removed with its hostnames, and the owners told'
   equal(await kept(k.p, about, now), 'removed')
   equal(k.did, ['remove z'])
   equal(k.told, ['space-a: ada.com was not connected'])
-  equal(k.rows.slice(1), cleared)
+  equal(k.wrote, cleared)
   ok(k.notes[0].includes('Nothing of that setup is left waiting'), k.notes[0])
 })
 
@@ -406,7 +474,7 @@ test('a hostname set up before stays, and the note names it', async () => {
   for (let was of [{ verification: { value: 'proof' } }, { stage: 'active' }]) {
     let k = keeping({ ...zone, made: made(26) }, was)
     equal(await kept(k.p, about, now), 'removed')
-    equal(k.rows.slice(1), [{ entity: { eid: 'row' }, domain_zone: null }])
+    equal(k.wrote, [{ entity: { eid: 'row' }, domain_zone: null }])
     ok(
       k.notes[0].includes('ada.com and www.ada.com are still on your Domains'),
       k.notes[0],
@@ -425,7 +493,7 @@ test('a zone the provider dropped is not called one never switched', async () =>
   equal(await kept(k.p, about, now), 'removed')
   equal(k.did, [])
   equal(k.told, ['space-a: ada.com is no longer connected'])
-  equal(k.rows.slice(1), cleared)
+  equal(k.wrote, cleared)
 })
 
 test('a zone the domain already names is not removed under it', async () => {
@@ -444,6 +512,31 @@ test('a zone is not removed where DNS does not say who has it', async () => {
   let resolve: Resolve = () => Promise.resolve({ Status: 2 })
   equal(await kept({ ...k.p, resolve }, about, now), 'waiting')
   equal([k.did, k.told], [[], []])
+})
+
+test('a domain_zone just written is left for its zone to be made', async () => {
+  let k = keeping()
+  let since = new Date(now - 60_000).toISOString()
+  equal(await kept(k.p, { ...about, since }, now), 'waiting')
+  equal([k.did, k.told], [[], []])
+})
+
+test('a space that holds no name of the domain is not told of its zone', async () => {
+  let k = keeping({ ...zone, made: made(26) })
+  let p = { ...k.p, hosts: () => Promise.resolve([]) }
+  equal(await kept(p, about, now), 'removed')
+  equal([k.did, k.told], [['remove z'], []])
+})
+
+test('a detached domain keeps its row only as long as its zone', async () => {
+  let detached = { ...about, trashed: true }
+  let held = keeping({ ...zone, active: true })
+  equal(await kept(held.p, detached, now), 'waiting')
+  equal([held.did, held.rows.length], [[], 1])
+  let gone = keeping()
+  let p = { ...gone.p, hosts: () => Promise.resolve([]) }
+  equal(await kept(p, detached, now), 'removed')
+  equal([gone.rows, gone.told], [[{ entity: { eid: 'row' } }], []])
 })
 
 test('a zone still inside its 25 days is left waiting', async () => {

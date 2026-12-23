@@ -147,7 +147,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         trashed: row.trashed,
       })),
     zones: async () =>
-      (await graph.read(line`.domain_zone`)).map((row) =>
+      (await graph.read(line`.domain_zone&!trashed`)).map((row) =>
         (row.domain_zone as { name: string }).name
       ),
     standing: async (name) => {
@@ -227,7 +227,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     // nameservers have changed, and a zone left pending 25 days put away
     // with the hostnames its setup wrote, its space's owners told.
     keep_domain_zones: async () => {
-      let rows = await graph.read(line`.domain_zone`)
+      let rows = await graph.read(line`.domain_zone&?trashed&?created`)
       if (!rows.length) return
       let tell = async (
         space: string,
@@ -247,7 +247,16 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           ? zone.space
           : (zone.space as { eid: string }).eid
         try {
-          await kept(zp, { eid: row.entity.eid, name: zone.name, space }, now)
+          let since = (row.created as { at?: string } | undefined)?.at
+          let trashed = !!row.trashed
+          let of = {
+            eid: row.entity.eid,
+            name: zone.name,
+            space,
+            since,
+            trashed,
+          }
+          await kept(zp, of, now)
         } catch (error) {
           caught(error, { request: 'keep domain zones', domain: zone.name })
         }

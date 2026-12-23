@@ -1,4 +1,7 @@
 import { equal, test } from '@yaks/testing'
+import { matcher } from '@yaks/match'
+import { loadVocab } from '@yaks/vocab'
+import { domainsDoc } from './vocab.ts'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
@@ -42,6 +45,24 @@ test('a hostname is read as forgivingly as a person pastes it', () => {
 // A DNS provider's account and DNS in memory: the zones it holds with their
 // records, what DNS answers, the `domain_zone` rows, the URLs that answer,
 // and what was done.
+// The directory's words a connected domain is kept in, and the trash.
+let vocab = loadVocab([
+  domainsDoc,
+  { $defs: { trashed: { component: true, type: 'object' } } },
+])
+
+// Each bundle written onto the row of its eid, as a store patches one.
+let patched = (rows: Bundle[], bundles: Bundle[]) => {
+  for (let { entity, ...comps } of bundles) {
+    let row = rows.find((r) => r.entity.eid == entity.eid) ??
+      rows[rows.push({ entity }) - 1]
+    for (let [name, comp] of Object.entries(comps)) {
+      if (comp === null) delete row[name]
+      else row[name] = { ...row[name] as object, ...comp as object }
+    }
+  }
+}
+
 type Zoned = Standing & { records: Rec[] }
 let NUMBER: Record<string, number> = { NS: 2, MX: 15, TXT: 16, DS: 43 }
 let cloud = (answers: Answer[] = []) => {
@@ -147,23 +168,8 @@ let opened = (
     resolve: world.resolve,
     connecting: {
       graph: {
-        read: (q) => {
-          let [, prop, value] = /^\.domain_zone\.(\w+)="?(.*?)"?$/.exec(
-            String(q),
-          )!
-          return Promise.resolve(
-            world.rows.filter((b) =>
-              (b.domain_zone as Record<string, string> | null)?.[prop] == value
-            ),
-          )
-        },
-        apply: (bundles) => {
-          for (let b of bundles) {
-            world.rows = world.rows.filter((r) => r.entity.eid != b.entity.eid)
-            if (b.domain_zone) world.rows.push(b)
-          }
-          return Promise.resolve()
-        },
+        read: (q) => Promise.resolve(matcher(q, vocab)(world.rows)),
+        apply: (bundles) => Promise.resolve(patched(world.rows, bundles)),
       },
       origin: 'origin.saas.yaks.app',
       hosts: (domain) =>
@@ -433,7 +439,8 @@ test('connecting copies the mail records, and keeps www serving with the bare na
     [['www.ada.com', 'space', null], ['ada.com', 'space', 'www.ada.com']],
   )
   equal(w.rows.map((b) => b.domain_zone), [{ name: 'ada.com', space: 'space' }])
-  equal(w.rows[0].entity.eid, adaRows[1].eid)
+  // Its own entity, so a hostname that goes leaves it saying whose zone it is.
+  equal(adaRows.some((r) => r.eid == w.rows[0].entity.eid), false)
 })
 
 test('before the switch, status says it waits at the registrar and attaches nothing', () => {
@@ -506,12 +513,16 @@ test('a name below a domain, and one of ours, are refused', async () => {
   )
 })
 
-test('detaching a connected domain takes domain_zone off and leaves its zone', async () => {
+test('detaching a connected domain trashes its domain_zone, and connecting again takes it up', async () => {
   let world = cloud(ada)
   let rows: Attached[] = []
   let { p } = opened(rows, [], world)
   await tools(p).domain_connect({ hostname: 'ada.com' })
   await tools(p).domain_detach({ hostname: 'ada.com' })
-  equal(world.rows, [])
+  equal(world.rows.map((b) => !!b.trashed), [true])
   equal(world.held.has('ada.com'), true)
+  await tools(p).domain_connect({ hostname: 'ada.com' })
+  equal(world.rows.map((b) => [b.domain_zone, !!b.trashed]), [
+    [{ name: 'ada.com', space: 'space' }, false],
+  ])
 })

@@ -196,6 +196,8 @@ let changed = (
       tx.read(line`.grant.app=${o.app}&.grant.person=${o.giver}`),
       tx.read(line`.edge.from=${o.app}&.uses`),
       tx.read(line`.edge.to=${o.app}&.uses`),
+      tx.read(line`.hostname.serves=${o.app}&!hostname.space&?trashed`),
+      tx.read(line`.domain_zone.space=${o.from}&?trashed`),
     ]),
     (
       [
@@ -208,6 +210,8 @@ let changed = (
         grants,
         connections,
         attachments,
+        served,
+        zones,
       ],
     ): Bundle[] | Promise<Bundle[]> => {
       if (
@@ -261,7 +265,17 @@ let changed = (
           part(source, 'space')?.store ?? part(source, 'space')?.slug,
         )
         let former = part(app, 'former')
+        // A connected domain serving the app moves with it, and so does its
+        // zone.
+        let names = new Set(served.map((r) => part(r, 'hostname')?.name))
+        let moving = zones.filter((r) =>
+          names.has(part(r, 'domain_zone')?.name)
+        )
         return [
+          ...moving.map((r): Bundle => ({
+            entity: { eid: r.entity.eid },
+            domain_zone: { space: o.to },
+          })),
           {
             entity: { eid: o.app },
             app: {

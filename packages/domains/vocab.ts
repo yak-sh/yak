@@ -9,8 +9,8 @@ import manifest from './package.json' with { type: 'json' }
 /** The domains vocabulary: `domain_order{name, space, serves, checkout,
  * cents, live}`, its marks `domain_registered{at, expires}`,
  * `domain_refused{at, why}` and `domain_refunded{at, refund}`, the effects
- * `register_domain` and `renew_domains`, and `domain_zone{name, space}` on
- * a domain whose DNS yaks.app answers. */
+ * `register_domain` and `renew_domains`, and `domain_zone{name, space}`, the
+ * zone yaks.app made for a space's domain. */
 export let domainsDoc: VocabDoc = doc as VocabDoc
 
 /** What this package is: its manifest's description. */

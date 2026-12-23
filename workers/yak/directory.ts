@@ -535,6 +535,13 @@ export let walkTo = (slug: string, eid: string | Promise<string>): Walk => ({
   eid: Promise.resolve(eid),
 })
 
+/** The hostname rows the space at `at` holds: the ones naming it, and those
+ * naming no space that serve it or an app of its. */
+export let hostsAt = (at: Built): Built =>
+  line`((.hostname.space${sub(at)})|(.hostname.serves${
+    sub(at)
+  }&!hostname.space)|(.hostname.serves.app.space${sub(at)}&!hostname.space))`
+
 /** The walk to every space `person` has a seat in. */
 export let seatsOfPerson = (person: string): Pick<Walk, 'path'> => ({
   path: line`.members_space.member.person=${person}`,
@@ -4409,11 +4416,7 @@ export let directoryRows = (rows: {
     ): Promise<Host[]> => {
       let at = 'path' in space ? space.path : line`=${space.eid}`
       return (await query(
-        line`((.hostname.space${sub(at)})|(.hostname.serves${
-          sub(at)
-        }&!hostname.space)|(.hostname.serves.app.space${
-          sub(at)
-        }&!hostname.space))&?verified&?mail_domain&?trashed`,
+        line`${sub(hostsAt(at))}&?verified&?mail_domain&?trashed`,
       ))
         .map(hostOf)
     },

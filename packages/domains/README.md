@@ -384,47 +384,52 @@ fills.
   `switch`, `finishing`, `live` or `held`. `live` is the nameservers DNS answers
   now, and `host` whether the site answers at the domain.
 - `said(stands, { domain, registrar })`: that as one sentence for a person.
-- `connected(ports, { name, space, eid? })`: the whole prepare step: find or
-  make the zone, write `domain_zone` (on `eid`, the domain's own row, where
-  there is one), scan, survey, and write what is lacking. While the zone is
-  pending it copies the addresses and alias at the bare name and `www` too,
-  unproxied, so the old site still answers after the nameservers change. It
-  answers `{ stands,
-  nameservers, registrar, email, lacking }`, `lacking`
-  being what the zone could not be given. A second run makes and writes nothing.
-  A domain another space connected is refused. No zone is removed to make room:
-  where the account takes no more, `Full` is thrown, and which zone makes way is
-  a person's to decide.
-
+- `connected(ports, { name, space })`: the whole prepare step: write
+  `domain_zone`, find or make the zone, scan, survey, and write what is lacking.
+  While the zone is pending it copies the addresses and alias at the bare name
+  and `www` too, unproxied, so the old site still answers after the nameservers
+  change. It answers `{ stands, nameservers, registrar, email, lacking }`,
+  `lacking` being what the zone could not be given. A second run makes and
+  writes nothing, and a run cut off part way finishes. Refused, with nothing
+  changed: a domain another space connected or bought, and a zone already on the
+  account that no row says was made for `space`. No zone is removed to make
+  room: where the account takes no more, `Full` is thrown, and which zone makes
+  way is a person's to decide.
 - `settled(ports, {name, space}, zone, records)`: once the zone is active,
-  attach each hostname the domain has and write its proofs. A name that shows
-  nothing moves at once. Names still showing the old site wait until all would
-  serve over HTTPS at once, since one can be an alias of the other; their
-  certificates are validated by TXT meanwhile. Then the name that serves moves
-  before the one that sends to it: the old records come out of the zone and our
-  CNAME goes in, the old ones going back if that write fails. A hostname whose
-  CNAME already points at `ports.origin` is left alone.
+  attach each hostname `space` has at the domain and write its proofs. A name
+  that shows nothing moves at once. Names still showing the old site wait until
+  all would serve over HTTPS at once, since one can be an alias of the other;
+  their certificates are validated by TXT meanwhile. Then the name that serves
+  moves before the one that sends to it: the old records come out of the zone
+  and our CNAME goes in, the old ones going back if that write fails. A hostname
+  whose CNAME already points at `ports.origin` is left alone.
 - `checked(ports, {name, space})`: a look at a connected domain, which
   `domain_status` reads out: `stands` and `said`, the nameservers to set and the
   ones `seen`, whether `https://<domain>/` and `https://www.<domain>/` answer,
   and the zone's MX and TXT records DNS no longer answers (`mail.gone`). It runs
   `settled` when the zone is active.
-- `kept(ports, {eid, name, space}, now)`: the same with nobody looking, run
-  hourly by the host over `.domain_zone` rows. An active zone is settled. One
-  that has been active and is not now is left as it is, for the provider to drop
-  in its own time. One never active and pending past 25 days (`STALE`) is
-  removed, unless the domain names its nameservers by now, with `domain_zone`
-  taken off its row and the space's owners told (`putAway`). Where the provider
-  no longer has the zone, `domain_zone` comes off and the owners are told that
-  (`dropped`). Either way, hostnames still pending that nobody was asked to
-  prove are deleted with it; any other stays, and the note names it.
+- `kept(ports, {eid, name, space, since}, now)`: the same with nobody looking,
+  run hourly by the host over `.domain_zone` rows. An active zone is settled.
+  One that has been active and is not now is left as it is, for the provider to
+  drop in its own time. One never active and pending past 25 days (`STALE`) is
+  removed, unless the domain names its nameservers by now. Once a zone is gone,
+  removed here (`putAway`) or by the provider (`dropped`), its `domain_zone` is
+  removed. Hostnames still pending that nobody was asked to prove are deleted
+  with it; any other stays, and the note names it. The owners are told where the
+  space held a name of the domain. One written in the last hour with no zone yet
+  is left. A detached domain's (`trashed`) is left while its zone stands, then
+  removed with nobody told.
+- `unzoned(ports, {name, space})`: as `space` releases a domain for good, remove
+  the zone made for it and its `domain_zone`. Any other zone is left: another
+  space's, one no row names, and a bought domain's.
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
   rows: `www.<domain>` serving and the bare name sending to it, or the other way
   round where `https://www.<domain>/` redirects to the bare name today, since a
   browser that kept that redirect would loop. Where the account takes no more
   zones, the caller is told so and the host's tracker hears. `domain_detach` of
-  a connected domain takes `domain_zone` off and leaves the zone until the
-  hostname is purged.
+  a connected domain puts its `domain_zone` in the trash, still saying whose the
+  zone is, and leaves the zone, so its records go on answering. `domain_connect`
+  again takes it out.
 
 ```ts
 import { lacking, said, stands } from '@yaks/domains/zone'

@@ -6,9 +6,12 @@
  * the `Resolve` of `./doh`, and the DNS provider that holds the zone as a
  * {@link Zones} port, which @yaks/cloudflare/zones fills.
  *
- * `domain_zone{name, space}` on the domain's row says yaks.app answers the
- * domain's DNS. Whether the zone is pending or live, and its nameservers, are
- * read from the port by name and never stored.
+ * `domain_zone{name, space}` says the domain's zone was made for a space. It
+ * is written before the zone is made and removed only with it, going to the
+ * trash while the domain is detached. A space takes over only a zone its own
+ * `domain_zone` or `domain_order` names, and removes only one made for it.
+ * Whether the zone is pending or live, and its nameservers, are read from the
+ * port by name and never stored.
  *
  * @module
  */
@@ -327,32 +330,74 @@ let SITE = ['A', 'AAAA', 'CNAME']
 let sited = (records: Rec[], name: string): boolean =>
   records.some((r) => SITE.includes(r.type) && plain(r.name) == name)
 
-/** Prepare `name` for its nameservers to be switched: make its zone where the
- * account has none, write `domain_zone` (on `eid`, the domain's own row, where
- * there is one), have the provider scan, and write the live records the zone
- * lacks. Run again it makes nothing twice. A domain another space connected is
- * refused. No zone is removed to make room: an account that takes no more
- * throws {@link Full}. */
+// What a reference reads back as: an eid, or the entity it names.
+let idOf = (v: unknown): string | undefined =>
+  typeof v == 'string' ? v : (v as { eid?: string } | null | undefined)?.eid
+
+// The orders for `domain` here that hold it or may yet: each one's space, and
+// whether the registry holds it, which is when its zone is made.
+let buyers = async (graph: ZonePorts['graph'], domain: string) =>
+  (await graph.read(
+    line`.domain_order.name=${domain}&!domain_refused&?domain_registered`,
+  )).map((b) => ({
+    space: idOf((b.domain_order as { space?: unknown }).space),
+    held: !!b.domain_registered,
+  }))
+
+let elsewhere = (domain: string) =>
+  new CallError('conflict', `${domain} is already connected in another space`)
+
+/** Prepare `name` for its nameservers to be switched: write `domain_zone`,
+ * make its zone where the account has none, have the provider scan, and write
+ * the live records the zone lacks. Run again it makes nothing twice, and one
+ * cut off part way finishes. Refused, with nothing changed: a domain another
+ * space connected or bought, and a zone already on the account that was not
+ * made for `space`. No zone is removed to make room: an account that takes no
+ * more throws {@link Full}. */
 export let connected = async (
   p: ZonePorts,
-  { name, space, eid }: { name: string; space: string; eid?: string },
+  { name, space }: { name: string; space: string },
 ): Promise<Connected> => {
   let domain = plain(name)
-  let [row] = await p.graph.read(line`.domain_zone.name=${domain}`)
-  let owner = (row?.domain_zone as { space?: string } | undefined)?.space
-  if (owner && owner != space) {
-    throw new CallError(
-      'conflict',
-      `${domain} is already connected in another space`,
-    )
-  }
-  let [survey, ns, had] = await Promise.all([
+  let [row] = await p.graph.read(line`.domain_zone.name=${domain}&?trashed`)
+  let owner = idOf((row?.domain_zone as { space?: unknown } | undefined)?.space)
+  if (owner && owner != space) throw elsewhere(domain)
+  let [survey, ns, had, bought] = await Promise.all([
     surveyed(p.resolve, domain),
     p.resolve(domain, 'NS'),
     p.zones.standing(domain),
+    buyers(p.graph, domain),
   ])
-  let zone = had ?? await p.zones.make(domain)
+  // A zone already there with no `domain_zone` of this space's is used only
+  // where this space bought the domain.
+  if (had && !owner) {
+    if (bought.some((o) => o.space != space)) throw elsewhere(domain)
+    if (!bought.some((o) => o.held)) {
+      throw new CallError(
+        'conflict',
+        `${domain} cannot be connected: we already hold DNS for it that was ` +
+          'not set up for this space. Nothing has changed. domain_attach ' +
+          'still serves a domain whose owner adds its records.',
+      )
+    }
+  }
+  // The row before the zone, so no zone is left that no space can claim.
+  let eid = row?.entity.eid ?? mint()
+  if (!row) {
+    await p.graph.apply([{
+      entity: { eid },
+      domain_zone: { name: domain, space },
+    }])
+  }
+  // No zone, no row. Where the provider can't say whether it made one, the row
+  // stays, and `kept` looks again.
+  let unmade = () => p.graph.apply([{ entity: { eid }, domain_zone: null }])
+  let zone = had ?? await p.zones.make(domain).catch(async (e) => {
+    if (!await p.zones.standing(domain).catch(() => true)) await unmade()
+    throw e
+  })
   if ('held' in zone) {
+    await unmade()
     return {
       stands: 'held',
       nameservers: [],
@@ -360,12 +405,8 @@ export let connected = async (
       lacking: [],
     }
   }
-  if (!row) {
-    await p.graph.apply([{
-      entity: { eid: eid ?? mint() },
-      domain_zone: { name: domain, space },
-    }])
-  }
+  // Connected again after a detach, the row comes out of the trash.
+  if (row?.trashed) await p.graph.apply([{ entity: { eid }, trashed: null }])
   if (!had) await p.zones.scan(zone.id)
   let held = await p.zones.list(zone.id)
   let missing = lacking(survey.records, held, domain)
@@ -414,8 +455,8 @@ export type Served = {
 export type SettlePorts = ZonePorts & {
   /** the name a site record points at, `origin.saas.<platform>` */
   origin: string
-  /** the live hostnames the host keeps at a domain and its `www` */
-  hosts: (domain: string) => Promise<Served[]>
+  /** the live hostnames `space` holds at a domain and its `www` */
+  hosts: (domain: string, space: string) => Promise<Served[]>
   /** attach a hostname to the place it serves and answer the records its DNS
    * needs now: its proofs, mail and the site record at `origin`. While the
    * name is still `showing` its old site, its certificate is validated ahead
@@ -448,7 +489,7 @@ export let settled = async (
   zone: Standing,
   records: Rec[],
 ): Promise<boolean> => {
-  let hosts = (await p.hosts(plain(name))).filter((h) => h.serves)
+  let hosts = (await p.hosts(plain(name), space)).filter((h) => h.serves)
     .sort((a, b) => Number(!!a.to) - Number(!!b.to))
   let ours = (r: Rec, host: string) =>
     r.type == 'CNAME' && plain(r.name) == host &&
@@ -595,22 +636,40 @@ export let dropped = (domain: string, left: string[]): Note => ({
     'you are given then, which may not be the ones from before.',
 })
 
+// How long a `domain_zone` with no zone is taken for one still being made.
+let MAKING = 3_600_000
+
 /** Keep one connected domain with nobody looking, at `now` (ms): put its site
  * on its zone once the zone is active. A zone never active that has waited 25
  * days for its nameservers is removed, unless the domain names them by now.
  * One that has been active is left for its provider to keep or drop. Once a
- * zone is gone, removed here or by its provider, take `domain_zone` off the
- * row and `tell` the space's owners. Where every hostname is still pending and
- * none has been asked to prove it is theirs, they are only what
- * {@link connected}'s caller wrote, so they are deleted too; otherwise they
- * stay and the note names them. Answers what it did. */
+ * zone is gone, removed here or by its provider, remove its `domain_zone`.
+ * Where every hostname the space holds at the domain is still pending and none
+ * has been asked to prove it is theirs, they are only what {@link connected}'s
+ * caller wrote, so they are deleted too; otherwise they stay and the note names
+ * them. The owners are told where the space held a name of the domain. `since`
+ * is when the row was written: one just written with no zone is left for
+ * `connected` to make it. A detached domain's row (`trashed`) is left while its
+ * zone stands, then removed with nobody told. Answers what it did. */
 export let kept = async (
   p: SettlePorts & { tell: (space: string, note: Note) => Promise<void> },
-  { eid, name, space }: { eid: string; name: string; space: string },
+  { eid, name, space, since, trashed }: {
+    eid: string
+    name: string
+    space: string
+    since?: string
+    trashed?: boolean
+  },
   now: number,
 ): Promise<'settled' | 'waiting' | 'removed'> => {
   let domain = plain(name)
   let zone = await p.zones.standing(domain)
+  // A detached domain's row stays as long as its zone does, and goes quietly.
+  if (trashed) {
+    if (zone) return 'waiting'
+    await p.graph.apply([{ entity: { eid }, domain_zone: null }])
+    return 'removed'
+  }
   if (zone?.active) {
     await settled(p, { name: domain, space }, zone, await p.zones.list(zone.id))
     return 'settled'
@@ -620,6 +679,7 @@ export let kept = async (
   if (zone && now - Date.parse(zone.made ?? '') <= STALE) return 'waiting'
   // A zone that does not say when it was made is not known to be stale.
   if (zone && !zone.made) return 'waiting'
+  if (!zone && now - Date.parse(since ?? '') < MAKING) return 'waiting'
   if (zone) {
     // A domain can have switched before its provider sees it, and removing
     // the zone then takes it off the air. A failed lookup does not say it
@@ -630,7 +690,7 @@ export let kept = async (
     if (named || ![0, 3].includes(ns.Status)) return 'waiting'
     await p.zones.remove(zone.id)
   }
-  let hosts = await p.hosts(domain)
+  let hosts = await p.hosts(domain, space)
   let unasked = hosts.every((h) =>
     h.stage == 'pending' && !h.verified && !h.verification?.value
   )
@@ -640,6 +700,26 @@ export let kept = async (
     ...gone.map((eid) => ({ entity: { eid }, tombstone: {} })),
   ])
   let left = unasked ? [] : hosts.map((h) => h.name)
-  await p.tell(space, (zone ? putAway : dropped)(domain, left))
+  if (hosts.length) {
+    await p.tell(space, (zone ? putAway : dropped)(domain, left))
+  }
   return 'removed'
+}
+
+/** Remove the zone made for `space` for `name`, and its `domain_zone`, as the
+ * space releases the domain for good: the zone first, so a run cut off
+ * finishes on the next. Any other zone is left: another space's, one no row
+ * names, and a bought domain's, which is the registry's to keep. */
+export let unzoned = async (
+  p: Pick<ZonePorts, 'zones' | 'graph'>,
+  { name, space }: { name: string; space: string },
+): Promise<void> => {
+  let domain = plain(name)
+  let [row] = await p.graph.read(
+    line`.domain_zone.name=${domain}&.domain_zone.space=${space}&?trashed`,
+  )
+  if (!row || (await buyers(p.graph, domain)).length) return
+  let zone = await p.zones.standing(domain)
+  if (zone) await p.zones.remove(zone.id)
+  await p.graph.apply([{ entity: { eid: row.entity.eid }, domain_zone: null }])
 }

@@ -125,7 +125,7 @@
       "component": true,
       "type": "object",
       "wire": false,
-      "description": "yaks.app answers this domain's DNS: a zone made for a domain its owner connects by switching its nameservers. Whether the zone is pending or live, and its nameservers, are read from the DNS provider by name, never stored",
+      "description": "yaks.app answers this domain's DNS: a zone made for a space, for a domain it connects by switching its nameservers. Its own entity, written before the zone is made and removed only with it, so it says whose the zone is. Whether the zone is pending or live, and its nameservers, are read from the DNS provider by name, never stored",
       "properties": {
         "name": {
           "$id": "urn:uuid:5298f958-5fec-4962-980a-f689b890654c",

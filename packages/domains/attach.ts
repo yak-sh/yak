@@ -585,11 +585,10 @@ export let domainTools = <
           }
         }
         p.reachable()
-        let eid = held[1]?.eid ?? mint()
         let serving = www
         let c = await connected(
           { ...p.connecting, zones: p.zones, resolve: p.resolve },
-          { name: domain, space: space.eid, eid },
+          { name: domain, space: space.eid },
         ).catch((e) => {
           failing(p, 'domain_connect')(e)
           throw refuse(
@@ -610,7 +609,7 @@ export let domainTools = <
           let at = new Date().toISOString()
           let mail = held[1]?.mail ?? await p.mail.place(domain)
           let row = (name: string, to: string | null, had?: R): Bundle => ({
-            entity: { eid: had?.eid ?? (name == domain ? eid : mint()) },
+            entity: { eid: had?.eid ?? mint() },
             hostname: {
               serves: aim,
               to,
@@ -956,7 +955,7 @@ export let domainTools = <
         // bare name and its www together.
         let zoned = new Set(
           (await p.connecting.graph.read(
-            line`.domain_zone.space=${space.eid}`,
+            line`.domain_zone.space=${space.eid}&!trashed`,
           )).map((b) => (b.domain_zone as { name: string }).name),
         )
         for (let row of rows) {
@@ -1073,14 +1072,15 @@ export let domainTools = <
           return { text: await p.purge(row), space }
         }
         // A connected domain is no longer one whose DNS the space asked us
-        // to answer. Its zone stays, so restoring it loses no record.
+        // to answer. Its zone stays, so restoring it loses no record, and its
+        // `domain_zone` goes to the trash, still saying whose the zone is.
         let [zone] = await p.connecting.graph.read(
-          line`.domain_zone.name=${name}`,
+          line`.domain_zone.name=${name}&.domain_zone.space=${space.eid}`,
         )
         if (zone) {
           await p.connecting.graph.apply([{
             entity: { eid: zone.entity.eid },
-            domain_zone: null,
+            trashed: {},
           }])
         }
         return { text: await p.trash(row), space }

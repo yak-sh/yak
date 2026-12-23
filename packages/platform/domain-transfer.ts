@@ -129,8 +129,13 @@ let accepted = (
       owns(tx, id(offer.giver), from),
       pending(tx, host),
       tx.read(line`.hostname.to=${name}`),
+      tx.read(
+        line`.domain_zone.name=${name}&.domain_zone.space=${from}&?trashed`,
+      ),
     ]),
-    ([held, source, target, giver, otherOffers, redirects]): Bundle[] => {
+    (
+      [held, source, target, giver, otherOffers, redirects, zones],
+    ): Bundle[] => {
       if (
         !held || held.space != from || !giver ||
         !live(source, 'space') || !live(target, 'space')
@@ -152,6 +157,11 @@ let accepted = (
         ...redirects.map((r) => ({
           entity: { eid: r.entity.eid },
           hostname: { to: null },
+        })),
+        // A connected domain's zone goes with its name.
+        ...zones.map((r) => ({
+          entity: { eid: r.entity.eid },
+          domain_zone: { space: to },
         })),
         ...otherOffers.filter((r) => r.entity.eid != transfer)
           .map((r) => receipt(r.entity.eid, 'withdrawn', at)),

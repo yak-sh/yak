@@ -4,9 +4,7 @@ import type { Directory, Host } from './directory.ts'
 import { release } from './domains.ts'
 import { unmail } from './domain-mail.ts'
 import type { Who } from './session.ts'
-import type { Env } from './env.ts'
-import { line } from '@yaks/query'
-import { graphOf, zonesOf } from './domain-zone.ts'
+import { releaseZone } from './domain-zone.ts'
 import { vouched } from './session.ts'
 
 export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
@@ -20,19 +18,6 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
     'can be restored. domain_attach with the same hostname restores it. ' +
     'Only an owner can permanently release it, through the confirmation page ' +
     'requested by domain_detach with purge: true.'
-}
-
-// The zone made for a domain connected by its nameservers goes with its
-// hostname. A bought domain's zone is the registry's to keep, and a platform
-// with no zones has none to remove.
-let unzoned = async (env: Env, name: string) => {
-  if (!env.CF_REGISTRAR_TOKEN) return
-  let graph = graphOf(env)
-  let [bought] = await graph.read(line`.domain_order.name=${name}`)
-  if (bought) return
-  let zones = zonesOf(env)
-  let zone = await zones.standing(name)
-  if (zone) await zones.remove(zone.id)
 }
 
 export let trashedDomain: Kind<Host> = {
@@ -52,7 +37,7 @@ export let trashedDomain: Kind<Host> = {
   act: async (env, dir, space, h, who) => {
     await release(env, h.name)
     await unmail(env, h.mail)
-    await unzoned(env, h.name)
+    await releaseZone(env, space.eid, h.name)
     let senders = (await dir.hosts(space)).filter((s) => s.to == h.name)
     await dir.apply({
       entities: [

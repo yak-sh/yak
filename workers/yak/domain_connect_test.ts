@@ -2,6 +2,7 @@
 // domain_connect makes its zone at the Cloudflare stand-in and copies its mail
 // records, domain_status says where the switch stands, and once the zone is
 // active the platform attaches both names and writes their records itself.
+import { assertRejects } from '@std/assert'
 import { equal, ok, test } from '@yaks/testing'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
@@ -14,13 +15,14 @@ import {
   onPlus,
   reach,
   seed,
+  spaceAct,
   unique,
   zoneRecords,
   zoneState,
 } from './probe.ts'
 import { stamp } from './directory.ts'
-import type { Env } from './env.ts'
 import { derivedEid } from '@yaks/graph/identity'
+import type { Env } from './env.ts'
 
 let env!: Env
 let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
@@ -193,6 +195,173 @@ test('a setup put away can be connected again', () => {
 
 test('detaching leaves the zone, and the domain is no longer connected', async () => {
   await agent.tool('domain_detach', { space: slug, hostname: domain })
-  equal(await meta(k).query(`.domain_zone.name=${domain}`), [])
+  let left = await meta(k).query(`.domain_zone.name=${domain}&?trashed`)
+  equal(left.map((r) => !!r.trashed), [true])
   ok(await zoneState(k, domain))
+})
+
+// Two spaces of one person, `mine` and `second`, and a neighbor's. On the
+// platform's account are three zones `mine` did not have made: a domain the
+// neighbor bought and has since released the hostname of, one the neighbor
+// connected, and one no row names, as the platform's other domains are.
+let mine = unique('mine')
+let second = unique('second')
+let us = await seed(k, [
+  { slug: mine, apps: ['menu'] },
+  { slug: second, apps: [] },
+])
+let neighbor = unique('neighbor')
+let them = await seed(k, [{ slug: neighbor, apps: [] }])
+await onPlus(k, us.eids[mine])
+let ours = connector(k, us.cookie)
+let zoned = async (name: string) => {
+  let made = await fetch(`${k.cloudflare}/zones`, {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  })
+  await made.body?.cancel()
+  return name
+}
+let bought = await zoned(`${unique('bought')}.com`)
+let taken = await zoned(`${unique('taken')}.com`)
+let unnamed = await zoned(`${unique('unnamed')}.com`)
+await stamp(env, {
+  entities: [
+    {
+      entity: { eid: crypto.randomUUID() },
+      domain_order: { name: bought, space: them.eids[neighbor], live: true },
+      domain_registered: { at: new Date().toISOString() },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      domain_zone: { name: taken, space: them.eids[neighbor] },
+    },
+  ],
+})
+await dnsMx(k, bought, '10 mx.fastmail.com.')
+let claims = (name: string, space: string) =>
+  meta(k).query(`.domain_zone.name=${name}&.domain_zone.space=${space}`)
+// `mine`'s owner confirms the release of a hostname in its trash.
+let purged = async (name: string) => {
+  let hosts = await k.dir.hosts((await k.dir.space(mine))!)
+  let { eid } = hosts.find((h) => h.name == name)!
+  let pressed = await k.at(
+    'yaks.app',
+    `/space/${mine}/confirm/domainerase/${eid}`,
+    {
+      method: 'POST',
+      headers: {
+        cookie: us.cookie,
+        origin: 'https://yaks.app',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ confirm: name }),
+    },
+  )
+  ok((await pressed.text()).includes('permanently released'))
+}
+// Attach a name to `mine`, put it in the trash and release it for good.
+let released = async (name: string) => {
+  await ours.tool('domain_attach', { space: mine, hostname: name })
+  await ours.tool('domain_detach', { space: mine, hostname: name })
+  await purged(name)
+}
+
+test('domain_connect leaves a zone another space bought as it was', async () => {
+  let before = await zoneRecords(k)
+  await assertRejects(
+    () => ours.tool('domain_connect', { space: mine, hostname: bought }),
+    Error,
+    'already connected in another space',
+  )
+  equal(await zoneRecords(k), before)
+  equal(await meta(k).query(`.domain_zone.name=${bought}`), [])
+})
+
+test('a confirmed purge leaves a zone another space connected', async () => {
+  await released(taken)
+  ok(await zoneState(k, taken))
+  equal((await claims(taken, them.eids[neighbor])).length, 1)
+})
+
+test('a zone no row names is neither connected nor removed by a purge', async () => {
+  await assertRejects(
+    () => ours.tool('domain_connect', { space: mine, hostname: unnamed }),
+    Error,
+    'not set up for this space',
+  )
+  await released(unnamed)
+  ok(await zoneState(k, unnamed))
+})
+
+test('a connected domain takes its zone along as it moves space', async () => {
+  let name = `${unique('moving')}.com`
+  await ours.tool('domain_connect', {
+    space: mine,
+    app: 'menu',
+    hostname: name,
+  })
+  await ours.tool('app_transfer', { space: mine, app: 'menu', to: second })
+  equal((await claims(name, us.eids[second])).length, 1)
+  let offered = await spaceAct(k, us, us.eids[second], {
+    offerDomain: { name, to: neighbor },
+  })
+  equal(offered.status, 200)
+  let [offer] = await meta(k).query(`.domain_transfer.name=${name}`)
+  let accepted = await k.at('yaks.app', `/${neighbor}/updates`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie: them.cookie, origin: 'https://yaks.app' },
+    body: new URLSearchParams({
+      transfer: offer.entity.eid,
+      answer: 'accept',
+    }),
+  })
+  await accepted.body?.cancel()
+  equal((await claims(name, them.eids[neighbor])).length, 1)
+})
+
+test('a confirmed purge removes the zone made for that space', async () => {
+  let name = `${unique('own')}.com`
+  await ours.tool('domain_connect', { space: mine, hostname: name })
+  ok(await zoneState(k, name))
+  await ours.tool('domain_detach', { space: mine, hostname: name })
+  await purged(name)
+  equal(await zoneState(k, name), null)
+  equal(await claims(name, us.eids[mine]), [])
+  // The name is free to connect again.
+  await ours.tool('domain_connect', { space: mine, hostname: name })
+  equal((await claims(name, us.eids[mine])).length, 1)
+})
+
+test('the hourly sweep writes a zone only the site of the space it was made for', async () => {
+  let own = `${unique('swept')}.com`
+  await ours.tool('domain_connect', { space: mine, hostname: own })
+  // A zone of `mine`'s for a name it no longer holds, as erasing an app leaves
+  // one, and the neighbor has since attached that name.
+  let freed = await zoned(`${unique('freed')}.com`)
+  await stamp(env, {
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      domain_zone: { name: freed, space: us.eids[mine] },
+    }],
+  })
+  await onPlus(k, them.eids[neighbor])
+  await connector(k, them.cookie).tool('domain_attach', {
+    space: neighbor,
+    hostname: freed,
+  })
+  await zoneState(k, own, { status: 'active' })
+  await zoneState(k, freed, { status: 'active' })
+  await stamp(env, {
+    entities: [{
+      entity: { eid: derivedEid('domain zone sweep') },
+      sweep: { kind: 'domain_zones' },
+      fired: { at: new Date().toISOString() },
+    }],
+  })
+  await k.settled()
+  let written = (await zoneRecords(k)).filter((r) => r.startsWith('CNAME '))
+  ok(written.includes(`CNAME ${own} origin.saas.yaks.app`), written.join('\n'))
+  ok(!written.some((r) => r.startsWith(`CNAME ${freed} `)), written.join('\n'))
 })
