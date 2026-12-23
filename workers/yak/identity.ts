@@ -1532,7 +1532,7 @@ let steppedIn = async (
   held: { person: string; role: 'owner' },
   walk: Stepping,
 ) => {
-  let [{ call }, { operatorDoor }] = await Promise.all([
+  let [{ call }, { storeJoin }] = await Promise.all([
     import('./tools.ts'),
     import('./build-door.ts'),
   ])
@@ -1541,9 +1541,10 @@ let steppedIn = async (
     'app_install',
     { space: space.slug, name: walk.name, version: walk.version },
   )
-  let { begun } = await operatorDoor(env, space, held, 'stepped', {
+  let { begun = false } = await storeJoin(env, space, held, {
+    act: 'stepped',
     lines: walk.lines,
-  }) as { begun: boolean }
+  })
   return {
     demo: walk.name,
     step: walk.step,

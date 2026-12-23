@@ -475,9 +475,10 @@ export let keep = async (
       : [],
   ])
   if (moved.length) await stamp(env, { entities: moved })
-  let { operatorDoor } = await import('./build-door.ts')
+  let { storeJoin } = await import('./build-door.ts')
   for (let s of theirs) {
-    await operatorDoor(env, s.space, { person, role: 'owner' }, 'handover', {
+    await storeJoin(env, s.space, { person, role: 'owner' }, {
+      act: 'handover',
       from: was,
     })
   }

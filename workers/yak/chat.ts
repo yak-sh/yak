@@ -1189,9 +1189,10 @@ export let linkedNow = async (env: Env, graph: Graph, connection: string) => {
     dir.seats(person),
     dir.known(person),
   ])
-  let { operatorDoor } = await import('./build-door.ts')
+  let { storeJoin } = await import('./build-door.ts')
   for (let s of seats) {
-    await operatorDoor(env, s.space, { person, role: s.role }, 'linked', {
+    await storeJoin(env, s.space, { person, role: s.role }, {
+      act: 'linked',
       from: guestId(platform.name, String(c.account)),
       name: known?.name ?? '',
     })
