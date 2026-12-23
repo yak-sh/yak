@@ -1,6 +1,7 @@
 // A person's Updates from their space's Operator (@yaks/platform/operator-updates): what
 // it asks them, what it tells the space, a choice or words sent back into
 // their conversation, and what each has read.
+import { receive } from '@yaks/platform/operator-receive'
 import { clock as testClock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
@@ -27,7 +28,6 @@ import {
   operatorService,
   overheard,
 } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
 import {

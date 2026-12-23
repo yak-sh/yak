@@ -77,7 +77,7 @@ import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
 import type { Copy } from '@yaks/platform/operator-skills'
 import type { Operator } from './operator.ts'
 import { scheduledText, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
-import type { Request } from './operator-channels.ts'
+import type { Request } from '@yaks/platform/operator-receive'
 import {
   askedAt,
   rootAt,
@@ -154,8 +154,9 @@ let roomsBy = async (store: Store, entries: Bundle[]) => {
 // What the channels take a person's words in with: loaded by the request that
 // sends some, not by every read (operator-channels.ts).
 let channels = () => import('./operator-channels.ts')
+let receiving = () => import('@yaks/platform/operator-receive')
 type Receiving = Parameters<
-  Awaited<ReturnType<typeof channels>>['receive']
+  Awaited<ReturnType<typeof receiving>>['receive']
 >[3]
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Record<string, unknown> | undefined
@@ -2710,7 +2711,8 @@ export let operatorReply = async (
     )
     return Response.json({ stopped: await textStopped(store.g, arrival) })
   }
-  let { beginning, hear, itemOf, letterOf, receive, textOf } = await channels()
+  let [{ beginning, hear, itemOf, letterOf, textOf }, { receive }] =
+    await Promise.all([channels(), receiving()])
   // Taken in once, however often the kernel brings it: a letter as the next
   // input of its writer's conversation, a text as their item.
   let known = async (id: string) =>
@@ -2913,7 +2915,7 @@ export let intake = async (
   if (!allowed.every(Boolean)) return
   let [old] = options?.id ? await store.g.get([options.id]) : []
   if (old && !await own(old.entity.eid)) return
-  let { receive } = await channels()
+  let { receive } = await receiving()
   let id = await elapsed(
     'operator_intake_wait',
     () =>

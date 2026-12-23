@@ -4,6 +4,7 @@
 // answer of PASS sends nothing. The answer goes to the whole group only when
 // everyone in it agreed to texts and none replied STOP to the number; any
 // other group is answered to its sender alone (T-1854).
+import { type Request } from '@yaks/platform/operator-receive'
 import { askedOf } from '@yaks/platform/operator-arrival'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
@@ -14,7 +15,7 @@ import { PASS } from '@yaks/session/turn'
 import { platform } from './directory-rows-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { operating } from './operator.ts'
-import { handleChannels, type Request } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operatorReply, operatorRequest } from './operator-host.ts'
 import { spaceArrived, textControl } from './operator-signup.ts'

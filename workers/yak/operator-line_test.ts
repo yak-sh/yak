@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { line, line as ql } from '@yaks/query'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { markOf } from '@yaks/mail/sent'
@@ -24,7 +25,6 @@ import {
   operatorModel,
   operatorService,
 } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { signupTools, textControl } from './operator-signup.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { lineBackfill, LINES } from './line-move.ts'

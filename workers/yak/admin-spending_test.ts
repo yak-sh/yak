@@ -3,6 +3,7 @@
 // spend rule keeps them, and each conversation and piece of a request as the
 // space's Operator recorded them; for the admin alone.
 
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { searchLists } from '@yaks/ux/search'
 import { bindSort } from '@yaks/ux/sort'
@@ -13,7 +14,6 @@ import { answer } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { monthOf } from '@yaks/platform/meter'

@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { clock, equal, match, ok, test, throws } from '@yaks/testing'
 import { connector, endpoint, fresh, meta, seed } from './probe.ts'
 import { evaluate, evaluating, repl } from '../../packages/code-mode/testing.ts'
@@ -39,7 +40,6 @@ import {
   operatorService,
 } from './operator-testing.ts'
 import { operating } from './operator.ts'
-import { receive } from './operator-channels.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { attachmentBytes } from './attachments.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'

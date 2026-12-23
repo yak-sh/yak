@@ -1,3 +1,7 @@
+import {
+  receive,
+  type Request as Intake,
+} from '@yaks/platform/operator-receive'
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -9,11 +13,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { personaFor } from '@yaks/platform/operator-model'
-import {
-  handleChannels,
-  receive,
-  type Request as Intake,
-} from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 
 // The Operator finds what it was told after it has left its context: its own

@@ -1,6 +1,7 @@
 // An app's own worker tells its space's Operator something, once a key; a
 // page's code sends words into its signed-in reader's own conversation as the
 // app's, and the corner's note, yaks.app's own page, sends theirs as them.
+import { receive } from '@yaks/platform/operator-receive'
 import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { present } from './whereabouts.ts'
 import { draftEid } from '@yaks/draft'
@@ -17,7 +18,7 @@ import { platform } from './directory-rows-probe.ts'
 import { chatPath } from '@yaks/platform/routes'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { drain } from './operator-store.ts'
 import { conversationOf } from './operator-host.ts'

@@ -12,6 +12,7 @@
 // takes it, runs it and hands it back (@yaks/spawn/machines). These are the
 // person's own, called through the connector; the Operator holds none of
 // them.
+import { receive } from '@yaks/platform/operator-receive'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Composed } from '@yaks/platform/operator-own'
 import { invoke } from '@yaks/tools'
@@ -36,7 +37,6 @@ import type {
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
-import { receive } from './operator-channels.ts'
 
 /** The declarations of the work the Operator's store keeps. */
 export let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]

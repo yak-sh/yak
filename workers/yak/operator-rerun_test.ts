@@ -1,5 +1,6 @@
 // A conversation a yaks.app bug stopped is taken up again once the bug is
 // fixed, once, and its turn decides what its person hears of it.
+import { receive } from '@yaks/platform/operator-receive'
 import { workingFrom } from '@yaks/platform/operator-working'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -14,7 +15,7 @@ import { platform } from './testing.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, hear, receive } from './operator-channels.ts'
+import { handleChannels, hear } from './operator-channels.ts'
 import { SUPPORT_CHANNEL } from '@yaks/platform/operator-trust'
 import { breakTask } from '@yaks/platform/task-rows'
 import { rerun } from './operator-rerun.ts'

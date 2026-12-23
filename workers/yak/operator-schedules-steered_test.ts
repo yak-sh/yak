@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
@@ -6,7 +7,6 @@ import type { Item } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { present } from './whereabouts.ts'
 
 // A wake keeps whether the turn that set it was steered (T-3461): a

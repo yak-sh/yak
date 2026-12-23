@@ -1,6 +1,7 @@
 // The Operator's settings are its persona's, in its own graph: it changes
 // them itself when asked, its people change them on its page, and its name
 // is copied to the directory, which reads it without the store (T-151515).
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -19,7 +20,7 @@ import {
   personaFor,
 } from '@yaks/platform/operator-model'
 import { meta } from './speaks.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 
 let owner = crypto.randomUUID()
 let { env } = platform('operator-settings', { DEEPGRAM_API_KEY: 'a-key' })

@@ -1,12 +1,12 @@
 // A person's chat message reaches their Operator with what they said before
 // on its subject where the conversation's model no longer has it in front of
 // it: said in another session, not earlier in this one (T-160247).
+import { receive } from '@yaks/platform/operator-receive'
 import { equal, test } from '@yaks/testing'
 import type { Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 

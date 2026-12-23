@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { cleanup, test } from '@yaks/testing'
 import type { Binding } from '@yaks/cloudflare-mail'
 import {
@@ -12,7 +13,7 @@ import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { conversationOf } from './operator-host.ts'
-import { receive, textSigned } from './operator-channels.ts'
+import { textSigned } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { arrived, reading, Refused } from './inbox.ts'
 import { arrived as textArrived, DISCLOSURE } from './operator-texts.ts'

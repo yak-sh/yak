@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -9,7 +10,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
-import { letterFor, receive, textSigned } from './operator-channels.ts'
+import { letterFor, textSigned } from './operator-channels.ts'
 import { notification, updatesOf } from '@yaks/platform/operator-updates'
 import { updating } from './operator-updates.ts'
 import {

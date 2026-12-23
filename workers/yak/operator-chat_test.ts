@@ -5,6 +5,7 @@
 // name: a new one is given one, and a renamed one goes by its new name on the
 // page and in its instructions.
 
+import { receive } from '@yaks/platform/operator-receive'
 import type { Bundle } from '@yaks/graph'
 import { settingsAt } from './build-door.ts'
 import { checked } from './operator-persona.ts'
@@ -24,7 +25,6 @@ import { desk } from './desk-pages.ts'
 import type { Env } from './env.ts'
 import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService, released } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { inputBody } from '@yaks/platform/operator-source'

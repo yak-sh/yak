@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model } from '@yaks/model'
@@ -5,7 +6,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
 import {
   calledFor,

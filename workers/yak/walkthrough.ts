@@ -16,6 +16,7 @@
 // served (gallery.ts `made`), each step beside the picture of its release
 // (gallery.ts `shotAt`).
 import type { Bundle, Comp } from '@yaks/graph'
+import type { Stepped } from '@yaks/platform/operator-receive'
 import { theirs } from '@yaks/session/conversation'
 import { toolEid } from '@yaks/tools/result'
 import type { Env } from './env.ts'
@@ -239,19 +240,6 @@ export let asked = async <T>(
     throw new Error(`${path} was not answered (${answer.status})`)
   }
   return await answer.json() as T
-}
-
-/** A step of a home-page demo somebody stepped into (identity.ts
- * `steppedIn`): the demo app's published name, the step's title, the copy
- * of the app in their space, the tools the demo called that reach outside
- * the app, and whether their conversation began with the demo's lines
- * (operator.ts `begunWith`) or is one they already had. */
-export type Stepped = {
-  demo: string
-  step: string
-  app: string
-  outside?: string[]
-  begun: boolean
 }
 
 /** What the Operator is told before a person's words given from a step of a

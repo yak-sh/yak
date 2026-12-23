@@ -25,7 +25,7 @@ import { steered, topOf, transcript } from '@yaks/session'
 import type { Explanation } from '@yaks/tracker/resolution'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Env } from './env.ts'
-import type { Request } from './operator-channels.ts'
+import type { Request } from '@yaks/platform/operator-receive'
 import { lastAsked } from '@yaks/platform/operator-arrival'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -42,7 +42,7 @@ export let rerun = async (
   space: string,
   { faults, bug, said }: Rerun,
 ): Promise<string[]> => {
-  let { receive } = await import('./operator-channels.ts')
+  let { receive } = await import('@yaks/platform/operator-receive')
   let named = new Set(faults)
   // A store holds few stalled conversations, each until its bug is fixed.
   let stalled = (await store.g.read(q`.stalled .fields=stalled.fault`))

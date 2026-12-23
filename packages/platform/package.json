@@ -601,6 +601,7 @@
     "./operator-docs": "./operator-docs.ts",
     "./operator-notes": "./operator-notes.ts",
     "./operator-source": "./operator-source.ts",
+    "./operator-receive": "./operator-receive.ts",
     "./operator-trust": "./operator-trust.ts",
     "./operator-acting": "./operator-acting.ts",
     "./operator-chat-fork": "./operator-chat-fork.ts",

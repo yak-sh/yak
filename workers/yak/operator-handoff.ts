@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { possessive } from '@yaks/text'
 import {
   HANDOFF,
@@ -20,8 +21,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
 import { owns } from '@yaks/platform/operator-access'
-import type { Request } from './operator-channels.ts'
-import { receive } from './operator-channels.ts'
+import type { Request } from '@yaks/platform/operator-receive'
 import { rootAt, spaceOf, withholdsIn } from '@yaks/platform/operator-root'
 import type { Withholds } from '@yaks/model'
 import type { OperatorStore } from '@yaks/platform/operator-store'

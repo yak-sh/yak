@@ -2,13 +2,14 @@
 // (operator-store.ts `Vectors`), so a memory worded differently from the
 // person's message still reaches the turn beside it (T-1674), and only for
 // someone who writes in the space.
+import { receive } from '@yaks/platform/operator-receive'
 import { equal, test } from '@yaks/testing'
 import type { Embedder } from '@yaks/embedding'
 import type { Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
-import { hear, receive } from './operator-channels.ts'
+import { hear } from './operator-channels.ts'
 import { operatorStore } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/platform/operator-store'
 import { operatorVectors } from './operator-vectors.ts'

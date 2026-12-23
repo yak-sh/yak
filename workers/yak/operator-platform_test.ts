@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
@@ -7,7 +8,7 @@ import type { Env } from './env.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 
 // The platform admin's Operator reads the platform; nobody else's does
 // (T-146331). Each person asks their own Operator in their own space; the

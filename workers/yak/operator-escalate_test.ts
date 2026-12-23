@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { workingFrom } from '@yaks/platform/operator-working'
 import { line as q } from '@yaks/query'
 import { markOf } from '@yaks/mail/sent'
@@ -16,7 +17,7 @@ import {
   operatorService,
 } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
-import { receive, safetyOf } from './operator-channels.ts'
+import { safetyOf } from './operator-channels.ts'
 import {
   answeringAt,
   escalate,

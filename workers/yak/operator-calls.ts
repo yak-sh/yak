@@ -35,6 +35,7 @@
 // is said, the line and what was heard every CHARGED and as the call ends,
 // so an object restarted under a call loses at most that much of its charge,
 // and the stream opened again charges only its own.
+import { receive } from '@yaks/platform/operator-receive'
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { PLATFORM, SLUG } from '@yaks/platform/names'
@@ -107,7 +108,7 @@ import {
 } from './speech.ts'
 import type { Operator } from './operator.ts'
 import { ownerOf } from '@yaks/platform/operator-access'
-import { NOTES, receive, requestId } from './operator-channels.ts'
+import { NOTES, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from './operator-glance.ts'
 import { settingsAt, SPACE } from './build-door.ts'
 import { bases, settled } from './operator-persona.ts'

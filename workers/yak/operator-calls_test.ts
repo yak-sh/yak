@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import {
   browserLine,
@@ -53,7 +54,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { line as q } from '@yaks/query'
 import { operating } from './operator.ts'
-import { handleChannels, receive, requestId } from './operator-channels.ts'
+import { handleChannels, requestId } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { answering, conversationOf, workOf } from './operator-host.ts'
 import {

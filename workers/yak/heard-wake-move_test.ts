@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { line } from '@yaks/query'
 import { toolEid } from '@yaks/tools'
 import type { Bundle } from '@yaks/graph'
@@ -7,7 +8,6 @@ import type { Item } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { heardWakes } from './heard-wake-move.ts'
 import { HEARD_WAKES } from './wake-move.ts'
 

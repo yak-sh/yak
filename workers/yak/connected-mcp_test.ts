@@ -1,6 +1,7 @@
 // A person's MCP server on their own machine, asked the way their Operator
 // asks it: through the tunnel of a space they own, to a stub machine behind a
 // stub gateway.
+import { receive } from '@yaks/platform/operator-receive'
 import { call as callTool } from './tools.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -34,7 +35,7 @@ import { operating, operatorContext, operatorRoster } from './operator.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { listCommands, runCommand } from './declared.ts'
 import { connectorTools } from './connector-tools.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from './operator-store.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'

@@ -2,6 +2,7 @@
 // (operator-relay.ts `decisionRelay`): the decisions waiting on them are a
 // note beside their words, and the one their message answers is closed as
 // theirs, citing that message.
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
@@ -10,7 +11,6 @@ import { line } from '@yaks/query'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { updatesOf } from '@yaks/platform/operator-updates'
 
 let p = platform('operator-decide')

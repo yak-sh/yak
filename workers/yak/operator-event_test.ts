@@ -1,5 +1,6 @@
 // What happens in a space is input to its Operator, never an Update: a line
 // that waits in a conversation, or a turn where the person may have to act.
+import { receive } from '@yaks/platform/operator-receive'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -11,7 +12,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
-import { giving, handleChannels, receive, told } from './operator-channels.ts'
+import { giving, handleChannels, told } from './operator-channels.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { inputOf } from '@yaks/session/intake'
 

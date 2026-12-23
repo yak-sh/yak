@@ -4,6 +4,7 @@
 // `tool_load`), so a tool the platform gains costs every ask a line, not a
 // schema. The ceiling is the estimate compaction uses: four characters a
 // token.
+import { receive } from '@yaks/platform/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { line } from '@yaks/query'
@@ -14,7 +15,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { connected } from './located.ts'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'

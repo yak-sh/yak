@@ -211,7 +211,7 @@ export let updating = async (
     return { answered: about }
   }
   // The channels load with the words a person sends, not with every read.
-  let { receive } = await import('./operator-channels.ts')
+  let { receive } = await import('@yaks/platform/operator-receive')
   let request = await receive(
     store,
     {

@@ -6,6 +6,7 @@
 // step 2, and a first turn that answers their words, told what the demo set
 // up outside the app. Somebody who has talked with their Operator before
 // keeps that conversation, and is told where they came from instead.
+import { receive } from '@yaks/platform/operator-receive'
 import { cleanup, test, until } from '@yaks/testing'
 import { line as q } from '@yaks/query'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -14,7 +15,6 @@ import { connector, fresh, owned, signIn } from './probe.ts'
 import { ai } from './testing.ts'
 import type { Env } from './env.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { stepsOf } from './site/home.tsx'
 import { START } from './newcomer.ts'

@@ -1,6 +1,7 @@
 // Words sent from a screen of yaks.app are saved as their person's item, with
 // no request, and an effect gives them to their conversation. Requests saved
 // before are still taken in.
+import { receive, type Request } from '@yaks/platform/operator-receive'
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
@@ -13,7 +14,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive, type Request } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { answering, fixesIn } from './operator-host.ts'
 import { effectInvocation } from '@yaks/effects'
 import type { Ctx } from './tools.ts'

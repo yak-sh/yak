@@ -60,7 +60,7 @@ export let proposalIntake = async (
   ) {
     throw new Error('The proposal review intake is missing its target.')
   }
-  let { receive } = await import('./operator-channels.ts')
+  let { receive } = await import('@yaks/platform/operator-receive')
   let request = await receive(
     store,
     {

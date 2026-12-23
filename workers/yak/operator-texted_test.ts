@@ -4,6 +4,7 @@
 // it asks for waits for a tap on a link texted to that number, where in chat
 // it runs at their word (T-3155). RCS stays as
 // it was: reads and their own alerts.
+import { receive } from '@yaks/platform/operator-receive'
 import { approvalPress, pressedOf } from '@yaks/platform/operator-press'
 import { operatorApi } from './operator-api.ts'
 import { state } from './testing.ts'
@@ -22,7 +23,7 @@ import {
 import { frameOf } from './operator-host.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { giving, handleChannels, receive } from './operator-channels.ts'
+import { giving, handleChannels } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'
 import { opened } from '@yaks/platform/token'
 import { line } from '@yaks/query'

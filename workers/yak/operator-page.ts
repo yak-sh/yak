@@ -116,7 +116,7 @@ import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
-import type { Request as Intake } from './operator-channels.ts'
+import type { Request as Intake } from '@yaks/platform/operator-receive'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { mailFrom } from '@yaks/platform/host'

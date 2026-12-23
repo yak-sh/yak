@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { workingFrom } from '@yaks/platform/operator-working'
 import { WARMING } from '@yaks/platform/app-worker-shim'
 import { line } from '@yaks/query'
@@ -19,7 +20,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { WINDOW } from '../../packages/workers-ai/testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { seenBy } from '@yaks/platform/operator-access'
 

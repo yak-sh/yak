@@ -5,6 +5,7 @@
 // `self`). A page with the component holds each step's
 // exchange beside the picture of the release it ended in, and drops the
 // walkthrough while no conversation is marked.
+import { receive } from '@yaks/platform/operator-receive'
 import { test } from '@yaks/testing'
 import { line as q } from '@yaks/query'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -21,7 +22,6 @@ import type { Env } from './env.ts'
 import { IMAGE, image, made } from './gallery.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { stepsOf, Walkthrough } from './site/home.tsx'
 import { toBase64 } from '@yaks/fp'

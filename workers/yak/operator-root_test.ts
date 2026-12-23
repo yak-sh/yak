@@ -1,3 +1,7 @@
+import {
+  receive,
+  type Request as Intake,
+} from '@yaks/platform/operator-receive'
 import { line } from '@yaks/query'
 import { appRecap } from '@yaks/platform/operator-replies'
 import { test } from '@yaks/testing'
@@ -13,11 +17,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import {
-  handleChannels,
-  receive,
-  type Request as Intake,
-} from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { conversationOf, frameOf, workOf } from './operator-host.ts'
 

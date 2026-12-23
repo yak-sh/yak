@@ -21,6 +21,7 @@
 // words would reach the owners' Operator, so whatever a page may ask goes
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
+import { type Request as Intake } from '@yaks/platform/operator-receive'
 import { attachedOf } from '@yaks/platform/operator-files'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { derivedEid } from '@yaks/graph/identity'
@@ -39,7 +40,7 @@ import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import { url } from '@yaks/platform/host'
-import { keepFile, type Request as Intake } from './operator-channels.ts'
+import { keepFile } from './operator-channels.ts'
 import { PAGE } from '@yaks/platform/operator-trust'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import {

@@ -1,3 +1,4 @@
+import { receive } from '@yaks/platform/operator-receive'
 import { spacedAt } from '@yaks/platform/operator-root'
 import { askOperator } from './operator-testing.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -44,7 +45,6 @@ import {
   handleChannels,
   hear,
   keepFile,
-  receive,
 } from './operator-channels.ts'
 import { operating, operatorContext } from './operator.ts'
 import { answering, conversationOf, operatorRequest } from './operator-host.ts'
