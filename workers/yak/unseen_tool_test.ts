@@ -17,6 +17,7 @@ import { tallying } from '@yaks/workerd/hops'
 import { repairStatus, type Send } from './app-errors.ts'
 import { FIXED, FIXING } from '@yaks/platform/app-recovery'
 import { parked } from '@yaks/api/log'
+import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
 
 test('app_errors lists a break whose stored stack is null', async () => {
   await using p = platform('unseen-secret')
@@ -69,17 +70,15 @@ test('only the person who met a failure sees its active repair', async () => {
       idFromName: (name) => name,
       get: () => ({
         fetch: async (r: Request) => {
-          let body = await r.json() as {
-            ids: string[]
-            options: { id: string }
-          }
+          let body = await r.json() as { q: string; options: { id: string } }
           if (new URL(r.url).pathname == '/operator/receive') {
             ids.push(body.options.id)
             return Response.json({})
           }
-          return Response.json(
-            body.ids.filter((id: string) => ids.includes(id)),
-          )
+          let asked = repairingAsked(body.q)!
+          return Response.json([
+            repairingRow(asked, asked.ids.filter((id) => ids.includes(id))),
+          ])
         },
       }),
     },
@@ -114,9 +113,9 @@ test("a draft preview's break is told as that draft's, never as the live app's",
       idFromName: (name) => name,
       get: () => ({
         fetch: async (r: Request) => {
-          let body = await r.json() as { say?: string; ids?: string[] }
+          let body = await r.json() as { say?: string; q?: string }
           if (body.say) said.push(body.say)
-          return Response.json(body.ids ? [] : {})
+          return Response.json(body.q ? [] : {})
         },
       }),
     },

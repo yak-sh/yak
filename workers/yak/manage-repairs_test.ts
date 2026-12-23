@@ -1,3 +1,4 @@
+import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { managePath } from '@yaks/platform/routes'
@@ -37,12 +38,13 @@ test('the Apps list opens while the Builder owes a repair status', async () => {
       idFromName: (name) => builders.idFromName(name),
       get: (id) => ({
         fetch: async (request) => {
-          if (new URL(request.url).pathname != '/operator/repairs') {
-            return builders.get(id).fetch(request)
-          }
+          let asked = new URL(request.url).pathname == '/api/query'
+            ? repairingAsked((await request.clone().json()).q)
+            : undefined
+          if (!asked) return builders.get(id).fetch(request)
           waiting.resolve('repair')
           await release.promise
-          return Response.json((await request.json() as { ids: string[] }).ids)
+          return Response.json([repairingRow(asked, asked.ids)])
         },
       }),
     }

@@ -286,8 +286,8 @@ export let repairStatus = async (
       `/query?q=${encodeURIComponent(query)}`,
     ) as Bundle[]
     return await repairMessages(space.eid, recent, async (ids) => {
-      let { operatorDoor } = await import('./build-door.ts')
-      return await operatorDoor(env, space, who, 'repairs', { ids }) as string[]
+      let { storeRepairs } = await import('./build-door.ts')
+      return await storeRepairs(env, space, who, ids)
     })
   } catch (error) {
     caught(error, { request: 'read app repair status', space: space.slug })

@@ -17,6 +17,7 @@ import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
+import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
 import {
   type Joined,
   joinedOf,
@@ -542,6 +543,26 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** Which of the repairs `ids` the space's Operator is working on, whoever
+ * they run for (@yaks/platform/operator-repairs). */
+export let storeRepairs = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  ids: string[],
+): Promise<string[]> =>
+  underwayOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'query',
+      { q: operatorRepairs({ space: space.eid, ids }) },
+      { readOnly: true },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
 
 /** The space's Operator store as `who` reads it, for a read written over a
  * graph (@yaks/platform/operator-record `recordStatuses`): each of its reads
