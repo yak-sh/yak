@@ -154,3 +154,32 @@ test('unmigrated artifacts are hidden and the backfill also finds rows left by o
   equal(await ownerBackfill(legacy), false)
   equal(await addresses(view(legacy, ada)), [historical])
 })
+
+// Older attachments can lack an owner even after their message was migrated.
+let oldDisk = durable(), old = await operatorStore(oldDisk)
+let oldRequest = id(), oldSha = '9'.repeat(64)
+let oldFile = file(oldRequest, oldSha)
+await old.g.apply([request(oldRequest, ada), ...oldFile], { trusted: true })
+unit(driver(oldDisk), () => {
+  for (let eid of [oldSha, oldFile[1].entity.eid]) {
+    driver(oldDisk).query({
+      t: 'delete',
+      from: 'owner',
+      where: eq(col('entity'), {
+        t: 'sub',
+        q: select({
+          cols: [col('id')],
+          from: table('entity'),
+          where: eq(col('eid'), val(eid)),
+        }),
+      }),
+    })
+  }
+  reclassify(driver(oldDisk), [oldSha, oldFile[1].entity.eid])
+})
+test('backfill restores files whose old attachment has no owner', async () => {
+  equal(await addresses(view(old, ada)), [])
+  await ownerBackfill(old)
+  equal(await addresses(view(old, ada)), [oldSha])
+  equal(await addresses(view(old, bea)), [])
+})

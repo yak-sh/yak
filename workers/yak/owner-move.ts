@@ -34,6 +34,9 @@ let BEARS = joined(BEARING, '|')
 
 let HANGS = joined(HUNG.map(([name]) => line`.${name}`), '|')
 
+// Revisit attachments written by older code after the first hung pass.
+let HUNG_REPAIR = 'operator:hung-owners/2'
+
 /** How many entities one batch reads. */
 export let BATCH = 200
 
@@ -85,9 +88,12 @@ let messages = async (g: Graph, eids: string[]): Promise<Bundle[]> => {
 
 // One batch of the second pass. A file the attachment pass adds meanwhile is
 // given its owner by the rule.
-let hungBackfill = async (store: Kept): Promise<boolean> => {
+let hungBackfill = async (
+  store: Kept,
+  mark = HUNG_OWNERS,
+): Promise<boolean> => {
   let { g } = store, marks = store.marks!
-  let at = marks.get(HUNG_OWNERS)
+  let at = marks.get(mark)
   if (at == 'done') return false
   if (store.waiting?.()) return true
   let rows = await g.read(
@@ -102,7 +108,7 @@ let hungBackfill = async (store: Kept): Promise<boolean> => {
     return true
   }
   let more = eids.length == BATCH
-  marks.set(HUNG_OWNERS, more ? eids.at(-1)! : 'done')
+  marks.set(mark, more ? eids.at(-1)! : 'done')
   return more
 }
 
@@ -129,7 +135,9 @@ export let ownerBackfill = async (store: Kept): Promise<boolean> => {
   if (!marks) return false
   let at = marks.get(OWNERS)
   if (at == 'done') {
-    return await hungBackfill(store) || await artifactBackfill(store)
+    return await hungBackfill(store) ||
+      await hungBackfill(store, HUNG_REPAIR) ||
+      await artifactBackfill(store)
   }
   if (store.waiting?.()) return true
   let rows = await g.read(
@@ -143,5 +151,6 @@ export let ownerBackfill = async (store: Kept): Promise<boolean> => {
   }
   marks.set(OWNERS, eids.length < BATCH ? 'done' : eids.at(-1)!)
   return eids.length == BATCH || marks.get(HUNG_OWNERS) != 'done' ||
+    marks.get(HUNG_REPAIR) != 'done' ||
     await artifactBackfill(store)
 }
