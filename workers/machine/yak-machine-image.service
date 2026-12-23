@@ -1,0 +1,10 @@
+[Unit]
+Description=Build and publish the yak machine image from main
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=yak-machine-image
+ExecStart=/usr/local/libexec/yak-machine-publish /var/lib/yak-machine-image

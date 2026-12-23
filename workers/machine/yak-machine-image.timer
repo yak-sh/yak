@@ -1,0 +1,9 @@
+[Unit]
+Description=Check main for changes to the yak machine image
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

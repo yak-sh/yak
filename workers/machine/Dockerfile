@@ -1,7 +1,7 @@
 # Agent machine, not the Cloudflare builder in workers/yak/sandbox/base.
 # Build context: workers/machine. Linux amd64 deliberately: the Deno download
 # and Debian manifest below are architecture-specific. No host checkout/secrets.
-FROM debian:trixie-slim@sha256:918311b7b6c4c6f68b232ba516584925f6c78ad82b6fd534b98979df6438e483
+FROM debian:trixie-slim@sha256:918311b7b6c4c6f68b232ba516584925f6c78ad82b6fd534b98979df6438e483 AS runtime
 
 # The snapshot pins transitive dependencies too. Refresh it with the explicit
 # package versions; never trade reproducibility for a floating apt upgrade.
@@ -14,7 +14,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
     git=1:2.47.3-0+deb13u1 gh=2.46.0-3 jq=1.7.1-6+deb13u4 \
     openssh-client=1:10.0p1-7+deb13u4 procps=2:4.0.4-9 \
     python3=3.13.5-1 ripgrep=14.1.1-1+b4 \
-    sudo=1.9.16p2-3+deb13u2 unzip=6.0-29+deb13u1 \
+    sudo=1.9.16p2-3+deb13u2 unzip=6.0-29+deb13u1 xz-utils \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
 ARG DENO_VERSION=2.9.8
@@ -35,9 +35,18 @@ RUN groupadd --gid 1000 agent \
  && touch /etc/sandbox-persistent.sh \
  && chown agent:agent /etc/sandbox-persistent.sh
 
+# Main runs the CLI and tests on Deno; its workspace installer runs pnpm on Node.
+ARG NODE_VERSION=22.24.0
+ARG NODE_SHA256=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+ && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+ && rm /tmp/node.tar.xz \
+ && node --version
+
 # A public, shallow checkout at an immutable commit, not COPY of a developer's
 # .git (which could contain credentials, other worktrees and uncommitted work).
-ARG REPO_COMMIT=96ae43eb9476c3b7bc2c8f8630315e33378b65c0
+ARG REPO_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/yak-sh/yak" \
       org.opencontainers.image.revision="${REPO_COMMIT}"
 ENV HOME=/home/agent \
@@ -45,13 +54,34 @@ ENV HOME=/home/agent \
     DENO_DIR=/home/agent/.cache/deno
 USER agent
 WORKDIR /home/agent/workspace
-RUN git init . \
+RUN test "${#REPO_COMMIT}" = 40 \
+ && git init . \
  && git remote add origin https://github.com/yak-sh/yak.git \
  && git -c protocol.version=2 fetch --filter=blob:none --depth=1 origin "${REPO_COMMIT}" \
  && git checkout --detach FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "${REPO_COMMIT}"
+# Use the package manager version and locks of this checkout, not the host's.
 USER root
-COPY yak /usr/local/bin/yak
-RUN chmod 0755 /usr/local/bin/yak
+RUN version=$(jq -er '.packageManager | capture("^pnpm@(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$").version' package.json) \
+ && npm install --global --no-audit --no-fund "pnpm@${version}" \
+ && npm cache clean --force
 USER agent
+RUN pnpm install --frozen-lockfile \
+ && deno install --node-modules-dir=none --frozen \
+ && bin/workspace-dependencies \
+ && test -z "$(git status --porcelain)"
+
+# The test runner needs the pinned SQLite library and shell even for one test.
+# Keep the compiler in this stage, not in the shell template.
+FROM runtime AS sqlite
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
+USER agent
+RUN deno run -A bin/sqlite.ts && deno run -A bin/sqlite.ts shell
+
+FROM runtime
+COPY --from=sqlite --chown=agent:agent /home/agent/.cache/yak/sqlite/ /home/agent/.cache/yak/sqlite/
+COPY --chmod=0755 yak /usr/local/bin/yak
+RUN git branch main HEAD \
+ && yak --help >/dev/null
 CMD ["/bin/bash"]

@@ -7,45 +7,54 @@ portable machine contract and `packages/process` owns the host's provider.
 Neither changes here. Provisioning, resource limits, grants, `sbx` installation,
 KVM and Docker sign-in remain provider/host work (T-66643, C-66636).
 
-## Build and check
+## Published image
 
-From the repository root, on a Docker Engine host:
+`docker.io/justyaks/yak-machine:main` is the latest successful build. Use the
+full Git commit as the tag to select a specific build. The OCI revision label
+and the detached checkout record that commit. The local `main` ref starts at the
+same commit so test selection and new branches work without a fetch.
+
+On `sbx`, pass the image as `--template docker.io/justyaks/yak-machine:main`
+when creating a `shell` sandbox. On Proxmox, pull the image as OCI input to a
+container template; the linked-clone provider uses a Proxmox template ID, not a
+registry tag.
+
+## Build and publication
+
+Run Docker only on the Docker VM (VM 101, SSH alias `docker-build`). On the VM,
+install the publisher and its systemd units from this directory:
 
 ```sh
-docker build --platform linux/amd64 -t yak-machine:local workers/machine
-docker run --rm -it --cpus=1 --memory=2g yak-machine:local
-docker run --rm -i --cpus=1 --memory=2g yak-machine:local bash -s < workers/machine/smoke.sh
+install -D -m 0755 publish.sh /usr/local/libexec/yak-machine-publish
+install -m 0644 yak-machine-image.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now yak-machine-image.timer
 ```
 
-With a remote Docker host, set `DOCKER_HOST=ssh://docker-build`. No daemon is
-installed on the calling box. The context is only this directory;
-`.dockerignore` allows only the Dockerfile and CLI shim. No host files,
-credentials, environment, Docker socket or graph database are copied into the
-image.
+The publisher uses the Docker VM's registry login. It checks main after boot and
+every five minutes after a check finishes. It compares the image inputs
+(including the Dockerfile and both lockfiles) with the last successful
+publication. When they differ, it builds the selected main commit, runs the
+smoke check without networking, pushes the commit tag, and advances `:main`. A
+failure leaves the comparison state unchanged so the next check retries. Read
+`journalctl -u yak-machine-image.service` for build output.
 
-Linux amd64 only. Debian slim is pinned by manifest digest, Deno by version and
-SHA-256, Debian packages by version, and transitive dependencies by dated Debian
-and security snapshots. To update, advance the snapshot and package versions
-together, verify the Deno archive checksum, build, and run the smoke twice.
-`REPO_COMMIT` is a public immutable commit, overridable at build time with
-another full commit SHA. The checkout records and verifies it; the image
-revision label names it. Nothing fetches a branch tip or installs a floating CLI
-release.
+Only the Dockerfile and CLI shim enter the build context. The build fetches the
+public checkout at the full `REPO_COMMIT`; it does not copy host files,
+credentials, the Docker socket, or a graph database.
 
-## What is inside
+## Runtime and dependency cache
 
-- Deno 2.9.8, Git, GitHub CLI, ripgrep, curl, jq, OpenSSH client, Python and
-  process tools. `yak` runs the checked-out CLI with that checkout's import map
-  and lock. Its first use downloads dependencies; network access is needed.
-  Dependency caches and account credentials are intentionally not baked in.
-- An agent-owned Git checkout at `/home/agent/workspace`. A shallow partial
-  clone: git fetches blobs when needed. The workspace is writable, can commit,
-  and retains its pinned origin and revision.
+The image uses Debian slim on Linux amd64. Deno runs the CLI and tests, as it
+does on main. Node runs the checkout's pinned pnpm. The image contains the
+frozen workspace install, the pnpm store, the Deno cache, and the repository's
+pinned SQLite library and shell. The compiler that builds SQLite is not in the
+final image. Install and runtime settings follow main when the Node migration
+changes how the CLI and tests launch.
 
-No Chrome, Chromium, compiler collection, Docker Engine, model-agent CLI,
-provider supervisor or sign-in is preinstalled. The host runs the model; this
-image supplies its commands and files. Install uncommon tools per machine
-instead of charging every pull.
+The `agent` user owns the checkout and caches. The image includes Git, GitHub
+CLI, ripgrep, curl, jq, OpenSSH client, Python and process tools. It does not
+include Chrome, Docker Engine, a model-agent CLI or account sign-ins.
 
 ## Docker Sandboxes contract
 

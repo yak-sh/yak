@@ -1,5 +1,5 @@
 #!/bin/bash
-# docker run --rm -i --cpus=1 --memory=2g IMAGE bash -s < workers/machine/smoke.sh
+# Run in a fresh container without networking.
 set -euo pipefail
 
 test "$(id -un)" = agent
@@ -12,6 +12,8 @@ sudo -n true
 HTTP_PROXY=http://127.0.0.1:12345 sudo -n env | grep -qx 'HTTP_PROXY=http://127.0.0.1:12345'
 
 deno --version
+node --version
+pnpm --version
 git --version
 gh --version
 rg --version
@@ -25,9 +27,13 @@ test -z "$(git -C /home/agent/workspace status --porcelain)"
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+cd /home/agent/workspace
+# Keep the test run on this machine even when passed a file name.
+YAK_MACHINE= deno task test packages/fp/hedge_test.ts
+
 deno eval 'if (1 + 1 !== 2) throw Error("runtime")'
 git init -q "$scratch/repo"
 git -C "$scratch/repo" -c user.name=smoke -c user.email=smoke@example.invalid commit --allow-empty -qm smoke
 yak --help > "$scratch/help"
-grep -q 'yak —' "$scratch/help"
-printf 'PASS: non-root tools, writable checkout, sudo proxy, Deno, yak\n'
+grep -Eq '^  help +every command' "$scratch/help"
+printf 'PASS: non-root tools, writable checkout, sudo proxy, offline tests, yak\n'
