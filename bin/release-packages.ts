@@ -1,7 +1,7 @@
 // The versions a release moves: each member's package.json and the lockfiles
 // that record them. A member's JSR metadata is its package.json, which publish
 // writes into its deno.json for the run (bin/publish.ts).
-import { members } from '@yaks/cli/dependencies'
+import { members, relock } from '@yaks/cli/dependencies'
 
 type Manifest = {
   name?: string
@@ -59,11 +59,7 @@ export let versions = async (root: string, next: Map<string, string>) => {
     )
   }
   // pnpm rewrites the members' specifiers its lockfile records.
-  let { code } = await new Deno.Command('pnpm', {
-    args: ['install', '--lockfile-only', '--prefer-offline'],
-    cwd: root,
-  }).spawn().status
-  if (code) throw new Error(`pnpm install --lockfile-only exited ${code}`)
+  await relock(root)
   let lockPath = `${root}/pnpm-lock.yaml`
   let denoPath = `${root}/deno.lock`
   let deno = JSON.parse(await Deno.readTextFile(denoPath))

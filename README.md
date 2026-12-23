@@ -124,7 +124,8 @@ deno task check    # fmt, lint, types, and the package checks
 Deno commands open `deno.lock` frozen. After changing dependencies, update it
 with `deno task deps:install --lockfile-only --node-modules-dir=none` and commit
 it with the manifests. pnpm manages the development checkout's `node_modules`
-and `pnpm-lock.yaml`.
+and `pnpm-lock.yaml`; a run sent to another computer first brings that lockfile
+up to the manifests, and you commit it with them.
 
 A clone may send its test runs to another computer, so their memory is not the
 one its editors and agents share: `git config yak.machine

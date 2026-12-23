@@ -101,6 +101,26 @@ let linkWorkspace = async (source: string, root: string): Promise<boolean> => {
   return true
 }
 
+/** Bring root's lockfile up to its manifests, without touching node_modules:
+ * a frozen install refuses one that lags them. About 0.1 s when they agree. */
+export let relock = async (root: string = dir()): Promise<void> => {
+  let { code, stdout, stderr } = await spawnCommand('pnpm', {
+    args: [
+      'install',
+      '--lockfile-only',
+      '--prefer-offline',
+      '--ignore-scripts',
+    ],
+    cwd: root,
+    stdin: 'null',
+  }).output()
+  if (code) {
+    await platform.stderr.write(stdout)
+    await platform.stderr.write(stderr)
+    throw new Error(`pnpm install --lockfile-only in ${root} exited ${code}`)
+  }
+}
+
 /** Install a stale checkout. Installers take turns by locking the lockfile,
  * which a frozen install only reads. */
 export let installed = async (

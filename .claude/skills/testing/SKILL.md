@@ -170,8 +170,9 @@ Cached passing dependencies can narrow execution further.
 On the box a run goes to yak-run-1, a GCE VM (the clone's `git config
 yak.machine`, bin/elsewhere.ts): your checkout as it stands is copied there, the
 run's output streams back, and its exit code is yours. Changed files are still
-formatted in your checkout. Runs use the runner slice's measured memory
-headroom and reserve room for recent starts.
+formatted in your checkout, and `pnpm-lock.yaml` is brought up to its manifests
+there, so a new dependency installs on the VM. Runs use the runner slice's
+measured memory headroom and reserve room for recent starts.
 A scoped run can reuse one warm worktree under a lock held for the command's
 lifetime. A concurrent run gets its own worktree immediately. Each checkout
 has its own Deno compiler caches and shares dependency downloads. Where the
