@@ -62,8 +62,9 @@ export let resend = (
     if (response.status == 429) {
       let seconds = Number(response.headers.get('retry-after'))
       throw new Unsent(
-        'The mail service has not accepted the letter (HTTP 429)',
+        'Sending is paused for a moment. It goes shortly.',
         seconds > 0 ? seconds * 1000 : 1000,
+        'The mail service has not accepted the letter (HTTP 429)',
       )
     }
     let said = await error(response)
@@ -73,6 +74,8 @@ export let resend = (
     // of the key and the domain, never the letter.
     if (response.status == 401 || response.status == 403) {
       throw new Unsent(
+        'Sending is paused for a moment while we fix the mail setup. Nothing is lost.',
+        1000,
         `The mail service refused the key (HTTP ${response.status})` +
           (said.message ? `: ${said.message.slice(0, 200)}` : ''),
       )
@@ -85,6 +88,7 @@ export let resend = (
       naming(said.message, m)
     ) {
       throw new Undeliverable(
+        "The address didn't accept the letter.",
         `The mail service refused the recipient (HTTP ${response.status}): ` +
           said.message.slice(0, 200),
       )
@@ -94,8 +98,8 @@ export let resend = (
       // in the failure that callers record in the graph; the error's name,
       // Resend's code for it, is neither.
       throw new Error(
-        `The mail service did not send the letter (HTTP ${response.status}` +
-          (said.name ? ` ${said.name}` : '') + ')',
+        'The letter did not leave: the mail service did not accept it.',
+        { cause: `HTTP ${response.status}${said.name ? ` ${said.name}` : ''}` },
       )
     }
     let answer: unknown = await response.json()
@@ -103,7 +107,7 @@ export let resend = (
       !answer || typeof answer != 'object' || !('id' in answer) ||
       typeof answer.id != 'string' || !answer.id
     ) {
-      throw new Error('The mail service accepted no email id')
+      throw new Error('The letter may have left: no confirmation came back.')
     }
     return {}
   },

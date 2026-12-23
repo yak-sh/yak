@@ -101,6 +101,10 @@ test('only a definite nonacceptance permits a Resend retry', async () => {
   }).send(message).catch((e) => e)
   equal(
     refused.message,
+    'Sending is paused for a moment while we fix the mail setup. Nothing is lost.',
+  )
+  equal(
+    refused.detail,
     'The mail service refused the key (HTTP 403): This API key is not authorized to send emails from yaks.app',
   )
   for (let reason of ['client error (Connect): TLS', 'connection closed']) {
@@ -131,8 +135,9 @@ test('a refusal that names a reader is the letter undeliverable', async () => {
   ) {
     let error = await refusing({ name: 'validation_error', message: said })
     equal(error instanceof Undeliverable, true)
+    equal(error.message, "The address didn't accept the letter.")
     equal(
-      error.message,
+      error.detail,
       `The mail service refused the recipient (HTTP 422): ${said}`,
     )
   }
@@ -144,8 +149,9 @@ test('a refusal that names a reader is the letter undeliverable', async () => {
   equal(error instanceof Undeliverable, false)
   equal(
     error.message,
-    'The mail service did not send the letter (HTTP 422 invalid_from_address)',
+    'The letter did not leave: the mail service did not accept it.',
   )
+  equal(error.cause, 'HTTP 422 invalid_from_address')
 })
 
 test('an invalid acceptance is an ambiguous failure, never a retry', async () => {
@@ -153,7 +159,7 @@ test('an invalid acceptance is an ambiguous failure, never a retry', async () =>
     resend({
       token: 'sending-only',
       fetch: () => Promise.resolve(Response.json({})),
-    }).send(message), 'The mail service accepted no email id')
+    }).send(message), 'The letter may have left: no confirmation came back.')
 })
 
 test('the lent sender waits for its token, read at every letter', async () => {

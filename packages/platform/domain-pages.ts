@@ -69,6 +69,8 @@ export type DnsRecord = {
   purpose?: string
   /** One of the records its mail needs, which the web does not. */
   mail?: boolean
+  /** The bare domain's own record. Only the advanced records view shows it. */
+  bare?: boolean
 }
 
 export type DomainOffer = {
@@ -284,8 +286,34 @@ let setup = (domain: Domain) => [
   domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
 ]
 
-let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
+let web = (domain: Domain) =>
+  (domain.records ?? []).filter((r) => !r.mail && !r.bare)
+let bareRecords = (domain: Domain) =>
+  (domain.records ?? []).filter((r) => r.bare)
 let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
+
+// The bare domain's own record, folded under the records. It is the escape
+// hatch for someone who knows their DNS: the default flow never shows it.
+let advancedRecords = (domain: Domain) =>
+  bareRecords(domain).length > 0 && h(
+    More,
+    { mod: 'quiet', 'data-domain-advanced': '' },
+    h(
+      More.Summary,
+      { 'aria-label': `Advanced records for ${domain.name}` },
+      'Advanced records',
+    ),
+    h(
+      More.Body,
+      null,
+      h(
+        Rows.Meta,
+        null,
+        'Only for DNS you manage yourself, where your provider takes a record at the bare domain name.',
+      ),
+      dnsRecords(bareRecords(domain)),
+    ),
+  )
 
 // What a person who keeps their own DNS does, folded away: every record to
 // add. It is the only place a record appears, and a domain with nothing to
@@ -300,7 +328,7 @@ let byHand = (domain: Domain) =>
         { 'aria-label': `Set up ${domain.name} myself` },
         'Set it up myself',
       ),
-      h(More.Body, null, ...setup(domain)),
+      h(More.Body, null, ...setup(domain), advancedRecords(domain)),
     )
     : null
 

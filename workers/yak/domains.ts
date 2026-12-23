@@ -88,11 +88,19 @@ import type { Pointing } from '@yaks/platform/blockers'
 // What a door says where this platform lacks a setting, named as the README
 // names it.
 export let needsHostnames = (env: Host = {}) =>
-  'Custom domains are not set up on this platform: CF_HOSTNAMES_TOKEN is not ' +
-  `set. Every space still answers at <space>.${hostApex(env)}.`
+  'Custom domains are not available on this platform yet. Every space still ' +
+  `answers at <space>.${hostApex(env)}.`
 
-export let NEEDS_ZONE =
-  'Custom domains are not set up on this platform: CF_ZONE is not set.'
+export let NEEDS_ZONE = 'Custom domains are not available on this platform yet.'
+
+// A platform missing one of its own settings is ours to fix: the tracker hears
+// which variable is unset, and the person reads the plain line.
+export let unsetSetting = (variable: string, plain: string): CallError => {
+  caught(new Error(`${variable} is not set on this platform`), {
+    request: 'domain setup',
+  })
+  return new CallError('unavailable', plain)
+}
 
 // The DNS a person adds: the hostname aimed at the fallback origin (@yaks/platform/routes
 // origin), and this attachment's ownership TXT challenge at its separate name,
@@ -134,9 +142,9 @@ let zone = (env: Env): Zone => {
 // zone or token is a refusal the caller reads, not a defect: the platform is
 // working as configured.
 export let reachable = (env: Env) => {
-  if (!env.CF_ZONE) throw new CallError('unavailable', NEEDS_ZONE)
+  if (!env.CF_ZONE) throw unsetSetting('CF_ZONE', NEEDS_ZONE)
   if (!env.CF_HOSTNAMES_TOKEN) {
-    throw new CallError('unavailable', needsHostnames(env))
+    throw unsetSetting('CF_HOSTNAMES_TOKEN', needsHostnames(env))
   }
 }
 
@@ -486,8 +494,8 @@ export let refresh = async (
 // ── Domains a person buys (@yaks/domains) ─────────────────────────────────
 
 export let NEEDS_REGISTRAR =
-  'Buying a domain is not set up on this platform: CF_REGISTRAR_TOKEN is not ' +
-  'set. domain_attach still serves a domain the person already owns.'
+  'Buying a domain is not available on this platform yet. domain_attach ' +
+  'still serves a domain the person already owns.'
 
 /** The platform's registry: Cloudflare Registrar on its account, or one
  * whose every call refuses, saying which credential is missing. */
@@ -507,7 +515,7 @@ export let registrationOf = (env: Env, name: string) => {
 
 export let renewalPrice = (env: Env, name: string) => {
   let r = registrar(env)
-  if (!r) throw new CallError('unavailable', NEEDS_REGISTRAR)
+  if (!r) throw unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_REGISTRAR)
   return renewalQuote(r, name)
 }
 
@@ -515,7 +523,7 @@ export let registryOf = (env: Env): Registry => {
   let r = registrar(env)
   if (r) return registry(r)
   let refuse = () =>
-    Promise.reject(new CallError('unavailable', NEEDS_REGISTRAR))
+    Promise.reject(unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_REGISTRAR))
   return {
     search: refuse,
     check: refuse,
@@ -663,6 +671,8 @@ let statusOf = async (
       ...r,
       arrived: !!found,
       purpose: lineOf(hostApex(env), host.name, r, now),
+      // The bare name's own record is shown only in the advanced records view.
+      ...(apex(host.name) && r.name == host.name ? { bare: true } : {}),
     }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))

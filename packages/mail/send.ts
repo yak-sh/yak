@@ -56,6 +56,9 @@ export type Post = {
   /** domains whose addresses are this graph's own side: a letter to nobody
    * else is internal mail, and goes out without the `bcc` */
   internal?: string[]
+  /** where a provider's own words about a refused letter go, for the log; the
+   * letter's outcome, which a person reads, never carries them */
+  report?: (error: unknown) => unknown
 }
 
 let clock = () => new Date().toISOString()
@@ -235,88 +238,98 @@ export let blind = (
  * domain's mail in a mail client: then the mailbox is the destination, and the
  * graph is only the record.
  */
-export let sending =
-  ({ sender, now = clock, local, mentions, bcc, internal }: Post): Handler =>
-  (event, tx, write, attempt) =>
-    after(letterOf(tx, event.entity), (letter) => {
-      // Not a letter, not a request to send one, or one already handed over.
-      if (!owed(letter)) return
-      let mail = comp(letter, MAIL)!
-      let deliver = comp(letter, DELIVER)!
-      let settle = (out: Comp, name: string) =>
-        record(
-          write,
-          { entity: event.entity, [name]: { at: now(), ...out } },
-          attempt,
-        )
-      let fail = async (reason: string, error: unknown = new Error(reason)) => {
-        await settle({ reason }, BOUNCED)
-        // The outcome answers the owner; throwing also reaches the host's
-        // reporter. A later attempt sees the bounce and cannot resend.
-        throw error
+export let sending = (
+  { sender, now = clock, local, mentions, bcc, internal, report }: Post,
+): Handler =>
+(event, tx, write, attempt) =>
+  after(letterOf(tx, event.entity), (letter) => {
+    // Not a letter, not a request to send one, or one already handed over.
+    if (!owed(letter)) return
+    let mail = comp(letter, MAIL)!
+    let deliver = comp(letter, DELIVER)!
+    let settle = (out: Comp, name: string) =>
+      record(
+        write,
+        { entity: event.entity, [name]: { at: now(), ...out } },
+        attempt,
+      )
+    // The provider's words reach the log, and a log that fails is no reason
+    // to fail the letter's outcome.
+    let log = (error: unknown) => {
+      try {
+        Promise.resolve(report?.(error)).catch(() => {})
+      } catch { /* the log is not the letter's outcome */ }
+    }
+    let fail = async (reason: string, error: unknown = new Error(reason)) => {
+      await settle({ reason }, BOUNCED)
+      // The outcome answers the owner; throwing also reaches the host's
+      // reporter. A later attempt sees the bounce and cannot resend.
+      throw error
+    }
+    let recipient = deliver.to == null ? '' : String(deliver.to)
+    if (!recipient) return fail('deliver.to names nobody')
+    return after(addressOf(tx, recipient), (to) => {
+      if (!to) return fail(`no address on file for ${recipient}`)
+      if (!str(mail, 'from')) return fail('the letter has no from address')
+      // Local delivery: the address is at a domain this graph owns, so the
+      // letter has arrived by being written. The envelope is stamped the same
+      // way a sent one is — a later address-book edit must never rewrite
+      // where this letter went.
+      if (local && at(local)(to)) {
+        return claim(write, deliver, {
+          entity: event.entity,
+          [MAIL]: { to },
+          [DELIVER]: { waiting: null, stopped: null },
+          [DELIVERED]: { at: now() },
+        })
       }
-      let recipient = deliver.to == null ? '' : String(deliver.to)
-      if (!recipient) return fail('deliver.to names nobody')
-      return after(addressOf(tx, recipient), (to) => {
-        if (!to) return fail(`no address on file for ${recipient}`)
-        if (!str(mail, 'from')) return fail('the letter has no from address')
-        // Local delivery: the address is at a domain this graph owns, so the
-        // letter has arrived by being written. The envelope is stamped the same
-        // way a sent one is — a later address-book edit must never rewrite
-        // where this letter went.
-        if (local && at(local)(to)) {
-          return claim(write, deliver, {
-            entity: event.entity,
-            [MAIL]: { to },
-            [DELIVER]: { waiting: null, stopped: null },
-            [DELIVERED]: { at: now() },
-          })
-        }
-        let answered = mail.reply_to == null ? '' : String(mail.reply_to)
-        let stamp = now()
-        let tried = () =>
-          claim(write, deliver, {
-            entity: event.entity,
-            [DELIVER]: { tried: stamp, waiting: null, stopped: null },
-          })
-        let body = str(comp(letter, DOC), BODY)
-        return after(
-          Promise.all([
-            answered ? threadOf(tx, answered) : '',
-            mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
-          ]),
-          async ([replyTo, names]) => {
-            let outgoing = blind(
-              message(letter!, to, replyTo || undefined, names),
-              mail.public ? [] : bcc,
-              internal,
-            )
-            if (!await tried()) return
-            let receipt
-            try {
-              receipt = await sender.send({ ...outgoing, id: event.entity.eid })
-            } catch (err) {
-              if (err instanceof Unsent) {
-                return release(write, letter!, stamp, err, attempt)
-              }
-              if (err instanceof Undeliverable) {
-                return settle({
-                  reason: err.message.slice(0, 240),
-                  refused: true,
-                }, BOUNCED)
-              }
-              return fail(
-                String((err as Error)?.message ?? err).slice(0, 240),
-                err,
-              )
+      let answered = mail.reply_to == null ? '' : String(mail.reply_to)
+      let stamp = now()
+      let tried = () =>
+        claim(write, deliver, {
+          entity: event.entity,
+          [DELIVER]: { tried: stamp, waiting: null, stopped: null },
+        })
+      let body = str(comp(letter, DOC), BODY)
+      return after(
+        Promise.all([
+          answered ? threadOf(tx, answered) : '',
+          mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
+        ]),
+        async ([replyTo, names]) => {
+          let outgoing = blind(
+            message(letter!, to, replyTo || undefined, names),
+            mail.public ? [] : bcc,
+            internal,
+          )
+          if (!await tried()) return
+          let receipt
+          try {
+            receipt = await sender.send({ ...outgoing, id: event.entity.eid })
+          } catch (err) {
+            if (err instanceof Unsent) {
+              if (err.detail) log(new Error(err.detail, { cause: err }))
+              return release(write, letter!, stamp, err, attempt)
             }
-            // Keep the address used even if the address book changes later.
-            return record(write, {
-              entity: event.entity,
-              [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
-              [DELIVERED]: { at: now() },
-            }, attempt)
-          },
-        )
-      })
+            if (err instanceof Undeliverable) {
+              if (err.detail) log(new Error(err.detail, { cause: err }))
+              return settle({
+                reason: err.message.slice(0, 240),
+                refused: true,
+              }, BOUNCED)
+            }
+            return fail(
+              String((err as Error)?.message ?? err).slice(0, 240),
+              err,
+            )
+          }
+          // Keep the address used even if the address book changes later.
+          return record(write, {
+            entity: event.entity,
+            [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
+            [DELIVERED]: { at: now() },
+          }, attempt)
+        },
+      )
     })
+  })

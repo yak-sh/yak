@@ -195,18 +195,21 @@ export type Chatter = {
  * `retry.after` milliseconds; any other rejection is a bounce. */
 export class Unsent extends Error {
   retry: { after: number }
-  constructor(message: string, after = 1000) {
+  /** What the provider said, for the log: a person reads the message. */
+  detail?: string
+  constructor(message: string, after = 1000, detail?: string) {
     super(message)
     this.name = 'Unsent'
     this.retry = { after }
+    this.detail = detail
   }
 }
 
 /** The sender needs a credential or connection before it can try. The
  * delivery stays queued without spending an attempt while it waits. */
 export class AwaitingSender extends Unsent {
-  constructor(message: string, after: number = 60_000) {
-    super(message, after)
+  constructor(message: string, after: number = 60_000, detail?: string) {
+    super(message, after, detail)
     this.name = 'AwaitingSender'
   }
 }
@@ -227,13 +230,18 @@ export class Unsure extends Error {
 
 /** A rejection that knows the letter as written can never go: its provider
  * refused an address on it, such as one at a domain that takes no mail. The
- * letter bounces with this message as its reason, and that bounce is the
- * letter's outcome, answered on the letter: the writer's input, not a failure
- * of the sender. Any other rejection that is not {@link Unsent} is both. */
+ * letter bounces with this message as its reason, and a person reads that, so
+ * the message says what happened in plain words. The provider's own words go
+ * in `detail`, for the log only. The bounce is the letter's outcome, answered
+ * on the letter: the writer's input, not a failure of the sender. Any other
+ * rejection that is not {@link Unsent} is both. */
 export class Undeliverable extends Error {
-  constructor(message: string) {
+  /** what the provider said, for the log: never shown to a person */
+  detail?: string
+  constructor(message: string, detail?: string) {
     super(message)
     this.name = 'Undeliverable'
+    this.detail = detail
   }
 }
 

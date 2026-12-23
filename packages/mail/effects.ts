@@ -41,7 +41,7 @@ export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
  * sender cannot be built, nothing is sent and the letters wait in the graph
  * rather than the server refusing to start. */
 export let effects = (
-  host?: Pick<Host, 'senders'> & Partial<Pick<Host, 'vocab'>> | null,
+  host?: Pick<Host, 'senders'> & Partial<Pick<Host, 'vocab' | 'report'>> | null,
   options: Options = {},
 ): Handlers => {
   let kept: Sender | undefined
@@ -64,6 +64,7 @@ export let effects = (
         ...(options.mentions ? { mentions: options.mentions } : {}),
         ...(options.bcc?.length ? { bcc: options.bcc } : {}),
         ...(options.internal?.length ? { internal: options.internal } : {}),
+        ...(host?.report ? { report: host.report } : {}),
       })
       : waiting(reason!)
     return run(event, tx, write, attempt)

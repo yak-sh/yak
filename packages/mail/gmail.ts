@@ -80,6 +80,11 @@ export let gmailLetter = (m: Message, id?: string): string => {
 
 type Call = (req: Request) => Promise<Response>
 
+// What a person reads when Gmail stops a letter. Gmail's own words go to the log.
+let LIMITED = 'Sending is paused for a moment. It goes shortly.'
+let REFUSED = "The address didn't accept the letter."
+let NOT_SENT = 'The letter did not leave: the mail service did not accept it.'
+
 class GmailError extends Error {
   constructor(readonly operation: string, readonly status: number) {
     super(`Gmail ${operation} returned ${status}`)
@@ -178,11 +183,13 @@ export let gmailSend = async (
     return { id: sent.id }
   } catch (e) {
     if (e instanceof GmailError) {
-      if (e.status == 429) throw new Unsent('Gmail is limiting sends', 60_000)
-      if (e.status == 401) throw new AwaitingSender('Reconnect Gmail to send.')
-      if (e.status == 400) {
-        throw new Undeliverable('Gmail declined the message.')
+      if (e.status == 429) throw new Unsent(LIMITED, 60_000, e.message)
+      if (e.status == 401) {
+        throw new AwaitingSender('Reconnect Gmail to send.', 60_000, e.message)
       }
+      if (e.status == 400) throw new Undeliverable(REFUSED, e.message)
+      // The letter did not leave. Gmail's own words stay on the cause.
+      throw new Error(NOT_SENT, { cause: e })
     }
     throw e
   }
@@ -193,14 +200,16 @@ export let gmailSender = (call: Call, expected: string): Sender => ({
     let from = address(message.from)
     let allowed = await gmailAddresses(call, expected).catch((error) => {
       throw new Unsent(
+        'Mail is waiting for the Gmail mailbox to answer.',
+        60_000,
         error instanceof Error
           ? error.message
           : 'Could not check Gmail aliases',
-        60_000,
       )
     })
     if (!allowed.has(from)) {
       throw new Undeliverable(
+        'This mailbox can’t send as that address.',
         `${from} is not a verified Gmail Send mail as address`,
       )
     }
@@ -209,7 +218,14 @@ export let gmailSender = (call: Call, expected: string): Sender => ({
       await ask(call, '/messages/send', {}, { raw: gmailLetter(message, id) })
     } catch (error) {
       if (error instanceof GmailError && error.status == 429) {
-        throw new Unsent('Gmail is limiting sends', 60_000)
+        throw new Unsent(LIMITED, 60_000, error.message)
+      }
+      if (error instanceof GmailError && error.status == 400) {
+        throw new Undeliverable(REFUSED, error.message)
+      }
+      if (error instanceof GmailError) {
+        // The letter did not leave. Gmail's own words stay on the cause.
+        throw new Error(NOT_SENT, { cause: error })
       }
       throw error
     }

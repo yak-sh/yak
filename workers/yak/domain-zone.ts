@@ -23,15 +23,20 @@ import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { stamp } from './directory.ts'
 import { meta } from './speaks.ts'
-import { customOf, lookup, provision, records } from './domains.ts'
+import {
+  customOf,
+  lookup,
+  provision,
+  records,
+  unsetSetting,
+} from './domains.ts'
 import { placed, setUp } from './domain-mail.ts'
 
 type Graph = SettlePorts['graph']
 
 export let NEEDS_ZONES =
-  'Connecting a domain by its nameservers is not set up on this platform: ' +
-  'CF_REGISTRAR_TOKEN is not set. domain_attach still serves a domain whose ' +
-  'owner adds its records.'
+  'Connecting a domain by its nameservers is not available on this platform ' +
+  'yet. domain_attach still serves a domain whose owner adds its records.'
 
 /** The platform's zones, or ones whose every call refuses, saying which
  * credential is missing. */
@@ -43,7 +48,8 @@ export let zonesOf = (env: Env): Zones => {
       api: env.HOSTNAMES_API,
     }, (ms) => pause(ms, env.CLOCK))
   }
-  let refuse = () => Promise.reject(new CallError('unavailable', NEEDS_ZONES))
+  let refuse = () =>
+    Promise.reject(unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_ZONES))
   return {
     standing: refuse,
     make: refuse,

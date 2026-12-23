@@ -173,8 +173,8 @@ test('a transport that refuses writes the reason it gave', async () => {
 
 // A refusal of an address on the letter bounces it, and the run, its whole
 // outcome written, ends without failing: nothing reports a failure.
-test('a refused recipient bounces the letter without failing the run', async () => {
-  let reason = 'Resend refused the recipient (HTTP 422): ana@books.example'
+test('a refused recipient bounces the letter without failing the run, in plain words', async () => {
+  let reason = "The address didn't accept the letter."
   let { go, row } = posting({
     sender: { send: () => Promise.reject(new Undeliverable(reason)) },
   })
@@ -184,6 +184,30 @@ test('a refused recipient bounces the letter without failing the run', async () 
     reason,
     refused: true,
   })
+})
+
+test("the provider's words on a refused letter go to the log, never to the letter", async () => {
+  let logged: unknown[] = []
+  let { go, row } = posting({
+    sender: {
+      send: () =>
+        Promise.reject(
+          new Undeliverable(
+            "The address didn't accept the letter.",
+            'The mail service refused the recipient (HTTP 422): ana@books.example',
+          ),
+        ),
+    },
+    report: (error) => void logged.push(error),
+  })
+  await go()
+  let bounced = comp(await row(), 'bounced')
+  assertEquals(bounced?.reason, "The address didn't accept the letter.")
+  assert(!JSON.stringify(bounced).includes('mail service'))
+  assertEquals(
+    logged.map((e) => (e as Error).message),
+    ['The mail service refused the recipient (HTTP 422): ana@books.example'],
+  )
 })
 
 // A letter whose transport drops the first `drops` sends before they leave: a

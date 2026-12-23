@@ -113,7 +113,7 @@ test('Gmail never submits from an unverified alias', async () => {
         html: '<p>Body</p>',
       }),
     Error,
-    'is not a verified Gmail Send mail as address',
+    'This mailbox can’t send as that address.',
   )
   assertEquals(calls, ['/gmail/v1/users/me/settings/sendAs'])
 })

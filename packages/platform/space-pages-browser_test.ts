@@ -299,7 +299,12 @@ let pending = domain({
   name: 'oak.test',
   stage: 'pending',
   records: [
-    { type: 'CNAME', name: 'oak.test', value: 'origin.saas.yaks.app' },
+    {
+      type: 'CNAME',
+      name: 'oak.test',
+      value: 'origin.saas.yaks.app',
+      bare: true,
+    },
     {
       type: 'TXT',
       name: '_cf.oak.test',
@@ -340,7 +345,7 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
   let records = root.querySelector('[data-domain-records]')!
   equal(
     [...records.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
-    ['oak.test', 'origin.saas.yaks.app', '_cf.oak.test', 'token'],
+    ['_cf.oak.test', 'token'],
   )
   let mail = root.querySelectorAll('[data-domain-records]')[1]
   equal(
@@ -360,8 +365,38 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
     ),
     true,
   )
-  equal(records.textContent!.includes('Not found yet'), true)
   equal(records.textContent!.includes('Found'), true)
+  equal(records.textContent!.includes('Not found yet'), false)
+  // The bare name's own record is in the advanced view, and nowhere else.
+  let advanced = fold.querySelector('[data-domain-advanced]')!
+  equal(root.querySelectorAll('[data-domain-advanced]').length, 1)
+  equal(
+    [...advanced.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
+    ['oak.test', 'origin.saas.yaks.app'],
+  )
+  equal(advanced.textContent!.includes('Not found yet'), true)
+})
+
+test('a www name keeps its record in the default flow, with no advanced records', () => {
+  let www = domain({
+    name: 'www.oak.test',
+    stage: 'pending',
+    records: [{
+      type: 'CNAME',
+      name: 'www.oak.test',
+      value: 'origin.saas.yaks.app',
+    }],
+  })
+  let { root } = bound({ on: 'domains', rows: held({ domains: [www] }) })
+  let row = root.querySelector('[data-owned-domain]')!
+  equal(
+    [...row.querySelector('[data-domain-records]')!.querySelectorAll(
+      '.Copy_Text',
+    )]
+      .map((n) => n.textContent),
+    ['www.oak.test', 'origin.saas.yaks.app'],
+  )
+  equal(root.querySelectorAll('[data-domain-advanced]').length, 0)
 })
 
 test('a domain connected by its nameservers is one plain line and the way to the Operator, with no record', () => {
@@ -419,13 +454,13 @@ test('a domain stuck says what is wrong in a sentence', () => {
       domains: [{
         ...pending,
         stage: 'error',
-        problem: 'Cloudflare will not serve this hostname.',
+        problem: 'The hostname could not be served yet.',
       }],
     }),
   })
   equal(
     root.querySelector('[data-domain-stage=error]')!.textContent,
-    'Cloudflare will not serve this hostname. Check that the records below match exactly.',
+    'The hostname could not be served yet. Check that the records below match exactly.',
   )
 })
 

@@ -12,21 +12,31 @@ import {
   type ZoneRecord,
 } from '@yaks/cloudflare/zones'
 import type { Env } from './env.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export type Zone = Pick<Env, 'CF_ZONE' | 'CF_DNS_TOKEN' | 'HOSTNAMES_API'>
 
 /** Why no record can be written in the zone yet, or nothing when one can. */
 export let zoneWaiting = (env: Zone) =>
   !env.CF_ZONE
-    ? 'the platform does not know its Cloudflare zone (CF_ZONE)'
+    ? 'Mail’s DNS is not connected on this platform yet.'
     : !env.CF_DNS_TOKEN
-    ? 'waiting for credentials: records in the zone need CF_DNS_TOKEN ' +
-      '(Zone → DNS → Edit)'
+    ? 'Mail’s DNS is waiting for its key on this platform.'
     : undefined
 
 let held = (env: Zone): Held => {
   let waiting = zoneWaiting(env)
-  if (waiting) throw new Error(waiting)
+  if (waiting) {
+    caught(
+      new Error(
+        `${
+          !env.CF_ZONE ? 'CF_ZONE' : 'CF_DNS_TOKEN'
+        } is not set on this platform`,
+      ),
+      { request: 'mail DNS' },
+    )
+    throw new Error(waiting)
+  }
   return {
     zone: env.CF_ZONE!,
     token: env.CF_DNS_TOKEN!,
