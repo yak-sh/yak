@@ -133,6 +133,9 @@ export type Attached = {
   serves: string | null
   to: string | null
   stage: string | null
+  /** the ownership challenge its custom hostname was given; a name never given
+   * one has none */
+  verification?: Partial<Rec> | null
   trashed?: unknown
   mail: MailDomain | null
 }
@@ -239,7 +242,7 @@ export type Opened<
   /** whether `row` is a bare name sent to its www name whose DNS takes no
    * record at it (setup.ts `onlyForwards`); it gets no custom hostname */
   forwardsOnly: (
-    row: Pick<Attached, 'name' | 'to' | 'stage'>,
+    row: Pick<Attached, 'name' | 'to' | 'stage' | 'verification'>,
   ) => Promise<boolean>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
@@ -736,6 +739,8 @@ export let domainTools = <
             name,
             to,
             stage: lost ? 'pending' : mine.stage,
+            // A dropped hostname's challenge went with it.
+            verification: lost ? null : mine.verification,
           })
           let custom = lost && !forward ? await asked(p.provision(name)) : null
           let verification = custom ? p.challenge(custom) : {}

@@ -1206,7 +1206,7 @@ export let cloudflare = (
   let held = new Map<string, Custom>()
   // Hostnames refused when asked for, and what is said of each.
   let refusals = new Map<string, string>()
-  let dns = new Map<string, string[]>()
+  let dns = new Map<string, string[] | null>()
   // The records written in the platform's own zone (zone.ts), by their id.
   let zone = new Map<string, Record<string, unknown> & { id: string }>()
   let records = async (req: Request, url: URL, at: string, id?: string) => {
@@ -1436,9 +1436,11 @@ export let cloudflare = (
     if (url.pathname == '/dns-query') {
       let name = url.searchParams.get('name') ?? ''
       let type = url.searchParams.get('type') ?? 'TXT'
+      let values = dns.get(`${type} ${name}`)
       return Response.json({
-        Status: 0,
-        Answer: (dns.get(`${type} ${name}`) ?? []).map((value) => ({
+        // A name set to null (`dnsNsDown`) is one DNS fails to answer.
+        Status: values === null ? 2 : 0,
+        Answer: (values ?? []).map((value) => ({
           name,
           type: { MX: 15, NS: 2, CNAME: 5 }[type] ?? 16,
           data: type == 'TXT' ? JSON.stringify(value) : value,
@@ -1612,6 +1614,19 @@ export let dnsNs = async (
   let response = await fetch(`${k.cloudflare}/probe/ns`, {
     method: 'POST',
     body: JSON.stringify({ name, values }),
+  })
+  await response.body?.cancel()
+}
+
+/** The kernel's DNS stand-in fails the nameserver lookup for `name`, until
+ * `dnsNs` answers it again. */
+export let dnsNsDown = async (
+  k: Pick<Kernel, 'cloudflare'>,
+  name: string,
+) => {
+  let response = await fetch(`${k.cloudflare}/probe/ns`, {
+    method: 'POST',
+    body: JSON.stringify({ name, values: null }),
   })
   await response.body?.cancel()
 }

@@ -37,12 +37,18 @@ export let hasMx = (reply: Reply): boolean =>
 
 /** The nearest of `names` (each a name and the ones above it, nearest first)
  * whose NS reply names nameservers: its zone and those nameservers. `replies`
- * are the NS replies in the same order. Undefined when none names any. */
+ * are the NS replies in the same order. Undefined when none names any. Throws
+ * when a reply it had to read failed (SERVFAIL, say): DNS did not say. */
 export let nearestZone = (
   names: string[],
   replies: Reply[],
 ): { zone: string; ns: string[] } | undefined => {
   for (let [i, reply] of replies.entries()) {
+    if (reply.Status != 0 && reply.Status != 3) {
+      throw new Error(
+        `NS lookup for ${names[i]} answered DNS status ${reply.Status}`,
+      )
+    }
     let ns = (reply.Answer ?? [])
       .filter((a) => a.type == 2 && plain(a.name) == names[i])
       .map((a) => plain(a.data))

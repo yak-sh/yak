@@ -197,7 +197,7 @@ export let mailHost = async (env: Env, host: string) => {
 /** Where `host`'s DNS is managed: the zone holding it and that zone's
  * nameservers, found by asking for the NS records of the name and of each
  * name above it at once and keeping the nearest that answers. Undefined
- * when DNS names none. */
+ * when DNS names none; rejects when DNS did not say. */
 export let zoneOf = async (env: Env, host: string) => {
   let labels = host.split('.')
   let names = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
@@ -231,16 +231,27 @@ let awayAt = async (env: Env, host: string) => {
 /** Whether `row` is a bare name sent to www whose DNS provider takes no record
  * at it (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname.
  * One serving here already goes on serving. Where DNS cannot say who the
- * provider is, no record is asked for, and the next look asks again. */
+ * provider is, the name stays as it was set up: one given a hostname has its
+ * challenge (`verification`) and is still looked at, and any other is asked
+ * for no record. The next look asks again. */
 export let forwardsOnly = async (
   env: Env,
-  row: { name: string; to?: string | null; stage: string | null },
+  row: {
+    name: string
+    to?: string | null
+    stage: string | null
+    verification?: Partial<Rec> | null
+  },
 ) => {
   // Asked before DNS is: whether any provider could make it one.
   if (row.stage == 'active' || !onlyForwards(row)) return false
-  let where = await zoneOf(env, row.name)
-    .catch((e) => report(e, 'look up nameservers', row.name))
-  return onlyForwards(row, where ? dnsHostOf(where.ns) : undefined)
+  return await zoneOf(env, row.name).then(
+    (where) => onlyForwards(row, where && dnsHostOf(where.ns)),
+    (e) => {
+      report(e, 'look up nameservers', row.name)
+      return !txt(row.verification)
+    },
+  )
 }
 
 /** How a hostname stands: its stage, the records to set now, whether its site

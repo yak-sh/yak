@@ -27,6 +27,7 @@ import {
   dnsCname,
   dnsMx,
   dnsNs,
+  dnsNsDown,
   dnsTxt,
   domainDropped,
   domainState,
@@ -793,6 +794,8 @@ let watched = async () => {
   return {
     k,
     host,
+    slug,
+    agent,
     kept: async () =>
       (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!,
     held: async () => (await domainState(k, host)).ownership_verification!,
@@ -1098,4 +1101,52 @@ test('a bare name that only forwards is restored with its mail, and asks for no 
     assert(!said.includes('_cf-custom-hostname'), said)
     assert(!/redirect|forward/i.test(said), said)
   }
+})
+
+// A bare name sent to its www name, its DNS at a provider that takes a record
+// at the bare name, so each of the two is set up.
+let paired = async () => {
+  let domain = await watched()
+  let { k, host, slug, agent } = domain
+  let bare = host.slice('www.'.length)
+  let answers = () => dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  let attach = () =>
+    agent.tool('domain_attach', {
+      space: slug,
+      app: 'site',
+      hostname: bare,
+      to: host,
+    })
+  await answers()
+  await attach()
+  return { ...domain, bare, answers, attach }
+}
+let unanswered = await paired()
+let reattached = await paired()
+
+test('a bare domain whose nameserver lookup fails keeps its step open', async () => {
+  let { k, bare, answers, held, look } = unanswered
+  let before = await look.step()
+  assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
+  // The www name's record has arrived, so the next look finds it live, on the
+  // same read that cannot learn who keeps the bare name's DNS.
+  let { name, value } = await held()
+  await dnsTxt(k, name, value)
+  await dnsNsDown(k, bare)
+  assertEquals(await look.step(), before)
+  await answers()
+  assertEquals(await look.step(), before)
+})
+
+test('attaching again while the nameserver lookup fails keeps the record the person was given', async () => {
+  let { k, bare, answers, attach, held, look } = reattached
+  let given = (await domainState(k, bare)).ownership_verification!
+  await dnsNsDown(k, bare)
+  await attach()
+  await answers()
+  // The records both names asked for arrive.
+  for (let { name, value } of [given, await held()]) {
+    await dnsTxt(k, name, value)
+  }
+  assertEquals((await look.step()).state, 'done')
 })

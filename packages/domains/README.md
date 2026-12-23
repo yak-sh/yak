@@ -249,7 +249,7 @@ equal(ready({ records: [{ type: 'MX', name: 'ada.com', value: 'mx' }] }), false)
   when the server answers anything but 2xx. The server defaults to Cloudflare's,
   as `CLOUDFLARE`.
 - `nearestZone(names, replies)`: the nearest name above a domain that has
-  nameservers, its zone and those nameservers.
+  nameservers, its zone and those nameservers. Throws where a lookup failed.
 - `hasMx(reply)`: whether an MX reply names a mail server.
 - `plain(name)`: a name as DNS compares it, lowercase and without its dot.
 
