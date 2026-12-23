@@ -1,0 +1,27 @@
+name: T-10002 machine build pilot
+on:
+  push:
+    branches: [ops/t10002-machine-build-pilot-20261223]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Build the current machine image and run the offline smoke check
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=b529c3ee28dafd3417a7e1325eb5a0e4b929a6a6
+          context=$(mktemp -d)
+          cd "$context"
+          for path in Dockerfile yak smoke.sh; do
+            curl -fsS --retry 2 -o "$path" "https://raw.githubusercontent.com/yak-sh/yak/$revision/workers/machine/$path"
+          done
+          (while df -k /; do sleep 15; done) &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true; df -k /' EXIT
+          time docker build --platform linux/amd64 --build-arg "REPO_COMMIT=$revision" -t yak-machine:pilot .
+          time docker run --rm -i --network none --hostname localhost --cpus=1 --memory=2g yak-machine:pilot bash -s < smoke.sh
+          docker image inspect yak-machine:pilot --format '{{.Architecture}} {{.Size}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
