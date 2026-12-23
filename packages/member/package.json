@@ -9,7 +9,9 @@
     "./words": "./words.ts",
     "./seats": "./seats.ts",
     "./grant": "./grant.ts",
-    "./passes": "./passes.ts"
+    "./passes": "./passes.ts",
+    "./directory": "./directory.ts",
+    "./reach": "./reach.ts"
   },
   "runs": {
     ".": [

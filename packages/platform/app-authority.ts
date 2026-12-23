@@ -9,7 +9,6 @@ import { DELIVER } from '@yaks/mail'
 import { and, eq, list } from '@yaks/query'
 import {
   appRoles,
-  builtIn,
   Denied,
   edits,
   type Floor,
@@ -21,7 +20,6 @@ import {
   mode,
   type Policy,
   reads,
-  roleLevel,
   writes,
 } from '@yaks/member'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
@@ -29,24 +27,7 @@ import { instrumentEid } from './instrument.ts'
 import { noticeComponents } from './notices-vocab.ts'
 export { sessionAccess } from './app-session-access.ts'
 
-/** The standing a space seat or an app grant gives on this app. */
-export let appStanding = (
-  seat: Level | null | undefined,
-  grants: string | readonly string[] | null | undefined,
-  definitions?: Bundle[],
-): { role: Level | null; roles?: string[]; guest?: true } => {
-  if (seat == 'owner') return { role: seat }
-  let names = typeof grants == 'string' ? [grants] : [...grants ?? []]
-  if (!names.length) return { role: seat ?? null }
-  let custom = names.some((name) => !builtIn(name))
-  let role = roleLevel(names, definitions) ??
-    (custom && !definitions ? 'viewer' : null)
-  return {
-    role,
-    ...custom || names.length > 1 ? { roles: names } : {},
-    ...seat ? {} : { guest: true },
-  }
-}
+export { appStanding } from '@yaks/member/reach'
 
 /** Whether this app standing includes changing its source and releases. A
  * custom role's level can open data writes without granting source access. */

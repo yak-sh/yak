@@ -1,5 +1,6 @@
 // The directory's store words, beside platformDoc's.
 import { type VocabDoc } from '@yaks/vocab'
+import { directoryMembership } from '@yaks/member/directory'
 import { mcpRetirementDoc, sweepDoc } from './sweep-vocab.ts'
 import { appPermissionsWords } from './app-friends.ts'
 import bindingJson from './vocab/connection-binding.vocab.json' with {
@@ -20,7 +21,10 @@ import needsJson from './vocab/needs.vocab.json' with { type: 'json' }
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
   type: 'json',
 }
-export let directoryDoc: VocabDoc = directoryJson as VocabDoc
+export let directoryDoc: VocabDoc = {
+  ...directoryJson as VocabDoc,
+  $defs: { ...directoryJson.$defs, ...directoryMembership },
+}
 export let useDoc: VocabDoc = useJson as VocabDoc
 // How the directory serves an app, in words no app's manifest needs kept
 // from it: they only ever sit on the directory's own app and deploy rows.

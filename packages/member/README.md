@@ -912,3 +912,17 @@ themselves until then, so a store written before it kept privacy, or one whose
 declarations a deploy changed, is never read by a privacy it lacks. A pass over
 `privacy(...).stale`, with `reckon`, brings it up to date; yaks.app runs one
 from each app store's mover (workers/yak/ privacy-move.ts).
+
+## Directory membership and reach
+
+`@yaks/member/directory` exports `directoryMembership` for a directory that
+stores `member{space, person, role, own}`, `grant{app, person, access, build}`,
+and invitations. A directory member holds `owner`, `editor` or `viewer` in the
+space. An app grant can use a named app role. Directory vocabulary keeps the
+identities used by existing directory stores, distinct from the standalone
+app-store vocabulary.
+
+`@yaks/member/reach` exports `reachLine`, a single query for a person's accepted
+seats, spaces, and apps. Supply the space and app projections and any visibility
+filters. Set `withGrants` to also read app grants and the apps and spaces they
+reach. A pending invitation does not grant access.
