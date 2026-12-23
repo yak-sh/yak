@@ -31,13 +31,10 @@ import { fetch as siteFetch } from './site.ts'
 import { SINCE } from '@yaks/platform/visitor'
 import { seal } from '@yaks/platform/token'
 import {
-  ago,
   cut,
   daily,
-  FRESH,
   KEEP,
   lastDay,
-  NOT_ON,
   pageRan,
   perDay,
   platformApps,
@@ -50,6 +47,7 @@ import {
   viewed,
   visited,
 } from './views.ts'
+import { ago, FRESH, NOT_ON } from '@yaks/platform/visit-counts'
 
 test('referred: the host, never the path — and never ourselves', () => {
   assertEquals(

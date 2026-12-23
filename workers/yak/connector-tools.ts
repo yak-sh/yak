@@ -8,6 +8,7 @@ import { facetsOf, given, used } from '@yaks/host/config'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
+import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
 import { aimed } from '@yaks/platform/aim'
 import type { Reach as Crediting } from '@yaks/platform/credential-tools'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -30,7 +31,7 @@ import {
   ownersOf,
   spaceConnections,
 } from './connections.ts'
-import { mailbox } from './directory.ts'
+import { mailbox, url as appUrl } from './directory.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
 import { declarationOf } from './declaration.ts'
@@ -55,6 +56,7 @@ import {
   type Tool,
 } from './tool.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
+import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
 
 // An app the caller was admitted to, as a tool reaches it.
@@ -167,6 +169,17 @@ export let reachOf = (ctx: Ctx): Reaches => ({
     apply: (bundles, headers, opts) =>
       meta(ctx.env).apply(bundles, { ...headers, ...vouched(who) }, opts),
   }),
+  apps: (space) => ctx.dir.apps(space),
+  address: (space, app) => appUrl(space, app, ctx.env),
+  uptake: (of, maker) => ctx.dir.uptake(of, maker),
+  visits: {
+    of: async (app, days, bots) =>
+      await statsOf(ctx.env, app, days, Date.now(), bots),
+    each: async (apps, days, bots) =>
+      await statsFor(ctx.env, apps, days, Date.now(), bots),
+    trail: (app, visitor) => trail(ctx.env, app, visitor),
+    kept: KEPT_DAYS,
+  },
   attachment: (space, id, who) => attachmentStream(ctx.env, space, id, who),
 })
 

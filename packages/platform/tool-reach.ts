@@ -9,6 +9,8 @@ import type { File, UploadName } from '@yaks/blob/upload'
 import type { Who } from './caller.ts'
 import type { App, Space } from './directory-types.ts'
 import type { Meta } from './meta.ts'
+import type { Stars } from './uptake-words.ts'
+import type { Stats, Step } from './visit-counts.ts'
 
 /** Keep one file among an app's uploads, as the caller: the bytes, and the
  * rows naming them. `source` is the web address it came from. */
@@ -36,6 +38,21 @@ export type AppAt = {
   outside: () => Promise<{ mail: string | null; connections: string[] }>
 }
 
+/** The visits a host counts to its apps, each answer null where it counts
+ * none. `days` left out is the host's usual window. */
+export type Visits = {
+  of: (app: string, days?: number, bots?: boolean) => Promise<Stats | null>
+  each: (
+    apps: string[],
+    days?: number,
+    bots?: boolean,
+  ) => Promise<Map<string, Stats> | null>
+  /** one browser's pages of the app, oldest first */
+  trail: (app: string, visitor: string) => Promise<Step[] | null>
+  /** how many days a visit is kept */
+  kept: number
+}
+
 /** One caller's way to what they may use. */
 export type Reach = {
   /** the space `space` names; `write` asks for a writer's seat */
@@ -51,6 +68,16 @@ export type Reach = {
   retained: (args: Comp) => Promise<AppAt>
   /** the app a slug names in a space already admitted to */
   appIn: (space: Space, slug: string) => Promise<App | null>
+  /** every app of a space already admitted to, the trash's included */
+  apps: (space: Space) => Promise<App[]>
+  /** the address people open an app at */
+  address: (space: Space, app: App) => string
+  /** how many spaces other than its maker's installed something shared, and
+   * how they rate it */
+  uptake: (of: string, maker: string) => Promise<
+    { installs: number; rated: Stars | null }
+  >
+  visits: Visits
   /** the bytes of an Operator attachment of `who`'s own in this space, refused
    * as missing where they have none by that id */
   attachment: (space: Space, id: string, who: Who) => Promise<

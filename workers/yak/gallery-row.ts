@@ -2,21 +2,9 @@
 // shows of the gallery, apart from gallery.ts so a page that only serves a
 // space never compiles the gallery's pages and letters (T-148886). Where its
 // own page is, is @yaks/platform/routes `pageAt`.
-import type { Rated, Shared, Uptake } from './directory.ts'
+import type { Shared, Uptake } from './directory.ts'
+import { installedBy, ratedAs } from '@yaks/platform/uptake-words'
 import { createElement as h } from 'react'
-
-/** How many other spaces installed a copy of something shared, said as a
- * line: what its maker is credited with (T-131912). */
-export let installedBy = (n: number) =>
-  `Installed by ${n} other ${n == 1 ? 'space' : 'spaces'}`
-
-/** How the spaces that installed something rate it, as a line (T-160643). */
-/// ratedAs({ stars: 4.5, count: 2 }) -> 'Rated 4.5 of 5 by 2 spaces'
-/// ratedAs({ stars: 4, count: 1 }) -> 'Rated 4 of 5 by 1 space'
-export let ratedAs = ({ stars, count }: Rated) =>
-  `Rated ${Number(stars.toFixed(1))} of 5 by ${count} ${
-    count == 1 ? 'space' : 'spaces'
-  }`
 
 /** What yaks.app says of something shared, wherever it is listed, to a
  * person and to an agent alike (T-160642): when we reviewed it and which

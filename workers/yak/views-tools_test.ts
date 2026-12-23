@@ -4,9 +4,9 @@ import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { rows } from './directory-rows-probe.ts'
 import { endpoints } from './endpoints.ts'
 import type { Env } from './env.ts'
-import { viewsTools } from './views-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 
-let stats = viewsTools.find(({ name }) => name == 'app_stats')!.run
+let stats = connectorTools.find(({ name }) => name == 'app_stats')!.run
 let person = mint(), space = mint(), quiet = mint(), busy = mint()
 let { dir } = rows()
 await dir.stamp({

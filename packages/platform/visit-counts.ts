@@ -44,6 +44,37 @@ export type Counted = {
   countries: Line[]
 }
 
+/** What an app's people are shown, and when it was counted. */
+export type Stats = Counted & { at: string; arrived: Line[] }
+
+/** One page of a browser's trail. */
+export type Step = {
+  at: string
+  path: string
+  site: string
+  source: string
+  country: string
+}
+
+/**
+ * How long an answer is held before the SQL API is asked again. Views are a
+ * curiosity, not a control: a few minutes stale is invisible to a person, and
+ * it saves a round trip on every refresh of the page.
+ */
+export let FRESH: number = 5 * 60_000
+
+/** How long ago an answer was counted, said once it is older than FRESH. */
+export let ago = (
+  stats: Pick<Stats, 'at'>,
+  now: number = Date.now(),
+): string => {
+  let minutes = Math.floor((now - Date.parse(stats.at)) / 60_000)
+  if (minutes * 60_000 < FRESH) return ''
+  return ` (counted ${
+    minutes < 120 ? `${minutes} minutes` : `${Math.floor(minutes / 60)} hours`
+  } ago)`
+}
+
 let COUNTS = /^\.visitCount\.space=([^&]+)&\.visitCount\.bots=(true|false)$/
 
 /** The visits to the apps of the space `eid`: people's, or every one where

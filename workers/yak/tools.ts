@@ -522,7 +522,6 @@ import {
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
 import { read } from '@yaks/yaml'
-import { viewsTools } from './views-tools.ts'
 import { carried, rebind } from './connections.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart as behind } from '@yaks/workerd/hops'
@@ -9795,7 +9794,6 @@ export let TOOLS: Tool[] = [
   ...operatorTools.map(worded),
   ...connectorTools,
   ...uploadTools.map(worded),
-  ...viewsTools,
   ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({
   ...tool,

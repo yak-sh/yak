@@ -126,6 +126,10 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | `app(args, write)`      | the app `space` and `app` name, admitted, with its store read as the caller |
 | `app(…).uploads()`      | how to keep a file among that app's uploads, refused below its upload floor |
 | `space(args, write)`    | the space `space` names, admitted                                           |
+| `apps(space)`           | every app of an admitted space                                              |
+| `address(space, app)`   | where people open an app                                                    |
+| `uptake(of, maker)`     | how many other spaces installed it, and their rating                        |
+| `visits`                | who visited an app, as the host counts them                                 |
 | `directory`             | rows every space shares, written as the platform                            |
 | `retained(args)`        | an app as `app` answers it, one in the trash included                       |
 | `appIn(space, slug)`    | the app a slug names in a space already admitted                            |

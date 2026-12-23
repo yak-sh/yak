@@ -69,16 +69,19 @@ import type { Answer } from './apps.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
 import { FUNNEL, isView, pointOf, ranOf, type Visited } from './view-point.ts'
-import {
-  all,
-  isPerson,
-  kindOf,
-  type Split,
-  split,
-} from '@yaks/platform/visitor'
+import { all, isPerson, kindOf, split } from '@yaks/platform/visitor'
 import type { Tallied } from '@yaks/platform/admin-visits'
 import { appTag, type Seen } from '@yaks/platform/kept'
-import { countRows, dayRows, NOT_ON } from '@yaks/platform/visit-counts'
+import {
+  countRows,
+  type Day,
+  dayRows,
+  FRESH,
+  type Line,
+  NOT_ON,
+  type Stats,
+  type Step,
+} from '@yaks/platform/visit-counts'
 import type { Bundle } from '@yaks/graph'
 import { storeName } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -185,13 +188,6 @@ let batched = async <T>(
   return new Map(all.flatMap((m) => [...m]))
 }
 
-/**
- * How long an answer is held before the SQL API is asked again. Views are a
- * curiosity, not a control: a few minutes stale is invisible to a person, and
- * it saves a round trip on every refresh of the page.
- */
-export let FRESH = 5 * 60_000
-
 // An app is an eid, and one in a cache key's path is checked as one, so a key
 // names an app or nothing.
 let eid = (app: string) => {
@@ -209,15 +205,6 @@ export let platformDays = (days = DAYS, dataset = DATASET) =>
 
 export let platformApps = (days = DAYS, dataset = DATASET) =>
   queries.platformApps(kindOf, FUNNEL, days, dataset)
-
-/** One page of a browser's trail. */
-export type Step = {
-  at: string
-  path: string
-  site: string
-  source: string
-  country: string
-}
 
 /** One browser's pages of `app` over the counts' whole life ({@link
  * trailOf}), or null where the platform cannot count. */
@@ -245,28 +232,6 @@ let word = (v: unknown) => (v == null ? '' : String(v))
 
 export let ran = (env: Env, query: Select): Promise<Rows> =>
   elapsed('analytics_wait', () => ranSql(env, query))
-
-/** A day and what it held. */
-export type Day = { day: string; views: number }
-
-/** One line of a top list. */
-export type Line = { name: string; views: number }
-
-/** What an app's people are shown, and when it was counted: people's visits
- * alone, or every visit where `bots`, and the split of the window's visits
- * either way (@yaks/platform/visitor). */
-export type Stats = {
-  at: string
-  days: number
-  bots: boolean
-  total: number
-  split: Split
-  daily: Day[]
-  pages: Line[]
-  from: Line[]
-  arrived: Line[]
-  countries: Line[]
-}
 
 let YMD = (t: number) => new Date(t).toISOString().slice(0, 10)
 
@@ -618,15 +583,6 @@ let kept = <T>(
     'analytics_wait',
     () => hedged(() => held, HIT, undefined, here),
   )
-}
-
-/** How long ago an answer was counted, said once it is older than FRESH. */
-export let ago = (stats: Pick<Stats, 'at'>, now = Date.now()) => {
-  let minutes = Math.floor((now - Date.parse(stats.at)) / 60_000)
-  if (minutes * 60_000 < FRESH) return ''
-  return ` (counted ${
-    minutes < 120 ? `${minutes} minutes` : `${Math.floor(minutes / 60)} hours`
-  } ago)`
 }
 
 // Five questions, five queries a batch of APPS apps: one round trip's worth
