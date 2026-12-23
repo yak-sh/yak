@@ -353,10 +353,16 @@ export let elsewhere = async (
     let at = await from()
     await before()
     let diff = await change(at)
-    // A run waits for room there, as an agent waits for room here: the
-    // machine slows down rather than falls over.
-    let interval = whole ? 5_000 : 500
+    // A whole run waits for room there, as an agent waits for room here: the
+    // machine slows down rather than falls over. A scoped run that finds no
+    // room runs here at once: the remote machine is shared, and a gate that
+    // waits on it is the slow gate (#83e52294ea).
+    let interval = 5_000
     for (let n = 0; !await admit(transport, id); n++) {
+      if (!whole) {
+        say(`elsewhere: ${address} has no room; running here`)
+        return
+      }
       if (n * interval % 60_000 == 0) {
         say(`elsewhere: ${address} has no room yet; waiting`)
       }

@@ -239,3 +239,33 @@ test('a machine that cannot be reached, or cannot take the work, leaves the run 
     ok(said[0].endsWith('running here'), said[0])
   }
 })
+
+// A scoped run that finds no room there runs here at once: the gate does not
+// wait on a shared machine for work it can do here.
+test('a scoped run with no room there runs here at once, without waiting', async () => {
+  let paused: number[] = []
+  let full = {
+    execute: (script: string) =>
+      script.includes("printf 'Reserved: ")
+        ? Promise.resolve('MemAvailable: 0 kB\nsome avg10=0.00\nReserved: 0\n')
+        : machineHere.execute(script),
+  }
+  let said: string[] = []
+  let code = await elsewhere(['true'], {
+    from: () => say(local, 'rev-parse', 'HEAD'),
+    named: () => Promise.resolve('local://'),
+    run: at(local),
+    connect: () => Promise.resolve(full),
+    whole: false,
+    say: (line) => said.push(line),
+    pause: (ms) => {
+      paused.push(ms)
+      if (paused.length > 3) throw new Error('kept waiting')
+      return Promise.resolve()
+    },
+  })
+  equal(code, undefined)
+  equal(paused, [])
+  equal(said.length, 1)
+  ok(said[0].endsWith('running here'), said[0])
+})
