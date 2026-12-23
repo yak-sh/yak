@@ -387,6 +387,7 @@ equal(asked, 1)
 | `@yaks/mcp`        | `inputSchemaOf`, `annotated`, `COMMAND`, `Security`: argument schemas, MCP annotations, command metadata key, and security metadata type |
 | `@yaks/mcp/tools`  | `core`, `inputSchemaOf`, `translated`: the generic tier, argument schemas and former argument names without the protocol                 |
 | `@yaks/mcp/roster` | `rosterVersion`, `rosterLine`, without the server                                                                                        |
+| `@yaks/mcp/stream` | `log`, `remote`: one person's resumable stream and what their next result is owed, without the server                                    |
 | `@yaks/mcp/skills` | `attachSkills`: scoped prompts, resources and complete Skills manifests                                                                  |
 
 The schema helpers are owned by `@yaks/tools/schema`; MCP re-exports them for
@@ -831,6 +832,44 @@ assertEquals(translated('graph_apply', { change: [] }), { bundles: [] })
 
 New components automatically appear in `graph_schema`, and `graph_apply` writes
 them. A new component therefore does not require a new tool.
+
+## A stream that resumes
+
+`@yaks/mcp/stream` keeps one person's log: the notifications their clients hear
+on a held `GET`, resumed by `Last-Event-ID`, and the lines their next tool
+result carries when a client holds no stream. The host lends the storage and
+keeps each person's `log` in the one place all their requests reach. `remote`
+calls it from anywhere else, over whatever `send` reaches it.
+
+```ts
+import { log, remote } from '@yaks/mcp/stream'
+import { equal } from '@yaks/testing'
+
+let held = new Map<string, unknown>()
+let keys = {
+  get: <T>(key: string) => Promise.resolve(held.get(key) as T | undefined),
+  put: (key: string, value: unknown) => Promise.resolve(held.set(key, value)),
+}
+let own = log({ keys, mark: 'release-1' })
+let ada = remote(async (request) => (await own.serve(request()))!)
+
+await ada.tell({ method: 'notifications/tools/list_changed' })
+await ada.tell({ method: 'notifications/prompts/list_changed' })
+let stream = await ada.listen(
+  new Request('http://shop.test/mcp', { headers: { 'last-event-id': '1' } }),
+  console.error,
+)
+own.close()
+let heard = await stream.text()
+equal(heard.includes('id: 1'), false)
+equal(heard.includes('id: 2'), true)
+```
+
+`mark` names the release: a session resuming on another hears that all three
+lists moved. `Remote.roster` answers the line an `Options.roster` callback
+passes on, and `Remote.said` forgets it once a result has carried it. The host
+settles who is asking before any of this; a session ID only picks a stream
+within that person's log.
 
 ## The `person_said` argument
 

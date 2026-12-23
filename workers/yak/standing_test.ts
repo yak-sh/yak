@@ -1,8 +1,7 @@
 // The notes beside an app (standing.ts, T-34425), at their pure seams: the
 // ceiling a write is refused against, the roster every agent is handed, the
 // notes `about` hands over on top of it, the prompt names a person picks
-// from, and the line a client is told when either moved. The doors themselves
-// are mcp_test.ts's, through the whole kernel.
+// from. The doors themselves are mcp_test.ts's, through the whole kernel.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -16,7 +15,6 @@ import {
   picked,
   tooLong,
 } from './standing.ts'
-import { stale } from './stream.ts'
 import { app as fixture, bucket, space as home } from './testing.ts'
 import type { Ctx } from './tools.ts'
 
@@ -154,16 +152,4 @@ test('an app is picked by any name it goes by, and offered by one', () => {
   assertEquals(picked(apps, 'nope'), [])
   // And it is offered under the name that picks it alone.
   assertEquals(names(apps), ['kitchen/recipes', 'chores', 'cabin/recipes'])
-})
-
-test('a session is told what moved, and never what did not', () => {
-  let was = { version: 'a', names: ['about'] }
-  // A release that moved no name moves the version and says nothing: there is
-  // nothing for the agent to do about it. Which is every release now that the
-  // roster is fixed (T-34541) except one that moved the platform's own tools.
-  assertEquals(stale(was, { ...was, version: 'b' }), undefined)
-  assertEquals(stale(was, was), undefined)
-  // A tool that appeared is the news, and it names the tool.
-  let more = { version: 'b', names: ['about', 'command'] }
-  assert(stale(was, more)!.includes('command'), 'no tool named')
 })

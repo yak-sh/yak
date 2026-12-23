@@ -1154,7 +1154,7 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-escalation-move`, `build-queue`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
-  `wire-news`, `person-said`, `visitor-chat`, `visitor-stream`.
+  `person-said`, `visitor-chat`, `visitor-stream`.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`, `operator-jump`.
 - Public site and page frame: `home/sky`, `home/assets`, `home/demos`,

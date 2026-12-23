@@ -471,7 +471,7 @@ export let bindings = (secret: string, vars: Vars = {}) => {
   let settled = () => Promise.resolve()
   let close = () => {
     for (let { wire, storage } of wires.values()) {
-      for (let stream of wire.streams) wire.drop(stream)
+      wire.log.close()
       storage[Symbol.dispose]()
     }
     wires.clear()

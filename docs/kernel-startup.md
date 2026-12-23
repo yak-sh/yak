@@ -203,9 +203,10 @@ The ablation above removed code, not just initializer execution. It therefore
 identified a bundle closure cost, **not an eager MCP evaluation bug**. The
 router already imports `mcp.ts` dynamically (T-37977). Builder imports
 `agent.ts`/Zod only downstream of `build.ts`'s dynamic `builder.ts` import.
-`stream.ts` imports only the pure `@yaks/mcp/roster` helper. The genuinely eager
-`@cfworker/json-schema` validator is shared by graph admission and tool argument
-checks; moving it behind the MCP door would break another door.
+`stream.ts` imports only `@yaks/mcp/stream`, which loads no server or protocol.
+The genuinely eager `@cfworker/json-schema` validator is shared by graph
+admission and tool argument checks; moving it behind the MCP door would break
+another door.
 
 A manual emitted-bundle probe marks source-mapped module initializer bodies in
 an external copy of the production build, then loads it in fresh workerd.

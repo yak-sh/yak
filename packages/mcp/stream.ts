@@ -1,0 +1,520 @@
+/**
+ * One person's log: the stream their MCP clients hold open to hear from the
+ * server between calls, and what is kept for a client that holds none.
+ *
+ * Streamable HTTP gives a client two channels: the `POST` that carries a call
+ * and its reply, and a `GET` it holds open as Server-Sent Events. Every
+ * notification sent down the `GET` takes an increasing event id and is kept in
+ * storage, so a client that lost its connection reconnects with
+ * `Last-Event-ID` and is sent what it missed. A client holding no stream, or
+ * ignoring it, hears the same news as a line on its next tool result
+ * ({@link Log.roster}, `Options.roster`).
+ *
+ * The host lends storage and a clock and keeps one {@link log} per person in
+ * the one place every request for them reaches: a process, or a Durable
+ * Object. {@link Log.serve} is its door and {@link remote} calls that door from
+ * anywhere else. The host settles who is asking before either: a session id
+ * only picks a stream within the person it already belongs to.
+ *
+ * This module imports neither the server nor the protocol, so an object that
+ * only passes news along loads neither.
+ *
+ * @module
+ */
+import { IDEMPOTENCY } from '@yaks/api/headers'
+import { type Clock, locks, system } from '@yaks/fp'
+import { rosterLine } from './roster.ts'
+
+/** The storage a log is kept in, by key. */
+export type Keys = {
+  get<T>(key: string): Promise<T | undefined>
+  put(key: string, value: unknown): Promise<unknown>
+}
+
+/** One JSON-RPC notification. `reply` is a line the person's next tool result
+ * carries too, for a client that never hears the stream. */
+export type News = { method: string; params?: unknown; reply?: string }
+
+/** The tool list a session holds: its version, and the names in it. */
+export type Roster = { version: string; names: string[] }
+
+/** What one call asks of its session: the roster the server lists now, and
+ * the agent calling ('' or absent for one that named none). `init` records the
+ * list a client just cached and compares nothing. */
+export type Asked = Roster & { session: string; init?: boolean; agent?: string }
+
+/** The line one result would carry, and the notices and replies in it, which
+ * the result that carried them hands back ({@link Log.said}). */
+export type Heard = { line?: string; notices?: string[]; replies?: string[] }
+
+/** What a result carried. */
+export type Said = Asked & { notices?: string[]; replies?: string[] }
+
+/** A line held for one agent's next tool result. */
+export type Reply = { agent: string; id: string; line: string }
+
+/** The kept notifications, and the idempotency keys they were sent under. */
+export type Kept = {
+  seq: number
+  lines: { id: number; frame: string }[]
+  receipts?: { key: string; id: number }[]
+}
+
+// How many notifications a reconnect can be sent, how many receipts and
+// sessions are remembered, and how many replies one agent may be owed.
+let DEEP = 8
+let RECEIPTS = 128
+let SESSIONS = 64
+let OWED = 20
+
+// How long a stream may sit quiet before a comment keeps it from being
+// dropped as idle.
+let BEAT = 30_000
+
+// The lists a release may move.
+let LISTS = ['tools', 'resources', 'prompts']
+
+let frame = ({ method, params }: News, id?: number) =>
+  (id == null ? '' : `id: ${id}\n`) +
+  `data: ${
+    JSON.stringify({ jsonrpc: '2.0', method, ...(params ? { params } : {}) })
+  }\n\n`
+
+/**
+ * The log with one more notification, and its id. A key already sent under
+ * answers the id it had and appends nothing, so a retried send is one line.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { append } from '@yaks/mcp/stream'
+ *
+ * let { id, next } = append({ seq: 4, lines: [] }, { method: 'ping' }, 'k')
+ * equal([id, next!.lines[0].frame.split('\n')[0]], [5, 'id: 5'])
+ * equal(append(next!, { method: 'ping' }, 'k'), { id: 5 })
+ * ```
+ */
+export let append = (
+  kept: Kept,
+  news: News,
+  key?: string,
+): { id: number; next?: Kept } => {
+  let seen = key && kept.receipts?.find((r) => r.key == key)
+  if (seen) return { id: seen.id }
+  let id = kept.seq + 1
+  return {
+    id,
+    next: {
+      seq: id,
+      lines: [...kept.lines, { id, frame: frame(news, id) }].slice(-DEEP),
+      receipts: key
+        ? [...kept.receipts ?? [], { key, id }].slice(-RECEIPTS)
+        : kept.receipts,
+    },
+  }
+}
+
+/**
+ * What to say to a session holding `was` when the server lists `now`: which
+ * tool names moved, or nothing.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { stale } from '@yaks/mcp/stream'
+ *
+ * let was = { version: 'a', names: ['about'] }
+ * equal(stale(was, { ...was, version: 'b' }), undefined)
+ * equal(stale(was, { version: 'b', names: ['about', 'search'] })?.includes('new: search'), true)
+ * ```
+ */
+export let stale = (was: Roster, now: Roster): string | undefined =>
+  was.version == now.version ? undefined : rosterLine(was.names, now.names)
+
+/**
+ * The replies held with `r` owed too: once, however often it is sent, and the
+ * newest twenty of one agent's.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { owing } from '@yaks/mcp/stream'
+ *
+ * let r = { agent: 'claude-ai', id: 'm1', line: 'answered' }
+ * equal(owing(owing([], r), r), [r])
+ * ```
+ */
+export let owing = (held: Reply[], r: Reply): Reply[] => {
+  let mine = owed(held, r.agent)
+  if (mine.some((h) => h.id == r.id)) return held
+  let dropped = new Set(mine.slice(0, Math.max(0, mine.length + 1 - OWED)))
+  return [...held.filter((h) => !dropped.has(h)), r]
+}
+
+/** What `agent` is owed. */
+export let owed = (held: Reply[], agent: string): Reply[] =>
+  held.filter((h) => h.agent == agent)
+
+/** The replies held, less those a result to `agent` carried. */
+export let paid = (held: Reply[], agent: string, ids: string[]): Reply[] =>
+  held.filter((h) => h.agent != agent || !ids.includes(h.id))
+
+// A map with `key` as its newest entry, holding the newest SESSIONS.
+let newest = <T>(all: Record<string, T>, key: string, value: T) => {
+  let { [key]: _, ...rest } = all
+  return Object.fromEntries(
+    [...Object.entries(rest), [key, value] as [string, T]].slice(-SESSIONS),
+  )
+}
+
+type Held = { session: string; send: (frame: string) => void; end: () => void }
+
+/** How a {@link log} is built. */
+export type LogOptions = {
+  /** where it is kept */
+  keys: Keys
+  /** names the release being served, so a stream resuming on another hears
+   * that the lists may have moved */
+  mark: string
+  /** what the keepalive is timed by (default: the runtime's) */
+  clock?: Clock
+}
+
+/** One person's log. */
+export type Log = {
+  /** Attach a client's stream (`mcp-session-id`, `last-event-id`): what it
+   * missed, then the line stays open. */
+  attach(req: Request): Promise<Response>
+  /** Keep a notification and send it to each open session once. Answers its
+   * event id. */
+  tell(news: News, key?: string): Promise<number>
+  /** The line this session's next result would carry. Asking forgets nothing. */
+  roster(asked: Asked): Promise<Heard>
+  /** A result carried it: forget what it said. */
+  said(said: Said): Promise<void>
+  /** Hold a line for one agent's next result. */
+  owe(reply: Reply): Promise<void>
+  /** What one agent is owed. */
+  owed(agent: string): Promise<Reply[]>
+  /** Forget what one agent has received. */
+  pay(agent: string, ids: string[]): Promise<void>
+  /** Answer {@link remote}'s requests, or nothing for a path not the log's. */
+  serve(req: Request): Promise<Response | undefined>
+  /** End every open stream. */
+  close(): void
+}
+
+/** One person's log, over the storage its host lends. */
+export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
+  // Only the open streams, oldest first, are lost with the process.
+  let streams = new Set<Held>()
+  let kept: Kept | undefined
+  let cool: (() => void) | undefined
+  let lock = locks()
+
+  let read = async () =>
+    kept ??= await keys.get<Kept>('news') ?? { seq: 0, lines: [] }
+  let listed = async () =>
+    await keys.get<Record<string, Roster>>('listed') ?? {}
+  let pending = async () => await keys.get<string[]>('pending') ?? []
+  let replies = async () => await keys.get<Reply[]>('replies') ?? []
+
+  let warm = () => {
+    cool ??= clock.after(BEAT, () => {
+      cool = undefined
+      for (let held of streams) held.send(': beat\n\n')
+      if (streams.size) warm()
+    })
+  }
+  let drop = (held: Held) => {
+    if (!streams.delete(held)) return
+    held.end()
+    if (!streams.size) cool = void cool?.()
+  }
+
+  // Writes go through one chain: a writer takes one at a time, and the first
+  // failure is the client having hung up.
+  let opened = (session: string) => {
+    let { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    let bytes = new TextEncoder()
+    let out = writable.getWriter()
+    let tail = Promise.resolve()
+    let held: Held = {
+      session,
+      send: (said) => {
+        tail = tail.then(() => out.write(bytes.encode(said)))
+          .catch(() => drop(held))
+      },
+      end: () => void out.close().catch(() => {}),
+    }
+    return { held, readable }
+  }
+
+  // A release restarts the host and drops every stream, and nothing in a
+  // resume says the server's own lists moved with it. So the log remembers the
+  // release each session last heard from, and tells a stream resuming on
+  // another that all three lists moved: to it alone, with no id, so no cursor
+  // moves. A session never seen just listed fresh, and is remembered silently.
+  let crossed = (held: Held) =>
+    lock('spoke', async () => {
+      let spoke = await keys.get<Record<string, string>>('spoke') ?? {}
+      let was = spoke[held.session]
+      if (was == mark) return
+      for (let list of was == null ? [] : LISTS) {
+        held.send(frame({ method: `notifications/${list}/list_changed` }))
+      }
+      await keys.put('spoke', newest(spoke, held.session, mark))
+    })
+
+  let self: Log = {
+    attach: async (req) => {
+      let last = req.headers.get('last-event-id')
+      // No id is a client that has heard nothing. It lists its tools as it
+      // connects, so it is owed nothing; `Number('')` would say 0, the top.
+      let since = last ? Number(last) : NaN
+      let { held, readable } = opened(req.headers.get('mcp-session-id') ?? '')
+      held.send(': open\n\n')
+      // Joined under the log's lock: a notification landing meanwhile is
+      // either replayed or sent, never both and never neither.
+      await lock('news', async () => {
+        if (Number.isFinite(since)) {
+          for (let line of (await read()).lines) {
+            if (line.id > since) held.send(line.frame)
+          }
+        }
+        streams.add(held)
+        warm()
+      })
+      await crossed(held)
+      return new Response(readable, {
+        headers: {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache',
+          'x-accel-buffering': 'no',
+        },
+      })
+    },
+
+    tell: async (news, key) => {
+      let { reply } = news
+      if (reply) {
+        await lock(
+          'pending',
+          async () => await keys.put('pending', [...await pending(), reply]),
+        )
+      }
+      return await lock('news', async () => {
+        let { id, next } = append(await read(), news, key)
+        if (!next) return id
+        await keys.put('news', next)
+        kept = next
+        // One copy per session, on its newest stream: the transport forbids
+        // two. Streams naming no session cannot be told apart, so each hears.
+        let sent = new Set<string>()
+        for (let held of [...streams].reverse()) {
+          if (held.session && sent.has(held.session)) continue
+          sent.add(held.session)
+          held.send(next.lines.at(-1)!.frame)
+        }
+        return id
+      })
+    },
+
+    roster: async (asked) => {
+      let { session, version, names, init } = asked
+      // A session not recorded either just listed or names no session, and is
+      // recorded silently. So is a release that moved the version alone.
+      let line = await lock('listed', async () => {
+        let all = await listed()
+        let was = all[session]
+        let moved = was && !init ? stale(was, asked) : undefined
+        if (init || !moved && was?.version != version) {
+          await keys.put('listed', newest(all, session, { version, names }))
+        }
+        return moved
+      })
+      if (init) return {}
+      let notices = await pending()
+      let mine = owed(await replies(), asked.agent ?? '')
+      let said = [...notices, ...mine.map((r) => r.line), ...line ? [line] : []]
+        .join('\n')
+      return said
+        ? {
+          line: said,
+          ...notices.length ? { notices } : {},
+          ...mine.length ? { replies: mine.map((r) => r.id) } : {},
+        }
+        : {}
+    },
+
+    said: async ({ session, version, names, agent, notices, replies }) => {
+      if (notices?.length) {
+        await lock('pending', async () =>
+          await keys.put(
+            'pending',
+            (await pending()).filter((n) => !notices.includes(n)),
+          ))
+      }
+      if (replies?.length) await self.pay(agent ?? '', replies)
+      await lock('listed', async () => {
+        let all = await listed()
+        if (all[session]?.version == version) return
+        await keys.put('listed', newest(all, session, { version, names }))
+      })
+    },
+
+    owe: async (reply) => {
+      await lock(
+        'replies',
+        async () => await keys.put('replies', owing(await replies(), reply)),
+      )
+    },
+    owed: async (agent) => owed(await replies(), agent),
+    pay: async (agent, ids) => {
+      await lock(
+        'replies',
+        async () =>
+          await keys.put('replies', paid(await replies(), agent, ids)),
+      )
+    },
+
+    serve: async (req) => {
+      let done = () => new Response(null, { status: 204 })
+      switch (new URL(req.url).pathname) {
+        case '/open':
+          return await self.attach(req)
+        case '/tell': {
+          let news = await req.json() as News
+          // A line for the next result is not deduplicated, so neither is the
+          // notification beside it.
+          let key = news.reply ? undefined : req.headers.get(IDEMPOTENCY)
+          return Response.json({ id: await self.tell(news, key ?? undefined) })
+        }
+        case '/roster':
+          return Response.json(await self.roster(await req.json() as Asked))
+        case '/said':
+          await self.said(await req.json() as Said)
+          return done()
+        case '/owe':
+          await self.owe(await req.json() as Reply)
+          return done()
+        case '/knocks': {
+          let { agent, ids } = await req.json() as {
+            agent: string
+            ids?: string[]
+          }
+          if (ids) {
+            await self.pay(agent, ids)
+            return done()
+          }
+          let knocks = (await self.owed(agent))
+            .map(({ id, line }) => ({ id, line }))
+          return Response.json({ knocks }, {
+            headers: { 'cache-control': 'private, no-store' },
+          })
+        }
+      }
+    },
+
+    close: () => {
+      for (let held of [...streams]) drop(held)
+    },
+  }
+  return self
+}
+
+/** Sends a request to where one person's log is kept. It is made anew for each
+ * try; `replayable` says a try that may have landed can be made again. */
+export type Send = (
+  request: () => Request,
+  opts?: { replayable?: boolean },
+) => Promise<Response>
+
+/**
+ * A held stream that ends when what is behind it breaks. The log is resumable,
+ * so a break is not the client's failure: the stream ends as if the server
+ * closed it, the client comes back with `Last-Event-ID`, and `lost` is told why.
+ */
+export let resumable = (
+  body: ReadableStream<Uint8Array>,
+  lost: (e: unknown) => unknown,
+): ReadableStream<Uint8Array> => {
+  let reader = body.getReader()
+  // The client hung up: a read still pending has nobody left to go to.
+  let over = false
+  return new ReadableStream({
+    pull: async (out) => {
+      try {
+        let read = await reader.read()
+        if (over) return
+        read.done ? out.close() : out.enqueue(read.value)
+      } catch (e) {
+        if (over) return
+        await lost(e)
+        out.close()
+      }
+    },
+    cancel: (why) => {
+      over = true
+      return reader.cancel(why)
+    },
+  })
+}
+
+/** A person's log as the rest of the server reaches it. */
+export type Remote = {
+  /** The answer to a client's `GET`: its stream, resumed where it left off. */
+  listen(req: Request, lost: (e: unknown) => unknown): Promise<Response>
+  /** {@link Log.tell}. With a key, a send that did not land throws. */
+  tell(news: News, key?: string): Promise<void>
+  /** {@link Log.roster}, with whatever else the host's own door reads. */
+  roster(asked: Asked): Promise<Heard>
+  /** {@link Log.said}. */
+  said(said: Said): Promise<void>
+  /** {@link Log.owe}. It throws when the log did not take it. */
+  owe(reply: Reply): Promise<void>
+  /** What `agent` is owed, as `{knocks}`, or with ids, those received. */
+  knocks(agent: string, ids?: string[]): Promise<Response>
+}
+
+/** One person's log, reached through `send`. */
+export let remote = (send: Send): Remote => {
+  let post = (
+    door: string,
+    body: unknown,
+    { key, replayable }: { key?: string; replayable?: boolean } = {},
+  ) =>
+    send(() =>
+      new Request(`http://wire/${door}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: key ? { [IDEMPOTENCY]: key } : undefined,
+      }), { replayable })
+  // An answer that is nothing but that it arrived.
+  let landed = async (sent: Promise<Response>, what?: string) => {
+    let r = await sent
+    await r.body?.cancel()
+    if (what && !r.ok) {
+      throw new Error(`the log did not take the ${what} (${r.status})`)
+    }
+  }
+  return {
+    listen: async (req, lost) => {
+      let held = await send(() =>
+        new Request('http://wire/open', {
+          headers: ['mcp-session-id', 'last-event-id'].flatMap((h) => {
+            let said = req.headers.get(h)
+            return said ? [[h, said] as [string, string]] : []
+          }),
+        })
+      )
+      return held.body ? new Response(resumable(held.body, lost), held) : held
+    },
+    tell: (news, key) =>
+      news.reply || !key
+        ? landed(post('tell', news))
+        : landed(post('tell', news, { key, replayable: true }), 'notification'),
+    roster: async (asked) => await (await post('roster', asked)).json(),
+    said: (said) => landed(post('said', said)),
+    owe: (reply) => landed(post('owe', reply), 'reply'),
+    knocks: (agent, ids) =>
+      post('knocks', { agent, ids }, { replayable: true }),
+  }
+}

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./roster": "./roster.ts",
+    "./stream": "./stream.ts",
     "./tools": "./tools.ts",
     "./routes": "./routes.ts",
     "./skills": "./skills.ts"
