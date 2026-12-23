@@ -63,7 +63,7 @@ import {
   refused,
   toolTags,
 } from '@yaks/workerd/defects'
-import { allows, type Need } from './operator-route.ts'
+import { allows, type Need } from '@yaks/platform/operator-route'
 
 export type Ctx = {
   env: Env

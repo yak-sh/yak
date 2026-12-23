@@ -14,7 +14,7 @@
 //
 // An act only the person may do (`self`: mail as them, their numbers) is
 // theirs to confirm, wherever they ask.
-import type { Role } from '@yaks/platform/directory-types'
+import type { Role } from './directory-types.ts'
 
 /** What an act needs: a least role in the space, or `self`, the person. */
 export type Need = Role | 'self'

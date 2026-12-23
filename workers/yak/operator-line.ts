@@ -79,7 +79,7 @@ import {
   textOutbox,
   unread,
 } from '@yaks/platform/operator-sent'
-import type { Routed } from './operator-route.ts'
+import type { Routed } from '@yaks/platform/operator-route'
 
 export { ownPhones as owned } from './phones.ts'
 

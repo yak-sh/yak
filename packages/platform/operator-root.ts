@@ -4,7 +4,7 @@
 import type { Withholds } from '@yaks/model'
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
-import type { Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import type { ToolContext } from '@yaks/session'
 
@@ -151,4 +151,32 @@ export let briefly = (text: string, most = 60) => {
   let at = cut.lastIndexOf(' ')
   return (at > most / 2 ? cut.slice(0, at) : line.slice(0, most))
     .replace(/[\s,;:.\u2013\u2014-]+$/, '') + '…'
+}
+
+let part = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined
+
+/** What a conversation calls the person it is with, who is no member here:
+ * their name in the directory, else the name or address their newest words
+ * came with (a chat account, a letter or a text), else "someone". */
+export let writerOf = async (
+  store: Pick<Store, 'g'>,
+  dir: { known: (person: string) => Promise<{ name?: string | null } | null> },
+  person: string,
+  session: string,
+) => {
+  let name = (await dir.known(person))?.name
+  if (name) return name
+  let [entry] = await store.g.read(
+    line`.entry.session=${session}&.intake.item&.order=-entry.seq&.limit=1&.fields=intake.item`,
+  )
+  let item = part(entry, 'intake')?.item
+  let [row] = item ? await store.g.get([String(item)]) : []
+  let author = part(row, 'chat_message')?.author
+  let [account] = author ? await store.g.get([String(author)]) : []
+  return String(
+    part(account, 'chat_account')?.name ??
+      part(row, 'operator_request')?.address ??
+      part(row, 'mail')?.from ?? 'someone',
+  )
 }

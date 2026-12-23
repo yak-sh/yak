@@ -586,7 +586,7 @@ import {
   text,
 } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
-import type { Need } from './operator-route.ts'
+import type { Need } from '@yaks/platform/operator-route'
 import { read } from '@yaks/yaml'
 import { viewsTools } from './views-tools.ts'
 import { carried, rebind } from './connections.ts'

@@ -96,7 +96,7 @@ export type Approval = {
   /** when it would have lapsed, on a row written while approvals did; read
    * now only by its digest, which its link is bound to */
   expires?: string
-  /** why it waits (yaks.app's operator-route.ts); identity where absent */
+  /** why it waits (@yaks/platform/operator-route); identity where absent */
   why?: 'identity' | 'authority'
   /** everyone who may answer it; the person alone where absent */
   approvers?: string[]

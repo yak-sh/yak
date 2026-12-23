@@ -99,7 +99,7 @@ import {
   needOf,
   route,
   type Routed,
-} from './operator-route.ts'
+} from '@yaks/platform/operator-route'
 import { directoryOf } from './directory.ts'
 import { RELAYED } from './operator-channels.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'

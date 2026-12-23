@@ -22,7 +22,7 @@ import { CONSENT } from './operator-texts.ts'
 import { provePhone } from './phone-contact.ts'
 import { alert } from './operator-alerts.ts'
 import { alertsRow } from '@yaks/notify/alerts'
-import type { Routed } from './operator-route.ts'
+import type { Routed } from '@yaks/platform/operator-route'
 
 type Contact = {
   person: string

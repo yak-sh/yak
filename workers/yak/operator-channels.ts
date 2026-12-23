@@ -115,7 +115,9 @@ import {
   showing,
 } from '@yaks/chat'
 import { cue, passes } from '@yaks/session/turn'
-import type { Routed } from './operator-route.ts'
+import type { Routed } from '@yaks/platform/operator-route'
+import { reportSafety } from '@yaks/platform/operator-safety'
+import { toPlatform } from './mail-config.ts'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import {
   EVENT,
@@ -2031,6 +2033,18 @@ export let UNPROVEN = new Set(['rcs'])
  * SMS only: RCS stays in `UNPROVEN`, and it, iMessage or any channel that
  * comes to carry proof of its sender opts out of both by joining neither. */
 export let SMS = new Set(['text', 'texted'])
+
+/** The safety report of a space's conversations (@yaks/platform
+ * `reportSafety`), sent as a letter to yaks.app's owner. */
+export let safetyOf = (env: Env, store: Store, space: Pick<Space, 'slug'>) =>
+  reportSafety(store, meta(env), space, {
+    came: (came) => ({
+      channel: SMS.has(came.channel) ? 'SMS' : came.channel ||
+        'unknown channel',
+      proof: proofOf(came),
+    }),
+    letter: (words) => toPlatform('jeff@yak.sh', words.eid, words),
+  })
 
 /** The number the links a turn's privileged acts wait on are texted to: its
  * sender's, on an SMS or a call, where a link said aloud or in a text's

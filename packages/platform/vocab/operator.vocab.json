@@ -110,7 +110,7 @@
             "identity",
             "authority"
           ],
-          "description": "Why it waits (yaks.app's operator-route.ts): identity, the act is within the person's role and only that it is theirs needs confirming; authority, their role does not allow it, and someone whose role does approves it, running it with their own tools. Identity where absent."
+          "description": "Why it waits (@yaks/platform/operator-route): identity, the act is within the person's role and only that it is theirs needs confirming; authority, their role does not allow it, and someone whose role does approves it, running it with their own tools. Identity where absent."
         },
         "approvers": {
           "$id": "urn:uuid:a4880a58-2978-4695-bab5-64a250ec6979",
@@ -465,7 +465,7 @@
           "$id": "urn:uuid:63ef4a4d-ce6a-4bed-9d59-5bc5b93f6beb",
           "type": "string",
           "index": true,
-          "description": "On the escalated channel, the escalation these words are one copy of: the same on the copy raised with each person who may answer it (yaks.app's operator-route.ts)."
+          "description": "On the escalated channel, the escalation these words are one copy of: the same on the copy raised with each person who may answer it (@yaks/platform/operator-route)."
         },
         "answer": {
           "$id": "urn:uuid:9f528e8d-887b-4819-a323-fd75baa115fa",
@@ -661,7 +661,7 @@
         "visitor": {
           "$id": "urn:uuid:af2ac688-1a58-44a2-bce9-ec26a038a5e2",
           "type": "string",
-          "description": "The visitor whose share of the space's budget an investigation spends: who holds no seat and reported what it looks into (operator-escalate.ts `oddReport`)."
+          "description": "The visitor whose share of the space's budget an investigation spends: who holds no seat and reported what it looks into (@yaks/platform/operator-odd)."
         }
       }
     },

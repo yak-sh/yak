@@ -182,6 +182,7 @@ import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
+import { needed } from './tools.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from '@yaks/platform/door'
 import { accounted, resultOf, type Whose } from './meter.ts'
@@ -229,6 +230,7 @@ import {
   RELAYED,
   replyRows,
   type Request as Requested,
+  safetyOf,
   type Shown,
   SMS,
   speaker,
@@ -251,14 +253,8 @@ import {
   type FileSource,
   keptOf,
 } from '@yaks/platform/operator-files'
-import {
-  answeringAt,
-  escalate,
-  escalationAnswer,
-  investigatorOf,
-  oddReport,
-  reportSafety,
-} from './operator-escalate.ts'
+import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
+import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
@@ -3477,7 +3473,8 @@ export let operating = (
         ctx,
         space,
         children,
-        reportSafety(store, meta(env), space),
+        safetyOf(env, store, space),
+        needed,
       ),
     ]
     // Every tool beside the roster's, whose answers its own runner hears
@@ -4066,7 +4063,7 @@ export let operating = (
       if (!o) return {}
       // A helper looking into an odd request works as nobody with a seat,
       // with a guest's tools, and spends the share of the visitor who
-      // reported it, if one did (operator-escalate.ts `oddReport`).
+      // reported it, if one did (@yaks/platform/operator-odd).
       if (args.investigate) {
         return {
           operator_session: {

@@ -10,20 +10,22 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
-import { receive } from './operator-channels.ts'
+import { receive, safetyOf } from './operator-channels.ts'
 import {
   answeringAt,
   copyOf,
   escalate,
   ESCALATION,
   escalationAnswer,
-  investigatorOf,
   linkedTo,
+} from './operator-escalate.ts'
+import {
+  investigatorOf,
   ODD_REPORTS,
   oddReport,
-  reportSafety,
-} from './operator-escalate.ts'
+} from '@yaks/platform/operator-odd'
 import { short } from '@yaks/id'
+import { needed } from './tools.ts'
 import { meta } from './speaks.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { settle, waitingFor } from '@yaks/platform/operator-settle'
@@ -714,7 +716,8 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
       ctx,
       space,
       {},
-      reportSafety(store, meta(env), space),
+      safetyOf(env, store, space),
+      needed,
     ).run({ say }, {
       session: theirs,
       call: { entity: { eid: crypto.randomUUID() } },
@@ -789,7 +792,8 @@ test('the safety route sends Jeff one letter and keeps a later signed-in retract
     ctx,
     space,
     {},
-    reportSafety(store, platform, space),
+    safetyOf(env, store, space),
+    needed,
   )
   let report = async (entries: typeof original[], retract?: string) =>
     JSON.parse(String(

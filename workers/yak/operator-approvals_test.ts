@@ -29,7 +29,7 @@ import {
 import { seenBy } from '@yaks/platform/operator-access'
 import { approvalCard } from '@yaks/platform/operator-approval-card'
 import { settle, waitingFor } from '@yaks/platform/operator-settle'
-import type { Member } from './operator-route.ts'
+import type { Member } from '@yaks/platform/operator-route'
 import { updatesOf } from '@yaks/platform/operator-updates'
 import { updating } from './operator-updates.ts'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
