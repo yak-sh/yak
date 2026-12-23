@@ -1,5 +1,6 @@
 import { type Frame, subscriptions } from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
+import { readDeletions } from '@yaks/graph/trash'
 import { appRoles, memberDoc } from '@yaks/member'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -94,10 +95,26 @@ test('a coaching subscription follows the union when a team or ability changes',
   }
 })
 
-test("a role holder's write answers the row it deleted", async () => {
-  let eid = mint()
-  await g.apply([row(eid, { practice: { team: teamB } })])
-  let made = await g.apply([{ entity: { eid }, $delete: true }])
-  let told = await g.answer(made, { person: coachA, level: 'editor', roles })
-  equal(told.map((b) => [b.entity.eid, !!b.tombstone]), [[eid, true]])
+// A team of its own, so what the case above moves does not bear on this one.
+let [skipper, mineTeam, otherTeam, mine, theirs] = Array.from(
+  { length: 5 },
+  mint,
+)
+await g.apply([
+  row(mineTeam, { team: { coach: skipper } }),
+  row(otherTeam, { team: { coach: coachB } }),
+  row(mine, { player: { team: mineTeam } }),
+  row(theirs, { player: { team: otherTeam } }),
+])
+
+test("a role holder's write names the deleted rows their roles read", async () => {
+  let made = await g.apply(
+    [mine, theirs].map((eid) => ({ entity: { eid }, $delete: true })),
+  )
+  let out = await readDeletions(g, made, {
+    person: skipper,
+    level: 'editor',
+    roles: ['coach'],
+  })
+  equal([out.rows.map((b) => b.entity.eid), out.unread], [[mine], 1])
 })

@@ -89,9 +89,10 @@ export let sessionAccess = (
           let missing = ids.filter((eid) => !allowed.has(eid))
           return after(missing.length ? tx.get(missing, []) : [], (held) => {
             let hidden = new Set(held.map((b) => b.entity.eid))
-            // A deleted row holds nothing to keep from anyone, and no scope
-            // admits one the store keeps no history of: it stays, so a write's
-            // answer names what it deleted.
+            // No scope admits a deleted row the store keeps no history of:
+            // it stays, so a write's answer names what it deleted. Which of
+            // those this caller may be told of is judged before this
+            // (@yaks/graph/trash `readDeletions`).
             return rows.filter((b) => dead(b) || !hidden.has(b.entity.eid))
           })
         },

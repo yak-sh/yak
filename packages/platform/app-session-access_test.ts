@@ -9,6 +9,7 @@ import {
   identityEid,
   signed,
 } from '@yaks/graph'
+import { readDeletions } from '@yaks/graph/trash'
 import { modelDoc } from '@yaks/model'
 import { provenanceDoc } from '@yaks/provenance/vocab'
 import { whole } from '@yaks/query'
@@ -151,20 +152,21 @@ test("a visitor's transcript is read and added to only from their browser", () =
   )
 })
 
-// What the apply door answers: the rows a write changed, those it deleted
-// among them, in a store that keeps no history of what a deleted row held.
-test("a write's answer names the rows it deleted", () => {
+// What the apply door answers: the rows a write deleted, to those who could
+// read them, in a store that keeps no history of what a deleted row held.
+test("a write's answer names the deleted lines of a transcript its caller reads", async () => {
   let { g, write, reader } = app
   write('tab', [
     { entity: { eid: 'talk' }, session: {} },
     { entity: { eid: 'line' }, entry: { session: 'talk' } },
   ])
   let made = write('tab', [{ entity: { eid: 'talk' }, $delete: true }])
-  let told = g.answer(made as Bundle[], reader('tab')) as Bundle[]
-  equal(told.map((b) => [b.entity.eid, !!b.tombstone]), [
-    ['talk', true],
-    ['line', true],
-  ])
+  let told = async (who: string) => {
+    let out = await readDeletions(g, made as Bundle[], reader(who))
+    return [out.rows.map((b) => b.entity.eid), out.unread]
+  }
+  equal(await told('tab'), [['talk', 'line'], 0])
+  equal(await told('bo'), [[], 2])
 })
 
 // A transcript kept from before audiences were recorded is read by the

@@ -14,6 +14,7 @@ import { sha256 } from '@yaks/graph'
 import { type Door, IDEMPOTENCY } from '@yaks/durable-object/door'
 import { queryJson, rehandshake } from '@yaks/durable-object'
 import { applyBatches } from '@yaks/api'
+import { UNREAD } from '@yaks/api/headers'
 import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, STATUS, status } from '@yaks/graph/errors'
@@ -229,11 +230,15 @@ let rejectedBy = async (response: Response, address: string, write = false) => {
 // rows than the store's main ones.
 let filtered = (r: Reach) => !r.door && r.app.branch == null && !r.app.mount
 
+// Heard from each store's write answer that leaves deleted rows out (`UNREAD`).
+type Unread = (rows: number, check: boolean) => void
+
 let memberOf = (
   env: Env,
   r: Reach,
   headers: Record<string, string> = {},
   filters?: () => Promise<Map<string, Published>>,
+  unread?: Unread,
 ): Member => ({
   at: at(r),
   name: r.app.slug,
@@ -285,6 +290,8 @@ let memberOf = (
             throw new Pending(`${at(r)}: ${await told(res)}`)
           }
           if (!res.ok) throw await rejectedBy(res, at(r), true)
+          let n = Number(res.headers.get(UNREAD))
+          if (n) unread?.(n, check)
           return await res.json() as Bundle[]
         }, {
           method: 'POST',
@@ -589,6 +596,7 @@ let membersOf = (
   reach: Reach[],
   named?: Reach,
   headers?: Record<string, string>,
+  unread?: Unread,
 ) => {
   let order = ranked(reach, (r) => r.app)
   // Which filter each store names, asked of the directory once, and only by
@@ -599,9 +607,10 @@ let membersOf = (
       ? namedFilters(env.STORE, order.filter(filtered).map((r) => r.app.eid))
         .catch(() => new Map())
       : Promise.resolve(new Map())
-  let members = order.map((r) => memberOf(env, r, headers, filters))
+  let members = order.map((r) => memberOf(env, r, headers, filters, unread))
   let i = named ? order.indexOf(named) : -1
-  let one = named && (i >= 0 ? members[i] : memberOf(env, named, headers))
+  let one = named &&
+    (i >= 0 ? members[i] : memberOf(env, named, headers, undefined, unread))
   return { members, named: one, order }
 }
 
@@ -741,6 +750,8 @@ export let written = (
   bundles: Bundle[]
   aliases: Record<string, string>
   where: string
+  /** deleted rows `bundles` leaves out, the caller not one who may read them */
+  unread?: number
 }> => {
   // Every `$` word the wire carries. The split rebuilds each part out of the
   // keys it knows, so one it does not know would be dropped on the way to a
@@ -754,10 +765,20 @@ export let written = (
   if (durable(key) && !new Headers(headers).has(INTENT)) {
     headers = { ...headers, [INTENT]: sha256(JSON.stringify(bundles)) }
   }
-  let { members, named: one } = membersOf(env, reach, named, headers)
+  let unread = 0
+  let { members, named: one } = membersOf(
+    env,
+    reach,
+    named,
+    headers,
+    // A write across stores rehearses each first, and that answer is not told.
+    (rows, rehearsal) => {
+      if (rehearsal == check) unread += rows
+    },
+  )
   return fan().written(members, one, bundles, {
     key: durable(key) ? key! : undefined,
     check,
     defaultSpace,
-  })
+  }).then((out) => unread ? { ...out, unread } : out)
 }

@@ -827,11 +827,27 @@ await tidy.tool('app_files', {
   app: 'tidy',
   files: [{
     path: 'vocab.json',
-    content: vocabFile({
-      remark: { on: { type: 'string', ref: 'entity', death: 'cascade' } },
-      dwelling: { street: txt },
-      lodger: {
-        in: { type: 'string', ref: 'entity', death: 'detach', sustains: true },
+    content: JSON.stringify({
+      $defs: {
+        ...JSON.parse(vocabFile({
+          remark: { on: { type: 'string', ref: 'entity', death: 'cascade' } },
+          dwelling: { street: txt },
+          lodger: {
+            in: {
+              type: 'string',
+              ref: 'entity',
+              death: 'detach',
+              sustains: true,
+            },
+          },
+        })).$defs,
+        // Read by the app's owner alone.
+        audit: {
+          readers: 'owner',
+          properties: {
+            on: { type: 'string', ref: 'entity', death: 'cascade' },
+          },
+        },
       },
     }),
   }],
@@ -860,6 +876,35 @@ test('graph_apply answers the rows a delete took with it', async () => {
   assertEquals(await deleted(said), [said, reply])
   // The last lodger gone, the dwelling it sustained goes with it.
   assertEquals(await deleted(guest), [guest, home])
+})
+
+// An editor deletes a row the owner's private one hangs on: both go, and the
+// answer counts the one the editor may not read instead of naming it.
+test('graph_apply counts the deleted rows its caller may not read', async () => {
+  let wrote = await tidy.tool('graph_apply', {
+    app: 'tidy',
+    bundles: [
+      { entity: { eid: '$note' }, doc: { title: 'Shared' } },
+      { entity: { eid: '$audit' }, audit: { on: '$note' } },
+    ],
+  })
+  let guest = await k.account()
+  let [made] = await meta(k).query('.app.slug=tidy')
+  await meta(k).apply([{
+    entity: { eid: crypto.randomUUID() },
+    grant: { app: made.entity.eid, person: guest.person, access: 'editor' },
+  }])
+  let { content } = await connector(k, guest.cookie).call('tools/call', {
+    name: 'graph_apply',
+    arguments: {
+      app: 'tidy',
+      bundles: [{ entity: { eid: minted(wrote, '$note') }, $delete: true }],
+    },
+  })
+  let told = content.map((c: { text?: string }) => c.text).join('\n')
+  assertStringIncludes(told, '1 more deleted row is not listed')
+  assertStringIncludes(told, minted(wrote, '$note'))
+  assert(!told.includes(minted(wrote, '$audit')), told)
 })
 
 // A reduction asks about the selection, not its members, and is answered with

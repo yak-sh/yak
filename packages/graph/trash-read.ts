@@ -1,8 +1,8 @@
 // Saved deletions are read under the same visibility and outgoing policy as
 // live entities. Reference predicates may consult live rows, while the saved
 // group supplies the entities that were deleted together.
-import { filter, type Index } from '@yaks/match'
-import type { Bundle, Eid } from './bundle.ts'
+import { filter, type Index, Unsupported } from '@yaks/match'
+import { type Bundle, dead, type Eid } from './bundle.ts'
 import { Refused } from './errors.ts'
 import type { Graph } from './graph.ts'
 import type { Query, ReadOpts } from './storage.ts'
@@ -86,5 +86,49 @@ export let readTrash = async (
     let after = entries.at(-1)?.id
     if (!after || after == page?.after) return out
     page = { ...page, before: undefined, after }
+  }
+}
+
+/** A write's answer as this caller may be told it: a deleted row they could
+ * not read is left out and counted in `unread`. A row the delete took is read
+ * as its newest saved snapshot holds it, a rehearsal's as it still stands, and
+ * one there is nothing to judge by counts as unread. */
+export let readDeletions = async (
+  graph: Graph,
+  rows: Bundle[],
+  opts?: ReadOpts,
+): Promise<{ rows: Bundle[]; unread: number }> => {
+  let gone = rows.filter(dead).map((b) => b.entity.eid)
+  let scoped = gone.length ? graph.scope(opts) : undefined
+  if (!scoped?.visibility?.entity) return { rows, unread: 0 }
+  let ids = (found: Bundle[]) => found.map((b) => b.entity.eid)
+  let held = await graph.storage.get(gone, ['entity'])
+  let live = ids(held.filter((b) => !dead(b)))
+  let seen = new Set(ids(await graph.storage.get(live, ['entity'], scoped)))
+  let wanted = new Set(gone)
+  for (let eid of live) wanted.delete(eid)
+  let after: string | undefined
+  while (wanted.size && graph.storage.trash) {
+    let entries = await graph.storage.trash([...wanted], { limit: 100, after })
+    for (let entry of entries) {
+      let here = ids(entry.bundles).filter((eid) => wanted.delete(eid))
+      if (!here.length) continue
+      let may: Set<Eid>
+      try {
+        may = new Set(ids(await screened(graph, entry, scoped)))
+      } catch (e) {
+        // A scope a snapshot cannot answer shows none of these rows.
+        if (e instanceof Refused || e instanceof Unsupported) continue
+        throw e
+      }
+      for (let eid of here) if (may.has(eid)) seen.add(eid)
+    }
+    if (entries.length < 100) break
+    after = entries.at(-1)?.id
+  }
+  let hidden = new Set(gone.filter((eid) => !seen.has(eid)))
+  return {
+    rows: rows.filter((b) => !hidden.has(b.entity.eid)),
+    unread: hidden.size,
   }
 }

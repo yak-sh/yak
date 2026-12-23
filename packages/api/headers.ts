@@ -10,3 +10,7 @@ export let PERSON_OUTBOX = 'outbox:person:'
 
 /** The header a door adds to a failure already reported at its source. */
 export let FILED: string = 'x-yak-filed'
+
+/** How many rows a write deleted that its answer leaves out, the caller not
+ * being one who may read them. Absent when it lists every one. */
+export let UNREAD: string = 'x-yak-unread'

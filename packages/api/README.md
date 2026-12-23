@@ -75,9 +75,11 @@ equal((await declarations.json()).docs, vocab.docs)
 | `GET /who`       | GET                                                               | The actor, and what `standing` says  |
 
 `/apply` returns [patches](../graph/README.md#data-model) and graph-generated
-changes, rather than every stored component. `?check=1` runs the write pipeline
-and rolls the transaction back; effects do not run. It reserves nothing and
-provides no transaction across graphs. A subsequent write can still fail.
+changes, rather than every stored component. A deleted row the caller may not
+read is left out, and the `x-yak-unread` header counts those. `?check=1` runs
+the write pipeline and rolls the transaction back; effects do not run. It
+reserves nothing and provides no transaction across graphs. A subsequent write
+can still fail.
 
 A [batch](../query/README.md#batches), such as `$t .task; .comment.target=$t`,
 is answered by an array holding each bundle's answer in order. `live=1` and

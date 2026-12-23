@@ -1082,6 +1082,7 @@ export let reachWrite = async (
   bundles: Bundle[],
   check = false,
   headers: Record<string, string> = {},
+  unread?: (rows: number) => void,
 ) => {
   let asked = (Array.isArray(bundles) ? bundles : [bundles]) as Bundle[]
   let { batch, space, where } = await aimed(ctx, reach, asked)
@@ -1104,8 +1105,19 @@ export let reachWrite = async (
       if (places.has(at(target))) ctx.activityApp(target.app)
     }
   }
+  if (out.unread) unread?.(out.unread)
   return aliased(out)
 }
+
+// The words beside a write's answer for the deleted rows it leaves out.
+let unlisted = (rows: number): Bundle => ({
+  entity: { eid: '$unread' },
+  content: {
+    body: rows == 1
+      ? '1 more deleted row is not listed: you may not read it.'
+      : `${rows} more deleted rows are not listed: you may not read them.`,
+  },
+})
 
 /**
  * The caller's reach as one graph: every app they can read, asked together and
@@ -1132,8 +1144,18 @@ export let reaching = async (
     applyOptions(opts, admission)
     return fresh(() => writes(bundles, opts))
   }
-  let writes = (bundles: Bundle[], opts?: ApplyOpts) =>
-    reachWrite(ctx, reach, bundles, opts?.check === true)
+  let writes = async (bundles: Bundle[], opts?: ApplyOpts) => {
+    let unread = 0
+    let out = await reachWrite(
+      ctx,
+      reach,
+      bundles,
+      opts?.check === true,
+      {},
+      (rows) => unread = rows,
+    )
+    return unread ? [...out, unlisted(unread)] : out
+  }
   let self: Graph = {
     vocab,
     in: (ns, reader) => views(ns, reader),

@@ -13,6 +13,7 @@
 import type { Actor, ApplyOpts, Bundle, Graph, ReadOpts } from '@yaks/graph'
 import { answers } from '@yaks/graph'
 import { aggregate, reduced } from '@yaks/graph/read'
+import { readDeletions } from '@yaks/graph/trash'
 import type { WriteLog } from '@yaks/sql'
 import { knownOptions, Refused } from '@yaks/graph/errors'
 import { batch, bundles } from '@yaks/query'
@@ -30,6 +31,7 @@ import {
   IDEMPOTENCY,
   taken,
 } from './log.ts'
+import { UNREAD } from './headers.ts'
 import { type Door, type Mark, received } from './receipts.ts'
 import { admit } from './requests.ts'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -292,7 +294,8 @@ export type Applier = {
 /**
  * `POST /apply` — a JSON array of bundles in, that array as applied out. The
  * response body is the array `apply()` returned, including server-written
- * stamps and any entity a cascading delete took with it.
+ * stamps and any entity a cascading delete took with it. A deleted entity the
+ * caller may not read is left out and counted in the `x-yak-unread` header.
  *
  * `?check=1` asks only whether the array would be accepted: every phase runs
  * and the transaction is rolled back, so nothing is written and no effect
@@ -328,15 +331,24 @@ export let applier = (o: Applying): Applier => {
     person: who?.by ?? null,
     ...await o.read?.(request),
   })
-  let seen = async (request: Request, rows: Bundle[], who?: Actor | null) => {
+  // A write's answer in the caller's view, with a count in a header of the
+  // deleted rows it leaves out. A trusted request's lists them all.
+  let seen = async (
+    request: Request,
+    applied: Bundle[],
+    who?: Actor | null,
+  ) => {
     let { graph } = o
-    return published(
-      graph.vocab,
-      await graph.answer(published(graph.vocab, rows), {
-        ...await view(request, who),
-        patch: true,
-      }),
+    let opts = { ...await view(request, who), patch: true }
+    let told = published(graph.vocab, applied)
+    let { rows, unread } = o.trust?.(request)
+      ? { rows: told, unread: 0 }
+      : await readDeletions(graph, told, opts)
+    let response = json(
+      published(graph.vocab, await graph.answer(rows, opts)),
     )
+    if (unread) response.headers.set(UNREAD, String(unread))
+    return response
   }
 
   let apply = async (sent: Request, mark: Mark = null): Promise<Response> => {
@@ -411,11 +423,9 @@ export let applier = (o: Applying): Applier => {
       } else applied = await writer.apply(batch, options)
       // The log keeps canonical patches; each caller, a resend included, is
       // told its own view.
-      return json(
-        mark == null
-          ? await seen(request, applied, who)
-          : published(graph.vocab, applied),
-      )
+      return mark == null
+        ? await seen(request, applied, who)
+        : json(published(graph.vocab, applied))
     } catch (e) {
       return refuse(constrained(e), sent, o.tags?.())
     }
@@ -433,7 +443,12 @@ export let applier = (o: Applying): Applier => {
         response.headers.get('content-type')?.includes('ndjson')
       ) return response
       let rows = decode(o.graph.vocab, await response.json()) as Bundle[]
-      return new Response(stringify(await seen(request, rows)), response)
+      let told = await seen(request, rows)
+      let headers = new Headers(response.headers)
+      headers.delete(UNREAD)
+      let unread = told.headers.get(UNREAD)
+      if (unread) headers.set(UNREAD, unread)
+      return new Response(told.body, { status: response.status, headers })
     },
   }
 }
