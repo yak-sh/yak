@@ -226,6 +226,15 @@ equal(frames[1].count, 1)
 await subs.drop(to)
 ```
 
+### Batched reads
+
+`@yaks/api/read-batches` provides `gatherReads(options)(door)` and
+`readBatch(request, query, reset?)`. The client batches eligible `/query`
+requests from the same invocation into one `/reads` request, then returns each
+caller's status, body, and `x-yak-directory-revision` header separately. The
+server uses the same query handler for every line. A host may supply a reset
+predicate to return a failure for the whole batch, so the client can retry it.
+
 ## Authentication and caller context
 
 `authenticate(request)` runs on every request, including reads and WebSocket

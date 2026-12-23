@@ -156,10 +156,10 @@ deno task test --tag=deno \
 ```
 
 This is in-process evidence, not workerd or socket validation. The owning code
-is `workers/yak/directory-copy.ts`, `serving-copy.ts`, the Durable Object
-adapter in `index.ts`, and the directory/Store paths in `directory.ts` and
-`graph.ts`. The surrounding package documentation is `workers/yak/README.md`,
-especially “Store composition”.
+is `packages/durable-object/directory-reads.ts`, `serving-copy.ts`, the Durable
+Object adapter in `index.ts`, and the directory/Store paths in `directory.ts`
+and `graph.ts`. The surrounding package documentation is
+`workers/yak/README.md`, especially “Store composition”.
 
 ## Authorization operations during tools
 

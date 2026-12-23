@@ -31,6 +31,20 @@ deno add jsr:@yaks/durable-object jsr:@yaks/graph jsr:@yaks/vocab jsr:@yaks/api
 - A **door** takes a request to an object and answers its response: the object's
   own `serve`, or a caller's `Door` to one.
 
+## Directory serving copy and store relocation
+
+`@yaks/durable-object/public-directory` exports `PublicDirectoryStore`, an
+object that persists its revision ceiling and regional route answers in SQLite.
+`@yaks/durable-object/directory-copy` provides the client transport and fence
+turns. The host supplies request scope, timing and background work; the HTTP
+batch wire is handled by [@yaks/api](../api/README.md#batched-reads).
+
+`@yaks/durable-object/relocate` exports `relocation(options)`. Call its handler
+before opening a Store. It answers migration requests, forwards requests after
+relocation, and returns `null` for a Store serving from its existing address.
+The host supplies storage, the destination object's fetch door, and the SQLite
+key-value table that holds the Store's name and copy origin.
+
 ## Storage and sockets
 
 `storage(ctx.storage, vocab, base?)` adapts the object's SQLite API to an

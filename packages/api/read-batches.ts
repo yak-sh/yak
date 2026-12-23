@@ -17,9 +17,9 @@ export type Fetcher = {
 
 let ROOM = 8_000
 
-/** Reads a Worker invocation asks in one turn travel as one trip, with a
+/** Reads a host invocation asks in one turn travel as one trip, with a
  * response body for each caller. A directory client can outlive its first
- * request (`directoryOf`), and a timing tally can span invocations. Each
+ * request, and a timing tally can span invocations. Each
  * queue belongs to the invocation that owns its response bodies. Outside an
  * invocation, or when the store answers 404 to the batch route, reads go
  * individually. */
@@ -33,7 +33,7 @@ export let gatherReads = (
     answer: (r: Response) => void
     fail: (e: unknown) => void
   }
-  let queues = new WeakMap<object, [Asked[], Asked[]]>()
+  let queues = new WeakMap<object, Map<string, Asked[]>>()
   let fetch = (req: Request) =>
     waiting('directory_batch_send_wait', () => via.fetch(req))
   let single = ({ req, answer, fail }: Asked) => fetch(req).then(answer, fail)
@@ -104,15 +104,25 @@ export let gatherReads = (
       let owner = invocationKey()
       if (!owner) return via.fetch(req)
       let queued = queues.get(owner)
-      if (!queued) queues.set(owner, queued = [[], []])
-      let at = queued[req.headers.has(EPOCH) ? 1 : 0]
+      if (!queued) queues.set(owner, queued = new Map())
+      // The batch sends one set of headers for every line. Keep callers with
+      // different authorization, routing, or revision headers apart.
+      let key = JSON.stringify([url.origin, [...req.headers]])
+      let at = queued.get(key)
+      if (!at) queued.set(key, at = [])
       return new Promise<Response>((answer, fail) => {
         if (!at.length) {
           void waiting(
             'directory_batch_turn_wait',
             turn,
           )
-            .then(() => flush(at.splice(0)))
+            .then(() => {
+              queued.delete(key)
+              flush(at)
+            }, (error) => {
+              queued.delete(key)
+              for (let { fail } of at) fail(error)
+            })
         }
         at.push({ req, q, answer, fail })
       })
