@@ -51,10 +51,13 @@ equal(updatesIn(rows, 'oak').map((u) => u.words), ['Which color?', 'Built.'])
 
 | subpath         | what it exports                                                                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./Sidebar`     | `Sidebar`, the sidebar of a signed-in app, and its props type                                                                                                             |
+| `./ui`          | the kit holding `Sidebar` with its stylesheet (`Sidebar.css`) and specimens                                                                                               |
 | `./places`      | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                             |
 | `./update-rows` | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder` |
 | `./vocab`       | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                   |
 
 It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus. It makes no
-request and knows no host: the host says what the places are, styles them
-(`Sidebar_*` classes) and keeps them current.
+request and knows no host: the host says what the places are, hands `Sidebar`
+its brand and where folding posts, and keeps them current. A host with cascade
+layers puts `Sidebar.css` above its kit's parts.

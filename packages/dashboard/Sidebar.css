@@ -1,0 +1,356 @@
+/* The sidebar (Sidebar.ts) and the lines and sections in it (places.ts). A
+   host with cascade layers puts this sheet above its kit's parts: its rules
+   settle how the kit's parts sit in the side. */
+.Sidebar {
+  --sidebar-padding: .75rem;
+  flex: none;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: var(--viewport-height, 100dvh);
+  min-width: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.Sidebar_Top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: 0 .4rem;
+}
+.Sidebar_Brand {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--text);
+  font-weight: 800;
+  text-decoration: none;
+}
+/* The paper scrolls with the links. The scroller extends beyond it so
+   the current tab can cross the pencil line within its scrollport. */
+.Sidebar_Scroll {
+  --overlap: calc(var(--stroke) + 6px);
+  /* Keep the scrollbar on the outer edge, clear of the join.
+     Only the scrollport changes direction. */
+  direction: rtl;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-right: calc(-1 * var(--overlap));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.Sidebar_Paper {
+  direction: ltr;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: .75rem;
+  margin-right: var(--overlap);
+  padding: calc(1rem + env(safe-area-inset-top, 0px))
+    var(--sidebar-padding) calc(1rem + env(safe-area-inset-bottom, 0px))
+    calc(var(--sidebar-padding) + env(safe-area-inset-left, 0px));
+  background: var(--surface-fill);
+}
+.Sidebar_Nav {
+  flex: none;
+  --nav-inset: var(--sidebar-padding);
+}
+.Sidebar_Nav .SideNav_Link[hidden] {
+  display: none;
+}
+/* The apps list (@yaks/ux/fit-list) is as tall as the room the rest of
+   the side leaves it, from the first paint, so what follows it stands
+   where it stays; its script only swaps the rows it cuts for More. Its
+   box keeps that room once More shows, and gives it up when More is open
+   and the side scrolls whole, as it does with no script. */
+@media not (scripting: none) {
+  .Sidebar_Paper:has([data-fit-list] > :nth-child(3)):not(:has([data-fit-more][aria-expanded='true'])) {
+    flex: 1 1 auto;
+    min-height: 0;
+    & :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list])) {
+      display: flex;
+      flex: 0 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+    & [data-fit-list] {
+      flex: 0 1 auto;
+      min-height: 0;
+      /* The first and last tabs can curve past the fitted rows. */
+      padding-block: var(--nav-corner, 0px);
+      margin-block: calc(-1 * var(--nav-corner, 0px));
+      overflow: visible clip;
+    }
+    /* Cut to More, the list takes the room left and never less than More
+       itself, past which the whole side scrolls. */
+    &:has([data-fit-more]:not([hidden])) {
+      min-height: auto;
+      & :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list])) {
+        flex-grow: 1;
+        min-height: auto;
+      }
+      & [data-fit-list] {
+        flex: 1 1 calc(max(2.75rem, var(--tap)) + 2 * var(--nav-corner, 0px));
+        min-height: calc(max(2.75rem, var(--tap)) + 2 * var(--nav-corner,
+          0px));
+      }
+    }
+  }
+}
+
+.Sidebar_Space {
+  display: grid;
+  flex: none;
+  gap: .75rem;
+  padding-block: .5rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--border2) 18%, transparent);
+}
+.Sidebar_Section,
+.Sidebar_Whose {
+  display: grid;
+  gap: .4rem;
+}
+.Sidebar_Whose {
+  margin-inline: var(--nav-gap);
+}
+/* A long space name or a closed menu must never set the width of
+   the whole group. Give each label only what the icon leaves it. */
+.Sidebar_Space,
+.Sidebar_Section,
+.Sidebar_Whose {
+  grid-template-columns: minmax(0, 1fr);
+}
+.Sidebar_Whose > .Identity,
+.Sidebar_Whose .Select_Button {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: var(--half-gap);
+  padding-inline: var(--half-gap);
+}
+.Sidebar_Whose .Select_Button {
+  grid-template-columns: 1.5rem minmax(0, 1fr) 1em;
+  font-weight: 700;
+}
+.Sidebar_Whose > .Identity {
+  padding-block: .45rem;
+}
+.Sidebar_Group {
+  margin: .25rem .6rem 0;
+  color: var(--muted);
+  font-size: var(--fine);
+  font-weight: 800;
+}
+.Sidebar_Person {
+  border-radius: 50%;
+}
+.Sidebar_Heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: var(--nav-gap);
+}
+.Sidebar_All {
+  flex: none;
+  margin-block: -.4rem;
+  color: var(--muted);
+}
+.Sidebar_None {
+  margin: 0 .6rem;
+  color: var(--muted);
+  font-size: var(--fine);
+}
+.Sidebar_More {
+  color: var(--muted);
+  font-size: var(--fine);
+}
+.Sidebar_Count {
+  margin-left: auto;
+}
+.Sidebar_Count[hidden] {
+  display: none;
+}
+.Sidebar_Foot {
+  display: grid;
+  gap: .75rem;
+  flex: none;
+}
+.Sidebar_Rule {
+  margin-block: calc(-1 * var(--room));
+}
+.Sidebar_Form {
+  display: grid;
+  margin: 0;
+}
+.Sidebar_Close {
+  display: none;
+}
+.Sidebar_Fold {
+  display: flex;
+  margin: 0;
+}
+@media (min-width: 701px) {
+  .Sidebar {
+    --nav-width: 15rem;
+    width: var(--nav-width);
+  }
+  .Sidebar-rail {
+    --sidebar-padding: .5rem;
+    width: 4.5rem;
+  }
+  .Sidebar_Paper {
+    transition: padding-inline var(--nav-fold) var(--ease-out);
+  }
+  /* The fold button slides under the yak as the side narrows. */
+  .Sidebar_Top:has(.Sidebar_Fold) {
+    position: relative;
+    justify-content: end;
+    align-items: start;
+  }
+  :where(.Sidebar_Top:has(.Sidebar_Fold)) .Sidebar_Brand {
+    position: absolute;
+    left: .4rem;
+    max-width: max(36px, 100% - var(--control-height) - 1rem);
+    transition: var(--press-transition), left var(--nav-fold) var(--ease-out);
+  }
+  .Sidebar_Fold {
+    transition: margin-top var(--nav-fold) var(--ease-out),
+      margin-right var(--nav-fold) var(--ease-out);
+  }
+  .Sidebar-rail .Sidebar_Top {
+    padding-inline: 0;
+  }
+  .Sidebar-rail .Sidebar_Fold {
+    margin-top: calc(36px + .5rem);
+    margin-right: calc((100% - max(var(--control-height), var(--tap))) / 2);
+  }
+  .Sidebar-rail .Sidebar_Brand {
+    left: calc(50% - 18px);
+  }
+  .Sidebar_Brand > img {
+    flex: none;
+  }
+  .Sidebar_Label,
+  .Sidebar_Group,
+  .Sidebar_None,
+  .Sidebar_Whose > .Identity .Identity_Text,
+  .Sidebar_Whose .Select_Button :is(.Select_Value, .Select_Caret) {
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity var(--nav-fade) ease var(--nav-fade),
+      height var(--nav-fold) var(--ease-out),
+      margin-block var(--nav-fold) var(--ease-out);
+
+    .Sidebar-rail & {
+      opacity: 0;
+      transition-delay: 0s;
+    }
+  }
+  .Sidebar-rail :is(.Sidebar_Group, .Sidebar_None) {
+    height: 0;
+    margin-block: 0 -.4rem;
+  }
+  .Sidebar-rail .Sidebar_All {
+    display: none;
+  }
+  /* A plain count goes with the words; what waits stays, on the icon. */
+  .Sidebar-rail .Sidebar_Count.Badge-quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .Sidebar-rail .Sidebar_Count:not(.Badge-quiet) {
+    position: absolute;
+    top: .1rem;
+    right: .1rem;
+    margin: 0;
+  }
+  .Sidebar_Whose {
+    transition: margin-inline var(--nav-fold) var(--ease-out);
+  }
+  .Sidebar-rail .Sidebar_Whose {
+    margin-inline: 0;
+  }
+  .Sidebar_Whose .Select_Button,
+  .Sidebar_Whose > .Identity {
+    max-inline-size: var(--nav-width);
+    margin-inline: auto;
+    inline-size: 100%;
+    transition: var(--press-transition),
+      max-inline-size var(--nav-fold) var(--ease-out),
+      grid-template-columns var(--nav-fold) var(--ease-out),
+      column-gap var(--nav-fold) var(--ease-out);
+  }
+  .Sidebar-rail .Sidebar_Whose > .Identity,
+  .Sidebar-rail .Sidebar_Whose .Select_Button {
+    max-inline-size: max(var(--control-height), var(--tap));
+    block-size: max(var(--control-height), var(--tap));
+    padding: 0;
+    column-gap: 0;
+    grid-template-columns: 1.5rem minmax(0, 0fr);
+  }
+  .Sidebar-rail .Sidebar_Whose .Select_Button {
+    grid-template-columns: 1.5rem minmax(0, 0fr) 0;
+  }
+  .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text {
+    height: 1.5rem;
+  }
+}
+/* On a phone the side stands still under the page, at the left, and the
+   page slides aside by its width to uncover it (@yaks/ui Layer-under),
+   leaving a strip of itself that closes the side when pressed. */
+@media (max-width: 700px) {
+  .Sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 0;
+    display: none;
+    width: var(--layer-width, min(20rem, 100vw - 4rem));
+    height: auto;
+  }
+  .Sidebar:is(:target, [data-yak-highlight], :has([data-yak-highlight])) {
+    display: flex;
+  }
+  .Sidebar_Scroll {
+    --overlap: 0px;
+    /* This is the menu's scroll container, so it owns the touch action. */
+    touch-action: pan-y pinch-zoom;
+  }
+  .Sidebar_Close {
+    display: inline-flex;
+  }
+  .Sidebar_Fold {
+    display: none;
+  }
+}
+.Sidebar_Icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: .35rem;
+  object-fit: cover;
+}
+
+/* The style guide's stage: the side stands in a box of its own, at the width
+   the window gives it, and shows on a phone without being opened. */
+.Sidebar_Stage {
+  --viewport-height: 32rem;
+  contain: layout paint;
+  display: flex;
+  height: var(--viewport-height);
+}
+@media (max-width: 700px) {
+  .Sidebar_Stage > .Sidebar {
+    display: flex;
+  }
+}

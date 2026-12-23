@@ -7,6 +7,11 @@ export let RESULT = 'yak-interaction-result'
  * no change to keep the page again for (@yaks/web/keep). */
 export let MOVES = 'data-kept-moves'
 
+/** Other classes a part can be given before its first paint, which the kept
+ * picture of a page (@yaks/web/picture) keeps the rules of even where the
+ * classes are absent. */
+export let CLASSES = 'data-kept-classes'
+
 // Attributes that show or hide the part they are on.
 let SHOWING = new Set(['hidden', 'inert', 'open'])
 

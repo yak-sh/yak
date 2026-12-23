@@ -34,9 +34,8 @@ export let SHELL = 'data-kept-shell'
 /** A document part that is read live and must never be kept in a picture. */
 export let LIVE = 'data-kept-live'
 
-/** Other classes the picture's preparation can apply before its first paint.
- * Their rules belong in the picture even where the classes are absent. */
-export let CLASSES = 'data-kept-classes'
+import { CLASSES } from '@yaks/ui/interaction'
+export { CLASSES }
 
 /** The version of the site that drew a page, in markup and response headers. */
 export let BUILD = 'data-kept-build'

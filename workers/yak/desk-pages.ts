@@ -15,7 +15,7 @@ import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // space never compiles them. Its sidebar is the one every
 // signed-in page has (@yaks/platform/side-tree).
 import { SearchButton } from '@yaks/platform/site-header'
-import { Sidebar } from './sidebar.ts'
+import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { sideTree } from '@yaks/platform/side-tree'
 import { accountPage } from '@yaks/platform/account-view'
 import {
@@ -102,7 +102,7 @@ import {
   type PaymentView,
   paymentView,
 } from '@yaks/platform/payment-view'
-import { Yak } from '@yaks/platform/mascot'
+import { brand, Yak } from '@yaks/platform/mascot'
 
 import {
   type DeskPage,
@@ -119,12 +119,14 @@ let picked = (at: DeskPage) =>
 let deskSide = (at: DeskPage, view: Setting, env: Host, readOnly: boolean) => {
   let here = managePath(view, at.space)
   return h(Sidebar, {
-    base: url(env),
+    brand: brand(url(env)),
     home: dashboardPath(at.space),
     label: 'Menu',
-    fold: readOnly
-      ? undefined
-      : { collapsed: !!at.panes?.collapsed, back: here },
+    fold: readOnly ? undefined : {
+      collapsed: !!at.panes?.collapsed,
+      back: here,
+      action: managePath('profile'),
+    },
     ...sideTree(env, {
       person: at.person,
       spaces: at.spaces,

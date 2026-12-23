@@ -5,7 +5,10 @@
   "exports": {
     "./places": "./places.ts",
     "./update-rows": "./update-rows.ts",
-    "./vocab": "./vocab.ts"
+    "./vocab": "./vocab.ts",
+    "./Sidebar": "./Sidebar.ts",
+    "./*.css": "./*.css",
+    "./ui": "./ui.ts"
   },
   "runs": {
     "./places": [
@@ -15,6 +18,12 @@
       "browser"
     ],
     "./vocab": [
+      "browser"
+    ],
+    "./Sidebar": [
+      "browser"
+    ],
+    "./ui": [
       "browser"
     ]
   },

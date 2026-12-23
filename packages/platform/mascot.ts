@@ -112,3 +112,10 @@ export let Idle = ({ className, base = '', size = 128 }: {
       .join(' '),
     [MOVING]: '',
   })
+
+/** yaks.app's mark and name, as its sidebar heads with them
+ * (@yaks/dashboard/Sidebar). */
+export let brand = (base: string) => ({
+  mark: h(Idle, { base, size: 36 }),
+  name: 'yaks.app',
+})

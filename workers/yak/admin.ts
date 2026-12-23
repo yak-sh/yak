@@ -185,7 +185,8 @@ import { admin } from './tool.ts'
 import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
 import type { Item } from '@yaks/dashboard/places'
-import { Sidebar } from './sidebar.ts'
+import { Sidebar } from '@yaks/dashboard/Sidebar'
+import { brand } from '@yaks/platform/mascot'
 import {
   type Asked,
   type Counted,
@@ -1204,7 +1205,7 @@ let desk = (
     markup(deskFrame({
       sidebar: h(Sidebar, {
         label: 'Directory',
-        base: url(d.env),
+        brand: brand(url(d.env)),
         home: url(d.env, '/'),
         sections: [{ id: 'side-directory', label: 'Directory', items: nav }],
       }),

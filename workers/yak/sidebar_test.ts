@@ -5,8 +5,9 @@ import { parseHTML } from 'linkedom'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item } from '@yaks/dashboard/places'
-import { Sidebar } from './sidebar.ts'
+import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { icons } from '@yaks/platform/icons'
+import { brand } from '@yaks/platform/mascot'
 
 let items: Item[] = [
   { href: '/first', label: 'First', icon: icons.bot },
@@ -20,10 +21,10 @@ let items: Item[] = [
 ]
 let drawn = (selected: string, collapsed = false) =>
   parseHTML(renderToString(h(Sidebar, {
-    base: 'https://yaks.app',
+    brand: brand('https://yaks.app'),
     home: '/',
     label: 'Menu',
-    fold: { collapsed, back: selected },
+    fold: { collapsed, back: selected, action: '/manage' },
     sections: [{
       id: 'places',
       label: 'Places',

@@ -16,7 +16,7 @@
 // bar's button opens it over the page, and Close goes back.
 //
 // What differs between pages is handed in: the side's title and Back
-// are its own (sidebar.ts `Sidebar`), and the panes beside are the page's.
+// are its own (@yaks/dashboard/Sidebar), and the panes beside are the page's.
 //
 // A signed-in person's page holds yaks.app's side-car at the window's corner
 // (@yaks/platform/sidecar-view): their friends one press away, and on a page

@@ -12,6 +12,7 @@ import {
   stylesheet,
 } from '@yaks/ui'
 import { kits as platform } from '@yaks/platform/ui'
+import { kits as dashboard } from '@yaks/dashboard/ui'
 import { dressed } from '@yaks/ui/routes'
 import {
   APP_GUIDE_CSS,
@@ -117,6 +118,7 @@ export let worn: Composition = {
   kits: {
     base: Object.fromEntries(WORN.map((name) => [name, parts[name]])),
     ...platform,
+    ...dashboard,
   },
   ...productSkin(),
 }
@@ -125,9 +127,16 @@ export let worn: Composition = {
 export let kitSheets = () => sheets(worn)
 
 /** The layer of yaks.app's each piece of the kit's sheet sits in: the theme
- * its tokens, the document its base, every part a component. */
+ * its tokens, the document its base, every part a component, but the side a
+ * section: its rules settle how other parts sit in it. */
 let layer = (piece: string) =>
-  piece == 'theme' ? 'tokens' : piece == 'base' ? 'base' : 'components'
+  piece == 'theme'
+    ? 'tokens'
+    : piece == 'base'
+    ? 'base'
+    : piece == 'Sidebar'
+    ? 'sections'
+    : 'components'
 
 // The guide's sheets: each theme's tokens, and each skin's parts, which no
 // theme changes.
