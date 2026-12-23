@@ -93,6 +93,7 @@ import {
 import { attachmentOf } from '@yaks/blob/attachment'
 import { phoneTexts } from '@yaks/platform/phone-move'
 import { channeled } from '@yaks/platform/channel-move'
+import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
 import {
   appLabels,
   arrivingLines,
@@ -2850,6 +2851,7 @@ export let operatorRequest = async (
   }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)
+  await escalationsMoved(store)
   let access = held
   let own = (id: string) => owns(store, id, held)
   let missing = () => {

@@ -389,7 +389,7 @@ test('an escalation is visible to its recipient and its words are written by the
     entity: { eid: escalation },
     task: {},
     doc: { title: 'Review the reply', body: 'The proposed reply.' },
-    operator_escalation: { raised: crypto.randomUUID(), from: session },
+    escalation: { raised: crypto.randomUUID(), from: session },
     filed: { assignee: approver, project: approvalSpace },
   }], { trusted: true })
   let query = line`.entity.eid=${escalation}`

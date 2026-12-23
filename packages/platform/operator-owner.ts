@@ -28,7 +28,12 @@ import { type Built, joined, line, sub } from '@yaks/query'
 import { absent, and, eq, or, present } from '@yaks/query/core'
 
 // Decisions whose assignment names their owner.
-const ASSIGNED = ['approval_ask', 'operator_escalation']
+const ASSIGNED = [
+  'approval_ask',
+  'escalation',
+  // Kept until its store has moved it (./operator-escalation-move.ts).
+  'operator_escalation',
+]
 
 /** What names its person as an owner, by the property that names them:
  * their conversations and the sessions working for them, their requests, the

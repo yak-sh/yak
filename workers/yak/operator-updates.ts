@@ -136,7 +136,7 @@ export let updating = async (
   // (yaks.app's operator-escalate.ts `taken`).
   let [row] = found.lane == 'Needs you'
     ? await store.g.get([about], [
-      'operator_escalation',
+      'escalation',
       'operator_approval',
       'approval_ask',
     ])
@@ -150,7 +150,7 @@ export let updating = async (
       () => Promise.resolve(held.role ?? null),
     )
   }
-  let raised = !!row?.operator_escalation
+  let raised = !!row?.escalation
   if (str('choose') || raised) {
     // Their own press, signed in as themselves: the system writes it, as
     // only it answers what waits on a person (@yaks/platform/operator-graph

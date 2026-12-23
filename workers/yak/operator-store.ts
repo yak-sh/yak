@@ -20,6 +20,7 @@ import { blobSchema, sqliteBlobs } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
 import { phoneTexts } from '@yaks/platform/phone-move'
 import { channeled, CHANNELS } from '@yaks/platform/channel-move'
+import { ESCALATIONS } from '@yaks/platform/operator-escalation-move'
 import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
 import { deliverWatches, watchRecords } from '@yaks/platform/operator-watches'
@@ -258,6 +259,7 @@ export let operatorStore = async (
           [LINES]: 'done',
           [OUTPUTS]: 'done',
           [CHANNELS]: 'done',
+          [ESCALATIONS]: 'done',
           [FILES]: 'done',
           [INTAKE]: 'done',
           [TOLD]: 'done',

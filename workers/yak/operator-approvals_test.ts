@@ -885,7 +885,7 @@ test("only its people answer an approval: no caller's write answers, spends, mov
   let raised = crypto.randomUUID()
   await store.g.apply([{
     entity: { eid: raised },
-    operator_escalation: { raised, from: session },
+    escalation: { raised, from: session },
     decision: { question: 'Take it up?' },
     filed: { assignee: person, project: space },
   }], { trusted: true })
@@ -912,7 +912,7 @@ test("only its people answer an approval: no caller's write answers, spends, mov
   await refused({ $delete: true })
   await refused({ approval_ask: { approval: eid } }, crypto.randomUUID())
   await refused({ decided: { choice: 'Take it up' } }, raised)
-  await refused({ operator_escalation: { from: crypto.randomUUID() } }, raised)
+  await refused({ escalation: { from: crypto.randomUUID() } }, raised)
   ran.length = 0
   await answered(store, press, eid)
   equal(ran, [])

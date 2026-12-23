@@ -8,14 +8,17 @@ let equal = assertEquals
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { callable, operatorModel, operatorService } from './operator-testing.ts'
+import {
+  callable,
+  operatorMemory,
+  operatorModel,
+  operatorService,
+} from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { receive, safetyOf } from './operator-channels.ts'
 import {
   answeringAt,
-  copyOf,
   escalate,
-  ESCALATION,
   escalationAnswer,
   linkedTo,
 } from './operator-escalate.ts'
@@ -24,6 +27,11 @@ import {
   ODD_REPORTS,
   oddReport,
 } from '@yaks/platform/operator-odd'
+import { copyOf, ESCALATION } from '@yaks/session/escalate'
+import {
+  escalationBackfill,
+  ESCALATIONS,
+} from '@yaks/platform/operator-escalation-move'
 import { short } from '@yaks/id'
 import { needed } from './tools.ts'
 import { meta } from './speaks.ts'
@@ -236,7 +244,7 @@ let writer = (await dir.personAt('alvarez@clinic.example'))!
 let theirs = rootOf(eid, writer), mine = rootOf(eid, person)
 // What her conversation raised waits in Jeff's Updates, and starts no turn
 // until he takes it up there.
-let [copy] = await store.g.read('.operator_escalation&*')
+let [copy] = await store.g.read('.escalation&*')
 let waited = {
   turns: asked.filter((r) => /Raised from/.test(turn(r).words)).length,
   updates: await updatesOf(store, person, eid),
@@ -409,10 +417,10 @@ test("a stranger's conversation raises what needs the space's people with everyo
     ),
   )
   let copies = await store.g.read(
-    q`.operator_escalation.raised=${escalation}&*`,
+    q`.escalation.raised=${escalation}&*`,
   )
   let of = (b: (typeof copies)[number]) =>
-    b.operator_escalation as Record<string, unknown>
+    b.escalation as Record<string, unknown>
   let to = (b: (typeof copies)[number]) =>
     (b.filed as { assignee: string }).assignee
   assertEquals(new Set(copies.map(to)), new Set([person, ana]))
@@ -490,7 +498,7 @@ test('a stranger who says they are a member raises it with that member alone, ou
     ),
   )
   let copies = await store.g.read(
-    q`.operator_escalation.raised=${escalation}&*`,
+    q`.escalation.raised=${escalation}&*`,
   )
   assertEquals(
     copies.map((b) => (b.filed as { assignee: string }).assignee),
@@ -538,7 +546,7 @@ test('a conversation has one escalation open at a time, and a repeat folds into 
   let again = await raise('Asks again, louder.')
   equal(again, { escalation: first.escalation, folded: 2 })
   let copies = await store.g.read(
-    q`.operator_escalation.raised=${first.escalation}&*`,
+    q`.escalation.raised=${first.escalation}&*`,
   )
   equal(copies.length, 2)
   for (let b of copies) {
@@ -548,10 +556,8 @@ test('a conversation has one escalation open at a time, and a repeat folds into 
     )
   }
   equal(
-    (await store.g.read(q`.operator_escalation.from=${theirs}&*`))
-      .filter((b) =>
-        !(b.operator_escalation as Record<string, unknown>).answered_by
-      )
+    (await store.g.read(q`.escalation.from=${theirs}&*`))
+      .filter((b) => !(b.escalation as Record<string, unknown>).answered_by)
       .length,
     2,
   )
@@ -572,12 +578,10 @@ test('a conversation has one escalation open at a time, and a repeat folds into 
   })
   await service.drain()
   let closed = await store.g.read(
-    q`.operator_escalation.raised=${first.escalation}&*`,
+    q`.escalation.raised=${first.escalation}&*`,
   )
   equal(
-    closed.map((b) =>
-      (b.operator_escalation as { answered_by?: string }).answered_by
-    ),
+    closed.map((b) => (b.escalation as { answered_by?: string }).answered_by),
     [ana, ana],
   )
   equal(asked.length, turns)
@@ -606,7 +610,7 @@ let guestEscalation = async () => {
 }
 
 let copiesOf = (raised: string) =>
-  store.g.read(q`.operator_escalation.raised=${raised}&*`)
+  store.g.read(q`.escalation.raised=${raised}&*`)
 let bodyOf = (row: Awaited<ReturnType<typeof copiesOf>>[number]) =>
   (row.doc as { body: string }).body
 
@@ -851,10 +855,10 @@ test('a guest who links their account to a member is served within their role, w
       ),
     ).escalation
   let copiesOf = (raised: string) =>
-    store.g.read(q`.operator_escalation.raised=${raised}&*`)
+    store.g.read(q`.escalation.raised=${raised}&*`)
   let answered = async (raised: string) =>
     (await copiesOf(raised)).map((b) =>
-      (b.operator_escalation as { answered_by?: string }).answered_by
+      (b.escalation as { answered_by?: string }).answered_by
     )
   // As a viewer, what they asked still waits for those whose role allows it.
   let looked = await raise('Wants the illustrated guide turned into an app.')
@@ -994,8 +998,7 @@ test("the platform's admin settles an escalation nobody took up with a note, clo
       ),
     ),
   )
-  let copies = () =>
-    store.g.read(q`.operator_escalation.raised=${escalation}&*`)
+  let copies = () => store.g.read(q`.escalation.raised=${escalation}&*`)
   let [one] = await copies()
   let admin = { person: crypto.randomUUID(), administrative: true }
   let listed = async (who: { person: string }) =>
@@ -1051,4 +1054,37 @@ test('a turn answers the request its newest words came in, and none where they k
     { trusted: true },
   )
   equal(await answeringAt(store, session), undefined)
+})
+
+test("what was raised in the Operator's old word moves whole to @yaks/session's, once", async () => {
+  let kept = new Map<string, string>()
+  let marks = { get: (k: string) => kept.get(k), set: kept.set.bind(kept) }
+  let { g } = operatorMemory()
+  let from = crypto.randomUUID(), raised = crypto.randomUUID()
+  await g.apply([{ entity: { eid: from }, session: {} }], { trusted: true })
+  let was = { raised, from, address: 'Dr Alvarez' }
+  await g.apply(
+    Array.from({ length: 51 }, () => ({
+      entity: { eid: crypto.randomUUID() },
+      operator_escalation: was,
+      task: {},
+      doc: { title: 'A time', body: 'A time' },
+      filed: { assignee: person, project: eid },
+    })),
+    { trusted: true },
+  )
+  let pass = () => escalationBackfill({ g, marks })
+  equal([await pass(), await pass(), await pass()], [true, false, false])
+  equal(kept.get(ESCALATIONS), 'done')
+  equal((await g.read('.operator_escalation')).length, 0)
+  let rows = await g.read(q`.escalation.raised=${raised}&*`)
+  equal(rows.length, 51)
+  for (let b of rows) {
+    let { answered_by: _, about: __, ...now } = b.escalation as Record<
+      string,
+      unknown
+    >
+    equal(now, was)
+    equal((b.owner as { person: string }).person, person)
+  }
 })

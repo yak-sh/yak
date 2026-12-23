@@ -671,6 +671,47 @@
         }
       }
     },
+    "escalation": {
+      "$id": "urn:uuid:e4578cdf-dad4-4c3b-b5aa-56a5337aa84c",
+      "component": true,
+      "type": "object",
+      "description": "On a decision assigned to someone: what a session raised with them because it could not settle it itself. It starts no turn until they answer it. Each person who may answer holds a copy, and the first to answer answers it for the rest. A session has one open at a time, and what it raises meanwhile is added to it.",
+      "properties": {
+        "raised": {
+          "$id": "urn:uuid:a5d4f5d8-049d-4dbc-a1cb-2f27d81e3dfd",
+          "type": "string",
+          "index": true,
+          "description": "The escalation this is one copy of: the same on the copy raised with each person."
+        },
+        "from": {
+          "$id": "urn:uuid:5b8eddbb-f1f0-4f6b-bbc5-0962ec2bd9d0",
+          "type": "string",
+          "ref": "session",
+          "death": "keep",
+          "index": true,
+          "description": "The session that raised it, which hears back only what its answerer chooses to say."
+        },
+        "address": {
+          "$id": "urn:uuid:fb6ffe63-a9e1-4f61-bf44-3afa92eda217",
+          "type": "string",
+          "description": "What the one it was raised for goes by: a name or an address."
+        },
+        "about": {
+          "$id": "urn:uuid:e8da9ff3-324b-4000-8264-e6916dda8f95",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "What it is about, such as the letter that asked."
+        },
+        "answered_by": {
+          "$id": "urn:uuid:2be54490-7f7f-469c-aace-79bd82446d86",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "description": "Who answered it first, on every copy: it is theirs, and the rest answer it no more."
+        }
+      }
+    },
     "fork": {
       "$id": "urn:uuid:2e2c04e1-b569-484d-8f25-1be46c59b452",
       "component": true,

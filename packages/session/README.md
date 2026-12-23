@@ -2718,6 +2718,20 @@ conversation is a transcript of its own (`saidIn(conversation)`, titled "Said to
 persona and nothing runs it; recall (@yaks/memory/earlier) finds the words as it
 finds anything the person typed here.
 
+### Raising something with someone else
+
+A session that cannot settle something itself raises it (`raise`,
+`@yaks/session/escalate`) with whoever the host says may answer. Each of them
+gets a decision, their copy of it (`escalation{raised, from}`), and no turn
+starts until one of them answers. `answered` reads that answer: let go, it is
+closed for everyone; taken up, it returns what the host starts their turn with.
+`answer` sends back what they choose to say, as a note in the session that
+raised it which starts no turn, and closes the other copies. A session has one
+escalation open at a time, and what it raises meanwhile is added to it.
+
+The host lends whose session is whose, what each person is called and who its
+own words are written by (`Escalating`).
+
 ### Connected work
 
 An owner's connector can send app tool activity through their machine's tunnel.
@@ -3216,6 +3230,7 @@ The entry points:
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
 | `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
 | `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
+| `/escalate`                                                      | raising something with the people who may answer it, and the answer coming back                                                            |
 | `/intake`, `/turn`, `/connected-work`                            | words given from outside, whose turn it is, and connected work                                                                             |
 | `/who`                                                           | the session a caller names, and the actor it writes as                                                                                     |
 | `/accounts`, `/usage`, `/subscription`, `/routing`               | choosing the account and offering a turn runs on, and reading plan limits                                                                  |

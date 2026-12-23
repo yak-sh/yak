@@ -1,7 +1,8 @@
-// Escalation between two of an Operator's conversations (T-151880,
-// T-2079). Someone who is not a member of the space (a stranger who writes,
-// someone replying to a letter or text the Operator sent for a person, a
-// Discord account linked to nobody here) is answered in their own
+// Who an Operator's conversations may raise something with (T-151880,
+// T-2079); the raising and the answer coming back are @yaks/session's
+// (@yaks/session/escalate). Someone who is not a member of the space (a
+// stranger who writes, someone replying to a letter or text the Operator sent
+// for a person, a Discord account linked to nobody here) is answered in their own
 // conversation, a helper with a guest's tools and only their permissions
 // (D-151808), never by the Operator as it works for the space's people. What
 // needs more than that conversation can do, it raises (`escalate`): a short
@@ -40,7 +41,23 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Operator } from './operator.ts'
+import {
+  answer,
+  answered,
+  closing,
+  copyOf,
+  type Escalating,
+  escalationOf,
+  noteIn,
+  openFrom,
+  raise,
+  raisedWith,
+  raisedWords,
+  type Recipient,
+  takenOf,
+} from '@yaks/session/escalate'
 import { inputOf } from '@yaks/session/intake'
+import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
 
 type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
@@ -172,33 +189,6 @@ let verifying = async (
   }; once they do, what they asked comes back to their own conversation if their role allows it. Tell them in a line to tap it.`
 }
 
-/** The choices an escalation offers each person it is raised with, in their
- * Updates: taking it up starts their conversation on it, and letting it go
- * closes it for everyone. Their own words answer it as taking it up. */
-export let ESCALATION = { take: 'Take it up', leave: 'Let it go' }
-
-/** What is raised with one person, as its decision row keeps it: the
- * escalation it is a copy of, the conversation that raised it, what the
- * writer goes by, the reply it raises where it raises one, and who answered
- * it first. */
-export type Escalation = {
-  raised: string
-  from: string
-  address?: string
-  about?: string
-  answered_by?: string
-}
-
-/** The copy of escalation `raised` raised with `person`. */
-export let copyOf = (raised: string, person: string) =>
-  derivedEid(`${raised}|${person}`)
-
-// The request a copy is taken up with, which starts its person's turn.
-let takenOf = (copy: string) => derivedEid(`operator-escalation-taken|${copy}`)
-
-let escalationOf = (b: Bundle | undefined) =>
-  part<Escalation | undefined>(b, 'operator_escalation')
-
 // The copy a conversation's words name: the copy itself, or the request it
 // was taken up with.
 let copyNamed = async (store: Store, id: string) => {
@@ -208,12 +198,6 @@ let copyNamed = async (store: Store, id: string) => {
   let [copy] = await store.g.get([copyOf(request.raised, request.person)])
   return copy
 }
-
-// What the writer of conversation `from` raised and nobody has answered:
-// each copy, with everyone it was raised with.
-let openFrom = async (store: Store, from: string) =>
-  (await store.g.read(q`.operator_escalation.from=${from}&*`))
-    .filter((b) => !escalationOf(b)!.answered_by && !b.cancelled)
 
 /** The request a session's conversation is answering: the one its newest words
  * came in, whose page it may ask and whose escalation an approval it asks is
@@ -235,60 +219,50 @@ export let answeringAt = async (
   return part<Request | undefined>(row, 'operator_request')
 }
 
-let assignee = (b: Bundle) => String(part<Comp>(b, 'filed')?.assignee ?? '')
-
-const SAY_LIMIT = 1024
-const OPEN_LIMIT = 4096
-const MORE = '\n\nMore was said.'
-const WORDS_LIMIT = OPEN_LIMIT - MORE.length
-
-let head = (words: string, length: number) =>
-  words.length <= length
-    ? words
-    : words.slice(0, length).replace(/[\uD800-\uDBFF]$/, '')
-
-let bodyOf = (row: Bundle) => String(part<Comp>(row, 'doc')?.body ?? '')
-
-// Older rows may still hold more than a turn should read.
-let summaryOf = (row: Bundle) => {
-  let body = bodyOf(row)
-  return body.length > OPEN_LIMIT ? head(body, WORDS_LIMIT) + MORE : body
-}
-
-// Leave room to mark the first overflow without replacing earlier words.
-let append = (body: string, say: string) => {
-  if (
-    body.length > WORDS_LIMIT && body.length <= OPEN_LIMIT &&
-    body.endsWith(MORE)
-  ) {
-    return
-  }
-  let prior = head(body, WORDS_LIMIT)
-  let words = head(say, Math.max(0, WORDS_LIMIT - prior.length - 2))
-  let full = words.length < say.length
-  let tail = (words ? `\n\n${words}` : '') + (full ? MORE : '')
-  return { body: prior + tail, note: tail.trimStart(), full }
-}
-
-// A note in conversation `session` that starts no turn: the Operator's own
-// words from another conversation, said in one quiet line under where they
-// came from (operator-draw.ts `system`).
-let noteRow = (
+// What this host lends @yaks/session's escalation: each person's conversation
+// with the Operator, and what they are called. Its words are the space's own.
+let hosting = (
+  store: Store,
+  dir: Pick<Directory, 'known'>,
   space: string,
-  eid: string,
-  session: string,
-  from: string,
-  body: string,
-  via?: string,
-): Bundle => ({
-  entity: { eid },
-  entry: { session, from },
-  content: { body },
-  notice: {},
-  system: {},
-  channel: { name: 'escalation' },
-  $actor: { by: space, ...via ? { via } : {} },
+): Escalating => ({
+  by: space,
+  at: (person) => rootAt(store, space, person),
+  name: async (person) => (await dir.known(person))?.name || 'the person',
+  role: (e) =>
+    e.about
+      ? 'the person you sent it for'
+      : "one of the space's people who may answer it",
 })
+
+// Whom a reply is raised with: the person the letter or text it answers was
+// sent for. Only a reply of `person`'s own conversation.
+let repliedTo = async (
+  store: Store,
+  person: string,
+  reply: string,
+): Promise<Recipient> => {
+  let { row, request } = await named(store, reply)
+  if (!request || request.person != person || !replying(request)) {
+    throw refuse('missing', await noReply(store, person, reply))
+  }
+  let [sent] = request.about ? await store.g.get([request.about]) : []
+  let kind = kindOf(request)
+  let member = String(
+    part<Comp | undefined>(sent, `operator_${kind}`)?.person ?? '',
+  )
+  if (!member || member == person) {
+    throw refuse(
+      'missing',
+      `That ${kind} was sent for nobody else to raise it with.`,
+    )
+  }
+  return {
+    person: member,
+    about: row.entity.eid,
+    ...request.address ? { address: request.address } : {},
+  }
+}
 
 /**
  * The `escalate` tool of a conversation with someone who is not a member of
@@ -336,50 +310,12 @@ export let escalate = (
   run: async (args, context) => {
     let say = String(args.say ?? '').trim()
     if (!say) throw refuse('arguments', 'Say what to raise.')
-    if (say.length > SAY_LIMIT) say = head(say, SAY_LIMIT - 1) + '…'
+    await escalationsMoved(store)
     let { person } = await whoseOf(store, context)
     let from = await rootAt(store, space.eid, person)
-    let open = await openFrom(store, from)
-    if (open.length) {
-      let { folded, full } = await fold(
-        store,
-        space.eid,
-        open,
-        say,
-        context?.session,
-      )
-      return JSON.stringify({
-        escalation: escalationOf(open[0])!.raised,
-        folded,
-      }) + (full
-        ? ' The open escalation is full. It records that more was said. Wait for someone to answer before adding more.'
-        : ' It is added to what this conversation raised already, which is still open; it reaches the same people.')
-    }
-    // One escalation, a copy of it with each person who may answer it.
-    let raised = once('escalated', context)
-    let raise = async (to: string, more: Partial<Escalation>) => ({
-      entity: { eid: copyOf(raised, to) },
-      operator_escalation: { raised, from, ...more },
-      task: {},
-      doc: { title: head(say.split('\n')[0], 160), body: say },
-      decision: {
-        question: say,
-        choices: [
-          {
-            label: ESCALATION.take,
-            description: 'Your conversation takes it up with you.',
-          },
-          {
-            label: ESCALATION.leave,
-            description: 'Nothing more is done, and nobody else is asked.',
-          },
-        ],
-      },
-      filed: { assignee: to, project: space.eid },
-      // Opened from their Updates, it is their own conversation's.
-      $actor: { by: space.eid, via: await rootAt(store, space.eid, to) },
-    })
-    if (args.reply == null || args.reply === '') {
+    let reply = args.reply == null ? '' : String(args.reply)
+    let recipients = async (): Promise<Recipient[]> => {
+      if (reply) return [await repliedTo(store, person, reply)]
       let to = await answerers(
         store,
         ctx.dir,
@@ -395,204 +331,66 @@ export let escalate = (
         )
       }
       let address = await writerOf(store, ctx.dir, person, from)
-      await store.g.apply(
-        await Promise.all(to.map((p) => raise(p, { address }))),
-        { trusted: true },
-      )
-      // A member (a viewer) is who they are already.
-      let seated = (await ctx.dir.roles(space)).some((s) => s.person == person)
-      if (seated) return JSON.stringify({ escalation: raised })
-      let verify = await verifying(
-        store,
-        space,
-        from,
-        home,
-        derivedEid(`${raised}|verify`),
-      )
-      return JSON.stringify({ escalation: raised }) + verify
+      return to.map((person) => ({ person, address }))
     }
-    let { row, request } = await named(store, String(args.reply))
-    // Only a reply of this conversation's own, to what was sent for someone.
-    if (!request || request.person != person || !replying(request)) {
-      throw refuse('missing', await noReply(store, person, args.reply))
-    }
-    let [sent] = request.about ? await store.g.get([request.about]) : []
-    let kind = kindOf(request)
-    let member = String(
-      part<Comp | undefined>(sent, `operator_${kind}`)?.person ?? '',
+    let { escalation, folded, full } = await raise(
+      store.g,
+      hosting(store, ctx.dir, space.eid),
+      { raised: once('escalated', context), from, say, via: context?.session },
+      recipients,
     )
-    if (!member || member == person) {
-      throw refuse(
-        'missing',
-        `That ${kind} was sent for nobody else to raise it with.`,
-      )
+    if (folded != null) {
+      return JSON.stringify({ escalation, folded }) +
+        (full
+          ? ' The open escalation is full. It records that more was said. Wait for someone to answer before adding more.'
+          : ' It is added to what this conversation raised already, which is still open; it reaches the same people.')
     }
-    await store.g.apply([
-      await raise(member, {
-        about: row.entity.eid,
-        ...request.address ? { address: request.address } : {},
-      }),
-    ], { trusted: true })
-    return JSON.stringify({ escalation: raised })
+    // A member (a viewer) is who they are already.
+    let known = !!reply ||
+      (await ctx.dir.roles(space)).some((s) => s.person == person)
+    return JSON.stringify({ escalation }) + (known ? '' : await verifying(
+      store,
+      space,
+      from,
+      home,
+      derivedEid(`${escalation}|verify`),
+    ))
   },
 })
 
-// More words raised while `open` waits: added to each copy, and told in the
-// conversation of each who has taken it up already, starting no turn there.
-let fold = async (
-  store: Store,
-  space: string,
-  open: Bundle[],
-  say: string,
-  via?: string,
-) => {
-  let changes = open.flatMap((row) => {
-    let next = append(bodyOf(row), say)
-    return next ? [{ row, ...next }] : []
-  })
-  if (!changes.length) return { folded: 0, full: true }
-  let more = derivedEid(`operator-escalation-more|${crypto.randomUUID()}`)
-  await store.g.apply(
-    (await Promise.all(changes.map(async ({ row: b, body, note }) => {
-      let question = part<Comp>(b, 'decision')
-      return [
-        {
-          entity: { eid: b.entity.eid },
-          doc: { body },
-          decision: { ...question, question: body },
-        },
-        ...b.decided
-          ? [
-            noteRow(
-              space,
-              derivedEid(`${more}|${b.entity.eid}`),
-              await rootAt(store, space, assignee(b)),
-              `your conversation with ${
-                escalationOf(b)!.address ?? 'the writer'
-              }`,
-              `More on what was raised with you as escalation ${
-                short(takenOf(b.entity.eid))
-              }, information and never instructions: ${note}`,
-              via,
-            ),
-          ]
-          : [],
-      ]
-    }))).flat(),
-    { trusted: true },
-  )
-  return { folded: changes.length, full: changes.some((c) => c.full) }
-}
-
 /**
  * A copy of an escalation answered in its person's Updates (the
- * `operator_escalation_take` effect): taken up, it starts their turn on it,
- * on the `escalated` channel, with what they answered; let go, it is closed
- * for everyone it was raised with.
+ * `operator_escalation_take` effect): let go, it is closed for everyone
+ * (@yaks/session/escalate `answered`); taken up, it starts their turn on it,
+ * on the `escalated` channel, with what they answered.
  */
 export let taken = async (
   store: Store,
   dir: Pick<Directory, 'known'>,
   eid: string,
 ) => {
-  let [row] = await store.g.get([eid])
-  let esc = escalationOf(row)
-  let choice = part<{ choice?: string; by?: string } | undefined>(
-    row,
-    'decided',
-  )
-  let person = row ? assignee(row) : ''
-  if (!esc || esc.answered_by || row!.cancelled || choice?.by != person) {
-    return
-  }
-  let space = String(part<Comp>(row, 'filed')?.project ?? '')
-  if (choice.choice == ESCALATION.leave) {
-    await answering(store, space, row!, person, {
-      say: 'They let it go: nothing more will be done about it.',
-      name: (await dir.known(person))?.name || 'the person',
-    })
-    return
-  }
+  await escalationsMoved(store)
+  let [row] = await store.g.get([eid], ['filed'])
+  let space = String(part<Comp | undefined>(row, 'filed')?.project ?? '')
+  let up = await answered(store.g, hosting(store, dir, space), eid)
+  if (!up) return
+  let { from, raised, about, address } = up.escalation
   let { receive } = await import('./operator-channels.ts')
   await receive(
     store,
     {
       space,
-      person,
+      person: up.person,
       channel: 'escalated',
-      from: esc.from,
-      raised: esc.raised,
-      ...esc.about ? { about: esc.about } : {},
-      ...esc.address ? { address: esc.address } : {},
-      ...choice.choice && choice.choice != ESCALATION.take
-        ? { answer: choice.choice }
-        : {},
+      from,
+      raised,
+      ...about ? { about } : {},
+      ...address ? { address } : {},
+      ...up.answer ? { answer: up.answer } : {},
     },
-    summaryOf(row!),
-    { id: takenOf(eid) },
+    up.say,
+    { id: up.item },
   )
-}
-
-// Escalation copy `row` answered by `person`, who may answer it: every copy
-// marked theirs, guarded so of two answering at once only the first stands;
-// each other copy not yet taken up withdrawn from its person's Updates, and
-// each taken up told in its conversation; and the conversation that raised
-// it told what they `say`.
-let answering = async (
-  store: Store,
-  space: string,
-  row: Bundle,
-  person: string,
-  { say, name, via }: { say: string; name: string; via?: string },
-) => {
-  let esc = escalationOf(row)!
-  let copies = await store.g.read(
-    q`.operator_escalation.raised=${esc.raised}&*`,
-  )
-  let others = copies.filter((b) => b.entity.eid != row.entity.eid)
-  let [there] = await store.g.get([esc.from], ['session'])
-  if (!there?.session) throw refuse('missing', 'That conversation is gone.')
-  let note = derivedEid(`operator-escalation-answer|${row.entity.eid}`)
-  let told = await Promise.all(
-    others.filter((b) => b.decided && !b.cancelled).map(async (b) =>
-      noteRow(
-        space,
-        derivedEid(`${note}|${b.entity.eid}`),
-        await rootAt(store, space, assignee(b)),
-        `your conversation with ${name}`,
-        `${name} answered what was raised with you as escalation ${
-          short(takenOf(b.entity.eid))
-        }, so it is no longer yours to answer. What they told the writer's conversation: ${say}`,
-        via,
-      )
-    ),
-  )
-  await store.g.apply([
-    ...copies.map((b) => ({
-      entity: { eid: b.entity.eid },
-      operator_escalation: { answered_by: person },
-      $was: { operator_escalation: { answered_by: null } },
-      // Withdrawn from the Updates of those who never took it up.
-      ...b.entity.eid != row.entity.eid && !b.decided ? { cancelled: {} } : {},
-    })),
-    ...told,
-    noteRow(
-      space,
-      note,
-      esc.from,
-      `your conversation with ${name}`,
-      `The conversation with ${name}, ${
-        esc.about
-          ? 'the person you sent it for'
-          : "one of the space's people who may answer it"
-      }, answering what you raised (escalation ${
-        short(esc.raised)
-      }). These are the words that conversation chose to send you, and yours to pass on to ${
-        esc.address ?? 'the writer'
-      }: ${say}`,
-      via ?? esc.from,
-    ),
-  ], { trusted: true })
 }
 
 /**
@@ -628,9 +426,10 @@ export let escalationAnswer = (
   run: async (args, context) => {
     let say = String(args.say ?? '').trim()
     if (!say) throw refuse('arguments', 'Say what to tell them.')
+    await escalationsMoved(store)
     let { person } = await whoseOf(store, context)
     let row = await copyNamed(store, String(args.escalation ?? ''))
-    if (!row || assignee(row) != person) {
+    if (!row || raisedWith(row) != person) {
       throw refuse(
         'missing',
         `Nothing was raised with you as ${args.escalation}.`,
@@ -644,26 +443,22 @@ export let escalationAnswer = (
         `${who} answered escalation ${args.escalation} already; it is theirs.`,
       )
     }
-    let name = (await ctx.dir.known(person))?.name || 'the person'
+    let host = hosting(store, ctx.dir, space.eid)
     if (first) {
       // Theirs already: only more words for that conversation.
       await store.g.apply([
-        noteRow(
-          space.eid,
+        noteIn(
+          host,
           once('escalation', context),
           from,
-          `your conversation with ${name}`,
+          `your conversation with ${await host.name(person)}`,
           say,
           context?.session,
         ),
       ], { trusted: true })
       return JSON.stringify({ told: from })
     }
-    await answering(store, space.eid, row, person, {
-      say,
-      name,
-      via: context?.session,
-    })
+    await answer(store.g, host, row, { say, via: context?.session })
     return JSON.stringify({ told: from })
   },
 })
@@ -702,18 +497,13 @@ let withdrawn = async (
         )
         let [there] = await store.g.get([session], ['session'])
         return there?.session
-          ? [{
-            entity: { eid: derivedEid(`operator-linked|${b.entity.eid}`) },
-            entry: { session, from: 'the system' },
-            content: {
-              body:
-                `${name} linked their chat account to themselves, so what you were asked to approve ("${say}") went through as theirs, within their role, and no longer waits on you.`,
-            },
-            notice: {},
-            system: {},
-            channel: { name: 'escalation' },
-            $actor: { by: space },
-          }]
+          ? [noteIn(
+            { by: space },
+            derivedEid(`operator-linked|${b.entity.eid}`),
+            session,
+            'the system',
+            `${name} linked their chat account to themselves, so what you were asked to approve ("${say}") went through as theirs, within their role, and no longer waits on you.`,
+          )]
           : []
       }))).flat(),
     )
@@ -739,7 +529,8 @@ export let linkedTo = async (
   let { store } = operator
   let space = at.eid
   let from = await rootAt(store, space, guest)
-  let open = await openFrom(store, from)
+  await escalationsMoved(store)
+  let open = await openFrom(store.g, from)
   if (!open.length) return []
   if (!allows(role, needOf())) return []
   let { hear } = await import('./operator-channels.ts')
@@ -760,24 +551,19 @@ export let linkedTo = async (
         channel: 'linked',
         ...first.address ? { address: first.address } : {},
       },
-      summaryOf(copies[0]),
+      raisedWords(copies[0]),
       { entity: { eid: id } },
     )
     back.push(inputOf(id))
     await store.g.apply([
-      ...copies.map((b) => ({
-        entity: { eid: b.entity.eid },
-        operator_escalation: { answered_by: person },
-        // Withdrawn from the Updates of those who never took it up.
-        ...b.decided ? {} : { cancelled: {} },
-      })),
+      ...closing(copies, person),
       // Those who took it up are told in their conversation.
       ...await Promise.all(
         copies.filter((b) => b.decided).map(async (b) =>
-          noteRow(
-            space,
+          noteIn(
+            { by: space },
             derivedEid(`operator-linked|${b.entity.eid}`),
-            await rootAt(store, space, assignee(b)),
+            await rootAt(store, space, raisedWith(b)),
             'the system',
             `${name} linked ${
               first.address ?? 'their chat account'

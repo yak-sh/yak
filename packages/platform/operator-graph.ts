@@ -11,7 +11,13 @@ import { owning } from './operator-owner.ts'
 // What waits on a person's answer: an act waiting for their tap, the asks of
 // the others it was routed to, and what a stranger's conversation raised
 // with them.
-const WAITING = ['operator_approval', 'approval_ask', 'operator_escalation']
+const WAITING = [
+  'operator_approval',
+  'approval_ask',
+  'escalation',
+  // Kept until its store has moved it (./operator-escalation-move.ts).
+  'operator_escalation',
+]
 
 // What answers one of them, spends it, or moves whose it is.
 const ANSWERS = [
@@ -43,7 +49,7 @@ export let answering = (): Plugin => ({
       (rows) => {
         if (
           rows.some((b) =>
-            b.operator_escalation ||
+            b.escalation || b.operator_escalation ||
             answers.has(b.entity.eid) && (b.operator_approval || b.approval_ask)
           )
         ) throw refused()

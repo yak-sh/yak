@@ -1,6 +1,6 @@
 // Settling what an Operator asked of people and nobody answered: an
 // approval of an act (./operator-approval-card.ts), an escalation a
-// stranger's conversation raised (yaks.app's operator-escalate.ts), or a
+// stranger's conversation raised (@yaks/session/escalate), or a
 // decision it filed for someone (decision_new). Each is
 // closed with why (`cancelled.reason`), so it leaves everyone's Updates and
 // nothing it would have done runs; a later press of an approval says why
@@ -10,6 +10,7 @@
 // left behind never waits on the person it was asked of.
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
+import { escalationOf } from '@yaks/session/escalate'
 import { type Approval, approversOf } from './operator-approval-card.ts'
 
 type Reader = Pick<Graph, 'get' | 'read'>
@@ -54,15 +55,13 @@ export type Open = {
 
 let atOf = (b: Bundle) => (b.created as { at?: string } | undefined)?.at
 
-type Escalation = { raised: string; answered_by?: string }
-let escalationOf = (b: Bundle) => b.operator_escalation as Escalation
 let assignee = (b: Bundle) =>
   String((b.filed as { assignee?: string } | undefined)?.assignee ?? '')
 
 // An escalation waits while none of its copies, one per person it was
 // raised with, was answered or taken up.
 let waitingCopies = (copies: Bundle[]) =>
-  copies.some((b) => escalationOf(b).answered_by || b.decided) ? [] : copies
+  copies.some((b) => escalationOf(b)!.answered_by || b.decided) ? [] : copies
     .filter((b) => !b.cancelled)
 
 /** Everything waiting in a space's Operator, each with the rows that
@@ -86,8 +85,8 @@ let waitingIn = async (g: Reader) => {
       }
     })
   let raised = Map.groupBy(
-    await g.read(line`.operator_escalation&*`),
-    (b) => escalationOf(b).raised,
+    await g.read(line`.escalation&*`),
+    (b) => escalationOf(b)!.raised,
   )
   let escalations = [...raised.values()].map(waitingCopies)
     .filter((copies) => copies.length)
@@ -109,7 +108,7 @@ let waitingIn = async (g: Reader) => {
   // A decision of its own: not an approval's, nor an escalation's.
   let decisions = (await g.read(line`.decision&*`))
     .filter((b) =>
-      !b.operator_approval && !b.approval_ask && !b.operator_escalation &&
+      !b.operator_approval && !b.approval_ask && !b.escalation &&
       !b.decided && !b.cancelled &&
       (b.task as { status?: string } | undefined)?.status != 'done'
     )

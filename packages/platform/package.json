@@ -512,6 +512,7 @@
     "./trash-wire": "./trash-wire.ts",
     "./vault": "./vault.ts",
     "./token": "./token.ts",
+    "./operator-escalation-move": "./operator-escalation-move.ts",
     "./operator-odd": "./operator-odd.ts",
     "./operator-root": "./operator-root.ts",
     "./operator-route": "./operator-route.ts",

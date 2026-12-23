@@ -1421,6 +1421,14 @@ export class Builder extends Durable {
             )
             return backfill(channelBackfill(store))
           },
+          // What a conversation raised, in @yaks/session's `escalation`
+          // (operator-escalation-move.ts).
+          escalations: async () => {
+            let { escalationBackfill } = await import(
+              '@yaks/platform/operator-escalation-move'
+            )
+            return backfill(escalationBackfill(store))
+          },
           words: async () => {
             let { wordsBackfill } = await import(
               '@yaks/platform/operator-words'
