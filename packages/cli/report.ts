@@ -76,7 +76,8 @@ let ROOT = new URL('../../', import.meta.url).href
 
 // What a report is told about its failure, or a promise of it while the
 // caller is still learning: the reporter's close waits for that too.
-type Told = Partial<Context> | Promise<Partial<Context>>
+type Notice = Partial<Context> & { silent?: boolean }
+type Told = Notice | Promise<Notice>
 
 // Callers name their invocation; a supervisor using this spool is not a yak
 // command merely because it shares the CLI's reporting boundary.
@@ -94,12 +95,14 @@ export let reporter = (
     : undefined
   let pending = new Set<Promise<void>>()
   let report = async (error: unknown, told: Told = {}) => {
-    let context = await told
-    try {
-      if (context.level == 'warning') {
-        console.warn(`${context.tags?.step ?? 'box'} warning —`, error)
-      } else console.error(`${context.tags?.step ?? 'box'} failed —`, error)
-    } catch { /* telemetry cannot break the caller */ }
+    let { silent, ...context } = await told
+    if (!silent) {
+      try {
+        if (context.level == 'warning') {
+          console.warn(`${context.tags?.step ?? 'box'} warning —`, error)
+        } else console.error(`${context.tags?.step ?? 'box'} failed —`, error)
+      } catch { /* telemetry cannot break the caller */ }
+    }
     if (!file) return
     let at = await commit
     await caught(error, {
@@ -107,6 +110,7 @@ export let reporter = (
       commit: config.tracker?.commit ?? at,
       environment: 'production',
       ...context,
+      fallback: silent ? () => {} : context.fallback,
       tags: {
         source: 'box',
         ...tags,

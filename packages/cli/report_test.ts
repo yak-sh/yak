@@ -287,3 +287,28 @@ test('a host reports a stray rejection and lives on', async () => {
     ['Remote tracker refused the read (400)', 'onunhandledrejection'],
   ])
 })
+
+test('a tracker-only report files without printing a command failure', async () => {
+  let dir = await Deno.makeTempDir()
+  let spool = `${dir}/spool`
+  let log = console.error
+  let errors: unknown[][] = []
+  console.error = (...args) => void errors.push(args)
+  try {
+    let error = Error('yak graph_show took over one second')
+    let notice = { silent: true, fault: 'yak-slow:graph_show' }
+    await reporter({ tracker: { spool } })(error, notice)
+    let records = await Array.fromAsync(files(spool).source())
+    equal(records.length, 1)
+    let row = records[0].rows.find((row) => row.error)!
+    equal(comp(row, 'exception').value, error.message)
+    // An unavailable spool must not turn the same notice into a stderr error.
+    let blocked = `${dir}/blocked`
+    await Deno.writeTextFile(blocked, '')
+    await reporter({ tracker: { spool: `${blocked}/bad` } })(error, notice)
+    equal(errors, [])
+  } finally {
+    console.error = log
+    await Deno.remove(dir, { recursive: true })
+  }
+})
