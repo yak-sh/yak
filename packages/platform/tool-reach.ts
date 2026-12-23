@@ -5,18 +5,25 @@
 import type { Comp, Graph } from '@yaks/graph'
 import type { Door } from '@yaks/durable-object/door'
 import type { Objects, Put } from '@yaks/blob'
-import type { File, UploadName } from '@yaks/blob/upload'
+import type { File, Upload, UploadName } from '@yaks/blob/upload'
 import type { Who } from './caller.ts'
+import type { UploadTicket } from './connector-upload.ts'
 import type { App, Space } from './directory-types.ts'
 import type { Meta } from './meta.ts'
 import type { Stars } from './uptake-words.ts'
 import type { Stats, Step } from './visit-counts.ts'
 
 /** Keep one file among an app's uploads, as the caller: the bytes, and the
- * rows naming them. `source` is the web address it came from. */
+ * rows naming them. `source` is the web address it came from, and `limits`
+ * the size it may have and the file it must be. */
 export type Keep = (
   bytes: Put,
-  o: { mime: string; name: UploadName; source?: string },
+  o: {
+    mime: string
+    name: UploadName
+    source?: string
+    limits?: Pick<Upload, 'limit' | 'expected'>
+  },
 ) => Promise<File & { url: string }>
 
 /** An app a call named, once its caller was admitted. */
@@ -62,6 +69,15 @@ export type Reach = {
   directory: Pick<Meta, 'query' | 'apply'>
   /** the app `space` and `app` name; `write` asks for a writer's seat */
   app: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** an app as {@link Reach.app} answers it, open to its guests too: for a
+   * tool that works on its data alone */
+  rows: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** how a file attached in ChatGPT is fetched, the global fetch by default */
+  chatFiles?: typeof fetch
+  /** sign a link this caller may send one file to, where the host can */
+  uploadLink?: (
+    ticket: Omit<UploadTicket, 'person' | 'until'>,
+  ) => Promise<{ url: string; token: string; until: number }>
   /** the directory, written as a caller this reach admitted */
   directoryAs: (who: Who) => Pick<Meta, 'query' | 'apply'>
   /** an app as {@link Reach.app} answers it, one in the trash included */

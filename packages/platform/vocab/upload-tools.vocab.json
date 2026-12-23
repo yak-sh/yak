@@ -1,0 +1,112 @@
+{
+  "$id": "urn:uuid:5a0d3424-0449-416a-9e58-d3a4a4802055",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Upload tools",
+  "$defs": {
+    "app_upload": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "meta": {
+        "openai/fileParams": [
+          "file"
+        ]
+      },
+      "title": "Chat attachment upload",
+      "step": {
+        "doing": "Uploading a chat attachment to %{app}…",
+        "done": "Uploaded a chat attachment to %{app}",
+        "icon": "upload"
+      },
+      "description": "Save the original bytes of a ChatGPT attachment to an app's uploads. Pass the person's file in file so ChatGPT supplies the temporary download URL and file ID. Supply name only if the original filename is missing. Returns blob, attachment, sha256, name, mime, bytes and url. The app's normal upload limits and read permissions apply, and embedded metadata is preserved. For an existing document, set its file reference with graph_apply using the ID its schema expects. For clients with access to local bytes, use app_upload_link. If the client cannot transfer the file, send the original as an attachment to the app's inbound mailbox. See https://yaks.app/docs/files#uploading-through-mcp.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "file": {
+          "type": "object",
+          "description": "the original file attached in this ChatGPT conversation",
+          "properties": {
+            "download_url": {
+              "type": "string",
+              "description": "the temporary URL supplied by ChatGPT"
+            },
+            "file_id": {
+              "type": "string",
+              "description": "the native file ID supplied by ChatGPT"
+            },
+            "mime_type": {
+              "type": "string",
+              "description": "the MIME type supplied by ChatGPT"
+            },
+            "file_name": {
+              "type": "string",
+              "description": "the original filename supplied by ChatGPT"
+            }
+          },
+          "required": [
+            "download_url",
+            "file_id"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "type": "string",
+          "description": "the original filename, if ChatGPT omitted it"
+        }
+      },
+      "required": [
+        "app",
+        "file"
+      ]
+    },
+    "app_upload_link": {
+      "tool": true,
+      "destructive": false,
+      "title": "Binary upload link",
+      "step": {
+        "doing": "Preparing an upload link for %{app}…",
+        "done": "Prepared an upload link for %{app}",
+        "icon": "make"
+      },
+      "description": "Authorize a binary upload to an app from Claude or any MCP client that can read a local file and send HTTPS. Give its original name, SHA-256 digest and size in bytes. Send the original bytes as the raw PUT body to the returned URL with the returned Authorization header. Use the link before expires_at and keep its authorization private. The PUT returns blob, attachment, sha256, name, mime, bytes and url. For an existing document, set its file reference with graph_apply. If outbound HTTPS is unavailable, send the original as an attachment to the app's inbound mailbox. See https://yaks.app/docs/files#uploading-through-mcp.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "the original filename"
+        },
+        "mime": {
+          "type": "string",
+          "description": "the MIME type, if known"
+        },
+        "sha256": {
+          "type": "string",
+          "description": "the SHA-256 of the original bytes, in hexadecimal"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 104857600,
+          "description": "the size of the original, in bytes"
+        }
+      },
+      "required": [
+        "app",
+        "name",
+        "sha256",
+        "bytes"
+      ]
+    }
+  }
+}

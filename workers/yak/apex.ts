@@ -3,6 +3,7 @@ import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { AGENT_APPROVAL } from '@yaks/platform/agent-token'
 import { toolsOf } from './declaration.ts'
 import { CONTRACTS } from '@yaks/platform/support-contract'
+import { system } from '@yaks/fp'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
 import {
@@ -230,8 +231,26 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == UPLOAD_PATH) {
     let c = clock()
     return c.counting(async () => {
-      let { receiveUpload } = await import('./upload-tools.ts')
-      return timed(await receiveUpload(req, env), c)
+      let [{ receiveUpload }, { reachOf }] = await Promise.all([
+        import('@yaks/platform/upload-door'),
+        import('./connector-tools.ts'),
+      ])
+      let answer = await receiveUpload(req, {
+        secret: env.SESSION_SECRET,
+        now: () => (env.CLOCK ?? system).now(),
+        reach: ({ person, actor, instrument }) =>
+          reachOf({
+            env,
+            dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+              git: env,
+              copy: copyOf(env),
+              time: env.CLOCK,
+            }),
+            person,
+            who: { person, actor, instrument, via: 'grant' },
+          }),
+      })
+      return timed(answer, c)
     })
   }
   // The payment provider's webhook doors (payment-doors.ts), each its own

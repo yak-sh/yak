@@ -488,6 +488,9 @@ export type ToolDefinition = {
   /** it acts on the caller's whole account, so a credential narrowed to one
    * space is refused it */
   account?: boolean
+  /** what a transport sends beside its schemas, handed to the client as
+   * written (@yaks/graph `Tool.meta`) */
+  meta?: Record<string, unknown>
 }
 
 /** How a call that outlasts its caller runs. */
@@ -640,6 +643,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     slots: NAMES,
     role: { enum: ['owner', 'editor', 'viewer', 'self'] },
     account: { type: 'boolean' },
+    meta: { type: 'object' },
   },
 }
 
@@ -785,6 +789,7 @@ let HINTS = [
   'slots',
   'role',
   'account',
+  'meta',
 ] as const
 
 /**

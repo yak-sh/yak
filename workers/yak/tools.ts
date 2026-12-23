@@ -25,7 +25,6 @@ import { retried } from '@yaks/durable-object/resets'
 import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
-import { uploadTools } from './upload-tools.ts'
 import { numberTools } from './numbers.ts'
 import {
   ownedPrefix,
@@ -9793,7 +9792,6 @@ export let TOOLS: Tool[] = [
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
   ...connectorTools,
-  ...uploadTools.map(worded),
   ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({
   ...tool,

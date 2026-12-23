@@ -647,6 +647,10 @@
           "description": "It acts on the caller's whole account, so a credential narrowed to one space is refused it.",
           "type": "boolean"
         },
+        "meta": {
+          "description": "Sent to the client beside the tool's schemas, as written.",
+          "type": "object"
+        },
         "slots": {
           "description": "The {{name}} holes in its description, which the host fills.",
           "type": "array",
@@ -839,7 +843,8 @@
                 "number",
                 "integer",
                 "boolean",
-                "array"
+                "array",
+                "object"
               ]
             },
             {
@@ -853,12 +858,16 @@
                   "integer",
                   "boolean",
                   "array",
+                  "object",
                   "null"
                 ]
               }
             }
           ]
         },
+        "properties": { "type": "object" },
+        "required": { "type": "array", "items": { "type": "string" } },
+        "additionalProperties": true,
         "anyOf": {
           "type": "array",
           "items": true

@@ -914,6 +914,10 @@ These describe a tool to the door that serves it:
   match `if` must match `then` too.
 - `account: true` says it acts on the caller's whole account, so a credential
   narrowed to one space is refused it.
+- `meta` is sent to the client beside the tool's schemas, as written.
+
+An argument of type `object` states its own `properties`, `required` and
+`additionalProperties`.
 
 `noun` and `verb` are lowercase words with digits and hyphens allowed. Either
 may stand alone or both may be supplied. `positional` orders input property

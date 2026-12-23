@@ -9,8 +9,15 @@ import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
+import { system } from '@yaks/fp'
 import { aimed } from '@yaks/platform/aim'
 import type { Reach as Crediting } from '@yaks/platform/credential-tools'
+import {
+  signUpload,
+  UPLOAD_LIFETIME,
+  UPLOAD_PATH,
+} from '@yaks/platform/connector-upload'
+import { url as hostUrl } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { vaulted } from '@yaks/platform/vault'
 import { refuse } from '@yaks/tools/arguments'
@@ -48,6 +55,7 @@ import {
   asCaller,
   type Ctx,
   inApp,
+  inAppRows,
   inSpace,
   type Out,
   retainedApp,
@@ -122,12 +130,33 @@ type Reaches =
   & ReturnType<typeof peopleReach>
   & ReturnType<typeof domainReach>
 
+// A link the caller may send one file to, dying with their own credential.
+let linking =
+  (ctx: Ctx, secret: string): Reach['uploadLink'] => async (ticket) => {
+    let until = Math.min(
+      (ctx.env.CLOCK ?? system).now() + UPLOAD_LIFETIME,
+      (ctx.who?.until ?? Infinity) * 1000,
+    )
+    let token = await signUpload(secret, {
+      ...ticket,
+      person: ctx.person,
+      until,
+    })
+    return { url: hostUrl(ctx.env, UPLOAD_PATH), token, until }
+  }
+
 /** What a call's tools reach, as its caller. */
 export let reachOf = (ctx: Ctx): Reaches => ({
   ...peopleReach(ctx),
   ...domainReach(ctx),
   app: async (args, write) => appAt(ctx, await inApp(ctx, args, write)),
   retained: async (args) => appAt(ctx, await retainedApp(ctx, args)),
+  rows: async (args, write) =>
+    appAt(ctx, await inAppRows(ctx, args, write, false)),
+  chatFiles: ctx.env.CHAT_FILE_FETCH,
+  uploadLink: ctx.env.SESSION_SECRET
+    ? linking(ctx, ctx.env.SESSION_SECRET)
+    : undefined,
   appIn: (space, slug) => ctx.dir.app(space, slug),
   space: async (args, write) => {
     let at = await inSpace(ctx, args, write)

@@ -130,6 +130,8 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | `address(space, app)`   | where people open an app                                                    |
 | `uptake(of, maker)`     | how many other spaces installed it, and their rating                        |
 | `visits`                | who visited an app, as the host counts them                                 |
+| `rows(args, write)`     | an app as `app` answers it, open to its guests too                          |
+| `uploadLink(ticket)`    | a signed link one file is sent to                                           |
 | `directory`             | rows every space shares, written as the platform                            |
 | `retained(args)`        | an app as `app` answers it, one in the trash included                       |
 | `appIn(space, slug)`    | the app a slug names in a space already admitted                            |
