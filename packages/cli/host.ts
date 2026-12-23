@@ -69,8 +69,8 @@ import type {
   Storage,
 } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
-import { gathered, hit, wholeOf } from '@yaks/graph/hit'
-import type { Vocab, VocabDoc } from '@yaks/vocab'
+import { folded, gathered, hit, wholeOf } from '@yaks/graph/hit'
+import { parts, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import { ended, selfEid, started } from '@yaks/process/self'
 import type { History, Store } from '@yaks/sqlite'
@@ -1062,41 +1062,67 @@ let composed = async (
             })
           }
           let ordered = [...new Set([...named, ...hits.keys()])]
-          let rows = await built.graph.get(ordered)
           let hidden = unfound(vocab).not ?? []
-          let at = new Map(rows.map((b) => [b.entity.eid, b]))
-          // A snippet that says only the title says what the hit line
-          // already does; the row's other text says what it is.
-          let line = hit(vocab, split(words))
+          let kept = (b: Bundle) => !hidden.some((c) => b[c])
+          // More are weighed than are answered, so only what decides which
+          // are answered is read of them all: a row's text may be megabytes.
+          let marks = [
+            ...new Set([
+              ...parts(vocab).map((p) => p.comp),
+              ...['person', 'result'].filter((c) => vocab.comp(c)),
+              ...hidden,
+            ]),
+          ]
+          let at = new Map(
+            (await built.graph.get(ordered, marks))
+              .map((b) => [b.entity.eid, b]),
+          )
           // A transcript entry is told under its session (@yaks/graph
-          // `gathered`). Words a session's tools answered rank at half: a
+          // `folded`). Words a session's tools answered rank at half: a
           // session is found by what was said in it.
           let whole = wholeOf(vocab)
           let scored = ordered.flatMap((eid, i) => {
-            let b = at.get(eid), h = hits.get(eid)!
-            if (
-              !b || named.has(eid) && (!b.person || hidden.some((c) => b[c]))
-            ) return []
-            let of = whole(b)
+            let b = at.get(eid)
+            if (!b || named.has(eid) && !(b.person && kept(b))) return []
             return [{
-              entity: b.entity,
-              whole: of,
+              eid,
+              whole: whole(b),
               score: named.has(eid)
                 ? ordered.length - i
-                : h.score * (b.result ? .5 : 1),
-              hit: {
-                ...line(b, h.snippet),
-                source: h.source,
-                ...of != null && {
-                  speaker: b.output ? 'output' : b.result ? 'result' : 'input',
-                },
-              },
+                : hits.get(eid)!.score * (b.result ? .5 : 1),
             }]
           })
-          let wholes = await built.graph.get([
-            ...new Set(scored.flatMap((r) => r.whole ?? [])),
-          ])
-          return gathered(vocab, scored, wholes).slice(0, limit)
+          let wholes = [...new Set(scored.flatMap((r) => r.whole ?? []))]
+          let held = new Set(
+            wholes.length
+              ? (await built.graph.get(wholes, hidden)).filter(kept)
+                .map((b) => b.entity.eid)
+              : [],
+          )
+          let answers = folded(
+            scored.filter((r) => r.whole == null || held.has(r.whole)),
+            limit,
+          )
+          // A snippet that says only the title says what the hit line
+          // already does; the row's other text says what it is.
+          let line = hit(vocab, split(words))
+          return gathered(
+            vocab,
+            answers,
+            await built.graph.get([
+              ...new Set(answers.flatMap((a) => [a.eid, ...a.parts])),
+            ]),
+            (b) => {
+              let h = hits.get(b.entity.eid)!
+              return {
+                ...line(b, h.snippet),
+                source: h.source,
+                ...whole(b) != null && {
+                  speaker: b.output ? 'output' : b.result ? 'result' : 'input',
+                },
+              }
+            },
+          )
         }
         return searching(
           async (words, count, semantic) => ({

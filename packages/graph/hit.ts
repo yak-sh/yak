@@ -299,22 +299,58 @@ export let wholeOf = (vocab: Vocab): (b: Bundle) => string | undefined => {
 }
 
 /** A row a search found, before the parts of one whole are told together. */
-export type Scored = {
-  entity: Bundle['entity']
-  hit: Comp
+export type Ranked = {
+  eid: string
   /** where it ranks: higher first */
   score: number
   /** what it is a part of ({@link wholeOf}) */
   whole?: string
 }
 
+/** One answer of a search: an entity, whether its own text matched, and its
+ * best matching parts. */
+export type Folded = { eid: string; own: boolean; parts: string[] }
+
 /** How many of its matching parts a whole's hit lists. */
 export let PARTS = 3
 
-/** The rows a search answers, the parts of one whole told as that whole: it
- * stands where its best match ranks, and `hit.parts` lists its best parts,
- * each as its own hit said it. `wholes` holds each whole's own row; a part
- * whose whole is missing from it, or is found by no search, is not answered.
+/** The best `limit` answers among the rows a search ranked, the parts of one
+ * whole folded into it: it stands where its best match ranks. It takes ids and
+ * ranks alone, so a search reads whole rows only for what it answers.
+ *
+ * ```ts
+ * import { folded } from './hit.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let found = [
+ *   { eid: 'p1', score: 3, whole: 'b' },
+ *   { eid: 'note', score: 2 },
+ *   { eid: 'p2', score: 1, whole: 'b' },
+ * ]
+ * equal(folded(found, 2), [
+ *   { eid: 'b', own: false, parts: ['p1', 'p2'] },
+ *   { eid: 'note', own: true, parts: [] },
+ * ])
+ * equal(folded(found, 1).map((f) => f.eid), ['b'])
+ * ```
+ */
+export let folded = (found: Ranked[], limit = Infinity): Folded[] => {
+  let by = new Map<string, Folded>()
+  for (let row of [...found].sort((a, b) => b.score - a.score)) {
+    let eid = row.whole ?? row.eid
+    let told = by.get(eid)
+    if (!told) by.set(eid, told = { eid, own: false, parts: [] })
+    if (row.whole == null) told.own = true
+    else if (told.parts.length < PARTS) told.parts.push(row.eid)
+  }
+  return [...by.values()].slice(0, limit)
+}
+
+/** The rows a search answers: each of {@link folded}'s as its own hit when its
+ * own text matched, else as the whole its parts found, with `hit.parts`
+ * listing those parts as their own hits said them. `rows` holds the row of
+ * every entity and part named, and `say` says a matching row's hit. An entity
+ * whose row is gone is not answered, nor a part.
  *
  * ```ts
  * import { gathered } from './hit.ts'
@@ -325,16 +361,23 @@ export let PARTS = 3
  * let vocab = loadVocab({
  *   $defs: { book: { component: true, kind: true, properties: { title } } },
  * })
- * let row = (eid: string, score: number, whole?: string) => ({
- *   entity: { eid },
- *   hit: { id: eid, kind: 'entity', snippet: eid, source: 'text' },
- *   score,
- *   whole,
- * })
  * let found = gathered(
  *   vocab,
- *   [row('p1', 3, 'b'), row('note', 2), row('p2', 1, 'b'), row('x', 9, 'gone')],
- *   [{ entity: { eid: 'b' }, book: { title: 'Mossvale' } }],
+ *   [
+ *     { eid: 'b', own: false, parts: ['p1', 'p2'] },
+ *     { eid: 'note', own: true, parts: [] },
+ *     { eid: 'gone', own: true, parts: [] },
+ *   ],
+ *   [
+ *     { entity: { eid: 'b' }, book: { title: 'Mossvale' } },
+ *     ...['p1', 'p2', 'note'].map((eid) => ({ entity: { eid } })),
+ *   ],
+ *   ({ entity: { eid } }) => ({
+ *     id: eid,
+ *     kind: 'entity',
+ *     snippet: eid,
+ *     source: 'text',
+ *   }),
  * )
  * equal(found.map((r) => r.entity.eid), ['b', 'note'])
  * equal(found[0].hit, {
@@ -352,45 +395,28 @@ export let PARTS = 3
  */
 export let gathered = (
   vocab: Vocab,
-  found: Scored[],
-  wholes: Bundle[],
+  answers: Folded[],
+  rows: Bundle[],
+  say: (b: Bundle) => Comp,
 ): { entity: Bundle['entity']; hit: Comp }[] => {
-  let hidden = vocab.all.filter((c) => vocab.comp(c)?.found === false)
-  let held = new Map(
-    wholes.filter((b) => !hidden.some((c) => b[c]))
-      .map((b) => [b.entity.eid, b]),
-  )
+  let at = new Map(rows.map((b) => [b.entity.eid, b]))
   let line = hit(vocab, [])
-  type Told = {
-    entity: Bundle['entity']
-    hit: Comp
-    own?: true
-    parts: Comp[]
-  }
-  let by = new Map<string, Told>()
-  for (let row of [...found].sort((a, b) => b.score - a.score)) {
-    let whole = row.whole == null ? undefined : held.get(row.whole)
-    if (row.whole != null && !whole) continue
-    let eid = (whole ?? row).entity.eid
-    let told = by.get(eid)
-    if (!told) {
-      told = whole
+  return answers.flatMap(({ eid, own, parts }) => {
+    let row = at.get(eid)
+    if (!row) return []
+    let said = parts.flatMap((p) => at.has(p) ? [say(at.get(p)!)] : [])
+    if (!own && !said.length) return []
+    let told = own
+      ? say(row)
+      : { ...line(row), snippet: '', source: said[0].source }
+    return [{
+      entity: row.entity,
+      hit: said.length
         ? {
-          entity: whole.entity,
-          hit: { ...line(whole), snippet: '', source: row.hit.source },
-          parts: [],
+          ...told,
+          parts: said.map(({ kind: _kind, title: _title, ...part }) => part),
         }
-        : { entity: row.entity, hit: row.hit, own: true, parts: [] }
-      by.set(eid, told)
-    }
-    if (whole) {
-      let { kind: _kind, title: _title, ...part } = row.hit
-      if (told.parts.length < PARTS) told.parts.push(part)
-      // the whole matched by its own text too, below one of its parts
-    } else if (!told.own) Object.assign(told, { hit: row.hit, own: true })
-  }
-  return [...by.values()].map(({ entity, hit, parts }) => ({
-    entity,
-    hit: parts.length ? { ...hit, parts } : hit,
-  }))
+        : told,
+    }]
+  })
 }

@@ -284,8 +284,6 @@ let carried = (
   return out
 }
 
-/** What a property references: the component its target wears, `entity` for
- * any entity (also spelled `ref: true`), or nothing for a plain property. */
 /** The references that say their entity is a part of the one they name
  * (`part: true`), as a transcript entry is of its session.
  *
@@ -303,10 +301,18 @@ let carried = (
  * equal(parts(v).map((p) => [p.comp, p.prop, p.ref]), [['page', 'book', 'book']])
  * ```
  */
-export let parts = (v: Vocab): Prop[] =>
-  v.all.flatMap((comp) =>
-    v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.part)
-  )
+export let parts = (v: Vocab): readonly Prop[] => {
+  let held = partsOf.get(v)
+  if (!held) {
+    held = v.all.flatMap((comp) =>
+      v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.part)
+    )
+    partsOf.set(v, held)
+  }
+  return held
+}
+// Every search asks, and finding them walks the whole vocabulary.
+let partsOf = new WeakMap<Vocab, readonly Prop[]>()
 
 /** The references their target exists by (`sustains: true`), as a household
  * does by the people living in it.
@@ -330,6 +336,8 @@ export let sustainers = (v: Vocab): Prop[] =>
     v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.sustains)
   )
 
+/** What a property references: the component its target wears, `entity` for
+ * any entity (also spelled `ref: true`), or nothing for a plain property. */
 export let refOf = (s: PropSchema): string | undefined =>
   s.ref === true ? 'entity' : s.ref
 
