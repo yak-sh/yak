@@ -385,6 +385,7 @@ equal(asked, 1)
 | `@yaks/mcp`        | `core`, `CoreOpts`, `Search`, `Guide`: generic tool construction and callbacks                                                           |
 | `@yaks/mcp`        | `listing`, `roster`, `rosterVersion`, `rosterLine`: tool definitions, names, and change notices                                          |
 | `@yaks/mcp`        | `inputSchemaOf`, `annotated`, `COMMAND`, `Security`: argument schemas, MCP annotations, command metadata key, and security metadata type |
+| `@yaks/mcp`        | `door`, `DoorOptions`, `Open`, `carrying`, `erred`, `misread`: who is asking, what a caller not signed in may have, and the challenge    |
 | `@yaks/mcp/tools`  | `core`, `inputSchemaOf`, `translated`: the generic tier, argument schemas and former argument names without the protocol                 |
 | `@yaks/mcp/roster` | `rosterVersion`, `rosterLine`, without the server                                                                                        |
 | `@yaks/mcp/stream` | `log`, `remote`: one person's resumable stream and what their next result is owed, without the server                                    |
@@ -1010,6 +1011,67 @@ let hello = await handler(
 let { instructions } = (await hello.json()).result
 equal(instructions.startsWith('You are writing as the shop clerk.'), true)
 ```
+
+## Callers who have not signed in
+
+`door` stands in front of a server whose callers sign in. The host's
+`authenticate` answers `{ who, tried }`: a credential that was offered and did
+not verify (`tried`) is answered 401, never served as nobody.
+
+With `open`, a caller who has not signed in gets the whole tool list and may
+call the tools whose declared `security` includes `noauth`. Any other call is
+answered 401 with the challenge in both places clients read it: the
+`WWW-Authenticate` header and the result's `_meta['mcp/www_authenticate']`. A
+tool that does not exist is answered the same way.
+
+```ts
+import { door } from '@yaks/mcp'
+import { equal } from '@yaks/testing'
+
+let handler = door<string>({
+  authenticate: (request) => {
+    let said = request.headers.get('authorization')
+    return Promise.resolve({
+      who: said == 'Bearer ada' ? 'ada' : null,
+      tried: !!said,
+    })
+  },
+  unauthorized: () =>
+    new Response(null, {
+      status: 401,
+      headers: { 'www-authenticate': 'Bearer realm="shop"' },
+    }),
+  says: 'sign in at the shop',
+  serve: (who) => Promise.resolve(new Response(`hello ${who}`)),
+  open: {
+    security: ({ name }) => name == 'browse' ? [{ type: 'noauth' }] : undefined,
+    serve: () => Promise.resolve(new Response('hello stranger')),
+  },
+})
+let call = (name: string, headers = {}) =>
+  handler(
+    new Request('http://shop.test/mcp', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name },
+      }),
+    }),
+  )
+
+equal(await (await call('browse')).text(), 'hello stranger')
+equal((await call('shelve')).status, 401)
+equal((await call('browse', { authorization: 'Bearer old' })).status, 401)
+let ada = await call('shelve', { authorization: 'Bearer ada' })
+equal(await ada.text(), 'hello ada')
+```
+
+`open.answer` gives a result in the host's own words, such as a public
+`initialize`, and `open.admit` refuses a call before it is served, such as one
+past a rate limit. `stream` answers a signed-in caller's `GET`.
 
 ## Plugin tools
 

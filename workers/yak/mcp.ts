@@ -1,4 +1,4 @@
-import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
+import { CallError } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { VIA } from '@yaks/api'
 import { identityEid, minted as isEid } from '@yaks/graph/identity'
@@ -58,7 +58,7 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // is only ever a client's claim about itself. A 401 carries identity's
 // `WWW-Authenticate` challenge, which is what an MCP client follows into the
 // OAuth flow, and a caller that named a JSON-RPC id gets that same challenge
-// in the refusal's own `_meta['mcp/www_authenticate']` too (`refused` below) —
+// in the refusal's own `_meta['mcp/www_authenticate']` too (@yaks/mcp `door`) —
 // one endpoint, sending the challenge the two ways the two directories read
 // it.
 //
@@ -73,13 +73,18 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // its own resource metadata, whose calls start no image, video or audio model
 // (@yaks/platform/listings).
 import {
+  carrying,
+  door,
+  erred,
   type Exchange,
   type Invocation,
   mcp,
+  misread,
   type Notice,
   type Outcome,
   roster,
   rosterVersion,
+  type Rpc,
   type Server,
 } from '@yaks/mcp'
 import { coded } from './agent-code.ts'
@@ -87,14 +92,14 @@ import { connectedTools } from './connected-mcp.ts'
 import { translated } from '@yaks/mcp/tools'
 import { connected, named, reaching, ROWS, searching } from './agent.ts'
 import { scope as queryScope } from '@yaks/platform/query-line'
-import { anonymous, asked, opened, READS, scope } from './anon.ts'
+import { asked, opened, READS, scope } from './anon.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { directory, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
 import { instructions, pageFor } from './guide.ts'
-import { asking, type Caller, challenge, unauthorized } from './asking.ts'
+import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { agentCalled } from '@yaks/platform/agents'
@@ -154,43 +159,7 @@ import { opened as unseal, seal } from '@yaks/platform/token'
 import { foresee } from './unseen.ts'
 import { scheduleUse } from './used.ts'
 
-type Rpc = {
-  jsonrpc: '2.0'
-  id: string | number
-  method: string
-  params?: Record<string, unknown>
-}
-
 let json = (status: number, body: unknown) => Response.json(body, { status })
-
-let result = (id: unknown, result: unknown) =>
-  json(200, { jsonrpc: '2.0', id, result })
-
-// A refusal sent to a caller that named a JSON-RPC id. The status and the
-// `WWW-Authenticate` header are what they always were — the half every MCP
-// client follows into the OAuth flow — and the body carries the same challenge
-// a second way, in `_meta['mcp/www_authenticate']` with the `error` and
-// `error_description` that half wants, because that is the half ChatGPT reads
-// to draw its sign-in button. Without it the tool it refused has no link to
-// offer and the person is simply stuck
-// (developers.openai.com/plugins/build/auth).
-let refused = (req: Request, id: unknown, env: Env) => {
-  let signIn = says(env)
-  let said = challenge(new URL(req.url), env)
-  return Response.json({
-    jsonrpc: '2.0',
-    id,
-    result: {
-      content: [{ type: 'text', text: signIn }],
-      _meta: {
-        'mcp/www_authenticate': [
-          `${said}, error="invalid_token", error_description="${signIn}"`,
-        ],
-      },
-      isError: true,
-    },
-  }, { status: 401, headers: { 'www-authenticate': said } })
-}
 
 // Everything this connector serves that is not a tool, registered on the same
 // server the package built (@yaks/mcp `extend`).
@@ -774,7 +743,7 @@ let retryAdvice =
       : undefined
   }
 
-let door = async (
+let serving = async (
   ctx: Ctx,
   session: string,
   rpc: Rpc,
@@ -931,21 +900,6 @@ let noticed = (
   )
 }
 
-// A tool's own refusal, returned to a caller turned away before the protocol
-// handler ran: the 200 a tool error uses, never the 401, which answers "you
-// are not signed in" and not "that app is private".
-let erred = (id: unknown, err: unknown) =>
-  result(id, {
-    content: [{
-      type: 'text',
-      text: err instanceof Error ? err.message : String(err),
-    }],
-    isError: true,
-    ...(err instanceof CallError
-      ? { _meta: { [REFUSAL_CODE]: err.code } }
-      : {}),
-  })
-
 // The server for a caller who has not signed in (anon.ts, T-34467). It is the
 // same @yaks/mcp server, over a graph with nobody in it:
 //
@@ -963,19 +917,14 @@ let erred = (id: unknown, err: unknown) =>
 // hold a write nobody owns yet, and there is nowhere on this platform to put
 // one. Signing in first is the whole of it for now.
 //
-// Everything else is `refused`: a method not served publicly, a tool nobody
-// may call anonymously, and a tool that does not exist all get the same 401,
-// so nothing here reveals what a signed-in list would hold.
+// It serves what @yaks/mcp's `door` lets through signed out: the tool list, and
+// a call to a tool declaring `noauth`. Everything else met the challenge there.
 let stranger = async (
   req: Request,
   rpc: Rpc,
   env: Env,
-  said: string,
 ): Promise<Response> => {
   let name = rpc.method == 'tools/call' ? String(rpc.params?.name ?? '') : ''
-  if (rpc.method != 'tools/list' && !(name && anonymous(name))) {
-    return refused(req, rpc.id, env)
-  }
   let ctx: Ctx = {
     env,
     dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
@@ -997,7 +946,8 @@ let stranger = async (
   let reach: Reach[] = []
   if (READS.includes(name)) {
     try {
-      reach = await opened(ctx, args)
+      // A copy: naming the app splits its arguments in place.
+      reach = await opened(ctx, { ...args })
     } catch (err) {
       caught(err, { tool: name, request: 'POST /mcp (anonymous)' })
       return erred(rpc.id, err)
@@ -1034,13 +984,7 @@ let stranger = async (
   // changes only when we deploy. `about` signed out returns the same text for
   // everyone, which is what makes it safe to answer without knowing who is
   // asking.
-  return mcp(coded(opts, ctx))(
-    new Request(req.url, {
-      method: 'POST',
-      headers: req.headers,
-      body: said,
-    }),
-  )
+  return mcp(coded(opts, ctx))(carrying(req, rpc))
 }
 
 // The canary (T-37865): a test account's POST here is a defect sent to the tracker
@@ -1087,178 +1031,132 @@ let answered = async (
   if (!connectorPath(url.pathname)) {
     return json(404, { error: { code: 'not_found' } })
   }
-  if (req.method != 'POST' && req.method != 'GET') {
-    return json(405, { error: { code: 'method_not_allowed' } })
-  }
-  // Mixed auth is opt-in; every other value keeps discovery protected.
-  let strict = url.searchParams.get('auth') != 'mixed'
-  let said = req.method == 'POST' ? await req.text() : ''
-  let preview: Rpc | null = null
-  try {
-    preview = JSON.parse(said)
-  } catch { /* The protocol answers below. */ }
   let base = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })
-  let { who: auth, tried } = await c.time(
-    'asking',
-    () =>
+  let who = (message?: unknown) =>
+    c.time('asking', () =>
       asking(env, req, (who) => {
-        if (preview?.method) void ahead(base, who, preview).catch(() => {})
-      }, base),
-  )
-  // A credential that did not verify is NOT an anonymous caller: an expired or
-  // revoked token, or one minted for something else, is refused here with the
-  // 401 and the challenge, before the pre-auth surface can answer it. The spec
-  // requires that 401, and Claude ignores `WWW-Authenticate` on a 200 — so
-  // answering the public surface instead is a connector silently losing every
-  // tool where it should have been asked to sign in again (T-34344).
-  if (!auth && (tried || strict)) return unauthorized(req, env)
-  let knockRecipient = auth
-    ? knockLane(auth, req.headers.get(VIA) ?? '')
-    : undefined
-  if (url.searchParams.get('knocks') == '1') {
+        let rpc = message as Rpc | null | undefined
+        if (rpc?.method) void ahead(base, who, rpc).catch(() => {})
+      }, base))
+  if (
+    url.searchParams.get('knocks') == '1' &&
+    (req.method == 'GET' || req.method == 'POST')
+  ) {
+    let { who: auth } = await who()
     return auth
-      ? knockInbox(env, auth, knockRecipient, req.method, preview)
+      ? knockInbox(
+        env,
+        auth,
+        knockLane(auth, req.headers.get(VIA) ?? ''),
+        req.method,
+        req.method == 'POST' ? await req.json().catch(() => null) : null,
+      )
       : unauthorized(req, env)
   }
-  // The GET is the session's stream (stream.ts): a client holds it open to
-  // hear what the server sends between its own calls, which today is one
-  // thing — that its tool list moved, because an app of theirs deployed new
-  // tools (T-32686). It lives in a Durable Object of the person's own, so a
-  // deploy in one request reaches the stream another request opened, and a
-  // connection that dropped resumes from its `Last-Event-ID` (T-32734).
-  // Everything else is still one POST in, one JSON out. A stream is a
-  // person's own, so there is no public one.
-  if (req.method == 'GET') {
-    if (auth?.space) {
-      return json(403, {
-        error: {
-          code: 'access',
-          message:
-            'A credential for one space cannot subscribe to account events',
-        },
-      })
-    }
-    return auth ? listen(env, auth.person, req) : unauthorized(req, env)
+  // Who may have what is the package's door (@yaks/mcp `door`): a credential
+  // that did not verify, and anything not declared open, is the 401 and its
+  // challenge.
+  return await door<Caller>({
+    authenticate: (_req, message) => who(message),
+    unauthorized: (req) => unauthorized(req, env),
+    says: says(env),
+    serve: (auth, rpc, req) => served(req, env, c, base, auth, rpc),
+    // The session's stream (stream.ts), held in an object of the person's own,
+    // so a deploy in one request reaches the stream another opened.
+    stream: (auth, req) =>
+      auth.space
+        ? json(403, {
+          error: {
+            code: 'access',
+            message:
+              'A credential for one space cannot subscribe to account events',
+          },
+        })
+        : listen(env, auth.person, req),
+    open: {
+      // Mixed auth is opt-in; every other value keeps discovery protected.
+      mixed: () => url.searchParams.get('auth') == 'mixed',
+      security: asked,
+      // Per source (@yaks/workerd/rate): a stranger's calls cost us store
+      // reads and, for feedback, a letter, and there is no person to hold to
+      // an allowance.
+      admit: async () => {
+        if (await within(env.TOOL_RATE, source(req), failing('rate limit'))) {
+          return
+        }
+        throw refuse(
+          'limit',
+          'Too many calls from one place without signing in. Try again in a ' +
+            `minute, or sign in at ${hostUrl(env, '/login')}.`,
+        )
+      },
+      // What this platform is, and the guide, which the web already serves to
+      // anybody (preauth.ts): it is given no person and no store.
+      answer: (rpc) => answer(rpc.method, rpc.params ?? {}, env),
+      serve: (rpc, req) => stranger(req, current(rpc, false), env),
+    },
+  })(req)
+}
+
+// A call with its arguments under the names its tool takes now (`heard`).
+let current = (rpc: Rpc, scoped: boolean): Rpc =>
+  rpc.method != 'tools/call' ? rpc : {
+    ...rpc,
+    params: {
+      ...rpc.params,
+      arguments: heard(
+        String(rpc.params?.name),
+        (rpc.params?.arguments ?? {}) as Record<string, unknown>,
+        scoped,
+      ),
+    },
   }
-  // Before anyone has signed in, this endpoint answers exactly three ways: the
-  // public result, a 202 for a notification, and the challenge for everything
-  // else — a method it does not serve publicly, a tool or a page it will not
-  // hand over, and anything that was not a request at all. So a body that does
-  // not parse, and a JSON-RPC batch (an array of requests), which are refusals
-  // every caller gets, are still the 401 for an anonymous one.
-  // Authentication finishes before the protocol handler sees the body.
-  let body: unknown
-  try {
-    body = JSON.parse(said)
-  } catch {
-    return auth
-      ? json(200, {
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32700, message: 'parse error' },
-      })
-      : unauthorized(req, env)
-  }
-  if (Array.isArray(body)) {
-    return auth
-      ? json(400, { error: { code: 'no_batches' } })
-      : unauthorized(req, env)
-  }
-  let rpc = body as Rpc
-  if (rpc.id == null) return new Response(null, { status: 202 }) // a notification
-  // A body with an id and no method — a response posted back, say — is not a
-  // request, and is refused as JSON-RPC's own invalid one.
-  if (typeof rpc.method != 'string') {
-    return auth
-      ? json(400, {
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32600, message: 'not a JSON-RPC request' },
-      })
-      : unauthorized(req, env)
-  }
+
+// One request from a person who signed in.
+let served = async (
+  req: Request,
+  env: Env,
+  c: Clock,
+  base: ReturnType<typeof directory>,
+  auth: Caller,
+  rpc: Rpc,
+): Promise<Response> => {
+  let url = new URL(req.url)
+  let knockRecipient = knockLane(auth, req.headers.get(VIA) ?? '')
   // A prompt picked with nothing filled in is a prompt with no arguments, not
   // a malformed call: every one of them still reads correctly that way
   // (prompts.ts `or`), while the schema behind it requires the `arguments`
   // object to be present.
   if (rpc.method == 'prompts/get' && rpc.params?.arguments == null) {
-    rpc.params = { ...rpc.params, arguments: {} }
-    said = JSON.stringify(rpc)
+    rpc = { ...rpc, params: { ...rpc.params, arguments: {} } }
   }
-  let session = auth && rpc.method == 'initialize'
+  let session = rpc.method == 'initialize'
     ? await minted(rpc.params?.clientInfo, auth.person, env.SESSION_SECRET)
     : req.headers.get('mcp-session-id') ?? ''
-  let instrument = auth &&
-    await instrumentOf(session, auth.person, env.SESSION_SECRET)
-  let agent = auth && auth.via != 'session' ? agentOf(auth, session) : undefined
+  let instrument = await instrumentOf(
+    session,
+    auth.person,
+    env.SESSION_SECRET,
+  )
+  let agent = auth.via != 'session' ? agentOf(auth, session) : undefined
   let withholds = withholdsOf(url.pathname)
-  let who = auth
-    ? {
-      ...auth,
-      ...instrument ? { instrument } : {},
-      ...agent ? { agent } : {},
-      ...withholds ? { withholds } : {},
-    }
-    : undefined
-  let observation = who &&
-    observing(env, base, who, rpc, instrument || undefined)
-  if (rpc.method == 'tools/call' && rpc.params) {
-    // Arguments are an object by the protocol; a string or a list is the
-    // caller's own mistake, refused as one rather than crashing `heard`.
-    let args = rpc.params.arguments
-    if (args != null && (typeof args != 'object' || Array.isArray(args))) {
-      early(observation, { state: 'refused', code: 'arguments' })
-      return auth
-        ? erred(
-          rpc.id,
-          refuse(
-            'arguments',
-            `a tool's arguments are an object of its named parameters, ` +
-              `not ${Array.isArray(args) ? 'a list' : `a ${typeof args}`}`,
-          ),
-        )
-        : unauthorized(req, env)
-    }
-    rpc.params = {
-      ...rpc.params,
-      arguments: heard(
-        String(rpc.params.name),
-        (rpc.params.arguments ?? {}) as Record<string, unknown>,
-        !!auth,
-      ),
-    }
-    said = JSON.stringify(rpc)
+  let who = {
+    ...auth,
+    ...instrument ? { instrument } : {},
+    ...agent ? { agent } : {},
+    ...withholds ? { withholds } : {},
   }
-  // The pre-auth surface, in its two halves. preauth.ts first: what this
-  // platform is, and the guide, which the web already serves to anybody. It is
-  // given a method and its params — no person, no Ctx, and no binding but the
-  // static assets — so nothing it answers can have read anybody's data. What
-  // it does not answer goes to the anonymous server (`stranger`), which serves
-  // the tools a stranger may call and challenges everything else.
-  if (!auth) {
-    // Per source (@yaks/workerd/rate): a stranger's calls cost us store reads and, for
-    // feedback, a letter, and there is no person to hold to an allowance.
-    // Listing the tools and the handshake are not counted, only calls.
-    if (
-      rpc.method == 'tools/call' &&
-      !await within(env.TOOL_RATE, source(req), failing('rate limit'))
-    ) {
-      return erred(
-        rpc.id,
-        refuse(
-          'limit',
-          'Too many calls from one place without signing in. Try again in a ' +
-            `minute, or sign in at ${hostUrl(env, '/login')}.`,
-        ),
-      )
-    }
-    let open = await answer(String(rpc.method), rpc.params ?? {}, env)
-    return open ? result(rpc.id, open) : await stranger(req, rpc, env, said)
+  let observation = observing(env, base, who, rpc, instrument || undefined)
+  let wrong = misread(rpc)
+  if (wrong) {
+    early(observation, { state: 'refused', code: wrong.code })
+    return erred(rpc.id, wrong)
   }
+  rpc = current(rpc, true)
   // Fresh, every read: a tool answers about what a tool just wrote, and the
   // directory's read cache belongs to whichever isolate warmed it
   // (directory.ts). A deploy from anywhere else is news this request has to
@@ -1312,11 +1210,14 @@ let answered = async (
   // still works, sharing the nameless session with every other such client.
   // Building the reach and tool schemas is read-only. If a directory commit
   // overtakes it, discard the entire provisional reach, not just its epoch.
-  let built: Awaited<ReturnType<typeof door>> | undefined
+  let built: Awaited<ReturnType<typeof serving>> | undefined
   for (let attempt = 0; !built; attempt++) {
     ctx.dir = reopen()
     try {
-      built = await c.time('door', () => door(ctx, session, rpc, observation))
+      built = await c.time(
+        'door',
+        () => serving(ctx, session, rpc, observation),
+      )
     } catch (error) {
       if (error instanceof CallError) {
         early(observation, { state: 'refused', code: error.code })
@@ -1332,13 +1233,7 @@ let answered = async (
     }
   }
   let out = timed(
-    await built.handle(
-      new Request(req.url, {
-        method: 'POST',
-        headers: req.headers,
-        body: said,
-      }),
-    ),
+    await built.handle(carrying(req, rpc)),
     c,
   )
   if (rpc.method == 'tools/call' && auth.person) scheduleUse(env, auth.person)

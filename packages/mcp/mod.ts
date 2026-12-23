@@ -81,6 +81,15 @@
 
 export { mcp, type MountOptions } from './mount.ts'
 export {
+  type Asking,
+  carrying,
+  door,
+  type DoorOptions,
+  erred,
+  misread,
+  type Open,
+} from './door.ts'
+export {
   annotated,
   answerSchema,
   answerWith,
@@ -105,6 +114,7 @@ export {
   type Implementation,
   protocol,
   ProtocolError,
+  type Request as Rpc,
   type Server,
 } from './protocol.ts'
 export { core, type CoreOpts, inputSchemaOf, type Search } from './tools.ts'
