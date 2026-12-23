@@ -73,18 +73,19 @@ editors can change any row. So in a shared list that visitors tick off together,
 each tick is a row of its own, written by the visitor who ticked it, rather than
 an edit to somebody else's item.
 
-A visitor cannot write three of the platform's components under any access
+A visitor cannot write some of the platform's components under any access
 setting: `product` is written only by owners and editors, an `order`'s
-properties only by the platform (<https://yaks.app/docs/selling.md>), and
-`deliver`, the request to send an email, only by owners and editors
-(<https://yaks.app/docs/mail.md>). A component you declare in `vocab.json` can
-set the same kind of limit: `"floor": "person"` accepts writes only from someone
-signed in (or from a visitor in their own private copy), `"floor": "editor"`
-only from owners and editors, and `"pace": "1s"` accepts one write per second
-from each writer (<https://yaks.app/docs/components.md>, "Write permissions and
-rate limits: `floor` and `pace`"). The same `floor` in the manifest's `blob`
-says who may upload a file (<https://yaks.app/docs/files.md>, "Upload and read
-permissions").
+properties only by the platform (<https://yaks.app/docs/selling.md>), `deliver`,
+the request to send an email, only by owners and editors
+(<https://yaks.app/docs/mail.md>), and `builder` and `shell_job`, whose runs
+spend the space's budget or compute time, only by owners and editors. A
+component you declare in `vocab.json` can set the same kind of limit:
+`"floor": "person"` accepts writes only from someone signed in (or from a
+visitor in their own private copy), `"floor": "editor"` only from owners and
+editors, and `"pace": "1s"` accepts one write per second from each writer
+(<https://yaks.app/docs/components.md>, "Write permissions and rate limits:
+`floor` and `pace`"). The same `floor` in the manifest's `blob` says who may
+upload a file (<https://yaks.app/docs/files.md>, "Upload and read permissions").
 
 ### Signed-out ownership in open apps
 
