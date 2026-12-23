@@ -670,3 +670,37 @@ test('a late helper update enters at its call rather than after newer replies', 
     ['call', 'helper', 'reply'],
   )
 })
+
+test('a closed run of steps names the step that mattered, a failed one too, and how many more', () => {
+  let names = (t: string) =>
+    t == toolEid('app_files')
+      ? { doing: 'Reading notes', done: 'Read notes', icon: 'read' }
+      : { doing: 'Deploying notes', done: 'Deployed notes', icon: 'tool' }
+  let pair = (n: number, to: string, args: object, back?: object) => [
+    entry(`c${n}`, n, { call: { to: toolEid(to), args } }),
+    ...back === undefined
+      ? []
+      : [entry(`r${n}`, n + 1, { result: { call: `c${n}` }, ...back })],
+  ]
+  let closed = (es: Bundle[]) => {
+    let doc = parseHTML(
+      `<main>${rows(es, names).map((r) => r.html).join('')}</main>`,
+    ).document
+    return doc.querySelector('.Transcript_Step')?.textContent ?? ''
+  }
+  let read = pair(1, 'app_files', { op: 'read', app: 'notes' }, {})
+  let done = closed([...read, ...pair(3, 'app_deploy', { app: 'notes' }, {})])
+  assertStringIncludes(done, 'Deployed notes')
+  assertStringIncludes(done, 'and 1 more')
+  let failed = closed([
+    ...read,
+    ...pair(3, 'app_deploy', { app: 'notes' }, {
+      refusal: { code: 'missing' },
+    }),
+  ])
+  assertStringIncludes(failed, 'Tried deploying notes')
+  assertStringIncludes(failed, 'and 1 more')
+  let running = closed([...read, ...pair(3, 'app_deploy', { app: 'notes' })])
+  assertStringIncludes(running, 'Deploying notes')
+  assert(!running.includes('and 1 more'), running)
+})

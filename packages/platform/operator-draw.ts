@@ -808,10 +808,10 @@ let READS = new Set(['read', 'look', 'list', 'search', 'think', 'remember'])
 let closedLine = (run: Line[]): Node | undefined => {
   let under = run.findLast((l) => l.tone == 'on' && l.preview)
   if (under) return h(Transcript.Live, {}, under.preview)
-  let named =
-    run.find((l) =>
-      l.preview && l.tone != 'no' && !READS.has(l.icon ?? 'read')
-    ) ?? run.find((l) => l.preview)
+  let mattered = (l: Line) => !READS.has(l.icon ?? 'read')
+  let named = run.find((l) => l.preview && l.tone != 'no' && mattered(l)) ??
+    run.find((l) => l.preview && mattered(l)) ??
+    run.find((l) => l.preview)
   if (!named) return undefined
   let more = run.length - 1
   return h(
