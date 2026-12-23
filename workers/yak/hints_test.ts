@@ -15,7 +15,6 @@ import { read } from '@yaks/yaml'
 import { connectorTools } from './connector-tools.ts'
 import { WORDS } from './content.ts'
 import { UNDO } from './guide.ts'
-import { PUBLISHED } from './published.ts'
 import { packageTools } from './package-tools.ts'
 import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
@@ -23,12 +22,9 @@ import { platformVocab } from './vocab.ts'
 
 let sorted = (names: string[]) => [...names].sort()
 
-// The connector's roster: the platform's tools, and the names a directory
-// listed that they answer under still (published.ts).
-let ROSTER = [...TOOLS, ...PUBLISHED]
 // A declared tool's words are its package's vocabulary's (connector-tools.ts).
 let DECLARED = new Set(connectorTools.map((t) => t.name))
-let WORDED = ROSTER.filter((t) => !DECLARED.has(t.name))
+let WORDED = TOOLS.filter((t) => !DECLARED.has(t.name))
 
 // The words are the file's (tools.yml, M-34605), and this is the pair of
 // checks that keeps the file and the roster one list: a row whose name the
@@ -62,20 +58,20 @@ test('the tool words are the file, and the file is the roster', () => {
 })
 
 test('every platform tool has a title', () => {
-  for (let t of ROSTER) {
+  for (let t of TOOLS) {
     assert(t.title, `${t.name} has no title`)
     assert(t.title.length <= 40, `${t.name}'s title is a sentence: ${t.title}`)
     assert(!t.title.endsWith('.'), `${t.name}'s title ends in a period`)
   }
   assertEquals(
-    new Set(ROSTER.map((t) => t.title)).size,
-    ROSTER.length,
+    new Set(TOOLS.map((t) => t.title)).size,
+    TOOLS.length,
     'two tools share a title',
   )
 })
 
 test('a read tool is never destructive, and every write says which', () => {
-  for (let t of ROSTER) {
+  for (let t of TOOLS) {
     let a = annotated(t)
     assert(
       !(a.readOnlyHint && a.destructiveHint),
@@ -95,7 +91,7 @@ test('a read tool is never destructive, and every write says which', () => {
 // and a way to undo it does not make it otherwise (T-6165).
 test('what deletes, overwrites, cancels or revokes says it destroys', () => {
   let hinted = new Map(
-    [...ROSTER, ...packageTools({} as Ctx)].map((t) => [t.name, annotated(t)]),
+    [...TOOLS, ...packageTools({} as Ctx)].map((t) => [t.name, annotated(t)]),
   )
   for (
     let name of [

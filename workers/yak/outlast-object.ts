@@ -37,15 +37,12 @@ import {
 } from '@yaks/tools/outlast'
 import { clock } from './timing.ts'
 import type { Asked, ScriptRun } from './outlast.ts'
-import { PUBLISHED } from './published.ts'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { followsApp, type Target } from '@yaks/feedback/session'
 import { rememberApp } from './stream.ts'
 
-let toolNamed = (name: string) =>
-  TOOLS.find((tool) => tool.name == name) ??
-    PUBLISHED.find((tool) => tool.name == name)
+let toolNamed = (name: string) => TOOLS.find((tool) => tool.name == name)
 
 let replaying = (tool: Tool | undefined) =>
   tool?.resumablePreparation

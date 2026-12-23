@@ -2,9 +2,11 @@
 // person calling: its words and schema are its package's declaration, its code
 // is that package's `./tools`, and what it reaches is lent here as the caller.
 import { mint } from '@yaks/graph'
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
+import { argsOf } from '@yaks/graph/call'
 import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
+import { line } from '@yaks/query'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
@@ -17,10 +19,10 @@ import {
   UPLOAD_LIFETIME,
   UPLOAD_PATH,
 } from '@yaks/platform/connector-upload'
-import { url as hostUrl } from '@yaks/platform/host'
+import { apex, url as hostUrl } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { vaulted } from '@yaks/platform/vault'
-import { refuse } from '@yaks/tools/arguments'
+import { refuse, text } from '@yaks/tools/arguments'
 import type { Image } from '@yaks/tools/value'
 import {
   type ToolDefinition,
@@ -32,12 +34,13 @@ import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import {
+  connectionsOf,
   ctxOf,
   ownConnection,
   ownersOf,
   spaceConnections,
 } from './connections.ts'
-import { addingAt } from '@yaks/platform/connection-reads'
+import { addingAt, pageOf } from '@yaks/platform/connection-reads'
 import { mailbox, url as appUrl } from './directory.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
@@ -146,6 +149,29 @@ let linking =
     return { url: hostUrl(ctx.env, UPLOAD_PATH), token, until }
   }
 
+// Every connection of the space a call names. The list is asked by the walk to
+// the space, its address or the caller's seats where the call names none,
+// beside admitting the caller, so both travel as one trip.
+let everyConnection =
+  (ctx: Ctx): Reaches['connections']['all'] => async (args) => {
+    let admitted = inSpace(ctx, args)
+    let view = await connectionsOf(
+      ctx.env,
+      admitted.then((a) => a.space),
+      ctx.person,
+      {
+        dir: ctx.dir,
+        catalog: false,
+        deferSettlement: true,
+        by: args.space == null
+          ? line`.members_space.member.person=${ctx.person}`
+          : line`.space.slug=${text(args.space, 'space')}`,
+      },
+    )
+    let { space } = await admitted
+    return { space, list: view.list, borrowed: view.borrowed }
+  }
+
 /** What a call's tools reach, as its caller. */
 export let reachOf = (ctx: Ctx): Reaches => ({
   ...peopleReach(ctx),
@@ -166,6 +192,10 @@ export let reachOf = (ctx: Ctx): Reaches => ({
     let at = await inSpace(ctx, args, write)
     return { ...at, acting: ctxOf(ctx.env, at.who) }
   },
+  // Asked for here: package-tools.ts loads the Operator, which loads tools.ts
+  // and so this file.
+  call: async (name, args) =>
+    await (await import('./package-tools.ts')).invokePackage(ctx, name, args),
   directory: {
     query: (line, opts) => meta(ctx.env).query(line, opts),
     apply: (bundles, headers, opts) =>
@@ -178,6 +208,11 @@ export let reachOf = (ctx: Ctx): Reaches => ({
     own: (space, integration) =>
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),
+    page: (space) => pageOf(ctx.env, space.slug),
+    each: (space, app, integration) =>
+      `https://${space.slug}.${apex(ctx.env)}/${app.slug}/api/connections/` +
+      encodeURIComponent(integration),
+    all: everyConnection(ctx),
   },
   servers: serversReach(ctx),
   integrations: integrationsReach(ctx),
@@ -230,16 +265,44 @@ let outOf = (ctx: Ctx, answer: Bundle[]): Out => {
   }
 }
 
-let bound = (
-  plugin: string,
-  options: Record<string, unknown>,
-  { inputSchema, security, outlasts, ...definition }: ToolDefinition,
-): Tool => {
+type Declared = {
+  plugin: string
+  options: Record<string, unknown>
+  definition: ToolDefinition
+}
+
+// A declared tool's code, run once as the caller.
+let ran = async (
+  { plugin, options, definition }: Declared,
+  ctx: Ctx,
+  args: Comp,
+): Promise<Bundle[]> => {
   let name = definition.name!
-  // The published schema says nothing of arguments it does not know.
+  let facet = await load(plugin, 'tools')
+  // The tool takes its graphs from the reach: the connector is a door over
+  // many stores and has no host or graph of its own.
+  let run = facet?.runs?.({} as Host, { ...options, reach: reachOf(ctx) })[name]
+  if (!run) throw new Error(`${plugin} declares ${name} and runs nothing`)
+  return await run({
+    entity: { eid: ctx.call ?? mint() },
+    call: { args },
+    $actor: { by: ctx.person },
+  }, undefined as unknown as Graph)
+}
+
+// The published schema says nothing of arguments it does not know.
+let inputOf = ({ inputSchema }: ToolDefinition) => {
   let { additionalProperties: _, ...input } = inputSchema as
     & Record<string, unknown>
     & Shape
+  return input
+}
+
+let bound = (declared: Declared): Tool => {
+  let { inputSchema: _, security, outlasts, ...definition } =
+    declared.definition
+  let name = definition.name!
+  let input = inputOf(declared.definition)
   return {
     ...definition,
     name,
@@ -265,30 +328,29 @@ let bound = (
         args,
         (message) => refuse('arguments', message),
       )
-      let facet = await load(plugin, 'tools')
-      // The tool takes its graphs from the reach: the connector is a door over
-      // many stores and has no host or graph of its own.
-      let run = facet?.runs?.({} as Host, {
-        ...options,
-        reach: reachOf(ctx),
-      })[name]
-      if (!run) throw new Error(`${plugin} declares ${name} and runs nothing`)
-      return outOf(
-        ctx,
-        await run({
-          entity: { eid: ctx.call ?? mint() },
-          call: { args: checked },
-          $actor: { by: ctx.person },
-        }, undefined as unknown as Graph),
-      )
+      return outOf(ctx, await ran(declared, ctx, checked))
     },
   }
 }
 
-/** Every declared tool the connector offers beside its stores' own. */
-export let connectorTools: Tool[] = (connector.plugins ?? []).flatMap((p) => {
+let declarations: Declared[] = (connector.plugins ?? []).flatMap((p) => {
   let plugin = used(p), facets = facetsOf(p)
   if (facets && !facets.includes('tools')) return []
   return toolsSaid((vocabFacets[plugin]?.docs ?? []).map(aimed))
-    .map((definition) => bound(plugin, given(p), definition))
+    .map((definition) => ({ plugin, options: given(p), definition }))
 })
+
+/** Every declared tool the connector offers beside its stores' own, but those
+ * {@link connectorRows} lists. */
+export let connectorTools: Tool[] = declarations
+  .filter((d) => !d.definition.applied).map(bound)
+
+/** The declared tools that answer rows a store already holds (`applied`)
+ * rather than words, bound to this caller. */
+export let connectorRows = (ctx: Ctx): NamedTool[] =>
+  declarations.filter((d) => d.definition.applied).map((d) => ({
+    ...d.definition,
+    name: d.definition.name!,
+    inputSchema: inputOf(d.definition),
+    run: (call) => ran(d, { ...ctx, call: call.entity.eid }, argsOf(call)),
+  }))

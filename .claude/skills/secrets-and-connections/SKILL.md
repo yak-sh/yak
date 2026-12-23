@@ -386,7 +386,7 @@ grants one the space already has. What app builders read is the guide's
   <space/app>`, `yak secret list --app` and `yak secret remove <name> --app`,
   the value pasted at a hidden prompt or piped in. `app_secret_set`,
   `app_secret_list` and `app_secret_remove` are the names the directory
-  listed, kept as translations onto them (M-37853, workers/yak/published.ts).
+  listed, kept as translations onto them (M-37853, packages/connections/listed-tools.ts).
   Where the person should paste the key themselves, use `connection_need`. T-34353 is the open problem with a tool that takes a
   key as an argument.
 - The write log never keeps a write that carries a value (workers/yak/writes.ts

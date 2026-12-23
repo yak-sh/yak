@@ -882,6 +882,10 @@ represented by the services each function needs; for example, `routes()` needs
 `{ graph }`, and `{ graph, config }` to ask the configured packages what an
 arrival means.
 
+`@yaks/mail/listed-vocab` and `@yaks/mail/listed-tools` declare and run
+`mail_send` as a connector directory still lists it, over a `Reach` the host
+lends. They go at the next listing.
+
 ## Limits
 
 The package does not parse MIME, speak IMAP or POP, schedule retries, or manage

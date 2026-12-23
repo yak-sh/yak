@@ -1,0 +1,43 @@
+{
+  "$id": "urn:uuid:10a7d20d-aede-4a92-9422-4262241cb43b",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "mail tools under the names a directory lists",
+  "$defs": {
+    "mail_send": {
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "applied": true,
+      "title": "Send email from an app's address",
+      "description": "Send one email from an app's own address to one recipient, an email address or the id of a record with email{address}: store_mail_send, with its subject called title. A sent email cannot be recalled, so confirm the recipient and message first. Returns the email as written.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string",
+          "description": "an email address, or the id of a record with email{address}"
+        },
+        "title": {
+          "type": "string",
+          "description": "the subject line"
+        },
+        "body": {
+          "type": "string",
+          "description": "the body, as markdown"
+        }
+      },
+      "required": [
+        "app",
+        "to",
+        "title",
+        "body"
+      ]
+    }
+  }
+}

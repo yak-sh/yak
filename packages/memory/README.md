@@ -367,6 +367,10 @@ let [around] = await tools.memory_around!(call({ id: 'e1' }), g)
 match(around, { content: { body: /use grams, never cups/ } })
 ```
 
+`@yaks/memory/listed-vocab` and `@yaks/memory/listed-tools` declare and run
+`memory_save` and `memory_recall` as a connector directory still lists them,
+over a `Reach` the host lends. They go at the next listing.
+
 ## Exports
 
 | import                 | has                                                                                                                                                                                     |

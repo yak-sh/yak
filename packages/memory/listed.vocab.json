@@ -1,0 +1,72 @@
+{
+  "$id": "urn:uuid:42a7b092-b2e8-488e-8f78-d9b6506ddfd0",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "memory tools under the names a directory lists",
+  "$defs": {
+    "memory_save": {
+      "tool": true,
+      "destructive": false,
+      "title": "Save a memory",
+      "step": {
+        "doing": "Remembering this…",
+        "done": "Remembered this",
+        "icon": "remember"
+      },
+      "description": "Save a memory for the space: a sentence or a note kept for everyone working there and found again by what it is about. A person's own words are kept as they said them, so a preference, a standard or a way of working (\"use grams, never cups\", \"keep it soft, not technical\") comes back exactly; a note of the assistant's own, how or why something was built, is kept the same way. context is a line or two saying what was being talked about. It is kept for the whole space, and the about tool returns the newest few to any agent that asks. What is only about one app can also live in that app's NOTES.md (https://yaks.app/docs/notes), and a longer document in the app's store as a doc entity, which search finds. Pass said and optional context. Returns the saved words and context as confirmation. Documentation: https://yaks.app/docs/memory.",
+      "input": {
+        "said": {
+          "type": "string",
+          "description": "the words to keep: a person's sentence as they said it, or a note you write"
+        },
+        "context": {
+          "type": "string",
+          "description": "a line or two saying what was being talked about, where the words do not stand on their own"
+        },
+        "about": {
+          "type": "string",
+          "description": "the app they were talking about, by slug, if there was one"
+        },
+        "space": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "said"
+      ]
+    },
+    "memory_recall": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Recall memories",
+      "step": {
+        "doing": "Recalling notes about “%{said}”…",
+        "done": "Recalled notes about “%{said}”",
+        "icon": "remember",
+        "by": {
+          "said": {
+            "": {
+              "doing": "Recalling earlier notes…",
+              "done": "Recalled earlier notes"
+            }
+          }
+        }
+      },
+      "description": "The memories kept for the space, ranked against the words passed: what the person has said about how they want things done, and notes saved beside them. The newest few arrive with every connection already; this finds the rest. Returns each memory whole, with the context saved beside it. Documentation: https://yaks.app/docs/memory.",
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "what the memory is about, in a few words: \"how the pages look\", \"measurements in a recipe\". Leave it out for the newest"
+        },
+        "limit": {
+          "type": "number",
+          "description": "how many at most (default 8)"
+        },
+        "space": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

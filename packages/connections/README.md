@@ -1200,6 +1200,9 @@ page where one is added. yaks.app lists them as the plugin `yak/connections`.
 - `search_stats`, `search_inspect` and `search_sitemap` read a site's Google
   Search numbers, ask whether a page is indexed and submit a sitemap, through
   the caller's `google-search-console` connection.
+- `connection_need`, `connection_list` and `app_secret_*` (`listed.vocab.json`)
+  are names a connector directory still lists, answering in words. They go at
+  the next listing.
 
 `holdOf(read, {space, person}, connection, app)` (`@yaks/connections/hold`) says
 what a person acting for a space holds of a connection and an app's link to it,

@@ -72,6 +72,20 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/mcp-client/space-vocab',
     tools: '@yaks/mcp-client/space-tools',
   },
+  // The names a directory still lists for these packages' own tools.
+  // TODO: delete the three at the next directory listing.
+  'yak/memory': {
+    vocab: '@yaks/memory/listed-vocab',
+    tools: '@yaks/memory/listed-tools',
+  },
+  'yak/builders': {
+    vocab: '@yaks/builders/listed-vocab',
+    tools: '@yaks/builders/listed-tools',
+  },
+  'yak/mail': {
+    vocab: '@yaks/mail/listed-vocab',
+    tools: '@yaks/mail/listed-tools',
+  },
   'yak/credentials': {
     vocab: at('credential-vocab'),
     tools: at('credential-tools'),

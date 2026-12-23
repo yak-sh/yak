@@ -2,7 +2,10 @@
 // what a turn's approvals ask of the connections a call names.
 import { meta } from './speaks.ts'
 import { discoverIcon, suppliedIcon } from '@yaks/platform/connection-icons'
-import { integrationDirectory } from '@yaks/platform/connection-catalog'
+import {
+  instructionsOf,
+  integrationDirectory,
+} from '@yaks/platform/connection-catalog'
 import { url } from '@yaks/platform/host'
 import { type Ctx, inApp, inSpace } from './tool.ts'
 import { text } from '@yaks/tools/arguments'
@@ -33,6 +36,7 @@ export let integrationsReach = (ctx: Ctx): Reach['integrations'] => ({
       add: addAt(ctx.env, i.name),
     }))
   },
+  instructions: (i) => instructionsOf(ctx.env, i),
   icons: {
     supplied: (name, owner, at) =>
       suppliedIcon(ctx.env.BLOBS, meta(ctx.env), name, owner, at),

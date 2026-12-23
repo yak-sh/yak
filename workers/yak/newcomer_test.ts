@@ -58,7 +58,6 @@ import { COOKIE as CAME } from '@yaks/platform/platform-arrival'
 import { CHECK } from '@yaks/platform/bots'
 import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
-import { PUBLISHED } from './published.ts'
 import { packageTools } from './package-tools.ts'
 
 let env!: Env
@@ -675,7 +674,7 @@ let call = async (newcomer: boolean, name: string) =>
 
 test('every tool a newcomer may call is one the platform has', () => {
   let names = new Set(
-    [...TOOLS, ...PUBLISHED, ...packageTools({} as Ctx)].map((t) => t.name),
+    [...TOOLS, ...packageTools({} as Ctx)].map((t) => t.name),
   )
   assertEquals([...BUILDING].filter((n) => !names.has(n)), [])
 })

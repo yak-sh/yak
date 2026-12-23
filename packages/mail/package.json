@@ -11,6 +11,8 @@
     "./public": "./public.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
+    "./listed-vocab": "./listed-vocab.ts",
+    "./listed-tools": "./listed-tools.ts",
     "./delivery": "./delivery.ts",
     "./sent": "./sent.ts",
     "./effects": "./effects.ts",

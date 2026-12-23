@@ -725,7 +725,7 @@ from that:
 
 Once a listing is published, clients build on it. A tool's name, arguments,
 answer and `outputSchema` keep answering until the next listing (M-37853); a
-rename serves the old name as a translation (`published.ts`), listed in
+rename serves the old name as a declaration in the owning package's `listed.vocab.json`, run by its `listed-tools.ts`, listed in
 `tools/list` like any tool: a client installed from a directory's snapshot
 checks the live list before it calls, and a name missing there fails in the
 client ("was not returned by tools/list") without reaching us. A client also

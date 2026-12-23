@@ -788,6 +788,10 @@ the calls of the immediate builders its outputs set off.
 | `@yaks/builders/cli`      | what the `yak` command line needs for those tools                                                                                               |
 | `@yaks/builders/workflow` | `workflow`, a workflow's steps in stages                                                                                                        |
 
+`@yaks/builders/listed-vocab` and `@yaks/builders/listed-tools` declare and run
+the builder tools as a connector directory still lists them, over a `Reach` the
+host lends. They go at the next listing.
+
 ## Limits
 
 Compose @yaks/kernel, @yaks/tools, @yaks/edge, @yaks/key, @yaks/session,

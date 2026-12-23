@@ -197,7 +197,7 @@ inputs are unchanged isn't asked again.
 
 In an app's store (`workers/yak/package-tools.ts`; the store itself is `yaks-app`)
 the package's contract is the connector's `store_builder_build` tool.
-The published `builder_build` contract is translated in `published.ts`. It takes what the box's tool does (`only`, `limit`, `rebuild`,
+The published `builder_build` contract is `packages/builders/listed-tools.ts`. It takes what the box's tool does (`only`, `limit`, `rebuild`,
 `outdated`, `template`, `provider`, `model`, `input`) and reaches the store's
 `/call` runner as the caller, after checking they may edit the app; `builder_choose`
 and `builder_supply` sit beside it. The box's `builder_build` accepts `space`,

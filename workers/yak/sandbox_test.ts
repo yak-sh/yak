@@ -54,7 +54,6 @@ import { HELD, named } from '@yaks/sandbox/cloudflare'
 import { doomed, erase, trashSpace } from './erase.ts'
 import { meta } from './speaks.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import { PUBLISHED } from './published.ts'
 import { SECONDS } from '@yaks/platform/plans'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { digest } from '@yaks/graph/sha256'
@@ -124,7 +123,7 @@ let ctxOf = (env: Env, spend = spending()): Ctx => ({
 })
 
 let tool = (name: string) => {
-  let t = [...TOOLS, ...PUBLISHED].find((one) => one.name == name)
+  let t = TOOLS.find((one) => one.name == name)
   if (!t) throw new Error(`no tool ${name}`)
   return t
 }

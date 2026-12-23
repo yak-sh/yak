@@ -1424,11 +1424,12 @@ Operator's base persona) are never committed: bin/workspace-dependencies writes
 them wherever the Worker is checked out, built, type-checked or tested. The
 connector lists the configured package tools with `space` and, for app stores,
 `app`; `package-tools.ts` forwards their calls to the selected Store's `/call`
-ledger and runner as the caller. Published names whose contracts differ remain
-translations in `published.ts`; their package contracts use a `store_` prefix.
-The shared directory selects the space-bound memory save/recall loop, with space
-supplied by its host, and connections validate the selected owner and app. The
-Worker's own store facets live under `facets/`.
+ledger and runner as the caller. A name a directory still lists with an older
+contract is declared in its package's `listed.vocab.json` and run by its
+`listed-tools.ts`, over the package's own tool, which the connector lists with a
+`store_` prefix. The shared directory selects the space-bound memory save/recall
+loop, with space supplied by its host, and connections validate the selected
+owner and app. The Worker's own store facets live under `facets/`.
 
 `mcp_connect` configures a person's remote MCP server in a space, in the
 directory as

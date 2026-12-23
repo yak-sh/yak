@@ -6,6 +6,8 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
+    "./listed-vocab": "./listed-vocab.ts",
+    "./listed-tools": "./listed-tools.ts",
     "./inspect": "./inspect.ts",
     "./views": "./views.ts",
     "./earlier": "./earlier.ts",

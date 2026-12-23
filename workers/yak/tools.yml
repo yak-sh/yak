@@ -769,34 +769,6 @@ store_restore:
     comments, conversations and rows removed by operator_remove. To undo a
     restore, call store_restore with the timestamp given in the response.
     Documentation: https://yaks.app/docs/files.
-builder_choose:
-  title: Choose an output take
-  step:
-    doing: 'Choosing which result to keep…'
-    done: 'Chose which result to keep'
-    icon: edit
-  description: >-
-    Make one retained builder output the take in use for its build and slot.
-    Other slots keep their choices. This makes no call and spends nothing.
-    Readers selecting built.current=true use the chosen take. Only an app
-    editor may choose.
-builder_build:
-  title: Run an app's builder now
-  step:
-    doing: 'Generating content in %{app}…'
-    done: 'Generated content in %{app}'
-    icon: run
-  description: >-
-    Build new bindings or ones whose own inputs changed. A changed template,
-    model or tool never redoes current outputs by itself. outdated redoes
-    selected bindings built under an older definition; rebuild redoes every
-    selected binding even when nothing changed. Both combine with only and
-    limit. An alternate template, provider, model or native input creates a
-    shadow variant. Each successful answer retains its takes and chooses the
-    newest in each slot by default; builder_choose selects an earlier take.
-    A staged builder is tried only through this door. Each model turn spends
-    the space's budget. Only an app editor may build. Returns the builds it
-    reconciled.
 app_set:
   title: Rename, move or reshare an app
   step:
@@ -846,57 +818,6 @@ app_set:
     chat). Visitors spend the space’s model budget. Returns the
     current URL and a summary of the changes. Documentation:
     https://yaks.app/docs/home.
-connection_need:
-  title: Say an app needs a key or a sign-in
-  step:
-    doing: 'Setting up a connection to %{integration}…'
-    done: 'Set up a connection to %{integration}'
-    icon: make
-    by:
-      integration:
-        '':
-          doing: 'Setting up a connection…'
-          done: 'Set up a connection'
-  description: >-
-    Say that an app calls an outside service with a key or a sign-in (an API
-    key, a Google account): it makes a connection for the person to connect
-    on the space's connections page, and no key ever passes through this
-    tool or this chat. Say why: what the app does with it, who should
-    connect it and with which account, and what happens if they skip it. The
-    person reads that on the card they connect it from. Name a built integration, or any other name with
-    the hosts its key may be sent to (integration: 'ESV', hosts:
-    ['api.esv.org']). Asking again with other hosts corrects them until a
-    key has been saved to a connection through the integration; after that
-    they are fixed. The app is handed a sentinel by binding (default the
-    name in capitals), which yaks.app swaps for the key on the way out, only
-    to those hosts, so a page may hold it: the page reads it from ./api/env,
-    puts it wherever the service wants its key (a header, the query, the
-    body) and sends the call through ./api/fetch?url=…, as in
-    `fetch('./api/fetch?url=' +
-    encodeURIComponent('https://api.esv.org/v3/passage/text/?q=John+3:16'),
-    {headers: {authorization: 'Token ' + env.ESV}})`. A worker reads it as
-    env.NAME and fetches the service directly. direct: true hands a worker
-    the key itself instead, only for a key it must sign with. Until the
-    person connects it, the name is not there; once they do, the running app
-    has it, with no redeploy. Asking again renames or changes it. Use
-    separate: true with a binding to ask for a separate shared connection
-    to the same service. With each:
-    true, every person who uses the app connects their own account instead,
-    at the app's own /api/connections/<integration>, and only they call out
-    through it. Returns the binding and the page the person connects it at.
-    Documentation: https://yaks.app/docs/code.
-connection_list:
-  title: List connections
-  step:
-    doing: 'Checking your connections…'
-    done: 'Checked your connections'
-    icon: look
-  description: >-
-    The space's connections to outside services: each one's service, whether
-    it is connected, and which apps use it by which env.NAME. A key is never
-    shown, by this tool or any other. Use it before connection_need to see
-    what the person has already connected. Documentation:
-    https://yaks.app/docs/code.
 app_delete:
   title: Move an app to trash
   step:
@@ -1493,44 +1414,8 @@ gallery_search:
     them their own copy of it, at their own address with their own data. It
     works signed out too: the gallery is public. Documentation:
     https://yaks.app/docs/sharing.
-memory_save:
-  title: Save a memory
-  step:
-    doing: 'Remembering this…'
-    done: 'Remembered this'
-    icon: remember
-  description: >-
-    Save a memory for the space: a sentence or a note kept for everyone
-    working there and found again by what it is about. A person's own words
-    are kept as they said them, so a preference, a standard or a way of
-    working ("use grams, never cups", "keep it soft, not technical") comes
-    back exactly; a note of the assistant's own, how or why something was
-    built, is kept the same way. context is a line or two saying what was
-    being talked about. It is kept for the whole space, and the about tool
-    returns the newest few to any agent that asks. What is only about one
-    app can also live in that app's NOTES.md (https://yaks.app/docs/notes),
-    and a longer document in the app's store as a doc entity, which search
-    finds. Pass said and optional context. Returns the saved words and
-    context as confirmation. Documentation: https://yaks.app/docs/memory.
-memory_recall:
-  title: Recall memories
-  step:
-    doing: 'Recalling notes about “%{said}”…'
-    done: 'Recalled notes about “%{said}”'
-    icon: remember
-    by:
-      said:
-        '':
-          doing: 'Recalling earlier notes…'
-          done: 'Recalled earlier notes'
-  description: >-
-    The memories kept for the space, ranked against the words passed: what
-    the person has said about how they want things done, and notes saved
-    beside them. The newest few arrive with every connection already; this
-    finds the rest. Returns each memory whole, with the context saved beside
-    it. Documentation: https://yaks.app/docs/memory.
-# The names the Claude connector directory listed that no tool above carries
-# any more, answered until the next listing (published.ts).
+# TODO: delete this name, which only the Claude connector directory still
+# lists, at the next directory listing (tools.ts `LISTED_SHELL`).
 sandbox_exec:
   title: Run a sandbox command (listed name)
   step:
@@ -1548,55 +1433,6 @@ sandbox_exec:
     openpyxl, python-pptx, pandas and Pillow; pandoc, poppler-utils and
     LibreOffice headless (Writer, Calc, Impress).
     Documentation: https://yaks.app/docs/sandbox.
-app_secret_set:
-  title: Set a worker secret (listed name)
-  step:
-    doing: 'Saving a secret key for %{app}…'
-    done: 'Saved a secret key for %{app}'
-    icon: edit
-  description: >-
-    The name secret_set was listed under, with the same arguments: give the
-    app's worker a key it reads as env.NAME, kept in the vault, which no tool
-    reads back. New work calls secret_set. Returns the name and a
-    confirmation, never the value. Documentation: https://yaks.app/docs/code.
-app_secret_list:
-  title: List worker secrets (listed name)
-  step:
-    doing: 'Checking the secret keys of %{app}…'
-    done: 'Checked the secret keys of %{app}'
-    icon: list
-  description: >-
-    The name secret_list was listed under, with the same arguments: the names
-    the app's worker reads as env.NAME from a connected key. Values are never
-    returned, by this tool or any other. New work calls secret_list.
-    Documentation: https://yaks.app/docs/code.
-app_secret_remove:
-  title: Remove a worker secret (listed name)
-  step:
-    doing: 'Removing a secret key from %{app}…'
-    done: 'Removed a secret key from %{app}'
-    icon: delete
-  description: >-
-    The name secret_remove was listed under, with the same arguments: stop the
-    app's worker reading env.NAME. Only the app's use of the key goes; the key
-    stays the space's connection. Pass the name, not its value. New work calls
-    secret_remove. Returns a removal confirmation. Documentation:
-    https://yaks.app/docs/code.
-builder_supply:
-  title: Supply a builder artifact
-  step:
-    doing: 'Adding a finished piece to %{app}…'
-    done: 'Added a finished piece to %{app}'
-    icon: make
-  description: >-
-    Answer exactly one outer binding of any builder with an artifact already
-    in this app's store. Supply takes the builder, the first entity of its
-    binding (for), a slot and an artifact, all as ids or aliases. It works
-    while staged, spends nothing, and makes that slot current at the key
-    reconciliation computes now. Later input or definition edits rebuild it
-    normally. Other slots are left alone. Optional args keeps the original
-    prompt, model, loudness audit or other provenance on the supplied call.
-    Only someone who can write the app may supply. Returns the output id.
 
 gallery_review:
   title: Review a gallery listing

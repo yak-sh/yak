@@ -1,0 +1,148 @@
+{
+  "$id": "urn:uuid:5de87527-100d-41f4-ad0b-31d7fe5d6cad",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "builders tools under the names a directory lists",
+  "$defs": {
+    "builder_choose": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "title": "Choose an output take",
+      "step": {
+        "doing": "Choosing which result to keep…",
+        "done": "Chose which result to keep",
+        "icon": "edit"
+      },
+      "description": "Make one retained builder output the take in use for its build and slot. Other slots keep their choices. This makes no call and spends nothing. Readers selecting built.current=true use the chosen take. Only an app editor may choose.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string",
+          "description": "the output take to use"
+        }
+      },
+      "required": [
+        "app",
+        "output"
+      ]
+    },
+    "builder_build": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "title": "Run an app's builder now",
+      "step": {
+        "doing": "Generating content in %{app}…",
+        "done": "Generated content in %{app}",
+        "icon": "run"
+      },
+      "description": "Build new bindings or ones whose own inputs changed. A changed template, model or tool never redoes current outputs by itself. outdated redoes selected bindings built under an older definition; rebuild redoes every selected binding even when nothing changed. Both combine with only and limit. An alternate template, provider, model or native input creates a shadow variant. Each successful answer retains its takes and chooses the newest in each slot by default; builder_choose selects an earlier take. A staged builder is tried only through this door. Each model turn spends the space's budget. Only an app editor may build. Returns the builds it reconciled.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "builder": {
+          "type": "string",
+          "description": "the builder's id or alias"
+        },
+        "only": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "build only the bindings whose outer entities these name (ids or aliases), and leave the other builds as they are"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "build only the first n bindings, and leave the other builds as they are"
+        },
+        "rebuild": {
+          "type": "boolean",
+          "description": "redo every selected binding"
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "redo selected bindings built under an older definition"
+        },
+        "template": {
+          "type": "string",
+          "description": "a content.body template to try instead of the builder's own, as a shadow variant"
+        },
+        "provider": {
+          "type": "string",
+          "description": "a provider to try instead of the builder's own, as a shadow variant"
+        },
+        "input": {
+          "type": "object",
+          "description": "native request fields merged into sending.input for a shadow variant"
+        },
+        "model": {
+          "type": "string",
+          "description": "a model to try instead of the builder's own, as a shadow variant"
+        }
+      },
+      "required": [
+        "app",
+        "builder"
+      ]
+    },
+    "builder_supply": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "title": "Supply a builder artifact",
+      "step": {
+        "doing": "Adding a finished piece to %{app}…",
+        "done": "Added a finished piece to %{app}",
+        "icon": "make"
+      },
+      "description": "Answer exactly one outer binding of any builder with an artifact already in this app's store. Supply takes the builder, the first entity of its binding (for), a slot and an artifact, all as ids or aliases. It works while staged, spends nothing, and makes that slot current at the key reconciliation computes now. Later input or definition edits rebuild it normally. Other slots are left alone. Optional args keeps the original prompt, model, loudness audit or other provenance on the supplied call. Only someone who can write the app may supply. Returns the output id.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "builder": {
+          "type": "string",
+          "description": "the builder's id or alias"
+        },
+        "for": {
+          "type": "string",
+          "description": "the first entity of exactly one outer binding, as id or alias"
+        },
+        "slot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact": {
+          "type": "string",
+          "description": "an existing artifact in this app store, as id or alias"
+        },
+        "args": {
+          "type": "object",
+          "description": "recorded prompt, model, loudness audit or other provenance kept on the supplied call"
+        }
+      },
+      "required": [
+        "app",
+        "builder",
+        "for",
+        "slot",
+        "artifact"
+      ]
+    }
+  }
+}

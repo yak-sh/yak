@@ -11,6 +11,8 @@
     "./agent": "./agent.ts",
     "./shell": "./shell.ts",
     "./tools": "./tools.ts",
+    "./listed-vocab": "./listed-vocab.ts",
+    "./listed-tools": "./listed-tools.ts",
     "./cli": "./cli.ts",
     "./graph": "./graph.ts",
     "./workflow": "./workflow.ts"

@@ -289,7 +289,7 @@ import {
   what,
 } from './preauth.ts'
 import { BUDGET, paid, seconds, spending, workbench } from './sandbox.ts'
-import { CWD } from '@yaks/sandbox/cloudflare'
+import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
 import {
   attachmentBytes,
   attachmentStream,
@@ -4480,6 +4480,45 @@ let HINTS: Record<
   write: { destructive: true, idempotent: true },
 }
 
+// sandbox_exec's arguments as sandbox_shell takes them: `cmd` and seconds.
+let shellArgs = (args: Args) => {
+  let secs = Number(args.timeout ?? 0)
+  return {
+    space: args.space,
+    command: text(args.cmd, 'cmd'),
+    cwd: args.cwd ?? CWD,
+    timeout: secs > 0 ? Math.min(secs * 1000, TIMEOUT) : TIMEOUT,
+  }
+}
+
+// sandbox_shell, under the name, arguments and seconds a directory still lists
+// it with, answering what sandbox_shell answers.
+// TODO: delete it, `shellArgs` and its words at the next directory listing.
+let LISTED_SHELL: Row = {
+  name: 'sandbox_exec',
+  destructive: true,
+  openWorld: true,
+  outlasts: sandboxJob,
+  resumablePreparation: true,
+  input: {
+    type: 'object',
+    properties: {
+      space: SPACE,
+      cmd: str('the command, run in a shell, e.g. cargo build --release'),
+      cwd: str(`the directory to run it in (default ${CWD})`),
+      timeout: {
+        type: 'number',
+        description: `seconds to allow it (default and maximum, ${
+          TIMEOUT / 1000
+        })`,
+      },
+    },
+    required: ['cmd'],
+  },
+  run: (ctx, args) => call(ctx, 'sandbox_shell', shellArgs(args)),
+  recover: (ctx, args) => recover(ctx, 'sandbox_shell', shellArgs(args)),
+}
+
 // What space_set's `logo` takes the logo off with.
 let UNLOGO = 'none'
 
@@ -6368,6 +6407,7 @@ let OURS: Row[] = [
   // space calls them, the Operator calls them, and a person's own agent calls
   // them over the connector.
   ...SANDBOX,
+  LISTED_SHELL,
   {
     name: 'attachment_read',
     readOnly: true,

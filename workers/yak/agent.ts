@@ -68,7 +68,7 @@ import {
 import { clock } from './timing.ts'
 import { letters } from './letters.ts'
 import { packageTools } from './package-tools.ts'
-import { PUBLISHED, sending } from './published.ts'
+import { connectorRows } from './connector-tools.ts'
 import {
   at,
   composed,
@@ -410,7 +410,7 @@ export let sugared = (ctx: Ctx, t: Sugar): Tool => ({
  * order, whoever is asking — which is what a directory that snapshots
  * `tools/list` at submission and serves it forever needs from us
  * (declared.ts). The names a directory listed and no tool carries any more
- * follow, as their translations (published.ts), listed like the rest: a
+ * are among them, declared by the package whose tool each one runs: a
  * client installed from that directory checks `tools/list` before it calls a
  * name its snapshot holds, and refuses one it does not find there.
  */
@@ -423,9 +423,8 @@ export let platform = (ctx: Ctx): Plugin => {
     tools: [
       ...TOOLS.filter((t) => !t.surfaces || ctx.surface != 'operator')
         .map(bound),
-      ...PUBLISHED.map(bound),
       ...packageTools(ctx).map(signed),
-      signed(sending(ctx)),
+      ...connectorRows(ctx).map(signed),
     ],
   }
 }

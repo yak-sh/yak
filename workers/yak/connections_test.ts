@@ -63,7 +63,6 @@ import { scan } from '@yaks/sql'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { envDoor, fetchDoor, outbound } from './outbound.ts'
-import { PUBLISHED } from './published.ts'
 import type { Asked } from './apps.ts'
 import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
@@ -556,7 +555,7 @@ let modeFixture = async () => {
     },
   ], KERNEL)
   let run = (person: string, name: string, args: Record<string, unknown>) =>
-    [...TOOLS, ...PUBLISHED].find((t) => t.name == name)!.run(
+    TOOLS.find((t) => t.name == name)!.run(
       { env: s.p.env, dir: s.dir, person },
       { space: s.space.slug, app: app.slug, ...args },
     )
@@ -1501,7 +1500,7 @@ for (let prefix of ['', 'app_']) {
     let app = (await s.dir.app(s.space, 'notes'))!
     let ctx = { env: s.p.env, dir: s.dir, person: s.person }
     let run = async (name: string, args: Record<string, unknown> = {}) =>
-      (await [...TOOLS, ...PUBLISHED].find((t) => t.name == prefix + name)!.run(
+      (await TOOLS.find((t) => t.name == prefix + name)!.run(
         ctx,
         {
           space: 'ada',
@@ -1540,7 +1539,7 @@ test('connection_list reads the directory in one trip, whatever the space holds'
   let s = await setup()
   let env = s.p.env
   let reopen = () => directory({ fetch: over(meta(env)) })
-  let tool = PUBLISHED.find((t) => t.name == 'connection_list')!
+  let tool = TOOLS.find((t) => t.name == 'connection_list')!
   let listed = async (
     args: Record<string, unknown>,
   ): Promise<[string[] | null, number | undefined]> => {

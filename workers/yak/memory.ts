@@ -1,5 +1,5 @@
 // The space memories handed to an agent at connect. The directory composes
-// @yaks/memory, and published.ts translates the connector's former tools.
+// @yaks/memory, whose listed-tools.ts answers the names a directory still lists.
 //
 // Where. In the directory — the platform's own store (door.ts
 // PLATFORM_STORE), which is the one store a SPACE has. A memory is not an

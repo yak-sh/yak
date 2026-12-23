@@ -2,6 +2,7 @@
 // as their `reach` option: the space a call names, and the connections its
 // caller may use there. A tool never learns how the host finds either.
 import type { Bundle, Comp } from '@yaks/graph'
+import type { Standing } from './answers.ts'
 import type { Ctx, Owners } from './connections.ts'
 import type { Integration, Listed } from './integrations.ts'
 
@@ -34,6 +35,45 @@ export type AppAt = {
   connectService: (service: string, operations: string[]) => Promise<Comp>
 }
 
+/** One app calling out through a connection, as a list says it. */
+export type Use = {
+  title: string
+  /** its address, empty for an app of another space */
+  slug: string
+  /** what its code reads the connection as, env.NAME */
+  binding: string
+  /** handed the key itself rather than a sentinel */
+  direct: boolean
+  /** anyone using the app may call out through it */
+  anyone: boolean
+  /** the space's side of an ask each person answers with their own */
+  each: boolean
+  /** the calls it made this month, and the most it may make */
+  calls: number
+  cap: number | null
+  /** the monthly cap each installed copy borrows it under, or null */
+  lends: number | null
+  /** the space a borrowing copy is in, or null */
+  borrower: string | null
+}
+
+/** A space's connections, and those its apps borrow from another's. */
+export type Held = {
+  space: SpaceAt
+  list: {
+    eid: string
+    integration: string
+    /** it holds a credential */
+    held: boolean
+    standing: Pick<Standing, 'state' | 'reason'>
+    account: string
+    /** how to get its key, as its integration says */
+    instructions: string
+    apps: Use[]
+  }[]
+  borrowed: { eid: string; integration: string; lender: string; app: Use }[]
+}
+
 /** One caller's way to their connections. */
 export type Reach = {
   /** Admit the caller to the space the call names, or refuse them; `write`
@@ -44,6 +84,8 @@ export type Reach = {
   ) => Promise<{ space: SpaceAt; who: Caller; acting: Ctx }>
   /** Admit the caller to the app the call names, or refuse them. */
   app: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** Call a store's own tool as the caller. */
+  call: (name: string, args: Comp) => Promise<Bundle[]>
   connections: {
     /** the verbs' context, acting as the host */
     ctx: Ctx
@@ -56,12 +98,20 @@ export type Reach = {
     own: (space: SpaceAt, integration: string) => Promise<Bundle | undefined>
     /** the page where the space's people add this integration */
     adding: (space: SpaceAt, integration: Integration) => string
+    /** the page where the space's people connect each of them */
+    page: (space: SpaceAt) => string
+    /** where each person using an app connects their own */
+    each: (space: SpaceAt, app: { slug: string }, integration: string) => string
+    /** every connection of the space the call names, its caller admitted */
+    all: (args: Comp) => Promise<Held>
   }
   integrations: {
     /** the integration directory's page */
     page: string
     /** the directory's entries holding every one of these words */
     find: (words: string) => Promise<Found[]>
+    /** how a person gets an integration's key, empty where nothing says */
+    instructions: (integration?: Integration) => Promise<string>
     icons: {
       /** keep the icon at this address for an owner's integration */
       supplied: (name: string, owner: string, url: string) => Promise<string>
