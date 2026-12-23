@@ -174,20 +174,34 @@ let theirs = (
   return line`(${sub(joined(kinds, '|'))})`
 }
 
+/** `g`, its reads asked ahead of others waiting for a reader (`ReadOpts.first`),
+ * for a recall whose caller waits only a moment. On the box one queued behind
+ * eight other callers' reads, on the one lane a slow search had left, read the
+ * words it had ranked at 300 ms only at 637 of its 700 (T-7729). */
+export let urgent = (g: Graph): Graph => ({
+  ...g,
+  read: (query, opts) => g.read(query, { ...opts, first: true }),
+  get: (eids, comps, opts) => g.get(eids, comps, { ...opts, first: true }),
+})
+
 // `meaning` for the searches of one subject: its `words` are embedded once, by
 // the first search, and every search ranks by that vector. `seen` is given the
-// embedding as it starts.
+// embedding as it starts; `first` asks each search ahead of others waiting.
 let once = (
   meaning: Meaning | undefined,
   words: string,
   seen: <T>(embedding: Promise<T>) => Promise<T> = (p) => p,
+  first = false,
 ): Meaning | undefined => {
-  let embed = meaning?.embed
-  if (!meaning || !embed) return meaning
+  if (!meaning) return
+  let turn = first ? { first } : {}
+  let embed = meaning.embed
+  if (!embed) return (_, opts) => meaning(words, { ...opts, ...turn })
   let vector: Promise<Awaited<ReturnType<typeof embed>>> | undefined
   return async (_, opts) =>
     await meaning(words, {
       ...opts,
+      ...turn,
       vector: await (vector ??= seen((async () => await embed(words))())),
     })
 }
@@ -335,10 +349,12 @@ export let emptyRecall = (attempted = false): RecallAnswer => ({
 /** What a person said, kept and decided before on the subject of `words`.
  * With `wait`, the answer includes the reads completed by the deadline. */
 export async function earlierAnswer(
-  g: Graph,
+  graph: Graph,
   options: Asked,
 ): Promise<RecallAnswer> {
   let { person, words, before } = options
+  let first = options.wait != null
+  let g = first ? urgent(graph) : graph
   if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
     return emptyRecall()
   }
@@ -357,7 +373,7 @@ export async function earlierAnswer(
     p.finally(() => took.set(part, Math.round(clock.now() - begun)))
   // Every search waits on the one embedding, a request to another server, so
   // it is told apart from the ranking a reader does.
-  let meaning = once(options.meaning, words, (p) => timed('embed', p))
+  let meaning = once(options.meaning, words, (p) => timed('embed', p), first)
   let parts = [
     'name',
     ...subject ? ['premise'] : [],

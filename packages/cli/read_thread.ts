@@ -75,6 +75,7 @@ type Call =
       within?: string
       vector?: Float32Array
       signal?: AbortSignal
+      first?: boolean
     }
   }
   | {
@@ -143,9 +144,10 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * less the time it was blocked on a disk others kept busy, so a busy box makes
  * no read slow: each is told once per box incident (./starvation.ts), a CPU
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
- * refusal its caller hears, not a failure. A statement asked `first` (the
- * journal feed's, which must keep up with what the store keeps) takes the
- * next free lane, ahead of every waiting read that was not. */
+ * refusal its caller hears, not a failure. A read asked `first` (a statement of
+ * the journal feed's, which must keep up with what the store keeps, or a
+ * prompt's recall, which has 700 ms) takes the next free lane, ahead of every
+ * waiting read that was not. */
 export let readThread = (
   config: string,
   {
@@ -432,11 +434,12 @@ export let readThread = (
       })
     }
   }
-  let ask = (call: Call, first = false): Promise<unknown> => {
+  let ask = (call: Call, ahead = false): Promise<unknown> => {
     if (closed) {
       return Promise.reject(new Error(shut('the reader is closed', call)))
     }
-    let { signal, ...opts } = ('opts' in call ? call.opts : undefined) ?? {}
+    let { signal, first = ahead, ...opts }: ReadOpts =
+      ('opts' in call ? call.opts : undefined) ?? {}
     let by = asker()
     let signals = [signal, by?.signal].filter((s) => s != undefined)
     let left = () => signals.find((s) => s.aborted)

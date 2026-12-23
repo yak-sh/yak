@@ -12,6 +12,7 @@ import {
   emptyRecall,
   type Held,
   type RecallAnswer,
+  urgent,
 } from '@yaks/memory/earlier'
 import { type Clock, deadline, system } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
@@ -123,7 +124,12 @@ export let recall = (
       let ready = await deadline(
         (async () => ({
           by: by ?? await person(),
-          held: o.session ? await holding(host.graph, o.session) : undefined,
+          held: o.session
+            ? await holding(
+              wait == null ? host.graph : urgent(host.graph),
+              o.session,
+            )
+            : undefined,
         }))(),
         { wait, clock, failed: report },
         undefined,

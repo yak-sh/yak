@@ -127,7 +127,8 @@ export type MeaningHit = {
  * among; its directives are ignored. A caller asking several searches of the
  * same words embeds them once with `embed`, where the index offers it, and
  * gives each the `vector`. One that shows no excerpt says `excerpts: false`,
- * and the hits' source text is not read. */
+ * and the hits' source text is not read. One with little time to wait says
+ * `first`, as a read does (@yaks/graph `ReadOpts`). */
 export type Meaning = {
   (
     words: string,
@@ -136,6 +137,7 @@ export type Meaning = {
       within?: string
       vector?: Float32Array
       excerpts?: boolean
+      first?: boolean
     },
   ): Promise<MeaningHit[]>
   embed?: (words: string) => Promise<Float32Array | undefined>

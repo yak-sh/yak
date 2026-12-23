@@ -575,13 +575,16 @@ const UNREAD = new Set([
 ])
 
 // A read's options without what its caller is doing around it: the activity
-// it runs under (`parent`, new with every request) and when it stops waiting
-// (`signal`). A read here is synchronous and traced by its unit, so neither is
-// an input of the answer, and a read made under them shares every answer and
-// statement kept for the same read made without.
-let asking = <O extends { signal?: AbortSignal; parent?: string }>(o?: O) => {
+// it runs under (`parent`, new with every request), when it stops waiting
+// (`signal`) and whether it goes ahead of others waiting (`first`). A read here
+// is synchronous and traced by its unit, so none is an input of the answer, and
+// a read made under them shares every answer and statement kept for the same
+// read made without.
+let asking = <
+  O extends { signal?: AbortSignal; first?: boolean; parent?: string },
+>(o?: O) => {
   if (!o) return o
-  let { signal: _signal, parent: _parent, ...rest } = o
+  let { signal: _signal, first: _first, parent: _parent, ...rest } = o
   return rest
 }
 

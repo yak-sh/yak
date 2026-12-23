@@ -666,3 +666,35 @@ test('a statement asked first goes ahead of the reads waiting', async () => {
     restore()
   }
 })
+
+// A prompt's recall has 700 ms, and waited behind eight other callers' reads.
+test('a read, a get and a search asked first go ahead of the reads waiting', async () => {
+  let { workers, restore } = fakes()
+  let reader = readThread('unused.json')
+  try {
+    let all = [
+      reader.read('.a'),
+      reader.read('.b'),
+      reader.read('.c'),
+      reader.meaning('words', { limit: 2, first: true }),
+      reader.get(['x'], ['doc'], { first: true }),
+      reader.read('.d', { first: true }),
+    ]
+    let ran: (string | undefined)[] = []
+    for (let _ of [1, 2, 3, 4]) {
+      workers[0].answer()
+      await Promise.resolve()
+      let job = workers[0].jobs.at(-1)!
+      ran.push(job.op == 'read' ? job.query : job.op)
+      // The turn is the queue's: the worker's read never sees it.
+      assertEquals('first' in (job.opts ?? {}), false)
+    }
+    assertEquals(ran, ['meaning', 'get', '.d', '.c'])
+    workers[0].answer()
+    workers[1].answer()
+    await Promise.all(all)
+  } finally {
+    await reader.close()
+    restore()
+  }
+})

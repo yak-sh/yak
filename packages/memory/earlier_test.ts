@@ -595,3 +595,35 @@ test('a recall that runs out of its wait names the parts still pending', async (
   )
   ranking.resolve([])
 })
+
+test('a recall with a wait asks every read ahead of others, and one without takes its turn', async () => {
+  let turns = async (wait: number | null) => {
+    let asked: unknown[] = []
+    let note = await earlier({
+      ...g,
+      read: (_: unknown, o?: { first?: boolean }) => (
+        asked.push(o?.first), Promise.resolve([])
+      ),
+      get: (ids: string[], _?: string[], o?: { first?: boolean }) => (
+        asked.push(o?.first),
+          Promise.resolve(
+            [...rows, ...kept].filter((b) => ids.includes(b.entity.eid)),
+          )
+      ),
+    } as unknown as Graph, {
+      person: 'person',
+      words: 'where should attachment files live',
+      before: '2026-02-01T00:00:00Z',
+      wait,
+      clock: clock(),
+      meaning: (_, o) => (
+        asked.push(o?.first),
+          Promise.resolve([{ entity: 'm', similarity: .9, excerpt: '' }])
+      ),
+    })
+    equal(note.includes('Attachments are immutable files'), true)
+    return [...new Set(asked)]
+  }
+  equal(await turns(700), [true])
+  equal(await turns(null), [undefined])
+})

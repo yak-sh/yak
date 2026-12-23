@@ -54,6 +54,10 @@ export type ReadOpts = {
   /** The caller stopped waiting. Read executors may cancel their own work;
    * this never cancels an admitted write. */
   signal?: AbortSignal
+  /** The caller has little time to wait, such as a prompt's recall: a read
+   * executor that queues reads takes this one ahead of those waiting that did
+   * not ask it. It changes no answer. */
+  first?: boolean
   /** Restrict root candidates to canonical eids, before shaping the answer.
    * Referenced entities and query operands keep their ordinary semantics. */
   eids?: readonly Eid[]
