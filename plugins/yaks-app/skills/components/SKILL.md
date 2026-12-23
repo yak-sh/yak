@@ -333,6 +333,21 @@ follows a reference of yours, as it follows the platform's own
 (<https://yaks.app/docs/querying.md>): `.chore.room.doc.title~=Kitchen` for a
 `chore` whose `room` property is a reference.
 
+Add `"sustains": true` to a reference when its target should exist only while
+something points at it, such as a household and the people living in it:
+
+    "household": { "type": "string", "ref": "entity", "death": "detach",
+      "sustains": true }
+
+The write that takes the last such reference (the person moves out, the property
+is cleared, the person is deleted) deletes the household in the same
+transaction. A later write that points somebody at the deleted household brings
+it back as it was, address included. So no page has to check whether a household
+is empty and delete it, and nobody loses a household another tab just filled. A
+household nobody has been linked to yet is left alone, and rows that were
+already unreferenced when you add the word stay until you delete them. It counts
+references held in this app's own store.
+
 ## Schema refusals and `graph_schema`
 
 `graph_schema` reports components, properties and types. When signed in, pass

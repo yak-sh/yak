@@ -147,6 +147,35 @@ let cascade = (() => {
   return { seen, apply }
 })()
 
+test('removed fires for an entity whose last sustaining reference goes', () => {
+  let words = loadVocab([{
+    $defs: {
+      home: { component: true, properties: { street: { type: 'string' } } },
+      person: {
+        component: true,
+        properties: {
+          home: {
+            type: 'string',
+            ref: 'entity',
+            death: 'detach',
+            sustains: true,
+          },
+        },
+      },
+    },
+  }])
+  let seen: Event[] = []
+  let fx = effects(words)
+  fx.removed('home', (e) => seen.push(e))
+  let g = graph({ vocab: words, storage: ram(words), plugins: [fx] })
+  sync(g.apply([
+    { entity: { eid: 'elm' }, home: { street: 'Elm' } },
+    { entity: { eid: 'ann' }, person: { home: 'elm' } },
+  ]))
+  sync(g.apply([{ entity: { eid: 'ann' }, person: { home: null } }]))
+  assertEquals(seen.map((e) => e.before?.home), [{ street: 'Elm' }])
+})
+
 test('removed fires for every casualty of a cascade', () => {
   let { seen, apply } = cascade
   assertEquals(seen, [])

@@ -307,6 +307,28 @@ export let parts = (v: Vocab): Prop[] =>
     v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.part)
   )
 
+/** The references their target exists by (`sustains: true`), as a household
+ * does by the people living in it.
+ *
+ * ```ts
+ * import { loadVocab, sustainers } from './vocab.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let ref = { type: 'string', ref: 'home', death: 'detach', sustains: true }
+ * let v = loadVocab({
+ *   $defs: {
+ *     home: { component: true, properties: {} },
+ *     person: { component: true, properties: { home: ref } },
+ *   },
+ * })
+ * equal(sustainers(v).map((p) => [p.comp, p.prop]), [['person', 'home']])
+ * ```
+ */
+export let sustainers = (v: Vocab): Prop[] =>
+  v.all.flatMap((comp) =>
+    v.props(comp).map((prop) => v.prop(comp, prop)!).filter((p) => p.sustains)
+  )
+
 export let refOf = (s: PropSchema): string | undefined =>
   s.ref === true ? 'entity' : s.ref
 
@@ -448,6 +470,7 @@ let propOf = (
     ref: refOf(s),
     death,
     part: s.part === true,
+    sustains: s.sustains === true,
     stamped: !!s.stamped,
     search: s.search === true,
     contains: s.contains === 'property' ? s.contains : s.contains === true,

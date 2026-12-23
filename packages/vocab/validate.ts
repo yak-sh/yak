@@ -108,6 +108,11 @@ let storableProp = (
       `${comp}.${prop} is a part but names nothing — "part": true is for a reference`,
     ]
   }
+  if (s.sustains && (s.ref == null || s.computed)) {
+    return [
+      `${comp}.${prop} sustains nothing — "sustains": true is for a stored reference`,
+    ]
+  }
   if (s.ref != null) {
     let words = ['cascade', 'detach', 'release', 'keep']
     if (words.includes(s.death ?? '')) return []

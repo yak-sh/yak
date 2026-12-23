@@ -47,8 +47,8 @@ import type { Bundle, Eid, Hook, Plugin, Tx } from '@yaks/graph'
 import { after, type Clock, each, isPromise, sleep, system } from '@yaks/fp'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { hook, type HookContext } from '@yaks/graph/plugin'
-import { doomed } from '@yaks/graph/read'
-import type { Vocab } from '@yaks/vocab'
+import { doomed, loosed } from '@yaks/graph/read'
+import { sustainers, type Vocab } from '@yaks/vocab'
 import { isOpRef } from './ref.ts'
 import { secretEids } from './sealed.ts'
 import { found as keptAt } from './reveal.ts'
@@ -159,26 +159,33 @@ let leaving = (bundles: Bundle[]) => ({
 type Going = WeakMap<object, Set<Eid>>
 
 // Note which of the entities a batch removes a secret from hold one now:
-// those it deletes, everything a cascade deletes with them, and those it
-// clears the component on.
+// those it deletes, everything a cascade deletes with them, those it may let
+// go of (@yaks/graph `loosed`), and those it clears the component on. The seal
+// drops a secret only once its entity is seen to go.
 let noting = (vocab: Vocab, going: Going) =>
   hook(
-    [SECRET, '$delete', TOMBSTONE],
+    [
+      SECRET,
+      '$delete',
+      TOMBSTONE,
+      ...sustainers(vocab).map((p) => p.comp),
+    ],
     (bundles, tx, _err, context?: HookContext) => {
       let at = context?.transaction
       let { killed, cleared } = leaving(bundles)
-      if (!at || !killed.length && !cleared.length) return bundles
+      if (!at) return bundles
       return after(
         killed.length ? doomed(tx, vocab, killed) : [],
         (gone) =>
-          after(
-            tx.get([...new Set([...gone, ...cleared])], [SECRET]),
-            (found) => {
+          after(loosed(tx, vocab, bundles, gone), (loose) => {
+            let eids = [...new Set([...gone, ...loose, ...cleared])]
+            if (!eids.length) return bundles
+            return after(tx.get(eids, [SECRET]), (found) => {
               let held = found.filter((b) => b[SECRET] != null)
               if (held.length) going.set(at, new Set(held.map(eidOf)))
               return bundles
-            },
-          ),
+            })
+          }),
       )
     },
   )

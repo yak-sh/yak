@@ -61,11 +61,6 @@ let captured = (
   ) && Object.entries(fields(row, 'phone')).every(([prop, value]) =>
     prop == 'number' && same(value, number(values.phone))
   )
-let housed = (row: Bundle | undefined, values: Record<string, unknown>) =>
-  !!row && only(row, ['household']) &&
-  Object.entries(fields(row, 'household')).every(([prop, value]) =>
-    same(value, values[prop])
-  )
 
 // What a repeat's `relates` names each entry, as the directory relation that
 // says so: the side the entry takes, and whether the relation reads both ways.
@@ -348,24 +343,6 @@ export let people = (vocab: Vocab): Plugin => ({
                               )
                               out.push({ entity: { eid }, $delete: true })
                               written.delete(eid)
-                              return after(
-                                after(
-                                  person(who.entity.eid),
-                                  (row) =>
-                                    fields(row, 'individual').household ==
-                                        derived
-                                      ? []
-                                      : tx.get([derived]),
-                                ),
-                                ([left]) => {
-                                  if (housed(left, house)) {
-                                    out.push({
-                                      entity: { eid: derived },
-                                      $delete: true,
-                                    })
-                                  }
-                                },
-                              )
                             }
                           },
                         )

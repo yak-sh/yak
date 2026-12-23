@@ -125,6 +125,16 @@ test('a reference refusal shows how to spell its deletion behavior', () => {
   assert(invalid.includes('set "death": "detach" alongside "ref"'))
 })
 
+test('only a stored reference sustains its target', () => {
+  let home = (prop: Record<string, unknown>) =>
+    storable(doc({
+      person: { properties: { home: { type: 'string', ...prop } } },
+    }))
+  let ref = { ref: 'entity', death: 'detach', sustains: true }
+  assertEquals(home(ref), [])
+  assert(home({ sustains: true })[0].startsWith('person.home sustains nothing'))
+})
+
 test("a CamelCase component is a UX component's, and stays in the page", () => {
   let named = (sync?: string) =>
     storable(doc({ Edit: { type: 'object', sync, properties: {} } }))

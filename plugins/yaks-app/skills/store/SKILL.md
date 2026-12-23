@@ -611,6 +611,11 @@ exists to prevent.
 Agents use the same guard on the same properties: `graph_apply` accepts `$was`
 beside the components, and refuses with the same message.
 
+`$was` cannot say "only if nothing points at this row". To delete a row once its
+last reference goes, declare the reference `"sustains": true` in `vocab.json`
+([Components](./components.md)): the store deletes the row in the write that
+empties it, and brings it back if something points at it again.
+
 ## Rows returned by a query
 
     { kind: 'recipe',

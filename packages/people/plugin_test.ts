@@ -22,7 +22,7 @@ let vocab = loadVocab([kernelDoc, formsDoc, phoneDoc, {
         email: text,
         born: text,
         status: text,
-        household: { ...text, ref: 'entity', death: 'detach' },
+        household: { ...text, ref: 'entity', death: 'detach', sustains: true },
       },
     },
     interests: {

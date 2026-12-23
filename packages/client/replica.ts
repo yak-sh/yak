@@ -302,6 +302,7 @@ export let replica = (
     mint: opts.mint,
     provenance: opts.provenance,
     runs: paged(() => g.vocab, !!opts.url),
+    partial: !!opts.url,
   })
   // @yaks/sync pins locally committed rows before anything renders or the
   // vault's asynchronous write runs.

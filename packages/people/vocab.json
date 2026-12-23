@@ -99,6 +99,7 @@
           "type": "string",
           "ref": "entity",
           "death": "detach",
+          "sustains": true,
           "description": "the household they live in"
         },
         "position": {

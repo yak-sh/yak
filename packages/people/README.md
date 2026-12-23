@@ -121,6 +121,10 @@ equal(emailOf(ann), 'ann@example.org')
 | `household`  | `name`, `street`, `street2`, `city`, `region`, `postal`, `phone`, `email`, `photo`, `unlisted`, `slug`, `sample`                                                                                   |
 | `relation`   | `kind` (`parent`, `spouse`, `sibling`), `a`, `b`, `type`, `married`, `ended`, `ended_on`, `sample`                                                                                                 |
 
+`individual.household` is declared `sustains: true`, so a household is deleted
+when the last person living in it leaves, and comes back when somebody is linked
+to it again ([Sustained entities](../graph/README.md#sustained-entities)).
+
 A `parent` relation reads "a is b's parent". A person's typed `phone` is also
 kept as @yaks/phone's `phone{number}` in E.164 form, which is what a sign-up by
 phone is matched on (`numbered`).

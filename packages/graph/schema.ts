@@ -294,6 +294,11 @@ let property = (vocab: Vocab, comp: string, prop: string, s: PropSchema) =>
     ...(s.ref && s.death
       ? [`If that ${s.ref} is deleted, ${DEATH[s.death]}.`]
       : []),
+    ...(s.ref && s.sustains
+      ? [
+        `That ${s.ref} is deleted when the last such reference to it goes, and comes back when one is written again.`,
+      ]
+      : []),
   ].join('\n  ')
 
 // One component as the index shows it, under a heading: what it is, then the

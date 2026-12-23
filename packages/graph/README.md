@@ -561,6 +561,46 @@ equal((await g.get(['m1']))[0].bookmark, undefined)
 equal((await g.get(['h1']))[0].history, { book: 'b1' })
 ```
 
+### Sustained entities
+
+A reference declared `sustains: true` keeps its target alive. When a batch takes
+the last such reference to an entity, by moving or clearing the property,
+removing its component or deleting its holder, the entity is deleted in the same
+transaction and its own death rules run. When a batch writes such a reference to
+a deleted entity, the entity comes back as its trash copy held it, with what its
+deletion cascaded to. Both are decided once the whole batch is written, so two
+entities can trade references in one batch. An entity nothing has pointed at yet
+is left alone, and one the batch itself deletes stays deleted.
+
+A graph built with `partial: true` holds only part of a server's, as a page
+does, and leaves both to the server.
+
+```ts
+import { graph, mint } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+const text = { type: 'string' } as const
+const home = { ...text, ref: 'home', death: 'detach', sustains: true }
+const vocab = loadVocab({
+  $defs: {
+    home: { component: true, properties: { street: text } },
+    person: { component: true, properties: { home } },
+  },
+})
+const elm = mint()
+const g = graph({ storage: ram(vocab), vocab })
+await g.apply([
+  { entity: { eid: elm }, home: { street: '12 Elm St' } },
+  { entity: { eid: 'ann' }, person: { home: elm } },
+])
+await g.apply([{ entity: { eid: 'ann' }, person: { home: null } }])
+equal((await g.get([elm]))[0].tombstone, {})
+await g.apply([{ entity: { eid: 'bo' }, person: { home: elm } }])
+equal((await g.get([elm]))[0].home, { street: '12 Elm St' })
+```
+
 ## Projections
 
 A **projection** selects the components or properties a read returns.

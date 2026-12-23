@@ -330,6 +330,12 @@ deletes the referencing entity, `detach` clears the property, `release` removes
 the referencing component and `keep` retains the reference without a foreign-key
 constraint. `deaths` includes only client-writable references.
 
+`sustains: true` on a reference says its target exists only while something
+points at it through that property, as a household does by the people living in
+it; `sustainers(vocab)` lists them. @yaks/graph deletes the target with the last
+such reference and brings it back when one is written again
+([Sustained entities](../graph/README.md#sustained-entities)).
+
 `part: true` on a reference says the entity carrying it is a part of the one it
 names, as a transcript entry is of its session; `parts(vocab)` lists them. A
 search answers the whole with the parts that matched (@yaks/graph/hit

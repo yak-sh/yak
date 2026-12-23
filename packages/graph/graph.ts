@@ -147,6 +147,7 @@ import { mutate, rejoin } from './mutate.ts'
 import { unchanged } from './unchanged.ts'
 import { ordered } from './ordered.ts'
 import { cascade } from './cascade.ts'
+import { sustaining } from './sustain.ts'
 import {
   actorOf,
   births,
@@ -366,6 +367,10 @@ export type Options = {
    * own, ./declared.ts `own`). A page decides for itself, since it holds only
    * part of the graph (@yaks/client). */
   runs?: (rule: Ready, o: ApplyOpts) => boolean
+  /** this graph holds only part of a server's, as a page does: what only the
+   * whole graph can tell, such as whether anything still sustains an entity
+   * (./sustain.ts), is left to the server */
+  partial?: boolean
   /** where this graph's committed reads are answered (default: here). A web
    * or worker host's reads run beside the thread its requests and duties run
    * on (@yaks/cli `readThread`), so no read holds it; a write, and the reads
@@ -1387,6 +1392,12 @@ export let graph = (opts: Options): Graph => {
               'flush',
               () => each(trackers.toReversed(), b, (out, t) => t.flush(out)),
             )
+          // Above every tracker, so each sees what it deletes and brings back.
+          // A copy of another graph's rows is told what that graph decided.
+          let sustained = opts.partial || (o.trusted && o.replica)
+            ? undefined
+            : sustaining(tx, vocab, storage)
+          if (sustained) tx = sustained.tx
           let held = holding(tx, vocab, snap)
           // What the graph holds for one entity, with every patch this batch
           // has made already folded in — what a rule is evaluated against
@@ -1532,6 +1543,8 @@ export let graph = (opts: Options): Graph => {
                       () => checks?.length ? b : cascade(b, tx, vocab, st),
                     ),
                 ),
+                // What the batch let go of or pointed at again (./sustain.ts).
+                (b: Bundle[]) => sustained ? sustained.settle(b, st, held) : b,
                 // The stamps are rules, and they ask what the graph already
                 // holds for an entity: a newly created entity is one with no
                 // `created` component.

@@ -163,6 +163,10 @@
       "description": "On a reference, true = the entity carrying it is a part of the one it names: `entry.session` says so, so a session is found by what was said in it. A search answers the whole with the parts that matched, and a query naming the whole's component with words or `.near` matches its parts' text too.",
       "type": "boolean"
     },
+    "sustains": {
+      "description": "On a reference, true = its target exists only while something points at it through this property: `individual.household` says so, so a household nobody lives in is deleted. The last such reference to go deletes the target in the same transaction, and one written to a deleted target brings it back as it was. A target nothing has pointed at yet is left alone.",
+      "type": "boolean"
+    },
     "contains": {
       "description": "On a text property, true includes it in the component's substring index for ~=. Property keeps a separate index for that property.",
       "anyOf": [

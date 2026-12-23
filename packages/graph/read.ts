@@ -965,5 +965,6 @@ export {
 export { transient, type TransientFrame, type Transients } from './transient.ts'
 
 export { doomed } from './cascade.ts'
+export { loosed } from './sustain.ts'
 
 export { addressing, withPerson } from './said.ts'

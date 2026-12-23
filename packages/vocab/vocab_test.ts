@@ -45,6 +45,7 @@ test('properties interrogate to their whole shape', () => {
     ref: undefined,
     death: undefined,
     part: false,
+    sustains: false,
     stamped: false,
     search: false,
     contains: false,

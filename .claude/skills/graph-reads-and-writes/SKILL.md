@@ -196,7 +196,9 @@ prunes it (packages/effects/expire.ts) unless something still names it (the
 journal, a `keep` reference), and its eid and number name nothing. References
 follow their `death` keyword (packages/graph/cascade.ts): `cascade` deletes the
 referrer, `detach` clears the property, `release` drops the referencing
-component, `keep` leaves history. Deleting an entity also deletes the edges that
+component, `keep` leaves history. A reference declared `sustains: true` works the
+other way (packages/graph/sustain.ts): its target is deleted with the last one
+and comes back as it was when one is written again. Deleting an entity also deletes the edges that
 point at it, so a delete can take more than it names, and `--check` counts it
 first. The journal's `undo` brings a deleted entity back with what its delete
 cascaded (packages/journal/README.md, "Undo"), but not its `created` stamp or

@@ -34,7 +34,7 @@ import type {
 } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
-import { doomed } from '@yaks/graph/read'
+import { doomed, loosed } from '@yaks/graph/read'
 import type { Vocab } from '@yaks/vocab'
 import type { Invocation } from './invocation.ts'
 
@@ -109,14 +109,21 @@ export let before = (
   return after(
     killed.length ? doomed(tx, vocab, killed) : [],
     (gone) =>
-      after(
-        tx.get([...new Set([...bundles.map((b) => b.entity.eid), ...gone])]),
-        (found) => {
-          let map: Before = {}
-          for (let b of found) map[b.entity.eid] = b
-          return bundles.map((b) => ({ ...b, [BEFORE]: map }))
-        },
-      ),
+      after(loosed(tx, vocab, bundles, gone), (loose) =>
+        after(
+          tx.get([
+            ...new Set([
+              ...bundles.map((b) => b.entity.eid),
+              ...gone,
+              ...loose,
+            ]),
+          ]),
+          (found) => {
+            let map: Before = {}
+            for (let b of found) map[b.entity.eid] = b
+            return bundles.map((b) => ({ ...b, [BEFORE]: map }))
+          },
+        )),
   )
 }
 
