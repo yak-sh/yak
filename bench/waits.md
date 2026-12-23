@@ -60,7 +60,8 @@ installed-hook ceilings; they do not measure the same end-to-end boundary as
 those baselines. Starts return held-work context, SessionEnd releases a claim, a
 main-thread HTTP hook delivers and marks pending bus work, and a subagent HTTP
 hook leaves that work pending. UserPromptSubmit remains measured by
-`person-commands`. There is no installed Stop or PreCompact hook to time.
+`person-commands`. There is no installed Stop or PreCompact hook to time. Each
+round takes eight samples of each hook (`SAMPLES` in hook-waits.ts).
 
 ```sh
 deno run -A bench/run.ts accept operation-records

@@ -22,10 +22,14 @@ export let HOOK_WAITS = [
   'hook/PostToolUse-delivery',
   'hook/PostToolUse-subagent',
 ]
+/** Samples of each hook in a round when no count is given. Eight samples make
+ * a round median steadier than one sample does (T-9585). */
+let SAMPLES = 8
+
 export async function measure(
   args: string[] = [],
 ): Promise<Record<string, Samples>> {
-  let n = Number(args[0] ?? 1)
+  let n = Number(args[0] ?? SAMPLES)
   if (!Number.isInteger(n) || n < 1) {
     throw new Error('positive sample count required')
   }
