@@ -122,7 +122,9 @@ let unanswered = (t: Thread, message: string, reply: string): boolean => {
     'platform'
 }
 
-/** Answer the visitor and relay their input to the owner as app information. */
+/** Answer the visitor, and tell each owner's Operator, whose turn decides
+ * whether that owner needs to know. The words are a stranger's, so the turn
+ * is steered (`heard`). */
 export let toOperator = async (
   env: Env,
   store: Pick<Meta, 'query' | 'apply'>,
@@ -132,22 +134,20 @@ export let toOperator = async (
   let t = await threadAt(store, eid)
   let report = t && notice(t, eid, link(env, t.eid))
   if (!t || !report) return
-  let [space, at, [owner]] = await Promise.all([
+  let [space, at, owners] = await Promise.all([
     dir.at(report.space),
     dir.appAt(report.app),
     dir.owners({ eid: report.space }),
   ])
-  if (!space || space.trashed || !owner) return
+  if (!space || space.trashed || !owners.length) return
   // A transfer must not deliver a visitor's earlier words to new owners.
-  let app = at?.space.eid == report.space
-    ? at.app
-    : { eid: report.app, slug: report.app }
-  let { appNotice } = await import('./app-operator.ts')
+  let here = at?.space.eid == report.space
+  let slug = here ? at!.app.slug : report.app
   let reply = derivedEid(`app-feedback-answer|${eid}`)
   try {
     if (unanswered(t, eid, reply)) {
       let { firstAnswer } = await import('./app-feedback.ts')
-      let words = await firstAnswer(env, space, app.slug, t, eid)
+      let words = await firstAnswer(env, space, slug, t, eid)
       let current = words && await read(store, t.eid)
       if (words && current && unanswered(current, eid, reply)) {
         let rows = answering(t.eid, {
@@ -163,7 +163,18 @@ export let toOperator = async (
       }
     }
   } finally {
-    await appNotice(env, space, app, owner, report.key, report.words)
+    let { recordEvent } = await import('./build-door.ts')
+    await Promise.all(owners.map((to) =>
+      recordEvent(env, space.eid, {
+        id: report.key,
+        to,
+        subject: `Visitor feedback on ${here ? `the app ${slug}` : 'an app'}`,
+        words: report.words,
+        about: report.app,
+        needs: true,
+        heard: true,
+      })
+    ))
   }
 }
 

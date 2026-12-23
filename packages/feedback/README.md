@@ -98,14 +98,15 @@ page that cannot draw a screenshot can still send the message and trail.
 
 On yaks.app, the platform handles its own feedback. A hosted app's reports reach
 its space's Operator. Its first reply uses a short model request charged to the
-space's budget. The pane names who a report reaches from where it opened
-(`addressed` in `@yaks/feedback/routing`): "Feedback about yaks.app", going to
-the yaks.app team, or "Feedback about Menu", going to Nova, the space's Operator
-by name, from the `to` names its page passes `bindFeedback`. Replies appear in
-the open chat, under the same name. yaks.app's answer also reaches the sender's
-Operator or connected agent, which tells them in its own words if they need to
-know. A custom client can also keep a signed-out sender's private receipt to
-reopen the thread.
+space's budget. Each message then starts a turn in each owner's conversation,
+where the Operator decides whether that owner needs to know. The pane names who
+a report reaches from where it opened (`addressed` in `@yaks/feedback/routing`):
+"Feedback about yaks.app", going to the yaks.app team, or "Feedback about Menu",
+going to Nova, the space's Operator by name, from the `to` names its page passes
+`bindFeedback`. Replies appear in the open chat, under the same name. yaks.app's
+answer also reaches the sender's Operator or connected agent, which tells them
+in its own words if they need to know. A custom client can also keep a
+signed-out sender's private receipt to reopen the thread.
 
 ### Composing the button
 

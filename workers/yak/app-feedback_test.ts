@@ -14,7 +14,18 @@ import type { Env } from './env.ts'
 
 let first = 'Thanks for reporting that the board cuts off the last column.'
 let next = 'Thanks for narrowing this down to your phone.'
-let model = ai([{ text: first }, { text: next }])
+// A first answer is the next of these; the Operator's own turns say nothing.
+let answers = [first, next]
+let scripted = ai([])
+let model = {
+  ...scripted,
+  run: async (name: string, input: unknown) => {
+    let out = await scripted.run(name, input) as object
+    return isAnswer(input) ? { ...out, response: answers.shift() } : out
+  },
+}
+let isAnswer = (input: unknown) =>
+  JSON.stringify(input).includes('answering visitor feedback')
 let k = await fresh({ AI: model as Env['AI'] })
 let slug = unique('books')
 let owner = await seed(k, [{ slug, apps: ['board'] }])
@@ -47,9 +58,7 @@ await k.settled()
 let followed = await say({ thread })
 // What the model was asked to answer the visitor with, before anyone closed
 // the thread.
-let answering = model.asked.filter(({ input }) =>
-  JSON.stringify(input.messages).includes(text)
-)
+let answering = model.asked.filter(({ input }) => isAnswer(input))
 let path = `/support/${thread}`
 let notices = await get(talkPath('updates', slug), owner.cookie)
 let form = await get(path, owner.cookie)
@@ -63,7 +72,17 @@ let read = async (args: object) =>
 let [begun] = JSON.parse(await read({})).conversations
 let heard = await read({ task: begun.entity.eid })
 
-test('visitor feedback and followups wait in the owner’s conversation, not their Updates, with the page context on the thread', () => {
+test('visitor feedback and followups reach the owner’s Operator, not their Updates, with the page context on the thread', () => {
+  // Each message asks their Operator, which decides whether they need to know.
+  for (let line of [text, more]) {
+    ok(
+      model.asked.some(({ input }) => {
+        let sent = JSON.stringify(input)
+        return sent.includes('may need this person to act') &&
+          sent.includes(line)
+      }),
+    )
+  }
   for (let line of [text, more, path]) {
     assertStringIncludes(heard, line)
     ok(!notices.includes(line))
