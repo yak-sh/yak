@@ -4,6 +4,9 @@
 // it asks for waits for a tap on a link texted to that number, where in chat
 // it runs at their word (T-3155). RCS stays as
 // it was: reads and their own alerts.
+import { approvalPress, pressedOf } from '@yaks/platform/operator-press'
+import { operatorApi } from './operator-api.ts'
+import { state } from './testing.ts'
 import { equal, test } from '@yaks/testing'
 import type { Request as Ask } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
@@ -283,11 +286,39 @@ test('an act asked for approval in chat waits for a press on its card in the con
     true,
   )
   let digest = digestOf(card.operator_approval as Approval)
-  let press = (who?: string) =>
-    operator.approve(card.entity.eid, digest, { press: true, own: true, who })
-  equal((await press()).state, 'theirs')
+  // Pressed on its card, through the store's `/apply` as the page writes it.
+  let door = operatorApi(store, state(), {
+    seat: () => Promise.resolve('owner'),
+  })
+  let armed = 0
+  let press = async (who: string) => {
+    let answer = await door.answer(
+      new Request('https://builder/api/apply', {
+        method: 'POST',
+        body: JSON.stringify([
+          approvalPress({ approval: card.entity.eid, digest, act: 'approve' }),
+        ]),
+      }),
+      {
+        person: who,
+        space,
+        arming: () => Promise.resolve(void armed++),
+        press: ({ approval, digest, act }) =>
+          operator.approve(approval, digest, {
+            press: act == 'approve',
+            decline: act == 'decline',
+            own: true,
+            who,
+          }),
+      },
+    )
+    equal(answer.status, 200)
+    return pressedOf(await answer.json())
+  }
+  equal((await press(crypto.randomUUID())).state, 'theirs')
   equal(await invited(), before)
   equal((await press(person)).state, 'done')
+  equal(armed, 2)
   equal(await invited(), before + 1)
   equal((await drawn()).includes('Approved.'), true)
 })

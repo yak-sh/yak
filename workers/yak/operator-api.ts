@@ -41,6 +41,12 @@ import {
   readingAsked,
   readingRow,
 } from '@yaks/platform/operator-reading'
+import {
+  pressAsked,
+  type Pressed,
+  pressedRow,
+  type Pressing,
+} from '@yaks/platform/operator-press'
 import { retried } from '@yaks/platform/operator-retried'
 import { retryAsked } from '@yaks/platform/operator-retry'
 import { stopAsked } from '@yaks/platform/operator-stop'
@@ -94,6 +100,8 @@ export type Asker = {
   conversation?: (asked: Reading) => Promise<Response>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
+  /** Approve or Decline on an approval's card, pressed as theirs (build.ts) */
+  press?: (pressing: Pressing) => Promise<Pressed>
 }
 
 /** What the door asks of the object it stands in. */
@@ -506,6 +514,12 @@ export let operatorApi = (
       return Response.json([row])
     }
     if (who.contentApp) return as(who)(request)
+    let pressing = who.press && pressAsked(bundles)
+    if (pressing) {
+      let standing = await who.press!(pressing)
+      await who.arming?.()
+      return Response.json([pressedRow(pressing.approval, standing)])
+    }
     let open = stopAsked(bundles)
     if (open) {
       let row = await stopped(store, who, open, administrative)

@@ -1,6 +1,35 @@
 {
   "$id": "urn:uuid:191c9963-c7a0-4b05-b7f5-19ac61da9b06",
   "$defs": {
+    "approvalPress": {
+      "$id": "urn:uuid:b9de0660-dbf9-45ed-ad05-1400cdbb66ca",
+      "component": true,
+      "type": "object",
+      "description": "Approve or Decline pressed on an approval's card, written on the approval; answered with where the approval stands.",
+      "properties": {
+        "digest": {
+          "$id": "urn:uuid:841e4f25-669a-47da-9d0e-d036d0400d97",
+          "type": "string"
+        },
+        "act": {
+          "$id": "urn:uuid:2840e779-a7be-4795-9ee8-cc3cf1b85448",
+          "type": "string",
+          "enum": ["approve", "decline"]
+        },
+        "state": {
+          "$id": "urn:uuid:d7366484-6ecc-4382-902f-8037582ec77f",
+          "type": "string"
+        },
+        "said": {
+          "$id": "urn:uuid:bdc3adcd-82d9-4a59-bded-66677ea087dd",
+          "type": "string"
+        },
+        "was": {
+          "$id": "urn:uuid:dde68f2b-d4ac-4d23-9657-ae57bc0d8370",
+          "type": "string"
+        }
+      }
+    },
     "operatorRetry": {
       "$id": "urn:uuid:66b72b9e-5fe8-4b96-8faa-c88042fafbba",
       "component": true,

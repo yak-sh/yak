@@ -1,3 +1,4 @@
+import type { Pressing } from '@yaks/platform/operator-press'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { recording, recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
@@ -839,6 +840,15 @@ export class Builder extends Durable {
         space: spaceId,
         contentApp,
         arming: () => this.#arming,
+        // Pressed on an approval's card in the person's conversation
+        // (operator-approvals.ts `approvalCard`): theirs alone.
+        press: async ({ approval, digest, act }: Pressing) =>
+          (await this.#work()).approve(approval, digest, {
+            press: act == 'approve',
+            decline: act == 'decline',
+            who: person,
+            own: true,
+          }),
         conversation: async ({ space: _, ...asked }: Reading) => {
           let { mentionsOf } = await import('./operator-lists.ts')
           let mentions = await mentionsOf(this.#env, person, spaceId)
@@ -968,22 +978,6 @@ export class Builder extends Durable {
           String(args.code ?? ''),
         ),
       )
-    }
-    // Approve or Decline pressed on an approval's card in the person's
-    // conversation (operator-approvals.ts `approvalCard`): theirs alone.
-    if (new URL(request.url).pathname == '/operator/approve') {
-      let standing = await operator.approve(
-        String(args.approval ?? ''),
-        String(args.digest ?? ''),
-        {
-          press: args.act == 'approve',
-          decline: args.act == 'decline',
-          who: held.person,
-          own: true,
-        },
-      )
-      await this.#arming
-      return Response.json(standing)
     }
     if (new URL(request.url).pathname == '/operator/receive') {
       let { heardAt } = await import('./operator-channels.ts')

@@ -12,6 +12,11 @@ import {
   panelStyles,
   panelView,
 } from '@yaks/platform/operator-panel-view'
+import {
+  approvalPress,
+  pressedOf,
+  type Pressing,
+} from '@yaks/platform/operator-press'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
@@ -755,9 +760,12 @@ export let operatorAnswer = async (
   // Approve or Decline on an approval's card (operator-approvals.ts
   // `approvalCard`), pressed by whoever is signed in.
   if (q.has('approval') && req.method == 'POST') {
-    return Response.json(
-      await operatorDoor(env, space, who, 'approve', await req.json()),
-    )
+    // A page's opened before the press went to the store.
+    return Response.json(pressedOf(
+      await storeApply(env, space, who, [
+        approvalPress(await req.json() as Pressing),
+      ]),
+    ))
   }
   if (q.has('retry') && req.method == 'POST') {
     let { request } = await req.json() as { request?: string }
@@ -3222,7 +3230,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, approvalPress, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3502,14 +3510,9 @@ document.addEventListener('click', async (event) => {
   for (let b of buttons) b.disabled = true
   said.textContent = button.dataset.act == 'approve' ? 'Approving…' : 'Declining…'
   try {
-    let response = await fetch('${at}?approval', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ approval: card.dataset.approval, digest: card.dataset.digest, act: button.dataset.act }),
-    })
-    let answer = await response.json()
+    let press = approvalPress({ approval: card.dataset.approval, digest: card.dataset.digest, act: button.dataset.act })
+    let answer = pressedOf((await store.apply([press], { wait: null })).bundles)
     if (signal.aborted) return
-    if (!response.ok) throw new Error('Approval request failed (' + response.status + ')')
     let refused = answer.state == 'failed' || answer.state == 'forbidden'
     said.textContent = refused
       ? ''

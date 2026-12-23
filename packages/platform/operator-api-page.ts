@@ -12,13 +12,17 @@ export let WAIT = 10_000
  * rows a query answers now. What the page watches is in its page graph. */
 export let operatorAt = (url: string, signal?: AbortSignal) => ({
   /** One batch, answered as the store applied it; a refusal throws its
-   * words. */
-  apply: async (bundles: Bundle[]) => {
+   * words. `wait` is how long it may take, `null` for as long as it does: a
+   * write that carries an act out is answered once the act is done. */
+  apply: async (
+    bundles: Bundle[],
+    { wait = WAIT }: { wait?: number | null } = {},
+  ) => {
     let response = await fetch(`${url}/apply`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(bundles),
-      signal: AbortSignal.timeout(WAIT),
+      ...wait == null ? {} : { signal: AbortSignal.timeout(wait) },
     })
     let answer = await response.json().catch(() => null)
     if (!response.ok) {

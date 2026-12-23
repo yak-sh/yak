@@ -620,6 +620,7 @@
     "./operator-stopped": "./operator-stopped.ts",
     "./operator-retry": "./operator-retry.ts",
     "./operator-retried": "./operator-retried.ts",
+    "./operator-press": "./operator-press.ts",
     "./dates": "./dates.ts",
     "./dates-browser": "./dates-browser.ts",
     "./mascot": "./mascot.ts",
