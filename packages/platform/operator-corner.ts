@@ -20,6 +20,7 @@ import { snapshotOf, viewportOf } from './operator-page-context.ts'
 import { screenAnswer } from './screen-browser.ts'
 import type { Eye } from './draft-frame-browser.ts'
 import {
+  CHAT_OPEN,
   type PageContext,
   PANEL_MESSAGE,
   PANEL_START,
@@ -276,6 +277,13 @@ export let operatorCorner = (
   try {
     kept = win.sessionStorage.getItem(key) == 'true'
   } catch { /* optional storage */ }
+  // An alert's link asks for the chat once; the address is then the page's own.
+  let asked = new URL(win.location.href)
+  if (asked.searchParams.has(CHAT_OPEN)) {
+    asked.searchParams.delete(CHAT_OPEN)
+    win.history.replaceState(win.history.state, '', asked.href)
+    kept = true
+  }
   if (kept) side.move({ type: 'open', name: CHAT, focus: false })
   else show(false)
 }

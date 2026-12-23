@@ -46,23 +46,32 @@ test("the page's size goes with the panel's view, so its picture is sized at onc
 
 let still = { warm: () => Promise.resolve(), take: () => Promise.resolve(null) }
 
-let app = (restored = false, eye: Eye = still) => {
+let app = (restored = false, eye: Eye = still, query = '') => {
   let { document, window } = parseHTML(`<html><body>
     <button data-ask-entity="lentil" data-ask-title="Lentil soup">Ask</button>
     ${renderToStaticMarkup(appSidecarView())}
   </body></html>`)
-  let location = Object.assign(new URL('https://ada.yaks.app/recipes/'), {
-    assigned: [] as string[],
-    assign(to: URL | string) {
-      this.assigned.push(String(to))
+  let location = Object.assign(
+    new URL('https://ada.yaks.app/recipes/' + query),
+    {
+      assigned: [] as string[],
+      assign(to: URL | string) {
+        this.assigned.push(String(to))
+      },
     },
-  })
+  )
   let win = Object.assign(new EventTarget(), {
     location,
     MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent,
     matchMedia: () => ({ matches: false }),
     sessionStorage: { getItem: () => String(restored), setItem: () => {} },
+    history: {
+      state: null,
+      replaceState: (_: unknown, __: string, to: string) => {
+        location.href = to
+      },
+    },
   })
   Object.defineProperty(document, 'defaultView', { value: win })
   let host = document.querySelector<HTMLElement>('.Sidecar')!
@@ -119,6 +128,12 @@ let app = (restored = false, eye: Eye = still) => {
     location,
   }
 }
+
+test("an alert's link opens the chat, and leaves the app's own address", () => {
+  let { side, location } = app(false, still, '?day=2&_yak_chat=1')
+  equal(side.state().open, CHAT)
+  equal(location.href, 'https://ada.yaks.app/recipes/?day=2')
+})
 
 test('an app menu opens the chat and passes its entity only once, even when the frame is loading', () => {
   let { ask, side, say, views, document, location } = app()

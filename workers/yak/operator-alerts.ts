@@ -63,6 +63,7 @@ import { type Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
 import { alerted, signed } from '@yaks/platform/letters'
+import { chatShowing } from '@yaks/platform/operator-panel'
 import { chatPath, logoPath, managePath, talkPath } from '@yaks/platform/routes'
 import { listsOf, needCount, updateAnchor } from './operator-lists.ts'
 import { caught } from '@yaks/workerd/defects'
@@ -95,7 +96,8 @@ let spaceFor = async (store: Store, row: Bundle) =>
     String(part(row, 'created')?.by ?? '')
 
 // Only writers can open this space's chat and Updates. Anyone else is sent
-// to the app a notice is `about`, through the app's usual access checks.
+// to the app a notice is `about`, its chat showing, through the app's usual
+// access checks.
 let customerAt = async (
   env: Env,
   space: Space,
@@ -109,7 +111,10 @@ let customerAt = async (
     about,
   )
   if (!app || app.trashed || writes(role)) return
-  return { url: appUrl(space, app, env), title: app.title || app.slug }
+  return {
+    url: chatShowing(appUrl(space, app, env)),
+    title: app.title || app.slug,
+  }
 }
 
 // A customer can follow the question's link to the app that asked it.

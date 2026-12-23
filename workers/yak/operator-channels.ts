@@ -569,7 +569,7 @@ export let proofOf = (
       : `unverified: a ${platform.title} account linked to nobody here`
   }
   if (
-    ['chat', 'update', 'connector'].includes(request.channel) ||
+    ['chat', CONTENT_CHAT, 'update', 'connector'].includes(request.channel) ||
     request.channel == 'voice' && request.via == BROWSER_VOICE
   ) {
     return 'verified: signed in'
@@ -1618,6 +1618,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
   // (`LETTERED`, `handleChannels`).
   return {
     chat: () => Promise.resolve({}),
+    [CONTENT_CHAT]: () => Promise.resolve({}),
     // Words sent from their Updates are answered in the chat they open.
     update: () => Promise.resolve({}),
     decision: () => Promise.resolve({}),

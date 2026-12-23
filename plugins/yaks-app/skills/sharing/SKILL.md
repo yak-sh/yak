@@ -372,6 +372,12 @@ the same review actions through the connector. Each proposal starts from a
 specific live version. If the site has moved to a different version, submit an
 updated proposal before publishing it.
 
+A person with an app role can also ask in the app: **Chat with the Operator** in
+the yaks.app pill opens their own conversation about it. If they leave before
+the answer, the Operator can alert them the way they chose, or else by text
+where they agreed to texts and by email where not. For someone who only has
+access to the app, the alert links back to the app with that chat open.
+
 An approved code change goes through the app's usual release workflow. You can
 see it in `app_versions` and restore an earlier release with `app_rollback`. The
 app's content records remain in its store.

@@ -9,6 +9,23 @@ export { snapshotScale }
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
 
+/** The query word that has an app's page open with its chat showing. */
+export let CHAT_OPEN = '_yak_chat'
+
+/** The address of the app at `app` with its chat showing.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { chatShowing } from '@yaks/platform/operator-panel'
+ * equal(chatShowing('https://ana.yaks.app/notes/'), 'https://ana.yaks.app/notes/?_yak_chat=1')
+ * ```
+ */
+export let chatShowing = (app: string): string => {
+  let url = new URL(app)
+  url.searchParams.set(CHAT_OPEN, '1')
+  return url.href
+}
+
 /** A person's content conversation for one app. */
 export let CONTENT_CHAT = 'app-content'
 export let contentThread = (space: string, app: string, person: string) =>
