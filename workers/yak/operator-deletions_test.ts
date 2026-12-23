@@ -2,6 +2,7 @@
 // A write to the Operator's own graph names the deleted rows its person reads,
 // and counts the rest.
 
+import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { seenBy } from '@yaks/platform/operator-access'
@@ -25,7 +26,10 @@ let drop = async (done: boolean, check = false) => {
       wake: { for: bo, at: '2030-01-01T00:00:00Z' },
     },
   ], { trusted: true })
-  let marks = { get: () => done ? 'done' : undefined }
+  // Its summaries are named as a store opens, before anyone reads it.
+  let marks = {
+    get: (mark: string) => done || mark == SUMMARIES ? 'done' : undefined,
+  }
   let told = await seenBy({ g, marks }, { person: ada, member: true }).apply(
     [{ entity: { eid: note }, $delete: true }],
     { check },

@@ -1,3 +1,4 @@
+import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -24,7 +25,9 @@ let id = () => crypto.randomUUID()
 test('members and guests can read whole Operator sessions while oracle quarantine is pending', async () => {
   using db = durable(snapshot(operatorVocab))
   let store = await operatorStore(db)
-  for (let mark of [OWNERS, MEMORY_OWNERS]) store.marks!.set(mark, 'done')
+  for (let mark of [OWNERS, MEMORY_OWNERS, SUMMARIES]) {
+    store.marks!.set(mark, 'done')
+  }
   let [person, other, space, session, hidden, entry] = Array.from(
     { length: 6 },
     id,
@@ -69,7 +72,7 @@ test('members and guests can read whole Operator sessions while oracle quarantin
 
 let [person, other, space, subject] = Array.from({ length: 4 }, id)
 let base = await operatorStore(durable())
-let kept = new Map<string, string>()
+let kept = new Map([[SUMMARIES, 'done']])
 let marks = {
   del: (k: string) => void kept.delete(k),
   get: (k: string) => kept.get(k),

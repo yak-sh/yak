@@ -3,6 +3,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy } from './operator-access.ts'
+import { SUMMARIES } from './operator-summary-move.ts'
 import { spaceOf, type Store } from './operator-root.ts'
 import type { Give } from './operator-given.ts'
 import { conversationTask, taskPart } from './task-rows.ts'
@@ -138,6 +139,10 @@ export let reviewTasks = async (
   let next = marks.get(NEXT)
   if (next == 'idle') return null
   if (Number(next) > now) return Number(next)
+  // Until the store's summaries are named, a member is shown no task without
+  // an owner (./operator-access.ts `sight`): reviewed now, each would be
+  // remembered as seen with nobody having looked at it.
+  if (marks.get(SUMMARIES) != 'done') return now + 60_000
   let space = await spaceOf(store)
   if (!space) return null
   let previous = seen(marks)

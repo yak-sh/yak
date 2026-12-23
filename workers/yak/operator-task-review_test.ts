@@ -167,3 +167,28 @@ test('finishing a prerequisite and reopening a task release work, closing alone 
   equal(closed, released)
   equal(reopened.length, 3)
 })
+
+// A store that has yet to name its summaries shows a member no shared task.
+let owing = operatorMemory(), owed = new Map<string, string>()
+let late: string[] = []
+spacedAt({ g: owing.g, marks: owed }, space)
+let [unseen] = await working(owing, { person, member: true }, 'task_new', {
+  title: 'Order new hymnals',
+})
+let lateReview = (now: number) =>
+  reviewTasks(
+    { g: owing.g, marks: owed },
+    () => Promise.resolve(person),
+    (_, words) => Promise.resolve(!!late.push(words)),
+    now,
+  )
+
+test('a task waits for its review until the store can show it', async () => {
+  let again = await lateReview(1)
+  equal(late, [])
+  ok(again != null && again > 1)
+  owed.set(SUMMARIES, 'done')
+  await lateReview(again!)
+  equal(late.length, 1)
+  ok(late[0].includes(unseen.entity.eid))
+})
