@@ -2,7 +2,14 @@
 // before failing, and each new stub permits only one call.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
-import { operatorDoor, WALKED, WALKTHROUGH, wiped } from './build-door.ts'
+import { operatorInspect } from '@yaks/platform/operator-inspect'
+import {
+  operatorDoor,
+  storeInspect,
+  WALKED,
+  WALKTHROUGH,
+  wiped,
+} from './build-door.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -194,14 +201,18 @@ test('the Operator work listing retries opaque failures on a fresh stub', async 
     Response.json({ message: opaque().message }, { status: 500 }),
     new Response(opaque().message, { status: 502 }),
     interrupted(opaque()),
-    Response.json([{ open: 'chat' }]),
+    Response.json([{
+      entity: { eid: 'row' },
+      operatorInspect: { work: [{ open: 'chat' }] },
+    }]),
   ])
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
-  let args = { everyone: true }
+  let args = { q: operatorInspect({ space: space.eid, read: 'work' }) }
   let admin = { ...who, administrative: true }
   assertEquals(
-    await settled(operatorDoor(env, space, admin, 'work', args)),
-    [{ open: 'chat' }],
+    (await settled(storeInspect(env, space, admin, { read: 'work' })))
+      .map((w) => w.open),
+    ['chat'],
   )
   assertEquals(ns.gets.length, 5)
   assertEquals(ns.sent.map((s) => s.body), Array(5).fill(JSON.stringify(args)))
@@ -218,7 +229,7 @@ test('the Operator work listing propagates a persistent internal failure', async
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
   assertStrictEquals(
     await assertRejects(() =>
-      settled(operatorDoor(env, space, who, 'work', {}))
+      settled(storeInspect(env, space, who, { read: 'work' }))
     ),
     last,
   )

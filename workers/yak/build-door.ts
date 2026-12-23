@@ -25,6 +25,12 @@ import {
 } from '@yaks/platform/person-said'
 import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
 import {
+  type Inspected,
+  inspectedOf,
+  type Inspecting,
+  operatorInspect,
+} from '@yaks/platform/operator-inspect'
+import {
   type Joined,
   joinedOf,
   type Joining,
@@ -569,6 +575,37 @@ export let storeRepairs = async (
       { [KEPT]: '1' },
     ) as Bundle[],
   )
+
+/** What the platform's admin inspects of the space's Operator, whoever's it is
+ * (@yaks/platform/operator-inspect). Listing everyone's work is audited. */
+export let storeInspect = async <K extends Inspecting['read']>(
+  env: Env,
+  space: Space,
+  who: Who,
+  asked: Omit<Inspecting, 'space'> & { read: K },
+): Promise<NonNullable<Inspected[K]>> => {
+  if (asked.read == 'work') {
+    await audit(stamping(env), who, {
+      operation: 'operator_work',
+      space: space.eid,
+    })
+  }
+  let found = inspectedOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'query',
+      { q: operatorInspect({ ...asked, space: space.eid }) },
+      { readOnly: true },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )[asked.read]
+  if (!found) {
+    throw rejected(403, "Only the platform's admin inspects an Operator.")
+  }
+  return found
+}
 
 /** The space's Operator store as `who` reads it, for a read written over a
  * graph (@yaks/platform/operator-record `recordStatuses`): each of its reads

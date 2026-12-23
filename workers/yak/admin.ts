@@ -183,8 +183,9 @@ import {
 } from '@yaks/platform/provider-credits'
 import { ELEVENLABS } from '@yaks/speech'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
-import { builderOf, operatorDoor } from './build-door.ts'
-import { type Listed, listed, type Worked } from '@yaks/platform/operator-view'
+import { builderOf, storeInspect } from './build-door.ts'
+import { type Listed, listed } from '@yaks/platform/operator-view'
+import type { Inspecting } from '@yaks/platform/operator-inspect'
 import {
   ADMIN,
   ADMIN_CONNECTIONS,
@@ -716,15 +717,14 @@ let vouch = (person: string) => ({
 })
 
 // A space's Operator, asked as the admin: its answer, or what kept it from one.
-let asking = (
+let asking = <K extends Inspecting['read']>(
   env: Env,
   space: Space,
   person: string,
-  path: string,
-  args: unknown,
+  asked: Omit<Inspecting, 'space'> & { read: K },
 ) =>
-  operatorDoor(env, space, vouch(person), path, args).catch((e) => {
-    caught(e, { request: `admin operator ${path}` })
+  storeInspect(env, space, vouch(person), asked).catch((e): Error => {
+    caught(e, { request: `admin operator ${asked.read}` })
     return e instanceof Error ? e : new Error(String(e))
   })
 let failed = (e: Error) => empty(`The Operator could not be read: ${e.message}`)
@@ -735,11 +735,11 @@ let spendingRead = async (
   person: string,
   open?: string,
 ) => {
-  let spending = await asking(env, space, person, 'spending', {
-    everyone: true,
+  let spending = await asking(env, space, person, {
+    read: 'spending',
     details: true,
     open,
-  }) as Spending | Error
+  })
   if (spending instanceof Error) return spending
   let missing =
     spending.requests?.filter((r) =>
@@ -781,10 +781,8 @@ let operatorPage = async (
       href: `${to}${tested(d)}`,
       [NAMES]: said,
     }, said)
-  let ask = (path: string, args: unknown) =>
-    asking(env, space, person, path, args)
   if (!open) {
-    let items = await ask('work', { everyone: true }) as Worked[] | Error
+    let items = await asking(env, space, person, { read: 'work' })
     return desk(
       d,
       {
@@ -848,9 +846,7 @@ let sessionsPage = async (
   let spaces = await activeSpaces(dir, d.tests, d.ready, SPACES, OPERATORS)
   let asked = await Promise.all(spaces.map(async (r) => ({
     r,
-    items: await asking(env, spaceOf(r), person, 'work', { everyone: true }) as
-      | Worked[]
-      | Error,
+    items: await asking(env, spaceOf(r), person, { read: 'work' }),
   })))
   let all = asked
     .flatMap(({ r, items }) =>

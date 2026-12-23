@@ -1,3 +1,4 @@
+import { inspectAsked, inspectRow } from '@yaks/platform/operator-inspect'
 import { line } from '@yaks/query'
 import { meta } from './speaks.ts'
 import { TOOLS } from './tools.ts'
@@ -263,9 +264,14 @@ test('the admin sessions page recovers a space listing without auditing it twice
     get: (name) => {
       let stub = builder.get(name)
       return {
-        fetch: (req) => {
-          if (new URL(req.url).pathname == '/operator/work') {
-            if (name != eid) return Promise.resolve(Response.json([]))
+        fetch: async (req) => {
+          let asked = new URL(req.url).pathname == '/api/query'
+            ? inspectAsked((await req.clone().json()).q)
+            : undefined
+          if (asked?.read == 'work') {
+            if (name != eid) {
+              return Response.json([inspectRow(asked, { work: [] })])
+            }
             if (++sends == 1) {
               throw new Error('internal error; reference = moving')
             }
