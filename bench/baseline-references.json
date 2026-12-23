@@ -203,8 +203,15 @@
           ]
         },
         "benches": [
+          "hook/SubagentStart"
+        ]
+      },
+      {
+        "reference": "f5373ba48acea3ac7cb42ed649b4becc1197d2c0",
+        "kind": "recorded",
+        "source": "bench:ratchet --slower at f5373ba48 (T-128313): about 1 ms more CPU in each since 04b25fc03 is accepted, with no single cause left to remove",
+        "benches": [
           "hook/SessionStart",
-          "hook/SubagentStart",
           "hook/SessionEnd"
         ]
       }

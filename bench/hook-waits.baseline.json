@@ -11,9 +11,9 @@
       "name": "hook/SessionStart",
       "unit": "ms",
       "better": "lower",
-      "median": 19.804000000000087,
-      "reference": "04b25fc039042d19f556445882b2dceb0d0950e6",
-      "tolerance": 0.311
+      "median": 20.14099999999962,
+      "reference": "f5373ba48acea3ac7cb42ed649b4becc1197d2c0",
+      "tolerance": 0.95
     },
     {
       "name": "hook/SubagentStart",
@@ -27,8 +27,8 @@
       "name": "hook/SessionEnd",
       "unit": "ms",
       "better": "lower",
-      "median": 12.780999999999949,
-      "reference": "04b25fc039042d19f556445882b2dceb0d0950e6",
+      "median": 13.048000000000684,
+      "reference": "f5373ba48acea3ac7cb42ed649b4becc1197d2c0",
       "tolerance": 0.95
     },
     {
