@@ -5188,13 +5188,14 @@ let indexedRelation = (
           // so a row without it is passed over before its entity is read: a
           // session's 127,823 entries each read theirs to find none
           // `droppable`, 650 ms where 40 will do (bug 8276600f). One nearly
-          // every row wears turns none away, and is probed after. A path's
-          // seek finds few rows, fewer than telling the two apart may read.
+          // every row wears turns none away, and is probed after. Only an
+          // equality asks: a path's seek or a range may find few rows or none,
+          // fewer than telling the two apart reads (bug c5fa5c67).
           root.index
             ? probed(
               ctx,
               ctx.present,
-              root.pred &&
+              root.pred && opOf(root.pred) == '' &&
                 ctx.rarest?.([root.comp, ctx.present]) == ctx.present
                 ? ctx.d.ownerKey(root.comp)
                 : undefined,
