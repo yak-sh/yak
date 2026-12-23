@@ -39,7 +39,13 @@ import {
   filed,
   reported,
 } from '@yaks/workerd/defects'
-import { behind, refuses, settled, stamp } from '@yaks/platform/running'
+import {
+  behind,
+  refuses,
+  settled,
+  stamp,
+  type Version,
+} from '@yaks/platform/running'
 import { confirmedRefusal } from '@yaks/platform/query-line'
 import { borrows } from '@yaks/reach'
 import { type Refusal, refuse } from '@yaks/api'
@@ -143,8 +149,10 @@ export type Dispatch = import('@yaks/platform/app-outbound').Dispatch<Calling>
 /** What the dispatch namespace hands its outbound Worker for every fetch a
  * script makes: who calls out (@yaks/egress `Caller`), and when the request
  * that ran the script stops waiting, in ms since the epoch, so a call back
- * into the platform is answered before then (app-outbound.ts `callerLeft`). */
-export type Calling = Caller & { until?: number }
+ * into the platform is answered before then (app-outbound.ts `callerLeft`),
+ * and the deploy that ran the script, so an older one its call reaches knows
+ * it is behind (app-outbound.ts `lagging`). */
+export type Calling = Caller & { until?: number; ran?: Version }
 
 /** The store the git object graph lives in (git.ts, D-34943). One object for
  * the whole platform, because a git object is named by its own bytes: the same

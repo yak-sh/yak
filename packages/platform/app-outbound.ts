@@ -1,6 +1,10 @@
 import { apex, type Host } from './host.ts'
 import { bearing, queryRequest } from './routes.ts'
-import { type Bound, TIME_LEFT, timeLeft } from '@yaks/workerd/fetch'
+import { newer, type Version } from './running.ts'
+import { type Bound, readable, TIME_LEFT, timeLeft } from '@yaks/workerd/fetch'
+import { headed } from '@yaks/workerd/upgrade'
+import { jittered, retried } from '@yaks/durable-object/resets'
+import { type Clock, system } from '@yaks/fp'
 
 export let upgrading = (req: Request): boolean =>
   req.headers.get('upgrade')?.toLowerCase() === 'websocket'
@@ -86,6 +90,72 @@ export let callerLeft = (
   let headers = new Headers(req.headers)
   headers.set(TIME_LEFT, String(left))
   return new Request(req, { headers })
+}
+
+let BEHIND = 'x-yak-behind'
+
+/** The answer to an app's call, marked when it refuses the call (400 to 404)
+ * and the kernel giving it is an older deploy than the one that ran the app:
+ * the newer one may admit what this one does not know (bug 7e4c0e69, a
+ * preview link). Only two versions of one Worker compare: a sibling deployed
+ * from the same commit always has its own upload time. */
+export let lagging = (
+  answer: Response,
+  ran: Version | undefined,
+  mine: Version | null,
+): Response => {
+  if (answer.status < 400 || answer.status > 404) return answer
+  if (!ran || ran.worker != mine?.worker || !newer(ran, mine)) return answer
+  let headers = new Headers(answer.headers)
+  headers.set(BEHIND, '1')
+  return headed(answer, headers)
+}
+
+class Behind extends Error {
+  answer: Response
+  constructor(answer: Response) {
+    super('an older deploy refused a call from a newer one')
+    this.answer = answer
+  }
+}
+
+/** Send an app's read again, pausing between sends (`retried`), while an older
+ * deploy than the one that ran the app refuses it (`lagging`). The last
+ * refusal answers once the next pause, and a send as long as the last one,
+ * would reach `until` (ms since the epoch), when the app's own caller stops
+ * waiting. A write keeps its one send. */
+export let caughtUp = async (
+  send: () => Promise<Response>,
+  req: Request,
+  until: number | undefined,
+  time: Clock = system,
+): Promise<Response> => {
+  let last: Behind
+  let took = 0
+  try {
+    return await retried(
+      async () => {
+        let at = time.now()
+        let answer = await send()
+        took = time.now() - at
+        if (!answer.headers.has(BEHIND)) return answer
+        throw last = new Behind(answer)
+      },
+      readable(req),
+      (e) => e instanceof Behind,
+      async (next) => {
+        if (until == null || time.now() + next + took >= until) throw last
+        await last.answer.body?.cancel()
+        await jittered(time)(next)
+        req.signal.throwIfAborted()
+      },
+    )
+  } catch (e) {
+    if (!(e instanceof Behind)) throw e
+    let headers = new Headers(e.answer.headers)
+    headers.delete(BEHIND)
+    return headed(e.answer, headers)
+  }
 }
 
 type DispatchOptions<Caller> = {

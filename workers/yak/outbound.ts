@@ -49,7 +49,8 @@ import { directory, directoryOf } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { manageAt } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
-import { appRequest, callerLeft } from '@yaks/platform/app-outbound'
+import { appRequest, callerLeft, lagging } from '@yaks/platform/app-outbound'
+import { running } from '@yaks/platform/running'
 import type { Calling } from '@yaks/platform/door'
 
 // The outside service's own failure, carried past the catch below unchanged.
@@ -189,9 +190,12 @@ export let fromApp = async (
   // names the source at every platform door, including custom domains. It
   // is answered before the request that ran the worker stops waiting, so a
   // stall in it is filed as ours (defects-runtime.ts `observed`), never as
-  // the app's timeout (bug f8a63358).
+  // the app's timeout (bug f8a63358). While a deploy rolls out, the call can
+  // reach an older kernel than the one that ran the app: its refusal says so,
+  // and yak-out sends a read again (bug 7e4c0e69).
   let now = env.CLOCK?.now() ?? Date.now()
-  return serve(callerLeft(appRequest(req, caller.app), caller.until, now))
+  let asked = callerLeft(appRequest(req, caller.app), caller.until, now)
+  return lagging(await serve(asked), caller.ran, running())
 }
 
 // What a page's request says about the page and the platform, none of which

@@ -88,6 +88,7 @@ import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
 import type { Who } from './session.ts'
 import { browsersOf } from './attribution.ts'
 import type { Dispatch } from '@yaks/platform/door'
+import { running } from '@yaks/platform/running'
 import { failed, noted, refusal } from './unseen.ts'
 import { ours } from './asking.ts'
 import { FILED } from '@yaks/api/refuse'
@@ -865,16 +866,19 @@ export let script = (
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,
   cpuMs = workerLimits.request,
   until?: number,
-) =>
-  dispatch.get(name, {}, {
+) => {
+  let ran = running()
+  return dispatch.get(name, {}, {
     outbound: {
       CALLER: {
         ...outboundCaller(app, who),
         ...until == null ? {} : { until },
+        ...ran ? { ran } : {},
       },
     },
     limits: { cpuMs, subRequests: workerLimits.subRequests },
   })
+}
 
 /** Start the script serving `app`'s release: the wrapper answers, so none of
  * the app's code is asked anything ({@link WARMING}). */
