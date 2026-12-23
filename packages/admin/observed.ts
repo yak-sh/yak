@@ -6,6 +6,7 @@
 // credentials an address carries out of sight (@yaks/tracker/report
 // `redacted`): no addresses or places, and no header but the edge's user agent.
 import { CallError } from '@yaks/tools/errors'
+import { timeOf, windowStart } from '@yaks/tracker/errors'
 import { redacted } from '@yaks/tracker/report'
 import { edge, type Row as Answered, SETS } from '@yaks/cloudflare/edge'
 import {
@@ -58,7 +59,7 @@ let hex = (name: string, value: string | undefined, size: number) => {
 }
 let instant = (name: string, value: string | undefined, fallback: number) => {
   if (value == undefined) return fallback
-  let at = Date.parse(value)
+  let at = timeOf(value)
   if (!Number.isFinite(at)) {
     throw new CallError(
       name,
@@ -84,12 +85,9 @@ export let reading = (ask: Ask, now: number): Read => {
     throw new CallError('limit', `limit is 1..${MOST}`)
   }
   let until = instant('until', ask.until, now)
-  let since = instant(
-    'since',
-    ask.since,
-    until - (ray || trace ? KEPT : HOUR),
-  )
-  if (since >= until) throw new CallError('since', 'since is before until')
+  let since = ask.since == undefined
+    ? until - (ray || trace ? KEPT : HOUR)
+    : windowStart(ask.since, until)
   let filters: Filter[] = [
     ...ray ? [filter('$metadata.rayId', ray)] : [],
     ...trace ? [filter('$metadata.traceId', trace)] : [],

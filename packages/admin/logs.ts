@@ -239,7 +239,7 @@ let letters = async (
   graph: Pick<Graph, 'read' | 'vocab'>,
   from: string,
   end: number,
-  last: string,
+  when: string,
 ): Promise<string[]> => {
   let got = (await graph.read(
     query`!deliver .mail.at>=${from} ?mail ?doc ?archived .limit=1000`,
@@ -258,7 +258,7 @@ let letters = async (
   let title = (b: Bundle) =>
     line((b.doc as Comp | undefined)?.title).slice(0, 80)
   return [
-    `People's letters in the last ${last}: ${paired.length}, answered ${count}` +
+    `People's letters ${when}: ${paired.length}, answered ${count}` +
     (worst
       ? `, median ${span(median!)}, worst ${span(worst.ms)} (${id(worst.of)} ${
         title(worst.of)
@@ -288,6 +288,6 @@ export let errors = async (
   let end = Date.now()
   let report = await trackerErrors(since, options, { fetch, resolved, end })
   if (!graph) return report
-  let { from, last } = windowOf(since, end)
-  return [...report, ...await letters(graph, from, end, last)]
+  let { from, when } = windowOf(since, end)
+  return [...report, ...await letters(graph, from, end, when)]
 }

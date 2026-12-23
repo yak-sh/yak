@@ -1298,7 +1298,7 @@
         },
         "since": {
           "type": "string",
-          "description": "optional duration narrowing bugs by last seen (for example 7d); no time window by default"
+          "description": "optional duration or time narrowing bugs by last seen, such as 7d or 2026-12-22T17:22:08Z; no time window by default"
         },
         "as": {
           "type": "string",
@@ -1325,7 +1325,7 @@
         },
         "since": {
           "type": "string",
-          "description": "the window's start, a timestamp such as 2026-12-07T21:35:39Z; a week back for a ray or trace, else an hour before until"
+          "description": "the window's start: a duration back from until, such as 10m or 6h, or a timestamp such as 2026-12-07T21:35:39Z; a week back for a ray or trace, else an hour before until"
         },
         "until": {
           "type": "string",

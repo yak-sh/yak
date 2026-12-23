@@ -15,7 +15,7 @@
       "input": {
         "since": {
           "type": "string",
-          "description": "Only bugs last seen in this window, such as 10m, 6h or 7d; every unresolved bug by default."
+          "description": "Only bugs last seen in this window: a duration, such as 10m, 6h or 7d, or a time, such as 2026-12-22T17:22:08Z; every unresolved bug by default."
         },
         "resolved": {
           "type": "boolean",

@@ -153,6 +153,8 @@ test('a read it cannot make is refused, naming the input', async () => {
       { since: 'yesterday' },
       { limit: 2001 },
       { since: '2026-12-01T00:00:00Z' },
+      { since: '-1' },
+      { since: '2026-12-08 junk' },
     ]
   ) {
     await assertRejects(() => observe(ask, door, logs().go), CallError)
@@ -255,4 +257,21 @@ test('a window past what firewall events keep reads requests alone and says so',
     head,
     'edge: 0 requests, firewall events are kept 31 days, to 2026-10-29T01:00:00.000Z; sampled, so a missing row proves nothing',
   )
+})
+
+test('since reads a duration back from until, or a time; a zone-less time is UTC', async () => {
+  let until = '2026-12-08T02:20:00Z'
+  let { asked, go } = logs([line], [line])
+  await observe({ since: '10m', until }, door, go)
+  await observe({ since: '2026-12-08T02:10:00Z', until }, door, go)
+  await observe(
+    { since: '2026-12-08 02:10', until: '2026-12-08T02:20' },
+    door,
+    go,
+  )
+  let range = {
+    from: Date.parse('2026-12-08T02:10:00Z'),
+    to: Date.parse(until),
+  }
+  equal(asked.map((q) => q.timeframe), [range, range, range])
 })

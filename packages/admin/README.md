@@ -192,11 +192,12 @@ yaks.app: the platform's and each space's it lists (@yaks/tracker
 `./everywhere`), read in parallel. SPACE names the space whose tracker holds a
 bug, the `--scope` that `bug show` and `bug resolve` take, or `platform`; a
 tracker that could not be read is said on a `Not read` line. There is no time
-window by default; `--since` optionally narrows by last seen. The header counts
-the matching bugs; counts and first seen cover each bug's lifetime. Each row
-says whom the bug reached: people, test accounts only, or no person recorded.
-The last lines time the fixes: the median and worst time to fix (first seen, or
-its regression, to resolved) of the bugs resolved in the window, a week without
+window by default; `--since`, a duration such as `10m` or a time such as
+`2026-12-22T17:22:08Z`, optionally narrows by last seen. The header counts the
+matching bugs; counts and first seen cover each bug's lifetime. Each row says
+whom the bug reached: people, test accounts only, or no person recorded. The
+last lines time the fixes: the median and worst time to fix (first seen, or its
+regression, to resolved) of the bugs resolved in the window, a week without
 `--since`, and how long the oldest open bug has been open. `--resolved` includes
 each resolved bug’s full explanation, for reviewing fixes. Then people's letters
 in the same window: each letter a person wrote to the platform's addresses
@@ -208,6 +209,7 @@ the task the letter filed (@yaks/mail) archives it.
 ```sh
 yak admin errors --as admin
 yak admin errors --since 14d --resolved --as admin
+yak admin errors --since 2026-12-22T17:22:08Z --as admin
 ```
 
 `logs` reads what yaks.app's Workers did, as Workers Logs keeps it for a week,
@@ -216,11 +218,11 @@ with the box's own read-only token: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
 yaks.app account, so the session fixing a bug reads its evidence itself
 (`./observed`, over @yaks/cloudflare `./observability`). A ray answers the whole
 of each trace its request belongs to, across Workers; a trace answers itself; a
-window (`--since`, `--until`, an hour by default) takes `--service`, `--match`
-and `--errors`. Each event is one line, oldest first: its Worker, kind
-(invocation, span or console line), outcome, status, wall and CPU time, message,
-a console line's own fields, and the ray, request, trace, span, Durable Object
-and version ids.
+window (`--since`, a duration such as `10m` or a time; `--until`, a time; an
+hour by default) takes `--service`, `--match` and `--errors`. Each event is one
+line, oldest first: its Worker, kind (invocation, span or console line),
+outcome, status, wall and CPU time, message, a console line's own fields, and
+the ray, request, trace, span, Durable Object and version ids.
 
 A request refused in front of a Worker leaves no line there. So a ray,
 `--hostname` or `--path` also lists what Cloudflare's edge answered in the same
@@ -241,6 +243,7 @@ yak admin logs --ray a6684244dac669cd
 yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp
 yak admin logs --since 2026-12-22T22:35:29Z --until 2026-12-22T22:35:32Z --hostname printbound.net --path /send.ts
 yak admin logs --since 2026-12-22T14:52:00Z --until 2026-12-22T14:56:00Z --match r2_ --slow 5000
+yak admin logs --since 10m --match /api/ai/run --errors
 ```
 
 ## Letters and news to Operators

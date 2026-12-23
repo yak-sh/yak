@@ -23,10 +23,21 @@ let time = (v: unknown): number => {
 let iso = (n: number) => n ? new Date(n).toISOString() : '?'
 
 let UNITS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400 }
+// A duration, as --since takes it: 10m, 6h, 2d, or bare seconds.
+let DURATION = /^(\d+)(s|m|h|d)?$/
+// A time, as --since takes it: a date, then a time and a zone when given. A
+// space may stand for the T between them.
+let TIME =
+  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/
+// A time with no zone is UTC.
+let utc = (value: string) => {
+  let t = value.replace(' ', 'T')
+  return t.includes('T') && !/(Z|[+-]\d{2}:\d{2})$/.test(t) ? `${t}Z` : t
+}
 
 /** Seconds in a window said as 10m, 6h or 2d. */
 export let duration = (since: string): number => {
-  let match = /^(\d+)(s|m|h|d)?$/.exec(since)
+  let match = DURATION.exec(since)
   let seconds = match ? Number(match[1]) * UNITS[match[2] || 's'] : 0
   if (!Number.isSafeInteger(seconds) || seconds <= 0) {
     throw new CallError(
@@ -37,14 +48,48 @@ export let duration = (since: string): number => {
   return seconds
 }
 
-/** A report's window: its length in seconds, its start, and how it was asked. */
-export type Window = { seconds: number; from: string; last: string }
+/** When a window ending at `end` (epoch ms) starts, as --since says it: a
+ * duration back from `end`, or a time. `admin errors` and `admin logs` both read
+ * --since this way. */
+export let windowStart = (since: string, end: number): number => {
+  let at = DURATION.test(since) ? end - duration(since) * 1000 : timeOf(since)
+  if (Number.isNaN(new Date(at).getTime())) {
+    throw new CallError(
+      'since',
+      `--since takes a duration, such as 10m, or a time, such as 2026-12-22T17:22:08Z; not ${since}`,
+    )
+  }
+  if (at >= end) {
+    throw new CallError(
+      'since',
+      `--since must be before ${new Date(end).toISOString()}`,
+    )
+  }
+  return at
+}
 
-/** The window a report covers, ending at `end`: `since` back, or a week. */
+/** A time as --since and --until take it, in epoch ms; NaN for anything else. */
+export let timeOf = (value: string): number =>
+  TIME.test(value) ? Date.parse(utc(value)) : NaN
+
+/** A report's window: where it starts, and how the report says it. */
+export type Window = { from: string; when: string }
+
+/** The window a report covers, ending at `end`: `since` back (see
+ * windowStart), or a week. */
 export let windowOf = (since: string | undefined, end: number): Window => {
-  let seconds = since == undefined ? 7 * 86_400 : duration(since)
-  let from = new Date(end - seconds * 1000).toISOString()
-  return { seconds, from, last: since ?? '7d' }
+  if (since == undefined) {
+    return {
+      from: new Date(end - 7 * 86_400_000).toISOString(),
+      when: 'in the last 7d',
+    }
+  }
+  let from = new Date(windowStart(since, end)).toISOString()
+  let shown = /^\d+$/.test(since) ? `${since}s` : since
+  return {
+    from,
+    when: DURATION.test(since) ? `in the last ${shown}` : `since ${from}`,
+  }
 }
 
 // Every bug a query matches in the tracker `scope` names, a page of 100 at a
@@ -96,10 +141,10 @@ export let errors = async (
   } = {},
 ): Promise<string[]> => {
   let window = '', seen = ''
-  let { seconds, from, last } = windowOf(since, end)
+  let { from, when } = windowOf(since, end)
   if (since != undefined) {
     window = ` .bug.last>=${from} .bug.last<=${new Date(end).toISOString()}`
-    seen = ` last seen in preceding ${seconds}s`
+    seen = ` last seen ${when}`
   }
   let [open, closed] = await Promise.all(
     [
@@ -138,10 +183,10 @@ export let errors = async (
       rows.reduce((n, row) => n + Number(object(row.bug).hits || 0), 0)
     } occurrences, ${rows.length} bugs`,
     worst
-      ? `Time to fix, resolved in the last ${last}: ${count} bug${
+      ? `Time to fix, resolved ${when}: ${count} bug${
         count == 1 ? '' : 's'
       }, median ${span(median!)}, worst ${span(worst.ms)} (${named(worst.of)})`
-      : `Time to fix: no bug resolved in the last ${last}`,
+      : `Time to fix: no bug resolved ${when}`,
   ]
   // Each fix beside the bug it closed, newest first, as its resolver
   // explained it; those resolved before explanations were kept are counted.

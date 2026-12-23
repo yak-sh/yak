@@ -26,7 +26,7 @@ import { amount, perUnit } from '@yaks/platform/price'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { funnelLines } from '@yaks/platform/funnel'
 import { cameFrom, firstApps, firstsLines, weekly } from '@yaks/platform/firsts'
-import { duration } from '@yaks/tracker/errors'
+import { windowStart } from '@yaks/tracker/errors'
 
 import { Refused } from './refusal.ts'
 export { Refused } from './refusal.ts'
@@ -1179,12 +1179,7 @@ export let runs = (
     admin_funnel: verb(async (call) => {
       let a = argsOf(call)
       let since = word(a, 'since') ?? '7d'
-      let from = /^\d+[smhd]?$/.test(since)
-        ? new Date(Date.now() - duration(since) * 1000)
-        : new Date(since)
-      if (isNaN(from.getTime())) {
-        throw new CallError('since', `not a time or a duration: ${since}`)
-      }
+      let from = new Date(windowStart(since, Date.now()))
       let at = await acting(a)
       let [f, d] = await Promise.all([
         funnelNow(at.bearer, from.toISOString()),

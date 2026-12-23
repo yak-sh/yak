@@ -4,7 +4,8 @@ import { equal, ok, test } from '@yaks/testing'
 import { ram } from '@yaks/ram'
 import { door } from '../../workers/tracker/door.ts'
 import { options, platform, store, vocab } from '../../workers/tracker/core.ts'
-import { errors } from './errors.ts'
+import { CallError } from '@yaks/tools/errors'
+import { errors, windowStart } from './errors.ts'
 
 let secret = 'test-only'
 let remote = { url: 'https://tracker.test', secret }
@@ -76,4 +77,59 @@ test('a Worker whose deploy has not reached its object lists no space tracker ye
   let report = await errors(undefined, { remote }, { fetch: older })
   ok(report[0].startsWith('Tracker: 1 unresolved bugs'))
   ok(!report.some((line) => line.startsWith('Not read')))
+})
+
+test('--since takes a duration back or a time, and refuses anything else', () => {
+  let end = Date.parse('2026-12-22T17:30:00Z')
+  equal(windowStart('10m', end), Date.parse('2026-12-22T17:20:00Z'))
+  equal(windowStart('7', end), end - 7_000)
+  equal(
+    windowStart('2026-12-22T17:22:08Z', end),
+    Date.parse('2026-12-22T17:22:08Z'),
+  )
+  equal(
+    windowStart('2026-12-22T17:22', end),
+    Date.parse('2026-12-22T17:22:00Z'),
+  )
+  equal(windowStart('2026-12-22', end), Date.parse('2026-12-22T00:00:00Z'))
+  equal(
+    windowStart('2026-12-22 17:22', end),
+    Date.parse('2026-12-22T17:22:00Z'),
+  )
+  let refused = (since: string) => {
+    try {
+      windowStart(since, end)
+    } catch (error) {
+      return error instanceof CallError
+    }
+    return false
+  }
+  for (
+    let since of [
+      '0',
+      '-1',
+      '1.5m',
+      'forever',
+      '2026-12-22 junk',
+      '2026-13-01T00:00Z',
+      '2026-12-23T00:00Z',
+      '999999999999m',
+    ]
+  ) ok(refused(since), since)
+})
+
+test('the report takes a duration back or a time, and says which', async () => {
+  let end = Date.parse('2026-12-22T17:30:00Z')
+  let since = await errors(
+    '2026-11-01T12:00:00Z',
+    { remote },
+    { fetch: go, end },
+  )
+  ok(since[0].startsWith('Tracker: 1 unresolved bugs'))
+  ok(since[0].includes('last seen since 2026-11-01T12:00:00.000Z'))
+  ok(since.some((line) => line.endsWith('space broke')))
+  ok(!since.some((line) => line.endsWith('platform broke')))
+  let short = await errors('10m', { remote }, { fetch: go, end })
+  ok(short[0].startsWith('Tracker: 0 unresolved bugs'))
+  ok(short[0].includes('last seen in the last 10m'))
 })
