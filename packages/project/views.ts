@@ -34,7 +34,7 @@ export type Waiting = {
   dismissed: boolean
   subject: string
   words: string
-  choices?: { label: string; description?: string }[]
+  choices?: { label: string; description: string }[]
   recommended?: string
   task?: { deadline?: string; blocks?: string[] }
 }
