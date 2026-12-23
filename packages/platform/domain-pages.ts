@@ -263,7 +263,7 @@ let dnsRecords = (all: DnsRecord[]) =>
 // Where a domain's setup stands, until it serves: what is wrong when
 // something is, and the records left to add.
 let setup = (domain: Domain) => [
-  domain.stage == 'pending' && h(
+  domain.stage == 'pending' && web(domain).length > 0 && h(
     Rows.Meta,
     { 'data-domain-stage': 'pending' },
     'Setting up. Make the changes below where this domain’s DNS is managed; this updates as each arrives. DNS usually takes minutes and can take a day.',

@@ -324,13 +324,15 @@ export let pointings = async (
           glance && !h.verified ? null : await standing(env, h)
         ),
       )
-      // A name that takes no record (`forwards`) is never live itself: the
-      // domain is live once every name that serves is. A bare name still on
-      // its old DNS is a step all the same: connecting it is the nameserver
-      // switch.
-      let serves = stood.filter((now) => !now?.forwards)
-      let live = serves.length > 0 &&
-        serves.every((now) => now?.stage == 'active')
+      let left = stood.filter((now) => now?.stage != 'active')
+      let live = !left.length
+      // A name that takes no record (`forwards`) is a bare one sent to www,
+      // and answers here only once its nameservers change.
+      let said = live
+        ? 'Live.'
+        : left.every((now) => now?.forwards)
+        ? unmoved(`www.${domain}`)
+        : 'Not live yet.'
       let pointing: Pointing = glance
         ? {
           ...base,
@@ -339,7 +341,7 @@ export let pointings = async (
           said: live ? 'Live.' : glance.said,
           ...live ? {} : { directions: nextStep(glance, domain) },
         }
-        : { ...base, live, said: live ? 'Live.' : 'Not live yet.' }
+        : { ...base, live, said }
       return [first.eid, pointing] as const
     }))).filter((p) => !!p),
   )
@@ -669,10 +671,9 @@ let statusOf = async (
     ? `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`
     : null
   return {
+    stage: live ? 'active' : 'pending',
     // A name that takes no record redirects nobody, whatever its row is set to.
-    ...now?.forwards
-      ? { status: unmoved(host.to!) }
-      : { stage: live ? 'active' : 'pending' },
+    ...now?.forwards ? { status: unmoved(host.to!) } : {},
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
     ...now?.forwards || live
       ? {}

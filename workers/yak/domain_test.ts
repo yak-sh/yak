@@ -18,6 +18,7 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
+import { unmoved } from '@yaks/platform/domain-settings'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {
   attach,
@@ -809,6 +810,13 @@ let watched = async () => {
           .find((d) => d.name == host)!,
       status: () =>
         agent.tool('domain_status', { space: slug, hostname: host }),
+      // The row of `name` on the Domains page its owner opens.
+      row: async (name: string) => {
+        let page = await k.at('yaks.app', `/manage/${slug}/domains`, {
+          headers: { cookie: owner.cookie },
+        })
+        return parseHTML(await page.text()).document.getElementById(name)!
+      },
     },
   }
 }
@@ -1103,13 +1111,13 @@ test('a bare name that only forwards is restored with its mail, and asks for no 
   }
 })
 
-// A bare name sent to its www name, its DNS at a provider that takes a record
-// at the bare name, so each of the two is set up.
-let paired = async () => {
+// A bare name sent to its www name, its DNS at `ns`: unless told otherwise, a
+// provider that takes a record at the bare name, so each of the two is set up.
+let paired = async (ns = ['ada.ns.cloudflare.com']) => {
   let domain = await watched()
   let { k, host, slug, agent } = domain
   let bare = host.slice('www.'.length)
-  let answers = () => dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  let answers = () => dnsNs(k, bare, ...ns)
   let attach = () =>
     agent.tool('domain_attach', {
       space: slug,
@@ -1149,4 +1157,36 @@ test('attaching again while the nameserver lookup fails keeps the record the per
     await dnsTxt(k, name, value)
   }
   assertEquals((await look.step()).state, 'done')
+})
+
+// As lovedfirst.org stands with its www name attached: the bare name's DNS is
+// at a provider that takes no record there.
+let stranded = await paired([
+  'dns1.namecheaphosting.com.',
+  'dns2.namecheaphosting.com.',
+])
+
+test('a bare name that takes no record keeps its domain waiting until it answers here', async () => {
+  let { k, host: www, bare, attach, held, look } = stranded
+  let step = async () => {
+    let { state, directions } = await look.step()
+    return [state, directions]
+  }
+  let offered = async () =>
+    (await look.row(bare)).querySelector('[data-domain-continue]')?.textContent
+  // The www name's record arrives. The read that finds it live holds both
+  // names, and the next holds only the bare one.
+  let { name, value } = await held()
+  await dnsTxt(k, name, value)
+  let switching = ['unpointed', unmoved(www)]
+  assertEquals(await step(), switching)
+  assertEquals(await step(), switching)
+  assertEquals(await offered(), 'Continue with the Operator')
+  // Its nameservers change, it is given its record, and that arrives.
+  await dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  await attach()
+  let given = (await domainState(k, bare)).ownership_verification!
+  await dnsTxt(k, given.name, given.value)
+  assertEquals((await step())[0], 'done')
+  assertEquals(await offered(), undefined)
 })

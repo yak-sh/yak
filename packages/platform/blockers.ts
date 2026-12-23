@@ -18,8 +18,9 @@
  *   `active`, one step each, read live (`Pointing`): where it stands in one
  *   plain line, and the way to the Operator's conversation, which connects
  *   it. One connected by its nameservers says the one thing left to do, the
- *   switch. A name bought here, or under one, is no step, since the platform
- *   holds its DNS, nor is a name on the platform's own zone.
+ *   switch, as does a bare name that takes no record, once its domain waits
+ *   on nothing else. A name bought here, or under one, is no step, since the
+ *   platform holds its DNS, nor is a name on the platform's own zone.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
