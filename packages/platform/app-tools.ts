@@ -1,3 +1,4 @@
+import * as trash from './app-trash-tools.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
@@ -42,6 +43,7 @@ export type AppWork = {
   recordRestore: (rows: Bundle[]) => Promise<void>
   refreshServing: (app: string) => Promise<unknown>
   attachmentBytes: (space: Space, id: string, who: Who) => Promise<Uint8Array>
+  trash: trash.Trash
   reported: (space?: Space) => void
 }
 
@@ -61,6 +63,7 @@ export let runs = (
   _: unknown,
   { reach, apps }: { reach: Reach; apps: AppWork },
 ): Runs => ({
+  ...trash.runs(apps, (out) => answer(out, apps)),
   store_restore: async (call) =>
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>

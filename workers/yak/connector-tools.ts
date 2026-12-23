@@ -39,6 +39,8 @@ import {
 import { attachmentBytes, attachmentStream } from './attachments.ts'
 import { operatorRecovery } from './build-door.ts'
 import { withdrew } from './withdrawn.ts'
+import { requested } from './confirm.ts'
+import { sharedWords, trash, trashedApp, untrash } from './erase.ts'
 import type { AppWork } from '@yaks/platform/app-tools'
 import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
@@ -71,6 +73,7 @@ import {
   type Ctx,
   inApp,
   inAppRows,
+  inBin,
   inSpace,
   type Out,
   retainedApp,
@@ -312,6 +315,15 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   },
   refreshServing: (app) => withdrew(ctx.env, app),
   attachmentBytes: (space, id, who) => attachmentBytes(ctx.env, space, id, who),
+  trash: {
+    bin: (args, over) => inBin(ctx, args, over),
+    discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),
+    restore: (space, app, who, slug) =>
+      untrash(ctx.env, ctx.dir, space, app, who, slug),
+    sharedWords: (space, app) => sharedWords(ctx.env, ctx.dir, space, app),
+    requestErasure: (space, app) =>
+      requested(ctx.env, ctx.dir, space, ctx.person, trashedApp, app.eid, app),
+  },
   reported,
 })
 

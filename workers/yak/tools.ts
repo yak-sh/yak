@@ -171,7 +171,6 @@ import {
   type Listing,
   mailbox,
   META,
-  META_STORE,
   MODES,
   NO_UPTAKE,
   ranked,
@@ -213,16 +212,9 @@ import { metaOf } from '@yaks/platform/meta'
 // module's own body runs.
 import { tooLong } from './standing.ts'
 import { installWarning } from './installed-icons.ts'
+import { trash } from './erase.ts'
 import { listable } from './shelf.ts'
 import { meta } from './speaks.ts'
-import {
-  restoredAddress,
-  restoredWords,
-  sharedWords,
-  trash,
-  trashedApp,
-  untrash,
-} from './erase.ts'
 import { subdomainBox } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
 import { integrationEid } from '@yaks/connections'
@@ -247,7 +239,6 @@ import {
 } from './gallery.ts'
 import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
-import { requested } from './confirm.ts'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
 import { BUDGET, paid, seconds, spending, workbench } from './sandbox.ts'
@@ -403,7 +394,6 @@ import {
   type Ctx,
   inApp,
   inAppFiles,
-  inBin,
   inSpace,
   noApp,
   type Out,
@@ -6090,107 +6080,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
             ? ''
             : ` — ${lost(`${spaceHost(ctx.env, space.slug)}/${drop}/`)}`
         }`,
-        space,
-      }
-    },
-  },
-  app_delete: {
-    run: async (ctx, args) => {
-      let { space, app, who } = await inBin(ctx, args, true)
-      // The directory lives in the meta space's own app: deleting it would
-      // take every space, app and membership with it, so it is not an app to
-      // throw away, whoever owns `yak`.
-      if (app.store == META_STORE) {
-        throw refuse(
-          'access',
-          'The platform directory cannot be deleted.',
-        )
-      }
-      let restore = `app_restore(app: '${app.eid}') brings it back whole ` +
-        'until an owner confirms permanent erasure.'
-      // Deleting what is already deleted is done: the answer says so, and
-      // how to undo it, so a retry stops here (T-5745).
-      if (app.trashed) {
-        return {
-          text: `${space.slug}/${app.slug} is already in the trash. ${restore}`,
-          space,
-        }
-      }
-      // The mark, and the tool and view lists of everyone in the space
-      // moving with it (erase.ts `trash`, T-33004). Nothing else: the
-      // whole point is that a restore is exact.
-      await trash(ctx.env, ctx.dir, space, app, who)
-      return {
-        text: `${space.slug}/${app.slug} is in the trash. ` +
-          `${
-            url(space, app, ctx.env)
-          } stops answering and its commands have gone ` +
-          'with it; ' +
-          `its slug is free immediately. Nothing it saved was touched. ${restore}`,
-        space,
-      }
-    },
-  },
-  app_restore: {
-    run: async (ctx, args) => {
-      let { space, app, who } = await inBin(ctx, args, true)
-      if (!app.trashed) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} is not in the trash — it is serving at ${
-            url(space, app, ctx.env)
-          }`,
-        )
-      }
-      let previous = app.slug
-      app = await untrash(
-        ctx.env,
-        ctx.dir,
-        space,
-        app,
-        who,
-        args.slug == null ? undefined : fresh(args.slug, 'slug'),
-      )
-      return {
-        text: `${space.slug}/${app.slug} is back` +
-          (app.version
-            ? `: ${
-              url(space, app, ctx.env)
-            } serves again and its tools are yours again. `
-            : '. It has no live version yet. app_files lists its files and drafts. ') +
-          'Everything it saved is ' +
-          'where it was.' + restoredAddress(previous, app.slug) +
-          restoredWords(
-            app.slug,
-            await sharedWords(ctx.env, ctx.dir, space, app),
-          ),
-        space,
-      }
-    },
-  },
-  app_erase: {
-    run: async (ctx, args) => {
-      let { space, app } = owner(await inBin(ctx, args))
-      if (!app.trashed) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} is not in the trash — an app is erased ` +
-            'only from the trash: app_delete puts it there first',
-        )
-      }
-      return {
-        text: `${space.slug}/${app.slug}: ` +
-          await requested(
-            ctx.env,
-            ctx.dir,
-            space,
-            ctx.person,
-            trashedApp,
-            app.eid,
-            app,
-          ) +
-          `\napp_restore(app: '${app.eid}') still brings it back until they ` +
-          'press it.',
         space,
       }
     },
