@@ -37,6 +37,23 @@ test('a relayed participant cannot silently borrow a stored hero lifetime', () =
   equal(error.message.includes('sync: server, durable: forever in vale'), true)
   equal(homes.participant.props, {})
 })
+test("a copy keeps a word that differs from the space's as its own", () => {
+  for (
+    let next of [
+      borrowed({ sync: 'peers', durable: 'connection' }),
+      borrowed({ properties: { run: { type: 'number' } } }),
+    ]
+  ) {
+    let typed: Homes = {
+      participant: {
+        ...homes.participant,
+        props: { run: { type: 'string' } },
+      },
+    }
+    let split = homed(next, typed, true)
+    equal([split.mine.$defs, split.uses, split.grows], [next.$defs, {}, {}])
+  }
+})
 test('a duration mismatch is refused even when synchronization matches', () => {
   assertThrows(
     () => homed(borrowed({ sync: 'peers', durable: 'connection' }), peers),

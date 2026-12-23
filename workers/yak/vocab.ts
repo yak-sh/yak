@@ -613,6 +613,40 @@ export type Homes = Record<
   { at: string; props: Record<string, PropSchema>; schema?: PropSchema }
 >
 
+// How a manifest's word differs from its home's, which no borrower may: its
+// lifetime (a name does not override it, or a relayed cursor silently becomes
+// stored data) or a property's type.
+let clashes = (
+  name: string,
+  schema: PropSchema,
+  home: Homes[string],
+): string | undefined => {
+  let declaredSync = syncValue(schema.sync)
+  let homeSync = syncValue(home.schema?.sync)
+  let declaredDurable = durableValue(schema.durable)
+  let homeDurable = durableValue(home.schema?.durable)
+  let sameDurable = declaredDurable == homeDurable ||
+    (ms(declaredDurable) != null && ms(declaredDurable) == ms(homeDurable))
+  if (declaredSync != homeSync || !sameDurable) {
+    return `${name} declares sync: ${declaredSync}, durable: ${declaredDurable} ` +
+      `here, but sync: ${homeSync}, durable: ${homeDurable} in ${home.at}, where ${name} lives — ` +
+      'a borrowed component keeps its home’s lifetime; use a distinct name for a different aspect'
+  }
+  for (let [prop, s] of Object.entries(schema.properties ?? {})) {
+    let had = home.props[prop]
+    if (had && !same(had, s)) {
+      return `${name}.${prop} is ${wordOf(s)} here and ${
+        wordOf(had)
+      } in ${home.at}, ` +
+        `where ${name} lives — a property keeps the type its rows were written ` +
+        `under, so declare ${prop} as ${
+          wordOf(had)
+        } as ${home.at} does, or give ` +
+        'this one a property name of its own'
+    }
+  }
+}
+
 /**
  * A manifest split by home. A word another app in the space already declares
  * is not a second declaration but a use (T-32728): nothing is planted here,
@@ -626,14 +660,17 @@ export type Homes = Record<
  * alone: `search` and every other keyword belong to the property, and the store
  * that plants it is the one that reads them (T-37546).
  *
- * A conflicting lifetime is refused before growth. A shape conflict — the same property with two types —
- * because the rows already written under the home's type are the record of
- * what that property is, and no manifest may rewrite them.
+ * A word whose contract differs from its home's is refused before any growth:
+ * another lifetime, or the same property with another type, since the rows
+ * already written under the home's type are the record of what that property
+ * is, and no manifest may rewrite them. With `apart`, such a word stays this
+ * app's own instead: a copy of a published app, whose installer can edit
+ * neither manifest, keeps its own table of it beside the home's.
  *
  * A manifest that says `local` keeps every word its own store's, homes or
  * none: nothing is borrowed, so nothing is grown or refused elsewhere.
  */
-export let homed = (next: VocabDoc, homes: Homes) => {
+export let homed = (next: VocabDoc, homes: Homes, apart = false) => {
   if (next.local) homes = {}
   let mine: Record<string, PropSchema> = {}
   let uses: Record<string, string> = {}
@@ -645,39 +682,16 @@ export let homed = (next: VocabDoc, homes: Homes) => {
       mine[name] = schema
       continue
     }
-    // A name does not override its home's lifetime. Refuse before any
-    // properties are grown: otherwise a relayed cursor can silently become
-    // stored data (or the reverse) merely because another app named it first.
-    let declaredSync = syncValue(schema.sync)
-    let homeSync = syncValue(home.schema?.sync)
-    let declaredDurable = durableValue(schema.durable)
-    let homeDurable = durableValue(home.schema?.durable)
-    let sameDurable = declaredDurable == homeDurable ||
-      (ms(declaredDurable) != null && ms(declaredDurable) == ms(homeDurable))
-    if (declaredSync != homeSync || !sameDurable) {
-      throw refuse(
-        'arguments',
-        `vocab.json: ${name} declares sync: ${declaredSync}, durable: ${declaredDurable} ` +
-          `here, but sync: ${homeSync}, durable: ${homeDurable} in ${home.at}, where ${name} lives — ` +
-          'a borrowed component keeps its home’s lifetime; use a distinct name for a different aspect',
-      )
+    let clash = clashes(name, schema, home)
+    if (clash) {
+      if (!apart) throw refuse('arguments', `vocab.json: ${clash}`)
+      mine[name] = schema
+      continue
     }
     uses[name] = home.at
     let add: Record<string, PropSchema> = {}
     for (let [prop, s] of Object.entries(schema.properties ?? {})) {
-      let had = home.props[prop]
-      if (had && !same(had, s)) {
-        throw refuse(
-          'arguments',
-          `vocab.json: ${name}.${prop} is ${wordOf(s)} here and ${
-            wordOf(had)
-          } in ${home.at}, where ${name} lives — a property keeps the type its ` +
-            `rows were written under, so declare ${prop} as ${
-              wordOf(had)
-            } as ${home.at} does, or give this one a property name of its own`,
-        )
-      }
-      if (!had) add[prop] = s
+      if (!home.props[prop]) add[prop] = s
     }
     if (Object.keys(add).length) {
       grows[home.at] = { ...grows[home.at], [name]: add }
@@ -718,7 +732,8 @@ export let lending = async <D extends VocabDoc>(
         schema: defs[name] ?? current[name],
       }]),
     )
-    let borrowed = homed(peer, words)
+    // A peer whose word differs keeps its own and borrows nothing.
+    let borrowed = homed(peer, words, true)
     for (let name of Object.keys(borrowed.uses)) {
       let props = borrowed.grows[slug]?.[name]
       if (defs[name] && !props) continue

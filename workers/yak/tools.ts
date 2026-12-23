@@ -1630,6 +1630,7 @@ let fits = async (
       accepted,
     ),
     homes,
+    !!app.installed,
   )
   grew(mine, split.mine)
 }
@@ -2039,7 +2040,7 @@ let published = async (
     vocabFile,
     accepted,
   )
-  let split = homed(manifest, homes)
+  let split = homed(manifest, homes, !!app.installed)
   uses = split.uses
   // A word @yaks/people keeps that this app means something else by: its
   // sign-ups leave those rows alone, which the answer says (T-161957).
@@ -9365,10 +9366,6 @@ let OURS: Row[] = [
       let accepted = Object.keys(
         appDoc(said.source ?? {}, said.file).$defs ?? {},
       )
-      if (said.source != null && !walled) {
-        let { homes } = await homesIn(ctx, space, s)
-        homed(appDoc(said.source, said.file), homes)
-      }
       // The app row, born the way app_new writes one — its own eid, so its own
       // handle and its own store — plus the pin that says where the code came
       // from and which version it took. Its access is the published app's: an
