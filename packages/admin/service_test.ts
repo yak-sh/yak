@@ -5,6 +5,8 @@
 // gets none. Each deploy a look shows is timed once, and
 // slower deploys, or a home page that does not answer, are reported.
 import { equal, match, ok, test } from '@yaks/testing'
+import { assertRejects } from '@std/assert'
+import { ramVault, secretEid } from '@yaks/secrets'
 import { system } from '@yaks/fp'
 import { type Graph, graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
@@ -16,6 +18,7 @@ import { BOUND, type Build, firstShown, LATE, SLOW, WINDOW } from './catchup.ts'
 import { GitFailure } from './deploys.ts'
 import { adminDoc } from './vocab.ts'
 import {
+  box,
   type Doors,
   mainHead,
   OUTAGE,
@@ -27,6 +30,46 @@ import {
 import { Unavailable } from '@yaks/cloudflare/api'
 import { PENDING } from '@yaks/cloudflare/hook'
 import { versionMessage } from '@yaks/cloudflare/wrangler'
+
+test('deploy catch-up reads versions with its vault token, not Wrangler’s sign-in', async () => {
+  let vault = ramVault()
+  let calls: unknown[] = []
+  let noFetch: typeof fetch = () => {
+    throw new Error('Unexpected HTTP request')
+  }
+  let doors = box(
+    {},
+    new AbortController().signal,
+    {
+      vault,
+      graph: {} as Host['graph'],
+      config: {} as Host['config'],
+    },
+    '/checkout',
+    noFetch,
+    (_root, args, _stopping, options) => {
+      calls.push([args, options?.login])
+      return Promise.resolve(JSON.stringify({
+        result: { annotations: { 'workers/message': 'deployed main' } },
+      }))
+    },
+  )
+  await assertRejects(
+    () => doors.said('v1'),
+    Error,
+    'is not in this box’s vault',
+  )
+  equal(calls, [])
+  vault.seal(secretEid('CLOUDFLARE_ADMIN_TOKEN'), {
+    handle: 'fixture',
+    value: 'workers-token',
+  })
+  equal(await doors.said('v1'), 'deployed main')
+  equal(calls, [[
+    ['versions', 'view', 'v1', '--json'],
+    { CLOUDFLARE_API_TOKEN: 'workers-token' },
+  ]])
+})
 
 // The words the catch-up writes, and the entity they sit on.
 let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({

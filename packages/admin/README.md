@@ -641,7 +641,8 @@ yak admin push apps/mail --space reviewer --as reviewer --message "Send one remi
 Every push to main is meant to deploy yaks.app through Workers Builds, and
 sometimes Builds starts no build for a push at all. The **deploy catch-up** is
 this plugin's service: it notices main's head is not live and starts main's
-build itself, and it times every deploy.
+build itself, and it times every deploy. Wrangler reads deployment and version
+metadata with `CLOUDFLARE_ADMIN_TOKEN`.
 
 Each minute it reads main's head from origin. Once origin first showed the head
 (its push, to within a look) `LATE` (3 minutes; Builds queues a build within

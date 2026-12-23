@@ -7,8 +7,7 @@
 // yak serves from wrangler, and compares the two in this checkout's git
 // through the build's watch paths. Wrangler is asked only about a late head
 // that is not yet live, or which commit a version yaks.app newly answers with
-// is: its OAuth refresh rewrites one shared file without a lock (deploys.ts
-// `deploymentLists`), so its readers stay rare. Whether
+// is. These reads use the box’s scoped Workers token. Whether
 // Builds is running the head's build, or when it failed, is read from the
 // check run Builds keeps on the commit in GitHub, `Workers Builds: yak`, which
 // is in progress from the moment the build runs until it ends. `gh` reads it
@@ -95,6 +94,7 @@ import {
   rowsIn,
   sourceOf,
   type Version,
+  workersLogin,
   wrangler,
 } from './deploys.ts'
 import { directDeploy } from './direct-deploy.ts'
@@ -293,6 +293,7 @@ export let box = (
   host: Pick<Host, 'graph' | 'vault' | 'config'>,
   dir = checkout,
   go: typeof fetch = fetch,
+  wrangle = wrangler,
 ): Doors => {
   let run = (args: string[]) => needGit(dir, args, stopping)
   let blob = async (spec: string) => {
@@ -308,7 +309,11 @@ export let box = (
     return r.stdout
   }
   let wrangled = async (args: string[]) =>
-    JSON.parse(await wrangler(dir, [...args, '--json'], stopping))
+    JSON.parse(
+      await wrangle(dir, [...args, '--json'], stopping, {
+        login: await workersLogin(host.vault),
+      }),
+    )
   // A commit this checkout lacks comes with its trees, never its blobs.
   let have = async (sha: string) => {
     if ((await git(dir, ['cat-file', '-e', `${sha}^{commit}`], stopping)).ok) {

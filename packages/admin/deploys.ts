@@ -6,6 +6,7 @@ import * as systemProcess from '@yaks/process/system'
 import type { Ran } from '@yaks/git/land'
 import { CallError, Interrupted } from '@yaks/tools/errors'
 import { sleep } from '@yaks/fp'
+import { reveal, type Vault } from '@yaks/secrets'
 import {
   failure,
   logged,
@@ -423,6 +424,15 @@ type Output = StepResult & { stdout: string }
  * `CLOUDFLARE_API_TOKEN` (./tools.ts `cloudflare`), so Cloudflare's audit log
  * names that token. */
 export type Login = Record<string, string>
+
+/** The account-scoped Workers token. Refuse a missing token rather than let
+ * an unattended command pick up the person's Wrangler sign-in. */
+export let workersLogin = async (vault: Vault): Promise<Login> => {
+  let name = 'CLOUDFLARE_ADMIN_TOKEN'
+  let token = await reveal(vault, name)
+  if (!token) throw new Error(`${name} is not in this box’s vault`)
+  return { CLOUDFLARE_API_TOKEN: token }
+}
 
 // One run of a platform command, its stderr as `output` for `transient`.
 let ran = async (

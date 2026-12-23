@@ -107,6 +107,7 @@ import {
   rollback,
   servedWith,
   table,
+  workersLogin,
 } from './deploys.ts'
 import type { Copying } from './copy.ts'
 import { copyThread } from './copy_thread.ts'
@@ -149,8 +150,6 @@ let CHECKS_SPACE = 'checks'
 // The vault name a machine's tunnel token is kept under, which the box's
 // config names for @yaks/tunnel's service.
 let TUNNEL_TOKEN = 'TUNNEL_TOKEN'
-// The admin's Cloudflare API token, minted for the five platform verbs.
-let ADMIN_TOKEN = 'CLOUDFLARE_ADMIN_TOKEN'
 // The box's own token for Workers Logs: Workers Observability read, no more.
 let LOGS_TOKEN = 'CLOUDFLARE_WORKERS_LOGS_TOKEN'
 // And for what the zone's edge answered: Analytics Read on that zone.
@@ -462,13 +461,7 @@ export let runs = (
   // names the token, not the person.
   let cloudflare = async (a: Args): Promise<Login> => {
     if ((await platform(a)).address != ADMIN) return {}
-    let token = await reveal(host.vault, ADMIN_TOKEN)
-    if (!token) {
-      throw new Error(
-        `${ADMIN_TOKEN} is not in this box’s vault: the admin's Cloudflare commands run with it`,
-      )
-    }
-    return { CLOUDFLARE_API_TOKEN: token }
+    return workersLogin(host.vault)
   }
   let verb = (run: Verb) => async (call: Bundle, graph: Graph) => {
     let keep: Bundle[] = []
