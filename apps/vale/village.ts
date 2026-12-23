@@ -274,6 +274,7 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
       let ask = {
         entry: { session: talk.of(g.id) },
         content: { body: said(f.sheet.name, words) },
+        // By name: a page holds no model rows, so the store places it.
         using: { model: CHAT, effort: 'low' },
         sending: { instructions, window: WINDOW },
       }
