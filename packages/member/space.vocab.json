@@ -1,0 +1,146 @@
+{
+  "$id": "urn:uuid:42bc0dd5-a42f-46f5-9a52-04160c30c5be",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "member tools",
+  "$defs": {
+    "member_add": {
+      "tool": true,
+      "role": "owner",
+      "destructive": false,
+      "openWorld": true,
+      "title": "Invite someone",
+      "step": {
+        "doing": "Inviting %{name}…",
+        "done": "Invited %{name}",
+        "icon": "send",
+        "by": {
+          "name": {
+            "": {
+              "doing": "Inviting %{email}…",
+              "done": "Invited %{email}"
+            }
+          }
+        }
+      },
+      "description": "Invite someone by email address, or a confirmed friend by friend (their person id from friend_list). When the person has no email for them, pass only their phone or only their name: nothing is sent, and the answer is an invite link to text or share, which joins the first person to open it and sign in, once. An editor writes, a viewer only reads, and an owner can manage billing, Selling, connections, and people. Spaces can have multiple owners with the same permissions. Name the app and that one app is all they get, its page and its data (how a player joins one game, or a household one list); leave it out and they join the space, reaching every app in it. They are mailed an invitation, and nothing is theirs until they accept with its one click, which also signs them in with that address, no code needed. note puts the person's own line or two at the top of that email, quoted as theirs (\"the potluck list for Saturday\"), which is what gets an invitation opened. name, whenever you know it, is what their apps show beside what they write; left out, they go by the front of their address until they change it in their own settings. Nothing to install, no account to make first. Only an owner may invite. For an app everyone with the link may write to without signing in, set access 'open' (app_set) instead. Inviting someone who already accepted changes their role and sends nothing. Invitations never count against the space's monthly emails, and one person may send 50 per hour. Returns the role and scope; an emailed invitation's accept link goes only to the invited address, so there is none to pass on, while an invite link is returned to give them. If delivery fails, calling again sends it. Someone new to yaks.app who signs up by accepting it and builds their first app gives the inviter's own space one more free month of the Plus plan, as the person's own invite (https://yaks.app/manage/account/invite) does. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "friend": {
+          "type": "string",
+          "description": "a confirmed friend, by the person id friend_list gives them, in place of an email"
+        },
+        "email": {
+          "type": "string",
+          "description": "their email address, when they are not a friend"
+        },
+        "phone": {
+          "type": "string",
+          "description": "their phone number, when that is all the person has: answers an invite link to text them. Nothing is sent"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug they are being invited to, and the only app they get: they have access to this app and nothing else in the space. Leave it out to add them to the space, which reaches every app in it"
+        },
+        "name": {
+          "type": "string",
+          "description": "what to call them: the name their apps show beside what they write. Leave it out and they go by the front of their address until they change it in their own settings. A name with no friend, email or phone answers an invite link to give them"
+        },
+        "note": {
+          "type": "string",
+          "description": "the person's own message to them, placed at the top of the invitation email as written and quoted as theirs; a line or two, at most 500 characters. Leave it out and the email is the invitation alone"
+        },
+        "roles": {
+          "type": "array",
+          "description": "Role names for one app. Use app_roles to list them.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "owner",
+            "editor",
+            "viewer"
+          ],
+          "description": "editor (the default) reads and writes, viewer only reads, and owner manages the space when no app is named"
+        }
+      }
+    },
+    "member_remove": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "idempotent": true,
+      "title": "Remove someone",
+      "step": {
+        "doing": "Removing %{email}…",
+        "done": "Removed %{email}",
+        "icon": "delete"
+      },
+      "description": "Remove a membership, or withdraw an invitation not yet accepted: pass an app slug to revoke its app-specific invitation, or omit app to revoke space-wide membership. Withdraw an unused invite link by invite, the id app_list gives it. Independent app invitations and space-wide membership do not revoke each other. Either way the person keeps their sign-in. Any owner can remove someone. Before removing the last owner, promote another member or invite another owner and wait for them to accept. To undo, call member_add with the same address, which puts them back where they were. Returns a removal confirmation. App-specific removal revokes an app invitation, not access inherited from space membership. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "description": "their email address"
+        },
+        "invite": {
+          "type": "string",
+          "description": "an unused invite link to withdraw, by the id app_list gives it, in place of an email"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug they were invited to: revokes that app invitation and leaves the rest. Omit to revoke space-wide membership; independent app invitations remain"
+        }
+      }
+    },
+    "grant": {
+      "tool": true,
+      "role": "self",
+      "destructive": false,
+      "title": "Create a CLI token",
+      "step": {
+        "doing": "Making a sign-in token for the command line…",
+        "done": "Made a sign-in token for the command line",
+        "icon": "make"
+      },
+      "description": "A short-lived token that signs the `yak` CLI in as this person: the same identity and exactly the same access they have here, never more. For working from a terminal, or a script that reaches their apps; the response is the one line to paste. A script sends the token as `authorization: Bearer <token>` to an app's own endpoints, so a dataset already in your own environment goes into a store by POSTing it as NDJSON to the app's ./api/apply, never typed into a tool call (https://yaks.app/docs/store). It lasts an hour unless `hours` says otherwise (24 at most), and `space` limits it to one space, which is the right choice when the token is going somewhere less safe than their laptop. The token is shown once, in the response, and stored nowhere it can be read back. `revoke` cancels a token before it expires, by the id the response that created it named. This tool requires a browser or connector sign-in; a CLI token cannot create or revoke tokens through it. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "hours": {
+          "type": "number",
+          "description": "how long it lasts, in hours: 1 by default, more than 0 and at most 24"
+        },
+        "space": {
+          "type": "string",
+          "description": "limit it to this space slug: a token naming one reaches that space's apps and nothing else of the person's"
+        },
+        "revoke": {
+          "type": "string",
+          "description": "revoke a token instead of creating one: its id, a prefix of one, or the token itself. Every other argument is ignored when this is given"
+        }
+      },
+      "if": {
+        "not": {
+          "required": [
+            "revoke"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "hours": {
+            "exclusiveMinimum": 0,
+            "maximum": 24
+          }
+        }
+      }
+    }
+  }
+}

@@ -129,6 +129,10 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | `directory`             | rows every space shares, written as the platform                            |
 | `attachment(space, id)` | the bytes of a file attached in a conversation there                        |
 
+The app role tools (plugin `yak/app-roles`: `app_roles`, `role_set`,
+`role_remove` and `member_roles`) take `reach.roles` (`RoleReach`), one app's
+roles as its owner reads and changes them.
+
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.
 
@@ -1176,11 +1180,12 @@ module that draws them and a `-browser` module that runs it in the browser.
   `reference-probe`, `document-ocr`, `git-history`.
 - Apps and agents: `app-mcp`, `app-agent`, `agent-page`, `agent-token`,
   `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
-  `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-proposal`,
-  `app-decision`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
-  `app-link`, `app-friends`, `app-starter`, `app-style-guide`, `passes`,
-  `toolkit`, `platform-credentials`, `provider-credits`, `mcp-repl`,
-  `mcp-repl-browser` (the page at `/repl` for calling the MCP tools by hand).
+  `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`,
+  `app-proposal`, `app-decision`, `app-recovery`, `app-referral`,
+  `app-transfer`, `app-tile`, `app-link`, `app-friends`, `app-starter`,
+  `app-style-guide`, `passes`, `toolkit`, `platform-credentials`,
+  `provider-credits`, `mcp-repl`, `mcp-repl-browser` (the page at `/repl` for
+  calling the MCP tools by hand).
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.

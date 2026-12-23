@@ -1,0 +1,99 @@
+// What the domain tools (@yaks/domains/tools) reach for one caller: the
+// directory's hostnames, the custom hostname at Cloudflare, the mail provider
+// and the registrar.
+import type { Custom } from '@yaks/cloudflare/hostnames'
+import { find as findDomains } from '@yaks/domains'
+import { leaveBe, reading } from '@yaks/domains/setup'
+import type { Reach } from '@yaks/domains/tools'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { apex as platformHost, spaceHost } from '@yaks/platform/host'
+import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
+import { foreign, manageAt } from '@yaks/platform/routes'
+import { domainsFull } from '@yaks/platform/standing'
+import { refuse } from '@yaks/tools/arguments'
+import { caught } from '@yaks/workerd/defects'
+import { requested } from './confirm.ts'
+import type { Host as Hostname } from './directory.ts'
+import { placed, readMail, setUp } from './domain-mail.ts'
+import { binnedDomain, trashedDomain } from './domain-trash.ts'
+import { connecting, zonesOf } from './domain-zone.ts'
+import {
+  bareType,
+  customOf,
+  forwardsOnly,
+  lookup as lookupDns,
+  provision,
+  reachable,
+  refresh,
+  registryOf,
+} from './domains.ts'
+import { vouched } from './session.ts'
+import { type Ctx, inApp, inSpace, owner, owns } from './tool.ts'
+
+/** The domain tools' reach, as the caller of `ctx`. */
+export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
+  domains: async (args, standing, named) => {
+    let { space, app, who } = named ? owner(await inApp(ctx, args, true)) : {
+      ...standing == 'owner'
+        ? await owns(ctx, args)
+        : await inSpace(ctx, args, standing == 'write'),
+      app: null,
+    }
+    let env = ctx.env
+    return {
+      space,
+      app,
+      hosts: () => ctx.dir.hosts(space),
+      apps: () => ctx.dir.apps(space),
+      taken: async (host) => !!await ctx.dir.hostname(host),
+      apply: async (entities) => {
+        await ctx.dir.apply({ entities }, vouched(who))
+      },
+      trash: (row) => binnedDomain(ctx.dir, row, who),
+      purge: async (row) => {
+        let k = trashedDomain
+        let t = await k.find(ctx.dir, space, row.eid, env)
+        if (!t) throw refuse('missing', `${row.name} is already released`)
+        return await requested(env, ctx.dir, space, ctx.person, k, row.eid, t)
+      },
+      ours: (host) => foreign(host, env) ? null : platformHost(env),
+      spaceHost: spaceHost(env, space.slug),
+      manage: manageAt(space.slug, 'domains', env),
+      gated: (held) => domainsFull(space, held, env),
+      reachable: () => reachable(env),
+      forwardsOnly: (row) => forwardsOnly(env, row),
+      bought: async (name) =>
+        (await ctx.dir.domainOrders(space))
+          .some((o) => o.order.name == name && !o.refused),
+      platform: platformHost(env),
+      bareType: (name) => bareType(env, name),
+      custom: (host) => customOf(env, host),
+      provision: (host) => provision(env, host),
+      challenge: (custom) => custom.ownership_verification ?? {},
+      refresh: async (row, custom) => {
+        let { stage, records, held, gone } = await refresh(env, row, custom)
+        return {
+          read: gone ? null : reading(
+            records,
+            stage == 'active',
+            held ? leaveBe(platformHost(env), row.name) : undefined,
+          ),
+          stage,
+          records,
+          held,
+        }
+      },
+      mail: {
+        place: (host) => placed(env, host),
+        setUp: (mail) => setUp(env, mail),
+        read: (mail) => readMail(env, mail),
+      },
+      offers: (query) => findDomains(registryOf(env), query),
+      zones: zonesOf(env),
+      resolve: (name, type) => lookupDns(env, name, type),
+      connecting: connecting(env),
+      caught,
+      renewal: DOMAIN_RENEWAL,
+    }
+  },
+})

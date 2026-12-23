@@ -72,3 +72,13 @@ export let valueIn = (
   answer
     .map((b) => (b.output as Comp | undefined)?.value)
     .find((v): v is Record<string, unknown> => !!v && typeof v == 'object')
+
+/** A tool's answer: words for a person, and the same answer as data. `heard`
+ * marks words nobody verified, such as a web page's own title. */
+/// saying('hi', { n: 1 })[0].output -> { value: { n: 1 } }
+export let saying = (body: string, value?: Comp, heard = false): Bundle[] => [{
+  entity: { eid: '$said' },
+  content: { body },
+  ...value ? { output: { value } } : {},
+  ...heard ? { heard: {} } : {},
+}]

@@ -56,6 +56,12 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/connections/space-vocab',
     tools: '@yaks/connections/space-tools',
   },
+  'yak/app-roles': { vocab: at('app-role-vocab'), tools: at('app-role-tools') },
+  // @yaks/member's tools that work across a person's spaces.
+  'yak/member': {
+    vocab: '@yaks/member/space-vocab',
+    tools: '@yaks/member/space-tools',
+  },
   'yak/client': { routes: at('client-routes') },
 }
 

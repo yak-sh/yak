@@ -374,6 +374,142 @@
       ],
       "target": ".sweep.kind=live_domains",
       "description": "Look at each live domain, so one the provider dropped is set up again and a refused certificate is reported"
+    },
+    "domain_connect": {
+      "tool": true,
+      "role": "owner",
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Connect a domain the person owns",
+      "step": {
+        "doing": "Getting %{hostname} ready…",
+        "done": "Got %{hostname} ready",
+        "icon": "edit"
+      },
+      "description": "The way to put a space, or one app of it, on a domain the person already owns. It gets the whole domain ready to have its nameservers switched to ours and changes nothing the domain does today: it finds the registrar, sets up the domain's DNS here and copies its live mail, site and verification records into it. The answer says the registrar, the two nameservers to set there, whether DNSSEC must be turned off first, whether the domain has email (which is kept as it is), and any live record that could not be copied. Then walk the person through the one thing they do: at their registrar, replace the domain's nameservers with the two given. If the answer says DNSSEC is on, they turn it off there first, and the nameservers wait until domain_status sees it off. Settle any record that could not be copied before they switch. Say where each setting is on their registrar's screens in your own words, and ask which registrar only when the answer does not name it. They add no records, and their email keeps working. Check with domain_status until it is live, and set a wake to look again if they stop partway. Once the switch is seen, yaks.app writes the site and mail records itself: www.<domain> serves the place and the bare domain sends visitors to it, or the other way round where the old site did that. The old site stays up until ours is ready at both names. Calling it again is safe and answers where things stand. A setup left waiting 25 days is put away and the owners are told; connecting again remakes it. Use domain_attach for one name below a domain, or for a person who asks to keep managing their own DNS. Only space owners can connect a domain, and the space needs the Plus plan or an exemption. Documentation: https://yaks.app/docs/domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string",
+          "description": "the full domain, as it will be typed into a browser: herbusiness.com, or www.herbusiness.com. No scheme and no path"
+        }
+      },
+      "required": [
+        "hostname"
+      ]
+    },
+    "domain_attach": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Attach a custom domain",
+      "step": {
+        "doing": "Attaching %{hostname} to %{app}…",
+        "done": "Attached %{hostname} to %{app}",
+        "icon": "edit"
+      },
+      "description": "For a person who keeps managing their own DNS, and for one name below a domain, such as www.example.com or shop.example.com: they add each record where that DNS is. A bare domain is given records only where its DNS provider takes one there; anywhere else it connects with domain_connect, where the person changes only its nameservers. Use domain_connect for a bare domain or a www name unless they ask to keep managing their own DNS. Attach a hostname the space owner controls. Set app to serve that app at the hostname root, or omit app to serve the whole space. Use the to argument to send visitors on to another hostname that serves the same space or app. They are sent on only once this name is live; a bare domain given no records keeps showing its current site until its nameservers change. The response includes web DNS records and any mail DNS records already available, with the exact names, values and MX priorities. The first attach queues mail provisioning. A www name takes no mail. If mail is pending, check domain_status for the mail records after provisioning. Mail is at the bare domain if it takes none yet, and at mail.<hostname> if it already takes mail or is a name below a domain. Attaching again can update the redirect, retry mail setup, or restore a trashed attachment. Until the domain is live, the space's owners also have connecting it as a step in their Finish setting up card, which leads to the Operator. Only space owners can attach domains. A space needs the Plus plan or an exemption. If the space is ineligible, the tool returns the plan-settings URL and returns no checkout link. Signing in opens plan settings. Hostname registration requires eligibility. Documentation is at https://yaks.app/docs/domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string",
+          "description": "the full domain, as it will be typed into a browser: herbusiness.com, or www.herbusiness.com. No scheme and no path"
+        },
+        "to": {
+          "type": "string",
+          "description": "another domain of the same space or app, already attached, that this one sends every visitor to once both are live, path and all: www.herbusiness.com, so herbusiness.com opens it. Leave it out and this domain serves the place itself. Attaching a domain that is already attached sets this again"
+        }
+      },
+      "required": [
+        "hostname"
+      ]
+    },
+    "domain_status": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Check a domain",
+      "step": {
+        "doing": "Checking %{hostname}…",
+        "done": "Checked %{hostname}",
+        "icon": "look"
+      },
+      "description": "Check where a hostname points, which of its DNS records have been found, and whether it is live. Also see whether mail provisioning is pending, which mail records are available, and which mail records the provider has verified. While a bare domain waits, the answer says the one thing its owner does, the nameserver change, and lists records only where its DNS provider takes one there, for an owner who keeps that DNS. For a domain connected with domain_connect it says where the nameserver switch stands in one sentence, the nameservers to set and the ones seen now, whether https://<domain>/ and https://www.<domain>/ answer, and whether each mail record the domain had still answers as before; once the switch is seen, this call also finishes the setup. Omit hostname to check every custom domain in the space. Documentation is at https://yaks.app/docs/domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string",
+          "description": "the full domain, as it will be typed into a browser: herbusiness.com, or www.herbusiness.com. No scheme and no path"
+        }
+      }
+    },
+    "domain_detach": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Detach a custom domain",
+      "step": {
+        "doing": "Detaching %{hostname}…",
+        "done": "Detached %{hostname}",
+        "icon": "edit"
+      },
+      "description": "Move a domain attachment to the trash. The name and its mail stay held, and it stops serving the app or space. The app's data, files and yaks.app address remain. domain_attach with the same hostname restores it as it was. A domain connected with domain_connect keeps its DNS here, so its mail and other records go on answering, until the last of its names is purged. With purge: true, asks an owner by email to permanently release an attachment already in the trash. Only an owner’s confirmation page releases its shared name and removes the mail domain. Do not remove DNS records for a recoverable detach. Documentation: https://yaks.app/docs/domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string",
+          "description": "the full domain, as it will be typed into a browser: herbusiness.com, or www.herbusiness.com. No scheme and no path"
+        },
+        "purge": {
+          "type": "boolean",
+          "description": "ask an owner to permanently release a domain already in the trash"
+        }
+      },
+      "required": [
+        "hostname"
+      ]
+    },
+    "domain_search": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Search for a domain to buy",
+      "step": {
+        "doing": "Looking for %{query} domains…",
+        "done": "Looked for %{query} domains",
+        "icon": "search"
+      },
+      "description": "Search live registrar availability for a domain name or a few words. Results include common endings and related names, with first-year and renewal prices or a reason a name is unavailable. An owner buys from Domains in the space settings. The first year costs the registrar's price with no markup. The Pro plan, and the Plus plan billed yearly, cover up to $12 per year toward one domain renewal. Other domains renew at the registrar's price. The space owns the domain and can attach it to an app at any time. Documentation: https://yaks.app/docs/domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string",
+          "description": "a name to look for, with or without its ending: herbusiness, or herbusiness.com"
+        }
+      },
+      "required": [
+        "query"
+      ]
     }
   }
 }

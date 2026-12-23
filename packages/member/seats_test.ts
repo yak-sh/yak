@@ -2,7 +2,9 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { memberTools, type Named, noteOf, type Row, seat } from './seats.ts'
+import type { Graph } from '@yaks/graph'
+import type { Runs } from '@yaks/graph/tools'
+import { type Named, noteOf, type Row, seat, seatRuns } from './seats.ts'
 
 test('a seat and a note are read as an owner gives them', () => {
   assertEquals(seat('viewer'), 'viewer')
@@ -20,13 +22,10 @@ let tools = (o: {
   grants?: { eid: string }[]
 } = {}) => {
   let wrote: Bundle[][] = [], sent: unknown[] = [], changed: unknown[] = []
-  let [add, remove] = memberTools<null, Named, Named>({
-    space: {},
-    friend: {},
+  let { member_add, member_remove } = seatRuns<Named, Named>({
     address: (v) => String(v),
-    mint: () => 'minted',
-    time: (_ctx, _stage, run) => run(),
-    addressee: (_ctx, args) =>
+    time: (_stage, run) => run(),
+    addressee: (args) =>
       Promise.resolve({
         email: String(args.email),
         them: { eid: `p:${args.email}`, write: [] },
@@ -67,16 +66,34 @@ let tools = (o: {
           Promise.resolve(eid == 'link' ? { eid, named: 'Sam' } : null),
       }),
   })
-  let run = (t: typeof add) => (args: Record<string, unknown>) =>
-    t.run(null, args)
-  return { add: run(add), remove: run(remove), wrote, sent, changed }
+  let run = (t: Runs[string]) => async (args: Record<string, unknown>) => {
+    let call = { entity: { eid: 'call' }, call: { args } }
+    let [said] = await t(call, null as unknown as Graph)
+    return {
+      text: String((said.content as { body: string }).body),
+      value: (said.output as { value?: unknown } | undefined)?.value,
+    }
+  }
+  return {
+    add: run(member_add),
+    remove: run(member_remove),
+    wrote,
+    sent,
+    changed,
+  }
 }
 
 test('somebody new is invited, counted on the inviter, and sent a letter', async () => {
   let t = tools()
   let { text, value } = await t.add({ email: 'cy@x.com', note: 'hi' })
   assertEquals(value, { invited: true })
-  assertEquals(t.wrote[0].map((b) => b.entity.eid), ['minted', 'counted'])
+  assertEquals(t.wrote[0].length, 2)
+  assertEquals(t.wrote[0][0].invite, {
+    to: 'space',
+    person: 'p:cy@x.com',
+    role: 'editor',
+  })
+  assertEquals(t.wrote[0][1].entity.eid, 'counted')
   assertEquals((t.sent[0] as { role: string }).role, 'editor')
   assert(text.startsWith('cy@x.com is invited as an editor of ada'), text)
 })

@@ -910,6 +910,8 @@ These describe a tool to the door that serves it:
 - `guessed` lists names callers reach for that no tool has.
 - `role` is the least a caller must hold where it acts: `owner`, `editor`,
   `viewer`, or `self` for what only the person may do, as themselves.
+- `if` and `then` are JSON Schemas over the arguments together: arguments that
+  match `if` must match `then` too.
 - `account: true` says it acts on the caller's whole account, so a credential
   narrowed to one space is refused it.
 

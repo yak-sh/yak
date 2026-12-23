@@ -1,25 +1,12 @@
 import { token } from '@yaks/graph/sha256'
-import { APP_ROLES, appCodes } from '@yaks/platform/app-authority'
 import { offerRefusal } from '@yaks/platform/offer'
-import { builtIn } from '@yaks/member'
-import { appRoleTools } from '@yaks/platform/app-role-tools'
-import { an, memberTools } from '@yaks/member/seats'
-import { grantTool } from '@yaks/member/grant'
-import {
-  type AppGrant,
-  knownRoles,
-  roleGrants,
-  roleReview,
-} from '@yaks/platform/app-roles'
-import { appRoleFor, appRoleReviewers, appRoleRows } from './directory.ts'
-import { appVocab } from './vocab.ts'
-import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
+import { an } from '@yaks/member/seats'
+import { appRoleRows } from './directory.ts'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
 import { proposalTools } from './app-proposals.ts'
-import { FRIEND, friendTools, recipientOf } from './friends.ts'
-import { binnedDomain, trashedDomain } from './domain-trash.ts'
+import { friendTools } from './friends.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { toBase64 } from '@yaks/fp'
@@ -37,7 +24,6 @@ import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
 import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
-import { leftWith } from './operator-reach.ts'
 import { mcpConnect, mcpRemove } from './connected-mcp.ts'
 import { connectorTools } from './connector-tools.ts'
 import { uploadTools } from './upload-tools.ts'
@@ -125,12 +111,7 @@ import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
-import {
-  type Actor,
-  type Bundle,
-  derivedEid,
-  mint as mintEid,
-} from '@yaks/graph'
+import { type Actor, type Bundle, derivedEid } from '@yaks/graph'
 import { unlike } from '@yaks/people'
 import {
   appDoc,
@@ -189,7 +170,6 @@ import {
   folded,
   handle,
   homing,
-  type Host as Hostname,
   installOf,
   kept,
   type Listing,
@@ -234,12 +214,7 @@ import { DEMO, demonstrate, ours } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
-import {
-  commandListing,
-  reachChanged,
-  runCommand,
-  viewsMoved,
-} from './declared.ts'
+import { commandListing, runCommand, viewsMoved } from './declared.ts'
 // A whole store put back to a moment (T-34507) — the data half of what
 // app_rollback does for an app's files.
 import {
@@ -286,22 +261,6 @@ import {
   untrash,
   untrashSpace,
 } from './erase.ts'
-import {
-  bareType,
-  customOf,
-  forwardsOnly,
-  lookup as lookupDns,
-  provision,
-  reachable,
-  refresh,
-  registryOf,
-} from './domains.ts'
-import { find as findDomains } from '@yaks/domains'
-import { connecting, zonesOf } from './domain-zone.ts'
-import { domainTools } from '@yaks/domains/attach'
-import type { Custom } from '@yaks/cloudflare/hostnames'
-import { leaveBe, reading } from '@yaks/domains/setup'
-import { placed, readMail, setUp } from './domain-mail.ts'
 import { subdomainBox, subdomainMail } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
 import { addressed as sourceAt, integrationEid } from '@yaks/connections'
@@ -327,15 +286,6 @@ import {
 } from './gallery.ts'
 import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
-import {
-  DEFAULT,
-  GRANT,
-  GRANT_HOURS,
-  held as granted,
-  ledger,
-  mint,
-  revoke,
-} from './grants.ts'
 import { mail } from './mail.ts'
 import { requested } from './confirm.ts'
 import { NARROW, PAGES, uriOf, whole } from './guide.ts'
@@ -386,17 +336,8 @@ import { appStarter } from '@yaks/platform/app-starter'
 import { withoutKit } from '@yaks/platform/toolkit'
 import { TOOLKIT } from './content.ts'
 import { mailFrom } from '@yaks/platform/host'
-import {
-  apex as platformHost,
-  spaceHost,
-  url as hostUrl,
-} from '@yaks/platform/host'
-import {
-  foreign,
-  manageAt,
-  pageAt,
-  styleGuideRead,
-} from '@yaks/platform/routes'
+import { spaceHost, url as hostUrl } from '@yaks/platform/host'
+import { pageAt, styleGuideRead } from '@yaks/platform/routes'
 import { fileAppMatches, SLUG } from '@yaks/platform/names'
 import { fileOperation } from '@yaks/platform/file-operation'
 import { globs, platformPath } from './router.ts'
@@ -415,8 +356,6 @@ import {
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
-import { addressee, canon, texted } from '@yaks/platform/signin'
-import { nameOf } from './names.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
@@ -439,7 +378,6 @@ import {
   appsFull,
   billing,
   buildPaused,
-  domainsFull,
   extraSaid,
   FILE_PRICE_SAID,
   gauged,
@@ -457,7 +395,6 @@ import {
   VISITORS,
 } from '@yaks/platform/meter'
 import { holding } from './held.ts'
-import { inviteLinkFor, linkMade, placeOf, room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
   committed,
@@ -605,7 +542,6 @@ import {
 } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { Stale } from '@yaks/graph/errors'
-import { sendable } from '@yaks/mail'
 import { gmailMailboxTool } from './gmail-mailbox.ts'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
@@ -1186,22 +1122,6 @@ let restorable = async (ctx: Ctx, args: Args, operator: boolean) => {
 
 // An address, in the one spelling the platform stores (signin.ts canon), so
 // an invite and the sign-in that answers it are the same person.
-let address = (v: unknown) => {
-  let at = canon(text(v, 'email'))
-  if (!sendable(at)) {
-    throw refuse('arguments', 'email: an address like name@example.com')
-  }
-  return at
-}
-
-// Who a member is by: their address, or the number they sign in with.
-let contact = (v: unknown) => {
-  let at = canon(text(v, 'email'))
-  return texted(at) ? at : address(v)
-}
-let personBy = (dir: Ctx['dir'], at: string) =>
-  texted(at) ? dir.phoned(at) : dir.personAt(at)
-
 let slug = (v: unknown, what: string) => {
   let s = text(v, what)
   if (!SLUG.test(s)) {
@@ -4958,280 +4878,8 @@ let storeInspection = (administrative: boolean): Row => ({
   },
 })
 
-// A domain a person owns, on the space or one app of it (@yaks/domains/attach),
-// over the directory, the custom hostname at Cloudflare and the mail provider.
-let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
-  space: SPACE,
-  app: APP,
-  open: async (ctx, args, standing, named) => {
-    let { space, app, who } = named ? await ownsApp(ctx, args) : {
-      ...standing == 'owner'
-        ? await owns(ctx, args)
-        : await inSpace(ctx, args, standing == 'write'),
-      app: null,
-    }
-    let env = ctx.env
-    return {
-      space,
-      app,
-      hosts: () => ctx.dir.hosts(space),
-      apps: () => ctx.dir.apps(space),
-      taken: async (host) => !!await ctx.dir.hostname(host),
-      apply: async (entities) => {
-        await ctx.dir.apply({ entities }, vouched(who))
-      },
-      trash: (row) => binnedDomain(ctx.dir, row, who),
-      purge: async (row) => {
-        let k = trashedDomain
-        let t = await k.find(ctx.dir, space, row.eid, env)
-        if (!t) throw refuse('missing', `${row.name} is already released`)
-        return await requested(env, ctx.dir, space, ctx.person, k, row.eid, t)
-      },
-      ours: (host) => foreign(host, env) ? null : platformHost(env),
-      spaceHost: spaceHost(env, space.slug),
-      manage: manageAt(space.slug, 'domains', env),
-      gated: (held) => domainsFull(space, held, env),
-      reachable: () => reachable(env),
-      forwardsOnly: (row) => forwardsOnly(env, row),
-      bought: async (name) =>
-        (await ctx.dir.domainOrders(space))
-          .some((o) => o.order.name == name && !o.refused),
-      platform: platformHost(env),
-      bareType: (name) => bareType(env, name),
-      custom: (host) => customOf(env, host),
-      provision: (host) => provision(env, host),
-      challenge: (custom) => custom.ownership_verification ?? {},
-      refresh: async (row, custom) => {
-        let { stage, records, held, gone } = await refresh(env, row, custom)
-        return {
-          read: gone ? null : reading(
-            records,
-            stage == 'active',
-            held ? leaveBe(platformHost(env), row.name) : undefined,
-          ),
-          stage,
-          records,
-          held,
-        }
-      },
-      mail: {
-        place: (host) => placed(env, host),
-        setUp: (mail) => setUp(env, mail),
-        read: (mail) => readMail(env, mail),
-      },
-      offers: (query) => findDomains(registryOf(env), query),
-      zones: zonesOf(env),
-      resolve: (name, type) => lookupDns(env, name, type),
-      connecting: connecting(env),
-      caught,
-      renewal: DOMAIN_RENEWAL,
-    }
-  },
-})
-
-// Who a space or an app is for (@yaks/member/seats), over the directory, the
-// invitation's letter and the Operators a seat lets in.
-let seatRows = memberTools<
-  Ctx,
-  Space,
-  App,
-  { eid: string; role: Role },
-  AppGrant
->({
-  space: SPACE,
-  friend: FRIEND,
-  address: contact,
-  mint: mintEid,
-  time: (ctx, stage, run) => (ctx.clock ?? clock()).time(stage, run),
-  addressee: async (ctx, args) => {
-    let email = contact(await recipientOf(ctx.dir, ctx.person, args))
-    let name = args.name == null
-      ? undefined
-      : nameOf(text(args.name, 'name'), email)
-    return { email, name, them: await addressee(meta(ctx.env), email, name) }
-  },
-  open: async (ctx, args) => {
-    let { space, who } = await owns(ctx, args)
-    let as = vouched(who)
-    return {
-      space,
-      app: async (slug) =>
-        await ctx.dir.app(space, slug) ?? await Promise.reject(
-          await noApp(ctx, space, slug),
-        ),
-      personAt: (email) => personBy(ctx.dir, email),
-      member: (person) => ctx.dir.member(space, person),
-      grants: (app, person) => ctx.dir.appGrants(app, person),
-      invites: (to, person) => ctx.dir.appInvites(to, person),
-      roles: (app, names) => selectedRoles(ctx, space, app, names),
-      granting: (app, person, held, names) =>
-        roleGrants(app.eid, person, held, names),
-      stamp: async (entities) => {
-        await ctx.dir.stamp({ entities }, as)
-      },
-      apply: async (entities) => {
-        await ctx.dir.apply({ entities }, as)
-      },
-      platform: async (entities) => {
-        await stamp(ctx.env, { entities })
-      },
-      change: (had, role) => ctx.dir.changeMember(had, role, as),
-      leftWith: (person, now) => leftWith(ctx.dir, space, person, now, as),
-      left: async (person) => {
-        if ((await ctx.dir.apps(space)).length) {
-          await reachChanged(ctx.env, person)
-        }
-      },
-      room: () => room(ctx.dir, ctx.person),
-      link: (o) => inviteLinkFor(ctx.env, { ...o, by: ctx.person }),
-      linked: (link) => linkMade(ctx.env, { ...link, by: ctx.person }),
-      linkAt: async (eid) => {
-        let link = await ctx.dir.inviteLink({ eid })
-        let at = link && !link.used && await placeOf(ctx.dir, link.to)
-        return at && at.space.eid == space.eid
-          ? { eid: link!.eid, named: link!.name ?? link!.phone ?? 'someone' }
-          : null
-      },
-      send: (letter) =>
-        background(
-          send(ctx.env, ctx.dir, { ...letter, by: ctx.person }).then(
-            () => {},
-            (e) => caught(e, { tool: 'member_add', space: space.slug }),
-          ),
-        ),
-    }
-  },
-})
-
-// The token that signs a terminal in (@yaks/member/grant, grants.ts, T-34385).
-let grantRow = grantTool<Ctx, Space>({
-  prefix: GRANT,
-  hours: { default: DEFAULT, range: GRANT_HOURS },
-  person: (ctx) => ctx.person,
-  signed: (ctx) => ctx.who,
-  ledger: (ctx) => {
-    let secret = ctx.env.SESSION_SECRET
-    let book = ledger(ctx.env.OAUTH_KV, ctx.dir)
-    if (!secret || !book) return undefined
-    return {
-      held: async (token) => (await granted(token, secret, book))?.id,
-      revoke: (person, named) => revoke(book, person, named),
-      mint: (want) => mint(secret, book, want),
-    }
-  },
-  space: async (ctx, args) => (await inSpace(ctx, args)).space,
-})
-
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
-let appRoleTarget = async (ctx: Ctx, args: Args) => {
-  let { space, who } = await owns(ctx, args)
-  let app = await ctx.dir.app(space, text(args.app, 'app'))
-  if (!app) throw await noApp(ctx, space, args.app)
-  return { space, app, who }
-}
-
-let selectedRoles = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  roles: unknown,
-) => {
-  if (!Array.isArray(roles) || roles.some((name) => typeof name != 'string')) {
-    throw refuse('arguments', 'Roles must be a list of names')
-  }
-  let names = [...new Set(roles as string[])]
-  let unknown = knownRoles(
-    names.some((name) => !builtIn(name))
-      ? await appRoleRows(ctx.env, space, app)
-      : [],
-    names,
-  )
-  if (unknown.length) {
-    throw refuse(
-      'arguments',
-      `Unknown roles on ${app.slug}: ${unknown.join(', ')}`,
-    )
-  }
-  return names
-}
-
-let roleHolders = async (ctx: Ctx, space: Space, app: App) => {
-  let { held, persons } = await ctx.dir.people([space.eid])
-  return held.filter((row) => row.held == 'grant' && row.on == app.eid).map((
-    row,
-  ) => ({
-    person: row.person,
-    email: persons.get(row.person)?.email,
-    role: row.role,
-  }))
-}
-
-let roleWrite = (ctx: Ctx, space: Space, app: App, who: Who, rows: Bundle[]) =>
-  appStore(ctx.env.STORE, space, app, ctx.env).consume(
-    '/apply',
-    async (response) => {
-      if (!response.ok) throw refuse('arguments', await response.text())
-      await response.body?.cancel()
-    },
-    { method: 'POST', body: JSON.stringify(rows) },
-    vouched(who),
-  )
-
-let roleTools = appRoleTools({
-  spaceInput: SPACE,
-  text,
-  address: contact,
-  target: async (ctx: Ctx, args) => {
-    let { space, app, who } = await appRoleTarget(ctx, args)
-    let store = appStore(ctx.env.STORE, space, app, ctx.env)
-    return {
-      space,
-      app: app.eid,
-      slug: app.slug,
-      definitions: () => appRoleRows(ctx.env, space, app),
-      holders: () => roleHolders(ctx, space, app),
-      vocab: async () =>
-        appVocab((await declarationOf(ctx.env, space, app)).vocab),
-      write: (rows) => roleWrite(ctx, space, app, who, rows),
-      reach: (person, roles) =>
-        store.consume(
-          '/role-reach',
-          async (response) => {
-            if (!response.ok) throw new Error(await response.text())
-            return await response.json()
-          },
-          undefined,
-          {
-            'x-yak-kernel': '1',
-            'x-yak-person': person,
-            [APP_ROLES]: roles.join(','),
-          },
-        ),
-      personAt: (email) => personBy(ctx.dir, email),
-      reviewers: async () =>
-        (await appRoleReviewers(ctx.dir, [app.eid])).get(app.eid) ?? new Map(),
-      canReview: async (person) =>
-        appCodes(await appRoleFor(ctx.env, ctx.dir, space, app, person)),
-      setReviewer: (role, reviewer) =>
-        ctx.dir.stamp(
-          { entities: [roleReview(app.eid, role, reviewer)] },
-          vouched(who),
-        ),
-      select: (names) => selectedRoles(ctx, space, app, names),
-      grants: (person) => ctx.dir.appGrants(app, person),
-      assign: async (person, rows) => {
-        let pending = await ctx.dir.appInvites(app.eid, person)
-        let entities = [
-          ...rows,
-          ...pending.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
-        ]
-        if (entities.length) await ctx.dir.stamp({ entities }, vouched(who))
-      },
-    }
-  },
-})
-
 let OURS: Row[] = [
   {
     name: 'space_new',
@@ -8910,7 +8558,6 @@ let OURS: Row[] = [
         (args.args ?? {}) as Args,
       ),
   },
-  ...domainRows,
   {
     name: 'app_publish',
     destructive: false,
@@ -9721,8 +9368,6 @@ let OURS: Row[] = [
       }
     },
   },
-  ...seatRows,
-  grantRow,
   {
     name: 'screen_pair',
     destructive: false,
@@ -10150,7 +9795,6 @@ export let TOOLS: Tool[] = [
   worded(transferTool),
   ...friendTools.map(worded),
   ...OURS.map(worded),
-  ...roleTools.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
   ...connectorTools,

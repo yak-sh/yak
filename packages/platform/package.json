@@ -279,6 +279,7 @@
     "./presence": "./presence.ts",
     "./app-roles": "./app-roles.ts",
     "./app-role-tools": "./app-role-tools.ts",
+    "./app-role-vocab": "./app-role-vocab.ts",
     "./app-proposal": "./app-proposal.ts",
     "./app-authority": "./app-authority.ts",
     "./app-writes": "./app-writes.ts",

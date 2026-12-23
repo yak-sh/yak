@@ -304,6 +304,9 @@ export type PropSchema = {
   verb?: string
   revision?: string
   input?: Record<string, PropSchema>
+  // what the arguments together must satisfy: when they match `if`, `then` too
+  if?: Record<string, unknown>
+  then?: Record<string, unknown>
   positional?: readonly string[]
   forward?: string
   short?: string

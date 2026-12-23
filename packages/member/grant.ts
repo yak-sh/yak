@@ -7,11 +7,11 @@
 //
 // It is the one tool whose answer is a secret, so the words around it say
 // what to do with it in one line and what it is worth in the next.
-import { CallError } from '@yaks/tools/errors'
-
-let refuse = (code: string, message: string) => new CallError(code, message)
-
-let str = (description: string) => ({ type: 'string', description })
+import type { Comp } from '@yaks/graph'
+import { argsOf } from '@yaks/graph/call'
+import type { Runs } from '@yaks/graph/tools'
+import { refuse, text } from '@yaks/tools/arguments'
+import { saying } from '@yaks/tools/value'
 
 /** How the caller of one call signed in: `via` a session, a connector's
  * token or a `grant` (whose id is `grant`), and the one `space` a narrowed
@@ -30,79 +30,30 @@ export type Ledger<S> = {
   }>
 }
 
-/** What the host lends the tool. */
-export type Host<C, S extends { slug: string }> = {
+/** What a host lends the tool for one call. */
+export type Granting<S extends { slug: string }> = {
   /** what every token starts with */
   prefix: string
-  /** the hours a grant lasts by default, and the range one may ask for */
-  hours: {
-    default: number
-    range: { exclusiveMinimum: number; maximum: number }
-  }
-  person: (ctx: C) => string
-  signed: (ctx: C) => Signed | undefined
-  /** the ledger, or undefined where grants are not switched on */
-  ledger: (ctx: C) => Ledger<S> | undefined
+  /** the hours a grant lasts when none are asked for */
+  hours: number
+  person: string
+  signed?: Signed
+  /** the ledger, absent where grants are not switched on */
+  ledger?: Ledger<S>
   /** the space `args` names, refused where the caller has no seat */
-  space: (ctx: C, args: Record<string, unknown>) => Promise<S>
+  space: (args: Comp) => Promise<S>
 }
 
-/** The tool, without its words. */
-export type GrantTool<C> = {
-  name: 'grant'
-  role: 'self'
-  destructive: false
-  input: {
-    type: 'object'
-    properties: Record<string, unknown>
-    if: Record<string, unknown>
-    then: Record<string, unknown>
-  }
-  run: (ctx: C, args: Record<string, unknown>) => Promise<{ text: string }>
-}
-
-let text = (v: unknown, what: string) => {
-  if (typeof v != 'string' || !v) {
-    throw refuse('arguments', `${what} is required`)
-  }
-  return v
-}
-
-/** The connector's `grant` over `host`. */
-export let grantTool = <C, S extends { slug: string }>(
-  host: Host<C, S>,
-): GrantTool<C> => ({
-  name: 'grant',
-  role: 'self',
-  // It mints; the undo of a mint is the revoke that is also here, and a
-  // revoke ends a token that was going to end anyway.
-  destructive: false,
-  input: {
-    type: 'object',
-    properties: {
-      hours: {
-        type: 'number',
-        description: `how long it lasts, in hours: ${host.hours.default} by ` +
-          `default, more than ${host.hours.range.exclusiveMinimum} and at most ${host.hours.range.maximum}`,
-      },
-      space: str(
-        'limit it to this space slug: a token naming one reaches that ' +
-          "space's apps and nothing else of the person's",
-      ),
-      revoke: str(
-        'revoke a token instead of creating one: its id, a prefix of ' +
-          'one, or the token itself. Every other argument is ignored when ' +
-          'this is given',
-      ),
-    },
-    if: { not: { required: ['revoke'] } },
-    then: { properties: { hours: host.hours.range } },
-  },
-  run: async (ctx, args) => {
-    let book = host.ledger(ctx)
+/** `grant`, declared in ./space.vocab.json. */
+export let grantRuns = <S extends { slug: string }>(
+  host: Granting<S>,
+): Runs => ({
+  grant: async (call) => {
+    let args = argsOf(call)
+    let book = host.ledger
     if (!book) throw refuse('unavailable', 'grants are not switched on here')
-    let who = host.signed(ctx)
-    let person = host.person(ctx)
+    let who = host.signed
+    let person = host.person
     if (who?.space && who.via == 'session') {
       throw refuse(
         'access',
@@ -128,8 +79,8 @@ export let grantTool = <C, S extends { slug: string }>(
         )
       }
       let gone = named ? await book.revoke(person, named) : []
-      return {
-        text: gone.length
+      return saying(
+        gone.length
           ? `Revoked ${gone.join(', ')}. Whatever was holding ` +
             `${gone.length > 1 ? 'those tokens' : 'that token'} is signed ` +
             'out within the minute.'
@@ -137,7 +88,7 @@ export let grantTool = <C, S extends { slug: string }>(
           ? 'That token is not live: it expired, or was revoked already.'
           : `Nothing of yours is named ${said}. A grant is gone the moment ` +
             'it expires, so an old one needs no revoking.',
-      }
+      )
     }
     // A grant cannot mint a grant. Otherwise a token that leaked would keep
     // minting itself a fresh one for as long as anybody held it, and a short
@@ -155,11 +106,11 @@ export let grantTool = <C, S extends { slug: string }>(
     // say which: a grant is never more than the person, so a narrowing to
     // somewhere they do not belong would only be a token that reaches
     // nothing.
-    let space = args.space == null ? null : await host.space(ctx, args)
-    let hours = args.hours == null ? host.hours.default : Number(args.hours)
+    let space = args.space == null ? null : await host.space(args)
+    let hours = args.hours == null ? host.hours : Number(args.hours)
     let { grant, token } = await book.mint({ person, space, hours })
-    return {
-      text: `yak login ${token}\n\n` +
+    return saying(
+      `yak login ${token}\n\n` +
         'Paste that line into a terminal where the `yak` CLI is ' +
         'installed. The token is shown once and kept nowhere it can be ' +
         'read back — if it is lost, mint another. It is this person, with ' +
@@ -168,6 +119,6 @@ export let grantTool = <C, S extends { slug: string }>(
         `${hours} ${hours == 1 ? 'hour' : 'hours'} from now.` +
         (space ? ` It reaches ${space.slug} and no other space.` : '') +
         `\n\nTake it back sooner: grant with revoke ${grant.id}.`,
-    }
+    )
   },
 })

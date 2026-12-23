@@ -1,7 +1,7 @@
 // A space's own domain's mail (D-415): where it goes, and setting it up,
 // reading it and removing it at the provider its hostname row names
 // (`mail_domain{name, via}`). The web half is domains.ts; the tools that say
-// both are @yaks/domains/attach's. Whether the records have arrived is read from the
+// both are @yaks/domains/tools'. Whether the records have arrived is read from the
 // provider every time and never stored.
 //
 // Mail never stops a domain serving the web: a provider that cannot be

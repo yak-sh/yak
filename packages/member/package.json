@@ -9,6 +9,8 @@
     "./words": "./words.ts",
     "./seats": "./seats.ts",
     "./grant": "./grant.ts",
+    "./space-vocab": "./space-vocab.ts",
+    "./space-tools": "./space-tools.ts",
     "./passes": "./passes.ts",
     "./directory": "./directory.ts",
     "./reach": "./reach.ts"

@@ -2,7 +2,7 @@
 // inside one store: a way to the space or app a call names, admitted as the
 // caller. A plugin's `./tools` takes it as the `reach` option, so the tool
 // never learns how the host finds a store, keeps bytes or checks a seat.
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Comp } from '@yaks/graph'
 import type { Put } from '@yaks/blob'
 import type { File, UploadName } from '@yaks/blob/upload'
 import type { Who } from './caller.ts'
@@ -47,12 +47,4 @@ export type Reach = {
 /** The options a plugin's `./tools` is given where a host lends a reach. */
 export type Reaching = { reach: Reach }
 
-/** A tool's answer: words for a person, and the same answer as data. `heard`
- * marks words nobody verified, such as a web page's own title. */
-/// saying('hi', { n: 1 })[0].output -> { value: { n: 1 } }
-export let saying = (body: string, value?: Comp, heard = false): Bundle[] => [{
-  entity: { eid: '$said' },
-  content: { body },
-  ...value ? { output: { value } } : {},
-  ...heard ? { heard: {} } : {},
-}]
+export { saying } from '@yaks/tools/value'

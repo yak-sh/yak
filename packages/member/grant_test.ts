@@ -1,16 +1,17 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { CallError } from '@yaks/tools/errors'
-import { grantTool, type Signed } from './grant.ts'
+import type { Graph } from '@yaks/graph'
+import { grantRuns, type Signed } from './grant.ts'
 
 // A ledger holding the grants `ids`, signed in as `who`.
 let grant = (who?: Signed, ids = ['g1', 'g2']) => {
-  let tool = grantTool<null, { slug: string }>({
+  let tool = grantRuns<{ slug: string }>({
     prefix: 'yaks_',
-    hours: { default: 1, range: { exclusiveMinimum: 0, maximum: 24 } },
-    person: () => 'ada',
-    signed: () => who,
-    ledger: () => ({
+    hours: 1,
+    person: 'ada',
+    signed: who,
+    ledger: {
       held: (token) => Promise.resolve(token == 'yaks_g1' ? 'g1' : undefined),
       revoke: (_person, named) =>
         Promise.resolve(ids.filter((id) => id.startsWith(named))),
@@ -19,10 +20,14 @@ let grant = (who?: Signed, ids = ['g1', 'g2']) => {
           grant: { id: `${space?.slug ?? 'all'}-${hours}`, exp: 0 },
           token: 'yaks_new',
         }),
-    }),
-    space: (_ctx, args) => Promise.resolve({ slug: String(args.space) }),
+    },
+    space: (args) => Promise.resolve({ slug: String(args.space) }),
   })
-  return (args: Record<string, unknown>) => tool.run(null, args)
+  return async (args: Record<string, unknown>) => {
+    let call = { entity: { eid: 'call' }, call: { args } }
+    let [said] = await tool.grant(call, null as unknown as Graph)
+    return { text: String((said.content as { body: string }).body) }
+  }
 }
 
 test('a grant is minted as the person, narrowed to a space when asked', async () => {

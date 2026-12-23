@@ -3,7 +3,9 @@
 // The paths and envelopes are the API reference's, read 2026-12-22.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { domainTools, type Named, type Opened } from '@yaks/domains/attach'
+import type { Graph } from '@yaks/graph'
+import type { Named, Opened } from '@yaks/domains/attach'
+import { runs } from '@yaks/domains/tools'
 import {
   accepted,
   dnssec,
@@ -306,7 +308,7 @@ let holds = (
     created_on: new Date(Date.now() - days * 86_400_000).toISOString(),
   })
 
-let connect = (
+let connect = async (
   cf: ReturnType<typeof cloudflare>,
   caught: (error: unknown) => void = () => {},
 ) => {
@@ -331,12 +333,14 @@ let connect = (
     },
     caught,
   } as unknown as Opened<Named, Named, null>
-  let tool = domainTools<null, Named, Named, null>({
-    space: {},
-    app: {},
-    open: () => Promise.resolve(opened),
-  }).find((t) => t.name == 'domain_connect')!
-  return tool.run(null, { hostname: 'ada.com' })
+  let { domain_connect } = runs<Named, Named, null>(null, {
+    reach: { domains: () => Promise.resolve(opened) },
+  })
+  let call = {
+    entity: { eid: 'call' },
+    call: { args: { hostname: 'ada.com' } },
+  }
+  return await domain_connect(call, null as unknown as Graph)
 }
 
 test('a zone Cloudflare ever activated says so, moved or not', async () => {

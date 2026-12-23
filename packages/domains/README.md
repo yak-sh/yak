@@ -217,17 +217,16 @@ equal(relative('ada.com', 'ada.com'), '@')
 
 ## A domain the person already owns (`./attach`)
 
-- `domainTools(host)`: the connector's `domain_connect`, `domain_attach`,
-  `domain_status`, `domain_detach` and `domain_search`, each a row with its
-  name, input and `run`; the host gives each its title and description.
-  `host.open(ctx, args,
-  standing, app)` answers an `Opened` for one call: the
-  space (and app) the caller named at the standing the tool needs, its
-  `hostname` rows, the custom hostname at the provider (`custom`, `provision`,
-  `refresh`), its mail (`mail.place`, `mail.setUp`, `mail.read`), the registry's
-  `offers`, the record type a bare name's DNS provider takes (`bareType`), and
-  the platform's words (`ours`, `platform`, `gated`, `manage`).
-  @yaks/cloudflare/hostnames is a provider.
+- `Opened`: what one call reaches, filled by the host: the space (and app) the
+  caller named at the standing the tool needs, its `hostname` rows, the custom
+  hostname at the provider (`custom`, `provision`, `refresh`), its mail
+  (`mail.place`, `mail.setUp`, `mail.read`), the registry's `offers`, the record
+  type a bare name's DNS provider takes (`bareType`), and the platform's words
+  (`ours`, `platform`, `gated`, `manage`). @yaks/cloudflare/hostnames is a
+  provider.
+- `./tools` runs `domain_connect`, `domain_attach`, `domain_status`,
+  `domain_detach` and `domain_search`, declared in `vocab.json`. A host lends
+  them `reach.domains(args, standing, app)`, which answers an `Opened`.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
 - `apex(host)` says whether a name is a bare name. One connects by its

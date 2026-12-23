@@ -795,14 +795,16 @@ invitation handler.
 
 ## Exports
 
-| Import path           | Exports                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| `@yaks/member`        | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
-| `@yaks/member/vocab`  | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
-| `@yaks/member/words`  | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
-| `@yaks/member/seats`  | `memberTools(host)`: the connector's `member_add` and `member_remove`, and the words they say.     |
-| `@yaks/member/grant`  | `grantTool(host)`: the connector's `grant`, a sign-in token as the person, and its revoke.         |
-| `@yaks/member/passes` | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
+| Import path                | Exports                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@yaks/member`             | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
+| `@yaks/member/vocab`       | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
+| `@yaks/member/words`       | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
+| `@yaks/member/seats`       | `seatRuns(host)`: `member_add` and `member_remove`, and the words they say.                        |
+| `@yaks/member/grant`       | `grantRuns(host)`: `grant`, a sign-in token as the person, and its revoke.                         |
+| `@yaks/member/space-vocab` | `docs`: the declarations of those three tools, which only a host that lends their reach lists.     |
+| `@yaks/member/space-tools` | `runs`: the three tools over the `Reach` a host lends.                                             |
+| `@yaks/member/passes`      | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
 
 The main export includes:
 
@@ -827,17 +829,17 @@ The main export includes:
 ## The guest list and grants as tools
 
 A **seat** is a person's place in a space or one app, at `owner`, `editor` or
-`viewer`. `memberTools(host)` (`./seats`) is the connector's `member_add` and
-`member_remove`: a seat on the space reaches every app in it, a grant on one app
-reaches that app alone, and anyone not already in is invited, holding nothing
-until they accept. Someone named by a phone number or a name alone gets no
-letter: `member_add` answers an invite link (`Seats.link`) to hand them, and
-`member_remove(invite)` withdraws it. Asking again revises the invitation that
-stands; removing withdraws a pending invitation before it touches a seat.
-`host.open(ctx, args)` answers `Seats`, the space the caller owns with its
-seats, grants and invitations, the writes as the caller, the inviter's letter
-count and the letter itself. `invitedWords`, `noteOf`, `seat` and `an` are the
-words and readings the tools use.
+`viewer`. `seatRuns(host)` (`./seats`) runs `member_add` and `member_remove`: a
+seat on the space reaches every app in it, a grant on one app reaches that app
+alone, and anyone not already in is invited, holding nothing until they accept.
+Someone named by a phone number or a name alone gets no letter: `member_add`
+answers an invite link (`Seats.link`) to hand them, and `member_remove(invite)`
+withdraws it. Asking again revises the invitation that stands; removing
+withdraws a pending invitation before it touches a seat. `host.open(args)`
+answers `Seats`, the space the caller owns with its seats, grants and
+invitations, the writes as the caller, the inviter's letter count and the letter
+itself. `invitedWords`, `noteOf`, `seat` and `an` are the words and readings the
+tools use.
 
 ```ts
 import { an, noteOf, seat } from '@yaks/member/seats'
@@ -848,21 +850,15 @@ equal(an('editor'), 'an')
 equal(noteOf('  See you Tuesday  '), 'See you Tuesday')
 ```
 
-`grantTool(host)` (`./grant`) is the connector's `grant`: a token that signs a
-terminal in as the person for a few hours, perhaps narrowed to one space. A
-grant revokes only itself and never mints another, and a credential narrowed to
-one space manages no grants. The host's `Ledger` keeps, mints and revokes them.
+`grantRuns(host)` (`./grant`) runs `grant`: a token that signs a terminal in as
+the person for a few hours, perhaps narrowed to one space. A grant revokes only
+itself and never mints another, and a credential narrowed to one space manages
+no grants. The host's `Ledger` keeps, mints and revokes them.
 
-```ts ignore
-// Needs a host's ledger and caller, which a server supplies.
-import { grantTool } from '@yaks/member/grant'
-
-let tool = grantTool(host)
-await tool.run(ctx, { hours: 2 })
-```
-
-Each row is a name, an input and `run`; the host gives it its title and
-description. yaks.app fills both hosts in workers/yak `tools.ts`.
+The three are declared in `space.vocab.json`, apart from the components, so a
+store that loads `@yaks/member` lists none of them. A host lists
+`@yaks/member/space-vocab` and gives `@yaks/member/space-tools` a `Reach` made
+for the caller: `seats` (a `Seating`) and `grants` (a `Granting`).
 
 ## Limits
 

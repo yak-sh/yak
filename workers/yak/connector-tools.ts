@@ -20,8 +20,10 @@ import {
 import { openedAttachment } from './attachments.ts'
 import { connector } from './config.ts'
 import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
+import { domainReach } from './domain-reach.ts'
 import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
+import { peopleReach } from './people-reach.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
 import { titling, vouched } from './session.ts'
 import { meta } from './speaks.ts'
@@ -36,8 +38,16 @@ import {
 } from './tool.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 
+type Reaches =
+  & Reach
+  & Connecting
+  & ReturnType<typeof peopleReach>
+  & ReturnType<typeof domainReach>
+
 /** What a call's tools reach, as its caller. */
-export let reachOf = (ctx: Ctx): Reach & Connecting => ({
+export let reachOf = (ctx: Ctx): Reaches => ({
+  ...peopleReach(ctx),
+  ...domainReach(ctx),
   app: async (args, write) => {
     let { space, app, who, store } = await inApp(ctx, args, write)
     let door = metaOf(store, vouched(who))

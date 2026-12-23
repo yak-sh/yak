@@ -1,0 +1,177 @@
+{
+  "$id": "urn:uuid:a062e93b-9a12-444b-b1c5-0427dca9b7b6",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "app role tools",
+  "$defs": {
+    "app_roles": {
+      "tool": true,
+      "role": "owner",
+      "readOnly": true,
+      "title": "App roles",
+      "step": {
+        "doing": "Looking at the roles of %{app}…",
+        "done": "Looked at the roles of %{app}",
+        "icon": "list"
+      },
+      "description": "List the built-in and custom roles on an app, their abilities, their code proposal reviewers, and who holds them.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "role_set": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "title": "Define app role",
+      "step": {
+        "doing": "Defining a role on %{app}…",
+        "done": "Defined a role on %{app}",
+        "icon": "edit"
+      },
+      "description": "Define an app role, replace its abilities, and optionally set who reviews its code proposals. Ability queries can use me to refer to the person asking.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug"
+        },
+        "name": {
+          "type": "string",
+          "description": "stable app role name"
+        },
+        "title": {
+          "type": "string",
+          "description": "the name shown on the People page"
+        },
+        "body": {
+          "type": "string",
+          "description": "one line describing the role"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "viewer"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "email of a space owner or full editor, 'operator' for this space's Operator, or null for the space owners"
+        },
+        "abilities": {
+          "type": "array",
+          "description": "what the role may do, each {act, query}",
+          "items": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "write"
+                ]
+              },
+              "query": {
+                "type": "string",
+                "description": "a graph query selecting rows, omitted to select all rows"
+              }
+            },
+            "required": [
+              "act"
+            ]
+          }
+        }
+      },
+      "required": [
+        "app",
+        "name",
+        "title",
+        "level",
+        "abilities"
+      ]
+    },
+    "role_remove": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "title": "Remove app role",
+      "step": {
+        "doing": "Removing a role from %{app}…",
+        "done": "Removed a role from %{app}",
+        "icon": "delete"
+      },
+      "description": "Remove an app role and report who held it. The assignments remain visible as removed roles.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug"
+        },
+        "name": {
+          "type": "string",
+          "description": "role name"
+        }
+      },
+      "required": [
+        "app",
+        "name"
+      ]
+    },
+    "member_roles": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "idempotent": true,
+      "title": "Assign app roles",
+      "step": {
+        "doing": "Changing who can do what in %{app}…",
+        "done": "Changed who can do what in %{app}",
+        "icon": "edit"
+      },
+      "description": "Set the roles a person holds on an app. An empty list removes their app grants.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug"
+        },
+        "email": {
+          "type": "string",
+          "description": "the person’s email address"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the app role names the person holds; an empty list removes their grants"
+        }
+      },
+      "required": [
+        "app",
+        "email",
+        "roles"
+      ]
+    }
+  }
+}

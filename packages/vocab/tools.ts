@@ -758,6 +758,7 @@ let inputOf = (entry: PropSchema): Record<string, unknown> => ({
   additionalProperties: false,
   properties: entry.input ?? {},
   ...entry.required?.length ? { required: entry.required } : {},
+  ...entry.if ? { if: entry.if, then: entry.then ?? {} } : {},
 })
 
 // The keywords in a declaration that belong to the tool, not to the schema.

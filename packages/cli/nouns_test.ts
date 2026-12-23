@@ -57,9 +57,7 @@ let cliFiles = [
   '../workers/yak/connected-mcp.ts',
   '../workers/yak/numbers.ts',
   '../workers/yak/result-tools.ts',
-  'platform/app-role-tools.ts',
   'extension/tools.ts',
-  'domains/attach.ts',
 ]
 
 test('every command group has a one-line description', async () => {

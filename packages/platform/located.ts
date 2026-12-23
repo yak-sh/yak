@@ -28,6 +28,7 @@
  *
  * @module
  */
+import { groupBy } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { ago } from '@yaks/notify/whereabouts'
@@ -90,7 +91,7 @@ let order = (kind: string) => {
  * it. Home, work and current come first, then the places they named.
  */
 export let placed = (readings: Reading[], now = Date.now()): Place[] => {
-  let kinds = Map.groupBy(readings, (r) => r.kind)
+  let kinds = groupBy(readings, (r) => r.kind)
   return [...kinds].map(([kind, rows]) => {
     let place: Place = { kind }
     let ranked = rows.toSorted((a, b) => rank(a, now) - rank(b, now))
@@ -196,7 +197,7 @@ let SAID: Record<Source, string> = {
  */
 export let placesLine = (places: Place[], now = Date.now()): string =>
   places.map((p) => {
-    let by = Map.groupBy(PARTS.filter((k) => p[k]), (k) => p[k]!.source)
+    let by = groupBy(PARTS.filter((k) => p[k]), (k) => p[k]!.source)
     let said = [...by].map(([source, parts]) => {
       let at = p[parts[0]]!.at
       let words = parts.map((k) =>

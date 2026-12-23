@@ -3,7 +3,7 @@ import { matcher } from '@yaks/match'
 import { loadVocab } from '@yaks/vocab'
 import { domainsDoc } from './vocab.ts'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import type { Answer, Resolve } from './doh.ts'
 import type { Rec } from './mod.ts'
@@ -12,11 +12,11 @@ import {
   apex,
   type Attached,
   attaching,
-  domainTools,
   hostname,
   type Named,
   type Opened,
 } from './attach.ts'
+import { runs } from './tools.ts'
 
 test('the apex hint knows a bare name from one with a label', () => {
   for (let host of ['herbusiness.com', 'herbusiness.co.uk', 'a.io']) {
@@ -196,14 +196,19 @@ let opened = (
 
 let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
   Object.fromEntries(
-    domainTools<null, Named, Named, { id: string }>({
-      space: {},
-      app: {},
-      open: (_ctx, args) =>
-        Promise.resolve({ ...p, app: args.app ? app ?? null : null }),
-    }).map((
-      t,
-    ) => [t.name, (args: Record<string, unknown>) => t.run(null, args)]),
+    Object.entries(runs<Named, Named, { id: string }>(null, {
+      reach: {
+        domains: (args) =>
+          Promise.resolve({ ...p, app: args.app ? app ?? null : null }),
+      },
+    })).map(([name, run]) => [
+      name,
+      async (args: Record<string, unknown>) => {
+        let call = { entity: { eid: 'call' }, call: { args } }
+        let [said] = await run(call, null as unknown as Graph)
+        return { text: String((said.content as { body: string }).body) }
+      },
+    ]),
   )
 
 test('a www name takes no mail, and its answer asks nothing of its bare name', async () => {

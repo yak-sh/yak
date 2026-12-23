@@ -541,6 +541,11 @@
             "type": "string"
           }
         },
+        "if": {
+          "description": "A JSON Schema over the arguments together: arguments that match it must match `then` too.",
+          "type": "object"
+        },
+        "then": { "type": "object" },
         "positional": {
           "type": "array",
           "uniqueItems": true,
@@ -827,12 +832,31 @@
           "description": "true = a key or password: a command line reads it from a hidden prompt or stdin, never as an argument"
         },
         "type": {
-          "enum": [
-            "string",
-            "number",
-            "integer",
-            "boolean",
-            "array"
+          "anyOf": [
+            {
+              "enum": [
+                "string",
+                "number",
+                "integer",
+                "boolean",
+                "array"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "string",
+                  "number",
+                  "integer",
+                  "boolean",
+                  "array",
+                  "null"
+                ]
+              }
+            }
           ]
         },
         "anyOf": {

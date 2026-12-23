@@ -7,6 +7,7 @@
     "./vocab": "./vocab.ts",
     "./dns-hosts": "./dns-hosts.ts",
     "./attach": "./attach.ts",
+    "./tools": "./tools.ts",
     "./sweep": "./sweep.ts",
     "./setup": "./setup.ts",
     "./doh": "./doh.ts",
