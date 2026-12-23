@@ -2,8 +2,9 @@
    baseline, painted in their colour through the word's glyph. Each word's
    glyph is a mask in --glyph, drawn from Lucide; a skin sets --glyph on
    the word's modifier to draw it its own way. A word without a rule here is
-   the wrench's. */
-.Glyph {
+   the wrench's. An `svg` is already a drawing, so one an app classes `Glyph`
+   is left as it draws, as published apps' icons are. */
+.Glyph:where(:not(svg)) {
   display: inline-block;
   width: 1.1em;
   height: 1.1em;
