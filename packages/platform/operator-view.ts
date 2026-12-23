@@ -321,8 +321,9 @@ let atWork = (entries: Bundle[]) =>
   ['pending', 'running'].includes(statusOf(entries))
 
 /** What the session is doing now, in a line; nothing once it ended, however
- * it ended: its lines say how. */
-export let now = (entries: Bundle[], names: Names) => {
+ * it ended: its lines say how. Between calls `words` says the last step's
+ * words ahead of thinking; without it, only that it thinks. */
+export let now = (entries: Bundle[], names: Names, words = true) => {
   if (!atWork(entries)) return ''
   let latest = entries.findLast((b) => b.ask || theirs(b))
   if (latest?.ask && latest.provisional) {
@@ -349,7 +350,7 @@ export let now = (entries: Bundle[], names: Names) => {
   // calls since the words it answers count: an earlier turn's are not this work.
   let turn = entries.slice(entries.findLastIndex(theirs) + 1)
   let last = comp(turn.findLast((b) => b.call), 'call')
-  let done = last &&
+  let done = words && last &&
     names(String(last.to), last.args as Record<string, unknown>).done
   return done ? `${done}; thinking…` : 'Thinking…'
 }
@@ -363,7 +364,7 @@ let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { turnOf } from './operator-view.ts'
+ * import { now, turnOf } from './operator-view.ts'
  * let names = (to: string) => ({ doing: `Running ${to}…`, done: '' })
  * let line = (seq: number, b: object) => ({
  *   entity: { eid: `e${seq}` }, entry: { session: 's', seq },
@@ -383,6 +384,7 @@ let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
  * let answered = [...asked, line(3, { call: { to: 'shell' } }),
  *   line(4, { result: { call: 'e3' } }), line(5, { ask: {}, using: {} })]
  * equal(turnOf(answered, ran)?.what, 'Ran shell; thinking…')
+ * equal(now(answered, ran, false), 'Thinking…')
  * let again = line(6, { content: { body: 'And my places' }, using: {} })
  * equal(turnOf([...answered, again], ran)?.what, 'Thinking…')
  * equal(turnOf([...asked, line(3, { output: {}, content: { body: 'Done.' } })], names), null)
@@ -519,7 +521,9 @@ export let doingOf = (entries: Bundle[]): Doing => {
 // What it is doing now, in words, as the yak shows it, and as the aside
 // shows its turn.
 let doingNow = (entries: Bundle[], names: Names) => ({
-  now: now(entries, names),
+  // The step line above already says the last step's words, so the status
+  // says only that the turn goes on; its time is `turn.since`.
+  now: now(entries, names, false),
   doing: doingOf(entries),
   turn: turnOf(entries, names),
 })

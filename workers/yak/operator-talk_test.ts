@@ -384,11 +384,9 @@ test('the activity fold shows a tool in flight and stays open when the result ar
     opened.querySelector('#row-again .Transcript_StepText')?.textContent,
     names('read', { path: 'stew' }).done,
   )
-  // Between calls it says what it last did and that it is thinking.
-  equal(
-    p.box.querySelector('[data-now]')?.textContent,
-    `${names('read', { path: 'stew' }).done}; thinking…`,
-  )
+  // Between calls it says only that it is thinking: the step above already
+  // says what it did, and the turn's time sits beside the words.
+  equal(p.box.querySelector('[data-now]')?.textContent, 'Thinking…')
 })
 
 // How long the turn has run sits beside what it says, counted up by the
