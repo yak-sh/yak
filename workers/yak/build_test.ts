@@ -7,6 +7,7 @@ import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
 import { operatorJoin } from '@yaks/platform/operator-join'
 import { operatorSend } from '@yaks/platform/operator-send'
+import { personSaid } from '@yaks/platform/person-said'
 import {
   addedOf,
   detailOf,
@@ -39,6 +40,7 @@ import {
   storeJoin,
   storeQuery,
   storeReading,
+  storeSaid,
   storeSend,
   woken,
 } from './build-door.ts'
@@ -1734,4 +1736,43 @@ test('a viewer reads the Tasks page and adds a task once through the store, and 
   }
   await assertRejects(() => storeQuery(o.env, o.space, viewer, '.task'))
   assertEquals(tasksOf(await ask()).length, 1)
+})
+
+test('words a person said elsewhere are kept once from the kernel, and never from a browser', async () => {
+  let o = await seeded()
+  o.bound()
+  let said = {
+    agent: 'ChatGPT',
+    conversation: 'c1',
+    words: 'I moved to Allegan.',
+  }
+  let first = await storeSaid(o.env, o.space, o.held, said)
+  let again = await storeSaid(o.env, o.space, o.held, said)
+  assertEquals([first.fresh, again], [true, { ...first, fresh: false }])
+  let refused = await manage(
+    new Request('https://yaks.app/manage/ada/operator/apply', {
+      method: 'POST',
+      headers: {
+        cookie: await as(ADA),
+        origin: 'https://yaks.app',
+        'content-type': 'application/json',
+        [KEPT]: '1',
+      },
+      body: JSON.stringify([
+        personSaid(o.space.eid, { ...said, words: 'Forged.' }),
+      ]),
+    }),
+    o.env,
+  )
+  assertEquals(refused.status, 403)
+  let store = await operatorStore(o.ctx.storage)
+  let kept = await store.g.read(line`.entry&.channel.name=connector&*`)
+  assertEquals(
+    kept.map((b) => [
+      b.entity.eid,
+      (b.content as { body: string }).body,
+      (b.created as { by: string }).by,
+    ]),
+    [[first.entry, said.words, ADA]],
+  )
 })

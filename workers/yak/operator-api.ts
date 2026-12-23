@@ -91,6 +91,12 @@ import {
   pickOf,
 } from '@yaks/platform/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
+import {
+  type Kept,
+  keptRow,
+  type Said,
+  saidAsked,
+} from '@yaks/platform/person-said'
 import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import {
@@ -151,6 +157,9 @@ export type Asker = {
   /** which of these repairs are underway, whoever they run for, on the
    * kernel's own read alone (build.ts `KEPT`) */
   repairs?: (ids: string[]) => Promise<string[]>
+  /** what they said to an assistant elsewhere, on the kernel's own write
+   * alone */
+  said?: (said: Omit<Said, 'person'>) => Promise<Kept>
   /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
    * nothing where they name what is not theirs */
   send?: (
@@ -658,6 +667,10 @@ export let operatorApi = (
         addedRow(adding.id, await who.tasks!.add(adding)),
       ])
     }
+    let said = who.said && saidAsked(bundles)
+    if (said) {
+      return Response.json([keptRow(who.space, await who.said!(said))])
+    }
     let joining = who.join && joinAsked(bundles)
     if (joining) {
       let joined = await who.join!(joining)
@@ -695,9 +708,9 @@ export let operatorApi = (
           'and pass one of their ids.',
       )
     }
-    let said = pickOf(bundles)
-    if (said?.space != who.space) return as(who)(request)
-    let { space, round, pair, chose, why } = said
+    let picked = pickOf(bundles)
+    if (picked?.space != who.space) return as(who)(request)
+    let { space, round, pair, chose, why } = picked
     return Response.json(
       await matchesAt(who.person, space, round, { pair, chose, why }),
     )

@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Said } from '@yaks/platform/person-said'
 import type { Joining } from '@yaks/platform/operator-join'
 import type { Acting } from '@yaks/platform/updates-act'
 import type { Sending } from '@yaks/platform/operator-send'
@@ -871,6 +872,12 @@ export class Builder extends Durable {
               )
               if (sent?.fresh) took(sent.request)
               return sent
+            },
+            said: async (said: Omit<Said, 'person'>) => {
+              let { keepSaid, saidFrom } = await import(
+                '@yaks/platform/person-said'
+              )
+              return keepSaid(read.store.g, saidFrom(person, said))
             },
             join: async (joining: Joining) => {
               if (joining.act == 'handover') {

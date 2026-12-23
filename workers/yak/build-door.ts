@@ -17,6 +17,12 @@ import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
+import {
+  type Kept,
+  keptOf,
+  personSaid,
+  type Said,
+} from '@yaks/platform/person-said'
 import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
 import {
   type Joined,
@@ -657,6 +663,26 @@ export let storeJoin = async (
       'apply',
       [operatorJoin(space.eid, joining)],
       { replayable: joining.act != 'stepped' },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
+
+/** What `who` said to an assistant elsewhere, kept in the space's Operator
+ * store as their words, once however often it is sent. */
+export let storeSaid = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  said: Omit<Said, 'person'>,
+): Promise<Kept> =>
+  keptOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'apply',
+      [personSaid(space.eid, said)],
+      { replayable: true },
       { [KEPT]: '1' },
     ) as Bundle[],
   )

@@ -507,6 +507,34 @@
           }
         }
       }
+    },
+    "personSaid": {
+      "$id": "urn:uuid:7698616b-b509-4b25-8b1d-c849a9dbd490",
+      "component": true,
+      "type": "object",
+      "description": "What a person said to an assistant outside yaks.app, passed on by the kernel and written on the space; answered with the entry that keeps it.",
+      "properties": {
+        "agent": {
+          "$id": "urn:uuid:3490dadc-890f-4112-84a9-6c3b9a01d812",
+          "type": "string"
+        },
+        "conversation": {
+          "$id": "urn:uuid:f9bbe1a9-0f37-48db-b51a-8dd9e86c45ef",
+          "type": "string"
+        },
+        "words": {
+          "$id": "urn:uuid:773ee276-8532-4bdd-a248-f8eb0ab5b911",
+          "type": "string"
+        },
+        "entry": {
+          "$id": "urn:uuid:3400aa35-afd8-4ef4-93e2-7729c340a88b",
+          "type": "string"
+        },
+        "fresh": {
+          "$id": "urn:uuid:a6e1495e-68fc-441c-b93e-b5f98f2d2f3e",
+          "type": "boolean"
+        }
+      }
     }
   }
 }

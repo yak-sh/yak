@@ -100,12 +100,60 @@ export let saidFrom = (person: string, args: Record<string, unknown>): Said => {
   return { person, agent, conversation, words: text }
 }
 
+/** What keeping a message answers: its entry, and whether this wrote it. */
+export type Kept = { entry: string; fresh: boolean }
+
+/** The write that passes a message on to the Operator of `space`:
+ * `personSaid{agent, conversation, words}` through its store's `/apply`
+ * (yaks.app's operator-api.ts), taken from the kernel alone, which heard the
+ * assistant say whose words they are.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let said = { agent: 'ChatGPT', conversation: 'c', words: 'Hi' }
+ * equal(saidAsked([personSaid('s1', said)]), said)
+ * equal(saidAsked([personSaid('s1', { ...said, words: ' ' })]), undefined)
+ * equal(saidAsked([{ entity: { eid: 's1' }, doc: {} }]), undefined)
+ * ```
+ */
+export let personSaid = (
+  space: string,
+  { agent, conversation, words }: Omit<Said, 'person'>,
+): Bundle => ({
+  entity: { eid: space },
+  personSaid: { agent, conversation, words },
+})
+
+/** The message `bundles` pass on, when they are one and nothing else. */
+export let saidAsked = (
+  bundles: Bundle[],
+): Omit<Said, 'person'> | undefined => {
+  let [b, ...rest] = bundles
+  let { agent, conversation, words } = (b?.personSaid ?? {}) as Partial<Said>
+  return !rest.length &&
+      Object.keys(b ?? {}).every((k) => k == 'entity' || k == 'personSaid') &&
+      typeof agent == 'string' && agent &&
+      typeof conversation == 'string' && conversation &&
+      typeof words == 'string' && words.trim()
+    ? { agent, conversation, words }
+    : undefined
+}
+
+/** The row it is answered with. */
+export let keptRow = (space: string, kept: Kept): Bundle => ({
+  entity: { eid: space },
+  personSaid: kept,
+})
+
+/** What keeping it answered, off that row. */
+export let keptOf = ([row]: Bundle[]): Kept => row.personSaid as Kept
+
 /** Keeps `said` in an Operator store, once: what it holds already is not
  * written again. The entry's eid, and whether this wrote it. */
 export let keepSaid = async (
   g: Pick<Graph, 'get' | 'apply'>,
   said: Said,
-): Promise<{ entry: string; fresh: boolean }> => {
+): Promise<Kept> => {
   let rows = saidRows(said)
   let held = new Set(
     (await g.get(rows.map((b) => b.entity.eid), ['session', 'entry']))
