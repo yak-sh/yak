@@ -836,8 +836,10 @@ trust its release:
 Such a copy is served at `<space>.yaks.app/<app>/` on the space's origin, with
 the browser's own `localStorage`, `sessionStorage`, IndexedDB and the sign-in
 cookie, and its vocabulary is shared with the space's other apps the way theirs
-is. Like them, it can read and change everything in the space the person using
-it can: the space is the trust boundary.
+is, except that a component it declares differently from theirs
+[stays its own](https://yaks.app/docs/entities.md#type-conflicts-between-apps).
+Like them, it can read and change everything in the space the person using it
+can: the space is the trust boundary.
 
 Any other copy, such as one installed by a link to a stranger's app nobody
 reviewed, is installed in the sandbox, and the install's answer says so.
