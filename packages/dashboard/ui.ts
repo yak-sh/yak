@@ -30,12 +30,12 @@ let shown = (id: string, collapsed: boolean) =>
         items: [
           { href: `#${id}`, label: 'Updates', icon: Bell, current: true },
           {
-            href: `#${id}-team`,
+            href: `#${id}-places`,
             label: 'A team whose name is longer than the side is wide',
             icon: Bot,
             across: { slug: 'team', count: 3 },
           },
-          { href: `#${id}-lists`, label: 'Lists', icon: Bot, count: 12 },
+          { href: `#${id}-empty`, label: 'Lists', icon: Bot, count: 12 },
         ],
       }, {
         id: `${id}-empty`,
@@ -47,7 +47,7 @@ let shown = (id: string, collapsed: boolean) =>
       footer: [{
         id: `${id}-account`,
         label: 'Account',
-        items: [{ href: `#${id}-out`, label: 'Sign out', icon: LogOut }],
+        items: [{ href: `#${id}`, label: 'Sign out', icon: LogOut }],
       }],
     }),
   )
