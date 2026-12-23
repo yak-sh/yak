@@ -102,6 +102,31 @@ test('a cause keeps the words and loses the values', () => {
   ) equal(cause(said), kept)
 })
 
+test("a domain tool's cause keeps no hostname", () => {
+  for (
+    let [said, kept] of [
+      [
+        'ada has no domain dns-step-check-2.yak.sh — domain_attach it, or ' +
+        'domain_status with no hostname for the ones it has',
+        '<space> has no domain <hostname> — domain_attach it, or ' +
+        'domain_status with no hostname for the ones it has',
+      ],
+      [
+        'www.bücher.example is attached to another space on this platform.',
+        '<hostname> is attached to another space on this platform.',
+      ],
+      [
+        'shop.example.xn--p1ai cannot send visitors to itself',
+        '<hostname> cannot send visitors to itself',
+      ],
+    ]
+  ) equal(cause(said, 'domain_status'), kept)
+  equal(
+    cause('vocab.json has no doc.title', 'app_deploy'),
+    'vocab.json has no doc.title',
+  )
+})
+
 test('a call heard at two boundaries is one occurrence', async () => {
   let g = store()
   let once = heard('graph_apply', 'Refused', 'no', { call: shared })

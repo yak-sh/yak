@@ -78,6 +78,8 @@ let VALUES: [RegExp, string][] = [
     /^App \S+ not found in space [\w-]+\./,
     'App <app> not found in space <space>.',
   ],
+  // A space with no such domain, whether or not the call named the space.
+  [/^[\w-]+ has no domain /, '<space> has no domain '],
   [/\bhttps?:\/\/\S+/g, '<url>'],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>'],
   [
@@ -91,6 +93,14 @@ let VALUES: [RegExp, string][] = [
   [/\b\d+(\.\d+)?\b/g, '<n>'],
 ]
 
+// A domain tool's refusal names the hostname the caller sent. Only there is a
+// dotted word taken for one: elsewhere it is a file or a property
+// (`vocab.json`, `doc.title`).
+let HOSTNAME: [RegExp, string] = [
+  /(?<![\p{L}\p{N}_.@-])(?:[\p{L}\p{N}_-]+\.)+(?:xn--[a-z0-9-]+|\p{L}{2,})(?![\p{L}\p{N}_@-])/gu,
+  '<hostname>',
+]
+
 /**
  * A refusal's cause: its words with the values a caller sent taken out, so
  * every call refused the same way reads alike, and none of what one sent is
@@ -102,10 +112,13 @@ let VALUES: [RegExp, string][] = [
  * // 'note: <n> characters, and a note is at most <n>'
  * cause('no app ada@example.com/0b0f6b4e-6a8e-4f44-9c1c-3a1c3a1c3a1c')
  * // 'no app <email>/<id>'
+ * cause('ada has no domain ada.example.com', 'domain_status')
+ * // '<space> has no domain <hostname>'
  * ```
  */
-export let cause = (said: string): string =>
-  VALUES.reduce((s, [value, as]) => s.replace(value, as), said)
+export let cause = (said: string, tool = ''): string =>
+  (tool.startsWith('domain_') ? [HOSTNAME, ...VALUES] : VALUES)
+    .reduce((s, [value, as]) => s.replace(value, as), said)
     .replace(/\s+/g, ' ').trim().slice(0, 300)
 
 /** Where a refusal happened, as far as its boundary knows. */
@@ -160,7 +173,7 @@ export let occurrence = (
   content: {
     body: refusal.code == SHOW_MISSING
       ? 'Some requested references name nothing in this store selection.'
-      : cause(refusal.summary ?? refusal.said),
+      : cause(refusal.summary ?? refusal.said, tool),
   },
 })
 
