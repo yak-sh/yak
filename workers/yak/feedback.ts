@@ -10,7 +10,6 @@ import { derivedEid } from '@yaks/graph/identity'
 import { listPrice } from '@yaks/model'
 import { DESIGN_PROVIDER } from '@yaks/platform/operator-model'
 import { summarizeAsk } from '@yaks/platform/operator-update-title'
-import { BudgetError } from '@yaks/platform/operator-wait'
 import { operatorProviders } from './config.ts'
 import { accounted } from './meter.ts'
 import { platform, served } from './providers.ts'
@@ -135,7 +134,6 @@ let summary = async (
   try {
     let model = served(env, () =>
       platform(env), operatorProviders)[DESIGN_PROVIDER]
-    if (!model) return
     let ask = accounted(
       env,
       () => dir.platform(),
@@ -147,9 +145,14 @@ let summary = async (
     let call = derivedEid(`support title|${ctx.call ?? words}`)
     return await summarizeAsk(ask, TITLER, call, words) || undefined
   } catch (error) {
-    if (!(error instanceof BudgetError)) {
-      caught(error, { tool: 'feedback', request: 'title the thread' })
-    }
+    // Reported whatever it is, a refusal or a spent budget too: the thread is
+    // opened either way, so nothing else would ever say the title failed.
+    caught(
+      new Error(`A support thread got no summarized title: ${error}`, {
+        cause: error,
+      }),
+      { tool: 'feedback', request: 'title the thread' },
+    )
   }
 }
 

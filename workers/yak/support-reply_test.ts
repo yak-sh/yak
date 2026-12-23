@@ -102,7 +102,7 @@ test('nothing posts to the person: what they are told is up to the Operator', as
   let { body } = (notes[0] as Record<string, unknown>).content as {
     body: string
   }
-  ok(body.includes('your person has not seen it'))
+  ok(body.includes('your person may not have seen it'))
 })
 
 test('an outcome starts a turn that may tell them, kept once', async () => {

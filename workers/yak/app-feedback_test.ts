@@ -1,5 +1,6 @@
-// The app's Operator gets each message. Its reply reaches the same thread
-// and a visiting user's own Updates, outside the app's space.
+// The app's Operator gets each message. Its reply reaches the same thread,
+// and the visiting user's own Operator, outside the app's space; nothing
+// posts it to their Updates.
 import { equal, ok, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { talkPath } from '@yaks/platform/routes'
@@ -44,6 +45,11 @@ let more = 'Only on my phone.'
 await say({ thread, text: more })
 await k.settled()
 let followed = await say({ thread })
+// What the model was asked to answer the visitor with, before anyone closed
+// the thread.
+let answering = model.asked.filter(({ input }) =>
+  JSON.stringify(input.messages).includes(text)
+)
 let path = `/support/${thread}`
 let notices = await get(talkPath('updates', slug), owner.cookie)
 let form = await get(path, owner.cookie)
@@ -57,11 +63,8 @@ test('the app’s Operator answers visitors using only their support thread', ()
   equal(opened.messages.at(-1).words, first)
   equal(followed.messages.at(-1).words, next)
   equal(followed.messages.at(-1).reply_to, followed.messages.at(-2).message)
-  let requests = model.asked.filter(({ input }) =>
-    JSON.stringify(input.messages).includes(text)
-  )
-  equal(requests.length, 2)
-  for (let { input } of requests) {
+  equal(answering.length, 2)
+  for (let { input } of answering) {
     ok(!Array.isArray(input.tools) || input.tools.length == 0)
     ok(!JSON.stringify(input).includes(step))
   }
@@ -107,9 +110,10 @@ let r = await k.at(k.host, path, {
 await k.settled()
 let latest = await say({ thread })
 let updates = await get(talkPath('updates', home.slug), visitor.cookie)
-test('the owner can resolve in the same conversation and both answers reach the visitor’s own Updates', () => {
+test('the owner can resolve in the same conversation, and the visitor’s Operator hears it while their Updates hold nothing', () => {
   equal(r.status, 303)
   equal(latest.messages.at(-1).words, fixed)
   ok(latest.completed)
-  for (let line of [progress, fixed, path]) assertStringIncludes(updates, line)
+  ok(model.asked.some(({ input }) => JSON.stringify(input).includes(fixed)))
+  for (let line of [progress, fixed, path]) ok(!updates.includes(line))
 })
