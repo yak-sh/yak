@@ -8,7 +8,7 @@ import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { refuse } from '@yaks/tools/arguments'
 import type { Role } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
-import { SHOWN } from '@yaks/dashboard/update-rows'
+import { SHOWN, type UpdateFilter } from '@yaks/dashboard/update-rows'
 import {
   opening,
   shownOf,
@@ -16,6 +16,37 @@ import {
   updatesOf,
   waitingOf,
 } from '@yaks/platform/operator-updates'
+
+/** A person's Updates in the space, as `filter` narrows them. */
+export let filtered = (
+  store: Store,
+  person: string,
+  space: string,
+  { q, archived, snoozed }: UpdateFilter = {},
+) =>
+  snoozed
+    ? updatesOf(store, person, space, SHOWN, { snoozed })
+    : updatesOf(store, person, space, q ? Infinity : SHOWN, {
+      ...q ? { q } : {},
+      ...archived ? { archived } : {},
+    })
+
+/** The file `eid` that their question `shown` shows, by its address in the
+ * space. */
+export let shownFile = async (
+  store: Store,
+  person: string,
+  space: string,
+  shown: string,
+  eid: string,
+) => {
+  let found = await theirs(store, person, space, shown)
+  let [row] = await store.g.get([found.eid])
+  let file = (await shownOf(store, [row])).get(found.eid)
+    ?.find((s) => s.eid == eid)?.artifact
+  if (!file) throw refuse('missing', 'That question shows no such file.')
+  return file
+}
 
 /**
  * What a person does in their Updates: reads them (`{}`, or `{seen}` to
@@ -41,12 +72,7 @@ export let updating = async (
   let str = (k: string) => typeof args[k] == 'string' ? args[k] as string : ''
   // A file one of their questions shows, by its address in the space.
   if (str('shown')) {
-    let found = await theirs(store, person, space, str('shown'))
-    let [row] = await store.g.get([found.eid])
-    let file = (await shownOf(store, [row])).get(found.eid)
-      ?.find((s) => s.eid == str('eid'))?.artifact
-    if (!file) throw refuse('missing', 'That question shows no such file.')
-    return file
+    return await shownFile(store, person, space, str('shown'), str('eid'))
   }
   if (str('dismiss')) {
     let found = await theirs(store, person, space, str('dismiss'))
@@ -74,18 +100,13 @@ export let updating = async (
     )
     return str('snooze') ? { snoozed: found.eid } : { unsnoozed: found.eid }
   }
-  if (args.snoozed === true) {
-    return await updatesOf(store, person, space, SHOWN, { snoozed: true })
+  let filter = {
+    q: str('q').trim(),
+    archived: args.archived === true || args.dismissed === true,
+    snoozed: args.snoozed === true,
   }
-  if (args.dismissed === true) {
-    return await updatesOf(store, person, space, 50, { archived: true })
-  }
-  let q = str('q').trim()
-  if (q || args.archived === true) {
-    return await updatesOf(store, person, space, q ? Infinity : SHOWN, {
-      q: q || undefined,
-      archived: args.archived === true,
-    })
+  if (filter.q || filter.archived || filter.snoozed) {
+    return await filtered(store, person, space, filter)
   }
   if (args.count === true) {
     return { waiting: await waitingOf(store, person, space) }

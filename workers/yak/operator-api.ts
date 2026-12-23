@@ -69,6 +69,12 @@ import {
 } from '@yaks/platform/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
+import {
+  type UpdatesAsked,
+  updatesAsked,
+  type UpdatesFound,
+  updatesRow,
+} from '@yaks/platform/updates-read'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
@@ -483,6 +489,26 @@ export let operatorApi = (
       readingRow(asked, { title, task, standing, read, aside, lines }),
     ])
   }
+  // A person's Updates as the platform asks for them, by the space the kernel
+  // vouched for: a store nobody has talked in yet does not name its own.
+  let updatesAt = async (
+    { person, space }: Asker,
+    asked: UpdatesAsked,
+  ): Promise<Bundle[]> => {
+    if (asked.space != space) return []
+    let { filtered, shownFile } = await import('./operator-updates.ts')
+    if (!asked.shown) {
+      return [updatesRow(asked, await filtered(store, person, space, asked))]
+    }
+    try {
+      let { shown, eid = '' } = asked
+      let file = await shownFile(store, person, space, shown, eid)
+      return [updatesRow(asked, { file: file as UpdatesFound['file'] })]
+    } catch (e) {
+      if (e instanceof CallError && e.code == 'missing') return []
+      throw e
+    }
+  }
   let query = async (request: Request, who: Asker): Promise<Response> => {
     let said = request.method == 'POST'
       ? await request.clone().text()
@@ -497,6 +523,15 @@ export let operatorApi = (
         ? fixesRead
         : undefined
       if (read) return Response.json(await read(line, { person: who.person }))
+      let updates = updatesAsked(line)
+      if (updates) return Response.json(await updatesAt(who, updates))
+      if (line == UPDATE_WAITING) {
+        let { person, space } = who
+        let count = await waitingOf(store, person, space)
+        return Response.json([
+          waitingBundle(person, { space, slug: '', count }),
+        ])
+      }
       // Asked by the space the kernel vouched for, which a store nobody has
       // talked in yet does not name.
       let page = matchesAsked(line)

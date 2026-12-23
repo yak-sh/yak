@@ -11,7 +11,10 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { within as tracked } from '@yaks/workerd/defects'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
 import {
+  asking,
   callable,
   operatorModel,
   operatorService,
@@ -491,6 +494,15 @@ test('a choice shows a picture, prose or a draft, and only its asker reads the p
     () => updating(store, as(bo), { shown: cover.eid, eid: sha }),
     'not in your Updates',
   )
+  let file = async (person: string, shows: string) =>
+    updatesFound(
+      await asking(store, as(person))(
+        updatesRead({ space: eid, shown: cover.eid, eid: shows }),
+      ) as Bundle[],
+    )?.file
+  assertEquals(await file(ada, sha), { address: sha, media_type: 'image/png' })
+  assertEquals(await file(ada, 'plan'), undefined)
+  assertEquals(await file(bo, sha), undefined)
   assertEquals((await get(`shown=${cover.eid}&eid=plan`))!.status, 404)
   assertEquals((await get(`draft=${app}`))!.status, 404)
   assertEquals(await get('other=1'), undefined)
@@ -1177,5 +1189,39 @@ test('All Updates sends its heading before the cards and carries the cards in th
   assertEquals(
     (await read(ada)).updates.find((u) => u.words == words)?.unread,
     true,
+  )
+})
+
+test("the store's /query answers a person's Updates as its old door does, and only theirs", async () => {
+  let plain = (v: unknown) => JSON.parse(JSON.stringify(v))
+  let ask = async (person: string, asked: object, contentApp?: string) =>
+    updatesFound(
+      await asking(store, { person, space: eid, contentApp })(
+        updatesRead({ space: eid, ...asked }),
+      ) as Bundle[],
+    )
+  for (let person of [ada, bo]) {
+    for (
+      let filter of [{}, { archived: true }, { snoozed: true }, {
+        q: 'Recipes',
+      }]
+    ) {
+      let { updates, waiting } = (await ask(person, filter))!
+      assertEquals(
+        { updates, waiting },
+        plain(await updating(store, as(person), filter)),
+      )
+    }
+    let [row] = await asking(store, as(person))(UPDATE_WAITING) as Bundle[]
+    assertEquals(
+      { waiting: waitingFrom(row).count },
+      await updating(store, as(person), { count: true }),
+    )
+  }
+  assertEquals(await ask(ada, { space: hall }), undefined)
+  assertEquals(await ask(ada, { shown: crypto.randomUUID() }), undefined)
+  assertEquals(
+    await ask(ada, {}, crypto.randomUUID()).catch(() => undefined),
+    undefined,
   )
 })

@@ -272,6 +272,53 @@
         "n",
         "typing"
       ]
+    },
+    "updatesRead": {
+      "$id": "urn:uuid:c119a0a2-99f6-4cd8-a522-f9fdbac1a206",
+      "component": true,
+      "type": "object",
+      "description": "One read of a person's Updates in a space: the list, or a file one of their questions shows.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:2e27be31-e177-4223-a04f-c53e8807f83b",
+          "type": "string"
+        },
+        "q": {
+          "$id": "urn:uuid:a1926354-26d3-4ac2-b41c-c3a5ae79e5c7",
+          "type": "string"
+        },
+        "archived": {
+          "$id": "urn:uuid:3f749cbe-0c29-48bb-88c7-aa001980d141",
+          "type": "boolean"
+        },
+        "snoozed": {
+          "$id": "urn:uuid:40b0bf8e-37ff-4ae0-bc57-701f307e2f04",
+          "type": "boolean"
+        },
+        "shown": {
+          "$id": "urn:uuid:fe24223d-d5e8-47c6-a1fa-a4b0b4f57816",
+          "type": "string"
+        },
+        "eid": {
+          "$id": "urn:uuid:a16d338a-c7e5-473a-b5f7-1d7769ca3f63",
+          "type": "string"
+        },
+        "updates": {
+          "$id": "urn:uuid:be2b3a0c-9ee1-4846-8693-b09e22b1f427",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "waiting": {
+          "$id": "urn:uuid:c9e7bd10-ee90-44b1-a862-ef58bc2ff737",
+          "type": "integer"
+        },
+        "file": {
+          "$id": "urn:uuid:ef909c6e-e92b-472a-a88e-fbcb2855e19c",
+          "type": "object"
+        }
+      }
     }
   }
 }
