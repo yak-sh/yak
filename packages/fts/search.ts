@@ -45,7 +45,6 @@ import {
   sub,
   table,
   val,
-  when,
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import {
@@ -116,6 +115,15 @@ type RankOpts = SearchOpts & {
 // where opening the index and probing each match by key took 0.2 s. A screen
 // past this is read no further, and the index is opened.
 export let PROVE = 1024
+
+// The most owners of one index's component a CPU sort lists out of a screen
+// before ranking that index (`bearing`). Where a screen holds no more, the
+// index is asked for those owners alone; ranked first, every row holding the
+// words had its entity read to learn it was none of them: a word beside
+// `(.doc.body~=graph|.doc.body~=yak)` sought the entity of each transcript
+// entry saying it, 219 MB off the box's disk, though next to no entry is a doc
+// (bug 5ac5ff71).
+export let BEARING = 64
 
 // A CPU sort's options once a screen read whole has been, once for every
 // index and both of a ranking's passes: its owners in place of the screen when
@@ -501,13 +509,6 @@ let page = (
 ): Candidate[] | null => {
   let arms = indexes(worded(fields), db.stored?.v)
   if (!t || !arms.length) return null
-  if (opts.owners?.length == 0) return []
-  // An index none of the owners carries holds no row of theirs (bug af51b685).
-  if (opts.owners) {
-    let owners = opts.owners
-    arms = arms.filter((ix) => carries(db, ix, owners))
-  }
-  if (!arms.length) return []
   let limit = opts.limit ?? 20
   let sorting = opts.plan == 'sort'
   // A compiler screen can join the postings by owner ID. Keep the FTS cursor
@@ -524,8 +525,13 @@ let page = (
       materialized: sorting && !probed,
     }]
     : []
-  let ask = (q: Select, arm: number, named: 0 | 1): Candidate[] => {
-    let joins: Join[] = keyed
+  let ask = (
+    q: Select,
+    arm: number,
+    named: 0 | 1,
+    owners?: readonly number[],
+  ): Candidate[] => {
+    let joins: Join[] = keyed && !owners
       ? [{
         how: 'cross',
         src: from(keyed, '__fts_visible'),
@@ -535,7 +541,7 @@ let page = (
         ),
       }]
       : []
-    return db.query({ ...q, with: screen, joins }).map((r) => ({
+    return db.query({ ...q, with: owners ? [] : screen, joins }).map((r) => ({
       owner: Number(r.owner),
       rank: Number(r.rank),
       arm,
@@ -548,65 +554,61 @@ let page = (
       from: table('__fts_screen'),
       where: eq(col('id', '__fts_screen'), owner),
     }))
-  // A kind can have no owners in an index at all. A CPU sort proves that
-  // through the selected owners' component keys before opening its cursor.
+  // The only owners an index can answer, where they are known: the caller's,
+  // or the few of a screen's that carry the index's component. None, and the
+  // index is never opened (bug af51b685).
   // Joined, not crossed, with the index's component first: SQLite drives from
   // the smaller side, so a broad screen seeks a rare component's few owners,
   // and a rare component seeks a broad screen's, rather than walking either
   // in id order to find one. A screen's own CROSS JOIN pins every table
   // written after it, so the component written second could only be probed:
   // `.entry` walked 1.9M transcript entries to find one carrying a doc.
-  let source = (arm: Index) => table(arm.on ?? arm.comp, '__source')
-  let owned = (arm: Index): Select =>
-    opts.owners
-      ? select({
-        cols: [lit(1)],
-        from: from(array(opts.owners), '__fts_screen'),
-        joins: [{
-          how: 'cross',
-          src: source(arm),
-          on: eq(col('entity', '__source'), col('value', '__fts_screen')),
-        }],
-      })
-      : select({
-        cols: [lit(1)],
-        from: source(arm),
-        joins: [{
-          how: 'join',
-          src: table('__fts_screen'),
-          on: eq(col('entity', '__source'), col('id', '__fts_screen')),
-        }],
-      })
-  let take = (arm: Index, n: number): Expr =>
-    opts.owners || sorting && opts.screen && !opts.wide
-      ? when([[exists(owned(arm)), lit(n)]], lit(0))
-      : lit(n)
+  let bearing = (arm: Index): readonly number[] | undefined => {
+    if (opts.owners) return carries(db, arm, opts.owners) ? opts.owners : []
+    if (!sorting || !opts.screen || opts.wide) return
+    let ids = db.query(select({
+      with: screen,
+      cols: [as(col('id', '__fts_screen'), 'id')],
+      from: table(arm.on ?? arm.comp, '__source'),
+      joins: [{
+        how: 'join',
+        src: table('__fts_screen'),
+        on: eq(col('entity', '__source'), col('id', '__fts_screen')),
+      }],
+      limit: lit(BEARING + 1),
+    })).map((r) => Number(r.id))
+    return ids.length <= BEARING ? ids : undefined
+  }
   // An index's rows matching `expr`, among the live owners the caller admits.
-  let admitted: Admitted = (ix, expr) => {
+  let admits = (owners?: readonly number[]): Admitted => (ix, expr) => {
     let fts = tableOf(ix)
     let owner = col('rowid', fts)
     return and(
       op('match', col(fts), val(expr)),
-      ...opts.owners ? [withinOwners(owner, opts.owners)] : [],
+      ...owners ? [withinOwners(owner, owners)] : [],
       permitted(ix.name, owner, opts.screens),
       ...unworn(
         ['tombstone', ...ix.not ?? []],
         owner,
       ),
-      ...opts.screen && !keyed ? [eligible(owner)] : [],
+      ...opts.screen && !keyed && !owners ? [eligible(owner)] : [],
     )
   }
   let found = arms.flatMap((arm, i) => {
+    let owners = bearing(arm)
+    if (owners?.length == 0) return []
+    let admitted = admits(owners)
     let page = ask(
       select({
         cols: [as(col('rowid'), 'owner'), as(col('rank'), 'rank')],
         from: table(tableOf(arm)),
         where: admitted(arm, t),
         order: [col('rank'), ...sorting ? [desc(col('rowid'))] : []],
-        limit: take(arm, sorting ? limit : limit + 1),
+        limit: lit(sorting ? limit : limit + 1),
       }),
       i,
       0,
+      owners,
     )
     let worst = page.at(-1)?.rank
     let tied = page.filter((r) => r.rank == worst).length
@@ -614,12 +616,12 @@ let page = (
       ? [
         ...page.filter((r) => r.rank != worst),
         ...tied > 1
-          ? ask(newest(arm, t, worst!, tied - 1, admitted), i, 0)
+          ? ask(newest(arm, t, worst!, tied - 1, admitted), i, 0, owners)
           : [],
       ]
       : page
     let names = opts.name
-      ? ask(exactly(arm, t, opts.name, take(arm, limit), admitted), i, 1)
+      ? ask(exactly(arm, t, opts.name, lit(limit), admitted), i, 1, owners)
       : []
     return [...placed, ...names]
   })

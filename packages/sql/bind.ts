@@ -2507,7 +2507,18 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     )
   ) {
     for (let table of branches[0].branch.tables) ctx.tables.add(table)
-    return or(...branches.map((b) => b.where))
+    // The test that the text's component is there is asked once, beside the
+    // alternatives. Left in each, it is an index SQLite can seek for every
+    // arm (MULTI-INDEX OR), which it then drives from: a ranking listing the
+    // few docs that are also transcript entries sought every doc's entity
+    // once an arm, 442 MB of reads, before asking whether it was an entry
+    // (bug 5ac5ff71).
+    let worn = conjunctsOf(branches[0].where)
+      .map((p) => ctx.narrows.get(p)?.worn).find((w) => w)
+    let wheres = branches.map((b) => b.where)
+    return worn && wheres.every((w) => holds(ctx, w, worn))
+      ? factored(ctx, worn, wheres)
+      : or(...wheres)
   }
   if (branches.every((b) => !b.joins.length) && !selective) {
     // A pure positive presence OR is sparse even on a classified store.
@@ -2644,15 +2655,16 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   return test
 }
 
-// Alternatives that each test one sought predicate, the predicate tested once
-// beside what is left of them: left in each, SQLite seeks its range again for
-// every alternative, and reads it as many times as there are.
-let seekOnce = (
-  ctx: Ctx,
-  pred: Pred,
-  branches: { where: Cond }[],
-): Cond => {
-  let known = clause({ ...ctx, tables: new Set<string>() }, pred)
+// Whether one of a condition's top-level conjuncts is `known`, as written.
+let holds = (ctx: Ctx, where: Cond, known: Cond): boolean => {
+  let text = render(known, ctx.v).sql
+  return conjunctsOf(where).some((p) => render(p, ctx.v).sql == text)
+}
+
+// Alternatives that each test `known`, it tested once beside what is left of
+// them: left in each, SQLite seeks its range again for every alternative, and
+// reads it as many times as there are.
+let factored = (ctx: Ctx, known: Cond, wheres: Cond[]): Cond => {
   let text = render(known, ctx.v).sql
   let without = (where: Cond): Cond =>
     render(where, ctx.v).sql == text
@@ -2660,8 +2672,20 @@ let seekOnce = (
       : where.t == 'op' && where.op == 'and'
       ? and(...where.parts.map(without))
       : where
-  return and(known, or(...branches.map((b) => without(b.where))))
+  return and(known, or(...wheres.map(without)))
 }
+
+// `factored` by a predicate the alternatives seek.
+let seekOnce = (
+  ctx: Ctx,
+  pred: Pred,
+  branches: { where: Cond }[],
+): Cond =>
+  factored(
+    ctx,
+    clause({ ...ctx, tables: new Set<string>() }, pred),
+    branches.map((b) => b.where),
+  )
 
 // A condition with one of its top-level conjuncts known to hold: what drives
 // the statement already decides it, so testing it again only reads every row
@@ -6160,17 +6184,10 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
       c.kind == 'pred' && !c.not && (indexable(ctx, c) || !!gram(ctx, c))
     )
   ) return
-  let scanned = filters.find((c): c is Pred =>
-    c.kind == 'pred' && opOf(c) == '~' && needs('~', c.value) &&
-    !!spun(ctx, c)
-  )
+  let scanned = filters.map((c) => swept(ctx, c)).find((comp) => comp)
   // A first page of holders is each shape's newest (`lower`), which reads
   // about a page a shape whichever half holds them.
-  let held = scanned
-    ? spun(ctx, scanned)
-    : after
-    ? holders(ctx, filters)
-    : undefined
+  let held = scanned ?? (after ? holders(ctx, filters) : undefined)
   // Few holders are read whole from their component and put in order. The
   // number's walk probes every numbered entity to fill its page: a search of
   // the directory's few models (`.model.name~=gpt`) read 224,124 of them for
@@ -6887,6 +6904,27 @@ let spun = (ctx: Ctx, c: Pred): string | undefined => {
   return comp && !computed(ctx.v, comp) && (ctx.d.scoped ||
       readsStored(ctx.d, ctx.v, comp))
     ? comp
+    : undefined
+}
+
+// The component whose texts a mandatory substring test reads in a walk, when
+// its rows can drive a statement: a test's own, or the one every alternative
+// of a disjunction tests, where a substring index names more than a few owners
+// for each (`union` then tests them on the row walked).
+// Only a lone test was walked before, so a page of
+// `(.doc.body~=graph|.doc.body~=yak)&.limit=20` tested and sorted the box's
+// every doc, 11 s, where either needle alone took 0.1 s (bug 5ac5ff71).
+let swept = (ctx: Ctx, c: Clause): string | undefined => {
+  if (c.kind == 'or') {
+    let [comp, ...rest] = c.clauses.map((x) =>
+      spread(ctx, x) && grams(ctx, x as Pred)?.owners
+        ? swept(ctx, x)
+        : undefined
+    )
+    return rest.every((other) => other == comp) ? comp : undefined
+  }
+  return c.kind == 'pred' && opOf(c) == '~' && needs('~', c.value)
+    ? spun(ctx, c)
     : undefined
 }
 
