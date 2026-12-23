@@ -51,7 +51,8 @@ import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
 import { wholeLine } from './text-whole.ts'
 
-export { CONSENT, texts } from '@yaks/platform/consent'
+export { CONSENT } from '@yaks/platform/consent'
+export { texts } from '@yaks/platform/consent-rows'
 
 /** The campaign's words (T-134538): the text sent when someone agrees on the
  * Operator page, and the answers to START, STOP and HELP. */

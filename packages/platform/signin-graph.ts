@@ -50,7 +50,7 @@ import {
   stamped,
   type Via,
 } from './signin-rules.ts'
-import { texts } from './consent.ts'
+import { texts } from './consent-rows.ts'
 import { consentEid } from '@yaks/phone'
 import { idOf } from './listing.ts'
 import { inside } from './directory-decisions.ts'
