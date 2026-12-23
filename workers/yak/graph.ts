@@ -498,6 +498,8 @@ import {
   unlent,
 } from './homes.ts'
 import { type Reach, read, written } from './reach.ts'
+import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
+import { readDeletions } from '@yaks/graph/trash'
 import { vouched, vouchedAs, type Who } from './session.ts'
 import {
   mailbox,
@@ -4477,9 +4479,24 @@ export class Store extends Durable {
             ...(actor?.via ? { via: actor.via } : {}),
           },
         ))
+        // The command's answer names what its caller may read of what it
+        // deleted; the app's own code reads all of it.
+        let { rows, unread } = await readDeletions(
+          g,
+          made,
+          person == appId ? { person, administrative: true } : appReader({
+            person,
+            via: actor?.via ?? null,
+            level: role,
+            roles,
+            browsers: this.#authority(actor)?.browsers,
+            passes: this.#authority(actor)?.passes,
+          }),
+        )
         return {
-          entities: [...new Set(made.map((b) => b.entity.eid))],
+          entities: [...new Set(rows.map((b) => b.entity.eid))],
           aliases: minted(made),
+          ...unread && { unread },
         }
       },
     }
@@ -7376,7 +7393,12 @@ export class Store extends Durable {
             { ...said('x-yak-title'), ...said(IDEMPOTENCY), ...said(INTENT) },
             url.searchParams.has('check'),
           )
-          return Response.json(out.bundles)
+          return Response.json(
+            out.bundles,
+            out.unread
+              ? { headers: { [UNREAD_ROWS]: String(out.unread) } }
+              : {},
+          )
         }
         // The words a page loads: this store's, as it answers them alone,
         // and the borrowed ones, from their homes' declarations.

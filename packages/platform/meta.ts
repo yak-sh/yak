@@ -1,4 +1,5 @@
 import { applyBatches } from '@yaks/api'
+import { UNREAD } from '@yaks/api/headers'
 
 // A store as a graph (T-33814, T-33815): bundles in, bundles out, and one
 // filter line for a read. Every caller that reaches the meta space — the
@@ -65,11 +66,16 @@ export type Meta = {
     },
   ) => Promise<Bundle[]>
   /** a batch of bundles → the batch as applied, aliases resolved; with
-   * `check`, rehearsed and kept nowhere */
+   * `check`, rehearsed and kept nowhere. `unread` hears how many deleted rows
+   * the batch as applied leaves out, this caller not one to read them. */
   apply: (
     bundles: Bundle[],
     headers?: Record<string, string>,
-    opts?: { stamp?: boolean; check?: boolean },
+    opts?: {
+      stamp?: boolean
+      check?: boolean
+      unread?: (rows: number) => void
+    },
   ) => Promise<Bundle[]>
 }
 
@@ -231,7 +237,7 @@ export let metaOf = (
     tally: async (line) =>
       (await read<{ tally: Record<string, number> }>(line)).tally,
     apply: (bundles, headers = {}, opts = {}) => {
-      knownOptions(opts, ['stamp', 'check'])
+      knownOptions(opts, ['stamp', 'check', 'unread'])
       let asked = new URLSearchParams({
         ...opts.stamp === false ? { stamp: '0' } : {},
         ...opts.check ? { check: '1' } : {},
@@ -240,7 +246,11 @@ export let metaOf = (
         bundles,
         { ...base, ...headers },
         (body, sent) =>
-          store.consume(`/apply${asked.size ? `?${asked}` : ''}`, written, {
+          store.consume(`/apply${asked.size ? `?${asked}` : ''}`, (r) => {
+            let unread = Number(r.headers.get(UNREAD))
+            if (unread) opts.unread?.(unread)
+            return written(r)
+          }, {
             method: 'POST',
             body,
           }, sent),

@@ -44,6 +44,7 @@ import { aggregate } from '@yaks/graph/read'
 import { argsOf } from '@yaks/graph/call'
 import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
+import { unlisted } from '@yaks/graph/trash'
 import { detached } from '@yaks/graph/storage'
 import { Refused } from '@yaks/graph/errors'
 import { conjoin, parse, stringify, whole } from '@yaks/query'
@@ -1109,16 +1110,6 @@ export let reachWrite = async (
   return aliased(out)
 }
 
-// The words beside a write's answer for the deleted rows it leaves out.
-let unlisted = (rows: number): Bundle => ({
-  entity: { eid: '$unread' },
-  content: {
-    body: rows == 1
-      ? '1 more deleted row is not listed: you may not read it.'
-      : `${rows} more deleted rows are not listed: you may not read them.`,
-  },
-})
-
 /**
  * The caller's reach as one graph: every app they can read, asked together and
  * answered as one bundle per entity, with the platform's tools on it.
@@ -1154,7 +1145,10 @@ export let reaching = async (
       {},
       (rows) => unread = rows,
     )
-    return unread ? [...out, unlisted(unread)] : out
+    let beside = { eid: '$unread' }
+    return unread
+      ? [...out, { entity: beside, content: { body: unlisted(unread) } }]
+      : out
   }
   let self: Graph = {
     vocab,

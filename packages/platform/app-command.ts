@@ -6,6 +6,7 @@ import { invoke, mayCall, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools/errors'
 import { display } from '@yaks/tools/display'
 import { legacyOptions } from '@yaks/vocab/tools'
+import { unlisted } from '@yaks/graph/trash'
 import type { Actor, Bundle } from '@yaks/graph'
 
 /** Who runs a command: the person, their role in the app, and whether the
@@ -72,7 +73,12 @@ export type Reply = {
 export type Acts = {
   apply: (
     mutation: { entities: Bundle[] },
-  ) => Promise<{ entities: string[]; aliases: Record<string, string> }>
+  ) => Promise<{
+    entities: string[]
+    aliases: Record<string, string>
+    /** deleted rows `entities` leaves out, the caller not one to read them */
+    unread?: number
+  }>
   query: (line: string) => Promise<unknown>
   worker?: (path: string, args: Record<string, unknown>) => Promise<Reply>
   /** A file the caller hands the app, kept among the app's uploads as the
@@ -261,7 +267,9 @@ export let commandReply = async (
         }
       },
       apply: async (bundles) => {
-        let { entities, aliases } = await door.apply({ entities: bundles })
+        let { entities, aliases, unread } = await door.apply({
+          entities: bundles,
+        })
         // Each entity written, by the alias it was minted under where it had
         // one: the words carry what the data does.
         let named = new Set(Object.values(aliases))
@@ -272,8 +280,10 @@ export let commandReply = async (
         return {
           text: `${name}: wrote ${entities.length} ${
             entities.length == 1 ? 'entity' : 'entities'
-          } in ${at}${said.length ? `: ${said.join(', ')}` : ''}`,
-          value: { entities, aliases },
+          } in ${at}${said.length ? `: ${said.join(', ')}` : ''}${
+            unread ? `\n${unlisted(unread)}` : ''
+          }`,
+          value: { entities, aliases, ...unread && { unread } },
         }
       },
     }))

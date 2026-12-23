@@ -89,6 +89,12 @@ export let readTrash = async (
   }
 }
 
+/** What a write's answer says of the deleted rows it leaves out. */
+export let unlisted = (rows: number): string =>
+  rows == 1
+    ? '1 more deleted row is not listed: you may not read it.'
+    : `${rows} more deleted rows are not listed: you may not read them.`
+
 /** A write's answer as this caller may be told it: a deleted row they could
  * not read is left out and counted in `unread`. A row the delete took is read
  * as its newest saved snapshot holds it, a rehearsal's as it still stands, and

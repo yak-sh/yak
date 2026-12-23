@@ -26,6 +26,7 @@ import type { Listed } from './tools.ts'
 import { minted } from './mcp-probe.ts'
 import { type Bundle, type Comp, token } from '@yaks/graph'
 import { short } from '@yaks/id'
+import { toolEid } from '@yaks/tools'
 import { Ajv } from 'ajv'
 import type { Hit } from '@yaks/graph/hit'
 import { declarationOf, keepDeclaration } from './declaration.ts'
@@ -840,6 +841,13 @@ await tidy.tool('app_files', {
               sustains: true,
             },
           },
+        }, {
+          drop_note: {
+            description: 'Delete a note',
+            input: { note: { type: 'string' } },
+            required: ['note'],
+            apply: { entity: { eid: '$note' }, tombstone: {} },
+          },
         })).$defs,
         // Read by the app's owner alone.
         audit: {
@@ -880,7 +888,7 @@ test('graph_apply answers the rows a delete took with it', async () => {
 
 // An editor deletes a row the owner's private one hangs on: both go, and the
 // answer counts the one the editor may not read instead of naming it.
-test('graph_apply counts the deleted rows its caller may not read', async () => {
+let hung = async () => {
   let wrote = await tidy.tool('graph_apply', {
     app: 'tidy',
     bundles: [
@@ -894,17 +902,65 @@ test('graph_apply counts the deleted rows its caller may not read', async () => 
     entity: { eid: crypto.randomUUID() },
     grant: { app: made.entity.eid, person: guest.person, access: 'editor' },
   }])
-  let { content } = await connector(k, guest.cookie).call('tools/call', {
-    name: 'graph_apply',
-    arguments: {
-      app: 'tidy',
-      bundles: [{ entity: { eid: minted(wrote, '$note') }, $delete: true }],
-    },
+  let editor = connector(k, guest.cookie)
+  // Every block of the reply: the count is words beside the data.
+  let said = async (name: string, args: unknown) => {
+    let { content } = await editor.call('tools/call', {
+      name,
+      arguments: args,
+    })
+    return content.map((c: { text?: string }) => c.text).join('\n')
+  }
+  let [space] = await meta(k).query(
+    `.entity.eid=${(made.app as Comp).space}&.space`,
+  )
+  // The app's own page, as the editor's browser reaches it.
+  let page = (path: string, body?: unknown) =>
+    k.at(`${(space.space as Comp).slug}.yaks.app`, `/tidy/api/${path}`, {
+      ...body ? { method: 'POST', body: JSON.stringify(body) } : {},
+      headers: { cookie: guest.cookie, 'content-type': 'application/json' },
+    })
+  return {
+    page,
+    note: minted(wrote, '$note'),
+    audit: minted(wrote, '$audit'),
+    said,
+  }
+}
+
+test('graph_apply counts the deleted rows its caller may not read', async () => {
+  let { note, audit, said } = await hung()
+  let told = await said('graph_apply', {
+    app: 'tidy',
+    bundles: [{ entity: { eid: note }, $delete: true }],
   })
-  let told = content.map((c: { text?: string }) => c.text).join('\n')
   assertStringIncludes(told, '1 more deleted row is not listed')
-  assertStringIncludes(told, minted(wrote, '$note'))
-  assert(!told.includes(minted(wrote, '$audit')), told)
+  assertStringIncludes(told, note)
+  assert(!told.includes(audit), told)
+})
+
+test("an app page's command counts the deleted rows its caller may not read", async () => {
+  let { note, audit, page } = await hung()
+  let told = await (await page('command', {
+    name: 'drop_note',
+    args: { note },
+  })).text()
+  assertStringIncludes(told, '1 more deleted row is not listed')
+  assertStringIncludes(told, note)
+  assert(!told.includes(audit), told)
+})
+
+test('a recorded command counts the deleted rows its caller may not read', async () => {
+  let { note, audit, page } = await hung()
+  let id = crypto.randomUUID()
+  let call = { to: toolEid('drop_note'), args: { note }, source: id }
+  await page('apply', [{ entity: { eid: id }, call }])
+  await k.settled()
+  let told = await (await page(`query?q=.result.call=${id}%26%3Fcontent`))
+    .text()
+  assertStringIncludes(told, '1 more deleted row is not listed')
+  assertStringIncludes(told, note)
+  assert(!told.includes(audit), told)
 })
 
 // A reduction asks about the selection, not its members, and is answered with

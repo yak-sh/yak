@@ -1545,13 +1545,16 @@ export let acting = (env: Env, space: Space, app: App, who: Who) => {
       // A word this app uses lives in another app's store (T-32728), and
       // its store splits a bundle naming one the way the agent door does: the
       // borrowed word to its home, everything else there (graph.ts `#across`).
+      let unread = 0
       let applied = await metaOf(store).apply(
         batched(mutation),
         { ...vouched(who), ...await named(env, who), [ACROSS]: '1' },
+        { unread: (rows) => unread += rows },
       )
       return {
         entities: [...new Set(applied.map((b) => b.entity.eid))],
         aliases: minted(applied),
+        ...unread && { unread },
       }
     },
     query: (line: string) => {
