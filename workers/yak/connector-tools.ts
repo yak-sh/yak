@@ -19,7 +19,7 @@ import {
   toolsSaid,
   validateToolInput,
 } from '@yaks/vocab/tools'
-import { openedAttachment } from './attachments.ts'
+import { attachmentStream } from './attachments.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
@@ -133,7 +133,7 @@ export let reachOf = (ctx: Ctx): Reaches => ({
       worker: (name) => workerKey(env, name),
     }
   },
-  attachment: (space, id) => openedAttachment(ctx.env, space, id),
+  attachment: (space, id, who) => attachmentStream(ctx.env, space, id, who),
 })
 
 // A tool's answer as the connector's own: its words, its value, and the space

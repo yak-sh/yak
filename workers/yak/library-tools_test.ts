@@ -11,6 +11,8 @@ import { embeds } from './testing.ts'
 import { connector, fresh, meta, seed, signIn } from './probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
+import { attachmentKey } from '@yaks/platform/attachment-key'
+import { resultDoor } from './build-door.ts'
 import { TOOLS } from './tools.ts'
 
 let SITE = 'https://library.test'
@@ -115,10 +117,26 @@ test('the library tools add, list, read and remove an app’s documents', async 
     assert(!fetched.includes('/private/notes'), 'a forbidden page was fetched')
 
     // A file the person attached in chat, and bytes sent along.
-    let held = new TextEncoder().encode('The Lord is my shepherd.')
-    let sha = await digest(held)
     let space = await k.dir.space('church')
-    await env!.BLOBS.put(`${space!.store}/.operator/${sha}`, held)
+    let attach = async (person: string, words: string) => {
+      let held = new TextEncoder().encode(words)
+      let sha = await digest(held)
+      let key = attachmentKey(space!, sha)
+      await env!.BLOBS.put(key, held)
+      await resultDoor(env!, space!, person, 'file', {
+        file: { name: 'notes.txt', mime: 'text/plain', key, size: held.length },
+      })
+      return sha
+    }
+    let sha = await attach(who.person, 'The Lord is my shepherd.')
+    // Another person's file is skipped, as one nobody keeps is.
+    let foreign = await attach(crypto.randomUUID(), 'A private letter.')
+    let kept = await agent.answer('library_add', {
+      ...at,
+      documents: [{ attachment: foreign, name: 'Letter.txt' }],
+    }) as { value: Record<string, { reason: string }[]> }
+    assertEquals(kept.value.added, [])
+    assertStringIncludes(kept.value.skipped[0].reason, 'keeps no attachment')
     await agent.answer('library_add', {
       ...at,
       documents: [

@@ -14,7 +14,6 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { bytesOf, refuse, rejected, text } from '@yaks/tools/arguments'
 import { Untaken, type UploadName } from '@yaks/blob/upload'
-import type { Space } from './directory-types.ts'
 import { DOCUMENTS, supported } from './documents.ts'
 import { allowed, uncopyable } from './robots.ts'
 import { type AppAt, type Reach, type Reaching, saying } from './tool-reach.ts'
@@ -264,12 +263,11 @@ let labelOf = (asked: Asked) =>
  * `attachment <sha>`. */
 let fromChat = async (
   reach: Reach,
-  space: Space,
+  { space, who }: Pick<AppAt, 'space' | 'who'>,
   sha: string,
   name: string,
 ) => {
-  let bytes = await reach.attachment(space, sha)
-  if (!bytes) throw new Skipped('no such attachment in this space')
+  let bytes = await reach.attachment(space, sha, who)
   try {
     let got = named({ bytes, mime: mimeOf(name), name })
     return {
@@ -375,7 +373,7 @@ let stateOf = (row: Bundle) => {
 
 let added = async (
   reach: Reach,
-  { space, graph, uploads }: AppAt,
+  { space, who, graph, uploads }: AppAt,
   list: Asked[],
 ) => {
   let keep = await uploads()
@@ -392,7 +390,7 @@ let added = async (
         : asked.attachment != null
         ? await fromChat(
           reach,
-          space,
+          { space, who },
           text(asked.attachment, 'attachment'),
           text(asked.name, 'name'),
         )

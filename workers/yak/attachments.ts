@@ -57,8 +57,8 @@ export let attachmentStream = async (
   return present(space, id, await openedAttachment(env, space, id))
 }
 
-/** Open bytes of an attachment after the caller has authorized the space. */
-export let openedAttachment = async (env: Env, space: Space, id: string) => {
+// The bytes opened, once `requireAttachment` has said they are the caller's.
+let openedAttachment = async (env: Env, space: Space, id: string) => {
   if (!/^[0-9a-f]{64}$/.test(id)) {
     throw refuse('arguments', `attachment: ${id} is not an attachment id`)
   }

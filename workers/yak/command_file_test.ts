@@ -11,6 +11,8 @@ import { staged } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { keepFile } from './operator-channels.ts'
 import { attachmentId } from '@yaks/platform/operator-files'
+import { operatorModel, operatorService } from './operator-testing.ts'
+import { resultDoor } from './build-door.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 
 let { env, dir } = platform('command-file')
@@ -58,8 +60,32 @@ await declared(env, space, app, {
 })
 let ctx: Ctx = { env, dir, person }
 let pdf = new TextEncoder().encode('%PDF-1.7 receipt 7')
-let sha = attachmentId(
-  await keepFile(env, space, 'receipt-7.pdf', 'application/pdf', pdf),
+let service = operatorService(
+  env,
+  { person, space: id, role: 'owner' },
+  operatorModel(() => Promise.reject(new Error('No model runs here'))),
+)
+env.BUILDER = service.binding
+// The store is the space's: its sessions name it (operator-root `spaceOf`).
+await service.store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  operator_session: { space: id, person },
+}], { trusted: true })
+let attach = async (person: string, bytes: Uint8Array<ArrayBuffer>) => {
+  let file = await keepFile(
+    env,
+    space,
+    'receipt-7.pdf',
+    'application/pdf',
+    bytes,
+  )
+  await resultDoor(env, space, person, 'file', { file })
+  return attachmentId(file)
+}
+let sha = await attach(person, pdf)
+let foreign = await attach(
+  crypto.randomUUID(),
+  new TextEncoder().encode('%PDF-1.7 private'),
 )
 
 test('a command keeps an Operator attachment among the app’s uploads and writes its address', async () => {
@@ -83,7 +109,20 @@ test('a command keeps an Operator attachment among the app’s uploads and write
   )
 })
 
-test('a file argument names an attachment the space keeps', async () => {
+test('a file argument cannot name another person’s attachment', async () => {
+  let refused = await assertRejects(
+    () =>
+      call(ctx, 'command', {
+        app: 'ledger',
+        name: 'receipt_keep',
+        args: { file: foreign },
+      }),
+    Error,
+  )
+  assertStringIncludes(refused.message, 'keeps no attachment')
+})
+
+test('a file argument names an attachment the caller has', async () => {
   let missing = await assertRejects(
     () =>
       call(ctx, 'command', {

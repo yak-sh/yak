@@ -210,13 +210,19 @@ let valid = async <T>(
   )
 }
 
-/** A file a page offered, kept among the space's Operator attachments: what
- * the conversation, library_add and an app command taking a file read it by. */
+/** A file a page offered, kept as an Operator attachment of the person who
+ * asked: what the conversation, library_add and an app command taking a file
+ * read it by. */
 let keptDownload = async (ctx: Ctx, space: Space, file: unknown) => {
   let { name, type, base64 } = file as Download
   let { keepFile } = await import('./operator-channels.ts')
   let { attachmentId } = await import('@yaks/platform/operator-files')
+  let { resultDoor } = await import('./build-door.ts')
   let kept = await keepFile(ctx.env, space, name, type, fromBase64(base64))
+  await resultDoor(ctx.env, space, ctx.person, 'file', {
+    file: kept,
+    source: ctx.call,
+  })
   return {
     attachment: attachmentId(kept),
     name: kept.name,

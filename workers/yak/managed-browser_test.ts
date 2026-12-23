@@ -21,7 +21,7 @@ import {
   viewerRef,
 } from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
-import { attached } from './attachments.ts'
+import { attachmentBytes } from './attachments.ts'
 import { kv, platform, signedInAs } from './testing.ts'
 
 let oauth = kv()
@@ -423,10 +423,12 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   let file = got.value!.file as { attachment: string; name: string }
   assertStringIncludes(got.text, `attachment ${file.attachment}`)
   equal(file.name, 'receipt-7.pdf')
-  equal(
-    await attached(env, (await dir.at(peterson))!, file.attachment),
-    pdf,
-  )
+  let at = (await dir.at(peterson))!
+  let read = (person: string) =>
+    attachmentBytes(env, at, file.attachment, { person, role: 'owner' })
+  equal(await read(owner), pdf)
+  let foreign = await assertRejects(() => read(member), Error)
+  assertStringIncludes(foreign.message, 'keeps no attachment')
   await set({})
   await assertRejects(() =>
     call(operator, 'browser_start', { ...args, connection: eid })

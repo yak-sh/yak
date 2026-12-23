@@ -1569,29 +1569,22 @@ export let acting = (env: Env, space: Space, app: App, who: Who) => {
     // app's uploads as the caller, the same write `POST ./api/blob` makes,
     // so the app's upload floor and what it accepts hold.
     file: async ({ attachment, name }: Given): Promise<Handed> => {
-      let [{ openedAttachment }, uploads, { mimeOf }] = await Promise.all([
+      let [{ attachmentStream }, uploads, { mimeOf }] = await Promise.all([
         import('./attachments.ts'),
         import('./uploads.ts'),
         import('@yaks/blob'),
       ])
-      // The space's attachments are its members': a guest of one app, a
-      // visitor or a customer reaches none.
+      // An attachment is its person's, and only a member of the space has any:
+      // a guest of one app, a visitor or a customer reaches none.
       if (!who.person || who.guest || who.visit || who.service) {
         throw refuse(
           'access',
-          `Only a member of ${space.slug} hands its attachments to an app.`,
+          `Only a member of ${space.slug} hands an attachment to its apps.`,
         )
       }
       let denied = await uploads.belowFloor(env, space, app, who)
       if (denied) throw refuse('access', denied.message)
-      let bytes = await openedAttachment(env, space, attachment)
-      if (!bytes) {
-        throw refuse(
-          'missing',
-          `${space.slug} keeps no attachment ${attachment}. Use an id the ` +
-            "conversation or browser_act's download gave.",
-        )
-      }
+      let bytes = await attachmentStream(env, space, attachment, who)
       let called = name ?? `attachment-${attachment.slice(0, 12)}`
       let file = await uploads.uploaded(
         env,

@@ -36,11 +36,10 @@ export type Reach = {
   directory: Pick<Meta, 'query' | 'apply'>
   /** the app `space` and `app` name; `write` asks for a writer's seat */
   app: (args: Comp, write?: boolean) => Promise<AppAt>
-  /** the bytes of a file attached in a conversation in this space */
-  attachment: (space: Space, id: string) => Promise<
-    | { sha: string; size: number; stream: ReadableStream<Uint8Array> }
-    | null
-    | undefined
+  /** the bytes of an Operator attachment of `who`'s own in this space, refused
+   * as missing where they have none by that id */
+  attachment: (space: Space, id: string, who: Who) => Promise<
+    { sha: string; size: number; stream: ReadableStream<Uint8Array> }
   >
 }
 
