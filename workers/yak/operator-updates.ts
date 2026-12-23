@@ -10,7 +10,6 @@ import type { Role } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { SHOWN } from '@yaks/dashboard/update-rows'
 import {
-  handledOf,
   opening,
   shownOf,
   theirs,
@@ -26,9 +25,7 @@ import {
  * a file one of their questions shows (`{shown, eid}`: its address and
  * media type), answers a question with a choice (`{choose, choice}`), or
  * sends words about one (`{reply, say}`), which opens the chat; words on
- * what a stranger's conversation raised answer it. `{handled}` names rows a
- * device still shows notifications of, and answers which of them they have
- * read or answered since, which that device takes away (`handledOf`).
+ * what a stranger's conversation raised answer it.
  */
 export let updating = async (
   store: Store,
@@ -89,10 +86,6 @@ export let updating = async (
       q: q || undefined,
       archived: args.archived === true,
     })
-  }
-  if (Array.isArray(args.handled)) {
-    let asked = args.handled.filter((e): e is string => typeof e == 'string')
-    return { handled: await handledOf(store, person, asked.slice(0, 50)) }
   }
   if (args.count === true) {
     return { waiting: await waitingOf(store, person, space) }

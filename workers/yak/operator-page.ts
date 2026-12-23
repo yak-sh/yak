@@ -223,7 +223,7 @@ import {
   mentionsOf,
   waitsOf,
 } from './operator-lists.ts'
-import type { UpdateCounts } from '@yaks/platform/operator-updates'
+import { handledIn, type UpdateCounts } from '@yaks/platform/operator-updates'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
 import { ConnectedAgents } from '@yaks/platform/connected-activity-view'
@@ -688,9 +688,15 @@ export let operatorAnswer = async (
         status: 400,
       })
     }
-    return Response.json(
-      await operatorDoor(env, space, who, 'updates', { handled: tags }),
-    )
+    return Response.json({
+      handled: who.person
+        ? await handledIn(
+          (line) => storeQuery(env, space, who, line),
+          who.person,
+          tags,
+        )
+        : [],
+    })
   }
   // The room of a chat server the Operator hears in full, chosen by the
   // space's owner on its chat card (`chatCard`), and the page drawn again.

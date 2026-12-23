@@ -19,8 +19,9 @@
  * @module
  */
 import { type Built, line, sub } from '@yaks/query'
+import { and, eq, every, list, or, present, stringify } from '@yaks/query/core'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, minted } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
 import type { Thread } from '@yaks/inbox'
 import { markAttention } from '@yaks/notify/attention'
@@ -40,6 +41,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { type Approval, SETTLED } from './operator-approval-card.ts'
 import { entryStatus, topOf } from '@yaks/session'
 import type { OperatorStore } from './operator-store.ts'
+import type { Ask } from './operator-attachments.ts'
 import { rootAt } from './operator-root.ts'
 import { replyPreview } from './operator-replies.ts'
 import { ASKED, askedOf } from './operator-arrival.ts'
@@ -903,21 +905,41 @@ export let openedIn = async (
   }
 }
 
-/** Of `eids`, the rows told or put to `person` that they have read,
+/** Of `tags`, the rows told or put to `person` that they have read,
  * dismissed or answered, or that were withdrawn: what a notification of
- * them no longer needs to say. Rows that are not theirs are left out. */
-export let handledOf = async (store: Store, person: string, eids: string[]) => {
-  let rows = eids.length ? await store.g.get(eids) : []
-  let theirs = rows.filter((r): r is Bundle =>
-    !!r && (comp(r, 'notification')?.to == person ||
-      comp(r, 'filed')?.assignee == person)
+ * them no longer needs to say. Asked of the store's `/query` as them; rows
+ * that are not theirs are left out. */
+export let handledIn = async (
+  ask: Ask,
+  person: string,
+  tags: unknown[],
+): Promise<string[]> => {
+  let eids = tags.filter((t): t is string => typeof t == 'string' && minted(t))
+    .slice(0, 50)
+  if (!eids.length) return []
+  let theirs = and(
+    eq('entity.eid', list(...eids)),
+    or(eq('notification.to', person), eq('filed.assignee', person)),
   )
-  let marks = await Promise.all(theirs.map(async (r) => {
-    if (r.decided || r.cancelled || r.completed) return true
-    let [attended] = await store.g.read(
-      line`.subscription.actor=${person}&.subscription.target=${r.entity.eid}&*`,
-    )
-    return !!(attended?.opened || attended?.archived)
-  }))
-  return theirs.filter((_, i) => marks[i]).map((r) => r.entity.eid)
+  let [told, settled, attended] = await ask(
+    [
+      and(theirs, every()),
+      and(
+        theirs,
+        or(present('decided'), present('cancelled'), present('completed')),
+        every(),
+      ),
+      and(
+        eq('subscription.actor', person),
+        eq('subscription.target', list(...eids)),
+        or(present('opened'), present('archived')),
+        every(),
+      ),
+    ].map((c) => stringify(c)).join('; '),
+  ) as Bundle[][]
+  let done = new Set([
+    ...settled.map((b) => b.entity.eid),
+    ...attended.map((b) => comp(b, 'subscription')?.target),
+  ])
+  return told.map((b) => b.entity.eid).filter((eid) => done.has(eid))
 }
