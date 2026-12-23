@@ -1206,7 +1206,9 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
         face.tagline,
         face.description,
         face.details,
-        `Connects with ${keyed ? 'API key' : 'OAuth'} through Nango.`,
+        keyed
+          ? 'Connects through Nango using the API key.'
+          : 'Connects with OAuth through Nango.',
         'Available to apps in ada once connected.',
       ]
     ) {
