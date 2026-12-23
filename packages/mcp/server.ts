@@ -233,6 +233,9 @@ export type Options = {
    * is neither listed nor run, and a call to it is answered as a call to a
    * tool that does not exist. Every tool where absent. */
   only?: string[]
+  /** the request is a `yak` command's, which may also run the command-line
+   * tools declared `served`; they are listed to nobody */
+  command?: boolean
   /** whether this server adds the generic tier itself (default: yes). Supply
    * tools to replace that tier in the same position in the roster. A
    * calling program that already has the tier in `tools` — one whose CLI runs
@@ -539,9 +542,10 @@ let spelling = (tool: NamedTool): Record<string, unknown> | undefined => {
  * the generic tier, then the graph's plugins', then the caller's own. A caller
  * that already has the tier in its own list passes `core: false`, so the tier
  * is not added twice. A tool offered only elsewhere (`surfaces` without `mcp`)
- * is neither listed nor callable here. Nothing is callable and unlisted: a
- * client checks `tools/list` before it calls, so a name it does not find there
- * is a name that does not answer.
+ * is neither listed nor callable here: a client checks `tools/list` before it
+ * calls, so a name it does not find there is a name that does not answer. A
+ * `yak` command knows its tools from its own config, so one declared `served`
+ * answers it unlisted (`Options.command`).
  *
  * ```ts ignore
  * let names = listing(opts).map(toolName)
@@ -620,6 +624,12 @@ export let server = (
   let only = opts.only && new Set(opts.only)
   let listed = (t: NamedTool) =>
     offered('mcp')(t) && (!only || only.has(t.name))
+  // What this request may run: what it is listed, and for a command the
+  // command-line tools it may leave to this server.
+  let callable = (t: NamedTool) =>
+    listed(t) ||
+    !!opts.command && !!t.served && offered('cli')(t) &&
+      (!only || only.has(t.name))
   let tools = () => catalog.list().filter(listed)
   // Where a call and its result are recorded, which is this graph unless the
   // caller passed a separate one (a server over a composition of stores, or a
@@ -754,7 +764,7 @@ export let server = (
       ;(async () => await opts.personSaid!(words, invocation))()
         .catch((err) => report(err, asked, name))
     }
-    if (!admitted || !t || t.name != name || !listed(t)) {
+    if (!admitted || !t || t.name != name || !callable(t)) {
       settled({ call: asked, started }, { state: 'refused', code: 'tool' })
       let err = new ProtocolError(-32602, `Tool ${name} not found`)
       let refusal = { code: 'tool', said: err.message }

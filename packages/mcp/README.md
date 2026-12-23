@@ -1083,7 +1083,8 @@ A graph plugin can contribute tools, and `Options.tools` adds tools directly.
 The list is ordered: generic tools, plugin tools, then explicitly supplied
 tools. Set `core: false` when the application already supplies the generic
 tools. A tool whose `surfaces` leaves out `mcp`, such as `serve`, is neither
-listed nor callable here.
+listed nor callable here, except that a `yak` command may call one declared
+`served`, such as `session_drop`, which is still not listed.
 
 ```ts
 import { argsOf, graph, type Plugin } from '@yaks/graph'

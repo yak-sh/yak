@@ -891,11 +891,14 @@ await throws(() => validateToolOutput(tool, [12]))
 ```
 
 `surfaces` selects `cli`, `mcp`, both when omitted, or neither with `[]`.
-`roles` declares process roles: `graph`, `web` or `effects`. `page: true` says
-the answer is one entity to read whole (`graph show`, `mail show`), so a person
-is shown a lone one as its page; any other answer reads a line per entity, a
-list of one included. These are metadata for consumers; this package does not
-run tools or expose a command line.
+`served: true` lets a command line have the running server run a tool offered
+only to command lines, instead of opening the graph itself; declare it where the
+tool needs nothing of the process it was typed in. `roles` declares process
+roles: `graph`, `web` or `effects`. `page: true` says the answer is one entity
+to read whole (`graph show`, `mail show`), so a person is shown a lone one as
+its page; any other answer reads a line per entity, a list of one included.
+These are metadata for consumers; this package does not run tools or expose a
+command line.
 
 These describe a tool to the door that serves it:
 

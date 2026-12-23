@@ -284,6 +284,10 @@ export type Tool<R = Bundle[]> = {
    * that keeps the process — a server, a stream that never returns — is
    * offered only where a person holds that process: `["cli"]`. */
   surfaces?: readonly Surface[]
+  /** a command line may have the server running over its graph run it, though
+   * no agent is offered it there: it needs nothing of the process it was typed
+   * in (its terminal, directory or credentials) */
+  served?: boolean
   /** the roles the process running it serves (@yaks/cli `ROLES`), where it
    * needs more than the graph every tool runs over: `serve` answers HTTP, so
    * its process serves `web`. */

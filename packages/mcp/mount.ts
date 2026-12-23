@@ -34,7 +34,7 @@ import {
   type Told,
 } from '@yaks/api'
 import { receive } from '@yaks/blob/files'
-import { TEXT } from '@yaks/api/address'
+import { DB, TEXT } from '@yaks/api/address'
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { status } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -64,7 +64,7 @@ import {
 
 /** How the HTTP handler is built: everything {@link Options} takes except the
  * actor, which is decided per HTTP request. */
-export type MountOptions = Omit<Options, 'actor' | 'only'> & {
+export type MountOptions = Omit<Options, 'actor' | 'only' | 'command'> & {
   /** The host's blob routes, behind its usual request filters. */
   blobs?: Handler
   /** the graph that owns MCP connection transcripts. Without one, the
@@ -664,6 +664,8 @@ export let mcp = (opts: MountOptions): Mount => {
         instructions: await instructing(request, exchange),
         actor,
         only: opts.offers?.(request),
+        // Only a command names the graph file it means (@yaks/cli ./warm.ts).
+        command: request.headers.has(DB),
         runner: running(),
         text: drawing(request),
         reading: () => reads(request),

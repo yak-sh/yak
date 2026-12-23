@@ -1718,6 +1718,7 @@
       "surfaces": [
         "cli"
       ],
+      "served": true,
       "noun": "session",
       "verb": "drop",
       "title": "Leave out what a session no longer needs",
@@ -1738,6 +1739,7 @@
       "surfaces": [
         "cli"
       ],
+      "served": true,
       "noun": "session",
       "verb": "manage",
       "title": "Run one of the tools a session manages its context with",

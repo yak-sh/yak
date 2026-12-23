@@ -608,6 +608,10 @@
             ]
           }
         },
+        "served": {
+          "description": "A command line may have the server running over its graph run this tool, though surfaces offers it to no agent there: it needs nothing of the process it was typed in.",
+          "type": "boolean"
+        },
         "roles": {
           "description": "The roles the process running the tool serves, where it needs more than the graph every tool runs over: graph, web, effects.",
           "type": "array",

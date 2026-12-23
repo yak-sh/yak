@@ -461,6 +461,10 @@ export type ToolDefinition = {
   page?: boolean
   /** where it is offered — `cli`, `mcp`; every surface when absent */
   surfaces?: ('cli' | 'mcp')[]
+  /** a command line may have the server running over its graph run it, though
+   * no agent is offered it there: it needs nothing of the process it was typed
+   * in (its terminal, directory or credentials) */
+  served?: boolean
   /** the roles the process running it serves (@yaks/cli `ROLES`), where it
    * needs more than the graph every tool runs over — `serve`, which answers
    * HTTP, serves `web` */
@@ -621,6 +625,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     openWorld: { type: 'boolean' },
     page: { type: 'boolean' },
     surfaces: SURFACES,
+    served: { type: 'boolean' },
     roles: ROLES,
     scope: { type: 'array', uniqueItems: true, items: { type: 'string' } },
     watch: {
@@ -792,6 +797,7 @@ let HINTS = [
   'page',
   'outputSchema',
   'surfaces',
+  'served',
   'roles',
   'scope',
   'watch',

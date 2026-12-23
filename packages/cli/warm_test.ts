@@ -12,7 +12,7 @@ import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task'
-import { toolsDoc } from '@yaks/tools'
+import { registry, toolsDoc } from '@yaks/tools'
 import { loadVocab } from '@yaks/vocab'
 import type { Ctx } from './run.ts'
 import type { Declared } from './words.ts'
@@ -118,6 +118,42 @@ test('a server that could not have run it leaves the command here', async () => 
     let declared = args ? { ...query, name: 'tool_from_tomorrow' } : query
     equal((await asked(fetch, declared, args)).code, undefined, why)
   }
+})
+
+test('a command-line tool declared served runs there for a command, and for no other client', async () => {
+  let ran = 0
+  let tool = (name: string, served?: boolean) => ({
+    name,
+    description: name,
+    surfaces: ['cli' as const],
+    served,
+    readOnly: true,
+    run: () => (ran++, []),
+  })
+  let door = mcp({
+    graph: graph({ storage: ram(vocab), vocab }),
+    authenticate: () => null,
+    registry: registry([{
+      name: 'local',
+      tools: [tool('tidy', true), tool('tail')],
+    }]),
+  })
+  let fetch = addressed(door, DB)
+  let declared = (name: string) => ({ name, readOnly: true }) as Declared
+  equal((await asked(fetch, declared('tidy'), {})).code, 0)
+  equal((await asked(fetch, declared('tail'), {})).code, undefined)
+  equal(ran, 1)
+  let rpc = async (method: string, params = {}) =>
+    await (await door(
+      new Request('http://x/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }),
+    )).json()
+  equal((await rpc('tools/list')).result.tools, [])
+  equal((await rpc('tools/call', { name: 'tidy' })).error.code, -32602)
+  equal(ran, 1)
 })
 
 test('a write typed with no session, or a tool another role runs, is never sent', async () => {

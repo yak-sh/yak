@@ -44,6 +44,10 @@ let done
 // compaction that applies it.
 let pending
 
+// A mod's command inherits no session, and yak has its running server answer a
+// write only for a command that names one; any other opens the graph itself.
+let speaking = (session) => ({ CLAUDE_CODE_SESSION_ID: session })
+
 /** What yak archived for this session, by the harness's ids: the calls that
  * leave and the summaries whose stretches leave; none when yak does not
  * answer. */
@@ -57,6 +61,7 @@ async function archived($) {
       '--session',
       session,
     ], {
+      env: speaking(session),
       timeoutMs: 60_000,
     })
     if (r.exitCode == 0) {
@@ -85,19 +90,20 @@ async function manage($, e) {
     given.flatMap((k) => k in e ? [[k, e[k]]] : []),
   )
   let messages = await $.session.messages()
+  let session = await $.session.id()
   let r = await $.process.run([
     'yak',
     'session',
     'manage',
     '--session',
-    await $.session.id(),
+    session,
     '--call',
     e.tool_use_id,
     '--tool',
     name,
     '--args',
     JSON.stringify(named(input, messages)),
-  ], { timeoutMs: 120_000 })
+  ], { env: speaking(session), timeoutMs: 120_000 })
   // A refusal is said where an answer is; a failure, beside it.
   let said = spoken(
     r.stdout.trim() || r.stderr.trim() || 'yak said nothing',
