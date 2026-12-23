@@ -102,3 +102,35 @@ test('a socket upgrade is sent on without a read deadline', async () => {
   equal(answer.status, 200)
   equal(sent?.has(DEADLINE), false)
 })
+
+// An app pinned to a base release is bounded like any other app's read: its
+// store's answer is not held past the read wait (bug 9e9b3e3e).
+test('a read of an app pinned to a base release no store answers is answered 504, not held', async () => {
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: () => new Promise<Response>(() => {}) }),
+  } as unknown as Namespace
+  let clock = {
+    now: () => 0,
+    after: (_ms: number, run: () => void) => {
+      let timer = setTimeout(run, 0)
+      return () => clearTimeout(timer)
+    },
+  }
+  let app = {
+    eid: 'printbound',
+    access: 'public',
+    base: '1',
+  } as unknown as Served
+  let door = storeOf(
+    ns,
+    'checks/printbound.c0b772',
+    app,
+    undefined,
+    undefined,
+    clock,
+  )
+  let answer = await door('/uses')
+  equal(answer.status, 504)
+  equal(((await answer.json()) as { error: string }).error, 'StoreTimeout')
+})

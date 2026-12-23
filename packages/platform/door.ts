@@ -918,7 +918,7 @@ export let storeOf = (
     let read = req.method == 'GET' || req.method == 'HEAD'
     let upgrade = req.headers.has('upgrade')
     if (
-      app?.base != null || path == WAKE || path == WARM || upgrade ||
+      path == WAKE || path == WARM || upgrade ||
       (path != '/query' && path != '/apply' && !read) ||
       (path == '/apply' && !app)
     ) {
