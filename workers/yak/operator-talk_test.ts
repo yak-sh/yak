@@ -163,6 +163,12 @@ let rowsOf = (html: string) =>
     )!.children,
   ].map(canon)
 
+// A drawing with its running durations blank. Each counts up by the wall clock,
+// which the server's drawing and the mounted page read at two moments, so its
+// words can differ between the two.
+let still = (html: string) =>
+  html.replace(/(<time [^>]*data-lasting=""[^>]*>)[^<]*/g, '$1')
+
 // Each path run once as the file loads, so a case times its own act.
 {
   using warm = page([asked, call])
@@ -174,14 +180,14 @@ let rowsOf = (html: string) =>
 
 test('mounted over what the server drew, it changes nothing', () => {
   using p = page([asked, call])
-  equal(p.box.innerHTML, p.drawn)
+  equal(still(p.box.innerHTML), still(p.drawn))
   equal(p.talk.task(), 'task-1')
   equal(p.talk.working(), true)
 })
 
 test('mounted over every line a read from an earlier one drew, it changes nothing', () => {
   using p = page(words(TAKE + 2), undefined, TAKE + 2)
-  equal(p.box.innerHTML, p.drawn)
+  equal(still(p.box.innerHTML), still(p.drawn))
 })
 
 test('mounted over what the server drew in the side panel, it changes nothing', () => {
@@ -205,7 +211,10 @@ test('mounted over what the server drew in the side panel, it changes nothing', 
   } finally {
     report.restore()
   }
-  equal({ html: box.innerHTML, reported }, { html: drawn, reported: [] })
+  equal(
+    { html: still(box.innerHTML), reported },
+    { html: still(drawn), reported: [] },
+  )
 })
 
 test('the panel closes from a kit button, and only where nothing else closes it', () => {
