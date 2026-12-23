@@ -2,10 +2,10 @@
 // (meter.ts `Whose`).
 import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
-import { audienceOf } from '@yaks/platform/visitor-chat'
-import { grantEid } from '@yaks/platform/app-writes'
-import type { Whose } from './meter.ts'
-import type { Stored } from './graph.ts'
+import { audienceOf } from './visitor-chat.ts'
+import { grantEid } from './app-writes.ts'
+import type { Whose } from './model-accounting.ts'
+import type { VocabDoc } from '@yaks/vocab'
 
 /**
  * The person whose work a call on `transcript` is, and the visitor whose share
@@ -24,7 +24,11 @@ import type { Stored } from './graph.ts'
  * spent as a member's.
  */
 export let whoseOf = async (
-  at: Pick<Stored, 'app' | 'manifest'> & { graph: Pick<Graph, 'get'> },
+  at: {
+    app: string | null
+    manifest: () => VocabDoc
+    graph: Pick<Graph, 'get'>
+  },
   transcript?: string,
 ): Promise<Whose> => {
   if (!transcript) return {}

@@ -8,10 +8,11 @@ import {
   given,
   holding,
   type Options,
+  type Plug,
   revealed,
   used,
 } from '@yaks/host/config'
-import type { Lent } from '@yaks/model'
+import { type ConfiguredProvider, providerNames } from '@yaks/model/providers'
 import { serving } from './config.ts'
 import { providerFacets } from './load.ts'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -25,30 +26,29 @@ export let setting = (env: object, name: string): string | undefined => {
   return typeof value == 'string' && value ? value : undefined
 }
 
-// A Lent for asking a plugin which names it serves: making a model calls
-// nothing it lends.
-let idle: Lent = {
-  fetch: () => Promise.reject(new Error('idle')),
-  key: () => Promise.resolve(undefined),
-  refresh: () => Promise.resolve(undefined),
-  store: () => Promise.reject(new Error('idle')),
-  env: () => undefined,
-}
+type Plugged = ConfiguredProvider & { plug: Plug }
+
+/** The provider facets in the Worker's bundle, with their options resolved
+ * against the current bindings. Resolving options doesn't snapshot secrets. */
+export let configured = (env: object, config: Config): Plugged[] =>
+  (config.plugins ?? []).map((plug) => {
+    let plugin = used(plug)
+    return {
+      plugin,
+      plug,
+      options: revealed(given(plug), holding(env)) as Options,
+      facet: providerFacets[plugin],
+    }
+  })
 
 /** Each plugin `config` names, with its options read from `env` and the
  * provider names it serves. */
 export let plugged = (env: object, config: Config) =>
-  (config.plugins ?? []).map((plug) => {
-    let options = revealed(given(plug), holding(env)) as Options
-    let facet = providerFacets[used(plug)]
-    return {
-      plug,
-      options,
-      facet,
-      names: Object.keys(facet?.providers?.(idle, options) ?? {}),
-      offered: facet?.available?.(options) ?? true,
-    }
-  })
+  configured(env, config).map((provider) => ({
+    ...provider,
+    names: providerNames(provider),
+    offered: provider.facet?.available?.(provider.options) ?? true,
+  }))
 
 /** The provider names `config`'s plugins serve, in its order: the first is
  * the one a model no row names a provider for is asked of. */

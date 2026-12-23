@@ -175,6 +175,40 @@ export type Inference = {
   receipt: string
 }
 
+/** The kernel authenticates the ask and account at each I/O boundary. Its
+ * claim writes submitted{at} guarded against an existing mark. */
+export type InferenceKernel<Grant> = {
+  submitted: (job: Inference) => Promise<boolean>
+  claim: (job: Inference) => Promise<
+    { claimed: boolean } | { refused: { code: string; reason: string } }
+  >
+  checkpoint: (job: Inference, mark: Mark) => Promise<void>
+  grants: (job: Inference) => Promise<Grant[]>
+  /** The bytes of a source the job's frozen request names, read again from
+   * the app's own files. */
+  read: (job: Inference, source: string) => Promise<Uint8Array>
+  delivered: (job: Inference) => Promise<void>
+  report: (
+    job: Inference,
+    failure: NonNullable<InferenceReceipt['failure']>,
+  ) => Promise<void>
+}
+/** Frozen private input contains sentinels, never provider credentials. An
+ * image is kept by its source, read again through the kernel as the call runs,
+ * or as base64 where it names none. The
+ * provider is named as it serves (`provider.name`), lent `key` as its key and
+ * given `with` over its configured options. */
+export type FrozenInference = {
+  call: string
+  executor: string
+  provider: {
+    name: string
+    key: string
+    with?: Record<string, unknown>
+  }
+  request: FrozenModelRequest
+}
+
 /** A complete private answer, or evidence that generation cannot be repeated. */
 export type InferenceReceipt = {
   call: string

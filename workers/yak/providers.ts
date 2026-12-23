@@ -25,9 +25,10 @@ import {
   type Native,
   type Spending,
 } from '@yaks/model'
+import { providerModels } from '@yaks/model/providers'
 import { sentinel } from '@yaks/secrets'
 import { answering, ownKeys, providing, serving } from './config.ts'
-import { plugged, setting } from './provider-names.ts'
+import { configured, plugged, setting } from './provider-names.ts'
 import { ctxOf } from './connections.ts'
 import { vaultOf } from '@yaks/platform/vault'
 import { type Env, hasStore } from './env.ts'
@@ -39,7 +40,7 @@ import { keyed } from './platform-keys.ts'
 let platformFetch: typeof fetch = (input, init) => fetch(input, init)
 
 /** What the platform lends a provider for its own agents (the Operator, the
- * builder): the transport it holds as it lends and its settings. Nobody is
+ * image tools): the transport it holds as it lends and its settings. Nobody is
  * signed in, and it keeps no generated media for them. One lending per env,
  * so a provider that keeps what it read by transport (a catalogue) reads it
  * once. */
@@ -106,17 +107,8 @@ export let served = (
   env: object,
   lend: (plug: Plug) => Lent,
   config: Config = providing,
-): Record<string, Model> => {
-  let models: Record<string, Model> = {}
-  for (let { plug, options, facet } of plugged(env, config)) {
-    let offered = facet?.providers?.(lend(plug), options)
-    for (let [name, model] of Object.entries(offered ?? {})) {
-      if (models[name]) throw new Error(`two providers serve ${name}`)
-      models[name] = model
-    }
-  }
-  return models
-}
+): Record<string, Model> =>
+  providerModels(configured(env, config), ({ plug }) => lend(plug))
 
 /** The model `provider` serves on the platform's own lending, or, where no
  * configured plugin serves it, one that refuses every call. */

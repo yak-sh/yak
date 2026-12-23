@@ -417,10 +417,7 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['tunneled', async () => (await import('./tunnel.ts')).reach],
   ['documents', async () => (await import('./document-search.ts')).documents],
   ['pdf', async () => (await import('./document-search.ts')).pdf],
-  ['ai', async () => {
-    let { modelRun, recovery } = await import('./models.ts')
-    return async (asked) => await modelRun(asked) ?? await recovery(asked)
-  }],
+  ['ai', async () => (await import('./models.ts')).modelRun],
   ['speech', async () => {
     let [{ speechDoor }, { listenDoor }] = await Promise.all([
       import('./speech.ts'),

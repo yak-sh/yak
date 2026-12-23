@@ -2,10 +2,10 @@
 // errors from being mistaken for an acknowledged submission.
 import { equal, test, throws } from '@yaks/testing'
 import type { Bucket } from '@yaks/blob'
+import type { FrozenInference } from '@yaks/model'
 import {
   admission,
   type Env,
-  type FrozenRequest,
   host,
   type Plugin,
   RELEASE,
@@ -21,7 +21,7 @@ let job = {
   receipt: `inference/${RELEASE}/original-ask/receipt`,
 }
 let fixture = () => {
-  let record: FrozenRequest = {
+  let record: FrozenInference = {
     call: job.call,
     executor: RELEASE,
     provider: { name: 'echo', key: 'sentinel', with: { tone: 'dry' } },
@@ -214,7 +214,7 @@ test('a frozen call is served by the plugin serving its provider, lent its key a
 test('a frozen call reads its sourced images again through the kernel', async () => {
   let { env, objects } = fixture()
   let image = { kind: 'image' as const, mediaType: 'image/png', label: 'photo' }
-  let record = JSON.parse(objects.get(job.request)!) as FrozenRequest
+  let record = JSON.parse(objects.get(job.request)!) as FrozenInference
   record.request.items = [{ ...image, source: 'original', size: 3 }]
   objects.set(job.request, JSON.stringify(record))
   let asked: unknown[] = []

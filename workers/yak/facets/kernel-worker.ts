@@ -18,7 +18,7 @@ import {
 } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Calling } from '@yaks/platform/door'
-import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
+import { modelHost } from '@yaks/workers-ai/worker'
 import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
@@ -37,6 +37,7 @@ import {
   instrumented,
   made,
   openFiles,
+  shelved,
 } from './object-runtime.ts'
 import { objectHosts } from '@yaks/platform/object-hosts'
 import { agentEnv, lending, scriptClasses } from './script-worker.ts'
@@ -99,8 +100,6 @@ declare let WebSocketPair: { new (): { 0: WebSocket; 1: BrowserRelaySocket } }
 declare let WebSocketRequestResponsePair: {
   new (request: string, response: string): object
 }
-
-let hosting = async (env: Env) => (await import('../inference.ts')).hosting(env)
 
 export let classes: Record<string, Deferred> = {
   UploadPermissions: entered(
@@ -441,35 +440,9 @@ export let classes: Record<string, Deferred> = {
       }
     },
   ),
-  // No public route reaches this entrypoint. Each executor callback is
-  // vouched again against the ask and its immutable private request before
-  // doing work.
-  ModelHost: entered(
+  ModelHost: modelHost(
     WorkerEntrypoint,
-    [
-      'submitted',
-      'claim',
-      'checkpoint',
-      'grants',
-      'read',
-      'delivered',
-      'report',
-    ],
-    async (_ctx, env) => {
-      let host = await hosting(env)
-      return {
-        submitted: (job: Inference) => host.submitted(job),
-        claim: (job: Inference) => host.claim(job),
-        checkpoint: (job: Inference, mark: Mark) => host.checkpoint(job, mark),
-        grants: (job: Inference) => host.grants(job),
-        read: (job: Inference, source: string) => host.read(job, source),
-        delivered: (job: Inference) => host.delivered(job),
-        report: (
-          job: Inference,
-          failure: NonNullable<InferenceReceipt['failure']>,
-        ) => host.report(job, failure),
-      }
-    },
+    async (env: Env) => (await import('../inference.ts')).hosting(shelved(env)),
   ),
 }
 

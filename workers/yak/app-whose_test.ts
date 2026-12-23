@@ -3,7 +3,7 @@
 import type { Bundle } from '@yaks/graph'
 import { grantEid } from '@yaks/platform/app-writes'
 import { equal, test } from '@yaks/testing'
-import { whoseOf } from './app-whose.ts'
+import { whoseOf } from '@yaks/platform/app-whose'
 
 // Ada its owner and Bo a stranger, each with the grant the store keeps of
 // the level vouched for them, and the transcripts each wrote: from a browser

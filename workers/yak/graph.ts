@@ -320,6 +320,7 @@ import {
   after,
   type Clock,
   isPromise,
+  lazy,
   sleep,
   system,
   together,
@@ -2253,6 +2254,12 @@ export class Store extends Durable {
       get graph() {
         return kernel()
       },
+    }
+    if (at.app && !meta) {
+      // Bind on the first model effect, not while serving a release's files.
+      at.appModels = lazy(async () =>
+        (await import('./models.ts')).appModels(at)
+      )
     }
     let plan = this.#plans.get(kind)!(wordsOf(shape))
     // A store refuses a composition that lacks a plugin its data requires
@@ -8654,15 +8661,16 @@ export class Store extends Durable {
     }
     if (path == '/recover' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let models: typeof import('./models.ts') | undefined
+      let models: typeof import('@yaks/platform/model-recovery') | undefined
       try {
         let { call } = JSON.parse(await readBody(request)) as {
           call?: unknown
         }
         if (typeof call != 'string') return json({ error: 'BadRequest' }, 400)
-        models = await import('./models.ts')
+        models = await import('@yaks/platform/model-recovery')
+        let { appModels } = await import('./models.ts')
         return Response.json(
-          await models.recovering(this.#stored(this.#graph), call),
+          await models.recovering(appModels(this.#stored(this.#graph)), call),
         )
       } catch (e) {
         let none = models?.unrecoverable(e)

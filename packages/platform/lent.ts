@@ -13,6 +13,8 @@ import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
 import type { LocalWorker } from './local-worker.ts'
+import type { AppModels } from './model-effects.ts'
+import type { Asked as ModelRequest } from './model-routes.ts'
 
 export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
@@ -73,6 +75,10 @@ export type Lent = {
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */
   graph?: Graph
+  /** Providers and metering for this app's session effects. */
+  appModels?: () => AppModels | undefined | Promise<AppModels | undefined>
+  /** Turn a request at the model route into an authenticated app request. */
+  modelRequest?: (request: Request) => Promise<ModelRequest>
   /** The bytes behind this app’s upload door, if separate from host artifacts. */
   uploadBlobs?: () => Blobs | Promise<Blobs>
   /** Parse PDF metadata outside the process that owns the graph. */

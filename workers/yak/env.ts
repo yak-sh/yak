@@ -1,3 +1,4 @@
+import type { AiBindings } from '@yaks/workers-ai/bindings'
 import type { CodeEvaluate, Loader, Repls } from '@yaks/code-mode/worker-loader'
 import type { ScriptBill } from './script-spend.ts'
 import type { PosterJobs, Stream } from '@yaks/platform/stream-posters'
@@ -83,7 +84,7 @@ export type Images = {
 export type Vars = Partial<Env> & Record<string, unknown>
 
 // The ad networks' settings (@yaks/platform/ads) are the package's to name.
-export type Env = AdSettings & {
+export type Env = AdSettings & AiBindings & {
   // Connected account used for test-mode donations alongside live payments.
   STRIPE_SANDBOX_ACCOUNT?: string
   LOADER?: Loader
@@ -338,16 +339,6 @@ export type Env = AdSettings & {
   // Off until the toll-free verification covers it (T-138775). Read per text,
   // so it is one `wrangler secret put` and no deploy, as CIMD is.
   TEXT_SIGNUP?: string
-  // Workers AI (providers.ts): `AI` is the binding (wrangler.toml `[ai]`), no
-  // key of ours and nothing bought, absent under the workerd probes.
-  // AI_GATEWAY is the gateway Workers AI calls go through, which nobody has
-  // set.
-  AI?: {
-    run(model: string, input: unknown, opts?: unknown): Promise<unknown>
-    gateway?(id: string): { getUrl(provider?: string): Promise<string> }
-    toMarkdown?: import('@yaks/workers-ai/documents').Markdown
-  }
-  AI_GATEWAY?: string
   GOOGLE_VERTEX_SERVICE_ACCOUNT?: string
   OPENAI_API_KEY?: string
   // The key scoped to OpenAI text models, for Operator conversations

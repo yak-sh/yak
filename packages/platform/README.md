@@ -717,6 +717,12 @@ its callers use. Three documents only point at another package's words:
 - `directory-graph`, `signin-graph`: the `yak/directory` and `yak/signin` graph
   facets. The host lends post-commit delivery for directory changes; it supplies
   payment, support, and sweep effects separately.
+- `model-routes`, `model-effects`: the `yak/models` facets serve `/api/ai/run`
+  and `/api/ai/recover` and run app model turns through `@yaks/session`. A host
+  supplies authenticated app requests, providers, egress and the space ledger.
+  Visitor turns retain the app's access and budget rules. `model-recovery`
+  delivers retained media without regenerating it; `model-inputs` reads only the
+  app's own model-facing attachments.
 - `app-words`: an app store's refusal of a word its app does not declare, in the
   app's own words, and where the platform keeps a word callers guess (`.timing`,
   `._tx`)

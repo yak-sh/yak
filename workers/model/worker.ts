@@ -5,13 +5,13 @@ import { type Bucket, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { type Grant, granted } from '@yaks/egress'
 import {
-  type FrozenModelRequest,
+  type FrozenInference,
   infer,
   type Inference,
   type InferenceHost,
+  type InferenceKernel,
   type InferenceReceipt,
   type Lent,
-  type Mark,
   type MediaReceipt,
   type Model,
   ModelError,
@@ -19,9 +19,10 @@ import {
   sourcedBytes,
   thawedRequest,
 } from '@yaks/model'
+import { providerNames } from '@yaks/model/providers'
 
 // The release name wrangler.toml gives this Worker and its Workflow.
-export let RELEASE = 'yak-model-v5'
+export let RELEASE = 'yak-model-v6'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {
@@ -39,28 +40,10 @@ export type Steps = {
   ) => Promise<T>
 }
 
-/** The kernel authenticates the ask and account at each I/O boundary. Its
- * claim writes submitted{at} guarded against an existing mark. */
-export type Kernel = {
-  submitted: (job: Inference) => Promise<boolean>
-  claim: (job: Inference) => Promise<
-    { claimed: boolean } | { refused: { code: string; reason: string } }
-  >
-  checkpoint: (job: Inference, mark: Mark) => Promise<void>
-  grants: (job: Inference) => Promise<Grant[]>
-  /** The bytes of a source the job's frozen request names, read again from
-   * the app's own files. */
-  read: (job: Inference, source: string) => Promise<Uint8Array>
-  delivered: (job: Inference) => Promise<void>
-  report: (
-    job: Inference,
-    failure: NonNullable<InferenceReceipt['failure']>,
-  ) => Promise<void>
-}
 export type Env = {
   INFERENCES: WorkflowBinding
   RECEIPTS: Pick<Bucket, 'head' | 'get' | 'put' | 'delete'>
-  KERNEL?: Kernel
+  KERNEL?: InferenceKernel<Grant>
   VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
   /** The transport provider calls go out on, as the kernel's `MODEL_FETCH`:
    * the runtime's own where unset. */
@@ -70,22 +53,6 @@ export type Env = {
 /** A provider plugin the executor composes: its `./provider` facet and the
  * options its config gives it. */
 export type Plugin = { facet: ProviderFacet; with?: Record<string, unknown> }
-
-/** Frozen private input contains sentinels, never provider credentials. An
- * image is kept by its source, read again through the kernel as the call runs,
- * or as base64 where it names none. The
- * provider is named as it serves (`provider.name`), lent `key` as its key and
- * given `with` over its configured options. */
-export type FrozenRequest = {
-  call: string
-  executor: string
-  provider: {
-    name: string
-    key: string
-    with?: Record<string, unknown>
-  }
-  request: FrozenModelRequest
-}
 
 let validate = (job: Inference) => {
   if (
@@ -114,15 +81,15 @@ let save = async (env: Env, key: string, value: unknown) => {
     )
   }
 }
-let frozen = async (env: Env, job: Inference): Promise<FrozenRequest> => {
+let frozen = async (env: Env, job: Inference): Promise<FrozenInference> => {
   validate(job)
-  let record = await read<FrozenRequest>(env, job.request)
+  let record = await read<FrozenInference>(env, job.request)
   if (!record || record.call !== job.call || record.executor !== job.executor) {
     throw new ModelError('inference_request', 'No matching frozen request')
   }
   return record
 }
-let kernel = (env: Env): Kernel => {
+let kernel = (env: Env): InferenceKernel<Grant> => {
   if (!env.KERNEL) {
     throw new ModelError('unbound', 'The inference host is not bound')
   }
@@ -145,28 +112,18 @@ export let submit = async (env: Env, job: Inference): Promise<void> => {
   }
 }
 
-// A Lent for asking a plugin which names it serves: making a model calls
-// nothing it lends.
-let idle: Lent = {
-  fetch: () => Promise.reject(new Error('idle')),
-  key: () => Promise.resolve(undefined),
-  refresh: () => Promise.resolve(undefined),
-  store: () => Promise.reject(new Error('idle')),
-  env: () => undefined,
-}
-
 /** The provider names `plugins` serve: the calls the executor composed of
  * them can make, which the kernel freezes for it and runs no other. */
 export let serves = (plugins: readonly Plugin[]): string[] =>
-  plugins.flatMap((p) =>
-    Object.keys(p.facet.providers?.(idle, p.with ?? {}) ?? {})
+  plugins.flatMap(({ facet, with: options }) =>
+    providerNames({ facet, options: options ?? {} })
   )
 
 // The model a frozen call names, from the first plugin serving it, lent this
 // call's grants, receipts and artifact store.
 let served = (
   plugins: readonly Plugin[],
-  provider: FrozenRequest['provider'],
+  provider: FrozenInference['provider'],
   lent: Omit<Lent, 'key'>,
 ): Model => {
   for (let plugin of plugins) {

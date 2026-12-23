@@ -88,11 +88,13 @@ export {
 export type { Lent, Native, ProviderFacet, Spending } from './provider.ts'
 export {
   type Executor,
+  type FrozenInference,
   type FrozenModelRequest,
   frozenRequest,
   infer,
   type Inference,
   type InferenceHost,
+  type InferenceKernel,
   type InferenceReceipt,
   inferenceReply,
   type Reread,

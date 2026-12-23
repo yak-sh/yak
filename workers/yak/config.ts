@@ -18,6 +18,7 @@ import { directoryConfigWith } from '@yaks/platform/directory-config'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { toolsIn } from '@yaks/vocab/tools'
+import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
 export let directoryConfig: Config = directoryConfigWith({
@@ -302,11 +303,7 @@ export let successors: Record<string, string> = {
 // Workers AI over the Worker's `AI` binding, which is its authorization.
 let workersAi: Plug = {
   use: '@yaks/workers-ai',
-  with: {
-    ai: { binding: 'AI' },
-    gateway: { binding: 'AI_GATEWAY' },
-    successors,
-  },
+  with: bindingOptions(successors),
 }
 
 let vertex: Plug = {
@@ -654,7 +651,6 @@ export let domains = beside({
     effects: './facets/pages-effects.ts',
   },
   'yak/attribution': { effects: './facets/attribution-effects.ts' },
-  'yak/models': { effects: './facets/models-effects.ts' },
   'yak/git': {
     vocab: './facets/git-vocab.ts',
     effects: './facets/git-effects.ts',

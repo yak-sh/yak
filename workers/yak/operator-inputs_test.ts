@@ -3,7 +3,7 @@ import { equal, test } from '@yaks/testing'
 import type { Model, Request } from '@yaks/model'
 import { attachmentOf } from '@yaks/blob/attachment'
 import { fileContext, showing } from './operator-inputs.ts'
-import { SHOWN, shownCost } from './shown.ts'
+import { SHOWN, shownCost } from '@yaks/platform/shown'
 
 // Requests of `bytes` each, answered when the test lets each go.
 let asked = () => {

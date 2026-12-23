@@ -18,6 +18,7 @@ import {
   type ProviderFacet,
   type Runner,
 } from '@yaks/model'
+import { providerModels } from '@yaks/model/providers'
 import { accountUsing, tokenOf } from '@yaks/session/accounts'
 import { revealOf } from '@yaks/secrets'
 import { cached } from '@yaks/session/usage'
@@ -100,18 +101,12 @@ export let configured = async (
   let facets = await subpaths(
     plugins.map((plug) => [used(plug), 'provider'] as const),
   ) as (ProviderFacet | null)[]
-  let served: Record<string, Model> = {}
-  let by: Record<string, string> = {}
-  facets.forEach((facet, i) => {
-    let plugin = used(plugins[i])
-    let models = facet?.providers?.(lent, given(plugins[i])) ?? {}
-    for (let [name, model] of Object.entries(models)) {
-      if (by[name]) {
-        throw new Error(`${by[name]} and ${plugin} both serve ${name}`)
-      }
-      by[name] = plugin
-      served[name] = model
-    }
-  })
-  return served
+  return providerModels(
+    plugins.map((plug, i) => ({
+      plugin: used(plug),
+      facet: facets[i],
+      options: given(plug),
+    })),
+    () => lent,
+  )
 }

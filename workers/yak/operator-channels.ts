@@ -45,7 +45,7 @@ import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { SHOWN, shownCost } from './shown.ts'
+import { SHOWN, shownCost } from '@yaks/platform/shown'
 import {
   attachedOf,
   type File,

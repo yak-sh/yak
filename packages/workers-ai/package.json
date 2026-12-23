@@ -4,9 +4,11 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./bindings": "./bindings.ts",
     "./provider": "./provider.ts",
     "./documents": "./documents.ts",
-    "./graph": "./graph.ts"
+    "./graph": "./graph.ts",
+    "./worker": "./worker.ts"
   },
   "runs": {
     ".": [
@@ -19,7 +21,8 @@
     "@yaks/blob": "0.2.43",
     "@yaks/embedding": "0.2.43",
     "@yaks/fp": "0.2.43",
-    "@yaks/model": "0.2.43"
+    "@yaks/model": "0.2.43",
+    "@yaks/workerd": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -69,7 +69,7 @@ For ask `a`, the `Inference` Workflow parameters are:
 }
 ```
 
-The request object is `FrozenRequest` from `worker.ts`: the same `call` and
+The request object is `FrozenInference` from `@yaks/model`: the same `call` and
 `executor`, the provider (the `name` it serves under, a sentinel `key` and the
 options `with` it is given for this call, as the kernel's config gives them with
 a sentinel standing in for each of the platform's credentials), and a
@@ -86,15 +86,16 @@ request's size plus its sources' bytes. `ModelExecutor.submit` creates or finds
 the Workflow whose instance id is the ask eid. `version` returns its executor
 release and Worker version metadata. The service has no public fetch door.
 
-`Kernel` in `worker.ts` defines the `ModelHost` service contract. `submitted`
-reads the ask's submission mark; `claim` atomically writes it only if absent;
-`checkpoint` awaits provider-owned acknowledgement marks. `claim` returns
-`{claimed: boolean}` or `{refused: {code, reason}}`; the executor translates a
-refusal into its local `ModelError`, keeping expected budget refusals separate
-from transport failures across RPC. `grants` authorizes credentials for that ask
-at each outbound call. `read` answers the bytes of a source the ask's frozen
-request names, from its app's own files. The executor swaps the grants
-in-process with `@yaks/egress`, so the provider stream stays outside the kernel.
+`InferenceKernel` in `@yaks/model` defines the `ModelHost` service contract.
+`submitted` reads the ask's submission mark; `claim` atomically writes it only
+if absent; `checkpoint` awaits provider-owned acknowledgement marks. `claim`
+returns `{claimed: boolean}` or `{refused: {code, reason}}`; the executor
+translates a refusal into its local `ModelError`, keeping expected budget
+refusals separate from transport failures across RPC. `grants` authorizes
+credentials for that ask at each outbound call. `read` answers the bytes of a
+source the ask's frozen request names, from its app's own files. The executor
+swaps the grants in-process with `@yaks/egress`, so the provider stream stays
+outside the kernel.
 
 The bucket keeps the complete `InferenceReceipt` at the receipt reference,
 provider evidence at `inference/<executor>/<ask>/media`, and generated artifacts

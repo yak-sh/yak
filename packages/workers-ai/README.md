@@ -5,6 +5,10 @@ binding a Worker is given. The binding is the authorization: there is no API
 key, no endpoint and nothing to sign in to. Outside a Worker there is no
 binding, and so no model.
 
+`@yaks/workers-ai/worker` also defines the private `ModelHost` service
+entrypoint for a hosted executor. It forwards the executor's callbacks to an
+`InferenceKernel` supplied by the platform; it exposes no public `fetch`.
+
 ## Terms
 
 - The **binding** is a Worker's `env.AI`, named by its Wrangler configuration
@@ -321,6 +325,10 @@ through `gateway`; the host lends its transport, artifact store and receipts.
 Without a binding every call is refused (`ModelError` `unbound`). A model's
 `quote(request, remaining)` prices a track of music before it is made
 (`musicQuote`), and is undefined for a request its tokens price.
+
+`@yaks/workers-ai/bindings` exports `AiBindings` for a Worker's environment and
+`bindingOptions(successors?)` for the provider config. The option references
+`AI` and `AI_GATEWAY` are resolved against the Worker's bindings by the host.
 
 `native(lent, options, spending)` is the binding's own door, for a host that
 passes a caller's input through whole: a call is priced from the catalogue, held

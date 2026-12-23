@@ -12,7 +12,7 @@ import type { OperatorStore } from '@yaks/platform/operator-store'
 import { owns } from '@yaks/platform/operator-access'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { asIs, fileText, type Shown } from './operator-channels.ts'
-import { sharing, SHOWN, shownCost } from './shown.ts'
+import { sharing, SHOWN, shownCost } from '@yaks/platform/shown'
 import {
   attachmentId,
   type File,

@@ -9,9 +9,9 @@ import { equal, test } from '@yaks/testing'
 import { blobPrefix } from './blob-key.ts'
 import { app, space } from './directory-fixture.ts'
 import type { Images } from './env.ts'
-import { modelInputs, reread } from './model-inputs.ts'
-import { privateImages } from './private-images.ts'
-import { shownCost } from './shown.ts'
+import { modelInputs, reread } from '@yaks/platform/model-inputs'
+import { privateImages } from '@yaks/platform/private-model-images'
+import { shownCost } from '@yaks/platform/shown'
 
 let context = { app: app(), space: space() }
 let scope = blobPrefix(context.space, context.app)
@@ -64,10 +64,10 @@ let read = (budget: number, approved = true, output = compact) => {
     })
   }
   return modelInputs({
-    app: null,
-    context,
+    scope: () => Promise.resolve(scope),
     graph: { get },
-    env: { BLOBS: bucket, IMAGES: images },
+    blobs: bucket,
+    images,
   }, budget)(entries, [], { session: 'proof', model, name: 'vision' })
 }
 let sent = async (budget: number) =>

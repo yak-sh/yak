@@ -6,13 +6,14 @@ import {
   type Artifact,
   artifactBytes,
   bodyOf,
+  type Bucket,
   holding,
   mediaTypeOf,
   MiB,
   objectBlobs,
   streamOf,
 } from '@yaks/blob'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Item, type Model, modelReads } from '@yaks/model'
 import type { Deps } from '@yaks/session'
@@ -20,16 +21,17 @@ import {
   IMAGE_INPUT_LIMIT,
   type Images,
   transformImage,
-} from '@yaks/platform/blob-images'
-import { isReference, referenceBytes } from '@yaks/platform/reference-files'
-import { requirePrivateImages } from './private-images.ts'
+} from './blob-images.ts'
+import { isReference, referenceBytes } from './reference-files.ts'
+import { requirePrivateImages } from './private-model-images.ts'
 import { SHOWN, shownCost } from './shown.ts'
-import { blobPrefix } from './blob-key.ts'
-import { directoryOf } from './directory.ts'
-import type { Stored } from './graph.ts'
 
-type Source = Pick<Stored, 'env' | 'context' | 'app'> & {
-  graph: Pick<Stored['graph'], 'get'>
+type Bindings = { BLOBS?: Bucket; IMAGES?: Images }
+type Source = {
+  graph: Pick<Graph, 'get'>
+  blobs?: Bucket
+  images?: Images
+  scope: () => Promise<string | undefined>
 }
 
 // The largest original read. What a request holds of them is their cost
@@ -60,7 +62,7 @@ let preview = async (images: Images, bytes: Uint8Array, limit: number) => {
 // An input's original in the app's files: an order's photo under its own
 // expiry, anything else by its digest.
 let original = (
-  bucket: NonNullable<Source['env']['BLOBS']>,
+  bucket: Bucket,
   scope: string,
   id: string,
   artifact: Artifact,
@@ -76,7 +78,7 @@ type Held = { id: string; artifact: Artifact; fit?: number; type: string }
 /** An input's bytes read again from its source (`modelInputs`), as sent:
  * missing once its original has expired or been erased. */
 export let reread = async (
-  env: Pick<Source['env'], 'BLOBS' | 'IMAGES'>,
+  env: Bindings,
   scope: string,
   source: string,
 ): Promise<Uint8Array> => {
@@ -145,10 +147,8 @@ export let modelInputs =
     let out = new Map<string, Item[]>()
     if (!wanted.length) return out
     let reads = await modelReads(current.model, current.name)
-    let found = at.context ??
-      (at.env.STORE ? await directoryOf(at.env.STORE).appAt(at.app!) : null)
-    if (!found || !at.env.BLOBS) throw new Error('This app has no blob store')
-    let scope = blobPrefix(found.space, found.app)
+    let scope = await at.scope()
+    if (!scope || !at.blobs) throw new Error('This app has no blob store')
     let rows = await at.graph.get(
       wanted.map((row) =>
         String(
@@ -163,7 +163,7 @@ export let modelInputs =
     let inputs = wanted.map(sourceOf(artifacts, reads))
     if (inputs.some((i) => i.photo)) requirePrivateImages(current.model)
     let total = inputs.reduce((sum, i) => sum + shownCost(i.artifact.size), 0)
-    let images = at.env.IMAGES
+    let images = at.images
     let limit = reads['image/webp']
     let fixed = inputs.filter((i) => !i.scalable)
     let spare = fixed.reduce((n, i) => n - shownCost(i.artifact.size), budget)
@@ -172,7 +172,7 @@ export let modelInputs =
     let share = spare / Math.max(1, inputs.length - fixed.length)
     let used = 0
     for (let { entry, label, id, artifact, scalable } of inputs) {
-      let bytes = await original(at.env.BLOBS, scope, id, artifact)
+      let bytes = await original(at.blobs, scope, id, artifact)
       let fit: number | undefined
       if (!bytes) {
         throw new Refused('Reference image is unavailable in this app')

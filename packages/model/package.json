@@ -13,6 +13,7 @@
     "./step": "./step.ts",
     "./machine": "./machine.ts",
     "./route": "./route.ts",
+    "./providers": "./providers.ts",
     "./image": "./image.ts"
   },
   "runs": {
