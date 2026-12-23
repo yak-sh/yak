@@ -23,9 +23,15 @@ import {
 } from '@yaks/domains/zone'
 import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
-import type { MailDomain } from '@yaks/platform/directory-types'
+import type { MailDomain, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { type Host, hostsAt, stamp } from './directory.ts'
+import {
+  type Directory,
+  type Host,
+  hostsAt,
+  stamp,
+  walkTo,
+} from './directory.ts'
 import { meta } from './speaks.ts'
 import { unveiled } from './newcomer.ts'
 import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
@@ -288,20 +294,18 @@ export let dropZone = async (env: Env, space: string, name: string) => {
  * is getting ready, and the tracker hears why. */
 export let zonedOf = async (
   env: Env,
-  space: string,
+  dir: Directory,
+  space: Space,
   recall: Recall = afresh,
 ): Promise<Map<string, Glanced>> => {
-  let rows = await graphOf(env).read(
-    line`.domain_zone.space=${space}&!trashed`,
-  )
+  let names = await dir.zoned(walkTo(space.slug, space.eid))
   let ports = {
     zones: zonesOf(env),
     resolve: (name: string, type: Parameters<SettlePorts['resolve']>[1]) =>
       lookup(env, name, type),
   }
   return new Map(
-    await Promise.all(rows.map(async (b) => {
-      let domain = (b.domain_zone as { name: string }).name
+    await Promise.all(names.map(async (domain) => {
       let glance = await recall(
         `glance:${domain}`,
         () =>

@@ -128,7 +128,7 @@ let pageRows = async (
         dir,
         space,
         all,
-        await zonedOf(env, space.eid, recall),
+        await zonedOf(env, dir, space, recall),
         recall,
       ),
     )

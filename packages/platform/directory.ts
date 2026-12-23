@@ -2948,6 +2948,16 @@ export let directoryRows = (rows: {
       return zoned.map((r) => r.domain_zone!.name)
         .filter((name) => !bought.has(name))
     },
+    // The domains a space connected by their nameservers. A page asks them by
+    // its walk (`walkTo`), ahead of knowing the eid.
+    zoned: async (
+      space: Pick<Space, 'eid'> | { path: Built },
+    ): Promise<string[]> =>
+      (await query(
+        line`.domain_zone.space${
+          sub('path' in space ? space.path : line`=${space.eid}`)
+        }&!trashed`,
+      )).map((r) => r.domain_zone!.name),
     // The hostnames a space holds, the trashed among them: those naming it,
     // and those naming no space that serve it or an app of its. A page asks
     // them by its walk (`walkTo`), ahead of knowing the eid.

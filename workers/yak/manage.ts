@@ -1097,6 +1097,13 @@ let rowsAhead = (
       dir.inviteRoster(person, walk.eid),
     ]
   }
+  if (view == 'domains') {
+    return [
+      dir.domainOrders(walk),
+      dir.zoned(walk),
+      reachableSpaces(dir, person),
+    ]
+  }
   if (view == 'operator') {
     return [
       supportFor(at.env, walk, dir),

@@ -833,7 +833,7 @@ export let ownedDomains = async (
 ) => {
   let [hosts, orders] = await Promise.all([
     dir.hosts(walkTo(space.slug, space.eid)),
-    dir.domainOrders(space),
+    dir.domainOrders(walkTo(space.slug, space.eid)),
   ])
   let terms = await choiceOf(creditingAt(env), space, orders)
   return await Promise.all(

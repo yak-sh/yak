@@ -630,6 +630,7 @@ test('a dashboard page reads the directory in one trip', async () => {
       'billing',
       'trash',
       'connections',
+      'domains',
     ] as const
   ) {
     assertEquals(await trips(managePath(view, slug)), '1', view)
