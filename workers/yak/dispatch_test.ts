@@ -1296,10 +1296,21 @@ let flaky = (fails: number, paused: number[] = []) => {
 test('a read the runtime failed is sent again, and its answer stands', async () => {
   wrote = []
   let paused: number[] = []
-  let { sent, env } = flaky(1, paused)
-  let out = await ran(env, space, app, visit('/icon.png'), who)
+  let { sent, time, env } = flaky(1, paused)
+  let out = await within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/icon.png'), who),
+    time,
+  )
   assertEquals([out!.status, await out!.text()], [200, 'icon'])
-  assertEquals([sent, paused.length, wrote], [['GET', 'GET'], 1, []])
+  // The refusal a resend absorbed is still an unexpected failure: an error
+  // the tracker counts, not a warning (M-37965).
+  assertEquals([sent, paused.length, kept().length], [['GET', 'GET'], 1, 0])
+  assert(shared().length >= 1)
+  assert(
+    shared().every((r) => (r.error as { level: string }).level == 'error'),
+  )
 })
 
 test('a read the runtime keeps refusing is sent until one answers', async () => {
@@ -1314,12 +1325,13 @@ test('a read the runtime keeps refusing is sent until one answers', async () => 
   )
   assertEquals([out!.status, await out!.text()], [200, 'icon'])
   assertEquals([sent.length, paused.length], [5, 4])
-  // Each refusal the retry absorbed is the platform's warning, not the app's
-  // break and not a bug.
+  // Each refusal the retry absorbed is the platform's failure, reported at
+  // error level (M-37965). The reports of one burst may coalesce, so their
+  // count is not pinned; none of them is the app's break.
   assertEquals(kept().length, 0)
   assert(shared().length >= 1)
   assert(
-    shared().every((r) => (r.error as { level: string }).level == 'warning'),
+    shared().every((r) => (r.error as { level: string }).level == 'error'),
   )
 })
 
@@ -1365,11 +1377,12 @@ test("a runtime failure is the platform's, never the app's break", async () => {
   // be the app's.
   assertEquals([out!.status, sent.length, paused.length], [500, 6, 5])
   assertEquals(kept().length, 0)
-  assert(shared().length >= 1)
+  // The refusals a resend absorbed, and the last one, are errors the
+  // tracker counts.
   let failed = shared().map((r) =>
     r.error as { level: string; tags: Record<string, unknown> }
   ).filter((e) => e.level == 'error')
-  assertEquals(failed.length, 1)
+  assert(failed.length >= 1)
   let { tags } = failed[0]
   assertEquals([tags.space, tags.app, tags.source], [
     'jeff',

@@ -1076,8 +1076,9 @@ let called = <T>(
       // so a read is sent again until one answers (`retrying`). The caller's
       // deadline ends the resends, and the last refusal answers: a timeout
       // would blame the app. That one is filed as the platform's failure
-      // (`workerBreak`). One a resend followed is a warning: the digest counts
-      // it, and it opens no bug. A write keeps its one send.
+      // (`workerBreak`). One a resend followed is filed the same, at error
+      // level: the platform failed whether or not a resend answered (M-37965).
+      // A write keeps its one send.
       let worker = {
         fetch: (out: Request) =>
           retrying(send, out, time, reach, (e) =>
@@ -1085,7 +1086,7 @@ let called = <T>(
               request: `worker ${req.method} ${new URL(req.url).pathname}`,
               space: space.slug,
               app: app.slug,
-            }, { level: 'warning' }), hold),
+            }), hold),
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend an unanswered read within the page's original
