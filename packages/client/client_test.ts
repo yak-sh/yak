@@ -325,6 +325,22 @@ test('ent answers nothing for an entity this client never held', () => {
   c.close()
 })
 
+test('a name the page cannot place is placed by the server', async () => {
+  let srv = server()
+  await srv.graph.apply([dal()])
+  let c = boxClient(srv)
+  try {
+    c.mutate([{ entity: { eid: 'n2' }, note: { recipe: 'Dal', stars: 4 } }])
+    await c.idle()
+    let [there] = await srv.graph.get(['n2'])
+    assertEquals(comp(there, 'note').recipe, 'r1')
+    assertEquals(comp(c.ent('n2'), 'note').recipe, 'r1')
+    assertEquals(c.trouble, [])
+  } finally {
+    c.close()
+  }
+})
+
 test('a write lands locally first, then on the server', async () => {
   let srv = server()
   let c = boxClient(srv)

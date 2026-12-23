@@ -1731,7 +1731,12 @@ export let graph = (opts: Options): Graph => {
         (out, { i, comp, prop, value, kind }) =>
           after(
             pointing(
-              () => referenced({ ...tx, vocab, address }, [value], kind),
+              () =>
+                referenced(
+                  { ...tx, vocab, address, partial: opts.partial },
+                  [value],
+                  kind,
+                ),
               { eid: out[i].entity.eid, comp, prop },
               kind,
             ),

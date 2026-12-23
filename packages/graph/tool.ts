@@ -140,6 +140,8 @@ export let takes = (field: string, kind: string, refusal: string): string =>
 export let referenced = (
   graph: Pick<ReadTx, 'get' | 'read'> & {
     vocab: Vocab
+    /** holds only part of a server's rows (`GraphOpts.partial`) */
+    partial?: boolean
     address: (
       ids: string[],
       kind?: string,
@@ -166,6 +168,7 @@ export let referenced = (
           if (!words.includes(eids[i]) || alive(held.get(eids[i]))) return out
           // A store that keeps no such kind has none for a name to name.
           if (kind != 'entity' && !graph.vocab.comp(kind)) {
+            if (graph.partial) return out
             throw new Refused(
               `${said} names no ${kind}: this store keeps no ${kind}, so ` +
                 'leave it out',
@@ -186,6 +189,9 @@ export let referenced = (
               )
             }
             if (!found.length) {
+              // Only the whole graph can tell that a name names nothing: a
+              // partial one leaves the word for its server to place.
+              if (graph.partial) return out
               if (kind == 'entity') {
                 throw new Refused(unnamed(said, graph.vocab))
               }
