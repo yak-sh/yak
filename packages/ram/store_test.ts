@@ -93,6 +93,44 @@ test('a record stored by identity is the same one after a rollback and after its
   assertEquals(s.read('.note.say=one'), [held])
 })
 
+test('records stored under their labels stay themselves when a word stored by identity joins', () => {
+  let text = { type: 'string' as const }
+  let words = {
+    $defs: {
+      note: { component: true, properties: { say: text, by: text } },
+    },
+  }
+  let pin = {
+    $defs: {
+      pin: {
+        $id: `urn:uuid:${mint()}`,
+        component: true,
+        properties: { at: { $id: `urn:uuid:${mint()}`, ...text } },
+      },
+    },
+  }
+  let s = ram(loadVocab([words]))
+  put(s, { entity: { eid: 'n1' }, note: { say: 'one', by: 'ada' } })
+  let held = s.peek('n1')
+  assert(s.extend(loadVocab([words, pin])))
+  assert(s.peek('n1') === held)
+  put(s, { entity: { eid: 'n1' }, note: { by: null }, pin: { at: 'top' } })
+  let both = s.peek('n1')
+  assertEquals(both, {
+    entity: { eid: 'n1' },
+    note: { say: 'one' },
+    pin: { at: 'top' },
+  })
+  assertThrows(() =>
+    s.tx((tx) => {
+      tx.patch([{ entity: { eid: 'n1' }, pin: null }])
+      throw new Error('refused')
+    })
+  )
+  assert(s.peek('n1') === both)
+  assertEquals(s.read('.pin.at=top'), [both])
+})
+
 test('what one process holds for its connection is not archived', async () => {
   let vocab = loadVocab({
     $defs: {

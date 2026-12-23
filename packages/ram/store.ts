@@ -823,6 +823,39 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     return born
   }
 
+  // A component with a patch of scalars over it, or the very one held where
+  // the patch says nothing new. Every moving cell of a game's frame comes
+  // through here, so clearing and copying bytes are left to `folded`.
+  let spread = (was: Comp | undefined, now: Comp): Comp =>
+    !was
+      ? now
+      : Object.keys(now).every((p) =>
+          Object.hasOwn(was, p) && same(was[p], now[p])
+        )
+      ? was
+      : { ...was, ...now }
+
+  // The same for a patch that clears a property or holds an object. Bytes
+  // retain the storage boundary's by-value ownership.
+  let folded = (name: string, was: Comp | undefined, now: Comp): Comp => {
+    let next: Comp = { ...was }
+    let moved = !was
+    for (let p in now) {
+      let value = now[p]
+      let has = Object.hasOwn(next, p)
+      if (value == null ? !has : has && same(next[p], value)) continue
+      moved = true
+      if (value == null) delete next[p]
+      else {
+        next[p] = value instanceof Uint8Array &&
+            vocab.prop(name, p)?.scalar == 'binary'
+          ? value.slice()
+          : value
+      }
+    }
+    return moved ? next : was!
+  }
+
   // The record a patch leaves. A null component drops the row; anything else
   // merges in, so an omitted property keeps what it held and a null one clears
   // it. A patch that changes nothing leaves the very record it found: an
@@ -836,29 +869,15 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
         if (was !== undefined) delete own()[name]
         continue
       }
-      let next = was ?? {}
       let kept = cellsOf(name).kept
+      let now: Comp = {}
+      let scalars = true
       for (let p in comp) {
-        let value = comp[p]
-        // The common cell, a scalar repeating what is held, needs no more.
-        if (value != null && was !== undefined && was[p] === value) continue
         if (!kept.has(p)) continue
-        if (
-          value == null
-            ? !Object.hasOwn(next, p)
-            : typeof value == 'object' && Object.hasOwn(next, p) &&
-              same(next[p], value)
-        ) continue
-        if (next === was) next = { ...was }
-        if (value == null) delete next[p]
-        else {
-          // Bytes retain the storage boundary's by-value ownership.
-          next[p] = value instanceof Uint8Array &&
-              vocab.prop(name, p)?.scalar == 'binary'
-            ? value.slice()
-            : value
-        }
+        let value = now[p] = comp[p]
+        if (value == null || typeof value == 'object') scalars = false
       }
+      let next = scalars ? spread(was, now) : folded(name, was, now)
       if (next !== was) own()[name] = next
     }
     return held
