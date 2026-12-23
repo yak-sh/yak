@@ -9,6 +9,7 @@ import type { Graph, NamedTool } from '@yaks/graph'
 import { namedBy, referenced, takes } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { TOMBSTONE } from '@yaks/graph/bundle'
+import { and, eq, fields, list, present } from '@yaks/query'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { CallError } from './errors.ts'
 export { CallError } from './errors.ts'
@@ -133,6 +134,24 @@ let otherwise = async (graph: Graph, eid: string, kind: string) => {
   ].join('; ')
 }
 
+// Which of `eids` are live entities of `kind`. Only that is asked: a whole
+// component computes its derived properties too, and a session's status is read
+// from its transcript, most of a second on the longest.
+let holding = async (
+  graph: Graph,
+  eids: string[],
+  kind: string,
+): Promise<Set<string>> => {
+  let rows = kind != 'entity' && graph.vocab.comp(kind)
+    ? await graph.read(
+      and(eq('entity.eid', list(...eids)), present(kind), fields('entity')),
+    )
+    : (await graph.get(eids, [kind])).filter((b) =>
+      b[TOMBSTONE] == null && b[kind] != null
+    )
+  return new Set(rows.map((b) => b.entity.eid))
+}
+
 /**
  * Tool references are resolved here once: ids and registered aliases first,
  * then an exact document title of the declared kind. A name must identify one
@@ -186,24 +205,22 @@ export let resolved = async (
       if (error instanceof Refused) throw missing(key, kind, error.message)
       throw error
     }
-    let held = new Map(
-      (await graph.get(eids, [kind])).map((b) => [b.entity.eid, b]),
-    )
-    for (let i = 0; i < said.length; i++) {
-      let row = held.get(eids[i])
-      if (
-        !tool.readOnly && (!row || row[TOMBSTONE] != null || row[kind] == null)
-      ) {
+    if (!tool.readOnly) {
+      let held = await holding(graph, eids, kind)
+      for (let i = 0; i < said.length; i++) {
+        if (held.has(eids[i])) continue
+        if (kind == 'entity') {
+          throw missing(key, kind, `${said[i]} names nothing`)
+        }
+        let [row] = await graph.get([eids[i]], ['entity'])
         throw missing(
           key,
           kind,
-          kind == 'entity'
-            ? `${said[i]} names nothing`
-            : `${said[i]} names no ${kind}: ${
-              row && row[TOMBSTONE] == null
-                ? await otherwise(graph, eids[i], kind)
-                : `nothing here has that id`
-            }; ${namedBy(graph.vocab, kind)}`,
+          `${said[i]} names no ${kind}: ${
+            row && row[TOMBSTONE] == null
+              ? await otherwise(graph, eids[i], kind)
+              : `nothing here has that id`
+          }; ${namedBy(graph.vocab, kind)}`,
         )
       }
     }
