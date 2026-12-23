@@ -22,7 +22,11 @@ import { CallError } from '@yaks/tools/errors'
 import { browsers, end, endAll } from './browser-sessions.ts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
-import { hidePresence, readFriend, sendFriend } from './friends.ts'
+import {
+  hidePresence,
+  readFriend,
+  sendFriend,
+} from '@yaks/platform/friend-acts'
 import { meta } from './speaks.ts'
 import { chose, keepName } from './names.ts'
 import { personRows } from './side.ts'

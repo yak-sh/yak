@@ -5,7 +5,6 @@ import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
 import { proposalTools } from './app-proposals.ts'
-import { friendTools } from './friends.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { operatorTools } from './operator-tools.ts'
@@ -320,7 +319,6 @@ export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
   worded(transferTool),
-  ...friendTools.map(worded),
   ...OURS.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),

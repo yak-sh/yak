@@ -1,3 +1,6 @@
+import type { Befriending } from '@yaks/platform/friend-tools'
+import { friendHost } from './friends.ts'
+import { invitation } from './referral.ts'
 import { RAN } from '@yaks/platform/operator-timing'
 import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
@@ -186,6 +189,7 @@ let appAt = (
 
 type Reaches =
   & Loading
+  & Befriending
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
   & Reach
@@ -258,6 +262,12 @@ export let reachOf = (
   },
   ...peopleReach(ctx),
   ...domainReach(ctx),
+  friends: {
+    ...friendHost(ctx.env),
+    who: { ...asCaller(ctx, null), person: ctx.person },
+    invitation: () =>
+      invitation(ctx.env, friendHost(ctx.env).directory, ctx.person),
+  },
   admin: () => admin(ctx),
   app: async (
     args: Comp,

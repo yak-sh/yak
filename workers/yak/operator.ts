@@ -140,7 +140,7 @@ import {
   watched,
 } from '@yaks/tools'
 import { ranked, seatsAs } from '@yaks/platform/space-people'
-import { friendsOf } from './friend-reads.ts'
+import { friendsOf } from '@yaks/platform/friend-reads'
 import { withSelection } from '@yaks/platform/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'

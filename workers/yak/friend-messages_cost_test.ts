@@ -8,7 +8,11 @@ import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
 import { directoryRows } from './directory.ts'
-import { friendUpdates, messagesOf, messageUpdates } from './friends.ts'
+import {
+  friendUpdates,
+  messagesOf,
+  messageUpdates,
+} from '@yaks/platform/friend-acts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

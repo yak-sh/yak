@@ -30,7 +30,7 @@ import { APP, inApp, SPACE } from './tool.ts'
 import { EID, flag, refuse, str } from '@yaks/tools/arguments'
 import type { Update } from '@yaks/platform/operator-updates'
 import type { Row as ToolRow } from './tool-words.ts'
-import { FRIEND, recipientOf } from './friends.ts'
+import { FRIEND, recipientOf } from '@yaks/platform/friend-acts'
 
 let open = (env: Env) => directory(bound(env.DIRECTORY, fetch, env))
 

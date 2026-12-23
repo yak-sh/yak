@@ -27,7 +27,7 @@ import {
   appStore,
   stamp,
 } from './directory.ts'
-import { recipientOf } from './friends.ts'
+import { recipientOf } from '@yaks/platform/friend-acts'
 import {
   DEFAULT,
   GRANT,

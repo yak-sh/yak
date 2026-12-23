@@ -543,6 +543,7 @@ export let connector: Config = {
   plugins: [
     'yak/library',
     'yak/screens',
+    'yak/friends',
     'yak/guide',
     'yak/stores',
     'yak/spaces',

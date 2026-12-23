@@ -65,7 +65,9 @@ export let queryFriends = async (
   let rows: Bundle[] = []
   if (line == APP_FRIENDS) rows = [friendsStatus(app.eid, person, allowed)]
   else if (person && allowed) {
-    let { friendsOf, friendWhereabouts } = await import('./friend-reads.ts')
+    let { friendsOf, friendWhereabouts } = await import(
+      '@yaks/platform/friend-reads'
+    )
     let friends = (await friendsOf(dir, person)).filter((f) =>
       f.standing == 'friend'
     )
@@ -121,7 +123,7 @@ export let inviteFriend = async (
   }
   let link = appLink(url(space, { ...app, home: false }, env), path ?? '')
   if (!link) throw refuse('arguments', 'Choose a play link inside this app.')
-  let { sendFriend } = await import('./friends.ts')
+  let { sendFriend } = await import('@yaks/platform/friend-acts')
   await sendFriend(dir, { ...who, person }, {
     eid: derivedEid(`play invite ${app.eid} ${person} ${b.entity.eid}`),
     to,

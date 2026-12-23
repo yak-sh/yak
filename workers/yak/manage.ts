@@ -34,7 +34,7 @@ import {
   connectionsAsked,
   connectionsRow,
 } from './connections.ts'
-import { reachableSpaces } from './friend-reads.ts'
+import { reachableSpaces } from '@yaks/platform/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { monthOf } from '@yaks/platform/meter'
@@ -90,7 +90,7 @@ import { foreseen, noting, prepared, woken } from './build-door.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
 import { admin } from './tool.ts'
 import { reachOf } from './operator-reach.ts'
-import { friendsOf as standingWith } from './friends.ts'
+import { friendsOf as standingWith } from '@yaks/platform/friend-reads'
 import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
 import {

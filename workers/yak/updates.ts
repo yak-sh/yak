@@ -1,3 +1,4 @@
+import { friendHost } from './friends.ts'
 // How the Worker reaches what Updates are read from and answered in
 // (@yaks/platform/updates-across `Desk`): the Operator's store in its builder
 // object, the directory's offers, requests and messages, and a space's files
@@ -9,7 +10,7 @@ import {
   friendUpdates,
   messageUpdates,
   replyFriend,
-} from './friends.ts'
+} from '@yaks/platform/friend-acts'
 import { bound, type Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
@@ -93,8 +94,9 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
     transfer: (space, who, transfer, answer) =>
       answerTransfer(env, space, who, transfer, answer),
     friend: (who, person, verdict, receipt) =>
-      answerFriend(env, who, person, verdict, receipt),
-    message: (who, friend, words) => replyFriend(env, who, friend, words),
+      answerFriend(friendHost(env), who, person, verdict, receipt),
+    message: (who, friend, words) =>
+      replyFriend(friendHost(env), who, friend, words),
   }
 }
 
