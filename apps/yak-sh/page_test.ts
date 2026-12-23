@@ -2,7 +2,7 @@
 // the story typed into the prompt, the drawing following the graph, and a
 // section changed from the prompt redrawn in place.
 import { line } from '@yaks/query'
-import { cleanup, equal, lend, match, test } from '@yaks/testing'
+import { afterAll, cleanup, equal, lend, match, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { start } from './page.ts'
 import { beatsOf, scriptOf, SECTIONS, SELF, SITE } from './site.ts'
@@ -104,8 +104,9 @@ let STACK = SECTIONS.find((s) => s.view == 'Stack')!
 // band and every band's beats run. Made once, for the tests that look at it;
 // none of them changes what another looks at.
 let bottom: ReturnType<typeof open> | undefined
-let whole = () =>
-  bottom ??= open().then(async (opened) => {
+let whole = () => {
+  if (!bottom) afterAll(async () => (await bottom)?.page.page.close())
+  return bottom ??= open().then(async (opened) => {
     let { page, settle } = opened
     await page.term.reach(steps, steps.length)
     await page.term.once(STACK.eid, STACK.body)
@@ -115,6 +116,7 @@ let whole = () =>
     await settle()
     return opened
   })
+}
 
 test('the page draws every section from the graph, in its layout order', async () => {
   let { root } = await whole()
@@ -384,6 +386,7 @@ test('the start draws at once, and each command only as far as the reader has sc
   equal([at(0), at(1), at(3)], [1, 0, 0])
   page.figure.scroll([1, .5])
   equal([at(1), at(2), at(3)], [1, .5, 0])
+  page.page.close()
 })
 
 test('the drawing widened and back to the demo still draws each command as far as it is scrolled past', async () => {

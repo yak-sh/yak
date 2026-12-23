@@ -87,6 +87,17 @@ test('a file ends once its tests have run, before the next loads, and a failed e
   )
 })
 
+test('what a file put off to a later task is done before the next loads', async () => {
+  let events: string[] = []
+  await drive(['a.ts', 'b.ts'], (path) => {
+    from(path)
+    events.push(`load ${path}`)
+    afterAll(() => void setTimeout(() => events.push(`${path} later`)))
+    return Promise.resolve([])
+  })
+  equal(events, ['load a.ts', 'a.ts later', 'load b.ts', 'b.ts later'])
+})
+
 test("what a file kept outlives it until the runtime releases it, and a failed release is that file's", async () => {
   let events: string[] = []
   await drive(['a.ts', 'b.ts'], (path) => {

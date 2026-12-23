@@ -235,7 +235,7 @@ test('the party panel paints a health bar for each one the app lists, with no pa
   let global = globalThis as { document?: Document }
   global.document = document
   try {
-    partyPanel(room, lists, { doc: document })
+    let stop = partyPanel(room, lists, { doc: document })
     let panel = document.querySelector<HTMLElement>('.GameScreen_Hud > #party')!
     ok(panel.hidden)
     room.ready = true
@@ -260,6 +260,9 @@ test('the party panel paints a health bar for each one the app lists, with no pa
       ['Party_Member-turn a true 10/10', 'Party_Member-down b true Down'],
     )
     equal(panel.querySelectorAll('ul').length, 1)
+    stop()
+    ok(panel.hidden)
+    equal(panel.querySelectorAll('ul').length, 0)
   } finally {
     delete global.document
     store.close()

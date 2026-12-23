@@ -2,6 +2,7 @@
 // belong to the caller; the executor owns assertions, timing and failures.
 import { apart, end, file, type Outcome } from './run.ts'
 import type { Test } from './suite.ts'
+import { tick } from './wait.ts'
 
 /** Load each file, then run its tests and end it (./run.ts `end`) before
  * loading the next, each file with its own global error events (./run.ts
@@ -35,6 +36,9 @@ export let drive = async (
     loads[path] = loaded
     outcomes.push(...await file(path, tests, timeout, loaded, verbose))
     outcomes.push(...await end(path, timeout, verbose))
+    // What the file put off to a later task, such as giving back the window a
+    // closed view was lent (@yaks/react/draw), is done before the next loads.
+    await tick()
     took[path] = Math.round(performance.now() - begun)
   }
   return { outcomes, loading, loads, took, rest: [] as string[] }

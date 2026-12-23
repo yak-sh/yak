@@ -37,7 +37,8 @@ let place = (doc: Document) => {
 /** Paint `lists(rows)` (the party, then its foes, each a `Party`) into
  * `#party` now and on every change of `rows`. The panel stays hidden until
  * the first rows arrive and while every list is empty. Wears the HUD kit in
- * `theme` (everforest when left out). Answers the function that stops it. */
+ * `theme` (everforest when left out). Answers the function that stops it,
+ * which takes the lists down and hides the panel. */
 export let partyPanel = (
   rows: Rows,
   lists: (rows: Bundle[]) => PartyProps[],
@@ -57,5 +58,10 @@ export let partyPanel = (
     )
   }
   paint()
-  return rows.subscribe(paint)
+  let stop = rows.subscribe(paint)
+  return () => {
+    stop()
+    panel.hidden = true
+    render(null, panel)
+  }
 }

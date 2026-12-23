@@ -231,7 +231,8 @@ equal(forward(JSON.stringify({ id: 'w', subscribe: '.game_room' })), undefined)
 
 `partyPanel(watch, lists)` from `@yaks/game/party` paints `Party` lists (a
 health bar for each player and foe) into the HUD's `#party` from a live watch,
-now and on every change, adding `#party` when the page has none.
+now and on every change, adding `#party` when the page has none. It answers the
+function that stops it and takes the lists down.
 
 ```ts
 import { partyPanel } from '@yaks/game/party'
@@ -254,7 +255,7 @@ let watch = {
 }
 let back = lend('document', document)
 try {
-  partyPanel(watch, (rows) => [{
+  let stop = partyPanel(watch, (rows) => [{
     members: rows.map((r) =>
       r.hero as { name: string; hp: number; most: number }
     ),
@@ -265,6 +266,8 @@ try {
   }]
   changed()
   equal(document.querySelector('#party .Party_Hp')?.textContent, '4/20')
+  stop()
+  equal(document.querySelector('#party .Party_Hp'), null)
 } finally {
   back()
 }
