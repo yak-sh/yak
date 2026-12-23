@@ -1,4 +1,4 @@
-import { trash } from '@yaks/process/trash'
+import { trashIfNotEmpty } from '@yaks/process/trash'
 import { toBase64 } from '@yaks/fp'
 import { READS, standing } from '@yaks/anthropic/reads'
 import * as io from '@yaks/file/io'
@@ -534,7 +534,7 @@ let start = async (opts: Options, req: Request) => {
   }
   child.status.then(ended, ended)
   await child.started.catch(async (error) => {
-    await trash(cwd)
+    await trashIfNotEmpty(cwd)
     throw error
   })
   // A process waiting for its step never holds its host open; it ends when
@@ -548,7 +548,7 @@ let end = async (proc: Proc) => {
   proc.child.ref()
   proc.child.kill('SIGKILL')
   await proc.child.status.catch(() => {})
-  await trash(proc.cwd)
+  await trashIfNotEmpty(proc.cwd)
 }
 
 let lines = (stream: ReadableStream<Uint8Array<ArrayBuffer>>) => {

@@ -1,7 +1,7 @@
 // Filesystem trash preserves bytes, names and restore metadata through its door.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { restore, trash } from './trash.ts'
+import { restore, trash, trashIfNotEmpty } from './trash.ts'
 
 let dir = await Deno.makeTempDir()
 let root = `${dir}/trash`
@@ -21,6 +21,23 @@ test('trash restores a directory under a free name when its path was reused', as
   )
   assertEquals(restored.startsWith(`${file}.restored-`), true)
   assertEquals(await trash(`${dir}/absent`, root), undefined)
+})
+
+test('trashIfNotEmpty records only what holds something', async () => {
+  let temp = `${dir}/temp`
+  let own = `${dir}/own-trash`
+  Deno.mkdirSync(temp)
+  assertEquals(await trashIfNotEmpty(temp, own), undefined)
+  assertEquals(
+    [...Deno.readDirSync(dir)].map((e) => e.name).includes('temp'),
+    false,
+  )
+  assertEquals(await trashIfNotEmpty(temp, own), undefined)
+  Deno.mkdirSync(temp)
+  Deno.writeTextFileSync(`${temp}/draft.txt`, 'precious')
+  let kept = (await trashIfNotEmpty(temp, own))!
+  assertEquals(Deno.readTextFileSync(`${kept}/data/draft.txt`), 'precious')
+  assertEquals([...Deno.readDirSync(own)].length, 1)
 })
 
 let shared = `${dir}/shared.txt`

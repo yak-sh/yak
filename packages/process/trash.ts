@@ -91,6 +91,20 @@ export let trash = async (
   return record
 }
 
+/** Remove an empty directory, which holds nothing to recover; trash anything
+ * else as `trash` does. `rmdir` is the check, so a file written meanwhile is
+ * never lost. */
+export let trashIfNotEmpty = async (
+  path: string,
+  root?: string,
+): Promise<string | undefined> => {
+  try {
+    await fs.rmdir(path)
+  } catch (error) {
+    if (!missing(error)) return await trash(path, root)
+  }
+}
+
 /** Restore a record, retaining a free name when its original path is taken.
  * The answer is the restored path, so a caller can say where it went. */
 export let restore = async (record: string): Promise<string> => {
