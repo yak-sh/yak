@@ -1,3 +1,4 @@
+import { type IdentityRoute, identityRouting } from './identity-routes.ts'
 /**
  * `@yaks/platform/routes` — where a request is going, read from its hostname
  * and path and nothing else (D-32318 §Routing). The apex `yaks.app` is the
@@ -1806,3 +1807,14 @@ export let draftPreview = (
     ...at.space ? { space: at.space } : {},
     ...at.path ? { path: at.path } : {},
   })}`
+
+/** Select and run a sign-in, handoff, consent, or space closing route. */
+export let identityRoute: IdentityRoute = identityRouting({
+  handoff: HANDOFF,
+  logout: LOGOUT,
+  passkey: PASSKEY,
+  authorize: OAUTH.authorize,
+  search: SEARCH,
+  who: WHO,
+  inviteCode: INVITE_CODE,
+})

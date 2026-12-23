@@ -1,3 +1,18 @@
+import {
+  home,
+  type Kids,
+  run,
+  type Said,
+} from '@yaks/platform/page-presentation'
+export {
+  about,
+  home,
+  type Kids,
+  type Offer,
+  run,
+  type Said,
+  said,
+} from '@yaks/platform/page-presentation'
 import { openHeadStart } from '@yaks/platform/open-script'
 import type { Picked } from '@yaks/platform/side-rows'
 import type { Bundle } from '@yaks/graph'
@@ -27,7 +42,6 @@ export {
   status,
 }
 import { Form, Head, Surface } from '@yaks/ui/parts'
-import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { filled } from '@yaks/ui/contents-markup'
 import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
@@ -58,9 +72,7 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 
-import { createElement as h, type ReactNode } from 'react'
-
-import type { Face } from '@yaks/platform/connections-page'
+import { createElement as h } from 'react'
 
 import { esc, markup, raw } from './html.ts'
 import { unesc } from '@yaks/platform/escape'
@@ -87,7 +99,7 @@ import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
-import { type Preview, tags as previewTags } from './link-preview.ts'
+import { tags as previewTags } from './link-preview.ts'
 
 import { FILED } from '@yaks/api/refuse'
 
@@ -102,28 +114,6 @@ import type { Held, SpaceView } from '@yaks/platform/space-pages-view'
 import { importMap } from './page-imports.ts'
 import { staged, type Staging } from '@yaks/web/stage'
 import { BUILD, BUILD_HEADER, SCROLL, SCROLLING } from '@yaks/web/picture'
-
-export type Kids = ReactNode
-
-// A page's own script: constant code, which says nothing a person typed. A
-// page brought in place (@yaks/ui/navigate) runs it again, so it runs in a
-// block of its own, and adds what it listens for with `signal`, aborted once
-// its page leaves. Its lines end in semicolons: code opening with `(` would
-// otherwise be read as a call on the line before.
-export let run = (code: string) =>
-  h('script', {
-    dangerouslySetInnerHTML: {
-      __html: `{
-let leave = new AbortController();
-document.addEventListener('yak-leave', () => leave.abort(), { once: true });
-let signal = leave.signal;
-${code.trim()}
-}`,
-    },
-  })
-
-export let home = (env: Host) =>
-  h('a', { className: 'Away', href: url(env, '/') }, 'yaks.app')
 
 // The style guide's parts (public/style-guide.html, One design language),
 // said once: a card's head, a status word, and a field under its label.
@@ -410,25 +400,6 @@ ${
  * opens with the two, its status, the headers beside its content type (the
  * provisioning page's `Retry-After`, the dashboard's no-store), the class
  * its body wears, and tags for its head beside the platform's own. */
-export type Said = {
-  skin?: string
-  title: string
-  preview?: Preview
-  lead?: Kids
-  status?: number
-  headers?: Record<string, string>
-  layout?: string
-  head?: string
-  /** Same-origin mount for the sheet and its SVG filters, fonts and scripts. */
-  assets?: string
-  /** Whether the page uses the date and tooltip enhancer. */
-  dates?: boolean
-  /** what the page says once it knows: drawn after its parts when it
-   * settles, and everything before it shown meanwhile, so nothing a person
-   * can already read or press waits on it */
-  later?: Promise<Kids>
-}
-
 // A page is on the platform's site: a link to another opens in a new tab.
 let onSite = (env: Host, ...kids: Kids[]) =>
   h(Site.Provider, { value: [apex(env)] }, ...kids)
@@ -800,21 +771,6 @@ export type DeskPage = {
 }
 
 export { sentence } from './html.ts'
-
-// A line about a service and a link to its site, where it has them. Only an
-// https address is linked, so a site can never be a script.
-export let about = (f: Face) => {
-  let site = /^https:\/\/\S+$/.test(f.site)
-    ? h(
-      'a',
-      { href: f.site, rel: f.theirs ? 'nofollow ugc' : undefined },
-      f.site.replace(/^https:\/\//, '').replace(/\/$/, ''),
-    )
-    : null
-  return f.tagline || site
-    ? h('span', null, f.tagline, f.tagline && site ? ' ' : '', site)
-    : null
-}
 
 /** The data editor's page (@yaks/data-editor/editor, served as data.js,
  * draws what is in it): what an app's words keep (@yaks/data-editor `kinds`)
@@ -1223,24 +1179,6 @@ export let pairing = (
     home(env),
   )
 
-/** An invitation as its link may tell it to somebody not yet in: what the
- * letter said and no more (invite.ts `door`). */
-export type Offer = {
-  /** the address it went to */
-  email: string
-  /** the letter's sealed link, which the press posts back */
-  t?: string
-  /** the address the browser is signed in as instead, when it is */
-  as?: string | null
-  /** who sent its latest letter, by name */
-  by: string | null
-  /** to see, rather than use */
-  see: boolean
-  space: { slug: string; title: string }
-  /** the one app it is to, and whether a visitor may already open it */
-  app: { eid: string; slug: string; title: string; open: boolean } | null
-}
-
 // A private app opened by someone invited to it who has not accepted yet: the
 // click in the letter is what is left, and no page of the app may make it for
 // them (invite.ts). Its title is theirs to read; the letter named it.
@@ -1284,9 +1222,3 @@ export let closed = (env: Host = {}) =>
     lead: 'Ask whoever invited you to send a new one.',
     status: 410,
   }, home(env))
-
-// What a press answered, said back on the page it drew again.
-export let said = (say?: string, no?: boolean) =>
-  say
-    ? no ? h(ErrorNotice, null, say) : h(Notice, { role: 'status' }, say)
-    : null

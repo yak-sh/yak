@@ -106,7 +106,6 @@ import {
   consented as handoffConsented,
   consenting as handoffConsenting,
   destination,
-  HANDOFF,
   handoffTo,
   opener,
   safeNext,
@@ -223,7 +222,6 @@ import {
   dashboardPath,
   foreign,
   hostOf,
-  LOGOUT,
   MANAGE,
   managePath,
   MOUNT,
@@ -242,7 +240,7 @@ import {
 } from '@yaks/platform/routes'
 import * as passkeys from '@yaks/platform/passkeys'
 import { woken } from './build-door.ts'
-import { INVITE, LINK, SLUG } from '@yaks/platform/names'
+import { LINK, SLUG } from '@yaks/platform/names'
 import {
   counted,
   FULL,
@@ -250,7 +248,6 @@ import {
   oneBuild,
   previewed,
   siteOf,
-  START,
   worded,
 } from './newcomer.ts'
 import {
@@ -291,13 +288,7 @@ import {
   signedOut,
 } from './session.ts'
 import type { SessionSeed } from './browser-sessions.ts'
-import {
-  DASHBOARD,
-  INVITE_CODE,
-  PENCIL,
-  SEARCH,
-  WHO,
-} from '@yaks/platform/site-nav'
+import { DASHBOARD, PENCIL } from '@yaks/platform/site-nav'
 import { versionOf } from '@yaks/platform/running'
 import {
   background,
@@ -319,11 +310,11 @@ import { welcomed } from '@yaks/platform/arrivals'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/platform/referral'
-import { inviteAt } from '@yaks/platform/referral-link'
 import { qr } from '@yaks/platform/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
+import { identityRoute } from '@yaks/platform/routes'
 
 import { endpoints, forUs } from './oauth.ts'
 import { type Props, providerOptions } from '@yaks/cloudflare/oauth-provider'
@@ -2224,484 +2215,456 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
   ) {
     return browsing(req, env, (browser) => ours(browser, env))
   }
-  // A POST that carries no form at all is a form with nothing in it: the
-  // page below simply asks again, rather than throwing at a stray body.
-  let form = req.method == 'POST'
-    ? await req.formData().catch(() => new FormData())
-    : new FormData()
-  let field = (name: string) => String(form.get(name) ?? '')
-
-  // An invitation's one click (invite.ts, T-37880): accepted for the person
-  // it names, signed in on this browser, and anybody else shown the press.
-  if (path == INVITE && req.method == 'GET') {
-    let t = url.searchParams.get('t') ?? ''
-    return door(t, env, dirOf(env), await browser(env, req), secret(env))
-  }
-  // The press: the letter's link proved its address, as a sign-in letter's
-  // does (T-162634), so its person is signed in where they land, the app or
-  // space it was to. One the link no longer signs in is the click again.
-  if (path == INVITE && req.method == 'POST') {
-    let t = field('t'), dir = dirOf(env)
-    let took = await taken(t, env, dir, secret(env))
-    let arrived = took ? await vouched(env, took.person, true) : null
-    if (!took || !arrived) {
-      return door(t, env, dir, await browser(env, req), secret(env))
-    }
-    let inviter = took.by ?? undefined
-    let as = { ...arrived, inviter, invited: true }
-    return quiet(await landed(req, env, as, '', took.link))
-  }
-
-  // An invite link (invite.ts `joining`): whoever signs in on it joins.
-  if (path.startsWith(`${INVITE}/`)) {
-    return joining(
-      req,
-      joinCode(path),
-      env,
-      dirOf(env),
-      await browser(env, req),
-      (at) => signCard(env, at),
-    )
-  }
-
-  // The custom-domain end of cross-domain sign-in (`handoff`). index.ts sends
-  // it here on a foreign host before `aimed` moves the address, so it is the
-  // one door this handler answers for a hostname that is not ours.
-  if (path == HANDOFF && req.method == 'GET') return handoff(req, env)
-
-  // The connector page is the dashboard's Agents page: links to `/connect`,
-  // signed in or not, land there, and the dashboard's own door sends a
-  // stranger to sign in first.
-  if (path == '/connect' && req.method == 'GET') {
-    return redirect(managePath('agents'))
-  }
-
-  // Closing a space: a page and a form like the rest of this file, and the
-  // only door that destroys anything (index.ts routes `/space/` here).
-  let confirm = /^\/space\/([a-z0-9-]+)\/confirm\/([a-z]+)\/([0-9a-f-]{36})$/
-    .exec(path)
-  if (confirm && (req.method == 'GET' || req.method == 'POST')) {
-    return confirming(req, env, confirm[1], confirm[2], confirm[3], {
-      confirm: field('confirm'),
-      token: field('t'),
-    })
-  }
-  let close = /^\/space\/([a-z0-9-]+)\/delete$/.exec(path)
-  if (close && (req.method == 'GET' || req.method == 'POST')) {
-    return closing(req, env, close[1], {
-      confirm: field('confirm'),
-      token: field('t'),
-    })
-  }
-
-  // Signing out starts fresh guest work; old attribution receipts stay owned.
-  // Only a POST, so a link a mail client fetches signs nobody out.
-  if (path == LOGOUT && req.method == 'POST' && env.SESSION_SECRET) {
-    return redirect(
-      hostUrl(env, '/'),
-      await signedOut(req, env, env.SESSION_SECRET),
-      303,
-    )
-  }
-
-  // The home page's box (newcomer.ts): the words go to the Operator of the
-  // space they build in, and the browser follows them into its chat. A
-  // landing page whose box asks for a site says whose (`org`).
-  if (path == START && req.method == 'POST' && env.SESSION_SECRET) {
-    return await begun(req, env, field('say'), field('org'), {
-      demo: field('demo'),
-      step: field('step'),
-    })
-  }
-
-  if (path == SEARCH && (req.method == 'GET' || req.method == 'POST')) {
-    return (await import('./jump.ts')).search(
-      req,
-      env,
-      dirOf(env),
-      req.method == 'POST' ? form : undefined,
-    )
-  }
-
-  // The site's navigation learns the Dashboard it opens, and wakes that
-  // space's Operator, as soon as the browser's session is known, and draws the pencil for a person who may
-  // write the site's pages (site.ts `pencil`). Deploy checks only need the
-  // sign-in answer.
-  if (path == WHO && req.method == 'GET') {
-    let person = await browser(env, req)
-    let opening = async () => {
-      if (!person || !url.searchParams.has(DASHBOARD)) return
-      let own = (await dirOf(env).seats(person, 'owner').catch((error) => {
-        caught(error, { request: 'home Operator wake' })
-        return []
-      })).find((s) => s.own)?.space
-      if (!own || own.trashed) return
-      woken(env, own.eid)
-      return dashboardPath(own.slug)
-    }
-    let drawing = async () => {
-      if (!person || !url.searchParams.has(PENCIL)) return
-      return await (await import('./site.ts')).pencil(req, env).catch(
-        (error) => {
-          caught(error, { request: 'home pencil' })
-          return null
+  return identityRoute(req, {
+    provider,
+    sent,
+    hasSession: !!env.SESSION_SECRET,
+  }, ({ form, field }) => ({
+    // An invitation's one click (invite.ts, T-37880): accepted for the person
+    // it names, signed in on this browser, and anybody else shown the press.
+    invitation: async () => {
+      let t = url.searchParams.get('t') ?? ''
+      return door(t, env, dirOf(env), await browser(env, req), secret(env))
+    },
+    // The press: the letter's link proved its address, as a sign-in letter's
+    // does (T-162634), so its person is signed in where they land, the app or
+    // space it was to. One the link no longer signs in is the click again.
+    acceptInvitation: async () => {
+      let t = field('t'), dir = dirOf(env)
+      let took = await taken(t, env, dir, secret(env))
+      let arrived = took ? await vouched(env, took.person, true) : null
+      if (!took || !arrived) {
+        return door(t, env, dir, await browser(env, req), secret(env))
+      }
+      let inviter = took.by ?? undefined
+      let as = { ...arrived, inviter, invited: true }
+      return quiet(await landed(req, env, as, '', took.link))
+    },
+    // An invite link (invite.ts `joining`): whoever signs in on it joins.
+    joinInvitation: async () => {
+      return joining(
+        req,
+        joinCode(path),
+        env,
+        dirOf(env),
+        await browser(env, req),
+        (at) => signCard(env, at),
+      )
+    },
+    // The custom-domain end of cross-domain sign-in (`handoff`). index.ts sends
+    // it here on a foreign host before `aimed` moves the address, so it is the
+    // one door this handler answers for a hostname that is not ours.
+    handoff: () => {
+      return handoff(req, env)
+    },
+    // The connector page is the dashboard's Agents page: links to `/connect`,
+    // signed in or not, land there, and the dashboard's own door sends a
+    // stranger to sign in first.
+    connect: () => {
+      return redirect(managePath('agents'))
+    },
+    confirm: ({ confirm }) => {
+      return confirming(req, env, confirm[1], confirm[2], confirm[3], {
+        confirm: field('confirm'),
+        token: field('t'),
+      })
+    },
+    close: ({ close }) => {
+      return closing(req, env, close[1], {
+        confirm: field('confirm'),
+        token: field('t'),
+      })
+    },
+    // Signing out starts fresh guest work; old attribution receipts stay owned.
+    // Only a POST, so a link a mail client fetches signs nobody out.
+    logout: async () => {
+      return redirect(
+        hostUrl(env, '/'),
+        await signedOut(req, env, env.SESSION_SECRET),
+        303,
+      )
+    },
+    // The home page's box (newcomer.ts): the words go to the Operator of the
+    // space they build in, and the browser follows them into its chat. A
+    // landing page whose box asks for a site says whose (`org`).
+    start: async () => {
+      return await begun(req, env, field('say'), field('org'), {
+        demo: field('demo'),
+        step: field('step'),
+      })
+    },
+    search: async () => {
+      return (await import('./jump.ts')).search(
+        req,
+        env,
+        dirOf(env),
+        req.method == 'POST' ? form : undefined,
+      )
+    },
+    // The site's navigation learns the Dashboard it opens, and wakes that
+    // space's Operator, as soon as the browser's session is known, and draws the pencil for a person who may
+    // write the site's pages (site.ts `pencil`). Deploy checks only need the
+    // sign-in answer.
+    who: async () => {
+      let person = await browser(env, req)
+      let opening = async () => {
+        if (!person || !url.searchParams.has(DASHBOARD)) return
+        let own = (await dirOf(env).seats(person, 'owner').catch((error) => {
+          caught(error, { request: 'home Operator wake' })
+          return []
+        })).find((s) => s.own)?.space
+        if (!own || own.trashed) return
+        woken(env, own.eid)
+        return dashboardPath(own.slug)
+      }
+      let drawing = async () => {
+        if (!person || !url.searchParams.has(PENCIL)) return
+        return await (await import('./site.ts')).pencil(req, env).catch(
+          (error) => {
+            caught(error, { request: 'home pencil' })
+            return null
+          },
+        ) ?? undefined
+      }
+      let [dashboard, pencil] = await Promise.all([opening(), drawing()])
+      return Response.json({
+        signedIn: !!person,
+        deploy: versionOf(env.CF_VERSION_METADATA),
+        dashboard,
+        pencil,
+      }, {
+        headers: { 'cache-control': 'private, no-store' },
+      })
+    },
+    // The person's own invite as a QR code a friend scans, which the home
+    // page shows a person signed in (@yaks/platform/site-nav `INVITE_CODE`):
+    // it opens their invite link, which works for anyone, anywhere, so it
+    // needs none of the fine print a code that opens a text does.
+    inviteCode: async () => {
+      let person = await browser(env, req)
+      if (!person) return new Response(null, { status: 404 })
+      let code = await codeOf(dirOf(env), person)
+      return new Response(
+        qr(linkOf(env, code), 'Your invite code: scan to sign up for yaks.app'),
+        {
+          headers: {
+            'content-type': 'image/svg+xml',
+            'cache-control': 'private, max-age=86400',
+          },
         },
-      ) ?? undefined
-    }
-    let [dashboard, pencil] = await Promise.all([opening(), drawing()])
-    return Response.json({
-      signedIn: !!person,
-      deploy: versionOf(env.CF_VERSION_METADATA),
-      dashboard,
-      pencil,
-    }, {
-      headers: { 'cache-control': 'private, no-store' },
-    })
-  }
-
-  // The person's own invite as a QR code a friend scans, which the home
-  // page shows a person signed in (@yaks/platform/site-nav `INVITE_CODE`):
-  // it opens their invite link, which works for anyone, anywhere, so it
-  // needs none of the fine print a code that opens a text does.
-  if (path == INVITE_CODE && req.method == 'GET') {
-    let person = await browser(env, req)
-    if (!person) return new Response(null, { status: 404 })
-    let code = await codeOf(dirOf(env), person)
-    return new Response(
-      qr(linkOf(env, code), 'Your invite code: scan to sign up for yaks.app'),
-      {
-        headers: {
-          'content-type': 'image/svg+xml',
-          'cache-control': 'private, max-age=86400',
-        },
-      },
-    )
-  }
-
-  // A person's invite link (referral.ts `linkOf`): the sign-in card, saying
-  // who invited them and what they get. The code is kept on the browser
-  // (arrival.ts), so whichever door it signs up by credits that person
-  // (`landed`). A code nobody holds is the plain card, and opens nothing.
-  let invite = inviteAt(path)
-  if (invite && (req.method == 'GET' || req.method == 'HEAD')) {
-    let dir = dirOf(env)
-    let inviter = await dir.referrer(invite)
-    if (!inviter) return signCard(env)
-    if (req.method == 'GET') step(env, 'invite', req, { kept: true })
-    return signCard(env, { by: await dir.nameAt(inviter) ?? '' })
-  }
-
-  if (path == '/login' && req.method == 'GET') {
-    let back = url.searchParams.get('return')
-    // Signed in already: skip the email box. `landed` asks for consent on
-    // a customer's own hostname, follows our zone and refuses a stranger's
-    // return, just as it does after a fresh sign-in. Only the browser's own
-    // session counts: `landed` mints a cookie for the whole account, which a
-    // bearer narrowed to one space, or revocable, must never become (T-705).
-    let person = await browser(env, req)
-    if (person) return landed(req, env, { person, held: true }, '', back ?? '')
-    return signCard(env, { back })
-  }
-
-  if (path == '/login/handoff' && req.method == 'POST') {
-    let person = await browser(env, req)
-    let back = field('return')
-    let dir = dirOf(env)
-    let at = await destination(dir, back, env)
-    if (
-      !person || !at || !await handoffConsented(
+      )
+    },
+    referral: async ({ invite }) => {
+      let dir = dirOf(env)
+      let inviter = await dir.referrer(invite)
+      if (!inviter) return signCard(env)
+      if (req.method == 'GET') step(env, 'invite', req, { kept: true })
+      return signCard(env, { by: await dir.nameAt(inviter) ?? '' })
+    },
+    signIn: async () => {
+      let back = url.searchParams.get('return')
+      // Signed in already: skip the email box. `landed` asks for consent on
+      // a customer's own hostname, follows our zone and refuses a stranger's
+      // return, just as it does after a fresh sign-in. Only the browser's own
+      // session counts: `landed` mints a cookie for the whole account, which a
+      // bearer narrowed to one space, or revocable, must never become (T-705).
+      let person = await browser(env, req)
+      if (person) {
+        return landed(req, env, { person, held: true }, '', back ?? '')
+      }
+      return signCard(env, { back })
+    },
+    handoffConsent: async () => {
+      let person = await browser(env, req)
+      let back = field('return')
+      let dir = dirOf(env)
+      let at = await destination(dir, back, env)
+      if (
+        !person || !at || !await handoffConsented(
+          secret(env),
+          person,
+          back,
+          at.space,
+          field('consent'),
+        )
+      ) {
+        return new Response(LAPSED, { status: 403 })
+      }
+      let to = await handoffTo(
         secret(env),
+        dir,
         person,
         back,
+        Date.now(),
+        env,
         at.space,
-        field('consent'),
       )
-    ) {
-      return new Response(LAPSED, { status: 403 })
-    }
-    let to = await handoffTo(
-      secret(env),
-      dir,
-      person,
-      back,
-      Date.now(),
-      env,
-      at.space,
-    )
-    return to ? quiet(redirect(to, undefined, 303)) : lost(env)
-  }
-
-  // An address, and a code on its way to it: a letter to an email address,
-  // or a text to a US mobile number once the platform texts strangers
-  // (`textable`, T-136826). The platform reads nothing about the address
-  // here — not whether anyone has named it, not whether it has spaces or apps
-  // or an account at all (T-34236 took the last of that away with the card's
-  // second question): a stranger learns exactly what a letter to somebody
-  // else's address teaches them, which is nothing.
-  //
-  // An address that has had its codes for the hour mints nothing (signin.ts
-  // sends) and this answers the card it always answers: same status, same
-  // bytes. A refusal that showed would say that somebody had been asking about
-  // this address, which is more than the door was ever willing to tell.
-  //
-  // The box was `email` before it took a number, and a card a browser still
-  // holds from before posts that name.
-  if (path == '/login' && req.method == 'POST') {
-    let typed = field('address') || field('email')
-    let q = field('q') || null
-    let back = field('return') || null
-    // Each wait a named stage on the answer's `Server-Timing` (timing.ts),
-    // with its store hops and waits, as spending the code has: this is the
-    // first thing a new person waits on.
-    let c = clock()
-    return c.counting(async () => {
-      let said = await askedFor(env, req, typed, { q, back }, c)
-      if ('why' in said) {
-        return signCard(env, { q, back, why: said.why, status: said.status })
+      return to ? quiet(redirect(to, undefined, 303)) : lost(env)
+    },
+    // An address, and a code on its way to it: a letter to an email address,
+    // or a text to a US mobile number once the platform texts strangers
+    // (`textable`, T-136826). The platform reads nothing about the address
+    // here — not whether anyone has named it, not whether it has spaces or apps
+    // or an account at all (T-34236 took the last of that away with the card's
+    // second question): a stranger learns exactly what a letter to somebody
+    // else's address teaches them, which is nothing.
+    //
+    // An address that has had its codes for the hour mints nothing (signin.ts
+    // sends) and this answers the card it always answers: same status, same
+    // bytes. A refusal that showed would say that somebody had been asking about
+    // this address, which is more than the door was ever willing to tell.
+    //
+    // The box was `email` before it took a number, and a card a browser still
+    // holds from before posts that name.
+    mailCode: () => {
+      let typed = field('address') || field('email')
+      let q = field('q') || null
+      let back = field('return') || null
+      // Each wait a named stage on the answer's `Server-Timing` (timing.ts),
+      // with its store hops and waits, as spending the code has: this is the
+      // first thing a new person waits on.
+      let c = clock()
+      return c.counting(async () => {
+        let said = await askedFor(env, req, typed, { q, back }, c)
+        if ('why' in said) {
+          return signCard(env, { q, back, why: said.why, status: said.status })
+        }
+        let { address, letter } = said
+        return timed(askCode({ address, q, back, letter }, env), c)
+      })
+    },
+    spendCode: () => {
+      let address = canon(field('address') || field('email'))
+      let q = field('q')
+      let back = field('return')
+      // Each wait a named stage on the answer's `Server-Timing`, as asking
+      // for the code has: this is the second thing a new person waits on.
+      let c = clock()
+      let typed = typedPassword(field('code'))
+      return c.counting(async () => {
+        // A standing link's password, in the box a code goes in (link.ts).
+        if (typed) {
+          let arrived = await c.time(
+            'check',
+            () => typedIn(env, address, typed),
+          )
+          return timed(
+            arrived
+              ? await landed(req, env, arrived, q, back, c)
+              : askCode({ address, q, back, why: MISTYPED, status: 400 }, env),
+            c,
+          )
+        }
+        let arrived = await guessed(env, req, {
+          address,
+          code: field('code'),
+          q,
+          back,
+          app: !!await appNamed(env, q, back),
+        }, c)
+        if (arrived instanceof Response) return timed(arrived, c)
+        return timed(await landed(req, env, arrived, q, back, c), c)
+      })
+    },
+    // A passkey (@yaks/platform/passkeys): the sign-in card's button and its
+    // address field's autofill sign in whoever holds one, landing them as a
+    // letter's link would, and a person signed in adds or removes their own
+    // from their Profile.
+    passkey: async () => {
+      return await passkeyDoor(req, env, path, field)
+    },
+    // Somebody an app's page sent: off to the provider, or the passkey button.
+    appSignIn: async ({ sent, provider }) => {
+      let errand = await errandIn(secret(env), sent)
+      if (!errand) return signCard(env, { why: LAPSED, status: 400 })
+      if (!provider) {
+        return awayPage(env, errand, { stage: staged }, { passkey: sent })
       }
-      let { address, letter } = said
-      return timed(askCode({ address, q, back, letter }, env), c)
-    })
-  }
-
-  if (path == '/login/code' && req.method == 'POST') {
-    let address = canon(field('address') || field('email'))
-    let q = field('q')
-    let back = field('return')
-    // Each wait a named stage on the answer's `Server-Timing`, as asking
-    // for the code has: this is the second thing a new person waits on.
-    let c = clock()
-    let typed = typedPassword(field('code'))
-    return c.counting(async () => {
-      // A standing link's password, in the box a code goes in (link.ts).
-      if (typed) {
-        let arrived = await c.time('check', () => typedIn(env, address, typed))
-        return timed(
-          arrived
-            ? await landed(req, env, arrived, q, back, c)
-            : askCode({ address, q, back, why: MISTYPED, status: 400 }, env),
-          c,
-        )
-      }
-      let arrived = await guessed(env, req, {
-        address,
-        code: field('code'),
+      return await oidc.begin(env, provider.name, { app: sent }) ??
+        awayPage(env, errand, { stage: staged }, {
+          said: oidc.NOT_FINISHED(oidc.PROVIDERS[provider.name].title),
+          status: 503,
+        })
+    },
+    // "Continue with Google" or Apple: another provider vouches for an address
+    // (oidc.ts), and whoever wears it lands just as a code that opened would
+    // land them: the person it already is, or somebody new with a space. A
+    // return posted as a form comes back here as a GET (`reposted`). One an
+    // app's page began goes back to it (`returned`).
+    repostProvider: ({ form: reposted }) => {
+      return oidc.reposted(req, reposted)
+    },
+    beginProvider: async ({ provider }) => {
+      let q = field('q') || null
+      let back = field('return') || null
+      return await oidc.begin(env, provider.name, {
+        q: q ?? undefined,
+        back: back ?? undefined,
+      }) ?? signCard(env, {
         q,
         back,
-        app: !!await appNamed(env, q, back),
-      }, c)
-      if (arrived instanceof Response) return timed(arrived, c)
-      return timed(await landed(req, env, arrived, q, back, c), c)
-    })
-  }
-
-  // A passkey (@yaks/platform/passkeys): the sign-in card's button and its
-  // address field's autofill sign in whoever holds one, landing them as a
-  // letter's link would, and a person signed in adds or removes their own
-  // from their Profile.
-  if (req.method == 'POST' && path.startsWith(PASSKEY)) {
-    let answer = await passkeyDoor(req, env, path, field)
-    if (answer) return answer
-  }
-
-  // Somebody an app's page sent: off to the provider, or the passkey button.
-  if (sent) {
-    let errand = await errandIn(secret(env), sent)
-    if (!errand) return signCard(env, { why: LAPSED, status: 400 })
-    if (!provider) {
-      return awayPage(env, errand, { stage: staged }, { passkey: sent })
-    }
-    return await oidc.begin(env, provider.name, { app: sent }) ??
-      awayPage(env, errand, { stage: staged }, {
-        said: oidc.NOT_FINISHED(oidc.PROVIDERS[provider.name].title),
+        why: oidc.NOT_FINISHED(oidc.PROVIDERS[provider.name].title),
         status: 503,
       })
-  }
-
-  // "Continue with Google" or Apple: another provider vouches for an address
-  // (oidc.ts), and whoever wears it lands just as a code that opened would
-  // land them: the person it already is, or somebody new with a space. A
-  // return posted as a form comes back here as a GET (`reposted`). One an
-  // app's page began goes back to it (`returned`).
-  if (provider?.at == 'callback' && req.method == 'POST') {
-    return oidc.reposted(req, form)
-  }
-  if (provider?.at == 'begin' && req.method == 'POST') {
-    let q = field('q') || null
-    let back = field('return') || null
-    return await oidc.begin(env, provider.name, {
-      q: q ?? undefined,
-      back: back ?? undefined,
-    }) ?? signCard(env, {
-      q,
-      back,
-      why: oidc.NOT_FINISHED(oidc.PROVIDERS[provider.name].title),
-      status: 503,
-    })
-  }
-  if (provider?.at == 'callback' && req.method == 'GET') {
-    let { name } = provider
-    let said = await oidc.complete(env, name, req)
-    let errand = said.app ? await errandIn(secret(env), said.app) : null
-    let answer = said.app && !errand
-      ? await signCard(env, { why: LAPSED, status: 400 })
-      : 'why' in said
-      ? errand
-        ? awayPage(env, errand, { stage: staged }, {
-          said: said.why,
-          status: 400,
+    },
+    finishProvider: async ({ provider }) => {
+      let { name } = provider
+      let said = await oidc.complete(env, name, req)
+      let errand = said.app ? await errandIn(secret(env), said.app) : null
+      let answer = said.app && !errand
+        ? await signCard(env, { why: LAPSED, status: 400 })
+        : 'why' in said
+        ? errand
+          ? awayPage(env, errand, { stage: staged }, {
+            said: said.why,
+            status: 400,
+          })
+          : await signCard(env, {
+            q: said.q,
+            back: said.back,
+            why: said.why,
+            status: 400,
+          })
+        : await (async () => {
+          let newcomer = await arrivingOn(env, req)
+          let session = await sessionStart(req, env)
+          let arrived = await arrive(meta(env), said.address, name, {
+            name: said.name,
+            newcomer,
+            session,
+            browser: instrumentEid(session.via),
+            app: !!errand || !!await appNamed(env, said.q, said.back),
+          })
+          let landing = proving(arrived, said.address, newcomer)
+          return errand
+            ? returned(req, env, errand, landing)
+            : landed(req, env, landing, said.q ?? '', said.back ?? '')
+        })()
+      // The return's address carried a code, which a Referer must not hand on.
+      let out = quiet(answer)
+      out.headers.append('set-cookie', oidc.spent(name))
+      return out
+    },
+    // One click instead of six digits (link.ts): the letter's own link, or a
+    // standing one somebody was handed. Opening a letter's link spends nothing —
+    // a preview fetch would spend it for nobody — so it answers one button that
+    // posts the pass back here. The card names the account the press signs in
+    // to: a letter's, the address its sealed pass was mailed to, and says when
+    // the press also keeps this browser's build there; a standing link's, whose
+    // it is.
+    viewLink: async () => {
+      let t = url.searchParams.get('t') ?? ''
+      let pass = await passOf(t, secret(env))
+      if (pass?.once) {
+        return askLink(t, pass.once.back ?? null, env, pass.once.email, {
+          once: true,
+          keeps: await building(env, req),
+          shop: await appNamed(env, pass.once.q, pass.once.back),
         })
-        : await signCard(env, {
-          q: said.q,
-          back: said.back,
-          why: said.why,
-          status: 400,
+      }
+      let person = pass?.standing &&
+        await whose(pass.standing, links(env.OAUTH_KV, dirOf(env)))
+      let row = await addressed(env, person || null)
+      let account = row?.email?.address ?? row?.phone?.number
+      return account
+        ? askLink(t, null, env, account)
+        : await followed(req, env, null)
+    },
+    useLink: async () => {
+      return await followed(req, env, await passOf(field('t'), secret(env)))
+    },
+    // A standing link, minted for whoever is signed in and for nobody else — the
+    // reviewer credential an app directory asks for, since it needs no mailbox
+    // (T-34351). It grants nothing the request's own cookie does not already
+    // carry, a session being the longer-lived credential of the two, and unlike
+    // that cookie it can be taken back by name.
+    //
+    // The cookie is the only credential it takes (`browser`): an agent holding a
+    // bearer must not be able to turn API access into a browser session it could
+    // mail anywhere, which is the line billing.ts takes for a purchase (C-33033).
+    manageLinks: async () => {
+      let person = await browser(env, req)
+      if (!person) return unauthorized(req, env)
+      if (!await addressed(env, person)) {
+        return Response.json({
+          error: {
+            code: 'no_address',
+            message:
+              'Give your email first: a standing link signs in an account, and this browser has none yet.',
+          },
+        }, { status: 403 })
+      }
+      let book = links(env.OAUTH_KV, dirOf(env))
+      if (!book) {
+        return Response.json({
+          error: {
+            code: 'no_ledger',
+            message: 'a link nothing could revoke is not minted',
+          },
+        }, { status: 503 })
+      }
+      let said = field('revoke')
+      if (said) {
+        return Response.json({ revoked: await revoke(book, person, said) })
+      }
+      try {
+        let { standing, url: link, password } = await stand(secret(env), book, {
+          person,
+          days: field('days') ? Number(field('days')) : undefined,
+          host: apex(env),
         })
-      : await (async () => {
-        let newcomer = await arrivingOn(env, req)
-        let session = await sessionStart(req, env)
-        let arrived = await arrive(meta(env), said.address, name, {
-          name: said.name,
-          newcomer,
-          session,
-          browser: instrumentEid(session.via),
-          app: !!errand || !!await appNamed(env, said.q, said.back),
+        return Response.json({
+          url: link,
+          password,
+          id: standing.id,
+          expires: new Date(standing.exp * 1000).toISOString(),
+          // Every standing link this person still has, so whoever mints one can
+          // see what else is outstanding and revoke it by name.
+          links: await book.ids(person),
         })
-        let landing = proving(arrived, said.address, newcomer)
-        return errand
-          ? returned(req, env, errand, landing)
-          : landed(req, env, landing, said.q ?? '', said.back ?? '')
-      })()
-    // The return's address carried a code, which a Referer must not hand on.
-    let out = quiet(answer)
-    out.headers.append('set-cookie', oidc.spent(name))
-    return out
-  }
-
-  // One click instead of six digits (link.ts): the letter's own link, or a
-  // standing one somebody was handed. Opening a letter's link spends nothing —
-  // a preview fetch would spend it for nobody — so it answers one button that
-  // posts the pass back here. The card names the account the press signs in
-  // to: a letter's, the address its sealed pass was mailed to, and says when
-  // the press also keeps this browser's build there; a standing link's, whose
-  // it is.
-  if (path == LINK && req.method == 'GET') {
-    let t = url.searchParams.get('t') ?? ''
-    let pass = await passOf(t, secret(env))
-    if (pass?.once) {
-      return askLink(t, pass.once.back ?? null, env, pass.once.email, {
-        once: true,
-        keeps: await building(env, req),
-        shop: await appNamed(env, pass.once.q, pass.once.back),
-      })
-    }
-    let person = pass?.standing &&
-      await whose(pass.standing, links(env.OAUTH_KV, dirOf(env)))
-    let row = await addressed(env, person || null)
-    let account = row?.email?.address ?? row?.phone?.number
-    return account
-      ? askLink(t, null, env, account)
-      : await followed(req, env, null)
-  }
-  if (path == LINK && req.method == 'POST' && field('t')) {
-    return await followed(req, env, await passOf(field('t'), secret(env)))
-  }
-
-  // A standing link, minted for whoever is signed in and for nobody else — the
-  // reviewer credential an app directory asks for, since it needs no mailbox
-  // (T-34351). It grants nothing the request's own cookie does not already
-  // carry, a session being the longer-lived credential of the two, and unlike
-  // that cookie it can be taken back by name.
-  //
-  // The cookie is the only credential it takes (`browser`): an agent holding a
-  // bearer must not be able to turn API access into a browser session it could
-  // mail anywhere, which is the line billing.ts takes for a purchase (C-33033).
-  if (path == LINK && req.method == 'POST') {
-    let person = await browser(env, req)
-    if (!person) return unauthorized(req, env)
-    if (!await addressed(env, person)) {
-      return Response.json({
-        error: {
-          code: 'no_address',
-          message:
-            'Give your email first: a standing link signs in an account, and this browser has none yet.',
-        },
-      }, { status: 403 })
-    }
-    let book = links(env.OAUTH_KV, dirOf(env))
-    if (!book) {
-      return Response.json({
-        error: {
-          code: 'no_ledger',
-          message: 'a link nothing could revoke is not minted',
-        },
-      }, { status: 503 })
-    }
-    let said = field('revoke')
-    if (said) {
-      return Response.json({ revoked: await revoke(book, person, said) })
-    }
-    try {
-      let { standing, url: link, password } = await stand(secret(env), book, {
-        person,
-        days: field('days') ? Number(field('days')) : undefined,
-        host: apex(env),
-      })
-      return Response.json({
-        url: link,
-        password,
-        id: standing.id,
-        expires: new Date(standing.exp * 1000).toISOString(),
-        // Every standing link this person still has, so whoever mints one can
-        // see what else is outstanding and revoke it by name.
-        links: await book.ids(person),
-      })
-    } catch (e) {
-      let status = refusing(e, { request: `POST ${LINK}` })
-      return Response.json({
-        error: { code: 'refused', message: (e as Error).message },
-      }, { status })
-    }
-  }
-
-  // The consent page: the sign-in card wearing the client's name, or one
-  // button for a browser that is already signed in.
-  if (path == '/oauth/authorize' && req.method == 'GET') {
-    let q = url.search.slice(1)
-    let ask = await asked(req, env, q)
-    if (ask instanceof Response) return ask
-    // Consent mints a connector token for the whole account, so it is the
-    // browser's to give, never a bearer's (`browser`, T-705).
-    // A newcomer is asked to sign in, as a stranger is (`addressed`).
-    let person = await browser(env, req)
-    let row = await addressed(env, person)
-    step(env, 'connector_start', req, { who: addressIn(row ?? undefined) })
-    if (!person || !row) {
-      return signCard(env, { q, who: await clientName(env, ask) })
-    }
-    return askAllow(
-      row.email?.address ?? shown(row.phone!.number),
-      q,
-      await clientName(env, ask),
-      await consenting(secret(env), person, q),
-      env,
-      (await shopAsked(env, ask.resource))?.name,
-    )
-  }
-
-  if (path == '/oauth/allow' && req.method == 'POST') {
-    let person = await browser(env, req)
-    let q = field('q')
-    if (!person || !await addressed(env, person)) return signCard(env, { q })
-    if (!await consented(secret(env), person, q, field('consent'))) {
-      return new Response('That consent page has expired. Connect again.', {
-        status: 403,
-      })
-    }
-    return allow(req, env, q, person)
-  }
-
-  return lost(env)
+      } catch (e) {
+        let status = refusing(e, { request: `POST ${LINK}` })
+        return Response.json({
+          error: { code: 'refused', message: (e as Error).message },
+        }, { status })
+      }
+    },
+    // The consent page: the sign-in card wearing the client's name, or one
+    // button for a browser that is already signed in.
+    authorize: async () => {
+      let q = url.search.slice(1)
+      let ask = await asked(req, env, q)
+      if (ask instanceof Response) return ask
+      // Consent mints a connector token for the whole account, so it is the
+      // browser's to give, never a bearer's (`browser`, T-705).
+      // A newcomer is asked to sign in, as a stranger is (`addressed`).
+      let person = await browser(env, req)
+      let row = await addressed(env, person)
+      step(env, 'connector_start', req, { who: addressIn(row ?? undefined) })
+      if (!person || !row) {
+        return signCard(env, { q, who: await clientName(env, ask) })
+      }
+      return askAllow(
+        row.email?.address ?? shown(row.phone!.number),
+        q,
+        await clientName(env, ask),
+        await consenting(secret(env), person, q),
+        env,
+        (await shopAsked(env, ask.resource))?.name,
+      )
+    },
+    allow: async () => {
+      let person = await browser(env, req)
+      let q = field('q')
+      if (!person || !await addressed(env, person)) return signCard(env, { q })
+      if (!await consented(secret(env), person, q, field('consent'))) {
+        return new Response('That consent page has expired. Connect again.', {
+          status: 403,
+        })
+      }
+      return allow(req, env, q, person)
+    },
+  }), () => lost(env))
 }
 
 // Identity supplies the HTTP doors and the effect a reauthorization owes.

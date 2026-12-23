@@ -58,12 +58,7 @@ import type { SessionSeed } from './browser-session-rows.ts'
 // still let one visitor text thousands of numbers a day.
 export let VISITS = 5
 
-/** What giving a number on the sign-in card agrees to, said beside the box
- * (pages.ts `askEmail`) word for word as the toll-free verification was filed
- * (T-138775), Terms and Privacy after it: the code alone. Texts from the
- * Operator wait for the consent its own page or a sign-up text gives. */
-export let CODE_NOTE =
-  "We'll text a sign-in code to this number. Msg & data rates may apply. Reply STOP to opt out, HELP for help."
+export { CODE_NOTE } from './signin-copy.ts'
 
 /** The text a code goes out in. With no app named it is the sample the
  * toll-free verification was filed with (T-138775). For an app's sign-in the

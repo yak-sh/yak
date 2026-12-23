@@ -18,12 +18,8 @@ import { isBack } from '@yaks/platform/routes'
 /** The app a stranger is signing in to get a copy of: its title, its card's
  * picture where a stranger may see it, whether a copy costs nothing, and
  * whether they pressed for it, so signing in is the last step (install.ts). */
-export type Copy = {
-  title: string
-  image?: string
-  free: boolean
-  pressed?: boolean
-}
+import type { Copy } from '@yaks/platform/signin-copy'
+export type { Copy } from '@yaks/platform/signin-copy'
 
 /** The picture an app's card shows (gallery.ts `pictureOf`), or ''. */
 export type Picture = (space: Space, app: App) => Promise<string>

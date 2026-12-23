@@ -112,7 +112,8 @@ export let PROVIDERS = {
 export type Named = keyof typeof PROVIDERS
 
 /** Where a sign-in at `name` begins. */
-export let beginPath = (name: Named) => `/login/${name}`
+export { beginPath, type Offered } from '@yaks/platform/signin-provider'
+import type { Offered } from '@yaks/platform/signin-provider'
 
 /** Where a sign-in at `name` returns, as registered with the provider. */
 export let callbackPath = (name: Named) => `/login/${name}/callback`
@@ -152,8 +153,6 @@ let clientOf = (env: Partial<Env>, name: Named) =>
 
 /** Each provider this deploy can sign somebody in with, for the sign-in
  * card's buttons. */
-export type Offered = { name: Named; title: string; logo: string }
-
 export let offered = async (env: Partial<Env>): Promise<Offered[]> => {
   let names = Object.keys(PROVIDERS) as Named[]
   let held = await Promise.all(names.map((name) => clientOf(env, name)))
