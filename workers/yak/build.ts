@@ -853,6 +853,12 @@ export class Builder extends Durable {
         arming: () => this.#arming,
         ...request.headers.get(KEPT) == '1'
           ? {
+            repairs: async (ids: string[]) => {
+              let { activeRepairs } = await import(
+                '@yaks/platform/operator-wait'
+              )
+              return activeRepairs(read.store.g, spaceId, ids)
+            },
             send: async (sending: Sending) => {
               let { sentIn } = await import('./operator-host.ts')
               let sent = await sentIn(

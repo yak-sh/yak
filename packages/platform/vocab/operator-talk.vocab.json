@@ -481,6 +481,32 @@
           "type": "string"
         }
       }
+    },
+    "operatorRepairs": {
+      "$id": "urn:uuid:0e9f2510-f3bc-4c83-a417-ec8916f92451",
+      "component": true,
+      "type": "object",
+      "description": "Which of these repairs a space's Operator is working on, asked by the kernel; answered with those underway.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:cda27257-879d-4104-8cba-dc29d5d3d889",
+          "type": "string"
+        },
+        "ids": {
+          "$id": "urn:uuid:bc56b2f5-9582-43eb-9b83-8a04eeebec7c",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "underway": {
+          "$id": "urn:uuid:3b5ebf9b-1526-417d-91c8-dd909277f512",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

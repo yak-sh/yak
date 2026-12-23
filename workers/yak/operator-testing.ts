@@ -26,6 +26,7 @@ import {
   seatOf,
 } from './build-door.ts'
 import type { Sending } from '@yaks/platform/operator-send'
+import { activeRepairs } from '@yaks/platform/operator-wait'
 import type { Acting } from '@yaks/platform/updates-act'
 import { pageTasks } from './operator-tasks.ts'
 import { acting as updateActing } from './operator-updates.ts'
@@ -394,6 +395,7 @@ export let operatorService = (
         }, req),
         ...req.headers.get(KEPT) == '1'
           ? {
+            repairs: (ids: string[]) => activeRepairs(store.g, held.space, ids),
             send: (sending: Sending) =>
               sentIn(
                 store,

@@ -91,6 +91,7 @@ import {
   pickOf,
 } from '@yaks/platform/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
+import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import {
   type UpdatesAsked,
@@ -147,6 +148,9 @@ export type Asker = {
   join?: (joining: Joining) => Promise<Joined>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
+  /** which of these repairs are underway, whoever they run for, on the
+   * kernel's own read alone (build.ts `KEPT`) */
+  repairs?: (ids: string[]) => Promise<string[]>
   /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
    * nothing where they name what is not theirs */
   send?: (
@@ -570,6 +574,14 @@ export let operatorApi = (
         return Response.json(
           who.search && search.space == who.space
             ? [searchRow(search, await who.search(search.q))]
+            : [],
+        )
+      }
+      let repairs = repairingAsked(line)
+      if (repairs) {
+        return Response.json(
+          who.repairs && repairs.space == who.space
+            ? [repairingRow(repairs, await who.repairs(repairs.ids))]
             : [],
         )
       }

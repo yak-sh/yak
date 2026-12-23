@@ -19,6 +19,8 @@ import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
 import { stopped } from '@yaks/platform/operator-stopped'
+import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
+import { activeRepairs } from '@yaks/platform/operator-wait'
 import { rootOf } from '@yaks/platform/operator-root'
 import { platform } from './testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -250,7 +252,12 @@ for (
 ) {
   test(`only a repair underway in the space counts, even for a different member: ${kept}`, async () => {
     let ids = [request, repairing, unknown]
-    let working = async () => (await read(bea, 'repairs', { ids })).body
+    // Only the kernel's own read brings `repairs` (build.ts).
+    let line = operatorRepairs({ space, ids })
+    let underway = async (held: Parameters<typeof asking>[1]) =>
+      underwayOf(await asking(store, held)(line) as Bundle[])
+    let repairs = (ids: string[]) => activeRepairs(store.g, space, ids)
+    let working = () => underway({ person: bea, space, repairs })
     assertEquals(await working(), [])
     let ask = crypto.randomUUID(), session = crypto.randomUUID()
     let write = (rows: Bundle[]) => store.g.apply(rows, { trusted: true })
@@ -260,6 +267,8 @@ for (
       { entity: { eid: ask }, entry: { session }, ask: {} },
     ])
     assertEquals(await working(), [repairing])
+    assertEquals(await underway({ person: bea, space }), [])
+    assertEquals(await underway({ person: bea, space: unknown, repairs }), [])
     await write([{
       entity: { eid: ask },
       provisional: { resume_on: 'funds' },

@@ -649,6 +649,7 @@
     "./operator-attachments": "./operator-attachments.ts",
     "./operator-reading": "./operator-reading.ts",
     "./operator-search": "./operator-search.ts",
+    "./operator-repairs": "./operator-repairs.ts",
     "./operator-tasks-page": "./operator-tasks-page.ts",
     "./operator-join": "./operator-join.ts",
     "./updates-read": "./updates-read.ts",
