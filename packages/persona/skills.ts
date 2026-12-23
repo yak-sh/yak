@@ -3,7 +3,16 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { and, contains, eq, every, fields, list, present } from '@yaks/query'
+import {
+  and,
+  contains,
+  eq,
+  every,
+  fields,
+  list,
+  present,
+  stringify,
+} from '@yaks/query'
 import { nearest } from '@yaks/vocab'
 import { SKILL } from './comp.ts'
 import { frontmatter, renderSkill } from './skill-text.ts'
@@ -338,6 +347,13 @@ export let skillScope = async (
   }
 }
 
+/** Every skill row, as a store's `/query` is asked for them. */
+export let SKILL_ROWS: string = stringify(and(present(SKILL), every()))
+
+/** The complete skills among `rows`, by title: those that render and are no
+ * file of their own. */
+export let skillsIn = (rows: Bundle[]): Bundle[] => sorted(rows.filter(shaped))
+
 /** Complete graph skills. Unlinked skills are visible without a repository,
  * but cannot be exported or attributed to a repository until linked. */
 export let repoSkills = async (
@@ -346,7 +362,7 @@ export let repoSkills = async (
 ): Promise<Bundle[]> => {
   if (repository != undefined) return (await skillScope(g, repository)).skills
   if (!g.vocab.comps.includes(SKILL)) return []
-  return sorted((await g.read(and(present(SKILL), every()))).filter(shaped))
+  return skillsIn(await g.read(and(present(SKILL), every())))
 }
 
 // Paths are portable repository-relative names, not host paths. Reject both

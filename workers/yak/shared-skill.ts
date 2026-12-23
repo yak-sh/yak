@@ -51,10 +51,9 @@ import { reputation, reputed, standing } from './gallery-row.ts'
 import type { Letter } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import {
-  askSkills,
   type Copy,
-  KEEP,
-  SKILL,
+  keepIn,
+  skillAt,
   type SkillText,
 } from './operator-skills.ts'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
@@ -141,7 +140,7 @@ export let actorOf = (ctx: Ctx): Actor => ({
 
 /** A space's skill, by title, as `who` reads it there. */
 export let keptIn = (ctx: Ctx, space: Space, who: Who, title: string) =>
-  askSkills<Kept>(ctx, space, who.role, SKILL, { title })
+  skillAt(ctx, space, who.role, title)
 
 /**
  * Offer `title`, a skill `space` keeps, under a platform-wide name. The first
@@ -237,13 +236,7 @@ export let installSkill = async (
     )
   }
   listedOnly(offer)
-  return await askSkills<{ eid: string; was: SkillText | null }>(
-    ctx,
-    space,
-    who.role,
-    KEEP,
-    { copy: copyOf(offer, title) },
-  )
+  return await keepIn(ctx, space, who.role, copyOf(offer, title))
 }
 
 /** A copy refused for the version on offer unless yaks.app listed it. */
@@ -583,7 +576,7 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
     }
   }
   let copy = copyOf(at.skill, kept.title)
-  await askSkills(ctx, space, who.role, KEEP, { copy })
+  await keepIn(ctx, space, who.role, copy)
   let moved = changes(kept, copy)
   return {
     text: `updated ${kept.title} from v${was} to v${to} of ${name}` +

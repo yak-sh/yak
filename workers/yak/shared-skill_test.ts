@@ -9,8 +9,9 @@ import { platform, signedInAs } from './testing.ts'
 import * as gallery from './gallery.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
-import { operatorMemory, unwatched } from './operator-testing.ts'
+import { asking, operatorMemory, unwatched } from './operator-testing.ts'
 import { operatorRequest } from './operator-host.ts'
+import { repoSkills } from '@yaks/persona/skills'
 import { RESULTS, results, skillText } from './operator-skills.ts'
 import * as skillPage from './skill-page.ts'
 import * as publisherPage from './publisher-page.ts'
@@ -40,6 +41,11 @@ let { env, settled } = platform('shared-skill', {
         if (new URL(request.url).pathname == RESULTS) {
           let { skill } = await request.json()
           return Response.json(await results(store.g, skill, space))
+        }
+        if (new URL(request.url).pathname == '/api/query') {
+          let { q } = await request.json()
+          let person = request.headers.get('x-yak-person')!
+          return Response.json(await asking(store, { person, space })(q))
         }
         let answer = await operatorRequest(
           { store, named: () => Promise.resolve(null) },
@@ -133,7 +139,8 @@ let installedSkill = async (name: string) => {
   await listedSkill(name)
   await run(taker, 'app_install', { space: 'shop', name })
 }
-let copy = (title: string) => skillText(storeOf(shop).g, title)
+let copy = async (title: string) =>
+  skillText(await repoSkills(storeOf(shop).g), title)
 let page = async (name: string) => {
   let path = `${skillPage.PATH}${name}`
   let answer = await skillPage.answer(

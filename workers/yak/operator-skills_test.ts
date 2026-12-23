@@ -8,10 +8,11 @@ import { attachSkills } from '@yaks/mcp/skills'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { asking, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { kept, SKILLS, spaceSkills } from './operator-skills.ts'
+import { spaceSkills } from './operator-skills.ts'
+import { SPACE } from './build-door.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import type { Ctx } from './tools.ts'
 
@@ -45,7 +46,13 @@ let { env } = platform('operator-skills', {
             { retryable: true, remote: true },
           )
         }
-        return Response.json({ files: await kept(store.g) })
+        let { q } = await request.json()
+        return Response.json(
+          await asking(store, {
+            person: request.headers.get('x-yak-person')!,
+            space: request.headers.get(SPACE)!,
+          })(q),
+        )
       },
     }),
   },
@@ -120,7 +127,7 @@ test("a writer's connected Claude is offered each space's skills, by space", asy
   equal(uris, ['skill://skills/spaces/skills-home/pitch-copy/SKILL.md'])
   equal(prompts, ['skill:skills-home/pitch-copy'])
   let request = requests.at(-1)!
-  equal(new URL(request.url).pathname, SKILLS)
+  equal(new URL(request.url).pathname, '/api/query')
   equal(request.headers.get('x-yak-person'), person)
 })
 

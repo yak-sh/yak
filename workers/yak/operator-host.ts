@@ -3098,29 +3098,8 @@ export let operatorRequest = async (
     let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
     return Response.json(await activeRepairs(store.g, spaceId, ids))
   }
-  // The skills the space keeps, as the person reads them, for their
-  // connected Claude (operator-skills.ts).
-  if (path == '/operator/skills') {
-    let { kept } = await import('./operator-skills.ts')
-    let { seenBy } = await import('@yaks/platform/operator-access')
-    return Response.json({
-      files: await kept(seenBy(store, { person, member: writes(held.role) })),
-    })
-  }
-  // One skill, to publish it, and a shared one kept as a copy, to install or
-  // update it (shared-skill.ts). Keeping one is a write: an editor's.
-  if (path == '/operator/skill') {
-    let { skillText } = await import('./operator-skills.ts')
-    let { seenBy } = await import('@yaks/platform/operator-access')
-    let found = await skillText(
-      seenBy(store, { person, member: writes(held.role) }),
-      String(args.title ?? ''),
-    )
-    return found ? Response.json(found) : Response.json({
-      code: 'missing',
-      message: `this space keeps no skill called ${args.title}`,
-    }, { status: 404 })
-  }
+  // A shared skill kept as a copy, to install or update it
+  // (shared-skill.ts): a write, an editor's.
   if (path == '/operator/skill/keep') {
     let { keepCopy } = await import('./operator-skills.ts')
     let { CallError } = await import('@yaks/tools/errors')
