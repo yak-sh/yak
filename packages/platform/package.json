@@ -641,6 +641,7 @@
     "./operator-api-page": "./operator-api-page.ts",
     "./operator-attachments": "./operator-attachments.ts",
     "./operator-reading": "./operator-reading.ts",
+    "./operator-search": "./operator-search.ts",
     "./updates-read": "./updates-read.ts",
     "./updates-act": "./updates-act.ts",
     "./operator-stop": "./operator-stop.ts",

@@ -375,6 +375,29 @@
           "type": "object"
         }
       }
+    },
+    "operatorSearch": {
+      "$id": "urn:uuid:3e37e892-3fae-4e6a-8cd5-a2b5f5558774",
+      "component": true,
+      "type": "object",
+      "description": "A site search's read of one space's Operator store: the words, answered with where each match opens.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:21f1c14d-ea23-4b62-b7e0-75f35bb83269",
+          "type": "string"
+        },
+        "q": {
+          "$id": "urn:uuid:5fca38a6-6055-4b3a-9702-c81a31a00fab",
+          "type": "string"
+        },
+        "found": {
+          "$id": "urn:uuid:8ea0df75-4465-4d2e-9651-ad50a80605ef",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
     }
   }
 }

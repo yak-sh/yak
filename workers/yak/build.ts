@@ -778,9 +778,8 @@ export class Builder extends Durable {
       '/operator/conversation',
     ].includes(path)
     if (
-      contentApp
-        ? !inContentPanel
-        : !writes(role) && !(tasks && role == 'viewer')
+      contentApp ? !inContentPanel : !writes(role) && !(role == 'viewer' &&
+        (tasks || await (await import('./operator-api.ts')).searching(request)))
     ) {
       return no(403, NOT_A_WRITER)
     }
@@ -846,6 +845,10 @@ export class Builder extends Durable {
         person,
         space: spaceId,
         contentApp,
+        search: async (q: string) => {
+          let { operatorJump } = await import('@yaks/platform/operator-jump')
+          return operatorJump(read.store, space, { person, role }, q)
+        },
         arming: () => this.#arming,
         ...request.headers.get(KEPT) == '1'
           ? {

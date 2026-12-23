@@ -29,6 +29,8 @@ import {
   actedRow,
   type Acting,
 } from '@yaks/platform/updates-act'
+import { searchAsked, searchRow } from '@yaks/platform/operator-search'
+import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import {
@@ -118,6 +120,8 @@ export type Asker = {
   /** a conversation read as they read it (build.ts), which shares and bounds
    * such reads; none are answered without */
   conversation?: (asked: Reading) => Promise<Response>
+  /** a site search of the space's work as they may open it (build.ts) */
+  search?: (q: string) => Promise<Destination[]>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
   /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
@@ -184,6 +188,18 @@ let bundlesIn = (body: string): Bundle[] => {
   } catch {
     return []
   }
+}
+
+/** Whether a `/api/query` asks a site search and nothing else, all a viewer of
+ * the space may ask here. */
+export let searching = async (request: Request): Promise<boolean> => {
+  let url = new URL(request.url)
+  if (url.pathname != '/api/query') return false
+  return !!searchAsked(
+    request.method == 'POST'
+      ? lineIn(await request.clone().text())
+      : url.searchParams.get('q') ?? '',
+  )
 }
 
 /** @yaks/api over `store`, its sockets among the object's (`ctx`). */
@@ -524,6 +540,14 @@ export let operatorApi = (
     let reading = readingAsked(line)
     if (reading) return conversed(reading, who)
     if (!who.contentApp) {
+      let search = searchAsked(line)
+      if (search) {
+        return Response.json(
+          who.search && search.space == who.space
+            ? [searchRow(search, await who.search(search.q))]
+            : [],
+        )
+      }
       let read = cardsSpace(line) != undefined
         ? cardsRead
         : fixesSpace(line) != undefined

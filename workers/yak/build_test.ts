@@ -4,6 +4,7 @@
 // person's conversation.
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
+import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
 import { operatorSend } from '@yaks/platform/operator-send'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
@@ -26,6 +27,7 @@ import {
   operatorDoor,
   OWED,
   seated,
+  storeApply,
   storeQuery,
   storeReading,
   storeSend,
@@ -1596,5 +1598,34 @@ test('a page opens on its conversation through /query, and that of anybody else 
   assertEquals(
     (await storeReading(o.env, o.space, admin, theirs))?.begun,
     old.begun,
+  )
+})
+
+test('a viewer searches a space through its store, and asks nothing else of it', async () => {
+  let o = await seeded()
+  let store = await operatorStore(o.ctx.storage)
+  let task = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid: task },
+    task: {},
+    doc: { title: 'Print the bulletin' },
+  }], { trusted: true })
+  o.bound()
+  let viewer = { person: ADA, role: 'viewer' as const }
+  let line = (space: string) => operatorSearch({ space, q: 'bulletin' })
+  let found = async (who: typeof viewer | typeof o.held, space: string) =>
+    foundOf(await storeQuery(o.env, o.space, who, line(space)) as Bundle[])
+      .map((d) => d.title)
+  assertEquals(await found(viewer, o.space.eid), ['Print the bulletin'])
+  assertEquals(await found(o.held, o.space.eid), ['Print the bulletin'])
+  assertEquals(await found(viewer, crypto.randomUUID()), [])
+  for (let q of ['.task', line(o.space.eid) + '; .task']) {
+    await assertRejects(() => storeQuery(o.env, o.space, viewer, q))
+  }
+  await assertRejects(() =>
+    storeApply(o.env, o.space, viewer, [{
+      entity: { eid: task },
+      doc: { title: 'Changed' },
+    }])
   )
 })
