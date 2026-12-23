@@ -62,11 +62,11 @@ deno add jsr:@yaks/id
 
 ## Exports
 
-| Import           | Exports                                                                                                                                                                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/id`       | `idKeywords`, `ID_URI`, `short`, `SHORT`, `BARE`, `HUMAN`, `LETTERED`, `WRITTEN`, `prefixes`, `prefixOf`, `seriesOf`, `format`, `parse`, `idOf`, `human`, `idsIn`, `replaceIds`, `mentions`, `key`, `names`; `Named`, `Parsed`, `Wearing`; `idDoc` |
-| `@yaks/id/vocab` | `idDoc`, `docs`, `idKeywords`, `keywords`, `description`                                                                                                                                                                                           |
-| `@yaks/id/graph` | `numbers`, `ids`, `starting`, `plugins`; `held`, `called`, `Held`, `Known`, `SMALL`                                                                                                                                                                |
+| Import           | Exports                                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/id`       | `idKeywords`, `ID_URI`, `short`, `SHORT`, `hexOf`, `BARE`, `HUMAN`, `LETTERED`, `WRITTEN`, `prefixes`, `prefixOf`, `seriesOf`, `format`, `parse`, `idOf`, `human`, `idsIn`, `replaceIds`, `mentions`, `key`, `names`; `Named`, `Parsed`, `Wearing`; `idDoc` |
+| `@yaks/id/vocab` | `idDoc`, `docs`, `idKeywords`, `keywords`, `description`                                                                                                                                                                                                    |
+| `@yaks/id/graph` | `numbers`, `ids`, `starting`, `plugins`; `held`, `called`, `Held`, `Known`, `SMALL`                                                                                                                                                                         |
 
 ## Prefixes and short handles
 
@@ -74,8 +74,9 @@ deno add jsr:@yaks/id
 component's, and undefined for a component without one. `seriesOf()` picks the
 letter an entity holding several components is numbered with: the kind's
 (`kindOf`), else the first declared. `SHORT` recognizes typed short handles with
-6–64 hex characters. `BARE` recognizes a short handle copied without its `#`, as
-a shell or a sentence leaves it: hex at least as long as a handle is shown, so a
+6–64 hex characters, or with a whole uuid, dashes and all; `hexOf` reads the hex
+either names. `BARE` recognizes a short handle copied without its `#`, as a
+shell or a sentence leaves it: hex at least as long as a handle is shown, so a
 word somebody chose (`facade`) is not taken for one. `short()` formats the eid
 without checking whether it is hex.
 

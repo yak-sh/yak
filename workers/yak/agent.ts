@@ -53,7 +53,7 @@ import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
 import { gathered } from '@yaks/blob'
 import { writes } from '@yaks/member'
-import { SHORT } from '@yaks/id'
+import { hexOf, SHORT } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
 import { barred, openly } from './anon.ts'
 import { confined } from './newcomer.ts'
@@ -541,7 +541,7 @@ let reached = async (
   let at = await addressed(tx, ids)
   let handles = [...new Set(ids)].filter((id) => !at.has(id) && SHORT.test(id))
   let starts = await Promise.all(
-    handles.map((id) => starting(tx, id.slice(1).toLowerCase())),
+    handles.map((id) => starting(tx, hexOf(id))),
   )
   handles.forEach((id, i) => {
     let eids = starts[i]

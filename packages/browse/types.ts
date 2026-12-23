@@ -19,7 +19,7 @@ import {
   type Vocab,
   type VocabDoc,
 } from '@yaks/vocab'
-import { idOf as idsOf, SHORT } from '@yaks/id'
+import { hexOf, idOf as idsOf, SHORT } from '@yaks/id'
 import { idKeywords } from '@yaks/id/vocab'
 import { nameKeywords } from '@yaks/names'
 import { edgeKeywords } from '@yaks/edge/vocab'
@@ -484,8 +484,7 @@ export let kindWord = (word: string) =>
 // Identity refusals must not become a saved query's ordinary "not loaded" miss.
 export class IdError extends Error {}
 // The hex a short handle (@yaks/id `SHORT`, `#3b5bc70420`) names.
-export let shortHex = (id: string) =>
-  SHORT.test(id) ? id.slice(1).toLowerCase() : undefined
+export let shortHex = (id: string) => SHORT.test(id) ? hexOf(id) : undefined
 // A WHOLE eid, in every shape a client may name an entity by: the uuid it
 // mints, or the hash a content-addressed entity is its own name by — a
 // blob's sha-256 (64 hex), a commit's git sha (40). One spelling for every

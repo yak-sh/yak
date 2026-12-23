@@ -29,7 +29,7 @@
 // declaration means validating it, which means a JSON Schema validator, which
 // has no business in a browser tab that only wants the graph. Import `@yaks/graph/tools` to get it.
 
-import { BARE, parse as human, SHORT, unnamed } from '@yaks/id'
+import { BARE, hexOf, parse as human, SHORT, unnamed } from '@yaks/id'
 import {
   adopt,
   after,
@@ -320,7 +320,7 @@ export let answers = (id: string) => (b: Bundle): boolean => {
   if (eid.toLowerCase() == id.toLowerCase()) return true
   let p = human(id)
   if (p) return num == p.num && (!p.prefix || prefix == p.prefix)
-  let hex = SHORT.test(id) ? id.slice(1) : BARE.test(id) ? id : ''
+  let hex = SHORT.test(id) ? hexOf(id) : BARE.test(id) ? id : ''
   if (hex) {
     return eid.replaceAll('-', '').toLowerCase().startsWith(hex.toLowerCase())
   }

@@ -120,6 +120,12 @@ test('a short handle is the entity whose eid starts that way', async () => {
   assertEquals(await at('#c0ffee01'), { '#c0ffee01': 'c0ffee0123456789' })
 })
 
+test('a whole uuid after the # is the entity with that eid', async () => {
+  let eid = '47e9678b-df12-4000-8000-000000000001'
+  let said = `#${eid.toUpperCase()}`
+  assertEquals(await at(said), { [said]: eid })
+})
+
 test('a deleted entity keeps its handle, unless a live one shares it', async () => {
   assertEquals(await at('#0810bfec8d'), {
     '#0810bfec8d': '0810bfec-8d00-4000-8000-000000000003',

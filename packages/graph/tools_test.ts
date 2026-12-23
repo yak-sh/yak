@@ -406,6 +406,12 @@ await graphTests(async ({ test, store }) => {
       Bundle[]
     >
 
+  test('graph_show reads an entity written as # and its whole eid', async () => {
+    let eid = '5d513227-de00-4000-8000-00000000000f'
+    await books.apply([{ entity: { eid }, book: { title: 'Kim' } }])
+    assertEquals((await shown(`#${eid}`)).map((b) => b.entity.eid), [eid])
+  })
+
   // Callers write one id or several in either field, as a list or joined by
   // commas; each is read once.
   test('graph_show takes one id or several in id and ids alike', async () => {

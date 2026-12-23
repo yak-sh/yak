@@ -42,7 +42,7 @@ import { subjects } from '@yaks/mail'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { REPO } from '@yaks/platform/names'
-import { SHORT } from '@yaks/id'
+import { hexOf, SHORT } from '@yaks/id'
 import { type Directory, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { admin } from './tool.ts'
@@ -455,7 +455,7 @@ let whole = async (
 ): Promise<string | null> => {
   if (minted(id)) return id
   if (!SHORT.test(id)) return null
-  let start = id.slice(1).toLowerCase()
+  let start = hexOf(id)
   let hits = (await store.query(line`${sub(THREAD)}&.fields=entity.eid`))
     .map((r) => r.entity.eid)
     .filter((e) => e.replaceAll('-', '').startsWith(start))

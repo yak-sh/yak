@@ -35,7 +35,7 @@
 // ./number.ts.
 
 import type { Bundle, Eid, Plugin, Tx } from './types.ts'
-import { answering, LETTERED, parse, type Parsed, SHORT } from './id.ts'
+import { answering, hexOf, LETTERED, parse, type Parsed, SHORT } from './id.ts'
 import type { Vocab } from '@yaks/vocab'
 import { groupBy } from '@yaks/fp'
 
@@ -108,7 +108,7 @@ export let ids = (vocab: Vocab): Plugin => ({
     let numbered = want.size
       ? tx.read(`.entity.num=${[...want.keys()].join(',')}`, { graves: true })
       : []
-    let held = handles.map((id) => starting(tx, id.slice(1).toLowerCase()))
+    let held = handles.map((id) => starting(tx, hexOf(id)))
     let done = (found: Bundle[], starts: Eid[][]) => {
       let by = groupBy(found, (b: Bundle) => Number(b.entity.num))
       for (let [num, asked] of want) {

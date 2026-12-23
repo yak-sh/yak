@@ -16,8 +16,14 @@ import type { Vocab } from '@yaks/vocab'
 export let short = (eid: string): string =>
   `#${eid.replaceAll('-', '').slice(0, 10).toLowerCase()}`
 
-/** A short handle as typed: 6–64 hex characters after the `#`. */
-export let SHORT: RegExp = /^#[0-9a-f]{6,64}$/i
+/** A `#…` handle as typed: 6–64 hex characters after the `#`, or a whole uuid
+ * with its dashes, as a task body or a knock writes one. */
+export let SHORT: RegExp =
+  /^#(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{6,64})$/i
+
+/** The hex a `#…` handle names, lowercase and without dashes. */
+export let hexOf = (handle: string): string =>
+  handle.slice(1).replaceAll('-', '').toLowerCase()
 
 /**
  * What an id no entity here answers to is refused with: what that id is, so a

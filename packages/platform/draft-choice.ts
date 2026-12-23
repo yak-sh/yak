@@ -1,7 +1,7 @@
 import { derivedEid } from '@yaks/graph/identity'
 import { relative } from '@yaks/ui/relative'
 import { type Clock, system } from '@yaks/fp'
-import { SHORT } from '@yaks/id'
+import { hexOf, SHORT } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
 import type { Version } from './versions.ts'
 
@@ -135,7 +135,7 @@ let pick = <D extends AppDraft>(
 ) => {
   if (asked) {
     if (!SHORT.test(asked)) return drafts.find((d) => d.eid == asked)
-    let prefix = asked.slice(1).toLowerCase()
+    let prefix = hexOf(asked)
     let matches = drafts.filter((d) =>
       d.eid.replaceAll('-', '').startsWith(prefix)
     )

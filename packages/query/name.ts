@@ -30,10 +30,10 @@ let HASH_UUID = new RegExp(`^#${UUID}$`, 'i')
 
 /** The eid operand of a hash-prefixed identity in a read. */
 export let handleEid = (token: string): string | undefined =>
-  SHORT.test(token)
-    ? token
-    : HASH_UUID.test(token)
+  HASH_UUID.test(token)
     ? token.slice(1).toLowerCase()
+    : SHORT.test(token)
+    ? token
     : undefined
 
 // One name. The identity and the full label are tried first, since a bare

@@ -14,7 +14,7 @@ import {
 } from '@yaks/query/core'
 import { matcher, rows as matchRows } from '@yaks/match'
 import type { Vocab } from '@yaks/vocab'
-import { BARE, SHORT, unnamed } from '@yaks/id'
+import { BARE, hexOf, SHORT, unnamed } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
 import { type Context, context, during, live, peek, scope } from '@yaks/trace'
 import { after, each, isPromise } from '@yaks/fp'
@@ -105,7 +105,7 @@ export let bareHandles = (
     new Map<string, Eid | Eid[]>(),
     (at, id) => {
       let explicit = id.startsWith('#')
-      let hex = (explicit ? id.slice(1) : id).toLowerCase()
+      let hex = explicit ? hexOf(id) : id.toLowerCase()
       return after(starting(tx, hex), (eids) =>
         !eids.length || eids.includes(id) ? at : after(
           !explicit && titled(tx, vocab, id),
