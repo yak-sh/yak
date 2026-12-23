@@ -10,7 +10,6 @@ import { proposalTools } from './app-proposals.ts'
 import { friendTools } from './friends.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
-import { tested } from './app-test.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 import { numberTools } from './numbers.ts'
@@ -490,7 +489,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
   app_preview: {
     run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
   },
-  app_test: { run: tested, recover: tested },
 }
 
 // These operations still depend on the worker's lifecycle. Their declarations

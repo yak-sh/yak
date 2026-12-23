@@ -16,7 +16,6 @@ import {
   type Run,
   runSuite,
   slowerSaid,
-  testPaths,
 } from '@yaks/platform/app-tests'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
@@ -24,21 +23,12 @@ import { RAN } from '@yaks/platform/operator-timing'
 import { CallError } from '@yaks/tools/errors'
 import { appStore } from './directory.ts'
 import { compileEntry } from './esbuild.ts'
-import { r2RawObjects } from '@yaks/platform/bucket'
 import { branches, branchWords } from './preview.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import { type Args, type Ctx, inApp, type Out } from './tool.ts'
+import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { App, Space } from '@yaks/platform/directory-types'
-import {
-  anew,
-  drafting,
-  draftsOf,
-  NEW,
-  selecting,
-} from '@yaks/platform/written'
-import { configured } from '@yaks/platform/app-worker-config'
 import { clock } from '@yaks/workerd/timing'
 
 // A test's call to the branch: a query or bundles, answered as the Worker
@@ -253,78 +243,4 @@ the rollback this app asks of a failure did not go through: ${
 ${message}`
   }
   return said
-}
-
-export let tested = async (ctx: Ctx, args: Args): Promise<Out> => {
-  if (!ctx.env.CODE_MODE) {
-    throw refuse('unavailable', 'The app test runner is unavailable')
-  }
-  let c = ctx.clock ?? clock()
-  let { space, app, who } = await c.time(
-    'inApp',
-    () => inApp(ctx, args, true),
-  )
-  let target = typeof args.draft == 'string' ? anew(args.draft) : undefined
-  // The serving build is read while the directory picks the draft
-  // (written.ts `drafting`), as app_files reads it.
-  let draft = await c.time('draft', () =>
-    drafting(
-      r2RawObjects(ctx.env.BLOBS),
-      ctx.dir,
-      app,
-      draftsOf(ctx.dir, app).then((drafts) =>
-        selecting(ctx.dir, app, drafts, who, target)
-      ),
-    ))
-  let paths = Object.keys(draft.files)
-  let asked = args.paths as string[] | undefined
-  let suite = testPaths(paths, asked)
-  let missing = asked?.filter((path) => !suite.includes(path))
-  let list = () =>
-    `app_files ${
-      JSON.stringify({
-        space: space.slug,
-        app: app.slug,
-        op: 'list',
-        draft: draft.of?.eid ?? NEW,
-      })
-    }`
-  let empty = () =>
-    'The selected files contain no app tests. ' +
-    `List the app files with ${list()}. Tests kept only in a source ` +
-    'repository run there, not here.'
-  if (missing?.length) {
-    let available = testPaths(paths)
-    let [shown, more] = [available.slice(0, 12), available.length - 12]
-    throw new CallError(
-      'missing',
-      `No test file at ${missing.join(', ')}`,
-      available.length
-        ? `Available test paths: ${shown.join(', ')}${
-          more > 0 ? ` (and ${more} more; list with ${list()})` : ''
-        }. Omit paths to run them all, or pass only the files you want.`
-        : empty(),
-    )
-  }
-  if (!suite.length) {
-    return {
-      text: `No tests ran. ${empty()}`,
-      value: { tests: [], passed: 0, failed: 0 },
-      space,
-    }
-  }
-  let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
-  let { config, refused } = await configured(read)
-  if (refused.length) throw refuse('arguments', refused.join('\n'))
-  let run = await suiteRan(
-    ctx,
-    space,
-    app,
-    who,
-    { paths, read, words: !!draft.of },
-    suite,
-    config.compatibility_flags,
-  )
-  let { tests, passed, failed } = run
-  return { text: ranSaid(run), value: { tests, passed, failed }, space }
 }

@@ -1,3 +1,4 @@
+import { tested } from './app-test-tool.ts'
 import { appFiles, type Filing } from './app-files-tool.ts'
 import { type Sandboxed, ship } from './app-ship-tool.ts'
 import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
@@ -137,6 +138,8 @@ export let runs = (
     answer(await settings(reach, apps, argsOf(call)), apps),
   sandbox_ship: async (call) =>
     answer(await ship(reach, apps, argsOf(call)), apps),
+  app_test: async (call) =>
+    answer(await tested(reach, apps, argsOf(call)), apps),
   app_rollback: async (call) =>
     answer(await rollback(reach, apps, argsOf(call)), apps),
   app_versions: async (call) =>
@@ -169,4 +172,7 @@ export let recovers = (
     let said = await recovered(reach, apps, argsOf(call))
     return said ? answer(said, apps) : []
   },
+  // A run changes nothing it keeps, so an interrupted one runs again.
+  app_test: async (call) =>
+    answer(await tested(reach, apps, argsOf(call)), apps),
 })

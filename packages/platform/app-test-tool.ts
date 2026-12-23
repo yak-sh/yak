@@ -1,0 +1,90 @@
+// app_test: run an app's own tests over a draft or its live files. The host
+// lends the runner, which gives them a private branch of the app's store.
+import type { Comp } from '@yaks/graph'
+import { refuse } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
+import { clock } from '@yaks/workerd/timing'
+import { ranSaid, testPaths } from './app-tests.ts'
+import type { Answer, AppWork } from './app-tools.ts'
+import { configured } from './app-worker-config.ts'
+import type { Reach } from './tool-reach.ts'
+import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
+
+/** Run the tests of an app's draft, or of its live files. */
+export let tested = async (
+  reach: Pick<Reach, 'app'>,
+  { making }: Pick<AppWork, 'making'>,
+  args: Comp,
+): Promise<Answer> => {
+  let lent = await making.release()
+  if (!lent.tests) {
+    throw refuse('unavailable', 'The app test runner is unavailable')
+  }
+  let c = lent.clock ?? clock()
+  let { space, app, who } = await c.time(
+    'inApp',
+    () => reach.app(args, true),
+  )
+  let target = typeof args.draft == 'string' ? anew(args.draft) : undefined
+  // The serving build is read while the directory picks the draft
+  // (written.ts `drafting`), as app_files reads it.
+  let draft = await c.time('draft', () =>
+    drafting(
+      lent.raw,
+      lent.directory,
+      app,
+      draftsOf(lent.directory, app).then((drafts) =>
+        selecting(lent.directory, app, drafts, who, target)
+      ),
+    ))
+  let paths = Object.keys(draft.files)
+  let asked = args.paths as string[] | undefined
+  let suite = testPaths(paths, asked)
+  let missing = asked?.filter((path) => !suite.includes(path))
+  let list = () =>
+    `app_files ${
+      JSON.stringify({
+        space: space.slug,
+        app: app.slug,
+        op: 'list',
+        draft: draft.of?.eid ?? NEW,
+      })
+    }`
+  let empty = () =>
+    'The selected files contain no app tests. ' +
+    `List the app files with ${list()}. Tests kept only in a source ` +
+    'repository run there, not here.'
+  if (missing?.length) {
+    let available = testPaths(paths)
+    let [shown, more] = [available.slice(0, 12), available.length - 12]
+    throw new CallError(
+      'missing',
+      `No test file at ${missing.join(', ')}`,
+      available.length
+        ? `Available test paths: ${shown.join(', ')}${
+          more > 0 ? ` (and ${more} more; list with ${list()})` : ''
+        }. Omit paths to run them all, or pass only the files you want.`
+        : empty(),
+    )
+  }
+  if (!suite.length) {
+    return {
+      text: `No tests ran. ${empty()}`,
+      value: { tests: [], passed: 0, failed: 0 },
+      space,
+    }
+  }
+  let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
+  let { config, refused } = await configured(read)
+  if (refused.length) throw refuse('arguments', refused.join('\n'))
+  let run = await lent.tests.run(
+    space,
+    app,
+    who,
+    { paths, read, words: !!draft.of },
+    suite,
+    config.compatibility_flags,
+  )
+  let { tests, passed, failed } = run
+  return { text: ranSaid(run), value: { tests, passed, failed }, space }
+}
