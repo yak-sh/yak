@@ -540,6 +540,10 @@ app" below.
 - The copy is of the published release. An app of yaks.app's demo space, whose
   releases are the steps of a demo on the home page, can be copied as an earlier
   release with `version`; stepping into a demo's step there does this.
+- The copy runs the `@yaks/*` and npm packages that release was compiled with,
+  so a change to them since does not break it. `app_update` takes the packages
+  of the version it moves to, and your own deploy of the copy takes today's. A
+  release published before yaks.app kept them is compiled with today's.
 - The copy's address is the first of these that applies: `as` if you passed it;
   else the source app's own slug, if nothing in the space holds that address;
   else the published name, adding `-2`, `-3`, and so on until free. The source's
