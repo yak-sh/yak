@@ -186,7 +186,7 @@ let tell = async (
     .filter((s): s is Space =>
       !!s && !s.trashed && !!s.tunnel && !s.tunnelTrashed
     )
-  let { builderOf, SPACE } = await import('./build-door.ts')
+  let { builderOf, SPACE, storeHistory } = await import('./build-door.ts')
   let { operatorCall } = await import('@yaks/platform/operator-door')
   let asked = (at: Space, path: string, args: object) =>
     builderOf(env, at.eid)(
@@ -203,9 +203,13 @@ let tell = async (
       operatorCall(path.slice('/operator/'.length), args),
     )
   let holds = async (at: Space) => {
-    let r = await asked(at, '/operator/read', { task: told.conversation })
-    await r.body?.cancel()
-    return r.ok
+    let read = storeHistory(env, at, { person, role: 'owner' }, {
+      task: told.conversation,
+    })
+    return await read.then(() => true, (e) => {
+      if (e?.status == 404) return false
+      throw e
+    })
   }
   let space = spaces.find((s) => rootOf(s.eid, person) == told.conversation)
   for (let at of space ? [] : spaces) {

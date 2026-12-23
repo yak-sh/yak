@@ -12,6 +12,7 @@ import type { Who } from './caller.ts'
 import type { Directory } from './directory.ts'
 import type { Space } from './directory-types.ts'
 import { operatorRetry, retryOf } from './operator-retry.ts'
+import type { HistoryAsked, OperatorRead } from './operator-history.ts'
 import type { Open } from './operator-settle.ts'
 import { operatorStop } from './operator-stop.ts'
 
@@ -27,6 +28,13 @@ export type Operating = {
   ask: (space: Space, who: Who, door: string, args: Comp) => Promise<unknown>
   /** rows written to the space's Operator store, as applied */
   apply: (space: Space, who: Who, rows: Bundle[]) => Promise<Bundle[]>
+  /** the newest work there, or the one task or conversation named; a refusal
+   * with status 404 where it is missing or not theirs */
+  read: (
+    space: Space,
+    who: Who,
+    asked: Omit<HistoryAsked, 'space'>,
+  ) => Promise<OperatorRead>
   /** rows of theirs removed, with what exists only because of them: the eids
    * removed */
   remove: (space: Space, who: Who, ids: string[]) => Promise<string[]>
@@ -214,7 +222,23 @@ export let runs = (
             'tasks and conversations.',
         )
       }
-      return await told(ask(host, args, '/operator/read'))
+      let word = (k: string) =>
+        typeof args[k] == 'string' && args[k] ? { [k]: args[k] } : {}
+      let asked = {
+        ...word('task'),
+        ...word('before'),
+        ...word('since'),
+        ...args.context === true ? { context: true } : {},
+      }
+      return await told(
+        ask(
+          host,
+          args,
+          '/operator/read',
+          false,
+          (space, who) => host.read(space, who, asked),
+        ),
+      )
     },
     operator_remove: (call) => {
       let args = argsOf(call)

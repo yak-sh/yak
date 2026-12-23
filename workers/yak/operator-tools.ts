@@ -5,6 +5,7 @@ import { type Operating, working } from '@yaks/platform/operator-tools'
 import {
   operatorDoor,
   storeApply,
+  storeHistory,
   storeOpen,
   storeRemove,
   storeSettle,
@@ -27,6 +28,7 @@ export let operatorsHost = (
     ask: (space, who, door, args) =>
       operatorDoor(ctx.env, space, who, door, args),
     apply: (space, who, rows) => storeApply(ctx.env, space, who, rows),
+    read: (space, who, asked) => storeHistory(ctx.env, space, who, asked),
     remove: (space, who, ids) => storeRemove(ctx.env, space, who, ids),
     open: (space, who) => storeOpen(ctx.env, space, who),
     settle: (space, who, ids, reason) =>

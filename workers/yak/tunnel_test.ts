@@ -1,3 +1,4 @@
+import { historyAsked, historyRow } from '@yaks/platform/operator-history'
 import { meta } from './speaks.ts'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -437,9 +438,16 @@ let telling = async () => {
           if (new URL(r.url).pathname == SEATED) {
             return new Response(null, { status: 204 })
           }
-          if (new URL(r.url).pathname == '/operator/read') {
-            let { task } = await r.json()
-            return Response.json({}, { status: task == HELPER ? 200 : 404 })
+          if (new URL(r.url).pathname == '/api/query') {
+            let read = historyAsked((await r.json()).q)!
+            return Response.json([
+              historyRow(
+                read,
+                read.task == HELPER
+                  ? {}
+                  : { missing: { summary: 'Missing.', detail: '' } },
+              ),
+            ])
           }
           asked.push(r)
           return Response.json({ request: 'r' }, { status: 202 })
