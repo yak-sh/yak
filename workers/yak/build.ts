@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Acting } from '@yaks/platform/updates-act'
 import type { Sending } from '@yaks/platform/operator-send'
 import type { Confirming } from '@yaks/platform/operator-consent'
 import { recordTurn } from './operator-timing.ts'
@@ -886,6 +887,10 @@ export class Builder extends Durable {
             agreed,
             code,
           ),
+        update: async (acting: Acting) => {
+          let updates = await import('./operator-updates.ts')
+          return updates.acting(read.store, held, acting)
+        },
         conversation: async ({ space: _, page, ...asked }: Reading) => {
           let at = managePath('operator', space.slug)
           // Anybody's only as the kernel asks, which audits it

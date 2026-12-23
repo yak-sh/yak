@@ -23,6 +23,12 @@ import { beside, computed, type Reached } from '@yaks/api/reached'
 import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
 import { after, type Clock, system } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
+import {
+  actAsked,
+  type Acted,
+  actedRow,
+  type Acting,
+} from '@yaks/platform/updates-act'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import {
@@ -124,6 +130,8 @@ export type Asker = {
   /** a contact card's number agreed to or its code given, as theirs
    * (build.ts) */
   confirm?: (confirming: Confirming) => Promise<Confirmed>
+  /** what they do with an update of theirs (build.ts) */
+  update?: (acting: Acting) => Promise<Acted>
 }
 
 /** What the door asks of the object it stands in. */
@@ -591,6 +599,12 @@ export let operatorApi = (
       })
       await who.arming?.()
       return Response.json([confirmedRow(confirming.contact, standing)])
+    }
+    let acting = who.update && actAsked(bundles)
+    if (acting) {
+      let acted = await who.update!(acting)
+      await who.arming?.()
+      return Response.json([actedRow(acting.update, acted)])
     }
     let open = stopAsked(bundles)
     if (open) {

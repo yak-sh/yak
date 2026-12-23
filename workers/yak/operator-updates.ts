@@ -6,6 +6,8 @@
 import { markAttention, onSubscription } from '@yaks/notify/attention'
 import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { refuse } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
+import type { Acted, Acting } from '@yaks/platform/updates-act'
 import type { Role } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { SHOWN, type UpdateFilter } from '@yaks/dashboard/update-rows'
@@ -46,6 +48,27 @@ export let shownFile = async (
     ?.find((s) => s.eid == eid)?.artifact
   if (!file) throw refuse('missing', 'That question shows no such file.')
   return file
+}
+
+/** An act on an update (@yaks/platform/updates-act), done as theirs, and what
+ * came of it. */
+export let acting = async (
+  store: Store,
+  held: Parameters<typeof updating>[1],
+  { update, act, seen, ...said }: Acting,
+): Promise<Acted> => {
+  try {
+    let done = await updating(
+      store,
+      held,
+      act == 'seen' ? { seen: seen ?? [] } : { ...said, [act]: update },
+    )
+    return 'request' in done ? { request: String(done.request) } : {}
+  } catch (e) {
+    // A refusal is for the person to read, so the row says it.
+    if (!(e instanceof CallError)) throw e
+    return { refused: { code: e.code, message: e.message } }
+  }
 }
 
 /**

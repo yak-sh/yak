@@ -319,6 +319,57 @@
           "type": "object"
         }
       }
+    },
+    "updateAct": {
+      "$id": "urn:uuid:6eeb4168-3019-4f9c-8642-4f4377685ea5",
+      "component": true,
+      "type": "object",
+      "description": "What a person does with an update of theirs, written on it, or on the space for the ones they saw; answered with what came of it.",
+      "properties": {
+        "act": {
+          "$id": "urn:uuid:27038f60-1568-4da7-8d20-df9b9997863d",
+          "type": "string",
+          "enum": [
+            "seen",
+            "dismiss",
+            "snooze",
+            "unsnooze",
+            "choose",
+            "reply"
+          ]
+        },
+        "until": {
+          "$id": "urn:uuid:d94e6dad-e4e2-4a7b-839f-b2adbe4d030a",
+          "type": "string"
+        },
+        "choice": {
+          "$id": "urn:uuid:543475f8-c181-43ee-8328-75eae8437e40",
+          "type": "string"
+        },
+        "say": {
+          "$id": "urn:uuid:4ea344bd-37d5-4ea0-9c52-ad63b084754a",
+          "type": "string"
+        },
+        "id": {
+          "$id": "urn:uuid:668e2cc6-bfa5-4b41-b97d-4e9adae44b58",
+          "type": "string"
+        },
+        "seen": {
+          "$id": "urn:uuid:014400a0-6737-4f74-bb1b-9e58aa0f0e9d",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "request": {
+          "$id": "urn:uuid:110ff954-a91d-4e23-8b89-4f51d3d7e4a7",
+          "type": "string"
+        },
+        "refused": {
+          "$id": "urn:uuid:1e795828-3d74-4482-8ed2-1104c86e37ed",
+          "type": "object"
+        }
+      }
     }
   }
 }

@@ -18,6 +18,8 @@ import {
   updatesRow,
 } from '@yaks/platform/updates-read'
 import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
+import { actedOf, type Acting, updateAct } from '@yaks/platform/updates-act'
+import { storeApply } from './build-door.ts'
 import {
   asking,
   callable,
@@ -1240,4 +1242,74 @@ test("the store's /query answers a person's Updates as its old door does, and on
     await ask(ada, {}, crypto.randomUUID()).catch(() => undefined),
     undefined,
   )
+})
+
+test("what a person does with an update is written through the store's /apply, and a refusal comes back on its row", async () => {
+  let space = (await directoryOf(p.env.STORE).at(eid))!
+  let act = async (acting: Acting, contentApp?: string) =>
+    actedOf(
+      await storeApply(
+        p.env,
+        space,
+        { person: ada, role: 'owner', contentApp },
+        [updateAct(acting)],
+      ),
+    )
+  let [first, second, bos] = [[ada, 'First'], [ada, 'Second'], [bo, 'Bo’s']]
+    .map(([to, words]) => notification({ to, words }))
+  let question = crypto.randomUUID()
+  await store.g.apply([first, second, bos, {
+    entity: { eid: question },
+    task: {},
+    decision: {
+      question: 'Which paper?',
+      choices: [{ label: 'Warm' }, { label: 'Cool' }],
+    },
+    filed: { project: eid, assignee: ada },
+  }], { trusted: true })
+  let [one, two] = [first, second].map((b) => b.entity.eid)
+  let shown = async (update: string) =>
+    (await read(ada)).updates.find((u) => u.eid == update)
+
+  assertEquals(await act({ update: eid, act: 'seen', seen: [one] }), {})
+  assertEquals((await shown(one))?.unread, false)
+  assertEquals((await shown(two))?.unread, true)
+
+  let until = new Date(Date.now() + 86_400_000).toISOString()
+  assertEquals(await act({ update: one, act: 'snooze', until }), {})
+  assertEquals(await shown(one), undefined)
+  assertEquals(await act({ update: one, act: 'unsnooze' }), {})
+  assertEquals((await shown(one))?.eid, one)
+  assertEquals(await act({ update: one, act: 'dismiss' }), {})
+  assertEquals(await shown(one), undefined)
+
+  let id = crypto.randomUUID()
+  assertEquals(
+    await act({ update: two, act: 'reply', say: 'Thank you', id }),
+    { request: id },
+  )
+  assertEquals(
+    await act({ update: question, act: 'choose', choice: 'Warm' }),
+    {},
+  )
+  await service.drain()
+  let [row] = await store.g.get([question])
+  assertEquals((row.decided as Comp).choice, 'Warm')
+  assertEquals((row.decided as Comp).by, ada)
+
+  for (
+    let refused of [
+      { update: two, act: 'reply', say: ' ' },
+      { update: two, act: 'snooze', until: '2020-01-01T00:00:00Z' },
+      { update: bos.entity.eid, act: 'dismiss' },
+    ] as Acting[]
+  ) assertEquals(!!(await act(refused)).refused?.message, true, refused.act)
+  let [kept] = (await read(bo)).updates.filter((u) => u.eid == bos.entity.eid)
+  assertEquals(kept.unread, true)
+
+  // A content panel shows no Updates, so nothing is done with one there.
+  await assertRejects(() =>
+    act({ update: two, act: 'dismiss' }, crypto.randomUUID())
+  )
+  assertEquals((await shown(two))?.eid, two)
 })

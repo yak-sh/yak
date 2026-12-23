@@ -26,6 +26,8 @@ import {
   seatOf,
 } from './build-door.ts'
 import type { Sending } from '@yaks/platform/operator-send'
+import type { Acting } from '@yaks/platform/updates-act'
+import { acting as updateActing } from './operator-updates.ts'
 import { type Asker, operatorApi } from './operator-api.ts'
 import { managePath } from '@yaks/platform/routes'
 import { state } from './testing.ts'
@@ -340,6 +342,12 @@ export let operatorService = (
         person: held.person,
         space: held.space,
         contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+        update: (acting: Acting) =>
+          updateActing(
+            store,
+            { ...held, ...askedBy(req.headers, held.person) },
+            acting,
+          ),
         conversation: conversing(operator, {
           ...held,
           ...askedBy(req.headers, held.person),
