@@ -47,6 +47,13 @@ import {
   pressedRow,
   type Pressing,
 } from '@yaks/platform/operator-press'
+import {
+  confirmAsked,
+  type Confirmed,
+  confirmedRow,
+  type Confirming,
+} from '@yaks/platform/operator-consent'
+import { CallError } from '@yaks/tools/errors'
 import { retried } from '@yaks/platform/operator-retried'
 import { retryAsked } from '@yaks/platform/operator-retry'
 import { stopAsked } from '@yaks/platform/operator-stop'
@@ -102,6 +109,9 @@ export type Asker = {
   arming?: () => Promise<void> | undefined
   /** Approve or Decline on an approval's card, pressed as theirs (build.ts) */
   press?: (pressing: Pressing) => Promise<Pressed>
+  /** a contact card's number agreed to or its code given, as theirs
+   * (build.ts) */
+  confirm?: (confirming: Confirming) => Promise<Confirmed>
 }
 
 /** What the door asks of the object it stands in. */
@@ -519,6 +529,16 @@ export let operatorApi = (
       let standing = await who.press!(pressing)
       await who.arming?.()
       return Response.json([pressedRow(pressing.approval, standing)])
+    }
+    let confirming = who.confirm && confirmAsked(bundles)
+    if (confirming) {
+      // A refusal is for the person to read on the card, so the row says it.
+      let standing = await who.confirm!(confirming).catch((e): Confirmed => {
+        if (e instanceof CallError) return { refused: e.message }
+        throw e
+      })
+      await who.arming?.()
+      return Response.json([confirmedRow(confirming.contact, standing)])
     }
     let open = stopAsked(bundles)
     if (open) {

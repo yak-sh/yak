@@ -621,6 +621,7 @@
     "./operator-retry": "./operator-retry.ts",
     "./operator-retried": "./operator-retried.ts",
     "./operator-press": "./operator-press.ts",
+    "./operator-consent": "./operator-consent.ts",
     "./dates": "./dates.ts",
     "./dates-browser": "./dates-browser.ts",
     "./mascot": "./mascot.ts",

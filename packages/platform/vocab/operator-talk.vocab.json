@@ -91,6 +91,42 @@
       },
       "required": ["space"]
     },
+    "contactConfirm": {
+      "$id": "urn:uuid:8bfd2250-33d9-4bb7-bf51-5f27e96e3f97",
+      "component": true,
+      "type": "object",
+      "description": "A contact card's form sent, written on the proposed contact: the number a person agrees to texts at, then the code texted to it; answered with where the contact stands.",
+      "properties": {
+        "number": {
+          "$id": "urn:uuid:d3484026-208f-45ac-bbe0-6295275d873b",
+          "type": "string"
+        },
+        "agreed": {
+          "$id": "urn:uuid:350834a9-edf6-4a64-b492-5ea04becb6a9",
+          "type": "boolean"
+        },
+        "code": {
+          "$id": "urn:uuid:45893897-d94a-4c30-8b9b-a50d19e4a106",
+          "type": "string"
+        },
+        "confirmed": {
+          "$id": "urn:uuid:dc06da5f-9dc3-4b8e-a3f7-dc93f87ab2cf",
+          "type": "string"
+        },
+        "pending": {
+          "$id": "urn:uuid:7ea37ec4-e05d-4400-84be-6cbb991bdbf9",
+          "type": "boolean"
+        },
+        "message": {
+          "$id": "urn:uuid:7572e8b6-cba1-4551-86e7-fc2371e2cba6",
+          "type": "string"
+        },
+        "refused": {
+          "$id": "urn:uuid:33b3fcf4-eb0a-4f02-bb01-fadd647c44a1",
+          "type": "string"
+        }
+      }
+    },
     "operatorHearing": {
       "$id": "urn:uuid:6047d208-e7f8-43f4-9018-8c7667603222",
       "component": true,

@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
 import { running } from '@yaks/durable-object/object'
@@ -224,10 +225,35 @@ test('the inline contact form reaches the Builder’s contact confirmation comma
     )
     return [response.status, await response.json()]
   }
+  // As the page writes it, on the contact through the store's `/apply`.
+  let write = async (agreed: boolean, code = '') => {
+    let response = await manage(
+      new Request('https://yaks.app/manage/ada/operator/apply', {
+        method: 'POST',
+        headers: {
+          cookie: await as(ADA),
+          origin: 'https://yaks.app',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify([
+          contactConfirm({ contact, number, agreed, code }),
+        ]),
+      }),
+      o.env,
+    )
+    assertEquals(response.status, 200)
+    return confirmedOf(await response.json())
+  }
+  assertEquals(await write(false), {
+    refused: 'Tick the box to agree to texts.',
+  })
   let [status, proof] = await post()
   assertEquals([status, proof.pending], [200, true])
   assertEquals((await dirOf(o.env).texting(ADA))?.number, undefined)
   let [code] = String((sent[0] as { text: string }).text).match(/\d{6}/)!
+  let wrong = code == '000000' ? '111111' : '000000'
+  assertEquals((await post(wrong))[0], 400)
+  assertEquals(await write(true, code), { confirmed: number })
   assertEquals(await post(code), [200, { confirmed: number }])
   assertEquals((await dirOf(o.env).texting(ADA))?.number, number)
   assertEquals(sent.length, 2)

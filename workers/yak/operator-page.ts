@@ -17,6 +17,7 @@ import {
   pressedOf,
   type Pressing,
 } from '@yaks/platform/operator-press'
+import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
@@ -599,19 +600,20 @@ export let operatorAnswer = async (
     if (!form.has('contact')) {
       return Response.json({ message: 'Not found' }, { status: 404 })
     }
-    try {
-      return Response.json(
-        await operatorDoor(env, space, who, 'contact', {
-          id: String(form.get('contact')),
+    // A page's opened before the card's form went to the store.
+    let standing = confirmedOf(
+      await storeApply(env, space, who, [
+        contactConfirm({
+          contact: String(form.get('contact')),
           number: String(form.get('number') ?? ''),
           agreed: form.get('agreed') == 'yes',
           code: String(form.get('code') ?? '').trim(),
         }),
-      )
-    } catch (e) {
-      if (!(e instanceof CallError)) throw e
-      return Response.json({ message: e.message }, { status: 400 })
-    }
+      ]),
+    )
+    return 'refused' in standing
+      ? Response.json({ message: standing.refused }, { status: 400 })
+      : Response.json(standing)
   }
   // A choice pressed beside a row of their lists (operator-lists.ts), sent on as
   // their own answer; the page it was pressed on is drawn again without it.
@@ -3230,7 +3232,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, approvalPress, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, approvalPress, asideDrawn, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3536,14 +3538,11 @@ document.addEventListener('submit', async (event) => {
   let said = contact.querySelector('[data-contact-status]')
   showError(contact)
   try {
-    let response = await fetch(contact.action, { method: 'POST', body: new FormData(contact) })
-    let answer = await response.json()
+    let fields = new FormData(contact)
+    let write = contactConfirm({ contact: fields.get('contact'), number: fields.get('number'), agreed: fields.get('agreed') == 'yes', code: (fields.get('code') ?? '').trim() })
+    let answer = confirmedOf((await store.apply([write], { wait: null })).bundles)
     if (signal.aborted) return
-    if (response.status == 400) {
-      showError(contact, answer?.message ?? 'The number could not be saved. Check the number and try again.')
-      return
-    }
-    if (!response.ok) throw new Error('Contact request failed (' + response.status + ')')
+    if (answer.refused) return void showError(contact, answer.refused)
     if (answer.pending) {
       contact.querySelector('[data-contact-code]').hidden = false
       contact.querySelector('[name=code]').focus()

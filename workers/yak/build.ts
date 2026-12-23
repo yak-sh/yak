@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Confirming } from '@yaks/platform/operator-consent'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { recording, recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
@@ -849,6 +850,15 @@ export class Builder extends Durable {
             who: person,
             own: true,
           }),
+        // Its contact card's form (@yaks/platform/operator-contact-card).
+        confirm: async ({ contact, number, agreed, code }: Confirming) =>
+          (await this.#work()).confirmContact(
+            held,
+            contact,
+            number,
+            agreed,
+            code,
+          ),
         conversation: async ({ space: _, ...asked }: Reading) => {
           let { mentionsOf } = await import('./operator-lists.ts')
           let mentions = await mentionsOf(this.#env, person, spaceId)
@@ -968,17 +978,6 @@ export class Builder extends Durable {
     // Its steps run on the pool, as every other Operator session's do: words
     // given while it works land in it.
     let operator = await this.#work()
-    if (new URL(request.url).pathname == '/operator/contact') {
-      return Response.json(
-        await operator.confirmContact(
-          held,
-          String(args.id ?? ''),
-          String(args.number ?? ''),
-          args.agreed === true,
-          String(args.code ?? ''),
-        ),
-      )
-    }
     if (new URL(request.url).pathname == '/operator/receive') {
       let { heardAt } = await import('./operator-channels.ts')
       return await heardAt(operator, this.#env, held, space, args)
