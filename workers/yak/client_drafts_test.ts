@@ -1,7 +1,7 @@
 // Drive the public client's drafts door, including its HTTP receipt
 // envelope and socket frames. The transport controls acceptance independently
 // of optimistic/watch text: neither one is a durable receipt.
-import { assert, assertEquals, assertThrows } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import { parseHTML } from 'linkedom'
 import { type Clock, clock, test, until } from '@yaks/testing'
@@ -356,7 +356,8 @@ test('public drafts wait for identity, then a visitor nobody knows types here an
   let off = desk.bind(field, 'compose')
   try {
     assertEquals(field.readOnly, true)
-    assertThrows(() => desk.type('compose', 'too soon'))
+    desk.type('compose', 'hello')
+    assertEquals(desk.text('compose'), 'hello')
     let message = { entity: { eid: 'message' }, doc: { body: 'hello' } }
     let sent = desk.spend('compose', [message])
     assertEquals(calls.length, 0)
@@ -364,6 +365,7 @@ test('public drafts wait for identity, then a visitor nobody knows types here an
     assertEquals(await sent, true)
     assertEquals(calls.map((c) => c.bundles), [[message]])
     assertEquals(Boolean(field.readOnly), false)
+    assertEquals(desk.text('compose'), '')
     desk.type('compose', 'a guest wrote this')
     assertEquals(desk.text('compose'), 'a guest wrote this')
     assertEquals(calls.length, 1)

@@ -1,3 +1,4 @@
+import type { Bundle } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
 import { browserDrafts, type Store } from './browser.ts'
 import type { Stash } from './mod.ts'
@@ -350,5 +351,71 @@ test('a visitor nobody knows types, keeps it across a reload, and spends only wh
     equal(again.text('sign'), '')
   } finally {
     again.close()
+  }
+})
+
+// A page whose store has not yet said who is typing.
+let unknown = (storage: Stash) => {
+  let who = Promise.withResolvers<{ person: string | null }>()
+  let hear: (rows: Bundle[]) => void = () => {}
+  let desk = browserDrafts(
+    {
+      ...offline,
+      me: () => who.promise,
+      apply: (bundles) => Promise.resolve({ bundles }),
+      subscribe: (_query, fn) => {
+        hear = fn
+        return () => {}
+      },
+    },
+    'book-studio',
+    { stash: storage },
+  )
+  return { desk, who, hear: (rows: Bundle[]) => hear(rows) }
+}
+
+test('a form typed in before it is known who is typing joins their saved draft', async () => {
+  let storage = stash(), place = 'book:one:markdown'
+  keep(storage, 'jo', '{"day":"Monday"}')
+  let { desk, who, hear } = unknown(storage)
+  try {
+    let drawn: string[] = []
+    desk.follow(() => drawn.push(desk.text(place)))
+    desk.type(place, '{"name":"A"}')
+    desk.type(place, '{"name":"Al"}')
+    equal(desk.places(), [place])
+    who.resolve({ person: 'jo' })
+    await desk.ready
+    hear([{
+      entity: { eid: 'd' },
+      draft: { by: 'jo', place, text: '{"room":"Hall"}', rev: 1 },
+    }])
+    equal(drawn.slice(0, 4), [
+      '',
+      '{"name":"A"}',
+      '{"name":"Al"}',
+      '{"day":"Monday","name":"Al"}',
+    ])
+    equal(JSON.parse(desk.text(place)), {
+      day: 'Monday',
+      name: 'Al',
+      room: 'Hall',
+    })
+  } finally {
+    desk.close()
+  }
+})
+
+test('text typed after an early send is kept', async () => {
+  let { desk, who } = unknown(stash())
+  try {
+    desk.type('note', 'Hello.')
+    let sent = desk.spend('note')
+    desk.type('note', 'Hello. One more thing')
+    who.resolve({ person: null })
+    equal(await sent, true)
+    equal(desk.text('note'), ' One more thing')
+  } finally {
+    desk.close()
   }
 })

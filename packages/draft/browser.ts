@@ -1,5 +1,5 @@
 /** A plain browser field on the same desk as every other draft interface. */
-import { effect, signal } from '@preact/signals-core'
+import { batch, effect, signal } from '@preact/signals-core'
 import type { Bundle } from '@yaks/graph'
 import { type Desk, desk, type DeskOpts, type Stash } from './desk.ts'
 import { merge } from './merge.ts'
@@ -176,7 +176,8 @@ export type BrowserDrafts = Desk & {
     place: string,
   ) => () => void
   /** Settles once it is known who is typing (a person, or a visitor nobody
-   * knows) and their drafts may be typed. */
+   * knows) and their saved drafts can be read. What is typed sooner is held in
+   * the page and joins them then. */
   ready: Promise<void>
   /** Run `fn` now and again whenever a text, place or identity it read
    * changes, until the returned function is called. */
@@ -197,6 +198,14 @@ export let browserDrafts = (
   })
   let closed = false
   let current = signal<ReturnType<typeof desk> | undefined>(undefined)
+  // What is typed before it is known who is typing, and the text it was typed
+  // over. Nobody's recovery copy is opened for it: it waits here, and their
+  // desk takes it once there is one.
+  let early = signal(new Map<string, { text: string; over: string }>())
+  let hold = (place: string, text: string, over = '') => {
+    early.value = new Map(early.value).set(place, { text, over })
+  }
+  let typed = (place: string) => early.peek().get(place)?.text ?? ''
   // `by` is the person, or none for a visitor nobody knows: their typing is
   // kept in the page and in this browser's recovery copy under GUEST, and
   // never written to the store as a draft.
@@ -220,7 +229,7 @@ export let browserDrafts = (
     if (opts.volatile) {
       stash = temporary(scope, by ?? GUEST, stash, opts.volatile)
     }
-    current.value = desk({
+    let opened = desk({
       mutate: async (bundles) => {
         if (!client) {
           if (bundles.length) throw new Error('No store to receive this edit')
@@ -260,6 +269,12 @@ export let browserDrafts = (
       line: opts.line,
       writer: opts.writer,
     })
+    batch(() => {
+      for (let [place, { text, over }] of early.peek()) {
+        opened.restore(place, text, over)
+      }
+      current.value = opened
+    })
   }
   // Never open another person's recovery copy. A bound field is briefly
   // read-only until me answers, not an editable field whose first keystrokes
@@ -270,28 +285,49 @@ export let browserDrafts = (
     ready = Promise.resolve()
   } else {ready = client.me().then((me) => make(me.person ?? undefined))
       .catch(report)}
-  let drafts = () => {
-    let d = current.value
-    if (!d || closed) throw new Error('Draft identity is not ready')
-    return d
+  let open = () => {
+    if (closed) throw new Error('These drafts are closed')
+    return current.value
   }
   let bindings = new Set<() => void>()
   return {
-    has: (place: string) => current.value?.has(place) ?? false,
-    places: () => current.value?.places() ?? [],
+    has: (place: string) => current.value?.has(place) ?? early.value.has(place),
+    places: () =>
+      current.value?.places() ??
+        [...early.value].flatMap(([place, { text }]) => text ? [place] : []),
     ready,
-    text: (place: string) => current.value?.text(place) ?? '',
-    type: (place: string, text: string) => drafts().type(place, text),
-    restore: (place: string, text: string, over?: string) =>
-      drafts().restore(place, text, over),
+    text: (place: string) =>
+      current.value?.text(place) ?? early.value.get(place)?.text ?? '',
+    type: (place: string, text: string) => {
+      let d = open()
+      if (d) d.type(place, text)
+      else hold(place, text, early.peek().get(place)?.over)
+    },
+    restore: (place: string, text: string, over = '') => {
+      let d = open()
+      if (d) return d.restore(place, text, over)
+      let was = early.peek().get(place)
+      if (was) hold(place, merge(over, text, was.text), was.over)
+      else hold(place, text, over)
+      return false
+    },
     flush: async (place: string) => {
       await ready
       return await current.value?.flush(place) ?? false
     },
     spend: async (place, also, opts) => {
+      let sent = current.peek()
+        ? []
+        : [place, ...opts?.with ?? []].map((p) => ({ p, text: typed(p) }))
       await ready
-      if (!current.value || closed) return false
-      return current.value.spend(place, also, opts)
+      let d = current.peek()
+      if (!d || closed) return false
+      let spent = d.spend(place, also, opts)
+      // What was typed while this waited to know who is typing was not in it.
+      for (let { p, text } of sent) {
+        if (typed(p) != text) d.restore(p, typed(p), text)
+      }
+      return spent
     },
     /** Stop before replacing a field; rebind its replacement to the same place. */
     bind: (field: HTMLInputElement | HTMLTextAreaElement, place: string) => {

@@ -103,7 +103,9 @@ The same person and stable **place** find the same text on every device and in
 every tab. `bind` restores the field and keeps typing, including partial numbers
 in a text input with `inputmode="numeric"`. A recovery copy, scoped to the app
 and person, preserves pending input across reloads when the store is out of
-reach. Fields wait read-only until `me()` answers. For a signed-out visitor,
+reach. Bound fields wait read-only until `me()` answers. A component that calls
+`desk.type` itself, such as `Submit`, needs no wait: text typed sooner is held
+in the page and joins the person's saved draft then. For a signed-out visitor,
 this `drafts()` helper keeps unsent text in this browser, not in a store draft.
 This does not prevent the page from saving an ordinary row to an `open` app's
 shared store. The store stamps a saved row with `created.via` so the same

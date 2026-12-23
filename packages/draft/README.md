@@ -70,8 +70,10 @@ Each write of a draft's text says what it was typed over. The plugin's hook,
 different parts of the text both apply; changes to the same part keep both
 versions, the incoming first, unless one already holds the other (a write sent
 again, or typed on from what the other side has), which is taken once. Nothing
-either side typed is dropped. Every write counts one more `rev`, so an interface
-hearing two answers keeps the newer.
+either side typed is dropped. A form's values, kept as one JSON object, merge
+field by field; of two numbers or ticks set in one field, the incoming stands.
+Every write counts one more `rev`, so an interface hearing two answers keeps the
+newer.
 
 ```ts
 import { merge } from '@yaks/draft'
@@ -179,18 +181,20 @@ desk's same methods, and `places()` lists every place holding text. A page that
 draws drafts itself rather than into a field calls `follow(fn)`: `fn` runs now
 and again whenever a text or place it read changes, here or on another device,
 until the function it returns is called. `ready` settles once it is known who is
-typing and typing is kept. A visitor `me()` names no person for types too: their
-text is kept in the page and in this browser's recovery copy under `GUEST`
-(`'guest'`), never written to the graph as a draft, and `spend` writes only the
-bundles it is given. `spend(place, bundles)` clears a draft in the same write as
-the thing made from it, and resolves to a boolean: a refusal restores the text.
-The public client retries pending receipts with the same write identity; a watch
-never substitutes for durable acceptance. Pass `drafts({report(error) {
-… }})`
-to show a persistence refusal; without one it is raised for the page's error
-reporter. `by`, `stash` (or `false`) and `pace` may be supplied when a host
-already knows identity, supplies its own recovery storage, or needs a different
-write pace. The ordinary app needs none of them.
+typing. Text typed sooner is held in the page, drawn at once, and joins the
+person's saved draft then; a bound field is read-only until then. A visitor
+`me()` names no person for types too: their text is kept in the page and in this
+browser's recovery copy under `GUEST` (`'guest'`), never written to the graph as
+a draft, and `spend` writes only the bundles it is given.
+`spend(place, bundles)` clears a draft in the same write as the thing made from
+it, and resolves to a boolean: a refusal restores the text. The public client
+retries pending receipts with the same write identity; a watch never substitutes
+for durable acceptance. Pass `drafts({report(error) {
+… }})` to show a
+persistence refusal; without one it is raised for the page's error reporter.
+`by`, `stash` (or `false`) and `pace` may be supplied when a host already knows
+identity, supplies its own recovery storage, or needs a different write pace.
+The ordinary app needs none of them.
 
 A host that vouches an earlier principal may pass `recover: [principal]`, for
 example the same browser's guest instrument after sign-in. Each pending field
