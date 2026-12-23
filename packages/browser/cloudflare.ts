@@ -16,21 +16,42 @@ export type Binding = BrowserWorker & {
 // The managed run sends a heartbeat each minute while it has budget.
 let KEEP_ALIVE = 120_000
 
+let endpoint = (binding: Binding, signal: AbortSignal): BrowserWorker => ({
+  fetch: (input, init) =>
+    binding.fetch(new Request(input, { ...init, signal })),
+})
+
+/** The binding's sessions, each kept alive as long as its caller asks. A `lab`
+ * session is the one kind of Cloudflare's browser that draws WebGL. */
+export let openSessions = (
+  binding: Binding,
+): Omit<Sessions<Browser>, 'acquire'> & {
+  acquire: (
+    signal: AbortSignal,
+    keepAlive: number,
+    lab: boolean,
+  ) => Promise<string>
+} => ({
+  acquire: async (signal, keepAlive, lab) =>
+    (await puppeteer.acquire(endpoint(binding, signal), {
+      keep_alive: keepAlive,
+      lab,
+    })).sessionId,
+  connect: (id, signal) => puppeteer.connect(endpoint(binding, signal), id),
+  release: async (id) => {
+    await binding.closeSession(id)
+  },
+})
+
 export let browserSessions = (
   binding: Binding,
   hosts?: string[],
   opened?: (id: string) => Promise<void>,
 ): Sessions<Browser> => {
-  let endpoint = (signal: AbortSignal): BrowserWorker => ({
-    fetch: (input, init) =>
-      binding.fetch(new Request(input, { ...init, signal })),
-  })
-  let release = async (id: string) => {
-    await binding.closeSession(id)
-  }
+  let { connect, release } = openSessions(binding)
   return {
     acquire: async (signal) => {
-      let { sessionId } = await puppeteer.acquire(endpoint(signal), {
+      let { sessionId } = await puppeteer.acquire(endpoint(binding, signal), {
         keep_alive: KEEP_ALIVE,
         ...hosts ? { guardrails: { allowedDomains: hosts } } : {},
       })
@@ -42,7 +63,7 @@ export let browserSessions = (
       }
       return sessionId
     },
-    connect: (id, signal) => puppeteer.connect(endpoint(signal), id),
+    connect,
     release,
   }
 }
