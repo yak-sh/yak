@@ -1340,3 +1340,9 @@ writes. `@yaks/platform/model-accounting` quotes hosted model calls and settles
 measured usage. A completed call with no measurement releases its reservation;
 its estimate does not count against the budget. A recovered result uses the same
 receipt as the original call.
+
+`@yaks/platform/billing` derives plan entitlement and billing terms from
+provider subscriptions. `@yaks/platform/payment-doors` dispatches verified
+webhooks to the host's billing and selling handlers.
+`@yaks/platform/budget-door` reads and updates the space budget using the host's
+identity check and directory.
