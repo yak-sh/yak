@@ -362,11 +362,11 @@ is for, and how a recall is ranked.
 
 An app's backend code is a `worker.js` beside `index.html`. For ordinary page
 requests, the worker runs first and a 404 falls through to the app's files. The
-platform handles `/api/` and agent guides. `env.STORE` is the app's own store as
-the person looking, and a key the person connected (`store_connection_need`)
-arrives as `env.NAME`. Using a key does not need a worker: a page calls a
-connected service through `./api/fetch`, which adds the key to the outgoing
-request.
+platform handles `/api/`, the sign-in page (`_yaks/signin`) and agent guides.
+`env.STORE` is the app's own store as the person looking, and a key the person
+connected (`store_connection_need`) arrives as `env.NAME`. Using a key does not
+need a worker: a page calls a connected service through `./api/fetch`, which
+adds the key to the outgoing request.
 
 A worker and a page's scripts may be TypeScript and may import npm packages:
 name the packages in a `package.json`, and `app_deploy` compiles them, pinning
