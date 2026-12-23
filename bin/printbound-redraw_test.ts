@@ -1,6 +1,6 @@
 import { equal, ok, test, throws } from '@yaks/testing'
-import { wrapPrompt, wrapSize } from '@yaks/print/illustration'
-import { products } from '@yaks/print/products'
+import { wrapPrompt } from '@yaks/print/illustration'
+import { pair, products, shown } from '@yaks/print/products'
 import { redraw } from './printbound-redraw.ts'
 
 let cast = {
@@ -94,7 +94,8 @@ test('a cover-only redraw uses the binding and full interior count', () => {
     pages: { wrap: start },
   }, '/art')
   equal(cover.id, 'wrap')
-  equal(cover.size, wrapSize(products.picture, 97))
+  let { width, height } = pair(products.picture, shown(products.picture, 100))
+  equal(cover.size, `${width}x${height}`)
   ok(cover.page.prompt.includes(wrapPrompt(products.picture, 97, start.words)))
 })
 

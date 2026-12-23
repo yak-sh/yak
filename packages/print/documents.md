@@ -44,8 +44,18 @@ GPT Image's
 give a 32-page landscape hardcover a 3840 × 1504 cover at about 207 dpi. The
 32-page coloring paperback uses 3552 × 2304 at about 204 dpi. Preparation checks
 generated wraps at their canvas resolution. Interior art keeps its product
-resolution. Separate `lettered` front and back images from older books still use
-the panel layout with reflected edges.
+resolution.
+
+A wrap or a double-page spread reaches print resolution as two drawings.
+`pair(product, box)` from `@yaks/print/products` sizes them: 3808 × 2176 and
+2768 × 2176 make the 32-page hardcover's 5550 × 2176 cover at 300 dpi. An 8.5 ×
+11 wrap reaches 264 to 277 dpi, by its page count. Draw the right side first
+(`frontPrompt`). `begun` from `@yaks/print/join` puts its left strip on the
+canvas the second drawing finishes (`carryOn`), and `join` lines the second up
+with the first, matches their color and cuts between them where they agree.
+`bin/printbound-make.ts` draws paid covers this way. Separate `lettered` front
+and back images from older books still use the panel layout with reflected
+edges.
 
 `mockup()` renders either kind of wrap as a printed book, and `cuts()` draws
 where it is cut on the wrap: each face the book shows in red and the front's

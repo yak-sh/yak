@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 let pixels = (bytes: Uint8Array, masked = false) => {
   let size = sizeOf(bytes)
-  if (!size || size.w * size.h > 10_000_000) throw Error('Expected a page PNG')
+  if (!size || size.w * size.h > 14_000_000) throw Error('Expected a page PNG')
   let { width, height, data, depth, channels: n, palette, transparency } =
     decode(bytes)
   if (depth != 8 || palette || transparency) {
@@ -58,11 +58,11 @@ export let patch = async (
 let read = async (file: string) => {
   let bytes = await holding(
     { stream: (await Deno.open(file)).readable },
-    32 * 1024 * 1024,
+    48 * 1024 * 1024,
   )
   if (bytes instanceof Uint8Array) return bytes
   await bytes.stream.cancel()
-  throw Error(`${file} exceeds 32 MiB`)
+  throw Error(`${file} exceeds 48 MiB`)
 }
 async function* layers(args: string[]) {
   let offset = z.coerce.number().int().nonnegative()

@@ -18,7 +18,8 @@ import {
   scenery,
   sceneryPhotos,
 } from '@yaks/print/illustration'
-import { cuts, jpg, raster } from '@yaks/print/mockup'
+import { begun, join } from '@yaks/print/join'
+import { cuts, jpg, png, raster } from '@yaks/print/mockup'
 import type { Product } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
 import { store } from '@yaks/store'
@@ -108,11 +109,15 @@ export let picture = (bytes: Uint8Array, label: string): Image => {
 type Series = ReturnType<typeof panels>
 type BookModel = Calls<Reference>
 type Originals = [Picture, Picture, ...Picture[]]
+/** One of the two drawings a cover is joined from. */
+type Half = 'first' | 'second'
 type Artist = (id: string) => Promise<
   {
     start?: number
-    paint: (attempt: number) => Promise<BookModel | undefined>
-    read: (attempt: number) => Promise<Image>
+    paint: (attempt: number, half?: Half) => Promise<BookModel | undefined>
+    read: (attempt: number, half?: Half) => Promise<Image>
+    /** Keep a picture joined from its halves as the attempt's drawing. */
+    keep: (attempt: number, bytes: Uint8Array) => Promise<void>
     accept: (attempt: number) => Promise<void>
   } | undefined
 >
@@ -241,6 +246,43 @@ let marked = async (drawn: Image, product: Product, pages: number) =>
     'Finished cover, marked where it is cut',
   )
 
+type Panel = NonNullable<Awaited<ReturnType<Artist>>>
+
+// A cover at print resolution: the front first, then the back carried on from
+// the strip they share, joined. A half already drawn is not bought again.
+let joined = async (
+  panel: Panel,
+  n: number,
+  { width, left, shared, first, second }: NonNullable<
+    Series['series'][number]['halves']
+  >,
+  refs: Picture[],
+  ask: (prompt: string) => string,
+  fix: string,
+  look: Look,
+) => {
+  if (!await panel.paint(n)) return
+  let front = await panel.paint(n, 'first')
+  if (front) await paint(front, refs, ask(first.prompt), first.size, look)
+  let right = await raster((await panel.read(n, 'first')).bytes)
+  let back = await panel.paint(n, 'second')
+  if (back) {
+    let start = picture(
+      jpg(begun(right, left, shared), 95),
+      'Unfinished picture',
+    )
+    await paint(
+      back,
+      [start, refs[2]],
+      fix ? second.prompt + '\n\n' + fix : second.prompt,
+      second.size,
+      look,
+    )
+  }
+  let rest = await raster((await panel.read(n, 'second')).bytes)
+  await panel.keep(n, png(join(rest, right, width)))
+}
+
 export let draw = async (
   book: Series,
   refs: [Picture, Picture, Picture, ...Picture[]],
@@ -248,23 +290,21 @@ export let draw = async (
   check: BookModel,
   look = FULL,
 ) => {
-  for (let { id, page, size, wrap } of book.series) {
+  for (let { id, page, size, wrap, halves } of book.series) {
     let panel = await artist(id)
     if (!panel) continue
-    let prompt = refs.length > 3
-      ? anchoredPhotos + '\n\n' + page.prompt
-      : page.prompt
     let fix = ''
+    let photographed = (text: string) =>
+      refs.length > 3 ? anchoredPhotos + '\n\n' + text : text
+    let ask = (text: string) =>
+      photographed(text) + (fix ? '\n\n' + correction(fix) : '')
+    let prompt = photographed(page.prompt)
     for (let n = panel.start ?? 1; n <= 2; n++) {
-      let render = await panel.paint(n)
-      if (render) {
-        await paint(
-          render,
-          refs,
-          fix ? prompt + '\n\n' + correction(fix) : prompt,
-          size,
-          look,
-        )
+      if (halves && look.quality == 'max') {
+        await joined(panel, n, halves, refs, ask, fix, look)
+      } else {
+        let render = await panel.paint(n)
+        if (render) await paint(render, refs, ask(page.prompt), size, look)
       }
       let drawn = await panel.read(n)
       fix = await inspect(
@@ -356,14 +396,21 @@ export let files =
   (folder: string, model = localArtist): Artist => async (id) => {
     let final = resolve(folder, 'originals', id + '.png')
     if (await exists(final)) return
-    let draft = (n: number) => resolve(folder, 'drafts', `${id}-${n}.png`)
+    let draft = (n: number, half?: Half) =>
+      resolve(
+        folder,
+        'drafts',
+        [id, n, half].filter(Boolean).join('-') + '.png',
+      )
     await Deno.mkdir(resolve(folder, 'drafts'), { recursive: true })
     await Deno.mkdir(resolve(folder, 'originals'), { recursive: true })
     return {
       start: await exists(draft(2)) ? 2 : 1,
-      paint: async (n) => await exists(draft(n)) ? undefined : model(draft(n)),
-      read: async (n) =>
-        picture(await read(draft(n), 45), 'Finished illustration'),
+      paint: async (n, half) =>
+        await exists(draft(n, half)) ? undefined : model(draft(n, half)),
+      read: async (n, half) =>
+        picture(await read(draft(n, half), 45), 'Finished illustration'),
+      keep: (n, bytes) => Deno.writeFile(draft(n), bytes, { createNew: true }),
       accept: (n) => Deno.rename(draft(n), final),
     }
   }

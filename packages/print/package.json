@@ -26,6 +26,7 @@
     "./economics": "./economics.ts",
     "./tax": "./tax.ts",
     "./mockup": "./mockup.ts",
+    "./join": "./join.ts",
     "./shots": "./shots.ts"
   },
   "runs": {
@@ -93,6 +94,9 @@
       "browser"
     ],
     "./mockup": [
+      "browser"
+    ],
+    "./join": [
       "browser"
     ],
     "./shots": [

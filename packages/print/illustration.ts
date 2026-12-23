@@ -1,4 +1,4 @@
-import { canvas, count, geometry, type Product, shown } from './layout.ts'
+import { canvas, count, geometry, pair, type Product, shown } from './layout.ts'
 
 /** Keep the style swatch independent of each book’s private references. */
 export const style: string =
@@ -78,6 +78,52 @@ export let wrapPrompt = (
     }.`,
   ].join('\n\n')
 }
+
+/** The first of a wrap's two drawings (`pair`): the front, the spine and the
+ * edge of the back, for `carryOn` to continue. */
+export let frontPrompt = (
+  spec: Product,
+  pages: number,
+  title: string,
+): string => {
+  let n = count(spec, pages), box = geometry(spec, n), area = shown(spec, n)
+  let { width, height, right } = pair(spec, area)
+  let wide = right / width * area.width
+  let x = (pt: number) =>
+    (100 * (pt - area.x - area.width + wide) / wide).toFixed(1) + '%'
+  let margin = Math.ceil((spec.bleed + box.safe) / area.height * 100)
+  return [
+    `Draw the right-hand part of a flat wraparound book cover at ${right} × ${height} pixels. It is one illustration without seams, panels, guides or a book mockup. Paint to all four edges.`,
+    `The front cover is the part from ${
+      x(box.front)
+    } of the width to the right edge. Compose every figure and all the lettering between ${
+      x(box.front + box.safe)
+    } and ${
+      x(box.front + spec.width - box.safe)
+    } of the width. Draw only the characters in this scene, each exactly once. Make the group small enough to float in ample scenery on every side.`,
+    `Reserve a sweeping canopy of sky or scenery above the action. Leave the entire upper sixth as uninterrupted background above even the title, and keep generous foreground below. The top ${margin}% and bottom ${margin}% of the picture must contain ONLY background: no letter, flourish, ear or paw reaches into them.`,
+    `Everything left of ${
+      x(box.front)
+    } wraps around the spine. Keep it quiet, open scenery. The picture will be carried on past its left edge, so let the setting run off that edge with no border, vignette or framing object there.`,
+    references,
+    `Letter the title once, beautifully integrated into the art. No byline or other lettering. The exact title is ${
+      JSON.stringify(title)
+    }.`,
+  ].join('\n\n')
+}
+
+/** The second of two drawings of one picture: image 1 is `begun`'s canvas
+ * (./join.ts), painted at its right and gray at its left. `rest` says what
+ * belongs in the new part. */
+export let carryOn = (width: number, height: number, rest: string): string =>
+  [
+    `Image 1 is an unfinished ${width} × ${height} picture. Its right part is painted and its left part is flat gray. Finish it. Keep the painted part exactly as it is, in place and at the same scale. Paint the gray area so the same scene continues across the old edge with no seam, border or change of light, color or technique. Whatever runs off the painted part carries on naturally. Paint to all four edges.`,
+    rest,
+  ].join('\n\n')
+
+/** What `carryOn` paints on a wrap: its back. */
+export const backScene: string =
+  'The new area is the back cover. Make it a quiet decorative motif from the story, without characters, words or lettering. Keep the lower right of the new area clear and simple.'
 
 let photos =
   'Use the photos only as visual references for a family-friendly illustration. Never identify anyone, infer sensitive traits or reproduce personal information in the background. Keep children fully clothed and age-appropriate.'

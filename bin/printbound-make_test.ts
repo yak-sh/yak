@@ -1,8 +1,9 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
-import { inspectWrap, wrapSize } from '@yaks/print/illustration'
-import { products } from '@yaks/print/products'
+import { inspectWrap } from '@yaks/print/illustration'
+import { png } from '@yaks/print/mockup'
+import { pair, products, shown } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
 import { sizeOf } from '@yaks/blob'
 import { budget } from '@yaks/model/budget'
@@ -31,10 +32,10 @@ import {
 import { editorModel, type Reference, sources } from './printbound-model.ts'
 import type { Calls } from './printbound-story.ts'
 
-let png =
+let dot =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
 let sample = (label: string) =>
-  picture(Uint8Array.from(atob(png), (c) => c.charCodeAt(0)), label)
+  picture(Uint8Array.from(atob(dot), (c) => c.charCodeAt(0)), label)
 let page = {
   scene: 'Morning light. A mitten rests under the red gate.',
   acting: { Nell: ['On tiptoes.', 'Looking down.'] },
@@ -51,8 +52,32 @@ let script = {
     (_, i) => ({ ...page, words: 'Midge! ' + (i + 1) }),
   ),
 }
-let book = panels(script, '/book')
-let size = wrapSize(products.hardcover, script.pages.length)
+// The cover's halves, small enough to join in a test.
+let small = <T extends ReturnType<typeof panels>>(book: T): T => ({
+  ...book,
+  series: book.series.map((panel) =>
+    panel.halves
+      ? {
+        ...panel,
+        halves: {
+          ...panel.halves,
+          width: 340,
+          height: 8,
+          left: 300,
+          right: 300,
+          shared: 260,
+        },
+      }
+      : panel
+  ),
+})
+let half = picture(
+  png({ width: 300, height: 8, data: new Uint8Array(300 * 8 * 4).fill(200) }),
+  'half',
+)
+let book = small(panels(script, '/book'))
+let { width, height } = pair(products.hardcover, shown(products.hardcover, 32))
+let size = `${width}x${height}`
 let workspace = async () => {
   let dir = await Deno.makeTempDir()
   cleanup(() => Deno.remove(dir, { recursive: true }))
@@ -70,7 +95,9 @@ let artist =
     return Promise.resolve(
       model && {
         paint: () => Promise.resolve(model),
-        read: () => Promise.resolve(sample(id)),
+        read: (_: number, part?: string) =>
+          Promise.resolve(part ? half : sample(id)),
+        keep: () => Promise.resolve(),
         accept: () => Promise.resolve(),
       },
     )
@@ -255,10 +282,10 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   equal(saved.length, 2)
   let folder = await workspace()
   let parsed = panels(written, folder)
-  let page = {
+  let page = small({
     ...parsed,
     series: parsed.series.filter(({ id }) => id == '1' || id == 'wrap'),
-  }
+  })
   let model = (output?: string) =>
     editorModel(
       db,
@@ -268,7 +295,8 @@ test('the paid writer and artist use the platform model with the chosen sheet an
       output
         ? async (id) => {
           kept.push(id)
-          await Deno.writeFile(output, sample('Art').bytes, { createNew: true })
+          let art = /(first|second)\.png$/.test(output) ? half : sample('Art')
+          await Deno.writeFile(output, art.bytes, { createNew: true })
         }
         : undefined,
       wait,
@@ -289,13 +317,15 @@ test('the paid writer and artist use the platform model with the chosen sheet an
       [swatch, sheet, places, photo],
       [swatch, sheet, places, photo, candidate],
       [swatch, sheet, places, photo],
+      [candidate, places],
       [swatch, sheet, places, photo, candidate],
     ],
   )
-  let [ideas, writing, reference, drawing, review, cover, coverReview] = saved
-    .map((
-      rows,
-    ) => rows.at(-1)!)
+  let [ideas, writing, reference, drawing, review, cover, back, coverReview] =
+    saved
+      .map((
+        rows,
+      ) => rows.at(-1)!)
   equal(writing.using, {
     provider: 'openai',
     model: 'gpt-6.3-astra',
@@ -316,12 +346,16 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   })
   equal(cover.using, drawing.using)
   equal(coverReview.using, review.using)
-  equal((cover.sending as Comp).input, {
-    size,
-    quality: 'max',
-    output_format: 'png',
-  })
-  equal(kept, [generated, generated, generated])
+  equal(back.using, drawing.using)
+  equal(
+    [cover, back].map((row) => (row.sending as Comp).input),
+    ['3808x2176', '2768x2176'].map((size) => ({
+      size,
+      quality: 'max',
+      output_format: 'png',
+    })),
+  )
+  equal(kept, Array(4).fill(generated))
 })
 
 test('a photo conversation with expired originals still uses the private writer', async () => {
@@ -370,8 +404,14 @@ test('the sheets, scenes and whole wrap draw from the same originals', async () 
       : id == 'world'
       ? [style, card, ...photos]
       : [style, card, places, ...photos]
-    equal(items.slice(0, -1), expected)
     let prompt = items.at(-1)
+    if (saved.includes('wrap')) {
+      equal(items.length, 3)
+      equal(items[1], places)
+      saved.push('back')
+      return Promise.resolve({ id, model, items: [] })
+    }
+    equal(items.slice(0, -1), expected)
     if (cast) {
       ok(prompt?.kind === 'user' && prompt.text.includes(script.cast.Nell))
     }
@@ -397,6 +437,7 @@ test('the sheets, scenes and whole wrap draw from the same originals', async () 
     'world',
     ...script.pages.map((_, i) => String(i + 1)),
     'wrap',
+    'back',
   ])
 })
 
@@ -414,26 +455,28 @@ test('one print-quality pass from the fixed references, resuming past completed 
           fetch: async (url, init) => {
             let body = await new Request(url, init).formData()
             equal(String(url), 'https://api.openai.com/v1/images/edits')
+            let back = saved.includes('wrap')
             equal(
               ['model', 'quality', 'size', 'n'].map((key) => body.get(key)),
               [
                 'gpt-image-2.6-sunburst',
                 'max',
-                id == 'wrap' ? size : '2784x2176',
+                back ? '2768x2176' : id == 'wrap' ? '3808x2176' : '2784x2176',
                 '1',
               ],
             )
-            equal(body.getAll('image[]').length, 3)
+            equal(body.getAll('image[]').length, back ? 2 : 3)
             let prompt = String(body.get('prompt'))
             ok(!prompt.includes(page.source))
-            if (id == 'wrap') {
+            if (back) ok(prompt.includes(script.back))
+            else if (id == 'wrap') {
               ok(prompt.includes(script.front.words))
               ok(prompt.includes(script.back))
               ok(prompt.includes(script.front.scene))
               ok(prompt.includes(script.cast.Nell))
             } else ok(prompt.includes(script.pages[Number(id) - 1].words))
             return Promise.resolve(Response.json({
-              data: [{ b64_json: png }],
+              data: [{ b64_json: dot }],
               usage: { output_tokens: 42 },
             }))
           },
@@ -452,6 +495,7 @@ test('one print-quality pass from the fixed references, resuming past completed 
   )
   equal(saved, [
     ...script.pages.map((_, i) => String(i + 1)).slice(1),
+    'wrap',
     'wrap',
   ])
   for (let item of book.series) {
@@ -490,6 +534,7 @@ test('a drifted scene gets a fresh full-quality drawing from its originals, then
     Promise.resolve({
       paint: () => Promise.resolve(paint),
       read: (n) => Promise.resolve(sample('Page ' + n)),
+      keep: () => Promise.resolve(),
       accept: (n) => {
         accepted.push(n)
         return Promise.resolve()

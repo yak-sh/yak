@@ -54,7 +54,10 @@ deno run -A bin/printbound-make.ts sheet "$book"
 ```
 
 `draw` makes each missing page and one continuous `wrap.png` at max quality
-from the swatch, both sheets and any original photos. Astra compares each
+from the swatch, both sheets and any original photos. The cover is drawn at
+300 dpi in two parts, the front and then the back carried on from it, kept in
+`drafts/` as `wrap-1-first.png` and `wrap-1-second.png` and joined. Look along
+the join at full size, about 45% of the way across. Astra compares each
 drawing with its brief and references before it enters `originals/`. It can
 request one fresh drawing. Inspect any remaining mismatch in `drafts/`.
 Check words, faces, poses, hands and margins. Check that the front title
@@ -81,7 +84,9 @@ mkdir -p "$book/print"
 for panel in "$book"/originals/*.png; do
   file=${panel##*/}
   if test -f "$book/fixed/$file"; then panel="$book/fixed/$file"; fi
-  magick "$panel" -strip -define jpeg:extent=700KB "$book/print/${file%.png}.jpg"
+  size=700KB
+  if test "$file" = wrap.png; then size=2500KB; fi
+  magick "$panel" -alpha off -strip -define jpeg:extent=$size "$book/print/${file%.png}.jpg"
 done
 deno run -A bin/printbound-make.ts prepare "$book"
 yak command document_status --app printbound/printbound --as "$PRINTBOUND_EDITOR" --document "$document"
@@ -212,7 +217,22 @@ read one out of 1Password to draw: the tool draws on the box's own key, says
 what each drawing cost and what the session has spent, and keeps the spend in
 the graph. Try the style small (the default) and proof a few pages with
 `proof`; draw the customer's book with `proof` and a `budget` for the whole
-order. Inspect the references, draw the swatch once and save it at the given
+order.
+
+The cover's `halves` are drawn in two steps and joined, so it prints at 300 dpi:
+
+```sh
+yak image draw --prompt @first.prompt --size 3808x2176 --proof --budget 40 \
+  --references "$book/swatch.png" --references "$book/card.png" \
+  --out "$book/first.png"
+deno run -A bin/printbound-join.ts begin "$book/first.png" "$left" "$shared" "$book/wrap-begun.png"
+yak image draw --prompt @second.prompt --size 2768x2176 --proof --budget 40 \
+  --references "$book/wrap-begun.png" --out "$book/second.png"
+deno run -A bin/printbound-join.ts join "$book/first.png" "$book/second.png" "$width" "$book/originals/wrap.png"
+```
+
+Take the sizes, `left`, `shared`, `width` and each half's references from
+`halves`. Inspect the references, draw the swatch once and save it at the given
 path. Draw the `world` request as `world.png`. Keep the first drawing in
 `originals/<id>.png`.
 

@@ -348,6 +348,38 @@ export let canvas = (
   return { width, height }
 }
 
+// The least and the usual width two drawings of one picture share, in pixels.
+let SHARED = 512, SHARE = 1024
+
+/** The two drawings that make one picture of `box` (in pt), wider than the
+ * model draws at print resolution: `right` is drawn first, and `left` carries
+ * it on past its left edge, repeating the `shared` strip where they are joined
+ * (`join`, in ./join.ts). A picture too tall for two drawings at `spec.dpi`
+ * is drawn as near to it as two reach. */
+/// pair(products.hardcover, shown(products.hardcover, 32)) -> { width: 5550, height: 2176, right: 3808, left: 2768, shared: 1026 }
+/// pair(products.coloring, shown(products.coloring, 32)).height -> 3104
+export let pair = (
+  spec: Product,
+  box: { width: number; height: number },
+): {
+  width: number
+  height: number
+  right: number
+  left: number
+  shared: number
+} => {
+  let height = Math.ceil(box.height / 72 * spec.dpi / 16) * 16
+  for (;; height -= 16) {
+    let dpi = Math.min(spec.dpi, height / box.height * 72)
+    let width = Math.ceil(box.width / 72 * dpi)
+    let most = Math.min(SIDE, Math.floor(AREA / height / 16) * 16)
+    if (2 * most - SHARED < width) continue
+    let rest = Math.ceil((width - most + SHARE) / 16) * 16
+    let left = Math.min(most, rest)
+    return { width, height, right: most, left, shared: most + left - width }
+  }
+}
+
 /** A generated wrap prints at the resolution of its canvas over what the
  * book shows. Keep the source pixels intact. Interior and supplied PDF limits
  * stand. */

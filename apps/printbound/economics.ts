@@ -132,7 +132,7 @@ export let printbound: Venture = {
       making: {
         cents: 3500,
         source:
-          'estimated from measured unit costs (bin/printbound-make.ts, OpenAI usage): 35 images at $0.47 a page and $0.28 the cover ≈ $16, redraws ≈ $4, Astra writing and checks ≈ $5, the fix round ≈ $3, prospects’ character sheets and chat ≈ $2 = $30; the one whole book measured (T-7320, a dev run with failed calls) spent $38.35 on images. Model spend is list price; today it draws OpenAI’s comped credit',
+          'estimated from measured unit costs (bin/printbound-make.ts, OpenAI usage): 35 images at $0.47 a page and $0.89 the cover (two drawings, T-7545) ≈ $17, redraws ≈ $4, Astra writing and checks ≈ $5, the fix round ≈ $3, prospects’ character sheets and chat ≈ $2 = $31; the one whole book measured (T-7320, a dev run with failed calls) spent $38.35 on images. Model spend is list price; today it draws OpenAI’s comped credit',
       },
       print: print(custom.product, custom.pages),
       shipping: mail,

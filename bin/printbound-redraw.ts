@@ -3,13 +3,15 @@
 import { dirname, resolve } from '@std/path'
 import {
   anchored,
+  backScene,
+  carryOn,
+  frontPrompt,
   guide,
   references,
   scenery,
   wrapPrompt,
-  wrapSize,
 } from '@yaks/print/illustration'
-import { count as padded, products } from '@yaks/print/products'
+import { count as padded, pair, products, shown } from '@yaks/print/products'
 import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
 
@@ -106,6 +108,38 @@ export let illustrations = (input: unknown, folder: string) => {
   let count = interiorPages ?? total
   if (count < total) throw Error('Check the total number of interior pages.')
   let draw = drawing(folder)
+  // A cover is wider than the model draws at print resolution, so it is drawn
+  // as two pictures and joined. `page` asks for it whole, for a tiny look and
+  // its review.
+  let halves = (p: Page, players: string[], places: string[]) => {
+    let sizes = pair(spec, shown(spec, padded(spec, count)))
+    let { left, right, height } = sizes
+    return {
+      ...sizes,
+      first: {
+        size: `${right}x${height}`,
+        ...draw(
+          [swatch, card, ...places],
+          ...world ? [anchored, world] : [],
+          frontPrompt(spec, count, p.words),
+          p.scene,
+          ...players,
+        ),
+      },
+      second: {
+        size: `${left}x${height}`,
+        ...draw(
+          ['wrap-begun.png', ...places],
+          carryOn(left, height, backScene),
+          places.length
+            ? 'Image 2 is a design reference for places and objects.'
+            : '',
+          'The whole cover shows this scene. Its characters and title are already painted.',
+          p.scene,
+        ),
+      },
+    }
+  }
   let requests = (id: string, p: Page) => {
     let players = Object.entries(p.acting).map(([name, [pose, expression]]) => {
       if (!Object.hasOwn(cast, name)) throw Error(`Missing details for ${name}`)
@@ -119,9 +153,16 @@ export let illustrations = (input: unknown, folder: string) => {
     let source = p.source ? [p.source] : []
     return {
       id,
-      size: cover ? wrapSize(spec, count) : pageSize,
+      size: cover
+        ? (({ width, height }) => `${width}x${height}`)(
+          pair(spec, shown(spec, padded(spec, count))),
+        )
+        : pageSize,
       // The cover's book, so its review sees where the printer cuts it.
-      ...cover && { wrap: { product: spec, pages: padded(spec, count) } },
+      ...cover && {
+        wrap: { product: spec, pages: padded(spec, count) },
+        halves: halves(p, players, places),
+      },
       page: draw(
         [swatch, card, ...places, ...source],
         ...world ? [anchored, world] : [],
