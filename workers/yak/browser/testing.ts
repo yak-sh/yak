@@ -16,6 +16,7 @@ export type Actions = Pick<
   | 'setRequestInterception'
   | 'goBack'
   | 'goForward'
+  | 'evaluateOnNewDocument'
 >
 
 export let actions = (did: (line: string) => void = () => {}): Actions => {
@@ -23,6 +24,7 @@ export let actions = (did: (line: string) => void = () => {}): Actions => {
   let frame = {}
   return {
     bringToFront: () => Promise.resolve(),
+    evaluateOnNewDocument: () => Promise.resolve(),
     browser: () => ({ targets: () => [] }),
     mainFrame: () => frame,
     setRequestInterception: (on) => done(`intercept ${on}`),

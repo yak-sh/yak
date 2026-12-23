@@ -233,6 +233,10 @@ knocked-out ally; never add arrow buttons. Keep health as a ledger: a row per
 hit, summed by `hpOf`, and a revive starts a new life, so health is never
 stored.
 
+`app_preview` draws a 3D game's WebGL, so read its screenshot to see the scene.
+It draws on the CPU there: give a scene that appears late a `{wait}` step, and
+read no frame rate off it.
+
 Use `app_preview({app, steps: [{tap: '#host'}]})` to try the host button in the
 draft. Use the selector from your page. Draft actions stay on the preview
 branch. After releasing, use `app_preview({app, released: true, steps: [...]})`

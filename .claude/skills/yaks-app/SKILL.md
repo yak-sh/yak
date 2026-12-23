@@ -280,8 +280,10 @@ package each area goes to; the move for your area is the one to do or to follow.
   draft is discarded (preview.ts `issued`, written.ts `discarded`).
 - **Previews**: yak-browser (`browser/`), the Worker behind BROWSER, renders a
   draft for app_preview with puppeteer and checks it with axe-core (`browser.ts`
-  asks it; `browser/capture.ts` renders). Its own Worker for the same reason as
-  yak-raster.
+  asks it; `capture` in @yaks/platform/browser-visit renders). Its own Worker
+  for the same reason as yak-raster. Only a lab session draws WebGL, on the
+  CPU: a preview takes one once its page is refused a context, and `yak admin
+  browse` always does.
 - **Sandboxes**: yak-sandbox (`sandbox/`) holds the Workbench Durable Object
   (the SDK's Sandbox) and its container, which the kernel's WORKBENCH binding
   names, so the Sandbox SDK is compiled only by isolates that run one. A

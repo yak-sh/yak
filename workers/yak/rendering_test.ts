@@ -113,6 +113,11 @@ let page = (
     confirm?: string
     /** Hears DevTools stop the script the page's thread runs. */
     stop?: () => void
+    /** The page draws with WebGL, as it loads or as `#start` is pressed.
+     * Only a lab session gives it a context. */
+    webgl?: 'load' | 'press'
+    /** Cloudflare has no lab session to give. */
+    noLab?: boolean
   } = {},
 ) => {
   let log: string[] = []
@@ -124,13 +129,46 @@ let page = (
   let opened: Cookie[] | undefined
   let closed = false
   let acts = actions((line) => log.push(line))
+  let labs: boolean[] = []
+  // What the visit has run in each new document, and the page's own ask for
+  // a WebGL context, run over it.
+  let scripts: string[] = []
+  let draw = () => {
+    let lab = labs.at(-1)
+    class Canvas {
+      getContext(_kind: string) {
+        return lab ? {} : null
+      }
+    }
+    let said = {
+      debug: (text: string) =>
+        hear.get('console')?.(
+          { type: () => 'debug', text: () => text } satisfies Message,
+        ),
+    }
+    for (let script of scripts.splice(0)) {
+      new Function('HTMLCanvasElement', 'OffscreenCanvas', 'console', script)(
+        Canvas,
+        class extends Canvas {},
+        said,
+      )
+    }
+    new Canvas().getContext('webgl2')
+  }
   let p: Page = {
     ...acts,
+    evaluateOnNewDocument: (script) => {
+      scripts.push(script)
+      return Promise.resolve()
+    },
     waitForSelector: async (s, o) => {
       if (s == options.missing) {
         throw new Error(`Waiting for selector \`${s}\` failed`)
       }
       let el = (await acts.waitForSelector(s, o))!
+      if (s == '#start' && options.webgl == 'press') {
+        return { ...el, tap: async () => (await el.tap(), draw()) }
+      }
       if (s != options.confirm) return el
       let tap = () =>
         new Promise<void>((dismiss) =>
@@ -189,6 +227,7 @@ let page = (
         } satisfies Message,
       )
       hear.get('pageerror')?.(new Error('page exception'))
+      if (options.webgl == 'load') draw()
       if (!options.loading) hear.get('domcontentloaded')?.(undefined)
       return options.loading
         ? Promise.reject(options.loading)
@@ -205,7 +244,12 @@ let page = (
   }
   let released: string[] = []
   let browsing: Browsing = {
-    acquire: () => Promise.resolve('session'),
+    acquire: (_signal, _keepAlive, lab) => {
+      labs.push(lab)
+      return lab && options.noLab
+        ? Promise.reject(new Error('no lab sessions'))
+        : Promise.resolve('session')
+    },
     connect: () => Promise.resolve(browser),
     release: (id) => {
       closed = true
@@ -224,6 +268,7 @@ let page = (
     closed: () => closed,
     released,
     log,
+    labs,
   }
 }
 
@@ -255,6 +300,47 @@ test('draft rendering captures loading diagnostics at the requested viewport and
   assertStringIncludes(result.errors[0], 'page exception')
   assertEquals(result.status, 200)
   assertEquals(p.closed(), true)
+})
+
+test('a preview takes a lab session only for a page refused WebGL', async () => {
+  let url = 'https://private.invalid/'
+  let flat = page()
+  let seen = await capture(flat.browsing, { url, view })
+  assertEquals([flat.labs, seen.softwareGL], [[false], undefined])
+  let game = page({ webgl: 'load' })
+  let drawn = await capture(game.browsing, { url, view })
+  assertEquals([game.labs, drawn.softwareGL], [[false, true], true])
+  assertEquals(drawn.console, [{ type: 'log', text: 'page ready' }])
+  assertEquals(game.released.length, 2)
+})
+
+test('steps are taken again for WebGL only where they write nothing live', async () => {
+  let url = 'https://private.invalid/'
+  let phone = { ...view, touch: true }
+  let steps = [{ tap: '#start' }, { tap: '#next' }]
+  let draft = page({ webgl: 'press' })
+  let drawn = await capture(draft.browsing, {
+    url,
+    view: phone,
+    steps,
+    repeatable: true,
+  })
+  assertEquals([draft.labs, drawn.softwareGL], [[false, true], true])
+  let live = page({ webgl: 'press' })
+  let flat = await capture(live.browsing, { url, view: phone, steps })
+  assertEquals(live.labs, [false])
+  assertEquals(live.log.filter((l) => l == 'tap #start').length, 1)
+  assertStringIncludes(flat.errors.join('\n'), 'not drawn here')
+})
+
+test('a preview is seen without its 3D when no lab session opens', async () => {
+  let game = page({ webgl: 'load', noLab: true })
+  let seen = await capture(game.browsing, {
+    url: 'https://private.invalid/',
+    view,
+  })
+  assertEquals([game.labs, seen.softwareGL], [[false, true, false], undefined])
+  assertStringIncludes(seen.errors.join('\n'), 'did not open')
 })
 
 test('a page opens with the cookies it was sent and answers its visible text', async () => {

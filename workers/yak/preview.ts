@@ -1387,7 +1387,8 @@ let preparedDraft = async (
 }
 
 // A page as yak-browser rendered it, held on the space's budget for the most
-// browser time a load and its check can take (@yaks/platform/browser-visit),
+// browser time a load and its check can take (@yaks/platform/browser-visit;
+// a page that draws WebGL is visited again, charged past the hold),
 // refused there in the directory's own transaction, and charged
 // the time it took, failing or not (model-spend.ts `onHold`). Opening a page
 // is safe to repeat, as a reload is, and a draft's steps write to its own
@@ -1423,7 +1424,7 @@ let rendering = async (
           }
           return await render(
             ctx.env,
-            visit,
+            { ...visit, repeatable: !live },
             (duration) => {
               spent(browserDollars(duration))
               return Promise.resolve()
@@ -1476,6 +1477,10 @@ let rendering = async (
           ? 'The page was still loading when captured.\n'
           : rendered.loading == 'data'
           ? 'A page data request was still pending when captured.\n'
+          : ''
+      }${
+        rendered.softwareGL
+          ? 'Its WebGL was drawn on the CPU, so it is slower here than on a device: read no frame rate off it.\n'
           : ''
       }Text: ${JSON.stringify(text)}\n${
         rendered.elements?.length

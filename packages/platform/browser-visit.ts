@@ -267,6 +267,9 @@ export type Visit = {
   /** Sample a scripted scroll after taking the screenshot, twice when over
    * budget (browser-scroll.ts `steady`). */
   scroll?: boolean
+  /** Its steps may be taken again, as a draft's may: they write nothing
+   * live. */
+  repeatable?: boolean
   /** Skip the final image while still running steps and reading diagnostics. */
   screenshot?: boolean
   /** The document `url` answers with, in place of the one its site serves:
@@ -338,6 +341,7 @@ export type Page = {
     features: { name: string; value: string }[],
   ): Promise<void>
   setCookie(...cookies: Cookie[]): Promise<void>
+  evaluateOnNewDocument(script: string): Promise<unknown>
   setRequestInterception(on: boolean): Promise<void>
   goto(url: string, options: {
     waitUntil: 'domcontentloaded'
@@ -403,8 +407,8 @@ export type Session = {
  */
 export type Browsing = Omit<Sessions<Browser>, 'acquire'> & {
   /** A `lab` session is the one kind of Cloudflare's browser that draws WebGL,
-   * on the CPU. It is experimental, so only a visit that isn't a preview,
-   * an agent looking at a page, asks for one. */
+   * on the CPU. It is experimental, so a preview asks for one only once its
+   * page was refused WebGL; a visit that isn't a preview always does. */
   acquire(
     signal: AbortSignal,
     keepAlive: number,
@@ -458,6 +462,8 @@ export type Rendered = {
   /** How the page fits its window's width, with the accessibility check. */
   fit?: Fit
   duration: number
+  /** A preview whose WebGL was drawn on the CPU, in a lab session. */
+  softwareGL?: true
 }
 /** One load or move on the page, in milliseconds: `load` is the document's
  * first, from asking to its content loaded; `yak-page` a move between
@@ -870,9 +876,10 @@ export let waiting = (
  */
 export let allowed = (
   { steps = [], audit }: Pick<Visit, 'steps' | 'audit'>,
+  lab = audit === false,
 ): number =>
-  RENDER + loadTime({ audit }) - LOAD + steps.length * STEP +
-  steps.filter((s) => 'open' in s).length * loadTime({ audit })
+  RENDER + loadTime(lab) - LOAD + steps.length * STEP +
+  steps.filter((s) => 'open' in s).length * loadTime(lab)
 
 /** How long the kernel waits for yak-browser to answer a browse visit: the
  * browser's opening, the visit's work and waits, and the reply's way back. */
@@ -886,16 +893,20 @@ export let waitRoom = (visit: Pick<Visit, 'view' | 'steps'>): number =>
   Math.min(MOST, waiting(visit))
 
 /** How long a visit may take in the browser: its work and its waits. */
-export let visitTime = (visit: Pick<Visit, 'view' | 'steps'>): number =>
-  allowed(visit) + waitRoom(visit)
+export let visitTime = (
+  visit: Pick<Visit, 'view' | 'steps' | 'audit'>,
+  lab?: boolean,
+): number => allowed(visit, lab) + waitRoom(visit)
 
 /** Render time reserved for a preview, including its accessibility check. */
-export let previewTime = (visit: Visit) =>
-  visitTime(visit) + CHECK + READ + (visit.scroll ? 2 * SCROLL_READ : 0)
+export let previewTime = (visit: Visit, lab?: boolean) =>
+  visitTime(visit, lab) + CHECK + READ + (visit.scroll ? 2 * SCROLL_READ : 0)
 
-/** Allow time for the binding, opening a browser, and cleanup too. */
+/** Allow time for the binding, opening a browser, and cleanup too, and for
+ * the second visit a page that draws WebGL takes. */
 export let previewReply = (visit: Visit) =>
-  OPEN + previewTime(visit) + RELEASE + 2_500
+  OPEN + previewTime(visit) + RELEASE +
+  OPEN + previewTime(visit, true) + RELEASE + 2_500
 
 // How long a push waits for DevTools to name the site's service workers.
 let REGISTERED = 2_000
@@ -903,11 +914,24 @@ let REGISTERED = 2_000
 // How long a step waits for the element it names to appear.
 export let FIND = 5_000
 let LOAD = 10_000
-// A look (no audit) waits longer: a 3D game that draws while it starts draws
-// on the CPU there, and Mossvale's startup took 18 s.
-let LOOK_LOAD = 45_000
-let loadTime = ({ audit }: Pick<Visit, 'audit'>) =>
-  audit === false ? LOOK_LOAD : LOAD
+// A lab session waits longer: a 3D game that draws while it starts draws on
+// the CPU there, and Mossvale's startup took 18 s.
+let LAB_LOAD = 45_000
+let loadTime = (lab: boolean) => lab ? LAB_LOAD : LOAD
+
+// A standard session answers null for a WebGL context, and the page says so
+// here, on its console, for the visit to take to a lab session.
+let NO_WEBGL = 'yak: this browser refused a WebGL context'
+let WEBGL_PROBE = `for (let Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
+  let get = Canvas.prototype.getContext
+  let say = console.debug.bind(console)
+  Canvas.prototype.getContext = function (kind, ...rest) {
+    let context = get.call(this, kind, ...rest)
+    if (!context && String(kind).includes('webgl')) say('${NO_WEBGL}')
+    return context
+  }
+}`
+class NoWebGL extends Error {}
 
 let waitExpired = (summary: string, detail?: string) =>
   new CallError('browser_wait_expired', summary, detail)
@@ -1679,8 +1703,20 @@ let answered = async (
 
 let loaded = async (
   browser: Browser,
-  { url, view, cookies = [], steps = [], allow = [], audit, html, screenshot }:
-    Visit,
+  {
+    url,
+    view,
+    cookies = [],
+    steps = [],
+    allow = [],
+    audit,
+    html,
+    screenshot,
+    repeatable,
+  }: Visit,
+  /** Whether the session is a lab one, and whether to watch for a page
+   * refused WebGL, which ends this visit for one in a lab session. */
+  { lab, probe }: { lab: boolean; probe: boolean },
   ms: number,
   time: Clock,
   report: (error: unknown) => void,
@@ -1748,8 +1784,10 @@ let loaded = async (
         let path = sameOriginPath(origin, request.url())
         if (path) networkError(`${failure} for ${path}`)
       })
+      let refused = false
       page.on('console', (m) => {
-        if (console.length < 100 && !edge(m)) {
+        if (probe && m.text() == NO_WEBGL) refused = true
+        else if (console.length < 100 && !edge(m)) {
           console.push({ type: m.type(), text: m.text().slice(0, 2000) })
         }
       })
@@ -1763,6 +1801,7 @@ let loaded = async (
       page.on('error', error)
       let settle = view.settle ? settling(page, time) : undefined
       signal.throwIfAborted()
+      if (probe) await page.evaluateOnNewDocument(WEBGL_PROBE)
       await page.setViewport(viewport(view))
       signal.throwIfAborted()
       await throttled(page, view, url)
@@ -1795,7 +1834,7 @@ let loaded = async (
         status = await navigation.go(() =>
           page.goto(url, {
             waitUntil: 'domcontentloaded',
-            timeout: loadTime({ audit }),
+            timeout: loadTime(lab),
           })
         )
       } catch (e) {
@@ -1803,13 +1842,13 @@ let loaded = async (
         if (
           e instanceof Error &&
           e.message ===
-            `Navigation timeout of ${loadTime({ audit })} ms exceeded`
+            `Navigation timeout of ${loadTime(lab)} ms exceeded`
         ) {
           let response = navigation.status()
           if (audit === false || response == null) {
             throw new NavigationTimeout(
               `The main document did not reach DOMContentLoaded within ${
-                loadTime({ audit }) / 1000
+                loadTime(lab) / 1000
               } seconds.`,
               { cause: e },
             )
@@ -1888,8 +1927,16 @@ let loaded = async (
             : 'The browser could not load the page. Browser steps did not run.',
         )
       }
+      // A second visit takes the steps again, so it is taken only while
+      // none has acted on anything live.
+      let acted = false
+      let redraw = () => {
+        if (refused && (repeatable || !acted)) throw new NoWebGL()
+      }
       for (let [i, step] of (canAct ? steps : []).entries()) {
         signal.throwIfAborted()
+        redraw()
+        acted ||= !('wait' in step || 'shot' in step)
         if (!('wait' in step)) await ready()
         let at = `Step ${i + 1}`
         waitingFor(`taking step ${i + 1}`)
@@ -1914,7 +1961,7 @@ let loaded = async (
             status = await navigation.go(() =>
               page.goto(address, {
                 waitUntil: 'domcontentloaded',
-                timeout: loadTime({ audit }),
+                timeout: loadTime(lab),
               })
             )
           } catch (e) {
@@ -1983,6 +2030,8 @@ let loaded = async (
             navigation.go,
           )
         } catch (e) {
+          // What a step waits for may be what a refused WebGL never drew.
+          if (e instanceof ElementWaitExpired) redraw()
           if (
             e instanceof CallError || e instanceof ElementWaitExpired ||
             closed(e)
@@ -2008,6 +2057,12 @@ let loaded = async (
         }
       }
       if (!partial) await ready()
+      redraw()
+      if (refused) {
+        errors.push(
+          "The page asked for WebGL after a step, so it is not drawn here: the released app's steps are not taken twice. Preview a draft to see it.",
+        )
+      }
       waitingFor('reading the trace')
       let trace = await traced?.()
       signal.throwIfAborted()
@@ -2118,92 +2173,120 @@ export let capture = async (
   }: Partial<SessionOptions> & { screens?: Screens; files?: MockupAssets } = {},
 ): Promise<Rendered> => {
   let start = time.now()
-  let opening = start + OPEN
-  let render = visitTime(visit)
-  let end = opening + render
-  let left = () => end - time.now()
   let preview = visit.audit !== false
-  // Planned waits send no DevTools commands. Keep the browser alive for the
-  // full visit budget; withSession still closes it as soon as we finish.
-  let keepAlive = Math.max(
-    30_000,
-    OPEN + Math.ceil(render) + (preview ? CHECK : 0) + READ + RELEASE,
-  )
-  let sessions: Sessions<Browser> = {
-    ...browsing,
-    acquire: (signal) => browsing.acquire(signal, keepAlive, !preview),
-  }
   let browserTiming = { opening: 0, page: 0, diagnostics: 0, waited: 0 }
   let opened = false
-  let attempt = (openBy: number) => {
-    opened = false
-    let began = time.now()
-    return withSession(sessions, openBy, time, {
-      hold,
-      report,
-      progress: screens?.progress,
-    }, async (browser) => {
-      opened = true
-      browserTiming.opening += time.now() - began
-      let pageAt = time.now()
-      await screens?.reset()
-      let { page, traced = [], ...shot } = await loaded(
-        browser,
-        visit,
-        Math.min(render, left()),
-        time,
-        report,
-        (ms) => browserTiming.waited += ms,
-        screens,
-        files,
-      ).finally(() => browserTiming.page += time.now() - pageAt)
-      let readingAt = time.now()
-      screens?.progress("reading the page's text and timings")
-      let read = await checked(
-        page,
-        visit.audit === false ? null : browsing.axe,
-        time,
-        // A read past its deadline is the visited page holding its thread
-        // or Cloudflare's browser answering late, and the caller is told on
-        // the answer's errors. Only a read that broke is a fault of ours.
-        (e) => {
-          if (
-            !(e instanceof BrowserTimeout || preview && interruption(e))
-          ) report(e)
-          if (shot.errors.length < 100) shot.errors.push(message(e))
-        },
-        !!visit.scroll && !shot.loading && shot.status >= 200 &&
-          shot.status < 300,
-        preview,
-      )
-      browserTiming.diagnostics += time.now() - readingAt
-      return {
-        ...shot,
-        ...read,
-        ...traced.length ? { timings: [...read.timings ?? [], ...traced] } : {},
-      }
-    }).finally(() => {
-      if (!opened) browserTiming.opening += time.now() - began
-    })
-  }
-  let retryable = (e: unknown) => {
-    if (e instanceof BrowserClosed) {
-      return !visit.steps?.some((step) => !('wait' in step || 'shot' in step))
+  // One visit in a session of the kind `lab` names, tried again in a fresh
+  // one when the first was the browser's failure.
+  let visited = async (lab: boolean, probe: boolean) => {
+    let opening = time.now() + OPEN
+    let render = visitTime(visit, lab)
+    let end = opening + render
+    let left = () => end - time.now()
+    // Planned waits send no DevTools commands. Keep the browser alive for the
+    // full visit budget; withSession still closes it as soon as we finish.
+    let keepAlive = Math.max(
+      30_000,
+      OPEN + Math.ceil(render) + (preview ? CHECK : 0) + READ + RELEASE,
+    )
+    let sessions: Sessions<Browser> = {
+      ...browsing,
+      acquire: (signal) => browsing.acquire(signal, keepAlive, lab),
     }
-    // A session that never opened ran none of the visit, so any visit may
-    // try a fresh one: Cloudflare's browser is sometimes slow to allocate.
-    if (!opened && e instanceof BrowserTimeout) return true
-    return preview && e instanceof NavigationTimeout
+    let attempt = (openBy: number) => {
+      opened = false
+      let began = time.now()
+      return withSession(sessions, openBy, time, {
+        hold,
+        report,
+        progress: screens?.progress,
+      }, async (browser) => {
+        opened = true
+        browserTiming.opening += time.now() - began
+        let pageAt = time.now()
+        await screens?.reset()
+        let { page, traced = [], ...shot } = await loaded(
+          browser,
+          visit,
+          { lab, probe },
+          Math.min(render, left()),
+          time,
+          report,
+          (ms) => browserTiming.waited += ms,
+          screens,
+          files,
+        ).finally(() => browserTiming.page += time.now() - pageAt)
+        let readingAt = time.now()
+        screens?.progress("reading the page's text and timings")
+        let read = await checked(
+          page,
+          visit.audit === false ? null : browsing.axe,
+          time,
+          // A read past its deadline is the visited page holding its thread
+          // or Cloudflare's browser answering late, and the caller is told on
+          // the answer's errors. Only a read that broke is a fault of ours.
+          (e) => {
+            if (
+              !(e instanceof BrowserTimeout || preview && interruption(e))
+            ) report(e)
+            if (shot.errors.length < 100) shot.errors.push(message(e))
+          },
+          !!visit.scroll && !shot.loading && shot.status >= 200 &&
+            shot.status < 300,
+          preview,
+        )
+        browserTiming.diagnostics += time.now() - readingAt
+        return {
+          ...shot,
+          ...read,
+          ...traced.length
+            ? { timings: [...read.timings ?? [], ...traced] }
+            : {},
+        }
+      }).finally(() => {
+        if (!opened) browserTiming.opening += time.now() - began
+      })
+    }
+    let retryable = (e: unknown) => {
+      if (e instanceof BrowserClosed) {
+        return !visit.steps?.some((step) => !('wait' in step || 'shot' in step))
+      }
+      // A session that never opened ran none of the visit, so any visit may
+      // try a fresh one: Cloudflare's browser is sometimes slow to allocate.
+      if (!opened && e instanceof BrowserTimeout) return true
+      return preview && e instanceof NavigationTimeout
+    }
+    try {
+      return await attempt(opening)
+    } catch (e) {
+      if (left() <= CONNECT || !retryable(e)) throw e
+      if (e instanceof BrowserClosed) report(e)
+      return await attempt(Math.min(end, time.now() + OPEN))
+    }
+  }
+  // The visit again for a page refused WebGL, in a lab session. That browser
+  // is experimental: one that won't open leaves the page seen without it.
+  let drawn = async (): Promise<Omit<Rendered, 'duration'>> => {
+    try {
+      return { ...await visited(true, false), softwareGL: true }
+    } catch (e) {
+      if (opened) throw e
+      report(e)
+      let seen = await visited(false, false)
+      seen.errors.push(
+        "Cloudflare's browser that draws WebGL did not open, so the page's 3D is not drawn here. Preview again later.",
+      )
+      return seen
+    }
   }
   let result: Omit<Rendered, 'duration'>
   let duration: number
   try {
     try {
-      result = await attempt(opening)
+      result = await visited(!preview, preview)
     } catch (e) {
-      if (left() <= CONNECT || !retryable(e)) throw e
-      if (e instanceof BrowserClosed) report(e)
-      result = await attempt(Math.min(end, time.now() + OPEN))
+      if (!(e instanceof NoWebGL)) throw e
+      result = await drawn()
     }
   } catch (e) {
     if (e instanceof NavigationTimeout) {
