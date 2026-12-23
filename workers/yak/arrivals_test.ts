@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 // Where each person came from when they signed up (T-154825), through the
 // whole kernel: a home page with a campaign's link, an app's badge, an
 // assistant's connector, an invitation (credited to whoever sent it), a
@@ -18,10 +19,10 @@ import {
   signIn,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import { arrivals, forgotten } from './arrivals.ts'
+import { arrivals, forgotten } from '@yaks/platform/arrivals'
 import { KERNEL } from '@yaks/platform/meta'
 import { line } from '@yaks/query'
-import { COOKIE as CAME } from './arrival.ts'
+import { COOKIE as CAME } from '@yaks/platform/platform-arrival'
 import { REFERRAL } from '@yaks/platform/referral-link'
 import { COOKIE } from '@yaks/platform/token'
 import { START } from './newcomer.ts'
@@ -135,7 +136,7 @@ let referrals = await meta(env).query(
 ) as Row[]
 
 test('one read lists each new person since a time and where they came from', async () => {
-  let read = (await arrivals(env, since)).map(
+  let read = (await arrivals(ledgerOf(env), since)).map(
     ({ who, door, page, campaign, slug, assistant, invited }) => ({
       who,
       door,
@@ -176,7 +177,7 @@ test('each was marked a sign-up, once they had a space', async () => {
       r.entity.eid
     ),
   )
-  let listed = await arrivals(env, since)
+  let listed = await arrivals(ledgerOf(env), since)
   equal(listed.filter((p) => !marked.has(p.person)), [])
 })
 
@@ -193,9 +194,9 @@ test('a sign-up by an invitation, or on a browser that opened an invite link by 
 })
 
 test('a sign-up before the time is not listed', async () => {
-  equal((await arrivals(env, new Date().toISOString())).length, 0)
+  equal((await arrivals(ledgerOf(env), new Date().toISOString())).length, 0)
   equal(
-    (await arrivals(env, '2000-01-01T00:00:00.000Z')).some((p) =>
+    (await arrivals(ledgerOf(env), '2000-01-01T00:00:00.000Z')).some((p) =>
       p.who == 'owner@example.com'
     ),
     true,
@@ -379,7 +380,9 @@ test('a member’s public address credits their sign-up and first-app month with
     (await friendsOf(k.dir, person)).some((f) => f.person == sharer.person),
     false,
   )
-  let record = (await arrivals(env, since)).find((p) => p.person == person)!
+  let record = (await arrivals(ledgerOf(env), since)).find((p) =>
+    p.person == person
+  )!
   equal(record.invited, sharer.email)
   ok(cameSays(record).includes(`brought by ${sharer.email}`))
 
@@ -418,7 +421,7 @@ test('an ad visit that no sign-up follows keeps its user agent for a day', async
     return eid
   }
   let old = await came(30), fresh = await came(1)
-  await forgotten(env, at)
+  await forgotten(ledgerOf(env), at)
   let kept = async (eid: string) => {
     let [row] = await meta(env).query(
       line`.entity.eid=${eid}&.arrived`,

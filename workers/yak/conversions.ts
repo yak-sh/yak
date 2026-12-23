@@ -8,7 +8,7 @@
 // that tells it one conversion, or none where it is not set up. ads.ts names
 // the networks yaks.app tells.
 import type { Env } from './env.ts'
-import type { Conversion } from './arrival.ts'
+import type { Conversion } from '@yaks/platform/platform-arrival'
 import { caught } from '@yaks/workerd/defects'
 
 export type Network = {

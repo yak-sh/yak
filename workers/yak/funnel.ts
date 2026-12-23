@@ -15,8 +15,8 @@ import { fromOurs } from './page-report.ts'
 import { isPerson } from '@yaks/platform/visitor'
 import { CHECK, isFleetAddress } from '@yaks/platform/bots'
 import { FUNNEL, stepOf, type Visited } from './view-point.ts'
-import { arrival, cameFrom, checked } from './arrival.ts'
-import { VARIANTS } from './variant.ts'
+import { arrival, cameFrom, checked } from '@yaks/platform/platform-arrival'
+import { VARIANTS } from '@yaks/platform/variant'
 import { PAGE } from '@yaks/platform/routes'
 import {
   BUTTON,

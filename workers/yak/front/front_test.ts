@@ -11,7 +11,7 @@ import { within } from '@yaks/fp'
 import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
-import type { Conversion } from '../arrival.ts'
+import type { Conversion } from '@yaks/platform/platform-arrival'
 import {
   ADMIN_BROWSE,
   BROWSE,

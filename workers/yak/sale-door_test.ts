@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
@@ -18,8 +19,8 @@ import * as sell from './sell.ts'
 import { protectedSale } from '@yaks/platform/sale-private'
 import { GRANT, owning } from './dispatch.ts'
 import { COOKIE, seal } from '@yaks/platform/token'
-import { claimed } from './attribution.ts'
-import { minted } from './session.ts'
+import { claimed } from '@yaks/platform/attribution'
+import { browserOf, minted } from './session.ts'
 import { artifactPermit, protectedArtifact } from '@yaks/platform/sale-private'
 import { sha256 } from '@yaks/graph/sha256'
 
@@ -280,7 +281,11 @@ let continuedAs = async (person: string) => {
   let request = new Request('https://yaks.app/', {
     headers: { cookie: guestCookie },
   })
-  await claimed(request, guests.env, person)
+  await claimed(
+    ledgerOf(guests.env),
+    await browserOf(request, guests.env.SESSION_SECRET, guests.env),
+    person,
+  )
   return (await minted(request, guests.env, SECRET, person)).split(';')[0]
 }
 let continuedCookie = await continuedAs(ANA)

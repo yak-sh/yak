@@ -22,30 +22,48 @@ import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { line } from '@yaks/query'
-import type { Arrived } from './arrival.ts'
-import { type Directory, idOf, type Row, testIs } from './directory.ts'
-import type { Namespace } from '@yaks/durable-object/door'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
-import { hear, type Tell } from './owner-news.ts'
-import { url as hostUrl } from '@yaks/platform/host'
-import { joinedBy } from './arrival.ts'
-import { step } from './funnel.ts'
-import { told } from './ads.ts'
-import type { Env as Whole } from './env.ts'
-import { joined, namedOf, type Row as NewsRow } from '@yaks/platform/owner-news'
+import { type Arrived, type Conversion, joinedBy } from './platform-arrival.ts'
+import { type Account, testIs } from './bots.ts'
+import { type Id, idOf } from './listing.ts'
+import type { Ledger } from './visits.ts'
 
-type Env = { STORE: Namespace }
+type Row = Account & {
+  entity: { eid: string }
+  doc?: { title?: string | null } | null
+  app?: { slug?: string | null }
+  arrived?: Omit<Arrived, 'app' | 'inviter' | 'agent' | 'clicked'> & {
+    app?: Id | null
+    inviter?: Id | null
+    agent?: string | null
+    clicked?: string | null
+  }
+  signed_up?: { at?: string }
+  signed_in?: unknown
+  referral?: { inviter?: Id | null; invitee: Id }
+}
+
+type SignUpEffects = {
+  url: string
+  count: (
+    seen: {
+      who: string | null
+      campaign?: string
+      page?: string
+      test: boolean
+    },
+  ) => void
+  tell: (ad: Conversion) => Promise<unknown>
+  hear?: (person: string) => Promise<unknown>
+}
 
 /** Keep where `person` came from, unless something already says: a person
  * arrives once, by the first door they came in by. */
 export let welcomed = async (
-  env: Env,
+  store: Ledger,
   person: string,
   arrived: Arrived,
   source?: string,
 ) => {
-  let store = meta(env)
   let [row] = await store.query(
     line`.entity.eid=${person}&.person&?arrived&?signed_in`,
   )
@@ -60,7 +78,7 @@ export let welcomed = async (
           $was: { arrived: { at: null }, signed_in: { at: null } },
         }
         : {},
-    } as Bundle], KERNEL)
+    } as Bundle])
   } catch (error) {
     if (!(error instanceof Stale)) throw error
   }
@@ -74,8 +92,7 @@ let KEPT = 23 * 60 * 60_000
  * ad more than a day ago: it is kept for what the ad's network is told of a
  * sign-up (`signedUp`), and no sign-up followed. Run by the hourly meter
  * (jobs.ts). */
-export let forgotten = async (env: Env, now = new Date()) => {
-  let store = meta(env)
+export let forgotten = async (store: Ledger, now = new Date()) => {
   let rows = await store.query(
     line`.person&.arrived.agent&.arrived.at<${
       new Date(now.getTime() - KEPT).toISOString()
@@ -87,7 +104,6 @@ export let forgotten = async (env: Env, now = new Date()) => {
       entity: { eid: entity.eid },
       arrived: { agent: null, clicked: null },
     } as Bundle)),
-    KERNEL,
   )
 }
 
@@ -100,11 +116,10 @@ export let forgotten = async (env: Env, now = new Date()) => {
  * until they start building.
  */
 export let signedUp = async (
-  env: Whole,
+  store: Ledger,
   person: string,
-  dir?: Pick<Directory, 'platform' | 'owners'>,
+  effects: SignUpEffects,
 ) => {
-  let store = meta(env)
   let [row] = await store.query(
     line`.entity.eid=${person}&.person&.started&.arrived&?email&?phone&?newcomer&?test&?signed_up`,
   ) as Row[]
@@ -116,7 +131,7 @@ export let signedUp = async (
       signed_up: { at: new Date().toISOString() },
       ...came.agent ? { arrived: { agent: null, clicked: null } } : {},
       $was: { signed_up: { at: null } },
-    } as Bundle], KERNEL)
+    } as Bundle])
   } catch (error) {
     if (error instanceof Stale) return
     throw error
@@ -124,7 +139,7 @@ export let signedUp = async (
   // As a step a request takes is counted: a script's counts nothing.
   let test = testIs(row) || came.client == 'test'
   if (test || !came.client || came.client == 'browser') {
-    step(env, 'signup', undefined, {
+    effects.count({
       who: row.email?.address ?? null,
       campaign: came.campaign,
       page: came.page,
@@ -133,10 +148,10 @@ export let signedUp = async (
   }
   let ad = joinedBy(
     { ...came, agent: came.agent ?? undefined, clicked: came.clicked ?? '' },
-    { id: crypto.randomUUID(), url: hostUrl(env, '/') },
+    { id: crypto.randomUUID(), url: effects.url },
   )
-  if (ad) await told(env, ad)
-  if (env.BUILDER) await heardJoin(env, person, { dir })
+  if (ad) await effects.tell(ad)
+  await effects.hear?.(person)
 }
 
 /** One person who signed up, where they came from, and who they are: their
@@ -154,9 +169,9 @@ export type SignUp = Arrived & {
 let whoOf = (r?: Row) =>
   r?.email?.address ?? r?.phone?.number ?? r?.doc?.title ?? ''
 
-let rowsOf = async (env: Env, eids: string[]) =>
+let rowsOf = async (store: Ledger, eids: string[]) =>
   eids.length
-    ? await meta(env).query(
+    ? await store.query(
       stringify(and(eq('entity.eid', list(...eids)), every())),
     ) as Row[]
     : []
@@ -167,8 +182,10 @@ let rowsOf = async (env: Env, eids: string[]) =>
  * nor has anybody with no space of their own, and test accounts and agents'
  * checks (@yaks/platform/bots `testIs`) are not people: all are left out.
  */
-export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {
-  let store = meta(env)
+export let arrivals = async (
+  store: Ledger,
+  since: string,
+): Promise<SignUp[]> => {
   let [marked, unmarked] = await Promise.all([
     store.query(
       line`.person&.signed_up.at>=${since}&.arrived&?email&?phone&?doc&?newcomer&?test`,
@@ -179,29 +196,20 @@ export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {
     ),
   ]) as Row[][]
   return signUpsOf(
-    env,
+    store,
     [...marked, ...unmarked].filter((r) => (r.email || r.phone) && !testIs(r)),
   )
 }
 
-/** Tell yaks.app's owners that `person` signed up, and where they came from
- * (owner-news.ts): nothing for a test account. */
-export let heardJoin = (
-  env: Whole,
-  person: string,
-  to: { send?: Tell; dir?: Pick<Directory, 'platform' | 'owners'> } = {},
-) =>
-  hear(env, [person], async (rows) => {
-    let row = rows.get(person)! as Row
-    let [came] = row.arrived ? await signUpsOf(env, [row]) : []
-    return joined(person, namedOf(row as NewsRow), came ?? null)
-  }, to)
+/** The sign-up details an owners' notice carries, if the row has an arrival. */
+export let signupOf = async (store: Ledger, row: Row): Promise<SignUp | null> =>
+  row.arrived ? (await signUpsOf(store, [row]))[0] ?? null : null
 
 // Each of `people`, who signed up, with where they came from, oldest first.
-let signUpsOf = async (env: Env, people: Row[]): Promise<SignUp[]> => {
+let signUpsOf = async (store: Ledger, people: Row[]): Promise<SignUp[]> => {
   let eids = people.map((r) => r.entity.eid)
   let referrals = eids.length
-    ? await meta(env).query(
+    ? await store.query(
       stringify(and(eq('referral.invitee', list(...eids)), every())),
     ) as Row[]
     : []
@@ -213,7 +221,7 @@ let signUpsOf = async (env: Env, people: Row[]): Promise<SignUp[]> => {
     ),
   )
   let named = new Map(
-    (await rowsOf(env, [
+    (await rowsOf(store, [
       ...new Set(
         people.flatMap((r) => {
           let a = r.arrived!

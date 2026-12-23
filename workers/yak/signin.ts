@@ -570,7 +570,7 @@ export type Arrival = {
   person?: string
   space?: string
   source?: string
-  arrived?: import('./arrival.ts').Arrived
+  arrived?: import('@yaks/platform/platform-arrival').Arrived
   /** The visitor typing it (`visitor`), whose wrong guesses are counted
    * across every address (`barred`). */
   from?: string
@@ -703,7 +703,7 @@ let arrivedIn = (
 export type Person = PersonName & {
   entity: { eid: string }
   signed_in?: { at?: string; via?: Via; first?: string }
-  arrived?: import('./arrival.ts').Arrived
+  arrived?: import('@yaks/platform/platform-arrival').Arrived
 }
 
 /**

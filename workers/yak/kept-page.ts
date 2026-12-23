@@ -27,7 +27,7 @@ import {
   uploaded,
 } from '@yaks/platform/kept'
 import type { Fetcher } from './env.ts'
-import { PATHS } from './variant.ts'
+import { PATHS } from '@yaks/platform/variant'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
 import { appReferralLink } from '@yaks/platform/app-referral'

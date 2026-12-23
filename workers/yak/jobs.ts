@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 // The platform's own jobs, which only the directory runs: each sweep its wake
 // row's kind names, and a held number's month. A platform facet's rule asks
 // for one by name (@yaks/platform/lent `job`), and the directory's Store lends
@@ -141,8 +142,8 @@ export let jobs: Record<string, Job> = {
       await met.settle(env, now.getTime())
       let { expireReferences } = await import('@yaks/platform/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
-      let { forgotten } = await import('./arrivals.ts')
-      await forgotten(env, now)
+      let { forgotten } = await import('@yaks/platform/arrivals')
+      await forgotten(ledgerOf(env), now)
     }),
   phone_release: async (env, row) => {
     let { finishRelease } = await import('./number-release.ts')

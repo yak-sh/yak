@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 // A stranger signs in on an app's own page at the business's own domain
 // (@yaks/platform/signin-page, D-523): the address, the code from the letter,
 // then `me()` on that host, with nothing asked of yaks.app. The same page on
@@ -15,7 +16,7 @@ import { PROVIDERS } from './oidc.ts'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { arrivals } from './arrivals.ts'
+import { arrivals } from '@yaks/platform/arrivals'
 import { FUNNEL } from './view-point.ts'
 import { events } from './operator-event-probe.ts'
 
@@ -173,7 +174,7 @@ test("an app's customer is a yaks.app sign-up only once they have a space", asyn
     return lines.join('\n').split(`${email} joined yaks.app`).length - 1
   }
   let listed = async () =>
-    (await arrivals(env, since)).filter((p) => p.who == email)
+    (await arrivals(ledgerOf(env), since)).filter((p) => p.who == email)
       .map((p) => [p.door, p.slug])
   let before = signups()
 

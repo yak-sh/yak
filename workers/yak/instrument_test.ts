@@ -11,7 +11,7 @@ import { authenticating } from './graph.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { assertRejects, assertThrows } from '@std/assert'
 import { Denied } from '@yaks/member'
-import { attributed } from './attribution.ts'
+import { attributed } from '@yaks/platform/attribution'
 import { browserOf, SESSION } from './session.ts'
 import { COOKIE, seal } from '@yaks/platform/token'
 

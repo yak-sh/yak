@@ -21,11 +21,11 @@
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
 // and an ad network is told of a visit its click brought (conversions.ts).
 // The edge front uses the same arrival and referral handling.
-import { classed, isPerson } from '@yaks/platform/visitor'
+import { classed, isPerson } from './visitor.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
-import { CHECK } from '@yaks/platform/bots'
+import { CHECK } from './bots.ts'
 import { shown, VARIANTS } from './variant.ts'
-import { cookieValue } from '@yaks/platform/cookie'
+import { cookieValue } from './cookie.ts'
 import {
   appIn,
   inviteAt,
@@ -33,8 +33,8 @@ import {
   type Referred,
   referred as referralOf,
   refKept,
-} from '@yaks/platform/referral-link'
-import { attributionTag } from '@yaks/platform/arrival'
+} from './referral-link.ts'
+import { attributionTag } from './arrival.ts'
 
 /** The cookie an arrival is kept in, apart from the session's. */
 export let COOKIE = 'yak_came'

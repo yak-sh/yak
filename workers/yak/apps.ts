@@ -3,7 +3,7 @@ import type { Given, Handed } from '@yaks/platform/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { carried, fitted, unpacked } from '@yaks/platform/arrival'
-import { browsersOf } from './attribution.ts'
+import { browsersOf } from '@yaks/platform/attribution'
 import {
   firstImport,
   poured,
@@ -212,8 +212,10 @@ import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
+  domainOf,
   newcomer,
   nobody,
+  SESSION,
   sessionPerson,
   sessionReading,
   titling,
@@ -304,6 +306,7 @@ import {
   caught,
   defect,
   failing,
+  invocationKey,
   onFile,
   refusing,
 } from '@yaks/workerd/defects'
@@ -325,13 +328,13 @@ import {
   visitOf,
 } from '@yaks/platform/visits'
 import {
-  ledgerOf,
   offeredSource,
   ownOf,
   releaseFor,
   tellBorn,
   toldStores,
-} from './visit.ts'
+} from '@yaks/platform/visit-serving'
+import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
 import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
@@ -355,6 +358,8 @@ import {
 } from '@yaks/platform/installs'
 import { lasting, paged, paging, type Reaches } from './page-token.ts'
 import { opens, reaching } from './attached.ts'
+
+let visitReads = { scope: invocationKey, hold: background }
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
 // `deno check` reads the Worker without @cloudflare/workers-types (env.ts).
@@ -1665,7 +1670,7 @@ let appDoor = async (
         ? releasedBytes(req, env, asset, cache)
         : json(404, 'no_such_file')
     }
-    let offered = await inRelease(await offeredSource(dir, app))
+    let offered = await inRelease(await offeredSource(dir, app, visitReads))
     if (offered) return releasedBytes(req, env, offered, cache)
     if (!current || app.worker === '') return refuse('not_a_reader')
     let url = new URL(req.url)
@@ -1740,7 +1745,8 @@ let appDoor = async (
         publicPath(await releaseServing(env, source), name)
     }
     if (
-      !mayUse && source != await offeredSource(dir, app) && !await open()
+      !mayUse && source != await offeredSource(dir, app, visitReads) &&
+      !await open()
     ) {
       let url = new URL(req.url)
       url.pathname = url.pathname.slice(0, -`/api${path}`.length) +
@@ -3186,7 +3192,13 @@ let appFetch = (
       remember,
     )
     return timed(
-      told(stamped(req, remember ? toldStores(req, res, env) : res), c),
+      told(
+        stamped(
+          req,
+          remember ? toldStores(req, res, domainOf(req, env), SESSION) : res,
+        ),
+        c,
+      ),
       c,
     )
   })
@@ -3514,7 +3526,7 @@ let appAccess = async (
     grant && grant.store != store &&
     revisited(storeName(space, app), app, grant.store)
   ) {
-    let release = await releaseFor(dir, app)
+    let release = await releaseFor(dir, app, visitReads)
     app = revisited(storeName(space, app), app, grant.store, release)!
     store = minted = grant.store
     let visitor = onSample(app) ? grant!.visitor : null
@@ -3630,7 +3642,7 @@ let appAccess = async (
   if (path.startsWith('/api/') && !itsApp(who, app)) {
     if (person && who.person == person) who = { ...who, title: routing.title }
     let browsers = browserClaims(routing, person, who)
-    who = browsers ? { ...who, browsers } : await browsersOf(env, who)
+    who = browsers ? { ...who, browsers } : await browsersOf(ledgerOf(env), who)
   }
   // And the page's own address for its relative URLs: a sandboxed page's
   // carries a token for whoever loaded it, dying with their cookie.
@@ -3702,8 +3714,14 @@ let appAccess = async (
   if (!itself && !walls && visitable(app, who) && !formPath(path, req)) {
     let [own, release, invited] = await c.time('visit', () =>
       Promise.all([
-        ownOf(env, visitor, who.via!, app!.eid),
-        releaseFor(dir, app!),
+        ownOf(
+          ledgerOf(env),
+          visitor,
+          who.via!,
+          app!.eid,
+          newcomer(visitor, who.via!),
+        ),
+        releaseFor(dir, app!, visitReads),
         who.person
           ? Promise.all([
             waiting(dir, space!, app!, who.person, 'not_a_reader'),

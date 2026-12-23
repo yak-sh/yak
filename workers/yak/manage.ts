@@ -127,7 +127,7 @@ import { SIDE_SPACES } from '@yaks/platform/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
 import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
-import { attributionTag } from './arrival.ts'
+import { attributionTag } from '@yaks/platform/platform-arrival'
 
 // The identity part, asked for at request time rather than imported at the
 // top: it carries the OAuth provider, whose `cloudflare:` modules exist only

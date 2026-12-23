@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 import { trashedCredential } from './credential-trash.ts'
 import { trashedDomain } from './domain-trash.ts'
 import { linked } from './preview-route.ts'
@@ -80,7 +81,7 @@ import { mode, reads } from '@yaks/member'
 // only way that row is ever written: nothing serves the meta store at an
 // address (apps.ts), so no request can write the directory from outside.
 import { line } from '@yaks/query'
-import { claimed } from './attribution.ts'
+import { claimed } from '@yaks/platform/attribution'
 import { apex, type Host, url as hostUrl } from '@yaks/platform/host'
 import {
   AuthorizationError,
@@ -314,8 +315,8 @@ import {
   clientOf,
   type Door,
   referred,
-} from './arrival.ts'
-import { welcomed } from './arrivals.ts'
+} from '@yaks/platform/platform-arrival'
+import { welcomed } from '@yaks/platform/arrivals'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/platform/referral'
@@ -863,7 +864,7 @@ export let handoff = async (req: Request, env: Env): Promise<Response> => {
       }`,
     )
   }
-  await claimed(req, env, hand.person)
+  await claimGuest(req, env, hand.person)
   let headers = new Headers({
     location: to,
     'set-cookie': await minted(
@@ -1207,6 +1208,9 @@ export let joined = async (
   return { person, space: await settle(env, person), signup: !back }
 }
 
+let claimGuest = async (req: Request, env: Env, person: string) =>
+  claimed(ledgerOf(env), await browserOf(req, env.SESSION_SECRET, env), person)
+
 // Where a sign-up came from (arrivals.ts `welcomed`): a report rather than a
 // sign-up refused, since it is only what the funnel reads.
 let arrivedBy = (
@@ -1217,7 +1221,7 @@ let arrivedBy = (
   more?: Parameters<typeof arrivedOf>[2] & { source?: string },
 ) =>
   welcomed(
-    env,
+    ledgerOf(env),
     person,
     arrivedOf(req ? arrival(req) : null, door, { ...more, req }),
     more?.source,
@@ -1368,7 +1372,7 @@ let landed = async (
     }
   }
   if (!held && (!session || claim)) {
-    await c.time('claimed', () => claimed(req, env, person))
+    await c.time('claimed', () => claimGuest(req, env, person))
   }
   let set = held ? undefined : await minted(
     req,

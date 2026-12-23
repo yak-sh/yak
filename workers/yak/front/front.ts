@@ -56,7 +56,11 @@ import {
   stepOf,
   type Visited,
 } from '../view-point.ts'
-import { type Conversion, conversionOf, keep } from '../arrival.ts'
+import {
+  type Conversion,
+  conversionOf,
+  keep,
+} from '@yaks/platform/platform-arrival'
 import {
   ADMIN_BROWSE,
   apexMark,

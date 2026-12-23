@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 import { operatorTimingView } from '@yaks/platform/operator-timing-view'
 import { operatorTimings } from './operator-admin.ts'
 import { type Bundle, minted } from '@yaks/graph'
@@ -149,7 +150,7 @@ import {
 } from '@yaks/platform/admin-visits-view'
 import { appVisits, botTabs } from '@yaks/platform/visits-view'
 import { type Funnel, funnel, STEPS } from './funnel.ts'
-import { arrivals } from './arrivals.ts'
+import { arrivals } from '@yaks/platform/arrivals'
 import { firstAppRows, signupSourceCounts } from '@yaks/platform/firsts'
 import { GRAPH } from './operator-graph.ts'
 import {
@@ -2326,7 +2327,7 @@ export let funnelDoor = async (req: Request, env: Env): Promise<Response> => {
   return f
     ? Response.json({
       ...f,
-      people: await arrivals(env, f.since),
+      people: await arrivals(ledgerOf(env), f.since),
       trials: await trialsSince(dir, Date.parse(f.since)),
     })
     : refused(503, 'not_on', 'visitor counts are not switched on here')

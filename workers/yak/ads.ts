@@ -1,7 +1,7 @@
 // The ad networks yaks.app tells of what their clicks brought (conversions.ts):
 // today Meta alone (meta-ads.ts).
 import type { Env } from './env.ts'
-import type { Conversion } from './arrival.ts'
+import type { Conversion } from '@yaks/platform/platform-arrival'
 import { type Network, tell } from './conversions.ts'
 import { meta } from './meta-ads.ts'
 

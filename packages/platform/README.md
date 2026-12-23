@@ -265,7 +265,9 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   and `unborn` for the write that gives them a store of their own, and `barOf`,
   the bar that keeps it; the directory's `visit` edges through a host's `Ledger`
   (`visitOf`, `holding` with the cookies that spare it, `settled`, `claim`,
-  `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`)
+  `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`). `visit-birth`
+  creates the visitor store using the host’s copy and write operations;
+  `visit-serving` handles its cookies and published release.
 - `purchases`: a space's purchase of a priced app,
   `purchase{of, space, buyer, checkout, subscription, until, version}`: which
   spaces still have to buy it (`owing`), the checkout on the maker's account
@@ -381,7 +383,15 @@ equal(await verify(session, 'another'), null)
 equal(await verify(session, 'secret', (exp + 1) * 1000), null)
 ```
 
-## Sign-up referrals
+## Attribution and sign-up referrals
+
+`@yaks/platform/platform-arrival` reads campaign and referral information from
+URLs and cookies. `./arrivals` records the first arrival and marks sign-up once
+the person has an email address or phone number and a space. The host supplies
+the directory and delivers the funnel event, ad conversion and owner
+notification. `./attribution` and `./attribution-effects` record and reconcile
+browser guest writes after sign-in. The host verifies the browser and supplies
+the directory and app stores.
 
 `@yaks/platform/referral` issues personal invite and public share codes and
 records who brought each new account in. `./referral-link` carries the most

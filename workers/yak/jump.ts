@@ -16,7 +16,7 @@ import { supportFor } from './support-contracts.ts'
 import { shops } from './payments.ts'
 import { PAGES } from './guide.ts'
 import { pathOf } from './docs.ts'
-import { PATHS } from './variant.ts'
+import { PATHS } from '@yaks/platform/variant'
 import { RENDERED, SITE } from './seo.ts'
 import { listedPages } from './publisher-page.ts'
 

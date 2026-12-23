@@ -69,7 +69,7 @@ import { type Clock, clock, timed } from './timing.ts'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { COUNTED, counted } from './views.ts'
 import { textable } from './phones.ts'
-import { OPERATOR, PATHS } from './variant.ts'
+import { OPERATOR, PATHS } from '@yaks/platform/variant'
 
 // Said between the gateway's serving and Site (`fromHome`), never a browser's.
 let COPIED = 'x-yak-directory-copy'

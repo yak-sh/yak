@@ -1,7 +1,7 @@
 // Which home page a request is shown (variant.ts): the one at its path.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { shown } from './variant.ts'
+import { shown } from '@yaks/platform/variant'
 
 let visit = (path: string, cookie = '') =>
   new Request(`https://yaks.app${path}`, { headers: { cookie } })

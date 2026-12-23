@@ -1,3 +1,4 @@
+import { ledgerOf } from './visit.ts'
 import { APP_ROLES } from '@yaks/platform/app-authority'
 // An app's own server code (D-32318 §Code, T-32778): a `worker.js` among its
 // files becomes a script in the `yak-apps` dispatch namespace at deploy, and
@@ -86,7 +87,7 @@ import {
 } from '@yaks/platform/routes'
 import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
 import type { Who } from './session.ts'
-import { browsersOf } from './attribution.ts'
+import { browsersOf } from '@yaks/platform/attribution'
 import type { Dispatch } from '@yaks/platform/door'
 import { running } from '@yaks/platform/running'
 import { failed, noted, refusal } from './unseen.ts'
@@ -1028,7 +1029,7 @@ let called = <T>(
     if (env.STORE && who.person && who.person !== app.eid) {
       who = opts.browsers
         ? { ...who, browsers: opts.browsers }
-        : await browsersOf({ STORE: env.STORE }, who)
+        : await browsersOf(ledgerOf({ STORE: env.STORE }), who)
     }
     stage = 'grants'
     let { signal } = req

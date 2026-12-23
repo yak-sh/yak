@@ -4,10 +4,10 @@
 // @yaks/platform/visitor and
 // variant.ts, which import at most @yaks/platform/cookie, isbot and
 // @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
-import { arrival, cameFrom, campaign } from './arrival.ts'
+import { arrival, cameFrom, campaign } from '@yaks/platform/platform-arrival'
 import { type Arrival, referred, sourceOf } from '@yaks/platform/arrival'
 import { classed, isPerson, type Visited } from '@yaks/platform/visitor'
-import { PATHS } from './variant.ts'
+import { PATHS } from '@yaks/platform/variant'
 import { lookingAhead } from '@yaks/ui/ahead'
 
 export type { Visited }

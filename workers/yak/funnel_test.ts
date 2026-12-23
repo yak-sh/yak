@@ -17,7 +17,7 @@ import {
 import { funnelLines, stopped } from '@yaks/platform/funnel'
 import { funnelDoor } from './admin.ts'
 import { FUNNEL, isHome, type Visited } from './view-point.ts'
-import { VARIANTS } from './variant.ts'
+import { VARIANTS } from '@yaks/platform/variant'
 import { analytics, dataset } from './testing.ts'
 import { page } from './site/mod.ts'
 import type { Env } from './env.ts'

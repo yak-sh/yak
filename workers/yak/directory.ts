@@ -69,7 +69,7 @@ import {
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import { christened, named, pick } from '@yaks/persona/name'
 import { calledOf } from '@yaks/platform/operator-name'
-import type { Door as Entry } from './arrival.ts'
+import type { Door as Entry } from '@yaks/platform/platform-arrival'
 import type { RecordedReferral as Referral } from '@yaks/platform/referral'
 export type { RecordedReferral as Referral } from '@yaks/platform/referral'
 import type { DeclarationStorage } from './declaration.ts'

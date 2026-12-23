@@ -6,21 +6,21 @@ import { link } from '@yaks/edge'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
-import type { Env } from './env.ts'
-import { browserOf, type Who } from './session.ts'
-import { instrumentEid } from '@yaks/platform/instrument'
+import { instrumentEid } from './instrument.ts'
+import type { Ledger } from './visits.ts'
+
+export type Browser = { via: string; source?: string }
+type Owner = { person: string | null; browsers?: string[] }
 
 /** Current directory claims, read afresh for this caller. A grant carries
  * identity, while the directory keeps which earlier guest work it owns. */
-export let browsersOf = async (
-  env: Pick<Env, 'STORE'>,
-  who: Who,
-): Promise<Who> => ({
+export let browsersOf = async <W extends Owner>(
+  store: Ledger,
+  who: W,
+): Promise<W> => ({
   ...who,
   browsers: who.person
-    ? (await meta(env).query(line`.browser.by=${who.person}`, { live: true }))
+    ? (await store.query(line`.browser.by=${who.person}`, { live: true }))
       .map((row) => instrumentEid(row.entity.eid))
     : [],
 })
@@ -30,24 +30,21 @@ export let browsersOf = async (
  * Every registration owes a run (facets/attribution-effects.ts), so the
  * receipt is touched even where it already stands pending. */
 export let contributed = async (
-  env: Pick<Env, 'STORE'>,
+  store: Ledger,
   via: string,
   app: string,
 ) => {
   via = instrumentEid(via)
-  await meta(env).apply([
+  await store.apply([
     { entity: { eid: via }, browser: {} },
     { ...link(via, 'worked', app), completed: null, $touch: true },
-  ], KERNEL)
+  ])
 }
 
 /** The verified cookie alone can claim guest work. Touching its receipts in
  * this same transaction owes durable runs, which survive a restart. */
-export let claimed = async (req: Request, env: Env, by: string) => {
-  let browser = env.SESSION_SECRET &&
-    await browserOf(req, env.SESSION_SECRET, env)
+export let claimed = async (g: Ledger, browser: Browser | null, by: string) => {
   if (!browser) return
-  let g = meta(env)
   let vias = [
     ...new Set([browser.via, ...browser.source ? [browser.source] : []]),
   ]
@@ -78,7 +75,7 @@ export let claimed = async (req: Request, env: Env, by: string) => {
       // Touched, since the receipt holds nothing new: the write is what owes
       // the run (@yaks/graph unchanged.ts).
       ...receipts.map((r) => ({ entity: r.entity, worked: {}, $touch: true })),
-    ], KERNEL)
+    ])
   } catch (error) {
     // Two sign-ins may race; the first verified claimant keeps the byline.
     if (!(error instanceof Stale)) throw error
@@ -116,7 +113,4 @@ export let attributed = async (
   return { filled: bundles.length, more: bundles.length == size }
 }
 
-export {
-  attributionDoc,
-  registrationDoc,
-} from '@yaks/platform/attribution-vocab'
+export { attributionDoc, registrationDoc } from './attribution-vocab.ts'

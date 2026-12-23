@@ -97,7 +97,7 @@ import { directory } from './directory.ts'
 import { anonymousPage, copyOf } from './directory-copy.ts'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
-import { conversionOf, keep } from './arrival.ts'
+import { conversionOf, keep } from '@yaks/platform/platform-arrival'
 import { badgeFollowed, isPage } from './view-point.ts'
 import {
   aim,

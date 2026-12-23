@@ -41,6 +41,9 @@ import { letterRows } from '../mail.ts'
 import { vaultOf } from '@yaks/platform/vault'
 import { ctxOf, rebind } from '../connections.ts'
 import { bindingEffects } from '@yaks/connections/effects'
+import { ledgerOf } from '../visit.ts'
+import { url } from '@yaks/platform/host'
+import { joined, namedOf } from '@yaks/platform/owner-news'
 import type { PushTicket } from '../operator-alerts.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */
@@ -158,8 +161,27 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   }
   return {
     sign_up: async ({ entity }) => {
-      let { signedUp } = await import('../arrivals.ts')
-      await signedUp(at.env as Env, entity.eid, dir())
+      let env = at.env as Env
+      let [{ signedUp, signupOf }, { step }, { told }, { hear }] = await Promise
+        .all([
+          import('@yaks/platform/arrivals'),
+          import('../funnel.ts'),
+          import('../ads.ts'),
+          import('../owner-news.ts'),
+        ])
+      let store = ledgerOf(env)
+      await signedUp(store, entity.eid, {
+        url: url(env, '/'),
+        count: (seen) => step(env, 'signup', undefined, seen),
+        tell: (ad) => told(env, ad),
+        hear: env.BUILDER
+          ? (person) =>
+            hear(env, [person], async (rows) => {
+              let row = rows.get(person)!
+              return joined(person, namedOf(row), await signupOf(store, row))
+            }, { dir: dir() })
+          : undefined,
+      })
     },
     ...bindingEffects(async (eid, gone) => {
       let target = await dir().appAt(eid)
