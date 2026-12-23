@@ -7,6 +7,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {
+  attached,
   connector,
   dnsMx,
   dnsNs,
@@ -401,12 +402,18 @@ test('the hourly sweep writes a zone only the site of the space it was made for'
   ok(!written.some((r) => r.startsWith(`CNAME ${freed} `)), written.join('\n'))
 })
 
-test('erasing an app leaves its connected domain with the space', async () => {
+test('erasing an app leaves its domains with the space', async () => {
   let name = `${unique('cafe')}.com`
+  let attachedName = `www.${unique('menu')}.com`
   await ours.tool('domain_connect', {
     space: mine,
     app: 'cafe',
     hostname: name,
+  })
+  await ours.tool('domain_attach', {
+    space: mine,
+    app: 'cafe',
+    hostname: attachedName,
   })
   let [row] = await meta(k).query(
     `.app.space=${us.eids[mine]}&.app.slug=cafe`,
@@ -439,6 +446,24 @@ test('erasing an app leaves its connected domain with the space', async () => {
   })
   ok(status.includes('domain_connect'), status)
   await ours.tool('domain_connect', { space: mine, hostname: name })
+  // The attached name still has its row, so releasing it gives back its
+  // custom hostname.
+  let kept = (await k.dir.hosts({ eid: us.eids[mine] }))
+    .find((h) => h.name == attachedName)
+  equal([kept?.space, kept?.serves], [us.eids[mine], null])
+  ok(await attached(k, attachedName))
+  await ours.tool('domain_attach', {
+    space: mine,
+    hostname: attachedName,
+  })
+  equal(
+    (await k.dir.hosts({ eid: us.eids[mine] }))
+      .find((h) => h.name == attachedName)?.serves,
+    us.eids[mine],
+  )
+  await ours.tool('domain_detach', { space: mine, hostname: attachedName })
+  await purged(attachedName)
+  equal(await attached(k, attachedName), false)
 })
 
 test('erasing a space names its connected domains, then frees them', async () => {

@@ -943,28 +943,18 @@ export let erased = async (
     await dir.stamp({ entities: declarations }, vouched(who))
   }
   let files = await emptied(env, space, app, who, true)
-  let [hosts, orders, zones] = await Promise.all([
-    dir.hosts(space),
-    dir.domainOrders(space),
-    dir.zones(space),
-  ])
-  let bought = new Set(
-    orders.filter((r) => r.registered).map((r) => r.order.name),
-  )
-  // A domain the space bought or connected stays with it, serving nothing: its
-  // DNS is still ours, so the space can point it elsewhere or release it.
-  let stays = (name: string) =>
-    bought.has(name) || zones.includes(name.replace(/^www\./, ''))
-  let aliases = hosts.filter((h) => h.serves == app.eid && !h.space)
+  // Every name that opened the app stays with the space, serving nothing. A
+  // custom hostname is billed until it is given back, which the domain's own
+  // confirmed release and the space's erasure do, both found by its row.
+  let aliases = (await dir.hosts(space))
+    .filter((h) => h.serves == app.eid && !h.space)
   let gone = await eraseAppGit(env, space, app.eid, (guard) =>
     dir.apply({
       entities: [
         ...guard ? [guard] : [],
         ...aliases.map((h) => ({
           entity: { eid: h.eid },
-          ...stays(h.name)
-            ? { hostname: { space: space.eid, to: null } }
-            : { tombstone: {} },
+          hostname: { space: space.eid, to: null },
         })),
         { entity: { eid: app.eid }, tombstone: {} },
       ],

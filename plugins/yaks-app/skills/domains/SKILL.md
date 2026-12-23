@@ -491,6 +491,7 @@ set up its DNS with another provider, mail records included, and change the
 nameservers at their registrar. A domain bought through yaks.app keeps its DNS
 here. A space in the trash keeps its domains and their DNS.
 
-Permanently erasing an app leaves a domain it bought or connected with the
-space, serving nothing. `domain_connect` points a connected one at another app,
-the Domains page a bought one, and either can be released.
+Permanently erasing an app leaves every domain that opened it with the space,
+serving nothing. `domain_connect` points a connected one at another app,
+`domain_attach` a name attached by its records, and the Domains page any of
+them. Each can be released.
