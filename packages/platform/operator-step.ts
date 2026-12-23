@@ -135,7 +135,7 @@ let written = (args: Comp): Shown[] => {
     : shown
 }
 
-// Several files as one read answers them (yaks.app's files_read.ts
+// Several files as one read answers them (yaks.app's file-read.ts
 // `perusal`): each its path and sha, then its text in a fence.
 let READ = /^(.+) — sha256 [\da-f]{64}\n(`{3,})[^\n]*\n([\s\S]*?)\n?\2$/gm
 let LISTED = /^(.+) — sha256 [\da-f]{64}$/gm

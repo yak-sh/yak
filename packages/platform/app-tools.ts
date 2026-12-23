@@ -1,3 +1,4 @@
+import { appFiles, type Filing } from './app-files-tool.ts'
 import { type Sandboxed, ship } from './app-ship-tool.ts'
 import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
 import type { Making } from './app-copies.ts'
@@ -84,6 +85,7 @@ export type AppWork = {
     app: Pick<App, 'eid'>,
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
+  filing: Filing
   listings: Listings
   sandbox: Sandboxed
   releases: Releases
@@ -117,6 +119,8 @@ export let runs = (
     answer(await deploy(reach, apps, argsOf(call)), apps),
   app_errors: async (call) =>
     answer(await errors(reach, apps.diagnostics, argsOf(call)), apps),
+  app_files: async (call) =>
+    answer(await appFiles(reach, apps, argsOf(call)), apps),
   store_restore: async (call) =>
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>

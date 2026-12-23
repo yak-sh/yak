@@ -5,10 +5,11 @@ import { within } from '@yaks/platform/preview'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
 import type { DraftAction } from '@yaks/platform/app-canvas'
-import { issued } from './preview.ts'
+import { issued, unbranched } from './preview.ts'
 import { type Ctx, inAppCode } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { call, discardOpen } from './tools.ts'
+import { discardOpen } from '@yaks/platform/app-files-tool'
+import { call } from './tools.ts'
 import { openDraft } from '@yaks/platform/written'
 
 // The app by its id, or by its slug in `space`.
@@ -83,7 +84,17 @@ export let actOnDraft = async (ctx: Ctx, bundle: Bundle, request: Request) => {
   let found = await draftIn(ctx, app, draft)
   let said: string
   if (act == 'discard') {
-    await discardOpen(ctx, found.space, found.app, found.who, found.of)
+    await discardOpen(
+      {
+        directory: ctx.dir,
+        unbranched: (space, app, draft) =>
+          unbranched(ctx.env, space, app, draft),
+      },
+      found.space,
+      found.app,
+      found.who,
+      found.of,
+    )
     said = 'Draft discarded.'
   } else {
     let version = await releaseDraft(

@@ -8,6 +8,7 @@
 // ./files-routes.ts).
 import type { Loaded } from '@yaks/blob'
 import { cleanPageHref, cleanPagePath } from '@yaks/client/router'
+import type { Config } from './app-worker-config.ts'
 import { esc } from './escape.ts'
 
 /** Cloudflare's `assets.not_found_handling`, what answers a path with no
@@ -574,3 +575,33 @@ export let tooLong = (path: string, n: number): string =>
       'bytes to the returned URL with its Authorization header. ' +
       "Keep the app's standing notes in NOTES.md."
     : ''
+
+/** Where a file of an app answers, in a sentence: its address under `at`, or
+ * that it is source only, when the app's wrangler config serves a folder
+ * (T-124473). `dir` is that folder. */
+export let whereIn = (
+  at: string,
+  config: Config,
+): ((path: string) => string) & { dir?: string } => {
+  let dir = config.assets?.directory
+  let where = (path: string) => {
+    let addr = servedAt(config, path)
+    return addr == null
+      ? `source only, not on the web (the app serves ${dir}/)`
+      : `${at}${addr}`
+  }
+  return Object.assign(where, { dir })
+}
+
+/** The folder an app serves, if its config names one, and which of `paths`
+ * are outside it: source only, never on the web (T-124474). */
+export let sourceOnly = (
+  config: Config,
+  paths: string[],
+): { dir?: string; source: string[] } => {
+  let dir = config.assets?.directory
+  return {
+    dir,
+    source: dir ? paths.filter((path) => servedAt(config, path) == null) : [],
+  }
+}

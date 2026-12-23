@@ -53,7 +53,6 @@ import {
 } from '@yaks/workerd/defects'
 import type { Env, Fetcher } from './env.ts'
 import { drawn } from '@yaks/platform/raster'
-import type { Config } from '@yaks/platform/app-worker-config'
 import * as shared from '@yaks/platform/package-files'
 import { inFlight } from '@yaks/workerd/shared'
 import { system } from '@yaks/fp'
@@ -105,30 +104,6 @@ export let holding = async (
   let at = root ? `${root}/` : ''
   return (path) =>
     !!files && (path.startsWith('__packages/') || `${at}${path}` in files)
-}
-
-/** Where a file of an app answers, in a sentence: its address under `at`, or
- * that it is source only, when the app's wrangler config serves a folder
- * (T-124473). `dir` is that folder. */
-export let whereIn = (at: string, config: Config) => {
-  let dir = config.assets?.directory
-  let where = (path: string) => {
-    let addr = servedAt(config, path)
-    return addr == null
-      ? `source only, not on the web (the app serves ${dir}/)`
-      : `${at}${addr}`
-  }
-  return Object.assign(where, { dir })
-}
-
-/** The folder an app serves, if its config names one, and which of `paths`
- * are outside it: source only, never on the web (T-124474). */
-export let sourceOnly = (config: Config, paths: string[]) => {
-  let dir = config.assets?.directory
-  return {
-    dir,
-    source: dir ? paths.filter((path) => servedAt(config, path) == null) : [],
-  }
 }
 
 // Each read is counted as `files` and timed as `files_wait`. A cache hit

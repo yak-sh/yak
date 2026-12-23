@@ -1,3 +1,4 @@
+import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import { released, versionSource } from '@yaks/platform/app-release'
 import { held, importReleases } from '@yaks/platform/git-objects'
 import { step } from './funnel.ts'
@@ -96,6 +97,7 @@ import {
   admin,
   type Ctx,
   inApp,
+  inAppFiles,
   inAppRows,
   inBin,
   inSpace,
@@ -361,6 +363,13 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   reacquire: ctx.reopen
     ? (space, app, over) => reacquire(ctx, space, app, true, over)
     : undefined,
+  filing: {
+    app: (args, write, allowMissing) =>
+      inAppFiles(ctx, args, write, allowMissing),
+    draftCall: ctx.fileDraftCall,
+    unbranched: async (space, app, draft) =>
+      (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
+  },
   listings: {
     seats: (slug, seats) => seatIn(ctx, slug, seats),
     holding: (app, holding) => ownSpace(ctx, app, holding),
@@ -565,6 +574,9 @@ let bound = (declared: Declared): Tool => {
         }),
         ...outlasts.resumable ? { resumablePreparation: true as const } : {},
       }
+      : {},
+    ...name == 'app_files'
+      ? { looksUp: (args: Comp) => !writesFiles(fileOperation(args)) }
       : {},
     run: async (ctx, args) => {
       let checked = declared.plugin == 'yak/app-tools'

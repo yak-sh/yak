@@ -14,16 +14,9 @@ import {
   assertStringIncludes,
   assertThrows,
 } from '@std/assert'
-import {
-  call,
-  type Ctx,
-  edits,
-  opOf,
-  type Out,
-  recover,
-  sri,
-  TOOLS,
-} from './tools.ts'
+import { call, type Ctx, type Out, recover, TOOLS } from './tools.ts'
+import { edits, sri } from '@yaks/platform/app-files-tool'
+import { fileOperation as opOf } from '@yaks/platform/file-operation'
 import type { Listed } from '@yaks/platform/app-list-tool'
 import { parses, pinning, stored } from '@yaks/platform/draft-files'
 import { patching } from '@yaks/platform/app-patch'

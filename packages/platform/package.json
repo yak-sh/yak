@@ -182,6 +182,8 @@
     "./app-birth": "./app-birth.ts",
     "./app-copies": "./app-copies.ts",
     "./app-release": "./app-release.ts",
+    "./app-files-tool": "./app-files-tool.ts",
+    "./file-read": "./file-read.ts",
     "./app-list-tool": "./app-list-tool.ts",
     "./app-tools": "./app-tools.ts",
     "./space-held": "./space-held.ts",
