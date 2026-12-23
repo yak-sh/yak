@@ -33,7 +33,7 @@ import type { Contributions } from '@yaks/ui/contributions'
 import type { Blobs } from '@yaks/blob'
 import type { TextTail } from '@yaks/file'
 import type { Effects } from '@yaks/effects'
-import type { Vault } from '@yaks/secrets'
+import type { Sources, Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
 import type { Context } from '@yaks/tracker/report'
 import type { Config, Options, Plug } from './config.ts'
@@ -144,6 +144,11 @@ export interface Host {
    * files, memory or an encrypted store. @yaks/secrets seals into it and a
    * config's `{"secret": "NAME"}` is read from it. */
   vault: Vault
+  /** A secret's value by name, answered at once, on a host whose vault can:
+   * the vault's value, else what `sources` has (default the host's
+   * environment). Read it at each use, so a key written, rotated or removed
+   * while the process runs takes effect. */
+  secret?: (name: string, sources?: Sources) => string | undefined
   /** where this graph keeps content-addressed text (@yaks/blob): a
    * table in its own database — what a `store: blob` property is written to,
    * and where @yaks/page keeps an archived page unless it names a directory */

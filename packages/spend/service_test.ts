@@ -16,6 +16,8 @@ let box = async () => {
       '@yaks/provenance',
       '@yaks/id',
       '@yaks/edge',
+      '@yaks/effects',
+      '@yaks/secrets',
       '@yaks/doc',
       '@yaks/task',
       '@yaks/session',
@@ -179,4 +181,33 @@ test("a session's report is its tally and its requests in order, each as paid", 
     '  10-20 09:00:00   $0.02      0      0     1k     1k  m  by the token',
     '  10-21 09:30:00   $0.03      0      0     2k     1k  m  by the token',
   ])
+})
+
+test('OpenAI bills the Codex plan until a key kept as a secret pays by the token', async () => {
+  let { graph } = await box()
+  let [, openai] = await graph.apply([
+    { entity: { eid: '$x' }, provider: { name: 'codex' } },
+    { entity: { eid: '$o' }, provider: { name: 'openai', plan: '$x' } },
+  ])
+  await graph.apply([{
+    entity: { eid: 'q' },
+    entry: { session: 's' },
+    ask: {},
+    using: { provider: openai.entity.eid },
+    usage: { input_tokens: 1000, output_tokens: 10 },
+  }])
+  let plans = async () => {
+    await pass(graph)
+    let day = new Date().toISOString().slice(0, 10)
+    let spend = (await graph.get([dayEid(day)]))[0].spend as {
+      plans: Record<string, unknown>
+    }
+    return Object.keys(spend.plans)
+  }
+  equal(await plans(), [accountEid(home('codex')!)])
+  await graph.apply([{
+    entity: { eid: '$k' },
+    secret: { name: 'OPENAI_API_KEY', value: 'vault-key-123' },
+  }])
+  equal(await plans(), [])
 })

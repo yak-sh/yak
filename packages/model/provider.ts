@@ -19,8 +19,12 @@ export type Lent = {
   refresh: (integration: string, stale: string) => Promise<string | undefined>
   /** where media a model generates is kept */
   store: ArtifactStore
-  /** the host's settings, `OPENAI_API_KEY` among them */
+  /** the host's settings */
   env: (name: string) => string | undefined
+  /** a key kept by name (`OPENAI_API_KEY`), from the host's vault, else its
+   * settings; read at each use, since it can change while the host runs. A
+   * host that lends none keeps its keys in `env`. */
+  secret?: (name: string) => string | undefined
   /** where a call's private provider results are kept, so an interrupted
    * call is delivered again without being bought again (a host that keeps
    * none lends none) */

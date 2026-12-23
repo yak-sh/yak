@@ -25,11 +25,12 @@ export let createDiagnostics = (opts: {
   secrets?: string[]
 } = {}) => {
   let seen = new WeakSet<object>()
+  let secrets = new Set(opts.secrets)
   let pending = new Set<Promise<void>>()
   let sinks: NonNullable<Host['report']>[] = []
   let warn = opts.warn ?? ((text: string) => console.error(text))
   let redact = (text: string) => {
-    for (let secret of opts.secrets ?? []) {
+    for (let secret of secrets) {
       if (secret.length >= 8) text = text.split(secret).join('[redacted]')
     }
     return text.replace(/\bBearer\s+[^\s"']+/gi, 'Bearer [redacted]')
@@ -95,6 +96,8 @@ export let createDiagnostics = (opts: {
   }
   return {
     report,
+    /** Redact `secret` from every report after this. */
+    hide: (secret: string) => void secrets.add(secret.trim()),
     attach: (save: NonNullable<Host['report']>) => {
       sinks.push(save)
       return () => {
@@ -117,7 +120,9 @@ export let createDiagnostics = (opts: {
 let shared: ReturnType<typeof createDiagnostics> | undefined
 export let diagnostics = () =>
   shared ??= createDiagnostics({
-    // Every provider's key, whichever the config names: `*_API_KEY`.
+    // Every provider's key the environment holds, whichever the config names:
+    // `*_API_KEY`. One read from the vault is hidden as it is lent
+    // (./providers.ts `lending`).
     secrets: Object.entries(systemProcess.env.toObject())
       .filter(([name]) => name.endsWith('_API_KEY')).map(([, key]) => key),
   })

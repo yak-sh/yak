@@ -22,6 +22,7 @@ import { providerModels } from '@yaks/model/providers'
 import { accountUsing, tokenOf } from '@yaks/session/accounts'
 import { revealOf } from '@yaks/secrets'
 import { cached } from '@yaks/session/usage'
+import { diagnostics } from './diagnostics.ts'
 import type { Harness } from './store.ts'
 import { subscriptionUsing } from './subscription.ts'
 
@@ -59,10 +60,11 @@ export let accounts = (
 
 /** What this machine lends its providers: `fetch`, the configured person's
  * sign-ins, the account a CLI signs in with (`accounts`), the graph's
- * artifact store and `env`. Every lender lends the same: a step another host
- * forwards here signs in as one this host runs itself does. */
+ * artifact store, its secrets by name and `env`. A secret read here is
+ * redacted from what diagnostics report. Every lender lends the same: a step
+ * another host forwards here signs in as one this host runs itself does. */
 export let lending = (
-  h: Pick<Harness, 'person' | 'artifacts' | 'g' | 'vault'>,
+  h: Pick<Harness, 'person' | 'artifacts' | 'g' | 'vault' | 'secret'>,
   signin: Pick<SignIns, 'key' | 'refresh'>,
   fetch: typeof globalThis.fetch,
   env: (name: string) => string | undefined,
@@ -76,6 +78,11 @@ export let lending = (
       h.person ? await signin.refresh(h.person, integration, stale) : undefined,
     store: artifactStore(h.artifacts),
     env,
+    secret: (name) => {
+      let value = h.secret ? h.secret(name, { env }) : env(name)
+      if (value) diagnostics().hide(value)
+      return value
+    },
     accountFile: async (dir, name) => {
       if (!dir.startsWith('/') || !/^[\w.-]+\.json$/.test(name)) return
       try {

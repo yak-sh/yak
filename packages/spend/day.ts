@@ -16,6 +16,7 @@ import { idsIn, parse } from '@yaks/id'
 import { accountEid, listPrice, type Price } from '@yaks/model'
 import { type Home, home } from '@yaks/session/files'
 import { absolute } from '@yaks/file/local'
+import { secretEids } from '@yaks/secrets'
 import { after, dayEid, midnight } from './window.ts'
 import { type Known, type Spend, tally } from './tally.ts'
 
@@ -287,6 +288,14 @@ let worked = async (
   return new Map([...out].map(([s, ts]) => [s, [...ts]]))
 }
 
+// Whether an API key pays for OpenAI's API: one kept as a secret, else one the
+// environment holds, as the harness looks for it.
+let keyed = async (g: Graph): Promise<boolean> => {
+  let name = 'OPENAI_API_KEY'
+  let kept = g.vocab.comp('secret') ? await g.get(secretEids(name)) : []
+  return kept.some((b) => b.secret && !b.failed) || !!env.get(name)
+}
+
 /** What a day's tally reads beside its requests. */
 export let known = async (
   g: Graph,
@@ -321,7 +330,7 @@ export let known = async (
     ]),
   )
   let plan = planOf(
-    plansOf(await g.read('.provider *'), !!env.get('OPENAI_API_KEY')),
+    plansOf(await g.read('.provider *'), await keyed(g)),
     await located(g, rows),
     homes,
     await requested(g, sessions),

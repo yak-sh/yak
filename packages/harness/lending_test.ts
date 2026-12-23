@@ -6,6 +6,7 @@ import { accountEid, ModelError } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
 import { compose } from '@yaks/cli/host'
 import { secretEid } from '@yaks/secrets'
+import { diagnostics } from './diagnostics.ts'
 import { configured, lending } from './providers.ts'
 import { hosted } from './store.ts'
 import { harness } from './testing.ts'
@@ -110,5 +111,61 @@ test('a harness provider signs each request with the current vault option', asyn
     equal(sent, ['Bearer first-key', 'Bearer rotated-key'])
   } finally {
     await providerHost.close()
+  }
+})
+
+let name = 'OPENAI_API_KEY'
+let keyHost = await compose({
+  db: ':memory:',
+  plugins: ['@yaks/kernel', '@yaks/openai'],
+}, ['graph'])
+
+test('OpenAI signs with the vault key over the environment one, follows its removal, and reports redact it', async () => {
+  let said: string[] = []
+  let detach = diagnostics().attach((error) => {
+    said.push((error as Error).message)
+  })
+  try {
+    let h = hosted(keyHost)
+    let sent: [string | null, boolean][] = []
+    let http: typeof fetch = (_input, init) => {
+      sent.push([
+        new Headers(init?.headers).get('authorization'),
+        JSON.parse(String(init?.body)).store,
+      ])
+      return Promise.resolve(Response.json({}, { status: 400 }))
+    }
+    let exported: string | undefined = 'env-key-123'
+    let grant = 'h.' + btoa(JSON.stringify({
+      'https://api.openai.com/auth': { chatgpt_account_id: 'a' },
+    })) + '.s'
+    let { openai } = await configured(
+      h.plugins,
+      lending(
+        { ...h, person: 'p' },
+        { ...signin, key: () => Promise.resolve(grant) },
+        http,
+        (n) => n == name ? exported : undefined,
+      ),
+    )
+    let ask = () =>
+      openai({ model: 'gpt-6-astra', items: [], tools: [] }).catch(() => {})
+    await ask()
+    await h.vault.seal(secretEid(name), { handle: 'h', value: 'vault-key-123' })
+    await ask()
+    await h.vault.drop(secretEid(name))
+    exported = undefined
+    await ask()
+    equal(sent, [
+      ['Bearer env-key-123', true],
+      ['Bearer vault-key-123', true],
+      [`Bearer ${grant}`, false],
+    ])
+    diagnostics().report(new Error('refused vault-key-123'), { phase: 'test' })
+    await diagnostics().drain()
+    equal(said, ['refused [redacted]'])
+  } finally {
+    detach()
+    await keyHost.close()
   }
 })

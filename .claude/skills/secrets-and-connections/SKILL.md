@@ -102,6 +102,9 @@ A kept `op://` reference stays unresolved.
 - **In a plugin's code**, `reveal(host.vault, 'NAME')` at the moment of use,
   not at import, so a rotation lands on the next call and the value lives no
   longer than the request it goes into.
+- **A provider's key in the harness** is `lent.secret('NAME')` (@yaks/model
+  `Lent`), which reads the vault then the environment through the host's
+  synchronous `host.secret`, and hides the value from diagnostics.
 - **A record that changes**, such as OAuth tokens, is `records(g, vault, prefix,
   check)`: JSON kept as a secret and updated under `vault.lock`, so two
   processes refreshing one token never spend each other's refresh token

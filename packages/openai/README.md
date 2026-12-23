@@ -519,11 +519,12 @@ equal(model.mark!(reply, { requestedAt: 0 }), {
 
 `@yaks/openai/provider` is the plugin a config names
 ([`ProviderFacet`](../model/README.md#model-interface)). It serves `openai`,
-signed in with its `key` option, `OPENAI_API_KEY` or the person's ChatGPT
-sign-in, and, where the host lends account files, `codex`: the Codex backend,
-signed in with the Codex account each request names and nothing else. On the
-public API or through the AI Gateway it stores responses and anchors each
-request on the reply before it; elsewhere it replays.
+signed in with its `key` option, the `OPENAI_API_KEY` the host keeps (its
+`secret`, else its `env`) or the person's ChatGPT sign-in, and, where the host
+lends account files, `codex`: the Codex backend, signed in with the Codex
+account each request names and nothing else. On the public API or through the AI
+Gateway it stores responses and anchors each request on the reply before it;
+elsewhere it replays.
 
 | option               | what it does                                                                     |
 | -------------------- | -------------------------------------------------------------------------------- |

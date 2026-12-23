@@ -33,6 +33,8 @@ export type Harness = {
   gone: (holder: Eid) => Promise<boolean>
   /** where this graph's secrets are kept — its sign-ins among them */
   vault: Vault
+  /** a secret's value by name, answered at once (@yaks/host `Host.secret`) */
+  secret?: Host['secret']
   /** Explicitly lent workspace and sandbox bindings; no host disk is assumed. */
   sandboxes?: Host['sandboxes']
   resolveHome?: Host['resolveHome']
@@ -69,6 +71,7 @@ export let hosted = (
     me: host.me,
     gone: host.gone,
     vault: host.vault,
+    secret: host.secret,
     artifacts: host.artifacts,
     sandboxes: host.sandboxes,
     resolveHome: host.resolveHome,

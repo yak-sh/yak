@@ -371,6 +371,11 @@ let moding = (): ComposeOpts['mode'] => {
 
 export { dbOf } from './config.ts'
 
+// A secret's value by name, answered at once (@yaks/host `Host.secret`).
+let lookup =
+  (vault: Local): NonNullable<Host['secret']> =>
+  (name, sources = { env: process.env.get }) => peek(vault, name, sources)
+
 // `{"secret": "NAME"}` anywhere in a plugin's options reads that secret at the
 // moment the value is accessed (@yaks/secrets `peek`): the local vault value,
 // or else the environment variable of that name. It is the one thing a config
@@ -381,7 +386,7 @@ export { dbOf } from './config.ts'
 // nobody has provided reads as undefined, so the plugin reports in its own
 // words what it is waiting for.
 let revealing = (vault?: Local): Reveal =>
-  vault ? { secret: (name) => peek(vault, name, { env: process.env.get }) } : {}
+  vault ? { secret: lookup(vault) } : {}
 
 /**
  * Who a host writes as when no request named a caller: nobody, through this
@@ -827,6 +832,7 @@ let composed = async (
           return await quoted(g, session, input, config.person)
         },
         vault,
+        secret: lookup(vault),
         // A key given to the box can be kept in 1Password too
         // (@yaks/connections `keep`), where this machine has `op`.
         keepers: { '1password': opKeeper(vault) },

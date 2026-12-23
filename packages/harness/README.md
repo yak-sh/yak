@@ -1360,8 +1360,9 @@ default where the project says neither. A project whose `using` names the
 
 ### Provider sign-in
 
-Each provider signs in its own way (OpenAI: `$OPENAI_API_KEY` or the OpenAI
-connection), over the sign-ins this machine lends it. `yak auth` belongs to
+Each provider signs in its own way (OpenAI: the secret `OPENAI_API_KEY` in the
+vault, else that environment variable, else the OpenAI connection), over the
+sign-ins this machine lends it. `yak auth` belongs to
 [@yaks/connections](../connections). It lists integrations; pass a name or title
 to sign in. It prints an authorization link and reads the complete return URL
 with terminal echo disabled. The return URL is never a command argument or

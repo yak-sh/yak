@@ -1,6 +1,5 @@
 // @yaks/openai as a provider a config names (@yaks/model `ProviderFacet`):
-// `openai`, signed in with an API key from the host's settings or the ChatGPT
-// grant in the person's OpenAI connection, generating images into the host's
+// `openai`, signed in with an API key the host keeps or the ChatGPT grant in the person's OpenAI connection, generating images into the host's
 // artifact store and searching the web. A config may aim it at another
 // OpenAI-compatible endpoint instead (`base`), or reach OpenAI through a
 // Cloudflare AI Gateway (`gateway`), and pay with a key of its own (`key`).
@@ -41,15 +40,19 @@ export type SignedIn = {
 
 type Key = () => string | undefined
 
+// The API key the host keeps, in its vault or its settings.
+let hostKey = (lent: Pick<Lent, 'env' | 'secret'>) =>
+  fromEnv(lent.secret ?? lent.env)
+
 /** OpenAI's credential: `OPENAI_API_KEY`, else the person's ChatGPT grant,
  * refreshed through their connection when the Codex backend refuses it. */
 export let signedIn = (
-  lent: Pick<Lent, 'env' | 'key' | 'refresh'>,
+  lent: Pick<Lent, 'env' | 'secret' | 'key' | 'refresh'>,
   own?: string | Key,
 ): SignedIn => {
   let keyed = (): Credential | undefined => {
     let token = typeof own == 'function' ? own() : own
-    return token ? { token, base: OPENAI } : fromEnv(lent.env)
+    return token ? { token, base: OPENAI } : hostKey(lent)
   }
   let credential = async (): Promise<Credential> => {
     let key = keyed()
@@ -78,12 +81,12 @@ export let signedIn = (
 
 // How a configured endpoint is opened (Options `base`, `gateway`).
 let opened = (
-  lent: Pick<Lent, 'env' | 'key'>,
+  lent: Pick<Lent, 'env' | 'secret' | 'key'>,
   base: string,
   key: Key,
 ): Pick<SignedIn, 'credential'> => ({
   credential: async () => ({
-    token: key() ?? fromEnv(lent.env)?.token ?? await lent.key('openai') ?? '',
+    token: key() ?? hostKey(lent)?.token ?? await lent.key('openai') ?? '',
     base: base.replace(/\/+$/, ''),
   }),
 })
@@ -167,7 +170,10 @@ let configuredOnly = {
   refresh: () => Promise.resolve(undefined),
 }
 
-let authOf = (lent: Lent, options: Options) =>
+let authOf = (
+  lent: Lent,
+  options: Options,
+): Pick<Lent, 'env' | 'secret' | 'key' | 'refresh'> =>
   options.credentialFallback === false ? configuredOnly : lent
 
 /** Sign only with the Codex account named in the request. No API key,
@@ -232,13 +238,11 @@ export let providers = (
   let imageKey = () => options.key
   // OpenAI can count input tokens whether or not responses are stored.
   // A custom endpoint or ChatGPT grant offers neither capability here.
-  let count = !options.base && !!(base || textKey() || fromEnv(auth.env))
-  let store = count && options.store !== false
-  // OpenAI's own API keeps a cached prefix for at least its documented
-  // model's retention, so each reply records when its prefix expires, and a session
-  // sends the instructions it cached until then. Nothing documents a lifetime
-  // for the Codex backend or another endpoint: unknown there.
-  let retention = store ? 'openai-default' as const : undefined
+  let counts = () => !options.base && !!(base || textKey() || hostKey(auth))
+  // The host's key can be written or removed while this runs, and the Codex
+  // backend a grant then reaches stores nothing, so each request is served as
+  // the credential of that moment allows.
+  let stores = () => counts() && options.store !== false
   let signing = (key: Key) =>
     base
       ? {
@@ -255,42 +259,52 @@ export let providers = (
   // A ChatGPT grant spends the plan Codex reports, which this machine keeps
   // under the account the Codex CLI signs in with.
   let dir = accountHome('codex', lent.env)
-  let text = deferredModel(
-    () =>
-      import('./responses.ts').then(({ responses }) =>
-        responses({
-          ...signing(textKey),
-          account: dir ? accountEid(dir) : undefined,
-          headers,
-          fetch: lent.fetch,
-          redact: true,
-          images,
-          web: options.web ?? lent.env('HARNESS_WEB') != '0',
-          background: options.background,
-          socket: options.socket,
-          receipts: lent.receipts,
-          scope: lent.scope,
-          hold: lent.hold,
-          store,
-          count,
-          retention,
-        })
-      ),
-    {
-      vocab: openaiDoc,
-      mark: marking('openai', retention),
-      anchor: (comps) => store ? responseAnchor(comps) : undefined,
-      lateResults: true,
-      converts: true,
-      ...options.socket?.length ? { warm: true } : {},
-      recover: true,
-      ...options.background ? { retrieve: true } : {},
-      info: true,
-      // OpenAI's own API counts a request's input, anchored history and all.
-      ...count ? { count: true as const } : {},
-      reads,
-    },
-  )
+  let served = (store: boolean, count: boolean) => {
+    // OpenAI's own API keeps a cached prefix for at least its documented
+    // model's retention, so each reply records when its prefix expires, and a
+    // session sends the instructions it cached until then. Nothing documents a
+    // lifetime for the Codex backend or another endpoint: unknown there.
+    let retention = store ? 'openai-default' as const : undefined
+    return deferredModel(
+      () =>
+        import('./responses.ts').then(({ responses }) =>
+          responses({
+            ...signing(textKey),
+            account: dir ? accountEid(dir) : undefined,
+            headers,
+            fetch: lent.fetch,
+            redact: true,
+            images,
+            web: options.web ?? lent.env('HARNESS_WEB') != '0',
+            background: options.background,
+            socket: options.socket,
+            receipts: lent.receipts,
+            scope: lent.scope,
+            hold: lent.hold,
+            store,
+            count,
+            retention,
+          })
+        ),
+      {
+        vocab: openaiDoc,
+        mark: marking('openai', retention),
+        anchor: (comps) => store ? responseAnchor(comps) : undefined,
+        lateResults: true,
+        converts: true,
+        ...options.socket?.length ? { warm: true } : {},
+        recover: true,
+        ...options.background ? { retrieve: true } : {},
+        info: true,
+        // OpenAI's own API counts a request's input, anchored history and all.
+        ...count ? { count: true as const } : {},
+        reads,
+      },
+    )
+  }
+  let stored = served(true, true), replayed = served(false, counts())
+  let current = () => stores() ? stored : replayed
+  let text = current()
   let pictures = generations({
     credential: signing(imageKey).credential,
     headers,
@@ -301,9 +315,11 @@ export let providers = (
   return {
     openai: Object.assign(
       (req: Parameters<Model>[0]) =>
-        image(req.model) ? pictures(req) : text(req),
+        image(req.model) ? pictures(req) : current()(req),
       text,
       {
+        mark: ((...args) => current().mark!(...args)) as Model['mark'],
+        anchor: ((comps) => current().anchor!(comps)) as Model['anchor'],
         quote: (req: Parameters<Model>[0], remaining: number) =>
           image(req.model) ? imageQuote(req, remaining) : undefined,
         info: (name: string) =>
@@ -344,7 +360,7 @@ export let native = (
     aliases: options.aliases,
     base: aimed(options),
     key: options.textKey ?? options.key ??
-      fromEnv(authOf(lent, options).env)?.token,
+      hostKey(authOf(lent, options))?.token,
     headers: {
       ...options.headers,
       ...token ? { 'cf-aig-authorization': `Bearer ${token}` } : {},
