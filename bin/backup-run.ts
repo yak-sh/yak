@@ -16,6 +16,7 @@ let data = Deno.env.get('YAK_DATA') || `${Deno.env.get('HOME')}/.yak`
 
 let diagnostic = ''
 let code = 1
+let elapsed = 0
 try {
   // The values pass through this process into the child's environment and
   // nowhere else. A name the vault lacks falls to an exported variable of the
@@ -28,6 +29,7 @@ try {
     if (value) env[name] = value
   }
   let unit = `yak-backup-${Deno.pid}.scope`
+  let began = performance.now()
   let child = new Deno.Command(restoring ? script : 'timeout', {
     args: restoring ? Deno.args : [
       '-k',
@@ -57,6 +59,10 @@ try {
     }),
   ).pipeTo(Deno.stderr.writable, { preventClose: true })
   let status = await child.status
+  // Whole seconds from the launch to the exit, floored. The clock starts
+  // before the spawn, so a run the timeout ended lasted at least its limit,
+  // and one stopped by hand lasted less.
+  elapsed = Math.floor((performance.now() - began) / 1000)
   await forwarded
   diagnostic += decoder.decode()
   code = status.code
@@ -71,7 +77,10 @@ if (code != 0 && !restoring) {
       command: 'backup',
     })(
       new Error(`backup failed (exit ${code}): ${diagnostic.trim()}`),
-      { during: { kind: 'backup' }, tags: { job: 'backup', exit_code: code } },
+      {
+        during: { kind: 'backup' },
+        tags: { job: 'backup', exit_code: code, elapsed_seconds: elapsed },
+      },
     )
   } catch (error) {
     // Reporting must never turn a failed backup into a successful cron job.
