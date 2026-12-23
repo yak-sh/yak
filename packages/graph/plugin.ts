@@ -247,6 +247,8 @@ export type Tool<R = Bundle[]> = {
   /** this tool only reads — a client may call it without asking the user
    * first */
   readOnly?: boolean
+  /** It may wait on remote work; its completion time is not short-command latency. */
+  longRunning?: boolean
   /** its answer reaches a model whole, never cut for its length: it is
    * instructions to follow, such as a skill's */
   whole?: boolean

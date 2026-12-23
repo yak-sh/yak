@@ -563,6 +563,10 @@
         "readOnly": {
           "type": "boolean"
         },
+        "longRunning": {
+          "description": "This tool may wait on remote work, so its completion time is not short-command latency.",
+          "type": "boolean"
+        },
         "destructive": {
           "type": "boolean"
         },

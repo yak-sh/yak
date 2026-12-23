@@ -1,5 +1,12 @@
 import { equal, test, throws } from '@yaks/testing'
-import { slow } from './slow.ts'
+import { shortLived, slow } from './slow.ts'
+
+test('only short-lived graph tools use completion-time telemetry', () => {
+  equal(shortLived({}), true)
+  equal(shortLived({ roles: ['graph'] }), true)
+  equal(shortLived({ roles: ['web'] }), false)
+  equal(shortLived({ longRunning: true }), false)
+})
 
 // A clock that reads each value in turn: the start, then the end.
 let ticks = (...at: number[]) => () => at.shift()!

@@ -15,7 +15,7 @@ import { type Declarations, declarations } from './declarations.ts'
 import { prepare } from './prepare.ts'
 import type { Command, Ctx } from './run.ts'
 import { traceCommand } from './trace_control.ts'
-import { slow } from './slow.ts'
+import { shortLived, slow } from './slow.ts'
 import { warm } from './warm.ts'
 import { restartAfter, withRestart } from './land.ts'
 import { nounsIn } from '@yaks/vocab/runtime'
@@ -70,8 +70,7 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
         : declared
       return (await local(tool)).tool(c, tool, args, listing)
     }
-    let tracked = config.tracker &&
-      !declared.roles?.some((r) => r != 'graph')
+    let tracked = config.tracker && shortLived(declared)
     return {
       ...declared,
       globals: said.controls.find(({ plugin }) =>

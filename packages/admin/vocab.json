@@ -127,6 +127,7 @@
     },
     "admin_browse": {
       "tool": true,
+      "longRunning": true,
       "destructive": false,
       "noun": "admin",
       "verb": "browse",

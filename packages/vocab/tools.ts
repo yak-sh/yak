@@ -448,6 +448,8 @@ export type ToolDefinition = {
   /** Example arguments as typed at the CLI, without the command name. */
   example?: string
   readOnly?: boolean
+  /** It may wait on remote work; its completion time is not short-command latency. */
+  longRunning?: boolean
   /** the tool wrote its own changes and answers rows the graph already holds,
    * so the runner records the call and does not write the answer */
   applied?: boolean
@@ -609,6 +611,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     ...GRAMMAR.properties,
     example: { type: 'string', minLength: 1 },
     readOnly: { type: 'boolean' },
+    longRunning: { type: 'boolean' },
     applied: { type: 'boolean' },
     destructive: { type: 'boolean' },
     idempotent: { type: 'boolean' },
@@ -777,6 +780,7 @@ let HINTS = [
   'forward',
   'example',
   'readOnly',
+  'longRunning',
   'applied',
   'destructive',
   'idempotent',

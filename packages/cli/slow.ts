@@ -1,3 +1,10 @@
+import type { Declared } from './words.ts'
+
+/** Whether a tool has a short command lifecycle and its completion is useful
+ * duration telemetry. */
+export let shortLived = (tool: Pick<Declared, 'roles' | 'longRunning'>) =>
+  !tool.longRunning && !tool.roles?.some((role) => role != 'graph')
+
 // These commands wait for work or for a change to go live rather than doing it themselves.
 let waiting = (name: string, args: Record<string, unknown>): boolean => {
   switch (name) {
