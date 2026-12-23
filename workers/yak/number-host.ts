@@ -8,16 +8,15 @@ import { releaseStatus } from './number-release.ts'
 import { searched } from './number-search.ts'
 import { binnedNumber, trashedNumber } from './number-trash.ts'
 import { claimVoice } from './number-voice.ts'
-import { carrying } from './numbers.ts'
+import { carrier } from './numbers.ts'
 import { phones } from './phones.ts'
 import { type Ctx, noApp } from './tool.ts'
 import { kept } from './whereabouts.ts'
 
 export let numberHost = (ctx: Ctx): Numbering => {
   let { env } = ctx
-  let { directory: _, ...carrier } = carrying(env)
   return {
-    ...carrier,
+    ...carrier(env),
     // A getter, since reacquiring a target replaces the caller's directory.
     get directory() {
       return ctx.dir

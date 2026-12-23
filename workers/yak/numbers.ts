@@ -10,12 +10,17 @@ import type { Env } from './env.ts'
 import { settled } from './model-spend.ts'
 import { phoneNamed } from './phones.ts'
 
-export let carrying = (env: Env): Carrying => ({
-  directory: directoryOf(env.STORE),
+/** All of {@link carrying} but the directory, for a caller who has one. */
+export let carrier = (env: Env): Omit<Carrying, 'directory'> => ({
   clock: env.CLOCK,
   stamp: (body) => stamp(env, body),
   phone: (via) => phoneNamed(env, via),
   settled: (order, dollars) => settled(env, order, dollars),
+})
+
+export let carrying = (env: Env): Carrying => ({
+  ...carrier(env),
+  directory: directoryOf(env.STORE),
 })
 
 export let purchaseConfirmed = (
