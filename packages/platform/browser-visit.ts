@@ -402,7 +402,14 @@ export type Session = {
  * audit's script to run in its page.
  */
 export type Browsing = Omit<Sessions<Browser>, 'acquire'> & {
-  acquire(signal: AbortSignal, keepAlive: number): Promise<string>
+  /** A `lab` session is the one kind of Cloudflare's browser that draws WebGL,
+   * on the CPU. It is experimental, so only a visit that isn't a preview,
+   * an agent looking at a page, asks for one. */
+  acquire(
+    signal: AbortSignal,
+    keepAlive: number,
+    lab: boolean,
+  ): Promise<string>
   axe: Axe
 }
 export type Browser = {
@@ -2111,7 +2118,7 @@ export let capture = async (
   )
   let sessions: Sessions<Browser> = {
     ...browsing,
-    acquire: (signal) => browsing.acquire(signal, keepAlive),
+    acquire: (signal) => browsing.acquire(signal, keepAlive, !preview),
   }
   let browserTiming = { opening: 0, page: 0, diagnostics: 0, waited: 0 }
   let opened = false

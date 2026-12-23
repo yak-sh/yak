@@ -294,6 +294,10 @@ steps a person takes. Nothing runs on the box. The window is a phone's,
 `.scratch/browse/<name>.png` in your checkout, the last as `end.png`, and the
 answer gives the HTTP status, the page's errors and its visible text. Read the pictures with the Read tool.
 
+WebGL draws there on the CPU, in a lab session (workers/yak/browser), so a 3D
+game is seen like any page. It draws slowly: give a scene time to appear, and
+read no frame rate off it.
+
 ```sh
 yak admin browse /manage/checks/operator --as checks
 yak admin browse /manage/checks/operator --as checks --steps @.scratch/say.json
