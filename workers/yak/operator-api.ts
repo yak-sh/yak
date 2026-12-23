@@ -98,6 +98,12 @@ import {
   saidAsked,
 } from '@yaks/platform/person-said'
 import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
+import {
+  inspectAsked,
+  type Inspected,
+  type Inspecting,
+  inspectRow,
+} from '@yaks/platform/operator-inspect'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import {
   type UpdatesAsked,
@@ -157,6 +163,9 @@ export type Asker = {
   /** which of these repairs are underway, whoever they run for, on the
    * kernel's own read alone (build.ts `KEPT`) */
   repairs?: (ids: string[]) => Promise<string[]>
+  /** every person's work here or what it spent, on the kernel's own read for
+   * the platform's admin alone (build.ts `KEPT`) */
+  inspect?: (asked: Inspecting) => Promise<Inspected>
   /** what they said to an assistant elsewhere, on the kernel's own write
    * alone */
   said?: (said: Omit<Said, 'person'>) => Promise<Kept>
@@ -591,6 +600,14 @@ export let operatorApi = (
         return Response.json(
           who.repairs && repairs.space == who.space
             ? [repairingRow(repairs, await who.repairs(repairs.ids))]
+            : [],
+        )
+      }
+      let inspect = inspectAsked(line)
+      if (inspect) {
+        return Response.json(
+          who.inspect && inspect.space == who.space
+            ? [inspectRow(inspect, await who.inspect(inspect))]
             : [],
         )
       }

@@ -13,14 +13,7 @@
  */
 export let operatorCall = (path: string, args: unknown) => {
   if (path == 'work') return { readOnly: true }
-  // The person's words an outside assistant passed on are kept once by
-  // their own eid (./person-said.ts).
-  if (
-    path == 'conversation' || path == 'tasks' || path == 'said' ||
-    path == 'read'
-  ) {
-    return { replayable: true }
-  }
+  if (path == 'conversation' || path == 'read') return { replayable: true }
   let call = args as {
     request?: { channel?: unknown }
     options?: { id?: unknown }

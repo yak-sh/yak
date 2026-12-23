@@ -1,3 +1,9 @@
+import {
+  inspectedOf,
+  type Inspecting,
+  operatorInspect,
+} from '@yaks/platform/operator-inspect'
+import { inspectIn } from './operator-host.ts'
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -288,6 +294,29 @@ for (
     assertEquals(await working(), [])
   })
 }
+
+test('only the kernel, for the platform’s admin, inspects every person’s work and spending', async () => {
+  let asked = (held: Parameters<typeof asking>[1], read: 'work' | 'spending') =>
+    asking(store, held)(operatorInspect({ space, read })) as Promise<Bundle[]>
+  // Only the kernel's own read for the admin brings `inspect` (build.ts).
+  let inspect = (asked: Inspecting) =>
+    inspectIn(operator, { person: bea, space }, asked)
+  let { work } = inspectedOf(
+    await asked({ person: bea, space, inspect }, 'work'),
+  )
+  assertEquals(work!.some((w) => w.open == task), true)
+  let { spending } = inspectedOf(
+    await asked({ person: bea, space, inspect }, 'spending'),
+  )
+  assertEquals(Array.isArray(spending!.runs), true)
+  for (let read of ['work', 'spending'] as const) {
+    assertEquals(await asked({ person: ada, space }, read), [])
+    assertEquals(
+      await asked({ person: bea, space: unknown, inspect }, read),
+      [],
+    )
+  }
+})
 
 let draft = (
   person: string,

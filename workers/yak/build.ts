@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Inspecting } from '@yaks/platform/operator-inspect'
 import type { Said } from '@yaks/platform/person-said'
 import type { Joining } from '@yaks/platform/operator-join'
 import type { Acting } from '@yaks/platform/updates-act'
@@ -860,6 +861,14 @@ export class Builder extends Durable {
               )
               return activeRepairs(read.store.g, spaceId, ids)
             },
+            ...access.administrative
+              ? {
+                inspect: async (asked: Inspecting) => {
+                  let { inspectIn } = await import('./operator-host.ts')
+                  return inspectIn(read, held, asked)
+                },
+              }
+              : {},
             send: async (sending: Sending) => {
               let { sentIn } = await import('./operator-host.ts')
               let sent = await sentIn(

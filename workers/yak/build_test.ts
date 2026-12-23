@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { operatorInspect } from '@yaks/platform/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
@@ -359,6 +360,21 @@ test('a cold Builder reads Updates with the seat it was given and no directory r
     waiting: 0,
   })
   assertEquals(directory.reads(), 0)
+})
+
+test('the kernel’s own read inspects nothing for a member who is not the platform’s admin', async () => {
+  let o = await seeded()
+  let response = await o.object.fetch(
+    new Request('https://builder/api/query', {
+      method: 'POST',
+      headers: { ...seated(o.space, o.held), [KEPT]: '1' },
+      body: JSON.stringify({
+        q: operatorInspect({ space: o.space.eid, read: 'work' }),
+      }),
+    }),
+  )
+  assertEquals(response.status, 200)
+  assertEquals(await response.json(), [])
 })
 
 test('a new incarnation makes its store while a seat read is under way', async () => {

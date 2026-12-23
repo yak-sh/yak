@@ -1,3 +1,4 @@
+import type { Inspected, Inspecting } from '@yaks/platform/operator-inspect'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
@@ -2956,6 +2957,20 @@ export let sentIn = (
     threaded,
   )
 
+/** What the platform's admin inspects here (@yaks/platform/operator-inspect),
+ * whoever's it is. It only reads, so the gateway can repeat it. */
+export let inspectIn = async (
+  { store, named }: Pick<Operator, 'store' | 'named'>,
+  { person, space }: Pick<Held, 'person' | 'space'>,
+  { read, details, open }: Inspecting,
+): Promise<Inspected> =>
+  read == 'work' ? { work: await workOf(store, space, person, named) } : {
+    spending: await spendingOf(store, space, person, named, Date.now(), {
+      details,
+      open,
+    }),
+  }
+
 /** A person's request of the Operator, answered from its store; only `stop`
  * asks the Operator itself, which its object makes for what it runs
  * (build.ts `#work`). */
@@ -2977,13 +2992,6 @@ export let operatorRequest = async (
       ? operator.named
       : undefined
     return Response.json(await workOf(store, spaceId, person, everyone))
-  }
-  // What the person said to an assistant outside yaks.app, passed on with
-  // its connector call: kept as their words, once, starting nothing
-  // (@yaks/platform/person-said).
-  if (path == '/operator/said') {
-    let { keepSaid, saidFrom } = await import('@yaks/platform/person-said')
-    return Response.json(await keepSaid(store.g, saidFrom(person, args)))
   }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)

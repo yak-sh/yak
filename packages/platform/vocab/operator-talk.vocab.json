@@ -535,6 +535,45 @@
           "type": "boolean"
         }
       }
+    },
+    "operatorInspect": {
+      "$id": "urn:uuid:f15ae2bc-d20f-4e10-8d23-b565f1b06361",
+      "component": true,
+      "type": "object",
+      "description": "What the platform's admin inspects of a space's Operator, asked by the kernel: every person's conversations and work, or what they spent.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:6ca8cf83-2245-4d49-90f9-017d96ad730b",
+          "type": "string"
+        },
+        "read": {
+          "$id": "urn:uuid:bb979f57-a33e-458f-ac9f-cbc1961777d6",
+          "type": "string",
+          "enum": [
+            "work",
+            "spending"
+          ]
+        },
+        "details": {
+          "$id": "urn:uuid:764e4a21-198e-4a1e-8b2d-e84d4ca848ce",
+          "type": "boolean"
+        },
+        "open": {
+          "$id": "urn:uuid:13b6d1c3-1543-4f9d-87ae-c15f9ba73026",
+          "type": "string"
+        },
+        "work": {
+          "$id": "urn:uuid:8d8af454-20ef-498d-b133-564767a4eb12",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "spending": {
+          "$id": "urn:uuid:26f17117-6d81-40a1-afa7-e8b50a6d524f",
+          "type": "object"
+        }
+      }
     }
   }
 }

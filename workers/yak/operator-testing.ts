@@ -26,6 +26,7 @@ import {
   seatOf,
 } from './build-door.ts'
 import type { Sending } from '@yaks/platform/operator-send'
+import type { Inspecting } from '@yaks/platform/operator-inspect'
 import { activeRepairs } from '@yaks/platform/operator-wait'
 import type { Acting } from '@yaks/platform/updates-act'
 import { pageTasks } from './operator-tasks.ts'
@@ -40,6 +41,7 @@ import { operating, type Operator, type Options } from './operator.ts'
 import { chat, converse, ended, keptFrom } from './operator-conversations.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
+  inspectIn,
   operatorFrames,
   operatorReply,
   operatorRequest,
@@ -396,6 +398,12 @@ export let operatorService = (
         ...req.headers.get(KEPT) == '1'
           ? {
             repairs: (ids: string[]) => activeRepairs(store.g, held.space, ids),
+            ...req.headers.get('x-yak-administrative') == '1'
+              ? {
+                inspect: (asked: Inspecting) =>
+                  inspectIn(operator, held, asked),
+              }
+              : {},
             send: (sending: Sending) =>
               sentIn(
                 store,
