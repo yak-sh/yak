@@ -443,6 +443,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
         ['.check&!refs', '!comment.target for absence'],
         ['.app', `app_list(space: '${space}')`],
         ['.app&.trashed', `app_list(space: '${space}')`],
+        ['.check&.trashed', `store_inspect(space: '${space}'`],
         ['.app_error', "app_errors(app: '"],
       ]
     ) {

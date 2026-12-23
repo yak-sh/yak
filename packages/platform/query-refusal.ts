@@ -201,6 +201,15 @@ let trashList = (space?: string) =>
   `${appList(space)} lists ` +
   "retained apps and their eids in the Trash section. To restore one, call app_restore(app: '<eid>')."
 
+/** An app's store keeps its deleted rows in its own trash, which its queries
+ * do not read: the hint names the store's own ways back, not the app trash. */
+let storeTrash = (space = '<space slug>'): string =>
+  'An app’s store has no trashed component, and a query reads its live rows only. ' +
+  'A deleted row is in the store’s trash. For its state, send store_inspect(space: ' +
+  `'${space}', app: '<app slug>', eid: '<row eid>'). ` +
+  "store_restore(app: '<app slug>', at: '<moment before the deletion>') puts the " +
+  "store back to that moment. graph_restore(ids: ['<eid>']) restores a deleted entity."
+
 let trashQuery = '.app .trashed ?doc ?former'
 
 /** How to list app trash from the connector or the platform directory. */
@@ -488,6 +497,9 @@ export let queryRefusal = async (
         `${trashList()} For a directory-wide query in ${PLATFORM_STORE}, ` +
         `send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
     )
+  }
+  if (word == 'trashed' && at && at != PLATFORM_STORE) {
+    return advise(storeTrash(space))
   }
   if (trash) return advise(trashList(space))
   if (tombstone) {
