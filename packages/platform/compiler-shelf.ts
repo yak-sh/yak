@@ -22,7 +22,10 @@ let KEY =
 let LARGEST = 24 << 20
 
 /** GET a key for its bytes, 404 when there are none; PUT to keep them. */
-export let shelving = (keeper: Keeper) => async (req: Request) => {
+export let shelving = (
+  keeper: Keeper,
+): (req: Request) => Promise<Response> =>
+async (req) => {
   let key = new URL(req.url).pathname.slice(1)
   if (!KEY.test(key)) {
     await req.body?.cancel()
@@ -64,8 +67,8 @@ let pieces = function* (bytes: ArrayBuffer) {
  * beyond `room` bytes. */
 export let shelf = (
   sql: Exec,
-  now = Date.now,
-  room = ROOM,
+  now: () => number = Date.now,
+  room: number = ROOM,
 ): Keeper => {
   let held = parted(executed(sql), 'shelf')
   held.raise()

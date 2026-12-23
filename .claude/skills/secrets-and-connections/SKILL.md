@@ -362,7 +362,7 @@ grants one the space already has. What app builders read is the guide's
   query or the body) is the default; a worker is for `direct` keys and what a
   page can't do.
 - Every fetch a worker makes leaves through the outbound Worker; a page sends
-  its call to `./api/fetch?url=…` (workers/yak/outbound.ts). @yaks/egress
+  its call to `./api/fetch?url=…` (@yaks/platform/outbound). @yaks/egress
   `forward` swaps the sentinel, in a header, a Basic credential, the query or
   the body, for the credential only for a connected
   connection the app uses, a caller allowed to call out through it, and https to
@@ -370,7 +370,7 @@ grants one the space already has. What app builders read is the guide's
   (packages/egress/README.md).
 - Every call that goes out is counted on its `uses` link by the month,
   `calls{month, count}` (@yaks/egress), written to the directory after the
-  answer through the host's `defer` (outbound.ts `egressOf`), so nobody waits
+  answer through the host's `defer` (@yaks/platform/outbound `egressOf`), so nobody waits
   on it and a count that fails reaches the tracker. A link's `uses.cap` is the
   most calls a month it may make; the connections page and `connection_list`
   say both.

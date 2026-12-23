@@ -678,7 +678,9 @@
     "./site-data": "./site-data.ts",
     "./front": "./front.ts",
     "./browser-render": "./browser-render.ts",
-    "./browser-testing": "./browser-testing.ts"
+    "./browser-testing": "./browser-testing.ts",
+    "./outbound": "./outbound.ts",
+    "./compiler-shelf": "./compiler-shelf.ts"
   },
   "runs": {
     "./operator-chat": [

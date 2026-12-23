@@ -7,7 +7,7 @@
 //
 // The runtime keeps the container warm while the Durable Object sleeps. A
 // compile cut short by an interrupted container is sent again. What a
-// container fetches and builds it keeps on its shelf (./shelf.ts, in the
+// container fetches and builds it keeps on its shelf (@yaks/platform/compiler-shelf, in the
 // object's SQLite), which the next container, started cold, takes from.
 //
 // It also strips TypeScript and JSX to JavaScript for the kernel, here in the
@@ -21,7 +21,7 @@ import { compiled, strip } from '@yaks/esbuild/strip'
 import type { FileOptions } from '@yaks/esbuild/file'
 import { forwarded } from '../../../packages/esbuild/forward.ts'
 import { compiler } from '../../../packages/esbuild/container.ts'
-import { shelf, shelving } from './shelf.ts'
+import { shelf, shelving } from '@yaks/platform/compiler-shelf'
 
 type Env = { COMPILER: DurableObjectNamespace<Compiler> }
 type Exports = { Shelf?: (options: { props: object }) => Fetcher }

@@ -971,6 +971,12 @@ the runtime's bindings and compiled WebAssembly.
   with the reason it cannot. `./raster-pdf`: `pdf(req, library)` reads a PDF
   page's text and draws a scanned one; `split(req)` cuts a tall scan. `./raster`
   is the caller's side, over the `RASTER` binding.
+- `./outbound`: `outbounds(host)` makes an app's calls to outside services over
+  the directory and connections its host lends: the two ways in (a Worker's own
+  fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
+- `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
+  and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
+  container reaches it by.
 - `./browser-render`: `render`, `seen` and `browseStream` ask the browser Worker
   behind the `BROWSER` binding for a page (`./browser-visit` is that Worker's
   side). `./browser-testing` has the page actions a test's fake browser needs.
