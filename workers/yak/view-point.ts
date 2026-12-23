@@ -9,41 +9,14 @@ import { type Arrival, referred, sourceOf } from '@yaks/platform/arrival'
 import { classed, isPerson, type Visited } from '@yaks/platform/visitor'
 import { PATHS } from '@yaks/platform/variant'
 import { lookingAhead } from '@yaks/ui/ahead'
+import { clipped, point } from '@yaks/cloudflare/view-point'
+export { point, type View } from '@yaks/cloudflare/view-point'
 
 export type { Visited }
 export { referred }
 
 /** A hedged kernel read returns the view's identity to the front. */
 export let FRONT_VIEW = 'x-yak-front-view'
-
-// A blob is capped rather than trusted: a path is whatever the visitor typed,
-// and 16 KB is the budget for all six of them together.
-let CAP = 512
-
-let clipped = (s: string) => (s.length > CAP ? s.slice(0, CAP) : s)
-
-/** One page view, in the order Analytics Engine columns are read back in. */
-export type View = {
-  app: string
-  space: string
-  slug: string
-  path: string
-  country: string
-  from: string
-  client: string
-  status: number
-}
-
-/**
- * The data point a view is written as. `blobN` is positional — Cloudflare
- * gives the columns no names — so this order is the schema, and every query in
- * this file reads it back by that order. Appending is safe; reordering is not.
- */
-export let point = (v: View) => ({
-  indexes: [v.app],
-  blobs: [v.space, v.slug, v.path, v.country, v.from, v.client].map(clipped),
-  doubles: [v.status],
-})
 
 /** Whether an answer is a page view: an HTML page answered 200. */
 export let isView = (res: Response) =>

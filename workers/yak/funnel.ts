@@ -18,38 +18,15 @@ import { FUNNEL, stepOf, type Visited } from './view-point.ts'
 import { arrival, cameFrom, checked } from '@yaks/platform/platform-arrival'
 import { VARIANTS } from '@yaks/platform/variant'
 import { PAGE } from '@yaks/platform/routes'
-import {
-  BUTTON,
-  CAMPAIGN,
-  CLIENT,
-  COUNT,
-  DATASET,
-  FROM,
-  KEPT_DAYS,
-  ran,
-  SLUG,
-  TOP,
-  VARIANT,
-  whole,
-} from './views.ts'
-import {
-  among,
-  and,
-  as,
-  col,
-  desc,
-  eq,
-  type Expr,
-  fn,
-  ge,
-  lit,
-  ne,
-  not,
-  op,
-  or,
-  select,
-  table,
-} from '@yaks/sql/core'
+import { KEPT_DAYS, write } from '@yaks/cloudflare/analytics-engine'
+import { DATASET, whole } from '@yaks/cloudflare/view-queries'
+import { PER, queries } from '@yaks/cloudflare/funnel-queries'
+import { ran } from './views.ts'
+
+let { counts, sources, campaigns, buttons, variants, apart, badges } = queries(
+  FUNNEL,
+  CHECK,
+)
 
 /** When the funnel's steps became people's: the release after 965f3dbbc, by
  * which a step written by the CLI's own fetch (e70d31490), a test account or an
@@ -233,19 +210,14 @@ export let step = (
 ) => {
   let check = !!req && checked(arrival(req))
   if (!env.VIEWS || (req && !kept && !check && !isPerson(req))) return
-  try {
-    env.VIEWS.writeDataPoint(
-      stepOf(name, req as Visited | undefined, {
-        button,
-        test: test || check || tested(who),
-        signed,
-        came: campaign,
-        page,
-      }),
-    )
-  } catch (e) {
-    caught(e, { request: 'funnel write' })
-  }
+  write(env.VIEWS, () =>
+    stepOf(name, req as Visited | undefined, {
+      button,
+      test: test || check || tested(who),
+      signed,
+      came: campaign,
+      page,
+    }), (e) => caught(e, { request: 'funnel write' }))
 }
 
 // Whether a step is the fleet's: it is for somebody, and every address it is
@@ -330,19 +302,6 @@ export let loaded = async (req: Request, env: Door): Promise<Response> => {
   return new Response(null, { status: 204 })
 }
 
-// The steps counted for each campaign and variant: those a request takes, so
-// its arrival and its variant name them. A plan bought is heard from the
-// payment provider and names neither, and a first app is made by an Operator
-// or an assistant, away from the browser that holds them.
-let PER = [
-  'home',
-  'home_loaded',
-  'click',
-  'started',
-  'signup',
-  'checkout',
-] as const
-
 let DAY = 86_400_000
 
 /**
@@ -371,162 +330,6 @@ export let start = (window: number | Date, now = Date.now()) =>
         : window.getTime(),
     ),
   ))
-
-let second = (at: Date) =>
-  fn('toDateTime', lit(Math.floor(at.getTime() / 1000)))
-
-// Whether a point is the `step` written at the second `at`.
-let written = (step: string, at: string) =>
-  and(eq(col(SLUG), lit(step)), eq(col('timestamp'), second(new Date(at))))
-
-/** Steps written as a browser's that were an agent's check, each its step
- * and the second it was written at: T-154822's check of the box on /churches,
- * on 2026-11-10, whose visits did not name it (T-1824), and T-2625's press of
- * "Make your own copy" on `recipes` on 2026-11-23, posted from the box with a
- * browser's user agent and no tag (T-2633). A point is never
- * rewritten, so these are read as a test's (`WHO`). Once they are further
- * back than a step is kept, they go. */
-export let MISCOUNTED = [
-  ['started', '2026-11-10T20:47:37Z'],
-  ['started', '2026-11-10T20:55:10Z'],
-  ['started', '2026-11-10T20:58:23Z'],
-  ['started', '2026-11-10T20:59:36Z'],
-  ['install_sign_in', '2026-11-23T13:35:10Z'],
-] as const
-
-/** Builds begun in the box by somebody signed in, written as `started`
- * before the step said who began it (T-1826), each the second it was written
- * at: U-334's two of 2026-11-20. A point is never rewritten, so these are read
- * as `started_signed_in` (`STEP`). Once they are further back than a step is
- * kept, they go. */
-export let SIGNED_IN = ['2026-11-20T04:54:52Z', '2026-11-20T05:18:00Z'] as const
-
-// Which step a point is: the step it was written as, or `started_signed_in`
-// for one in SIGNED_IN.
-let STEP = fn(
-  'if',
-  or(...SIGNED_IN.map((at) => written('started', at))),
-  lit('started_signed_in'),
-  col(SLUG),
-)
-
-// Who took a step: the client it was written with, or `test` for one whose
-// arrival names an agent's check as its source (@yaks/platform/bots `CHECK`),
-// though a browser, or a script saying it is one, took it, and for one in
-// MISCOUNTED. A person's step is one a browser took, or one taken away from
-// any request; a crawler's, an agent's or a test account's is counted apart
-// (`apart`).
-let WHO = fn(
-  'if',
-  or(
-    op('like', col(CAMPAIGN), lit(`${CHECK}/%`)),
-    ...MISCOUNTED.map(([step, at]) => written(step, at)),
-  ),
-  lit('test'),
-  col(CLIENT),
-)
-let PEOPLE = among(WHO, [lit('browser'), lit('')])
-
-let N = as(COUNT, 'n')
-let busiest = [desc(col('n'))]
-let said = (blob: string) => ne(col(blob), lit(''))
-
-let over = (
-  since: Date,
-  dataset: string,
-  who = PEOPLE,
-  ...more: Expr[]
-) => ({
-  from: table(dataset),
-  where: and(
-    eq(col('index1'), lit(FUNNEL)),
-    who,
-    ge(col('timestamp'), second(since)),
-    ...more,
-  ),
-})
-
-// People's steps from `since` that are `step` and say something in `blob`.
-let stepped = (since: Date, dataset: string, step: string, blob: string) =>
-  over(since, dataset, PEOPLE, eq(STEP, lit(step)), said(blob))
-
-/** How many times people took each step from `since`. */
-export let counts = (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(STEP, 'step'), N],
-    ...over(since, dataset),
-    group: [col('step')],
-  })
-
-/** How many times each step was taken by somebody other than a person: a
- * crawler, an agent's script or a test account, by which. */
-export let apart = (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(WHO, 'client'), as(STEP, 'step'), N],
-    ...over(since, dataset, not(PEOPLE)),
-    group: [col('client'), col('step')],
-    order: busiest,
-  })
-
-/** The sites that sent people to the home page, busiest first. */
-export let sources = (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(col(FROM), 'site'), N],
-    ...stepped(since, dataset, 'home', FROM),
-    group: [col('site')],
-    order: busiest,
-    limit: lit(TOP),
-  })
-
-// The home page's visits, clicks, builds begun, sign-ups and checkouts by what
-// a step says in `blob`, busiest first.
-let by = (blob: string) => (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(col(blob), 'key'), as(STEP, 'step'), N],
-    ...over(since, dataset, PEOPLE, among(STEP, PER.map(lit)), said(blob)),
-    group: [col('key'), col('step')],
-    order: busiest,
-    limit: lit(TOP * PER.length),
-  })
-
-/** The campaigns that brought people to the home page, and how many of them
- * clicked a call to action, began a build, signed up and started a checkout
- * (arrival.ts `campaign`). */
-export let campaigns = by(CAMPAIGN)
-
-/** The home pages visitors were shown, and the steps taken on them
- * (variant.ts). */
-export let variants = by(VARIANT)
-
-/** How many times each call to action was clicked, busiest first. */
-export let buttons = (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(col(BUTTON), 'button'), N],
-    ...stepped(since, dataset, 'click', BUTTON),
-    group: [col('button')],
-    order: busiest,
-  })
-
-// A badge's or a line's follow, by its request and by its landing's script.
-let FOLLOWS = ['badge', 'badge_loaded'] as const
-
-/** How many times people followed each app's badge or line, busiest first,
- * by the app it names (view-point.ts `badgeFollowed`), each by its request
- * (`badge`) and by its landing's script (`badge_loaded`). */
-export let badges = (since: Date, dataset = DATASET) =>
-  select({
-    cols: [as(col(BUTTON), 'app'), as(STEP, 'step'), N],
-    ...over(
-      since,
-      dataset,
-      PEOPLE,
-      among(STEP, FOLLOWS.map(lit)),
-      said(BUTTON),
-    ),
-    group: [col('app'), col('step')],
-    order: busiest,
-    limit: lit(TOP * FOLLOWS.length),
-  })
 
 /** The space an app lives in, by its slug, or null for an app the directory
  * no longer has. */

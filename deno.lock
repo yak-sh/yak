@@ -4074,6 +4074,7 @@
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/process@0.2.43",
+            "npm:@yaks/sql@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:smol-toml@^1.9.1",
             "npm:wrangler@4.158.0"

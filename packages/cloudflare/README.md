@@ -318,6 +318,17 @@ sets it), and `said(answer)` reads its data or throws its errors, as
 `Unavailable` when every one is Cloudflare's internal failure. `api(env)` is
 where analytics reads go, the Analytics Engine SQL API's base as well.
 
+`./durable-usage`: `usage(env, windows)` queries Durable Objects and Workers
+usage. `read` returns object counters, `daysOfAnswer` returns requests by object
+and day, and `accountOf` and `settled` return account-wide counters for the
+billing month and latest settled hour. The caller owns billing and alert policy.
+
+`./analytics-engine`: `write(dataset, point, caught)` writes a data point to an
+optional dataset binding; `ran(env, query)` sends a SQL AST to the account's
+Analytics Engine endpoint. `./view-point` defines the shared positional column
+layout. `./view-queries` and `./funnel-queries` build the reads for visits and
+funnel steps. Without an Analytics Engine binding, writes do nothing.
+
 `./edge`:
 `edge(env, {zone, since, until, limit, ray?, host?, path?, errors?},
 now, fetch?)`

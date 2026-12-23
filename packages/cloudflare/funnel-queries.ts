@@ -1,0 +1,221 @@
+// Analytics Engine SQL for the sign-up and publishing funnel.
+import { COUNT } from './analytics-engine.ts'
+import { BUTTON, CAMPAIGN, CLIENT, FROM, SLUG, VARIANT } from './view-point.ts'
+import { DATASET, TOP } from './view-queries.ts'
+import {
+  among,
+  and,
+  as,
+  col,
+  desc,
+  eq,
+  type Expr,
+  fn,
+  ge,
+  lit,
+  ne,
+  not,
+  op,
+  or,
+  type Select,
+  select,
+  table,
+} from '@yaks/sql/core'
+
+// The steps counted for each campaign and variant: those a request takes, so
+// its arrival and its variant name them. A plan bought is heard from the
+// payment provider and names neither, and a first app is made by an Operator
+// or an assistant, away from the browser that holds them.
+export let PER: readonly [
+  'home',
+  'home_loaded',
+  'click',
+  'started',
+  'signup',
+  'checkout',
+] = [
+  'home',
+  'home_loaded',
+  'click',
+  'started',
+  'signup',
+  'checkout',
+] as const
+
+let second = (at: Date) =>
+  fn('toDateTime', lit(Math.floor(at.getTime() / 1000)))
+
+// Whether a point is the `step` written at the second `at`.
+let written = (step: string, at: string) =>
+  and(eq(col(SLUG), lit(step)), eq(col('timestamp'), second(new Date(at))))
+
+/** Steps written as a browser's that were an agent's check, each its step
+ * and the second it was written at: T-154822's check of the box on /churches,
+ * on 2026-11-10, whose visits did not name it (T-1824), and T-2625's press of
+ * "Make your own copy" on `recipes` on 2026-11-23, posted from the box with a
+ * browser's user agent and no tag (T-2633). A point is never
+ * rewritten, so these are read as a test's (`WHO`). Once they are further
+ * back than a step is kept, they go. */
+let MISCOUNTED = [
+  ['started', '2026-11-10T20:47:37Z'],
+  ['started', '2026-11-10T20:55:10Z'],
+  ['started', '2026-11-10T20:58:23Z'],
+  ['started', '2026-11-10T20:59:36Z'],
+  ['install_sign_in', '2026-11-23T13:35:10Z'],
+] as const
+
+/** Builds begun in the box by somebody signed in, written as `started`
+ * before the step said who began it (T-1826), each the second it was written
+ * at: U-334's two of 2026-11-20. A point is never rewritten, so these are read
+ * as `started_signed_in` (`STEP`). Once they are further back than a step is
+ * kept, they go. */
+let SIGNED_IN = ['2026-11-20T04:54:52Z', '2026-11-20T05:18:00Z'] as const
+
+// Which step a point is: the step it was written as, or `started_signed_in`
+// for one in SIGNED_IN.
+let STEP = fn(
+  'if',
+  or(...SIGNED_IN.map((at) => written('started', at))),
+  lit('started_signed_in'),
+  col(SLUG),
+)
+
+// Who took a step: the client it was written with, or `test` for one whose
+// arrival names an agent's check as its source (@yaks/platform/bots `CHECK`),
+// though a browser, or a script saying it is one, took it, and for one in
+// MISCOUNTED. A person's step is one a browser took, or one taken away from
+// any request; a crawler's, an agent's or a test account's is counted apart
+// (`apart`).
+let whoOf = (check: string) =>
+  fn(
+    'if',
+    or(
+      op('like', col(CAMPAIGN), lit(`${check}/%`)),
+      ...MISCOUNTED.map(([step, at]) => written(step, at)),
+    ),
+    lit('test'),
+    col(CLIENT),
+  )
+
+let N = as(COUNT, 'n')
+let busiest = [desc(col('n'))]
+let said = (blob: string) => ne(col(blob), lit(''))
+
+let from = (funnel: string, people: Expr) =>
+(
+  since: Date,
+  dataset: string,
+  who = people,
+  ...more: Expr[]
+) => ({
+  from: table(dataset),
+  where: and(
+    eq(col('index1'), lit(funnel)),
+    who,
+    ge(col('timestamp'), second(since)),
+    ...more,
+  ),
+})
+
+type Read = (since: Date, dataset?: string) => Select
+
+type Queries = Record<
+  | 'counts'
+  | 'apart'
+  | 'sources'
+  | 'campaigns'
+  | 'variants'
+  | 'buttons'
+  | 'badges',
+  Read
+>
+
+/** Count funnel steps under an index, separating checks from visitors. */
+export let queries = (funnel: string, check: string): Queries => {
+  let who = whoOf(check)
+  let people = among(who, [lit('browser'), lit('')])
+  let over = from(funnel, people)
+
+  // People's steps from `since` that are `step` and say something in `blob`.
+  let stepped = (since: Date, dataset: string, step: string, blob: string) =>
+    over(since, dataset, people, eq(STEP, lit(step)), said(blob))
+
+  /** How many times people took each step from `since`. */
+  let counts = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(STEP, 'step'), N],
+      ...over(since, dataset),
+      group: [col('step')],
+    })
+
+  /** How many times each step was taken by somebody other than a person: a
+   * crawler, an agent's script or a test account, by which. */
+  let apart = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(who, 'client'), as(STEP, 'step'), N],
+      ...over(since, dataset, not(people)),
+      group: [col('client'), col('step')],
+      order: busiest,
+    })
+
+  /** The sites that sent people to the home page, busiest first. */
+  let sources = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(col(FROM), 'site'), N],
+      ...stepped(since, dataset, 'home', FROM),
+      group: [col('site')],
+      order: busiest,
+      limit: lit(TOP),
+    })
+
+  // The home page's visits, clicks, builds begun, sign-ups and checkouts by what
+  // a step says in `blob`, busiest first.
+  let by = (blob: string) => (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(col(blob), 'key'), as(STEP, 'step'), N],
+      ...over(since, dataset, people, among(STEP, PER.map(lit)), said(blob)),
+      group: [col('key'), col('step')],
+      order: busiest,
+      limit: lit(TOP * PER.length),
+    })
+
+  /** The campaigns that brought people to the home page, and how many of them
+   * clicked a call to action, began a build, signed up and started a checkout
+   * (arrival.ts `campaign`). */
+  let campaigns = by(CAMPAIGN)
+
+  /** The home pages visitors were shown, and the steps taken on them
+   * (variant.ts). */
+  let variants = by(VARIANT)
+
+  /** How many times each call to action was clicked, busiest first. */
+  let buttons = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(col(BUTTON), 'button'), N],
+      ...stepped(since, dataset, 'click', BUTTON),
+      group: [col('button')],
+      order: busiest,
+    })
+
+  // A badge's or a line's follow, by its request and by its landing's script.
+  let FOLLOWS = ['badge', 'badge_loaded'] as const
+
+  /** How many times people followed each app's badge or line, busiest first,
+   * by the app it names (view-point.ts `badgeFollowed`), each by its request
+   * (`badge`) and by its landing's script (`badge_loaded`). */
+  let badges = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(col(BUTTON), 'app'), as(STEP, 'step'), N],
+      ...over(
+        since,
+        dataset,
+        people,
+        among(STEP, FOLLOWS.map(lit)),
+        said(BUTTON),
+      ),
+      group: [col('app'), col('step')],
+      order: busiest,
+      limit: lit(TOP * FOLLOWS.length),
+    })
+  return { counts, apart, sources, campaigns, variants, buttons, badges }
+}

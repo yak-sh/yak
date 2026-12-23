@@ -1428,6 +1428,9 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1

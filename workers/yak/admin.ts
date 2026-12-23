@@ -138,7 +138,8 @@ import {
   type List,
 } from '@yaks/platform/admin-nav'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
-import { DAYS, NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
+import { NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
+import { DAYS } from '@yaks/cloudflare/view-queries'
 import {
   type Places,
   platformVisits,

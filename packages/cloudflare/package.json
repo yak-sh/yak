@@ -20,7 +20,12 @@
     "./r2": "./r2.ts",
     "./source-maps": "./source-maps.ts",
     "./hostnames": "./hostnames.ts",
-    "./zones": "./zones.ts"
+    "./zones": "./zones.ts",
+    "./analytics-engine": "./analytics-engine.ts",
+    "./durable-usage": "./durable-usage.ts",
+    "./funnel-queries": "./funnel-queries.ts",
+    "./view-point": "./view-point.ts",
+    "./view-queries": "./view-queries.ts"
   },
   "license": "Apache-2.0",
   "description": "Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks and the pinned wrangler, as every Worker door and the box's admin share them.",
@@ -30,7 +35,8 @@
     "@yaks/fp": "0.2.43",
     "@yaks/process": "0.2.43",
     "smol-toml": "^1.9.1",
-    "wrangler": "4.158.0"
+    "wrangler": "4.158.0",
+    "@yaks/sql": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

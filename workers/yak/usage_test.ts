@@ -2,6 +2,12 @@
 // holds the same app handle. Both analytics datasets must make that join.
 import { test } from '@yaks/testing'
 import {
+  accountOf,
+  daysOfAnswer,
+  interval,
+  read,
+} from '@yaks/cloudflare/durable-usage'
+import {
   assert,
   assertEquals,
   assertStringIncludes,
@@ -35,18 +41,7 @@ import {
   type Tier,
   WARN,
 } from '@yaks/platform/plans'
-import {
-  accountOf,
-  daysOfAnswer,
-  fileSizes,
-  full,
-  fullFiles,
-  hourOf,
-  interval,
-  measured,
-  read,
-  sweep,
-} from './usage.ts'
+import { fileSizes, full, fullFiles, hourOf, measured, sweep } from './usage.ts'
 import { holding } from './held.ts'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'

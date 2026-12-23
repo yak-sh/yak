@@ -278,3 +278,35 @@ export let logsOf = async (
     ? lines
     : { ...failure(lines), commit: commitOf(lines) }
 }
+
+/** The dashboard's build details page. */
+export let buildUrl = (
+  env: Account,
+  worker: string,
+  uuid?: string,
+): string | undefined =>
+  env.CF_ACCOUNT && uuid
+    ? `https://dash.cloudflare.com/${encodeURIComponent(env.CF_ACCOUNT)}` +
+      `/workers/services/view/${encodeURIComponent(worker)}` +
+      `/production/builds/${encodeURIComponent(uuid)}`
+    : undefined
+
+/** Read logs with the user-owned token, never the account-owned Worker token. */
+export let workerBuildLogs = (
+  env: Account & { BUILD_LOG_TOKEN?: string },
+  uuid?: string,
+  reading?: Reading,
+): Promise<string | Failure & { commit?: string }> =>
+  !uuid || !env.CF_ACCOUNT
+    ? Promise.resolve('build UUID or account unavailable')
+    : !env.BUILD_LOG_TOKEN
+    ? Promise.resolve('BUILD_LOG_TOKEN unavailable')
+    : logsOf(
+      {
+        CF_ACCOUNT: env.CF_ACCOUNT,
+        WORKERS_API: env.WORKERS_API,
+        token: env.BUILD_LOG_TOKEN,
+      },
+      uuid,
+      reading,
+    )

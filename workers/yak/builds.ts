@@ -32,7 +32,11 @@ import { wakeRecentStores } from '@yaks/platform/store-wake'
 import { type Hooked, hooked } from '@yaks/cloudflare/hook'
 import { meta } from './speaks.ts'
 import { type Breaks, metaBreaks } from './unseen.ts'
-import { deployed, logsOf as read } from '@yaks/cloudflare/builds'
+import {
+  buildUrl as dashboard,
+  deployed,
+  workerBuildLogs,
+} from '@yaks/cloudflare/builds'
 import { purge } from '@yaks/workerd/purge'
 import { SITE_TAG } from '@yaks/platform/kept'
 import { toolkitCompiled } from './esbuild.ts'
@@ -85,13 +89,9 @@ export let broke = (b: Built) => {
 
 type Broke = NonNullable<ReturnType<typeof broke>>
 
-/** The dashboard's build details page; its last segment is the build UUID. */
+/** The dashboard's build details page for a reported failure. */
 export let buildUrl = (env: Env, b: Broke) =>
-  env.CF_ACCOUNT && b.uuid
-    ? `https://dash.cloudflare.com/${encodeURIComponent(env.CF_ACCOUNT)}` +
-      `/workers/services/view/${encodeURIComponent(b.tags.worker)}` +
-      `/production/builds/${encodeURIComponent(b.uuid)}`
-    : undefined
+  dashboard(env, b.tags.worker, b.uuid)
 
 /** The failure as the build of `commit`. */
 let named = (b: Broke, commit: string): Broke => ({
@@ -117,27 +117,11 @@ export let asked = async (env: Env, b: Broke): Promise<Broke> => {
   return commit ? named(b, commit) : b
 }
 
-/** Read the build's log with `BUILD_LOG_TOKEN` alone: the Builds API takes a
- * user-owned token and refuses the Worker's account-owned ones with a 401
- * that would hide that the secret is missing. A broken logs API leaves the
- * build report intact and says why details are absent. */
 let logsOf = (env: Env, uuid?: string) =>
-  !uuid || !env.CF_ACCOUNT
-    ? Promise.resolve('build UUID or account unavailable')
-    : !env.BUILD_LOG_TOKEN
-    ? Promise.resolve('BUILD_LOG_TOKEN unavailable')
-    : read(
-      {
-        CF_ACCOUNT: env.CF_ACCOUNT,
-        WORKERS_API: env.WORKERS_API,
-        token: env.BUILD_LOG_TOKEN,
-      },
-      uuid,
-      {
-        caught: (error) =>
-          caught(error, { request: 'read build logs', build: uuid }),
-      },
-    )
+  workerBuildLogs(env, uuid, {
+    caught: (error) =>
+      caught(error, { request: 'read build logs', build: uuid }),
+  })
 
 /** Enrich one failure at the reporting boundary, leaving raw logs behind.
  * It names the commit it built, from its event, the kernel's note or its log.

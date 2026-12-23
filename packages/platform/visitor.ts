@@ -63,7 +63,7 @@
  * @module
  */
 import { isbot } from 'isbot'
-import { and, eq, type Expr, fn, lit, lt, ne } from '@yaks/sql/core'
+import { and, eq, type Expr, fn, lit, lt } from '@yaks/sql/core'
 
 /** A request as the runtime hands it over, with Cloudflare's own facts on
  * it: the client's country, the network (autonomous system) it asked from,
@@ -177,13 +177,6 @@ export let kindOf = (client: Expr, timestamp: Expr): Expr =>
       client,
     ),
   )
-
-/** The data points that are people's visits: the pages that ran. */
-export let people = (client: Expr): Expr => eq(client, lit('person'))
-
-/** The data points that are requests: every visit, people's and bots'
- * alike. */
-export let requests = (client: Expr): Expr => ne(client, lit('person'))
 
 /** How many visits were people's, likely bots' and verified bots', and how
  * many from before {@link SINCE} nothing tells apart. */

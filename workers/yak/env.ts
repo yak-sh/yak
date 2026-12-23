@@ -223,13 +223,7 @@ export type Env = {
   // workerd probes and the in-memory harness, where a view is counted nowhere
   // and nothing says so; the token unset, the space page says analytics are
   // not switched on rather than failing.
-  VIEWS?: {
-    writeDataPoint(point: {
-      indexes?: string[]
-      blobs?: string[]
-      doubles?: number[]
-    }): void
-  }
+  VIEWS?: import('@yaks/cloudflare/analytics-engine').Dataset
   // The per-source ceilings on the doors a stranger can knock on
   // (@yaks/workerd/rate, wrangler.toml `[[ratelimits]]`): sign-in code
   // requests, OAuth client registration, anonymous connector calls, anonymous

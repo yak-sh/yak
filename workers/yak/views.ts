@@ -40,36 +40,39 @@
 // that row stands for, so a plain `count()` under-reports a busy app by
 // exactly the factor that made it busy, and nothing would say so.
 import type { Env } from './env.ts'
-import { api } from '@yaks/cloudflare/analytics'
-import { analytics, interval } from '@yaks/sql/analytics'
 import {
-  among,
-  and,
-  as,
-  col,
-  desc,
-  eq,
-  type Expr,
-  fn,
-  ge,
-  lit,
-  ne,
-  op,
-  type Select,
-  select,
-  table,
-} from '@yaks/sql/core'
+  hedged,
+  KEPT_DAYS,
+  ran as ranSql,
+  type Rows,
+  sqlAt,
+  write,
+} from '@yaks/cloudflare/analytics-engine'
+import { failure } from '@yaks/cloudflare/api'
+import type { Select } from '@yaks/sql/core'
+import * as queries from '@yaks/cloudflare/view-queries'
+import {
+  APPS,
+  DATASET,
+  DAYS,
+  ROWS,
+  TOP,
+  topArrived,
+  topCountries,
+  topFrom,
+  topPages,
+  totals,
+  trailOf,
+  whole,
+} from '@yaks/cloudflare/view-queries'
 import type { Answer } from './apps.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
-import { failure, resent } from '@yaks/cloudflare/api'
 import { FUNNEL, isView, pointOf, ranOf, type Visited } from './view-point.ts'
 import {
   all,
   isPerson,
   kindOf,
-  people,
-  requests,
   type Split,
   split,
 } from '@yaks/platform/visitor'
@@ -83,24 +86,6 @@ import { arrivalOf, heard, told } from '@yaks/platform/arrival'
 import { ADDRESS } from '@yaks/platform/routes'
 import { SEEN } from '@yaks/platform/ladder'
 import { browserOf } from './session.ts'
-export { classed } from '@yaks/platform/visitor'
-export { point, referred, type View } from './view-point.ts'
-
-/** How long Cloudflare keeps a data point. Said in one place. */
-export let KEPT_DAYS = 90
-
-// Where the blobs land, so a query says `blob3` and a reader can see why.
-export let SPACE = 'blob1'
-export let SLUG = 'blob2'
-export let PATH = 'blob3'
-export let COUNTRY = 'blob4'
-export let FROM = 'blob5'
-export let CLIENT = 'blob6'
-export let CAMPAIGN = 'blob7'
-export let BUTTON = 'blob8'
-export let VARIANT = 'blob9'
-export let VISITOR = 'blob10'
-export let SOURCE = 'blob11'
 
 /** One page view's identity: which app it was a page of, and the address it
  * was served under. The eid is the data point's one index, so every query
@@ -130,13 +115,12 @@ export let viewed = (
   res: Response,
   at: { app: string; space: string; slug: string },
 ) => {
-  if (!env.VIEWS) return
   if (!isView(res)) return
-  try {
-    env.VIEWS.writeDataPoint(pointOf(req as Visited, res, at))
-  } catch (e) {
-    caught(e, { request: 'views write', space: at.space, app: at.slug })
-  }
+  write(
+    env.VIEWS,
+    () => pointOf(req as Visited, res, at),
+    (e) => caught(e, { request: 'views write', space: at.space, app: at.slug }),
+  )
 }
 
 /**
@@ -178,50 +162,15 @@ export let pageRan = async (
   }
   if (!env.VIEWS) return res
   let browser = await browserOf(req, env.SESSION_SECRET, env)
-  try {
-    env.VIEWS.writeDataPoint(
-      ranOf(req as Visited, said, at, { visitor: browser?.via, first }),
-    )
-  } catch (e) {
-    caught(e, { request: 'views ran', space: at.space, app: at.slug })
-  }
+  write(
+    env.VIEWS,
+    () => ranOf(req as Visited, said, at, { visitor: browser?.via, first }),
+    (e) => caught(e, { request: 'views ran', space: at.space, app: at.slug }),
+  )
   return res
 }
 
 // ---- reading it back (T-34497) ---------------------------------------------
-
-/** The dataset the queries below read. wrangler.toml binds it as views. */
-export let DATASET = 'yak_views'
-
-/**
- * The window a creator is shown, and the longest one they may ask for — past
- * KEPT_DAYS there is nothing to read, so asking for more is a slower way to
- * see the same thing.
- */
-export let DAYS = 30
-
-/**
- * How many rows a "top" list is. Enough to see the shape, short enough to read
- * on a phone.
- */
-export let TOP = 10
-
-/**
- * How many rows one list may come back with when it is asked for several apps
- * at once. The SQL API has no `LIMIT … BY` and no window functions, so no
- * query can say "ten an app": it says the busiest rows across all of them, this
- * many, and an app whose own ten may lie past them is asked again alone
- * (`cut`). One app's crawler following relative links can leave thousands of
- * one-visit paths, and this is what keeps them out of the answer.
- */
-export let ROWS = 1000
-
-/**
- * How many apps one query names. The SQL API refuses SQL longer than 10000
- * characters, and each app is 40 of them (`'<eid>', `), so a platform's every
- * app is asked about this many at a time, the batches side by side.
- */
-export let APPS = 200
 
 // Each batch of APPS apps asked by `ask`, at once, the answers one map.
 let batched = async <T>(
@@ -243,11 +192,6 @@ let batched = async <T>(
  */
 export let FRESH = 5 * 60_000
 
-/** The one endpoint on the analytics API (@yaks/cloudflare/analytics) that answers SQL. The
- * account is CF_ACCOUNT, which is not a secret. */
-export let sqlAt = (env: Env) =>
-  `${api(env)}/accounts/${env.CF_ACCOUNT}/analytics_engine/sql`
-
 // An app is an eid, and one in a cache key's path is checked as one, so a key
 // names an app or nothing.
 let eid = (app: string) => {
@@ -257,142 +201,14 @@ let eid = (app: string) => {
   return app
 }
 
-export let whole = (n: number, most: number) =>
-  Math.max(1, Math.min(most, Math.floor(n) || 1))
-
-/** What a count is, everywhere here: sampled rows, each standing for many. */
-export let COUNT = fn('sum', col('_sample_interval'))
-
-let APP = col('index1')
-let TIMESTAMP = col('timestamp')
-
-// Some apps, one window — the source and where every query below shares. A
-// query asks about every app a page shows and groups by the app, because the
-// page waits on its slowest round trip: four queries an app had a space of ten
-// apps' visits tab waiting 10 to 11 s live, and the same forty took the SQL
-// API 5 to 20 s from the box, where these four take half a second (T-132744).
-// The SQL API binds no parameters, so each eid is written as a literal by
-// @yaks/sql/analytics, which refuses one that could end it.
-let over = (
-  apps: string[],
-  days: number,
-  dataset: string,
-  ...more: Expr[]
-) => ({
-  from: table(dataset),
-  where: and(among(APP, apps.map(lit)), since(days), ...more),
-})
-
-let since = (days: number) =>
-  ge(TIMESTAMP, op('-', fn('NOW'), interval(whole(days, KEPT_DAYS), 'DAY')))
-
-let DAY = as(fn('toStartOfInterval', TIMESTAMP, interval(1, 'DAY')), 'day')
-
-let CLIENT_COL = col(CLIENT)
-
-/** What kind of visit a data point is, for counting
- * (@yaks/platform/visitor `kindOf`). */
-let KIND = as(kindOf(CLIENT_COL, TIMESTAMP), 'kind')
-
-/** The data points a list counts: every visit where bots are shown, else
- * people's alone. */
-let counting = (bots: boolean) =>
-  bots ? requests(CLIENT_COL) : people(CLIENT_COL)
-
-/**
- * Views per app per day by kind of visit, oldest first: the bars, and how
- * many were people's and bots'. A day nobody came is absent from the answer
- * and filled in by `daily` below, because a gap in a chart is a quiet day and
- * not a missing one.
- */
 export let perDay = (apps: string[], days = DAYS, dataset = DATASET) =>
-  select({
-    cols: [as(APP, 'app'), DAY, KIND, as(COUNT, 'views')],
-    ...over(apps, days, dataset),
-    group: [col('app'), col('day'), col('kind')],
-    order: [col('day')],
-  })
+  queries.perDay(kindOf, apps, days, dataset)
 
-/** Each app's views by people over the window, one row an app that had
- * any. */
-export let totals = (apps: string[], days = DAYS, dataset = DATASET) =>
-  select({
-    cols: [as(APP, 'app'), as(COUNT, 'views')],
-    ...over(apps, days, dataset, counting(false)),
-    group: [col('app')],
-  })
+export let platformDays = (days = DAYS, dataset = DATASET) =>
+  queries.platformDays(kindOf, FUNNEL, days, dataset)
 
-// The three "top" lists are one query with a different column, so they are one
-// function. `skip` drops the rows that never had the fact: a direct visit has
-// no referring site, and an unknown country is not a country.
-let top = (blob: string, name: string, skip: boolean) =>
-(
-  apps: string[],
-  days = DAYS,
-  limit = TOP,
-  dataset = DATASET,
-  bots = false,
-) =>
-  select({
-    cols: [as(APP, 'app'), as(col(blob), name), as(COUNT, 'views')],
-    ...over(
-      apps,
-      days,
-      dataset,
-      counting(bots),
-      ...skip ? [ne(col(blob), lit(''))] : [],
-    ),
-    group: [col('app'), col(name)],
-    order: [desc(col('views'))],
-    limit: lit(whole(limit, ROWS)),
-  })
-
-/** The most-visited pages. Every view has a path, so none is skipped. */
-export let topPages = top(PATH, 'path', false)
-
-/** The sites that linked here. A direct visit refers nothing and is left out. */
-export let topFrom = top(FROM, 'site', true)
-
-/** Where the visitors were. An unknown country is left out. */
-export let topCountries = top(COUNTRY, 'country', true)
-
-/** Where the browsers first came from, each counted once, on the first page
- * it ran (`pageRan`). A page that is not a browser's first says none. */
-export let topArrived = top(SOURCE, 'source', true)
-
-/**
- * One browser's pages of one app that ran, oldest first: when, which, the
- * site that linked each and, on its first, where it first came from. The
- * browser is its instrument, as an order or a registration it wrote names it
- * (`created.via`).
- */
-export let trailOf = (
-  app: string,
-  visitor: string,
-  days = KEPT_DAYS,
-  dataset = DATASET,
-) =>
-  select({
-    cols: [
-      as(TIMESTAMP, 'at'),
-      as(col(PATH), 'path'),
-      as(col(FROM), 'site'),
-      as(col(SOURCE), 'source'),
-      as(col(COUNTRY), 'country'),
-    ],
-    ...over(
-      [app],
-      days,
-      dataset,
-      people(CLIENT_COL),
-      eq(col(VISITOR), lit(visitor)),
-    ),
-    order: [TIMESTAMP],
-    limit: lit(TRAIL),
-  })
-
-/** How many of one browser's pages a trail lists. */
-export let TRAIL = 200
+export let platformApps = (days = DAYS, dataset = DATASET) =>
+  queries.platformApps(kindOf, FUNNEL, days, dataset)
 
 /** One page of a browser's trail. */
 export type Step = {
@@ -424,116 +240,11 @@ export let trail = async (
   }))
 }
 
-// ---- every app at once (T-4011) --------------------------------------------
-
-// Every app's views, the platform's own funnel steps left out
-// (view-point.ts `FUNNEL`): those are steps, not pages of an app.
-let everyApp = (days: number, dataset: string) => ({
-  from: table(dataset),
-  where: and(ne(APP, lit(FUNNEL)), since(days)),
-})
-
-/** How many rows a platform-wide answer may hold: a day, a space and a kind
- * of client a row, or an app and a kind of client. */
-export let PLATFORM_ROWS = 10_000
-
-/** Every app's views by day, the space they were served under and the kind
- * of visit (@yaks/platform/visitor `kindOf`): the platform's chart, test
- * spaces told apart by their slug. */
-export let platformDays = (days = DAYS, dataset = DATASET) =>
-  select({
-    cols: [DAY, as(col(SPACE), 'space'), KIND, as(COUNT, 'views')],
-    ...everyApp(days, dataset),
-    group: [col('day'), col('space'), col('kind')],
-    order: [col('day')],
-    limit: lit(PLATFORM_ROWS),
-  })
-
-/** Every app's views over the window by the kind of visit, busiest first:
- * the platform's top spaces and apps. */
-export let platformApps = (days = DAYS, dataset = DATASET) =>
-  select({
-    cols: [as(APP, 'app'), KIND, as(COUNT, 'views')],
-    ...everyApp(days, dataset),
-    group: [col('app'), col('kind')],
-    order: [desc(col('views'))],
-    limit: lit(PLATFORM_ROWS),
-  })
-
-// The SQL API's default format, which is what these queries get back: the
-// schema, the rows, and the count. A number wider than a double arrives as a
-// string, which is why every number here goes through `num`.
-type Rows = Record<string, unknown>[]
-type Said = { data?: Rows }
-
 let num = (v: unknown) => Number(v) || 0
 let word = (v: unknown) => (v == null ? '' : String(v))
 
-/**
- * How long a query is waited on before it is asked a second time. The SQL API
- * answers in 0.2 to 1.1 s, and a few queries in a hundred stall for 6 or 10 s
- * while the others asked beside them answer (measured from the box,
- * T-132744): the same query asked again answers in the usual time.
- */
-export let HEDGE = 1500
-
-/**
- * One query, run. The API takes SQL as the request body and answers JSON. A
- * dataset nobody has written to yet does not exist, and that is an app with no
- * views rather than a failure, so a 404 is an empty answer. A query only
- * reads, so one Cloudflare fails on its own side is sent again
- * (@yaks/cloudflare/api `resent`), and one that stalls is asked again past HEDGE (`hedged`), so
- * neither holds up a page.
- */
-export let ran = (env: Env, query: Select): Promise<Rows> => {
-  let sql = analytics(query)
-  return elapsed('analytics_wait', () => hedged(() => asking(env, sql), HEDGE))
-}
-
-let asking = async (env: Env, sql: string): Promise<Rows> => {
-  let res = await resent(sqlAt(env), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}` },
-    body: sql,
-  }, { idempotent: true })
-  let said = await res.text()
-  if (res.status == 404) return []
-  if (!res.ok) {
-    throw failure(res.status, `analytics ${res.status}: ${said.slice(0, 200)}`)
-  }
-  return (JSON.parse(said) as Said).data ?? []
-}
-
-// A timer as @yaks/testing's `clock` hands one out: run `fn` in `ms`, and the
-// way to call it off.
-type After = (ms: number, fn: () => void) => () => void
-
-let timeout: After = (ms, fn) => {
-  let timer = setTimeout(fn, ms)
-  return () => clearTimeout(timer)
-}
-
-/**
- * `ask`, and once more if it has not answered in `wait` ms (`second`, where
- * the second asking is another way to the same answer): whichever answer
- * comes first is the answer. A failure before the second asking is the
- * answer at once; one after it waits on the second.
- */
-export let hedged = <T>(
-  ask: () => Promise<T>,
-  wait: number,
-  after: After = timeout,
-  second: () => Promise<T> = ask,
-): Promise<T> =>
-  new Promise((resolve, reject) => {
-    let again: Promise<T> | undefined
-    let cancel = after(wait, () => {
-      again = second()
-      again.then(resolve, () => {})
-    })
-    ask().then(resolve, (e) => again ? again.then(resolve, reject) : reject(e))
-      .finally(cancel)
-  })
+export let ran = (env: Env, query: Select): Promise<Rows> =>
+  elapsed('analytics_wait', () => ranSql(env, query))
 
 /** A day and what it held. */
 export type Day = { day: string; views: number }
@@ -628,7 +339,7 @@ export let cut = (
 // own.
 let listed = async (
   env: Env,
-  query: ReturnType<typeof top>,
+  query: typeof topPages,
   col: string,
   apps: string[],
   days: number,
@@ -903,7 +614,10 @@ let kept = <T>(
   background(
     held.then(() => {}, (e) => caught(e, { request: 'views keep', ...tags })),
   )
-  return elapsed('analytics_wait', () => hedged(() => held, HIT, timeout, here))
+  return elapsed(
+    'analytics_wait',
+    () => hedged(() => held, HIT, undefined, here),
+  )
 }
 
 /** How long ago an answer was counted, said once it is older than FRESH. */
@@ -941,7 +655,7 @@ let askedOf = async (
   bots: boolean,
 ): Promise<Map<string, Stats>> => {
   let dataset = env.VIEWS_DATASET ?? DATASET
-  let list = (query: ReturnType<typeof top>, col: string) =>
+  let list = (query: typeof topPages, col: string) =>
     listed(env, query, col, apps, days, dataset, bots)
   let [day, pages, from, arrived, countries] = await Promise.all([
     ran(env, perDay(apps, days, dataset)).then((rows) => byApp(rows, apps)),
