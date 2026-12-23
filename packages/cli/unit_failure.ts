@@ -12,8 +12,7 @@ import { command as launchCommand } from '@yaks/process/command'
 // `--replace` hands over a role that already runs current code.
 import type { Command } from './run.ts'
 import { names, read } from './config.ts'
-import { reporter } from './report.ts'
-import { instanceOf, others } from './restart.ts'
+import { instanceOf } from './unit-name.ts'
 
 export type UnitExit = {
   unit: string
@@ -175,12 +174,14 @@ export let unitFailureCommand: Command = {
     }
     let runtimeDir = system.env.get('XDG_RUNTIME_DIR')
     if (exit.result == 'success' && runtimeDir) {
+      let { others } = await import('./restart.ts')
       exit.others = await others(exit.unit, runtimeDir)
     }
     if (!unitFailure(exit)) return 0
     if (!context.config) throw new Error('unit failure needs --config')
     let config = read(context.config)
     if (!config.tracker) throw new Error('unit failure needs a tracker spool')
+    let { reporter } = await import('./report.ts')
     let report = reporter(config, undefined, undefined, {
       command: 'systemd unit',
       source: 'systemd',

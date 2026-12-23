@@ -17,7 +17,6 @@ import * as disk from '@yaks/file/io'
 import { command } from '@yaks/process/command'
 import type { Bundle, Comp } from '@yaks/graph'
 import { resolve } from 'node:path'
-import { remote } from './remote.ts'
 import { doorUrl } from './rpc.ts'
 import { stateDir, tokenFor } from './store.ts'
 import type { Command, Ctx } from './run.ts'
@@ -235,6 +234,7 @@ let foreground = async (
     system.addSignalListener(signal, () => stop.abort())
   }
   let { checkouts, launching, run } = await import('@yaks/spawn/runner')
+  let { remote } = await import('./remote.ts')
   let url = doorUrl(host)
   console.error(
     `yak runner: ${machine} takes the sessions its space asks of it`,
@@ -279,6 +279,7 @@ let start = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
     return 1
   }
   for (let cli of clis) await attach(cli, doorUrl(host), c.note)
+  let { remote } = await import('./remote.ts')
   await remote('machine_register', {
     machine,
     clis,

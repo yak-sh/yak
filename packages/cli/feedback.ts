@@ -6,7 +6,6 @@ import type { Host } from '@yaks/host'
 import { said, TOLD, worded } from '@yaks/tools/result'
 import { valued, valueIn } from '@yaks/tools/value'
 import { pinned } from './release.ts'
-import { remote } from './remote.ts'
 import { doorUrl } from './rpc.ts'
 import type { Command } from './run.ts'
 import { expectKnocks } from './knocks.ts'
@@ -84,6 +83,7 @@ export let feedbackCommand: Command = {
       ctx.note(String(error))
       return undefined
     })
+    let { remote } = await import('./remote.ts')
     let rows = await remote(feedback.name, sending(args), {
       url,
       mixedAuth: true,

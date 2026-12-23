@@ -1,3 +1,4 @@
+import { instanceOf } from './unit-name.ts'
 import * as disk from '@yaks/file/io'
 import { command as launchCommand } from '@yaks/process/command'
 import * as system from '@yaks/process/system'
@@ -217,12 +218,6 @@ export let stale = async (
 let listedUnits = (listed: string): string[] =>
   listed.split('\n').map((line) => line.trim().split(/\s+/)[0])
     .filter((unit) => unit.endsWith('.service'))
-
-/** The template and instance of a unit such as `yak-web@<id>.service`. */
-export let instanceOf = (unit: string): [string, string] | undefined => {
-  let found = unit.match(/^(.+)@(.+)\.service$/)
-  return found ? [found[1], found[2]] : undefined
-}
 
 /** How many other active instances of `unit`'s template are ready, by user
  * systemd and the ready files in `runtimeDir`. Undefined when that is no

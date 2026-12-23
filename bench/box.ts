@@ -77,9 +77,9 @@ let commands = (f: Flags): [string, string[]][] => [
   ['graph apply 100', ['graph', 'apply', '--bundles', '@BUNDLES100']],
 ]
 /** The commands whose phases are timed from inside. */
-let PROBED: [string, string[]][] = [
+let probed = (f: Flags): [string, string[]][] => [
   ['help', ['help']],
-  ['read', ['graph', 'query', '.task .count']],
+  ['read', ['graph', 'show', f.show]],
   ['write', ['comment', 'new', TARGET, 'box bench comment']],
 ]
 let PHASES = ['boot', 'import', 'commands', 'compose', 'tool', 'close', 'exit']
@@ -92,10 +92,10 @@ let TABLES = ['entity', 'journal_change', 'effect']
 let names = (f: Flags): Record<string, string[]> => ({
   cli: ['deno', ...commands(f).map(([n]) => n)].map((n) => `cli/${n}`),
   startup: [
-    ...PROBED.flatMap(([n]) =>
+    ...probed(f).flatMap(([n]) =>
       [...PHASES, 'total'].map((p) => `startup/${n}/${p}`)
     ),
-    ...PROBED.filter(([n]) => n != 'help').map(([n]) => `compose/${n}`),
+    ...probed(f).filter(([n]) => n != 'help').map(([n]) => `compose/${n}`),
   ],
   rows: ROWS.flatMap(([n]) => TABLES.map((t) => `rows/${n}/${t}`)),
   graph: GRAPH,
@@ -167,7 +167,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
       name: 'box',
       metric: 'median-of-round-medians',
       workload: JSON.stringify([
-        1,
+        2,
         f.base ?? 'unpinned',
         f.show,
         ...(door ? ['door-v1'] : []),
@@ -200,7 +200,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
         }
         if (sections.includes('startup')) {
           for (let i = 0; i < 2; i++) {
-            for (let [name, argv] of PROBED) {
+            for (let [name, argv] of probed(f)) {
               let p = await probe('phases', f.config, argv)
               for (let [phase, ms] of Object.entries(p.phases)) {
                 add(`startup/${name}/${phase}`, {

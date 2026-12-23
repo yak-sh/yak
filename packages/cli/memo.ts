@@ -405,15 +405,6 @@ export let remember = async <T>(
       Array.isArray(known.sums) &&
       known.stats.length == known.files.length &&
       known.sums.length == known.files.length
-    if (current) {
-      for (let [i, path] of known.files.entries()) {
-        prior.set(path, {
-          stat: known.stats[i],
-          sum: known.sums[i],
-          lexed: known.lexed?.[path],
-        })
-      }
-    }
     if (
       current && 'value' in known &&
       (!opts.valid || await opts.valid(known.value))
@@ -455,6 +446,15 @@ export let remember = async <T>(
           tree: tree?.id,
         })
         return known.value
+      }
+    }
+    if (current) {
+      for (let [i, path] of known.files.entries()) {
+        prior.set(path, {
+          stat: known.stats[i],
+          sum: known.sums[i],
+          lexed: known.lexed?.[path],
+        })
       }
     }
   } catch (error) {

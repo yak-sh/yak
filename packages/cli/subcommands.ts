@@ -15,6 +15,7 @@ import { type Declarations, declarations } from './declarations.ts'
 import { prepare } from './prepare.ts'
 import type { Command, Ctx } from './run.ts'
 import { traceCommand } from './trace_control.ts'
+import { slow } from './slow.ts'
 import { warm } from './warm.ts'
 import { restartAfter, withRestart } from './land.ts'
 import { nounsIn } from '@yaks/vocab/runtime'
@@ -46,17 +47,8 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
     command: Pick<Command, 'name' | 'roles'>,
     selected?: readonly [plugin: string, facet: 'cli' | 'tools'],
   ) => prepare(config, command, selected, !c.json)
-  let tools = said.tools.map((declared) => ({
-    ...declared,
-    globals: said.controls.find(({ plugin }) =>
-      plugin == said.owners[declared.name]
-    )?.value?.globals?.[declared.name],
-    // A tool arrives declaring its arguments as JSON Schema — the same
-    // document `tools/list` sends — so a command typed against a local graph
-    // and the same command typed against an MCP server are written
-    // identically. Nothing is converted here: a transport that wants them in
-    // another form restates them on its own side (@yaks/mcp `core`).
-    run: async (args: Record<string, unknown>): Promise<number> => {
+  let tools = said.tools.map((declared) => {
+    let run = async (args: Record<string, unknown>): Promise<number> => {
       let plugin = said.owners[declared.name]
       let control = said.controls.find((v) => v.plugin == plugin)?.value
       if (control?.tools?.includes(declared.name)) {
@@ -77,8 +69,27 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
         ? { ...declared, roles: [...declared.roles ?? [], 'web'] as const }
         : declared
       return (await local(tool)).tool(c, tool, args, listing)
-    },
-  }))
+    }
+    let tracked = config.tracker &&
+      !declared.roles?.some((r) => r != 'graph')
+    return {
+      ...declared,
+      globals: said.controls.find(({ plugin }) =>
+        plugin == said.owners[declared.name]
+      )?.value?.globals?.[declared.name],
+      // Tools that hold a terminal or serve another role can stay up by design.
+      run: (args: Record<string, unknown>) =>
+        tracked && !c.tui
+          ? slow(declared.name, () => run(args), async (name, ms) => {
+            let { reporter, revision } = await import('./report.ts')
+            await reporter(config, undefined, revision())(
+              new Error(`yak ${name} took over one second`),
+              { fault: `yak-slow:${name}`, tags: { command: name, ms } },
+            )
+          })
+          : run(args),
+    }
+  })
   let controls: Command[] = said.controls.flatMap(({ plugin, value }) =>
     (value?.commands ?? []).map((declared, i) => ({
       ...declared,
