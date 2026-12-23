@@ -100,7 +100,8 @@ export async function measure(
       let session = crypto.randomUUID(),
         task = crypto.randomUUID(),
         notice = crypto.randomUUID()
-      let runner = `bench-${session}`
+      // Claude Code's own id for a session: a uuid, which is its eid too.
+      let runner = session
       let mark = `Hook work ${task}`
       await graph.apply([
         { entity: { eid: session }, session: { id: runner } },
