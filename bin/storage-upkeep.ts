@@ -15,15 +15,30 @@ let info = (path: string) =>
     return undefined
   })
 
+/** The NUL-terminated records in a stream of text, each as it completes. */
+export let records = async function* (
+  chunks: AsyncIterable<string>,
+): AsyncGenerator<string> {
+  let rest = ''
+  for await (let chunk of chunks) {
+    let parts = (rest + chunk).split('\0')
+    rest = parts.pop()!
+    yield* parts
+  }
+  if (rest) yield rest
+}
+
 // Measure allocated blocks, with one low-priority walk for all the roots.
-// NUL records keep arbitrary path names intact.
+// NUL records keep arbitrary path names intact. They are read as they arrive:
+// du writes one small record at a time, and Deno's `output()` held 500 MB for
+// 10 MB of them, which filled the backup's memory cap and stalled du (T-9554).
 let usage = async (roots: string[]): Promise<Entry[]> => {
   let found: string[] = []
   for (let root of roots) {
     if ((await info(root))?.isDirectory()) found.push(root)
   }
   if (!found.length) return []
-  let result = await new Deno.Command('nice', {
+  let child = new Deno.Command('nice', {
     args: [
       '-n',
       '19',
@@ -40,25 +55,26 @@ let usage = async (roots: string[]): Promise<Entry[]> => {
     env: { LC_ALL: 'C' },
     stdout: 'piped',
     stderr: 'piped',
-  }).output()
-  let decode = (b: Uint8Array) => new TextDecoder().decode(b)
+  }).spawn()
+  let errors = new Response(child.stderr).text()
+  let entries: Entry[] = []
+  let text = child.stdout.pipeThrough(new TextDecoderStream())
+  for await (let record of records(text)) {
+    let [bytes, at] = record.split('\t', 2)
+    let path = record.slice(bytes.length + at.length + 2)
+    if (!found.includes(dirname(path))) continue
+    entries.push({ path, bytes: Number(bytes), at: Number(at) * 1000 })
+  }
+  let [{ success }, stderr] = await Promise.all([child.status, errors])
   // A cache writer can remove a file while du is walking. This pass's counts
   // are incomplete in that case and the next pass takes a fresh measurement.
-  let stderr = decode(result.stderr)
   if (
-    !result.success &&
+    !success &&
     !stderr.split('\n').filter(Boolean).every((line) =>
       line.endsWith(': No such file or directory')
     )
   ) throw new Error(`Measuring disposable storage failed: ${stderr.trim()}`)
-  return decode(result.stdout).split('\0').filter(Boolean).map((record) => {
-    let [bytes, at] = record.split('\t', 2)
-    return {
-      path: record.slice(bytes.length + at.length + 2),
-      bytes: Number(bytes),
-      at: Number(at) * 1000,
-    }
-  }).filter((e) => found.includes(dirname(e.path)))
+  return entries
 }
 
 /** Oldest eligible entries that need to go to bring the measured pool to its

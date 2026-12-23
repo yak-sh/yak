@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { excess } from './storage-upkeep.ts'
+import { excess, records } from './storage-upkeep.ts'
 
 test('storage budgets evict oldest entries first and retain recent entries', () => {
   let entries = [
@@ -13,4 +13,15 @@ test('storage budgets evict oldest entries first and retain recent entries', () 
   assertEquals(selected(90, 60), [])
   assertEquals(selected(50, 60), ['oldest'])
   assertEquals(selected(10, 40), ['oldest', 'old'])
+})
+
+test('records split across chunks come back whole', async () => {
+  let chunks = async function* () {
+    yield* ['1\t2\t/a', '\nb\0', '3\t4\t/c\0' + '5', '\t6\t/d\0']
+  }
+  assertEquals(await Array.fromAsync(records(chunks())), [
+    '1\t2\t/a\nb',
+    '3\t4\t/c',
+    '5\t6\t/d',
+  ])
 })
