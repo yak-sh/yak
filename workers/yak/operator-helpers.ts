@@ -5,20 +5,12 @@
 // one a space's tunnel goes to (`machine`, as `mcp_server.machine` names
 // one). Either way it is a child session of the chat, so its report reaches
 // the chat as every helper's does (@yaks/session `deliverChild`). On a
-// machine nothing here runs it: the machine is asked once to run an agent on
-// the brief (`POST /session/spawn`, @yaks/spawn/routes) as the Operator, in
-// the conversation the chat works for, and the session here holds the brief
-// and where it went (`operator_machine`). The machine's word about that task,
-// which its run's report knocks the conversation with (@yaks/tunnel/effects),
-// is the helper's answer ({@link machineReport}).
-// A stop of the helper here, however it came, asks the machine to stop the
-// run (`POST /session/stop`, {@link stopOnMachine}).
+// machine nothing here runs it (@yaks/platform/operator-machine-helper).
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   calledIn,
-  deliverChild,
   noticeParent,
   raiseNotice,
   spawnChild,
@@ -118,12 +110,25 @@ export let spawnHelper = async (
     }
     routed = await design(parent, source, brief)
     if (!routed) {
-      return await onMachine(store, reached, space, parent, {
+      let { helperOnMachine } = await import(
+        '@yaks/platform/operator-machine-helper'
+      )
+      let run = await helperOnMachine(store, reached, {
         brief,
         title,
         ...model ? { model } : {},
         report,
-      }, scope)
+        space: space.eid,
+        parent,
+        scope: scope?.operator_session as Comp | undefined,
+      })
+      return await started(
+        store,
+        parent,
+        run.session,
+        report,
+        ` on your machine as ${run.names}`,
+      )
     }
   }
   let selected = routed ? undefined : await choose(held, space, model)
@@ -146,190 +151,31 @@ export let spawnHelper = async (
       trusted: true,
     })
   }
-  return {
-    session,
-    parent,
-    text: `Helper ${await called(
-      store,
-      session,
-    )} started. ${
-      report == 'record'
-        ? 'Its report will appear in Activity.'
-        : `Its report goes to chat ${parent}.`
-    }`,
-  }
+  return await started(store, parent, session, report)
 }
+
+// What starting a helper answers: it, named as its report will name it, and
+// where that report goes.
+let started = async (
+  store: OperatorStore,
+  parent: string,
+  session: string,
+  report?: 'resume' | 'record',
+  where = '',
+) => ({
+  session,
+  parent,
+  text: `Helper ${await called(store, session)} started${where}. ${
+    report == 'record'
+      ? 'Its report will appear in Activity.'
+      : `Its report goes to chat ${parent}.`
+  }`,
+})
 
 // A helper as its report will name it (@yaks/session `calledIn`).
 let called = async (store: OperatorStore, session: string) => {
   let [row] = await store.g.get([session], ['session'])
   return row ? calledIn(store.g, row) : session
-}
-
-// What the machine answers a run asked of it with (@yaks/spawn/routes).
-type Spawned = {
-  task: string
-  session: string
-  names: { task: string; session: string }
-  machine?: string
-  model?: string
-}
-
-/** A helper on the machine `reached`: the run asked of it, and the child of
- * the chat `parent` that stands for it here, holding the brief and where it
- * went, which no runner here takes up. */
-let onMachine = async (
-  store: OperatorStore,
-  reached: typeof fetch,
-  space: Space,
-  parent: string,
-  asked: {
-    brief: string
-    title: string
-    model?: string
-    report?: 'resume' | 'record'
-  },
-  scope: Bundle | undefined,
-) => {
-  let r = await reached('http://machine/session/spawn', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(asked),
-  })
-  let said = await r.json().catch(() => ({})) as
-    & Partial<Spawned>
-    & { error?: { message?: string } }
-  if (!r.ok || !said.task || !said.session) {
-    throw refuse(
-      'machine',
-      `Your machine did not start the helper (${r.status}): ${
-        said.error?.message ?? 'it said nothing more'
-      }`,
-    )
-  }
-  let session = crypto.randomUUID()
-  let names = `${said.names?.task ?? said.task} ${
-    said.names?.session ?? said.session
-  }`
-  await store.g.apply([
-    {
-      entity: { eid: session },
-      session: { id: session },
-      spawned: {
-        parent,
-        notice: true,
-        ...asked.report ? { report: asked.report } : {},
-      },
-      ...scope?.operator_session
-        ? { operator_session: scope.operator_session }
-        : {},
-      operator_machine: {
-        space: space.eid,
-        task: said.task,
-        session: said.session,
-        names,
-        ...said.machine ? { machine: said.machine } : {},
-        ...said.model ? { model: said.model } : {},
-      },
-      ...asked.title ? { doc: { title: asked.title } } : {},
-    },
-    {
-      entity: { eid: derivedEid(`${session}:input`) },
-      entry: { session, from: 'your parent session' },
-      content: { body: asked.brief },
-    },
-    ...asked.report != 'record'
-      ? [{ entity: { eid: parent }, completed: null }]
-      : [],
-  ], { trusted: true })
-  return {
-    session,
-    parent,
-    text: `Helper ${await called(
-      store,
-      session,
-    )} started on your machine as ${names}. ${
-      asked.report == 'record'
-        ? 'Its report will appear in Activity.'
-        : `Its report goes to chat ${parent}.`
-    }`,
-  }
-}
-
-/**
- * What a machine said about `about` (`text`, the knock `key` names), as the
- * report of the helper here that runs as that task there ({@link onMachine}):
- * its answer, which reaches its chat as every helper's does. Answers the
- * helper, or nothing where no helper runs as `about`, which leaves the words
- * to whatever else takes in a machine's word.
- */
-export let machineReport = async (
-  store: OperatorStore,
-  told: {
-    person: string
-    about?: string
-    text: string
-    key: string
-    outcome?: string
-  },
-): Promise<string | undefined> => {
-  if (!told.about) return
-  let [helper] = await store.g.read(
-    line`.operator_machine.task=${told.about}&.operator_session.person=${told.person}&.spawned&.fields=spawned.report`,
-  )
-  if (!helper) return
-  let session = helper.entity.eid
-  await store.g.apply([
-    ...told.outcome != 'settled' &&
-        (helper.spawned as Comp | undefined)?.report == 'record'
-      ? [{ entity: helper.entity, spawned: { report: 'resume' } }]
-      : [],
-    {
-      entity: { eid: derivedEid(`operator-machine-report|${told.key}`) },
-      entry: { session },
-      content: { body: told.text },
-      output: { source: derivedEid(`${session}:input`) },
-      ...told.outcome == 'failed' ? { failed: { reason: told.text } } : {},
-    },
-  ], { trusted: true })
-  await deliverChild(store.g, session)
-  return session
-}
-
-/**
- * The run on its machine of the helper a stop entry (`stop`) ends, asked to
- * stop there (`POST /session/stop`, @yaks/spawn/routes), through the machine
- * `reach` finds for the helper as it found it to start the run: nothing where
- * the stopped session is no machine's helper. A machine that cannot be
- * reached, or does not stop the run, fails the effect, which tries again and
- * is reported.
- */
-export let stopOnMachine = async (
-  store: OperatorStore,
-  reach: (session: string) => Promise<typeof fetch | null>,
-  stop: string,
-) => {
-  let [entry] = await store.g.get([stop], ['entry'])
-  let session = String((entry?.entry as Comp | undefined)?.session ?? '')
-  let [helper] = session
-    ? await store.g.get([session], ['operator_machine'])
-    : []
-  let on = helper?.operator_machine as Comp | undefined
-  if (!on) return
-  let reached = await reach(session)
-  if (!reached) {
-    throw new Error(`No machine reaches helper ${session} to stop ${on.names}`)
-  }
-  let r = await reached('http://machine/session/stop', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ session: on.session }),
-  })
-  if (!r.ok) {
-    throw new Error(
-      `The machine did not stop ${on.names} (${r.status}): ${await r.text()}`,
-    )
-  }
 }
 
 export let questionNotice = async (

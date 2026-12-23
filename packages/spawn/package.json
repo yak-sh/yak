@@ -10,6 +10,7 @@
     "./effects": "./effects.ts",
     "./service": "./service.ts",
     "./routes": "./routes.ts",
+    "./remote": "./remote.ts",
     "./machines": "./machines.ts",
     "./runner": "./runner.ts"
   },

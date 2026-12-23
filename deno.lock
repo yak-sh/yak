@@ -5610,6 +5610,7 @@
             "npm:@yaks/render@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
+            "npm:@yaks/spawn@0.2.43",
             "npm:@yaks/speech@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/sqlite@0.2.43",

@@ -3006,9 +3006,11 @@ export let operatorRequest = async (
       )
     }
     // A machine's word about the task a helper runs as there is that
-    // helper's report, and no request (operator-helpers.ts).
+    // helper's report, and no request (@yaks/platform/operator-machine-helper).
     if (intake.channel == 'machine' && intake.about && options?.id) {
-      let { machineReport } = await import('./operator-helpers.ts')
+      let { machineReport } = await import(
+        '@yaks/platform/operator-machine-helper'
+      )
       let helper = await machineReport(store, {
         person,
         about: String(intake.about),

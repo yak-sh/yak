@@ -26,37 +26,21 @@ import { line } from '@yaks/query'
 import { startedBy } from '@yaks/session'
 import type { Runner } from '@yaks/tools'
 import { answerOf, faultOf, toolEid } from '@yaks/tools/result'
+import {
+  type Asked,
+  PATH,
+  type Spawned,
+  STOP,
+  type Stopping,
+} from './remote.ts'
 
-/** Where another host asks this machine for an agent. */
-export const PATH = '/session/spawn'
-
-/** Where another host asks this machine to stop an agent it asked for. */
-export const STOP = '/session/stop'
+export { type Asked, PATH, type Spawned, STOP, type Stopping }
 
 /** What a config file can set for this facet. */
 export type Options = {
   /** the provider a run asked for here uses, by name (default `claude`) */
   provider?: string
 }
-
-/** What another host sends: what the agent is to do, a short name for it, and
- * the model, by a name this machine knows, where it is not the provider's
- * own. */
-export type Asked = { brief: string; title?: string; model?: string }
-
-/** What this machine answers: the task it filed the brief as and the session
- * running it, each by eid and short id, the machine, by its own name, and
- * the model the run uses, by its name, where the run names one. */
-export type Spawned = {
-  task: string
-  session: string
-  names: { task: string; session: string }
-  machine: string
-  model?: string
-}
-
-/** What another host sends to stop a run: its session, by eid here. */
-export type Stopping = { session: string }
 
 /** What this facet reads off the host: the graph, who a request is from, the
  * runner its tools are called through, and the machine's own name (default

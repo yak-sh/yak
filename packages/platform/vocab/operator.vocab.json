@@ -850,7 +850,7 @@
     "operator_machine": {
       "$id": "urn:uuid:6823865b-cd37-4004-8e44-716a4d4037fb",
       "component": true,
-      "description": "A helper that runs on its person's own machine, reached through a space's tunnel, rather than in yaks.app's sandbox (workers/yak operator-helpers.ts): the space whose tunnel goes there, the task and session the machine keeps the run as, and the machine's name and the model asked of it. The machine's word about that task is the helper's report.",
+      "description": "A helper that runs on its person's own machine, reached through a space's tunnel, rather than in yaks.app's sandbox (@yaks/platform/operator-machine-helper): the space whose tunnel goes there, the task and session the machine keeps the run as, and the machine's name and the model asked of it. The machine's word about that task is the helper's report.",
       "properties": {
         "space": {
           "$id": "urn:uuid:dfd84792-75fd-4628-909c-d2bc58296c0e",
@@ -1215,7 +1215,7 @@
         "stop"
       ],
       "tries": 3,
-      "description": "Ask the machine a stopped helper runs on to stop its run there (workers/yak operator-helpers.ts `stopOnMachine`); a stop of any other session asks nothing."
+      "description": "Ask the machine a stopped helper runs on to stop its run there (@yaks/platform/operator-machine-helper `stopOnMachine`); a stop of any other session asks nothing."
     },
     "operator_receive": {
       "effect": true,

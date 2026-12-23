@@ -4359,11 +4359,13 @@ export let operating = (
     options.timed,
   ))
   // A helper on its person's machine stopped here is stopped there
-  // (operator-helpers.ts `stopOnMachine`).
+  // (@yaks/platform/operator-machine-helper `stopOnMachine`).
   fx.handle({
     text_post: operatorTexts(env, store, dir),
     operator_machine_stop: async (event) => {
-      let { stopOnMachine } = await import('./operator-helpers.ts')
+      let { stopOnMachine } = await import(
+        '@yaks/platform/operator-machine-helper'
+      )
       await stopOnMachine(store, machineAt, event.entity.eid)
     },
   })

@@ -4896,6 +4896,9 @@ importers:
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
+      '@yaks/spawn':
+        specifier: 0.2.43
+        version: link:../spawn
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
