@@ -32,7 +32,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { type Who } from './session.ts'
 import { acting, vouched } from '@yaks/platform/caller'
-import type { AppDraft } from './written.ts'
+import type { AppDraft } from '@yaks/platform/written'
 import { background, caught } from '@yaks/workerd/defects'
 
 /** Which rows a release merges (app_deploy `rows`): none, the default, or

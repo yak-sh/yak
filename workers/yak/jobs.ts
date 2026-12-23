@@ -37,8 +37,10 @@ export let gitSweep = async (
   env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'APEX' | 'CLOCK'>,
   spent: () => boolean,
 ): Promise<boolean> => {
-  let { backfilled, held, indexManifests } = await import('./gitobj.ts')
-  let { importDrafts } = await import('./written.ts')
+  let { backfilled, held, indexManifests } = await import(
+    '@yaks/platform/git-objects'
+  )
+  let { importDrafts } = await import('@yaks/platform/written')
   let { r2RawObjects } = await import('@yaks/platform/bucket')
   let dir = held(meta(env))
   let made = await backfilled(env, dir, spent)

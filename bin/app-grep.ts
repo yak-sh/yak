@@ -11,7 +11,7 @@
 // cheap; `--unicode` makes them know every letter, for a search that needs it.
 //
 // An app's files are objects in the R2 bucket yak-blobs, stored once for the
-// whole bucket under their SHA-256 at `sha/<sha>` (workers/yak/versions.ts
+// whole bucket under their SHA-256 at `sha/<sha>` (packages/platform/release-record.ts
 // `addressed`). A release's index, `<space>/.releases/<app eid>/<uuid>.json`,
 // names which sha each path is, and `<space>/.declarations/<app eid>/` holds
 // the words each deploy declared (declaration.ts); a draft's paths are the
@@ -20,7 +20,7 @@
 // version holds. The rest of the bucket is not an app's code: what people
 // uploaded (`<space>/.apps/<app eid>/blobs/`), the registry packages apps
 // depend on (`__packages/`, shared.ts), and the objects under `git/`
-// (gitobj.ts), which name the same bytes again.
+// (packages/platform/git-objects.ts), which name the same bytes again.
 //
 // It reads production and never writes to it, through R2's S3 endpoint: the
 // key is 1Password's "yak-blobs R2 S3 read-only", an account token holding

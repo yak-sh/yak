@@ -13,7 +13,7 @@ import { stepping } from '../../packages/sqlite/testing.ts'
 import { numbered, platformVocab } from './vocab.ts'
 import { directoryRows } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
-import { pruned } from './written.ts'
+import { pruned } from '@yaks/platform/written'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

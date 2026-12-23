@@ -9,7 +9,7 @@ import { issued } from './preview.ts'
 import { type Ctx, inAppCode } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { call, discardOpen } from './tools.ts'
-import { openDraft } from './written.ts'
+import { openDraft } from '@yaks/platform/written'
 
 // The app by its id, or by its slug in `space`.
 let draftIn = async (

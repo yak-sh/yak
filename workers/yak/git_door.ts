@@ -24,7 +24,7 @@
 // directory's row, on the app, because access is decided there; the objects
 // are one global graph in a store of their own, because an object is named by
 // the digest of its own bytes and the same file deployed twice is one row
-// (gitobj.ts). So this reads a branch from the directory and hands @yaks/git a
+// (@yaks/platform/git-objects). So this reads a branch from the directory and hands @yaks/git a
 // reader over the other store.
 import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
@@ -36,7 +36,14 @@ import { type Directory, directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { bodies, graphOf, held, MAIN, refAt, spacePacks } from './gitobj.ts'
+import {
+  bodies,
+  graphOf,
+  held,
+  MAIN,
+  refAt,
+  spacePacks,
+} from '@yaks/platform/git-objects'
 import { held as heldGrant, ledger, narrowed } from './grants.ts'
 import { meta } from './speaks.ts'
 import type { Arrived } from '@yaks/platform/routes'
@@ -176,9 +183,11 @@ async (
       : {},
     objects: app || pushing
       ? from
-      : spacePacks(env, space, from).objects(bindReport((error) =>
-        caught(error, { request: 'stored Git pack', space: at })
-      )),
+      : spacePacks(env, held(meta(env), true), space, from).objects(
+        bindReport((error) =>
+          caught(error, { request: 'stored Git pack', space: at })
+        ),
+      ),
   }
 }
 

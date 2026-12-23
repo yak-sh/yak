@@ -22,7 +22,7 @@ import { upload } from './deploy_worker.ts'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { lasting } from './testing.ts'
-import { GRACE, type Pinner, record } from './versions.ts'
+import { GRACE, type Pinner, record } from '@yaks/platform/release-record'
 import {
   addressed,
   type Files,
@@ -32,7 +32,7 @@ import {
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { newest } from '@yaks/platform/draft-choice'
-import { pruned as unreferenced, type Written } from './written.ts'
+import { pruned as unreferenced, type Written } from '@yaks/platform/written'
 
 // Existing mark-set cases exercise candidate selection; deletion is a separate
 // deferred effect, checked in file-retirement_test.ts.

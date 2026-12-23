@@ -179,7 +179,7 @@ import {
   served,
   type Tell,
   withLegacy,
-} from './written.ts'
+} from '@yaks/platform/written'
 import type { Objects } from '@yaks/blob'
 import {
   asCheck,

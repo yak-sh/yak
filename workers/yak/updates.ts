@@ -20,7 +20,7 @@ import { PICTURES } from '@yaks/session/conversation'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'
-import { draftsOf, theirs } from './written.ts'
+import { draftsOf, theirs } from '@yaks/platform/written'
 import { CallError } from '@yaks/tools/errors'
 
 export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {

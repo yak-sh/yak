@@ -1,5 +1,5 @@
 import { CallError } from '@yaks/tools/errors'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { releasesPrefix } from './file-root.ts'
 // An app's versions as yaks.app's directory keeps them: the `deploy` row each
 // release writes and the `switched` row each move of the live pointer writes,
 // in one batch (`record`), and the fence that holds edits while a release
@@ -17,29 +17,26 @@ import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Directory } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
-import type { Reload } from '@yaks/platform'
-import type { Join } from '@yaks/platform/manifest'
-import type { Files, Version } from '@yaks/platform/versions'
-import { type Who } from './session.ts'
-import { acting, vouched } from '@yaks/platform/caller'
-import { instrumentEid } from '@yaks/platform/instrument'
+import type { App, Space } from './directory-types.ts'
+import type { Reload } from './mod.ts'
+import type { Join } from './manifest.ts'
+import type { Files, Version } from './versions.ts'
+import { acting, vouched, type Who } from './caller.ts'
+import { instrumentEid } from './instrument.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { type AppDraft, previewRows } from '@yaks/platform/draft-choice'
+import { type AppDraft, previewRows } from './draft-choice.ts'
 import {
-  type Bound,
-  held,
   importReleases,
   type ObjectBatch,
   objectBatch,
   prepared,
+  type Recording,
   refAt,
   spaceBase,
   spaceCommit,
   spaceMoved,
-} from './gitobj.ts'
-import { meta } from './speaks.ts'
-import { RELEASE_MESSAGE } from '@yaks/platform/versions'
+} from './git-objects.ts'
+import { RELEASE_MESSAGE } from './versions.ts'
 
 export let releaseMessage = (message: unknown, field?: string): string => {
   if (typeof message != 'string' || !message.trim()) {
@@ -68,11 +65,15 @@ export let GRACE = 24 * 60 * 60_000
 // enough for a deploy to cut it off (T-123781).
 export let LANES = 6
 
-export let releaseOf = (space: { store: string }, app: App) =>
+export let releaseOf = (space: { store: string }, app: App): string =>
   releasesPrefix(space, app) + crypto.randomUUID()
 
 /** The app's newest row, from the request-local read `waiting` reuses. */
-export let latest = async (dir: Directory, space: Space, app: App) => {
+export let latest = async (
+  dir: Directory,
+  space: Space,
+  app: App,
+): Promise<App> => {
   // Reuse the addressed app's request-local read until a directory write
   // invalidates it. A rename or reused slug still resolves by identity.
   let current = await dir.app(space, app.slug)
@@ -94,7 +95,7 @@ export let latest = async (dir: Directory, space: Space, app: App) => {
  * assert(holds('1:f'))
  * ```
  */
-export let holds = (fence: string, draft?: string | null) => {
+export let holds = (fence: string, draft?: string | null): boolean => {
   let took = fence.split(':')[2]
   return draft === undefined || (!!took && took === draft)
 }
@@ -123,7 +124,7 @@ export let waiting = async (
   draft?: string | null,
   patience = 30_000,
   time: Clock = system,
-) => {
+): Promise<App> => {
   let until = time.now() + patience
   for (let n = 0;; n++) {
     // The release lifting the fence is another request's write.
@@ -163,7 +164,7 @@ export let waiting = async (
  * a release took its fence on and the take: it took the fence, or committed
  * and moved the live version. The release reads the row again and waits its
  * turn behind it. */
-export let overtaken = (error: unknown, app: App) =>
+export let overtaken = (error: unknown, app: App): boolean =>
   error instanceof Stale && error.eid == app.eid && error.comp == 'app' &&
   ['fence', 'source', 'version', 'declaration', 'access'].includes(error.prop)
 
@@ -178,7 +179,7 @@ export let overtaken = (error: unknown, app: App) =>
  * assertMatch(drawn('run'), /^\d+:run$/)
  * ```
  */
-export let drawn = (holder: string = crypto.randomUUID()) =>
+export let drawn = (holder: string = crypto.randomUUID()): string =>
   `${Date.now()}:${holder}`
 
 /** Lift the fence the run named `holder` drew (`drawn`) and died holding:
@@ -190,7 +191,7 @@ export let unheld = async (
   app: App,
   holder: string,
   who: Who,
-) => {
+): Promise<void> => {
   dir.reread()
   let row = await latest(dir, space, app)
   if (row.fence?.split(':')[1] == holder) {
@@ -206,7 +207,7 @@ export let fenced = async (
   taken: AppDraft | null,
   who: Who,
   fence = drawn(),
-) => {
+): Promise<string> => {
   // A draft eid never holds a colon, so the fence's third part is it.
   if (taken) fence = `${fence}:${taken.eid}`
   await dir.stamp({
@@ -241,7 +242,7 @@ export let unfenced = async (
   app: App,
   fence: string,
   who: Who,
-) => {
+): Promise<void> => {
   try {
     await dir.stamp({
       entities: [{
@@ -254,7 +255,10 @@ export let unfenced = async (
 }
 
 // Every version of an app, newest first.
-export let versions = (dir: Directory, app: App) => dir.deploys(app)
+export let versions = (
+  dir: Directory,
+  app: App,
+): ReturnType<Directory['deploys']> => dir.deploys(app)
 
 // This deploy written down, and nothing else: no version is ever buried, and
 // the bytes are the daily sweep's to reckon about (`pruned`), not a deploy's —
@@ -415,7 +419,7 @@ export let releaseRecord = async (
     /** The rows that put the release live before its commits are made:
      * the app's pointer, and the release's own, naming the commit it is
      * made of (`canonical`), so nothing makes it history of its own
-     * (gitobj.ts `importReleases`). */
+     * (git-objects.ts `importReleases`). */
     pointer: pointer(),
     /** the version it puts live */
     version,
@@ -480,7 +484,8 @@ type Recorded = {
   speaks?: Record<string, number>
   /** Everything the release changed and why, as its deployer wrote it. */
   message?: string
-  git?: Bound
+  /** where its commits are made; none makes no commits */
+  git?: Recording
   /** The commit a push made of what it releases, which its objects being
    * stored make (git_receive.ts); the rows that select the release don't
    * wait for it. */
@@ -495,9 +500,9 @@ type Recorded = {
    * still lands: its commits are made meanwhile, and only the rows that
    * select it wait for it. */
   view?:
-    | import('@yaks/platform/release-index').ReleaseView
+    | import('./release-index.ts').ReleaseView
     | null
-    | Promise<import('@yaks/platform/release-index').ReleaseView | null>
+    | Promise<import('./release-index.ts').ReleaseView | null>
   batch?: ObjectBatch
   /** The release's commits, which a caller may have begun (`committed`)
    * while it staged what selects the release. */
@@ -518,7 +523,7 @@ let commits = async (
     taken = null,
     target,
     message,
-    git,
+    git: recording,
     head,
     sourceCommit: pushed,
     batch,
@@ -534,9 +539,7 @@ let commits = async (
   let sourceCommit = await pushed
   let appCommit = target?.appCommit ?? null
   let split: Awaited<ReturnType<typeof prepared>> | undefined
-  let history = git?.STORE && git.BLOBS
-    ? held(meta({ ...git, STORE: git.STORE }))
-    : undefined
+  let { env: git, refs: history } = recording ?? {}
   if (git && history) {
     let previous: { commit: string | null; files?: Files; tree?: string } = {
       commit: head.commit,
@@ -602,11 +605,11 @@ export let committed = async (
     typeof releaseRecord
   >
 ): Promise<Made> => {
-  let git = options?.git
+  let { env: git, refs } = options?.git ?? {}
   let make = async (batch?: ObjectBatch) => {
     // What the space's commit is made on is read while the app's is made.
     let base = batch && !options?.target
-      ? spaceBase(git!, held(meta({ ...git!, STORE: git!.STORE! })), app.space)
+      ? spaceBase(git!, refs!, app.space)
       : undefined
     base?.catch(() => {})
     let made = await commits(dir, who, app, version, files, {
@@ -619,11 +622,13 @@ export let committed = async (
       : undefined
     return { ...made, canonical }
   }
-  return git?.STORE && git.BLOBS ? await objectBatch(git, make) : await make()
+  return git ? await objectBatch(git, make) : await make()
 }
 
 /** Publish one release and its generated space commit. */
-export let record = async (...args: Parameters<typeof releaseRecord>) => {
+export let record = async (
+  ...args: Parameters<typeof releaseRecord>
+): Promise<Bundle[]> => {
   let [dir, who, app, version, files, worker, options] = args
   let made = await (options?.made ?? committed(...args))
   let { actor, selected } = await releaseRecord(
@@ -648,7 +653,7 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
     } catch (error) {
       if (!canonical || !spaceMoved(error, canonical.ref)) throw error
       dir.reread()
-      canonical = await spaceCommit(options!.git!, history!, split!)
+      canonical = await spaceCommit(options!.git!.env, history!, split!)
     }
   }
 }
@@ -663,7 +668,7 @@ export let recordPush = async (
   who: Who,
   advanced: Bundle,
   releases: Pushed,
-) => {
+): Promise<Bundle[]> => {
   let apps = await Promise.all(releases.map(async (plans) => {
     let made = await Promise.all(plans.map(({ release }) => release.made))
     let split = made.at(-1)!.split!
@@ -689,7 +694,7 @@ export let recordLive = (
   who: Who,
   commits: Bundle[],
   releases: Pushed,
-) =>
+): Promise<Bundle[]> =>
   dir.stamp({
     entities: [
       ...commits,

@@ -21,7 +21,7 @@ import {
   refAt,
   repository,
   revivedGit,
-} from './gitobj.ts'
+} from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
 import {
@@ -32,8 +32,8 @@ import {
   takenBack,
   wroteGitDraft,
 } from './tools.ts'
-import { recordLive, recordPush } from './versions.ts'
-import { ownBy } from './written.ts'
+import { recordLive, recordPush } from '@yaks/platform/release-record'
+import { ownBy } from '@yaks/platform/written'
 import { filesAt } from '@yaks/platform/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { caught } from '@yaks/workerd/defects'
@@ -121,17 +121,20 @@ let releaseSpace = async (
     ))
   // What an erasure removed from the space's history stays removed: proven
   // beside the release, before anything goes live.
-  let reviving = time('revived', () =>
-    revivedGit(ctx.env, space, {
-      tip: update.before,
-      commits: [...objects]
-        .filter(([, object]) => object.type == 'commit')
-        .map(([oid]) => oid),
-      chain: commits.map(({ oid }) => oid),
-      names: (commit) => namesAt(commit, read, 'apps'),
-    })).then((revived) => {
-      if (revived) throw new BadPush(revived)
-    })
+  let reviving = time(
+    'revived',
+    () =>
+      revivedGit(ctx.env, held(meta(ctx.env), true), space, {
+        tip: update.before,
+        commits: [...objects]
+          .filter(([, object]) => object.type == 'commit')
+          .map(([oid]) => oid),
+        chain: commits.map(({ oid }) => oid),
+        names: (commit) => namesAt(commit, read, 'apps'),
+      }),
+  ).then((revived) => {
+    if (revived) throw new BadPush(revived)
+  })
   reviving.catch(() => {})
   let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
   // The pushed commits go live with the releases made of them, which name

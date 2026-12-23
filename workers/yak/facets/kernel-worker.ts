@@ -9,6 +9,7 @@
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
+import { meta } from '../speaks.ts'
 import { dispatchIn, incoming } from '@yaks/platform/app-outbound'
 import {
   DurableObject,
@@ -192,10 +193,10 @@ export let classes: Record<string, Deferred> = {
       })),
   },
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
-    let { refreshSpacePack } = await import('../gitobj.ts')
+    let { held, refreshSpacePack } = await import('@yaks/platform/git-objects')
     return {
-      refresh: (space: Parameters<typeof refreshSpacePack>[1], tip: string) =>
-        refreshSpacePack(env, space, tip),
+      refresh: (space: Parameters<typeof refreshSpacePack>[2], tip: string) =>
+        refreshSpacePack(env, held(meta(env), true), space, tip),
     }
   }),
   Wire: {

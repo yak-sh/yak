@@ -95,7 +95,7 @@ import {
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
-import { served } from './written.ts'
+import { served } from '@yaks/platform/written'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
 

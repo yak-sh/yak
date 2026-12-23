@@ -112,7 +112,7 @@ import { rememberApp } from './stream.ts'
 import { attachmentCore } from './attachment-core.ts'
 import { manifest, VOCABS } from '@yaks/platform/manifest'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { drafting, draftsOf, guessed } from './written.ts'
+import { drafting, draftsOf, guessed } from '@yaks/platform/written'
 
 // Keep the declared JSON Schema whole; converting through a partial Zod
 // vocabulary lost unions, integer types and constraints before tools/list.

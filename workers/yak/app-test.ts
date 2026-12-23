@@ -31,7 +31,13 @@ import { vouched } from '@yaks/platform/caller'
 import { type Args, type Ctx, inApp, type Out } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
+import {
+  anew,
+  drafting,
+  draftsOf,
+  NEW,
+  selecting,
+} from '@yaks/platform/written'
 import { configured } from '@yaks/platform/app-worker-config'
 import { clock } from './timing.ts'
 

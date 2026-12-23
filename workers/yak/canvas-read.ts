@@ -44,7 +44,7 @@ import {
   draftsOf,
   theirs,
   type Written,
-} from './written.ts'
+} from '@yaks/platform/written'
 
 type Found = NonNullable<Awaited<ReturnType<typeof inAppCode>>>
 

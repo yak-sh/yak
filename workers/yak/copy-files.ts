@@ -27,7 +27,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { spanned } from '@yaks/workerd/hops'
 import { TRANSLATED } from '@yaks/platform/operator-timing'
 import { fullAt, hashed } from './tools.ts'
-import { served } from './written.ts'
+import { served } from '@yaks/platform/written'
 
 let MODEL = '@cf/zai-org/glm-5.3-flash'
 let decoder = new TextDecoder()

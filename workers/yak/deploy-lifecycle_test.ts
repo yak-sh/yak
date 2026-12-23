@@ -1,3 +1,5 @@
+import { recordingIn } from '@yaks/platform/git-objects'
+import { meta } from './speaks.ts'
 import { BROWSER_UA } from './report-testing.ts'
 import { assertEquals, assertRejects } from '@std/assert'
 import { cleanup, test, until } from '@yaks/testing'
@@ -18,7 +20,7 @@ import { platform } from './deploy-probe.ts'
 import { call, type Ctx, recompileRelease, releaseNotice } from './tools.ts'
 import * as apps from './apps.ts'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
-import { record, releaseOf } from './versions.ts'
+import { record, releaseOf } from '@yaks/platform/release-record'
 import { addressed, pins } from '@yaks/platform/versions'
 import { decode, encode, META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
@@ -101,7 +103,7 @@ let fixture = async (env: Env, dir: Directory) => {
         sourceWas: app.source,
         fenceWas: app.fence,
         reload,
-        git: env,
+        git: recordingIn(env, meta),
         message: `Publish the ${text} recipe fixture.`,
       },
     )

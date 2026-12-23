@@ -1,6 +1,7 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
+import { recordingIn } from '@yaks/platform/git-objects'
 import { test, until } from '@yaks/testing'
 import {
   assert,
@@ -22,7 +23,7 @@ import { answer } from './git_door.ts'
 import { ledger, mint } from './grants.ts'
 import { deployDirectory, platform } from './testing.ts'
 import type { Who } from './session.ts'
-import { record } from './versions.ts'
+import { record } from '@yaks/platform/release-record'
 import { pins } from '@yaks/platform/versions'
 import { unpruned } from '@yaks/platform/git-history'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -52,7 +53,7 @@ import {
   refAt,
   refEid,
   refreshSpacePack,
-} from './gitobj.ts'
+} from '@yaks/platform/git-objects'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
@@ -133,7 +134,9 @@ let deploy = async (
     version,
     manifest,
     '',
-    canonical ? { git: env, message: 'Update the recipes page.' } : {},
+    canonical
+      ? { git: recordingIn(env, meta), message: 'Update the recipes page.' }
+      : {},
   )
   await settled()
 }
@@ -405,7 +408,12 @@ test('a space push writes only its new objects and clones and fetches see them',
         let { BLOBS, STORE, CLOCK } = p.env
         refreshing = true
         try {
-          await refreshSpacePack({ BLOBS, STORE, CLOCK }, space, tip)
+          await refreshSpacePack(
+            { BLOBS, STORE },
+            held(meta({ STORE, CLOCK }), true),
+            space,
+            tip,
+          )
         } finally {
           refreshing = false
         }
@@ -661,7 +669,11 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
       ? Promise.reject(failure)
       : put.apply(env.BLOBS, args)
   try {
-    await assertRejects(() => pruneGit(env, space), Error, failure.message)
+    await assertRejects(
+      () => pruneGit(env, held(meta(env), true), space),
+      Error,
+      failure.message,
+    )
     assertEquals(await unwalked(), [ref])
     let cleanTip = (await tip())!
     assert(cleanTip != oldTip)
@@ -685,7 +697,10 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   assertEquals((await marks()).length, 1)
   assertEquals(await blobs(), (await ids(kept)).sort())
   let pruned = await tip()
-  assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
+  assertEquals(await pruneGit(env, held(meta(env), true), space), {
+    paths: 0,
+    snapshots: 0,
+  })
   assertEquals(await tip(), pruned)
 
   await dir.apply({
@@ -693,7 +708,10 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   }, by)
   assertEquals(await tip(), null)
   assertEquals((await marks()).length, 0)
-  assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
+  assertEquals(await pruneGit(env, held(meta(env), true), space), {
+    paths: 0,
+    snapshots: 0,
+  })
 })
 
 // A space whose history holds a retired app, with a notes app pushed beside

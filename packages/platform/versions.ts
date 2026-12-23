@@ -19,7 +19,7 @@
 //
 // This is the versions' data and the rules read from them. Where they are
 // kept and how a deploy writes one are the host's: yaks.app's directory
-// (workers/yak/versions.ts `record`).
+// (release-record.ts `record`).
 import type { Blobs, Objects } from '@yaks/blob'
 import { addressed } from '@yaks/blob/pin'
 export { addressed, SHA } from '@yaks/blob/pin'

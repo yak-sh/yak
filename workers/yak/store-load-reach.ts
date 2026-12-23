@@ -5,7 +5,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { applying } from './release-seed.ts'
 import { byCaller, type Ctx, inApp } from './tool.ts'
 import { appDoc, coreDocs, teach, wordsOf } from './vocab.ts'
-import { drafting, draftsOf, guessed } from './written.ts'
+import { drafting, draftsOf, guessed } from '@yaks/platform/written'
 
 export let storeLoadReach = (ctx: Ctx): Loading => ({
   loadAt: async (args) => {

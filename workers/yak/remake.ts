@@ -31,7 +31,7 @@ import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { recompileRelease } from './tools.ts'
-import { drawn } from './versions.ts'
+import { drawn } from '@yaks/platform/release-record'
 
 /** What a remake remakes: an app, and the release of it to make again; and
  * the fence its last run took. */

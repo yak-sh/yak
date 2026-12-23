@@ -1,3 +1,4 @@
+import { held } from '@yaks/platform/git-objects'
 import {
   type Doomed,
   doomed,
@@ -89,15 +90,15 @@ import { storeOf } from './speaks.ts'
 import { cleared } from './sample.ts'
 import { answered } from '@yaks/platform/meta'
 import { plans } from './payments.ts'
-import { type Pinner, versions } from './versions.ts'
+import { type Pinner, versions } from '@yaks/platform/release-record'
 import { own } from '@yaks/platform/versions'
-import { holding, pruned } from './written.ts'
+import { holding, pruned } from '@yaks/platform/written'
 import { purgedPrefix, retiring, retiringPrefix } from '@yaks/blob/retirement'
 import { refuse } from '@yaks/tools/arguments'
 import { returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from './trash.ts'
-import { eraseAppGit } from './gitobj.ts'
+import { eraseAppGit } from '@yaks/platform/git-objects'
 import {
   and,
   eq,
@@ -717,17 +718,23 @@ export let erased = async (
   // confirmed release and the space's erasure do, both found by its row.
   let aliases = (await dir.hosts(space))
     .filter((h) => h.serves == app.eid && !h.space)
-  let gone = await eraseAppGit(env, space, app.eid, (guard) =>
-    dir.apply({
-      entities: [
-        ...guard ? [guard] : [],
-        ...aliases.map((h) => ({
-          entity: { eid: h.eid },
-          hostname: { space: space.eid, to: null },
-        })),
-        { entity: { eid: app.eid }, tombstone: {} },
-      ],
-    }, vouched(who)))
+  let gone = await eraseAppGit(
+    env,
+    held(meta(env), true),
+    space,
+    app.eid,
+    (guard) =>
+      dir.apply({
+        entities: [
+          ...guard ? [guard] : [],
+          ...aliases.map((h) => ({
+            entity: { eid: h.eid },
+            hostname: { space: space.eid, to: null },
+          })),
+          { entity: { eid: app.eid }, tombstone: {} },
+        ],
+      }, vouched(who)),
+  )
   await purgedRows(dir, gone, [app.eid])
   return files.length
 }

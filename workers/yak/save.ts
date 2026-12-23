@@ -5,6 +5,8 @@
 //
 // Undo is app_rollback's path: the release Save made goes back to the one it
 // replaced, while it is still the live one.
+import { meta } from './speaks.ts'
+import { recordingIn } from '@yaks/platform/git-objects'
 import {
   compatible,
   COPY,
@@ -56,8 +58,8 @@ import {
   releaseOf,
   versions,
   waiting,
-} from './versions.ts'
-import { served } from './written.ts'
+} from '@yaks/platform/release-record'
+import { served } from '@yaks/platform/written'
 import { proposeAppChange } from './app-proposals.ts'
 
 /** What a save answers: the version it released, or the live one where
@@ -177,7 +179,7 @@ let savedPrivately = async (
             accessWas: live.access,
             speaks: head.speaks,
             message,
-            git: ctx.env,
+            git: recordingIn(ctx.env, meta),
           }),
       )
     } catch (error) {

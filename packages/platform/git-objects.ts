@@ -1,7 +1,7 @@
 // Application source lives in the shared Git object store. The directory
 // keeps app and space refs, release metadata and the links between them.
 // Git bodies and file bytes are content addressed in R2.
-import type { Blobs as Bytes, Objects } from '@yaks/blob'
+import type { Blobs as Bytes, Objects, Opened } from '@yaks/blob'
 import { groupBy, lanes } from '@yaks/fp'
 import {
   buildCommit,
@@ -25,6 +25,7 @@ import {
   type Releases,
   type Repo,
   storedManifests,
+  type StoredPacks,
   storedPacks,
   treesRead,
   type Writes,
@@ -35,26 +36,23 @@ import { identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { type Line, line, stringify, whole } from '@yaks/query'
-import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
-import { GIT_STORE } from '@yaks/platform/door'
-import { storeOf } from './speaks.ts'
+import { r2Objects, r2RawObjects } from './bucket.ts'
+import { GIT_STORE, storeOf } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
-import { spaceHost } from '@yaks/platform/host'
-import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
-import type { Env } from './env.ts'
-import { changeNote, own, pins, same } from '@yaks/platform/versions'
+import { spaceHost } from './host.ts'
+import { KERNEL, type Meta, metaOf } from './meta.ts'
+import { changeNote, own, pins, same } from './versions.ts'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
-import { writerName } from '@yaks/platform/stamps'
-import { directoryPages } from '@yaks/platform/directory-pages'
+import { writerName } from './stamps.ts'
+import { directoryPages } from './directory-pages.ts'
 import {
   type Carried,
   eraseAppHistory,
   pruneHistory,
   revivedHistory,
-} from '@yaks/platform/git-history'
-import type { Space } from '@yaks/platform/directory-types'
+} from './git-history.ts'
+import type { Space } from './directory-types.ts'
 
 export { MAIN, refEid }
 
@@ -86,8 +84,8 @@ export let PSEUDONYM = 'users.yaks.app'
 
 /** The bindings minting needs: the bucket the bytes are in, the namespace the
  * object store answers on, and the apex its clone URLs are written at. */
-import type { GitStorage as Bound } from '@yaks/platform/directory-types'
-export type { GitStorage as Bound } from '@yaks/platform/directory-types'
+import type { GitStorage as Bound } from './directory-types.ts'
+export type { GitStorage as Bound } from './directory-types.ts'
 
 /**
  * The directory, as the two calls this module makes of it. An effect has the
@@ -97,6 +95,24 @@ export type { GitStorage as Bound } from '@yaks/platform/directory-types'
 export type Held = {
   read: (line: Line) => Promise<Bundle[]>
   write: (bundles: Bundle[]) => Promise<Bundle[]>
+}
+
+/** The bindings of a host that keeps both the objects and their bytes. */
+export type Stored = Bound & Required<Pick<Bound, 'BLOBS' | 'STORE'>>
+
+/** Where a release's commits are made: the object store, and the directory's
+ * refs beside it. */
+export type Recording = { env: Stored; refs: Held }
+
+/** A host's {@link Recording}, none where it keeps no Git objects. `meta` is
+ * the host's own directory. */
+export let recordingIn = (
+  { STORE, BLOBS, ...rest }: Bound,
+  meta: (env: Stored) => Meta,
+): Recording | undefined => {
+  if (!STORE || !BLOBS) return undefined
+  let env = { ...rest, STORE, BLOBS }
+  return { env, refs: held(meta(env)) }
 }
 
 /** The directory as one of those, over its door. */
@@ -120,6 +136,14 @@ let writes = (dir: Held): Writes => ({
 export let graphOf = (ns: Namespace): Writes =>
   writes(held(metaOf(storeOf(ns, GIT_STORE))))
 
+/** Bytes by their sha, looked for first where an object of `type` is kept. */
+export type Bodies = {
+  has: (sha: string) => Promise<boolean>
+  get: (sha: string, type?: Kind) => Promise<Uint8Array | undefined>
+  open: (sha: string, type?: Kind) => Promise<Opened | null>
+  put: (sha: string, bytes: Uint8Array) => Promise<void>
+}
+
 /**
  * Bytes by their sha, in @yaks/blob's terms — every body a git object could
  * ask for, whoever wrote it.
@@ -131,7 +155,7 @@ export let graphOf = (ns: Namespace): Writes =>
  * {@link BODY} and read from there first. Serving a pack reads through this
  * same door (@yaks/git `objects`), which is why it is exported.
  */
-export let bodies = (blobs: Objects) => {
+export let bodies = (blobs: Objects): Bodies => {
   let app = pins(blobs)
   return {
     has: async (sha) => await blobs.has(BODY + sha) || await app.has(sha),
@@ -245,7 +269,9 @@ export let refAt = (dir: Held, app: Eid, name = MAIN): Promise<string | null> =>
 let code = (files: Record<string, string>) =>
   Object.fromEntries(own(Object.keys(files)).map((path) => [path, files[path]]))
 
-export let objectsOf = (env: Bound) => {
+export let objectsOf = (
+  env: Bound,
+): { objects: Writes; bytes: Bodies } => {
   if (!env.BLOBS || !env.STORE) {
     throw new Error('app Git storage is unavailable')
   }
@@ -254,36 +280,39 @@ export let objectsOf = (env: Bound) => {
 
 /** The space handle keeps its current pack at the same key across renames. */
 export let spacePacks = (
-  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  env: Stored,
+  dir: Held,
   space: { eid: Eid; store: string },
   from = objectReader(graphOf(env.STORE), bodies(r2Objects(env.BLOBS))),
-) =>
+): StoredPacks =>
   storedPacks(
     from,
     r2RawObjects(env.BLOBS),
     space.store + '/.git/pack',
-    () => refAt(held(meta(env), true), space.eid),
+    () => refAt(dir, space.eid),
   )
 
 export let refreshSpacePack = (
-  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  env: Stored,
+  dir: Held,
   space: Pick<Space, 'eid' | 'store'>,
   tip: string,
-): Promise<void> => spacePacks(env, space).refresh(tip)
+): Promise<void> => spacePacks(env, dir, space).refresh(tip)
 
 export let eraseAppGit = <T>(
-  env: Env,
+  env: Stored,
+  dir: Held,
   space: Space,
   app: Eid,
   erase: (guard?: Bundle) => Promise<T>,
 ): Promise<T> => {
   if (!env.BLOBS || !env.STORE) return erase()
   return eraseAppHistory(
-    { ...objectsOf(env), refs: writes(held(meta(env), true)) },
+    { ...objectsOf(env), refs: writes(dir) },
     space.eid,
     app,
     repository(`https://${spaceHost(env, space.slug)}/.git`),
-    spacePacks(env, space),
+    spacePacks(env, dir, space),
     erase,
   )
 }
@@ -291,27 +320,29 @@ export let eraseAppGit = <T>(
 /** A space's history without the paths no standing app holds, its clone pack
  * rebuilt, and its ref marked so the walk is made once. */
 export let pruneGit = (
-  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK' | 'APEX'>,
+  env: Stored,
+  dir: Held,
   space: Space,
   lost?: (pass: number) => void,
-) =>
+): Promise<{ paths: number; snapshots: number }> =>
   pruneHistory(
-    { ...objectsOf(env), refs: writes(held(meta(env), true)) },
+    { ...objectsOf(env), refs: writes(dir) },
     space.eid,
     repository(`https://${spaceHost(env, space.slug)}/.git`),
-    spacePacks(env, space),
+    spacePacks(env, dir, space),
     lost,
   )
 
 /** Why a space push would bring back history an erasure removed, if it
  * would. */
 export let revivedGit = (
-  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  env: Stored,
+  dir: Held,
   space: Space,
   carried: Carried,
-) =>
+): Promise<string | undefined> =>
   revivedHistory(
-    { ...objectsOf(env), refs: writes(held(meta(env), true)) },
+    { ...objectsOf(env), refs: writes(dir) },
     space.eid,
     carried,
   )
@@ -401,12 +432,17 @@ let parentAt = (env: Bound, parent: string | null) =>
   parent ? recalled(env, parent)?.root ?? parent : null
 
 /** Read a version's source from its Git tree. */
-export let atTree = async (env: Bound, tree: string) =>
-  (await atTrees(env, [tree])).get(tree)!
+export let atTree = async (
+  env: Bound,
+  tree: string,
+): Promise<Record<string, string>> => (await atTrees(env, [tree])).get(tree)!
 
 /** Read several versions' sources from their Git trees, walking the trees
  * not held together so what they share is read once. */
-export let atTrees = async (env: Bound, trees: string[]) => {
+export let atTrees = async (
+  env: Bound,
+  trees: string[],
+): Promise<Map<string, Record<string, string>>> => {
   let out = new Map<string, Record<string, string>>()
   let walk = []
   for (let tree of new Set(trees)) {
@@ -426,7 +462,10 @@ export let atTrees = async (env: Bound, trees: string[]) => {
 
 /** Read commit manifests together so shared directories and blob addresses
  * are read once even when neither commit is in this isolate's cache. */
-export let atCommits = async (env: Bound, commits: string[]) => {
+export let atCommits = async (
+  env: Bound,
+  commits: string[],
+): Promise<Map<string, Record<string, string>>> => {
   let out = new Map<string, Record<string, string>>()
   let miss = []
   for (let commit of new Set(commits)) {
@@ -456,13 +495,19 @@ export let atCommits = async (env: Bound, commits: string[]) => {
   return out
 }
 
-export let atCommit = async (env: Bound, commit: string) =>
+export let atCommit = async (
+  env: Bound,
+  commit: string,
+): Promise<Record<string, string>> =>
   (await atCommits(env, [commit])).get(commit)!
 
 /** A commit's manifest as the index keeps it, none where it keeps none: never
  * a walk. Read before the caller knows its other commits, so the
  * {@link atCommits} after it finds this one held. */
-export let keptManifest = async (env: Bound, commit: string) => {
+export let keptManifest = async (
+  env: Bound,
+  commit: string,
+): Promise<Record<string, string> | undefined> => {
   let held = recalled(env, commit)?.files
   if (held) return held
   let [files, root] = await Promise.all([
@@ -806,7 +851,7 @@ export let draftCommit = async (
   parent: string | null,
   before: Record<string, string>,
   had?: InHand,
-) => {
+): Promise<{ sha: string }> => {
   files = code(files)
   let { commit, tree } = await prepareCommit(
     objectsOf(env),
@@ -908,7 +953,7 @@ export let importReleases = async (
   dir: Held,
   app: Eid,
   spent = () => false,
-) => {
+): Promise<{ deploys: Deploy[]; made: number; more: boolean }> => {
   let deploys = (await directoryPages(
     dir.read,
     line`.deploy.app=${app}&?created`,

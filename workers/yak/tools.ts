@@ -1,4 +1,5 @@
 export { writesFiles } from '@yaks/platform/file-operation'
+import { recordingIn } from '@yaks/platform/git-objects'
 import {
   appDeclarations,
   errorSelection,
@@ -289,7 +290,7 @@ import {
   unfenced,
   unheld,
   waiting,
-} from './versions.ts'
+} from '@yaks/platform/release-record'
 import {
   addressed,
   changeNote,
@@ -306,7 +307,11 @@ import {
   type Version,
   withBuild,
 } from '@yaks/platform/versions'
-import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
+import {
+  atTree,
+  held as gitDirectory,
+  importReleases,
+} from '@yaks/platform/git-objects'
 import { digest } from '@yaks/graph/sha256'
 import {
   crossedPaths,
@@ -348,7 +353,7 @@ import {
   when,
   whichDraft,
   type Written,
-} from './written.ts'
+} from '@yaks/platform/written'
 import { promptly } from '@yaks/workerd/purge'
 import { appTag, keepable, SHORT, spaceTag } from '@yaks/platform/kept'
 import {
@@ -1166,7 +1171,7 @@ let published = async (
         taken: closing,
         target,
         message,
-        git: ctx.env,
+        git: recordingIn(ctx.env, meta),
         head,
         releaseEid,
       }))
@@ -1621,7 +1626,7 @@ let published = async (
         appDoc(source ?? {}, vocabFile),
       ),
       message,
-      git: ctx.env,
+      git: recordingIn(ctx.env, meta),
       head,
       view,
       sourceCommit,
@@ -3106,7 +3111,7 @@ export let wroteGitDraft = async (
   who: Who,
   files: Files,
   read: NonNullable<import('@yaks/blob').Blobs['get']>,
-  git: import('./written.ts').GitEdit,
+  git: import('@yaks/platform/written').GitEdit,
   target: DraftTarget,
 ) => {
   let raw = r2RawObjects(ctx.env.BLOBS)

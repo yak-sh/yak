@@ -1213,11 +1213,12 @@ module that draws them and a `-browser` module that runs it in the browser.
   `splash`, `dates`, `dates-browser`, `page-parts`, `page-copy`, `page-script`,
   `page-graph`, `page-links`, `partials`, `open-script`, `early-report`.
 - Releases, drafts and routing: `app-file`, `file-redirects`, `file-root`,
-  `bucket`, `release-asset`, `release-file`, `release-files`, `release-index`,
-  `release-reads`, `asset-bytes`, `asset-response`, `fingerprint`,
-  `preview-html`, `preview-audit`, `preview-fit`, `draft-choice`, `draft-frame`,
-  `framed-draft`, `ladder`, `directory-copy`, `regional-route`, `route-memory`,
-  `reseed`, `store-merge`, `parts`, `object-hosts`, `directory-route`.
+  `bucket`, `release-asset`, `release-file`, `release-files`, `release-record`,
+  `written`, `git-objects`, `release-index`, `release-reads`, `asset-bytes`,
+  `asset-response`, `fingerprint`, `preview-html`, `preview-audit`,
+  `preview-fit`, `draft-choice`, `draft-frame`, `framed-draft`, `ladder`,
+  `directory-copy`, `regional-route`, `route-memory`, `reseed`, `store-merge`,
+  `parts`, `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`, `file-operation`, `drawing`, `reference-files`,

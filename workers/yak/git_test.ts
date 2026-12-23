@@ -5,10 +5,11 @@
 // one and moves the branch, and the sweep fills a hole without making a second
 // commit where there is already one.
 //
-// It goes through `record()` (versions.ts) rather than calling the effect,
+// It goes through `record()` (release-record.ts) rather than calling the effect,
 // because the whole claim is that a deploy mints a commit: the plugin list, the
 // registration, the cross-store write and the vocabulary all have to be right
 // for this file to pass.
+import { recordingIn } from '@yaks/platform/git-objects'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { clock, test } from '@yaks/testing'
@@ -39,17 +40,17 @@ import {
   refAt,
   refEid,
   spaceCommit,
-} from './gitobj.ts'
+} from '@yaks/platform/git-objects'
 import { platform } from './testing.ts'
 import { recording } from './probe.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Who } from './session.ts'
-import { record } from './versions.ts'
+import { record } from '@yaks/platform/release-record'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { mint } from '@yaks/graph/identity'
-import { drafting, type Written } from './written.ts'
+import { drafting, type Written } from '@yaks/platform/written'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let by = { 'x-yak-person': ADA, 'x-yak-role': 'owner' }
@@ -89,7 +90,7 @@ let standing = async (env: Env) => {
     dir,
     space,
     app,
-    // The directory as gitobj.ts reads one, and the object store's own door.
+    // The directory as git-objects.ts reads one, and the object store's own door.
     platform: held(meta(env)),
     git: metaOf(storeOf(env.STORE, GIT_STORE)),
   }
@@ -127,7 +128,7 @@ let deploy = async (
   let current = (await dir.app(space, app.slug))!
   await record(dir, WHO, current, version, manifest, '', {
     message,
-    ...inline ? { git: env } : {},
+    ...inline ? { git: recordingIn(env, meta) } : {},
   })
   await settled()
   return manifest

@@ -1,5 +1,5 @@
-import { type Row } from '@yaks/platform/directory-row'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { type Row } from './directory-row.ts'
+import { releasesPrefix } from './file-root.ts'
 // What an app's files hold between deploys, and what each path has held
 // (T-124791, D-124238). Bytes are stored once, under their SHA-256 (`sha/`,
 // @yaks/platform/versions `addressed`), and a path names a sha: every write
@@ -37,18 +37,18 @@ import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { appAbout, appDraftOf, type Directory, writtenOf } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { App, Space } from './directory-types.ts'
 import {
   assetKey,
   atRelease,
   filesAt,
   filesIn,
   viewOf,
-} from '@yaks/platform/release-files'
-import { type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
+} from './release-files.ts'
+import { type Who } from './caller.ts'
+import { vouched } from './caller.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { META } from '@yaks/platform/release-index'
+import { META } from './release-index.ts'
 import {
   atCommit,
   atCommits,
@@ -56,9 +56,9 @@ import {
   draftCommit,
   type Held,
   keptManifest,
-} from './gitobj.ts'
+} from './git-objects.ts'
 import { type Line, line } from '@yaks/query'
-import { directoryPages } from '@yaks/platform/directory-pages'
+import { directoryPages } from './directory-pages.ts'
 import { caught } from '@yaks/workerd/defects'
 import {
   GRACE,
@@ -67,7 +67,7 @@ import {
   latest,
   type Pinner,
   waiting,
-} from './versions.ts'
+} from './release-record.ts'
 import {
   addressed,
   type Files,
@@ -78,22 +78,22 @@ import {
   same,
   SHA,
   withBuild,
-} from '@yaks/platform/versions'
-import { linkFor } from '@yaks/platform/preview'
+} from './versions.ts'
+import { linkFor } from './preview.ts'
 import {
   type AppDraft,
   current,
   draftOptions,
   newest,
   withLegacy,
-} from '@yaks/platform/draft-choice'
+} from './draft-choice.ts'
 export { type AppDraft, withLegacy }
 
 /** One file written into an app (the directory's `written` row): the sha it
  * left at the path, null where it deleted the file, and the sha it replaced,
  * null where there was none. */
-import type { Written } from '@yaks/platform/directory-types'
-export type { Written } from '@yaks/platform/directory-types'
+import type { Written } from './directory-types.ts'
+export type { Written } from './directory-types.ts'
 
 /**
  * How long a path's history keeps a write: thirty days, and never fewer than
@@ -130,7 +130,7 @@ export let selecting = (
   drafts: AppDraft[],
   who: Who,
   target?: DraftTarget,
-) =>
+): AppDraft | Promise<AppDraft | null> | null =>
   typeof target == 'function'
     ? target(dir, app, drafts)
     : chosen(app, drafts, who, target)
@@ -167,7 +167,8 @@ let openedFor = (app: App, asked: typeof NEW | Opens) =>
 export let draftsOf = async (
   dir: Pick<Directory, 'drafts' | 'picked' | 'written'>,
   app: App,
-) => marked(dir, app, withLegacy(app, await dir.drafts(app)))
+): Promise<AppDraft[]> =>
+  marked(dir, app, withLegacy(app, await dir.drafts(app)))
 
 /** A named open draft, including one an older app still names directly. */
 export let openDraft = async (
@@ -212,7 +213,7 @@ export let marked = async (
 
 /** Whether a draft is the caller's own: one its connector session opened,
  * or, for a person at their own browser, the one their hands share. */
-export let ownBy = (who: Who) => (d: AppDraft) =>
+export let ownBy = (who: Who): (d: AppDraft) => boolean => (d: AppDraft) =>
   who.agent && who.via
     ? d.via == who.via
     : !!who.person && d.by == who.person && !d.via
@@ -221,7 +222,7 @@ let listed = (drafts: AppDraft[]) => drafts.map((d) => d.eid).join(', ')
 
 /** How a call names one of `drafts`, as a refusal ends: the argument and
  * its form, then the ids to choose from. */
-export let whichDraft = (drafts: AppDraft[]) =>
+export let whichDraft = (drafts: AppDraft[]): string =>
   `pass draft: '<id>', one of ${listed(drafts)}`
 
 /** The draft a call works in: the one it names, else the caller's own; none
@@ -277,7 +278,7 @@ export let chosen = (
  * assertEquals(touched(d, [{ at: '2' }] as Written[]), '3')
  * ```
  */
-export let touched = (d: AppDraft, rows: Written[]) =>
+export let touched = (d: AppDraft, rows: Written[]): string =>
   [newest(rows)[0]?.at, d.previewed, d.at].reduce<string>(
     (last, at) => at && at > last ? at : last,
     '',
@@ -361,7 +362,7 @@ export let fanned = async (
   asked: DraftTarget,
   n: number,
   call?: string,
-) => {
+): Promise<{ from: AppDraft | null; into: Asked[]; fresh: boolean[] }> => {
   let opens = Array.from(
     { length: n },
     (_, i): Asked => call ? { opens: i ? `${call}|${i}` : call } : NEW,
@@ -421,7 +422,7 @@ export let releasing = (
 /** The draft a page shows a person when nothing names one: their own
  * newest, else the one no author holds; none where they have neither, or
  * where the live release left every one behind, so the page shows live. */
-export let theirs = (drafts: AppDraft[], who: Who) => {
+export let theirs = (drafts: AppDraft[], who: Who): AppDraft | null => {
   let open = current(drafts)
   return [...open.filter(ownBy(who))].sort(byAt).at(-1) ??
     [...open.filter((d) => d.by == who.person)].sort(byAt).at(-1) ??
@@ -441,6 +442,13 @@ export let unpointed = (
     ? { app: { draft: null }, was: { draft: token(d.eid) } }
     : { was: {} }
 
+/** A draft's row as a write opens it, guarded by the row it was read as. */
+export type Opening = {
+  entity: { eid: string }
+  app_draft?: Record<string, unknown>
+  $was: { app_draft: Record<string, string | null> }
+}
+
 /** What a write into `d` carries for its row: the row written where it has
  * none yet (a new draft, or the one `app.draft` names), or a guard that it
  * is still open. */
@@ -449,7 +457,7 @@ export let opening = (
   d: AppDraft,
   fresh: boolean,
   extra: Partial<Pick<AppDraft, 'previewed' | 'branch'>> = {},
-) => {
+): Opening => {
   let previewed = extra.previewed ?? d.previewed
   let branch = extra.branch ?? d.branch
   let marks = {
@@ -498,7 +506,7 @@ export let overlaid = (base: Files, rows: Written[]): Files => {
 /** Where an app's draft is read, as a key prefix (release.ts `viewOf`): a
  * name no key in the bucket starts with, since a space's slug never begins
  * with a dot. */
-export let draftRoot = (app: Pick<App, 'eid'>) => `.drafts/${app.eid}`
+export let draftRoot = (app: Pick<App, 'eid'>): string => `.drafts/${app.eid}`
 
 let snapshotOf = (raw: Objects, app: App): Promise<Files> =>
   app.source ? filesAt(raw, app.source) : Promise.resolve({})
@@ -588,7 +596,11 @@ export let drafting = async (
  * erasure says it took. A release an erasure that died partway already swept
  * holds nothing now, so asking again finishes the erasure instead of refusing
  * to read it. */
-export let holding = async (raw: Objects, dir: Directory, app: App) => {
+export let holding = async (
+  raw: Objects,
+  dir: Directory,
+  app: App,
+): Promise<string[]> => {
   let [base, drafts] = await Promise.all([
     app.source
       ? filesIn(raw, app.source).then((files) => files ?? {})
@@ -622,7 +634,7 @@ export let importDrafts = async (
   git: Bound,
   dir: Held,
   spent = () => false,
-) => {
+): Promise<void> => {
   let read = async (q: Line) => await dir.read(q) as Row[]
   let [old, drafts] = await Promise.all([
     directoryPages(read, line`.app&.app.draft`, 32),
@@ -783,7 +795,7 @@ export type Change = {
 
 /** The files `files` holds once `changes` land: each path to its sha, or
  * gone where a change names none. */
-export let applied = (files: Files, changes: Change[]) => {
+export let applied = (files: Files, changes: Change[]): Files => {
   let out = { ...files }
   for (let c of changes) {
     if (c.sha) out[c.path] = c.sha
@@ -1060,7 +1072,7 @@ let landing = async (
     }
     taken = decided.map((d) => d.e)
     // The bytes go to the bucket while the draft's commit is made over them
-    // in hand (gitobj.ts `draftCommit`), which publishes nothing naming them
+    // in hand (git-objects.ts `draftCommit`), which publishes nothing naming them
     // before they land.
     let held = new Map(
       decided.flatMap(({ e, todo }) =>
@@ -1223,7 +1235,7 @@ export let discarded = async (
   app: App,
   d: AppDraft,
   who: Who,
-) => {
+): Promise<Bundle[]> => {
   if (app.fence && holds(app.fence, d.eid)) {
     throw refuse(
       'conflict',
@@ -1260,7 +1272,11 @@ export let discarded = async (
 
 /** A delete sent again is already done if this draft records its deletion,
  * or if a competing writer deleted it while the caller retried. */
-export let deleting = (draft: Draft, path: string, attempt = 0) => {
+export let deleting = (
+  draft: Draft,
+  path: string,
+  attempt = 0,
+): { changes: Change[]; value: boolean } => {
   if (path in draft.files) return { changes: [{ path }], value: true }
   if (attempt || draft.rows.some((w) => w.path == path && !w.sha)) {
     return { changes: [], value: false }
@@ -1275,7 +1291,7 @@ export let restoring = (
   rows: Written[],
   now: string | null,
   asked: { sha?: string; at?: number } = {},
-) => {
+): { then: string | null | undefined; want: string | null | undefined } => {
   let gone = replaced(rows)
   let then = asked.at != null ? heldAt(rows, asked.at) : undefined
   let want = asked.sha != null
@@ -1312,7 +1328,9 @@ export let keptFile = async (
  * undid that write, so the two cancel and going back again steps further back
  * rather than putting the undone write back. Undefined where none stands.
  */
-export let goingBack = (rows: Written[]) => {
+export let goingBack = (
+  rows: Written[],
+): { at: string | null; changes: Change[] } | undefined => {
   let writes = groupBy(
     newest(rows).reverse(),
     (w) => w.at ? `${w.draft}|${w.at}` : w.eid,
@@ -1343,7 +1361,11 @@ export let goingBack = (rows: Written[]) => {
 }
 
 /** What one path has held, newest first: every write to it the app keeps. */
-export let history = async (dir: Directory, app: App, path: string) =>
+export let history = async (
+  dir: Directory,
+  app: App,
+  path: string,
+): Promise<Written[]> =>
   newest((await dir.written(app)).filter((row) => row.path == path))
 
 /** Whether any of these files holds bytes someone outside the space left
@@ -1363,7 +1385,7 @@ export let strangers = (
   ours: (by: string) => boolean,
   copied: boolean,
   theirs: Files[] = [],
-) =>
+): boolean =>
   Object.entries(files).some(([path, sha]) => {
     if (theirs.some((f) => f[path] == sha)) return true
     let left = rows.filter((w) => w.path == path && w.sha == sha)
@@ -1373,14 +1395,16 @@ export let strangers = (
 /** What each write to a path took away, newest first, from its history
  * newest first: the bytes it replaced, until when and by whom. A write that
  * put a file where there was none took nothing. */
-export let replaced = (rows: Written[]) =>
+export let replaced = (
+  rows: Written[],
+): { sha: string; at: string | null; by: string | null }[] =>
   rows.flatMap((w) => w.was ? [{ sha: w.was, at: w.at, by: w.by }] : [])
 
 /** What a path held at a moment, from its history newest first: what the
  * first write after it took away, null where it took nothing because there
  * was no file. Undefined where nothing has been written since, so the path
  * already holds what it held then. */
-export let heldAt = (rows: Written[], at: number) =>
+export let heldAt = (rows: Written[], at: number): string | null | undefined =>
   rows.filter((w) => w.at != null && Date.parse(w.at) > at).at(-1)?.was
 
 /** The moment a caller asked for, or the refusal that says how to write one. */
@@ -1402,7 +1426,7 @@ export let kept = (
   rows: Written[],
   now: number,
   open: ReadonlySet<string> = new Set(),
-) =>
+): Written[] =>
   rows.filter((row, i) =>
     i < KEEP || (row.at != null && now - Date.parse(row.at) <= AGE) ||
     (!!row.draft && open.has(row.draft))
@@ -1442,7 +1466,7 @@ export let pruned = async (
   apps: Pinner[],
   now: number,
   retire: (keys: string[]) => Promise<void>,
-) => {
+): Promise<number> => {
   let named = new Set<string>()
   let unindexed: string[] = []
   // The most one app's marking held at once, said beside the sweep's own

@@ -3468,7 +3468,7 @@ export let directoryRows = (rows: {
         live: live?.entity.eid ?? null,
         commit: newest?.deploy?.app_commit ?? null,
         // The app commit's root tree, so the next commit is folded onto it
-        // without reading the commit's body (gitobj.ts `prepared`).
+        // without reading the commit's body (git-objects.ts `prepared`).
         tree: newest?.deploy?.tree ?? null,
         draft,
         files: newest?.deploy ? deployOf(newest).files : undefined,

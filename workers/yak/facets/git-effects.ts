@@ -1,4 +1,5 @@
 // Mint deploy commits and import retained history when its wake fires.
+import { meta } from '../speaks.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { type Line } from '@yaks/query'
 import { MAIN, minting } from '@yaks/git'
@@ -31,7 +32,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     git_mint: async (event, tx, write) => {
       let [row] = await tx.get([event.entity.eid])
       if (!row?.deploy || row.tombstone) return
-      let { releases } = await import('../gitobj.ts')
+      let { releases } = await import('@yaks/platform/git-objects')
       let dir = {
         read: async (line: Line) => await tx.read(line),
         write: (bundles: Bundle[]) => Promise.resolve(write(bundles)),
@@ -52,8 +53,15 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { eid, store } = spaceOf(space as Row)
       let repo = { eid, store }
       if (GIT_PACKS) return await GIT_PACKS.refresh(repo, ref.commit)
-      let { refreshSpacePack } = await import('../gitobj.ts')
-      await refreshSpacePack({ STORE, BLOBS, META, CLOCK }, repo, ref.commit)
+      let { held, refreshSpacePack } = await import(
+        '@yaks/platform/git-objects'
+      )
+      await refreshSpacePack(
+        { STORE, BLOBS, META },
+        held(meta({ STORE, META, CLOCK }), true),
+        repo,
+        ref.commit,
+      )
     },
     git_prunes: async (_event, tx, write) => {
       let { stalled, unpruned } = await import('@yaks/platform/git-history')
@@ -76,8 +84,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let [space] = await tx.get([ref.app])
       if (!space?.space || space.tombstone) return
       let { spaceOf } = await import('../directory.ts')
-      let { pruneGit } = await import('../gitobj.ts')
-      let held = spaceOf(space as Row)
+      let { held, pruneGit } = await import('@yaks/platform/git-objects')
+      let home = spaceOf(space as Row)
       let now = () => CLOCK?.now() ?? Date.now()
       let since = event.at ? Date.parse(event.at) : now()
       let late = false
@@ -89,7 +97,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         late = true
         defect(
           new Error(
-            `${held.slug}: pruning erased apps from its Git history is still ` +
+            `${home.slug}: pruning erased apps from its Git history is still ` +
               `owed after ${Math.round(owed / 60_000)} minutes and ` +
               `${pass} passes lost to pushes and releases`,
           ),
@@ -97,14 +105,15 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         )
       }
       let pruned = await pruneGit(
-        { STORE, BLOBS, META, APEX, CLOCK },
-        held,
+        { STORE, BLOBS, META, APEX },
+        held(meta({ STORE, META, CLOCK }), true),
+        home,
         lost,
       )
       // The report the production count is read from.
       if (pruned.paths) {
         console.log(
-          `yak-git: ${held.slug}: ${pruned.paths} paths no standing app holds ` +
+          `yak-git: ${home.slug}: ${pruned.paths} paths no standing app holds ` +
             `left its history, ${pruned.snapshots} snapshots rewritten`,
         )
       }
