@@ -342,7 +342,7 @@ let revoke: Tool = {
   name: 'test_self_revoke',
   title: 'Self revoke',
   description: 'Remove the caller from the space.',
-  input: { type: 'object', properties: {} },
+  inputSchema: { type: 'object', properties: {} },
   run: () => {
     effects++
     selfRevoked.change({ role: null })

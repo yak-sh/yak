@@ -1,6 +1,6 @@
 import type { Supporting } from '@yaks/platform/support-tools'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
-import { NOAUTH, publics, servedGuideText, SIGNIN, what } from './preauth.ts'
+import { publics, servedGuideText, what } from './preauth.ts'
 import { faultFeedback } from './feedback.ts'
 import type { Browsed } from '@yaks/platform/managed-browser-tools'
 import { browserHost } from './managed-browser-tools.ts'
@@ -17,7 +17,6 @@ import { RAN } from '@yaks/platform/operator-timing'
 import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
 import { within as observing } from '@yaks/workerd/defects'
-import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import { released, versionSource } from '@yaks/platform/app-release'
 import { held, importReleases } from '@yaks/platform/git-objects'
 import { step } from './funnel.ts'
@@ -130,7 +129,6 @@ import {
   reacquire,
   renew,
   retainedApp,
-  runOf,
   seatIn,
   type Shape,
   type Tool,
@@ -609,10 +607,9 @@ let inputOf = ({ inputSchema }: ToolDefinition) => {
 }
 
 let bound = (declared: Declared): Tool => {
-  let { inputSchema: _, security, outlasts, ...definition } =
-    declared.definition
+  let { definition } = declared
   let name = definition.name!
-  let input = inputOf(declared.definition)
+  let inputSchema = inputOf(definition)
   // The answer, and the space it says it worked in, else the one entered.
   let reporting = async (
     ctx: Ctx,
@@ -629,35 +626,18 @@ let bound = (declared: Declared): Tool => {
     ...definition,
     name,
     title: definition.title ?? name,
-    input,
-    ...security
-      ? {
-        security: security.flatMap((s) => s == 'noauth' ? NOAUTH : SIGNIN),
-      }
-      : {},
-    ...outlasts
-      ? {
-        outlasts: (args, ctx) => ({
-          key: runOf(args, ctx, outlasts.by?.map((k) => args[k])),
-          progress: outlasts.progress,
-        }),
-        ...outlasts.resumable ? { resumablePreparation: true as const } : {},
-      }
-      : {},
-    ...name == 'app_files'
-      ? { looksUp: (args: Comp) => !writesFiles(fileOperation(args)) }
-      : {},
+    inputSchema,
     run: async (ctx, args) => {
       let checked = declared.plugin == 'yak/app-tools'
         ? args
         : validateToolInput(
-          { inputSchema: input },
+          { inputSchema },
           args,
           (message) => refuse('arguments', message),
         )
       return outOf(...await reporting(ctx, checked, 'runs'))
     },
-    ...outlasts?.recovers
+    ...definition.outlasts?.recovers
       ? {
         recover: async (ctx: Ctx, args: Comp) => {
           let [said, space] = await reporting(ctx, args, 'recovers')

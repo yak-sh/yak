@@ -36,7 +36,7 @@ let run = (
   return tool.run(
     ctx,
     validateToolInput(
-      { inputSchema: tool.input },
+      tool,
       name == 'app_deploy'
         ? { message: 'Release the chosen draft changes.', ...args }
         : args,

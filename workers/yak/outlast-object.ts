@@ -45,7 +45,7 @@ import { rememberApp } from './stream.ts'
 let toolNamed = (name: string) => TOOLS.find((tool) => tool.name == name)
 
 let replaying = (tool: Tool | undefined) =>
-  tool?.resumablePreparation
+  tool?.outlasts?.resumable
     ? 'preparation'
     : tool && !tool.openWorld && (tool.readOnly || tool.idempotent)
     ? 'repeat'

@@ -103,7 +103,9 @@ export let reviewerTools = async (
   ).map((tool): ModelTool => {
     let target = new Set(['space', 'app', 'proposal'])
     let properties = Object.fromEntries(
-      Object.entries(tool.input.properties).filter(([key]) => !target.has(key)),
+      Object.entries(tool.inputSchema.properties).filter(([key]) =>
+        !target.has(key)
+      ),
     )
     return {
       name: tool.name,
@@ -112,7 +114,9 @@ export let reviewerTools = async (
       parameters: {
         type: 'object',
         properties,
-        required: tool.input.required?.filter((key) => !target.has(key)) ?? [],
+        required: tool.inputSchema.required?.filter((key) =>
+          !target.has(key)
+        ) ?? [],
       },
       run: async (args, call) => {
         let answer = await tool.run({

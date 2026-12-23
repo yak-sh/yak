@@ -12,8 +12,8 @@
 // Two halves, and they are declared in different places on purpose:
 //
 //   the platform's own    a tool of the table (tools.ts) that says
-//                         `security: EITHER` — it works with a token and
-//                         without one, and `openly` below is that claim read
+//                         `noauth` in its `security` — it works with a
+//                         token and without one, and `openly` below is that claim read
 //                         back. About, the guide, the gallery, feedback.
 //   the generic tier      @yaks/mcp's reads, which take no such field because
 //                         the package builds them: {@link READS} names them,
@@ -36,7 +36,7 @@ import { says } from './routes.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 type Args = Record<string, unknown>
-export type Declared = { name: string; security?: Security[] }
+export type Declared = Pick<Tool, 'security'> & { name: string }
 export type OpenDirectory = {
   space: (slug: string) => Promise<Space | null | undefined>
   app: (space: Space, slug: string) => Promise<App | null | undefined>
@@ -45,11 +45,11 @@ export type Opened = { space: Space; app: App }
 type Scope = Record<'space' | 'app', { type: string; description: string }>
 
 /** Does this tool work with nobody signed in? A tool says so by declaring
- * `noauth` among its schemes (preauth.ts `EITHER`), which is the same field a
+ * `noauth` in its `security`, which @yaks/mcp sends as the same field a
  * host reads to tell a mixed-auth server's open tools from its closed ones —
  * so the claim and the declaration cannot drift apart. */
-export let openly = (t: { security?: Security[] }): boolean =>
-  !!t.security?.some((s) => s.type == 'noauth')
+export let openly = (t: Pick<Tool, 'security'>): boolean =>
+  !!t.security?.includes('noauth')
 
 /**
  * One tool a stranger is shown and may not call (T-34465, T-34541).

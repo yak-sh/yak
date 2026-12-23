@@ -1,5 +1,29 @@
-import { applyOptions, namespaceViews } from '@yaks/graph'
-import { reacquire, timedFor } from './tool.ts'
+import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
+import {
+  defaultSpace,
+  inAppRows,
+  inSpace,
+  reacquire,
+  runOf,
+  timedFor,
+  unavailable,
+} from './tool.ts'
+import {
+  applyOptions,
+  type ApplyOpts,
+  type Bundle,
+  type Eid,
+  type Graph,
+  namespaceViews,
+  type Plugin,
+  type Query,
+  type ReadTx,
+  type Reduced,
+  type Row,
+  type Storage,
+  type Tool,
+  type Tx,
+} from '@yaks/graph'
 // The agent door's two halves (T-33812), so mcp.ts is a mount and nothing
 // else: the caller's reach as one `Graph`, and the platform's own tools as a
 // `Plugin` on it.
@@ -25,22 +49,7 @@ import { reacquire, timedFor } from './tool.ts'
 // documents, first declaration winning, which is the same rule a word's HOME
 // follows (tools.ts `homesIn`): the schema an agent reads is the words it can
 // actually write.
-import type {
-  ApplyOpts,
-  Bundle,
-  Eid,
-  Graph,
-  Plugin,
-  Query,
-  ReadTx,
-  Reduced,
-  Row,
-  Storage,
-  Tool,
-  Tx,
-} from '@yaks/graph'
-import { addressing, bareHandles, fits } from '@yaks/graph/read'
-import { aggregate } from '@yaks/graph/read'
+import { addressing, aggregate, bareHandles, fits } from '@yaks/graph/read'
 import { argsOf } from '@yaks/graph/call'
 import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
@@ -101,7 +110,6 @@ import {
   queryRefusal,
 } from '@yaks/platform/query-refusal'
 import { apex, type Host, hosted, url as hostUrl } from '@yaks/platform/host'
-import { defaultSpace, inAppRows, inSpace, unavailable } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from '../../plugins/yaks-app/guide.ts'
@@ -268,9 +276,10 @@ export let running =
       : undefined
     let operator = OPERATOR_OUTLASTS.has(t.name) ? ctx.operatorScope : undefined
     let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
-    let delayed = objects && t.outlasts?.(args, invocation)
+    let delayed = objects && t.outlasts
     if (objects && delayed) {
-      let { key, patience, progress } = delayed
+      let { by, progress } = delayed
+      let key = runOf(args, invocation, by?.map((k) => args[k]))
       return elapsed(
         'outlast_wait',
         () =>
@@ -291,7 +300,6 @@ export let running =
               ...(session ? { mcpSession: session } : {}),
               ...(ctx.receipt ? { receipt: ctx.receipt } : {}),
               ...operator ? { operator } : {},
-              ...(patience == null ? {} : { patience }),
             },
             progress,
             ctx.env.SESSION_SECRET,
@@ -329,20 +337,11 @@ export let running =
     return own ? ran.finally(() => staged?.(call!, own.stages())) : ran
   }
 
-/** Whether a call of `t` only looks: every call of a `readOnly` tool, and
- * those its `looksUp` names. */
+/** Whether a call of `t` only looks: every call of a `readOnly` tool, and an
+ * app_files call that writes nothing. A look-up's answer leaves the space's
+ * news for a write, and reading that news costs a seat and a tracker read. */
 export let looks = (t: Sugar, args: Record<string, unknown>) =>
-  !!t.readOnly || !!t.looksUp?.(args)
-
-// What the transport says about a tool beside its schemas: what it declares
-// about signing in where that is not the door's own (preauth.ts NOAUTH — every
-// other tool takes the door's, stamped by @yaks/mcp from `Options.security`).
-// The platform draws no page of its own; an app's view is named by the command
-// that has one (declared.ts), never by a tool on this list.
-let metaOf = (t: Sugar): Pick<Tool, 'meta'> =>
-  t.security || t.meta
-    ? { meta: { ...t.meta, ...t.security && { securitySchemes: t.security } } }
-    : {}
+  !!t.readOnly || t.name == 'app_files' && !writesFiles(fileOperation(args))
 
 // What one of the platform's tools says about itself: the same for every
 // caller of one deployment, so it is built once per tool per apex and not on
@@ -363,18 +362,17 @@ let said = (t: Sugar, env: Host): Description => {
         ...t.step ? { step: t.step } : {},
         description: hosted(t.description, env),
         ...t.guessed ? { guessed: t.guessed } : {},
-        inputSchema: inputOf(t.input, env) as Record<string, unknown>,
-        // What it does, carried whole — the transport turns these four into
-        // the MCP annotations (@yaks/mcp `annotated`), and a hint dropped here
-        // is a tool the host mis-prompts about.
+        inputSchema: inputOf(t.inputSchema, env) as Record<string, unknown>,
+        // What it does, whole: the transport turns these four into the MCP
+        // annotations (@yaks/mcp `annotated`), and a hint dropped here is a
+        // tool the host mis-prompts about.
         ...(t.readOnly ? { readOnly: true } : {}),
         ...(t.destructive == null ? {} : { destructive: t.destructive }),
         ...(t.idempotent ? { idempotent: true } : {}),
         ...(t.openWorld ? { openWorld: true } : {}),
-        // The page a host renders this answer in (MCP Apps): the tool names
-        // it, the transport hands it over verbatim, and a host without views
-        // ignores it.
-        ...metaOf(t),
+        // The transport adds the scopes its door asks for.
+        ...t.security ? { security: t.security } : {},
+        ...t.meta ? { meta: t.meta } : {},
       },
     )
   }

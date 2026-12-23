@@ -445,7 +445,7 @@ test('an integrity hash is base64 of the same digest, not the hex', () => {
 })
 
 test('the tool teaches every op it answers', () => {
-  let input = app_files.input as {
+  let input = app_files.inputSchema as {
     properties: Record<string, { enum?: string[] }>
   }
   assertEquals(input.properties.op.enum, [

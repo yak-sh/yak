@@ -36,10 +36,7 @@ test('the tools that need nobody are the pinned ones', () => {
   // Each says both schemes: it works with a token and without one, which is
   // what a host reads to offer the sign-in beside an open tool.
   for (let t of TOOLS.filter(openly)) {
-    assertEquals(t.security, [
-      { type: 'noauth' },
-      { type: 'oauth2', scopes: ['graph'] },
-    ], t.name)
+    assertEquals(t.security, ['noauth', 'oauth2'], t.name)
   }
   for (let name of [...OPEN, ...READS]) assertEquals(anonymous(name), true)
   for (let name of ['app_list', 'graph_apply', 'app_new', 'nope']) {

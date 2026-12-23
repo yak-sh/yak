@@ -39,7 +39,7 @@ test("an outlasting call hands its run's stages to the caller's turn", async () 
   } as unknown as Ctx
   let tool = {
     name: 'app_preview',
-    outlasts: () => ({ key: 'k' }),
+    outlasts: {},
     run: () => Promise.reject(Error('ran in the caller')),
   } as never
   let result = running(ctx, tool)({}, 'call')

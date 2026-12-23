@@ -129,7 +129,7 @@ test('the public tools are the signed-in ones, word for word', async () => {
   for (let t of PUBLIC) {
     let full = TOOLS.find((f) => f.name == t.name)
     assert(full, `${t.name} is public but not offered signed in`)
-    assertEquals(full.input, NO_ARGS)
+    assertEquals(full.inputSchema, NO_ARGS)
     // The same words either way: a tool that reads nothing cannot have a
     // second answer for a member.
     assertEquals(

@@ -8,7 +8,7 @@ import { PATIENCE } from '@yaks/tools/outlast'
 import { outlasted, resultOf } from './outlast.ts'
 import { type Options, outlasts, reset } from './outlast-testing.ts'
 import { running } from './agent.ts'
-import { type Ctx, runOf, type Tool } from './tool.ts'
+import { type Ctx, type Tool } from './tool.ts'
 import type { Env } from './env.ts'
 
 let SECRET = 'a secret of at least thirty-two characters'
@@ -32,9 +32,8 @@ let releases = () => {
     name: 'release',
     title: 'Release',
     description: 'Releases what it is asked to.',
-    input: { type: 'object', properties: {} },
-    resumablePreparation: true,
-    outlasts: (args, ctx) => ({ key: runOf(args, ctx) }),
+    inputSchema: { type: 'object', properties: {} },
+    outlasts: { resumable: true },
     run: async (ctx, args) => {
       runs++
       await stop('before')

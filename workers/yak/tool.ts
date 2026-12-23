@@ -1,4 +1,5 @@
-import { asCaller } from '@yaks/platform/caller'
+import type { ToolDefinition } from '@yaks/vocab/tools'
+import { asCaller, vouched } from '@yaks/platform/caller'
 // What a connector tool IS, and the small kit for saying one: the shape of a
 // row, what a running tool is handed, and the three questions every row asks
 // before it does anything — which space, which app, and is this caller allowed
@@ -14,10 +15,17 @@ import { asCaller } from '@yaks/platform/caller'
 // Nothing here decides anything a caller could not decide for themselves; it
 // is the vocabulary a row is written in.
 import { below, owner } from '@yaks/platform/tool-reach'
-import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
-import { appRoleStanding } from './directory.ts'
+import {
+  appRoleStanding,
+  appStore,
+  type Directory,
+  directory,
+  META_STORE,
+  type Page,
+  type Seat,
+} from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
 import {
@@ -41,24 +49,14 @@ import {
   RESERVED,
   SLUG,
 } from '@yaks/platform/names'
-import type { Steps } from '@yaks/tools/title'
 import type { Image } from '@yaks/tools/value'
-import {
-  appStore,
-  type Directory,
-  META_STORE,
-  type Page,
-  type Seat,
-} from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Offered } from '@yaks/platform/purchases'
 import { bound, type Env } from './env.ts'
-import { directory } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import type { Spend } from '@yaks/platform/workbench'
 import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
 import type { Clock } from '@yaks/workerd/timing'
 import type { Called } from '@yaks/code-mode'
 import { routed } from '@yaks/workerd/hops'
@@ -242,66 +240,12 @@ export type Shape = {
   then?: Record<string, unknown>
 }
 
-export type Tool = {
+/** A declared tool, with its code bound to take the caller. Its schema leaves
+ * out that it knows no other arguments, as it is published. */
+export type Tool = Omit<ToolDefinition, 'inputSchema'> & {
   name: string
-  // A short human title — a noun phrase, not a sentence. Both connector
-  // directories require one on every tool, and a person picking through a
-  // permission prompt reads it instead of the snake_case name.
   title: string
-  // How a call reads to the person it is done for, as its declaration says: while
-  // it runs and once it answered, with %{name} filled in (@yaks/tools
-  // `Steps`).
-  step?: Steps
-  description: string
-  // The names callers guess for it, as its declaration says (@yaks/graph `Tool`).
-  guessed?: string[]
-  // What this one does, as the four MCP hints (@yaks/graph `Tool`, emitted by
-  // @yaks/mcp `annotated`). A host reads them to decide what it may call
-  // without asking, so they say what the tool does and not what would be
-  // convenient: readOnly for a pure look-up, destructive for what deletes or
-  // cannot be undone, idempotent for a setter that converges, openWorld for
-  // anything reaching past yaks.app. A write that says nothing is taken to be
-  // destructive, so silence can only ever tighten a prompt.
-  readOnly?: boolean
-  // Which calls of a tool that writes only look, the way `readOnly` says it
-  // of every call: a look-up's answer leaves the space's news for a write
-  // (agent.ts `answered`), and reading it costs a seat and a tracker read.
-  looksUp?: (args: Args) => boolean
-  destructive?: boolean
-  idempotent?: boolean
-  openWorld?: boolean
-  // What it declares about signing in (`_meta.securitySchemes`), where that is
-  // not what the door declares for everything it lists: a tool anybody may
-  // call says `noauth` (preauth.ts NOAUTH, mcp.ts signin).
-  security?: Security[]
-  meta?: Record<string, unknown>
-  // It acts on the person's whole account rather than in one space: what it
-  // reads or writes is found by the person alone, so the narrowing every
-  // space-scoped tool meets in the directory never reaches it. A credential
-  // narrowed to one space is refused it (`accounted`).
-  account?: boolean
-  // Where it is offered (@yaks/vocab `ToolDefinition`). One that names its
-  // surfaces is outside the Operator's roster.
-  surfaces?: ('cli' | 'mcp')[]
-  // The least role in its space a call needs: `owner`, `editor`, `viewer`;
-  // or `self`, what only the person may do, for themselves (mail as them, a
-  // terminal signed in as them). Admitting the caller refuses a seat below it
-  // (`callerIn`), and the Operator routes a call of it by it: one whose role
-  // does not allow it goes to those whose role does (operator-route.ts).
-  // Unsaid, a write needs an editor's and a read a viewer's, by its own
-  // admission.
-  role?: Need
-  input: Shape
-  // A tool that may take longer than a client waits for a call names the run
-  // it joins ({@link runOf}): a door that lets calls outlast it (Ctx
-  // `outlast`) runs this one as that key's run, in the caller's object for
-  // the tool and target (outlast.ts).
-  outlasts?: (
-    args: Args,
-    ctx: Ctx,
-  ) => { key: string; patience?: number; progress?: string } | undefined
-  /** The tool can resume preparation until it calls `beforeEffect`. */
-  resumablePreparation?: true
+  inputSchema: Shape
   run: (ctx: Ctx, args: Args) => Promise<Out>
   recover?: (ctx: Ctx, args: Args) => Promise<Out | undefined>
 }
