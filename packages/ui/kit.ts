@@ -361,8 +361,14 @@ export let native = (c: Composition): Native =>
     ),
   )
 
+// A release published before stylesheets were lazy (./theme.ts `Stylesheet`)
+// names each by its URL, and an install compiles that source against this
+// package, so both are read.
+let addressOf = (sheet: Stylesheet | URL): URL =>
+  typeof sheet == 'function' ? sheet() : sheet
+
 let read = async (sheet: Stylesheet) => {
-  let url = sheet()
+  let url = addressOf(sheet)
   let css = await text(url)
   // Inlining must retain each external sheet's address for images and imports.
   let at = (path: string) =>
@@ -409,7 +415,7 @@ export let sheets = (c: Composition): Promise<[string, string][]> =>
 let ordered = (c: Composition): Stylesheet[] =>
   dressing(c).flatMap(([, each]) => each)
 let urls = (sheets: Stylesheet[]): string[] =>
-  sheets.map((sheet) => sheet().href)
+  sheets.map((sheet) => addressOf(sheet).href)
 
 /** The address of every sheet a browser gets, in the order `stylesheet`
  * reads them: the theme and what every theme derives, then each part's. */

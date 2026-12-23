@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { everforest } from './everforest.ts'
 import { kits, stylesheet, themes } from './kit.ts'
-import { beside } from './theme.ts'
+import { beside, type Kit } from './theme.ts'
 
 test("a theme's colours are its stylesheet's dark ones", async () => {
   for (let [theme, { css, colors }] of Object.entries(themes)) {
@@ -45,4 +45,11 @@ test('a stylesheet resolves when read, and says its address as a string', () => 
   let at = beside('file:///kit/mod.ts')
   assertEquals(at('./Tile.css')().href, 'file:///kit/Tile.css')
   assertEquals(String(at('./Tile.css')), 'file:///kit/Tile.css')
+})
+
+test('a kit that names its sheets by URL, as published apps did, is read', async () => {
+  let css = new URL('data:text/css,.Old%7B%7D')
+  let kit = { Old: { ...kits.base.Card, css } } as unknown as Kit
+  let got = await stylesheet({ kits: { kit }, theme: everforest })
+  assert(got.includes('.Old{}'))
 })
