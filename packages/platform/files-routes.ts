@@ -66,8 +66,8 @@ type Read = (path: string) => Promise<Loaded | null>
 let AT = '/'
 let RELEASE = 0
 
-// What the release's wrangler config says of serving, the `.jsonc` first.
-let configOf = async (file: Read): Promise<Serving> => {
+/** What the release's wrangler config says of serving, the `.jsonc` first. */
+export let configOf = async (file: Read): Promise<Serving> => {
   let [jsonc, json] = await Promise.all(
     ['/wrangler.jsonc', '/wrangler.json'].map(file),
   )

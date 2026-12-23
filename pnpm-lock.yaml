@@ -4785,6 +4785,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/egress':
+        specifier: 0.2.43
+        version: link:../egress
       '@yaks/embedding':
         specifier: 0.2.43
         version: link:../embedding
@@ -4860,6 +4863,9 @@ importers:
       '@yaks/names':
         specifier: 0.2.43
         version: link:../names
+      '@yaks/native':
+        specifier: 0.2.43
+        version: link:../native
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify

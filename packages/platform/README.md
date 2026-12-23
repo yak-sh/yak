@@ -934,10 +934,27 @@ composed by @yaks/cli's host; and `serve`. Of the effects yak/app declares, a
 release served here runs the ones `@yaks/platform/app-effects` holds (its
 builders kept with their provenance); the rest (letters, models, the trash
 sweep, attribution, an upload's bytes) are the Worker's Cloudflare work, which
-its own facets run beside these, and here they owe no run. A command whose
-template calls the app's own worker (`worker`) answers that the worker is
-unavailable, since nothing here runs `worker.js`, and a command's `floor` is not
-asked: this machine's store has no members.
+its own facets run beside these, and here they owe no run. A command's `floor`
+is not asked: this machine's store has no members.
+
+The app's own server code runs only with `--worker` (`worker: true` in code).
+Without it, a command whose template calls the worker answers that the worker is
+unavailable. With it, the `yak/worker` routes facet asks the worker ahead of the
+files, by the config's `run_worker_first`, and a 404 from it passes the request
+to them. `@yaks/platform/released-worker` builds the source and its imports into
+one module inside the platform's wrapper, again when a file it read changes, and
+`@yaks/native/app-runner` runs each request in a Deno Worker with no
+permissions. `@yaks/platform/local-worker` seals the grants behind `env.STORE`
+(the visitor, who is nobody here), `env.FILES` and `env.APP` (the app), and
+calls carrying one are answered in this process. Every other call goes out
+through @yaks/egress, which lends no connection here and refuses a call carrying
+a connection's sentinel. `env` also holds the config's `vars`; a release whose
+config asks for D1, R2, Vectorize, Durable Objects, a tunnel or models is
+refused, naming them.
+
+Turn it on only for code you trust. A call is limited in wall time and in how
+many requests it makes, but not in CPU or memory, and it can call any address
+this machine reaches, private ones included.
 
 Its scripts are modules of their own, as yaks.app releases them
 (`@yaks/platform/hashed`): `modulesOf(dir, kept, catalog)` compiles each script

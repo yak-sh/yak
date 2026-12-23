@@ -12,6 +12,7 @@ import type { Converter } from './document-index.ts'
 import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
+import type { LocalWorker } from './local-worker.ts'
 
 export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
@@ -66,6 +67,9 @@ export type Lent = {
      * `packFor`), where the host packs */
     pack?: (roots: string[], assets: Assets) => Promise<Packing | null>
   }
+  /** the release's own worker, lent by a host that runs it where it serves
+   * the release's files (./worker-routes.ts) */
+  worker?: LocalWorker
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */
   graph?: Graph

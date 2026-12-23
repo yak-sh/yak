@@ -130,6 +130,7 @@
     "net",
     "lazy-dynamic-imports",
     "raw-imports",
-    "no-legacy-abort"
+    "no-legacy-abort",
+    "worker-options"
   ]
 }

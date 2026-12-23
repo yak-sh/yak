@@ -56,12 +56,14 @@ export let shipped: Readonly<Record<string, readonly string[]>> = subpaths
  * every module a literal `import()` reaches before the program starts
  * (./yak.ts `local`), and a `yak serve` from JSR listens 0.4 s later.
  * `raw-imports` reads the files a package ships from Deno's module cache
- * instead of jsr.io (@yaks/api/asset). */
+ * instead of jsr.io (@yaks/api/asset). `worker-options` lets an app's worker
+ * start without this process's permissions (@yaks/native/app-runner). */
 export let UNSTABLE = [
   'net',
   'lazy-dynamic-imports',
   'raw-imports',
   'no-legacy-abort',
+  'worker-options',
 ]
 
 /** The config a resolver of this release runs under. */

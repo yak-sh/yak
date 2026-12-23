@@ -1,0 +1,15 @@
+{
+  "$defs": {
+    "tally": {
+      "description": "a count somebody keeps",
+      "properties": { "label": { "type": "string" } }
+    },
+    "count": {
+      "tool": true,
+      "description": "Keep a tally by its label",
+      "input": { "label": { "type": "string" } },
+      "required": ["label"],
+      "worker": "/count"
+    }
+  }
+}

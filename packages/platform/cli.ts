@@ -38,6 +38,13 @@ export let commands: CliCommand[] = [{
           'the toolkit catalog @yaks dependencies compile from, as ' +
           'bin/compiler-packages.ts writes it',
       },
+      worker: {
+        type: 'boolean',
+        description:
+          'run the release’s own worker.js for its pages and commands; only ' +
+          'for code you trust, since nothing bounds the memory it takes or ' +
+          'the addresses it calls',
+      },
     },
   },
   positional: ['dir'],
@@ -50,6 +57,7 @@ export let commands: CliCommand[] = [{
       hostname?: string
       modules?: string
       catalog?: string
+      worker?: boolean
     }
     return await serve(dir, at, host.stopping) ? 0 : 1
   },

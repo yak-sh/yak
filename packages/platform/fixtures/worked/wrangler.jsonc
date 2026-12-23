@@ -1,0 +1,4 @@
+{
+  "vars": { "GREETING": "Hello" },
+  "assets": { "not_found_handling": "none" }
+}

@@ -4,6 +4,7 @@ export type Asked = {
   url: string
   method: string
   headers: [string, string][]
+  redirect: RequestRedirect
   body: ReadableStream<Uint8Array> | null
 }
 
@@ -18,6 +19,7 @@ export let asked = (request: Request): Asked => ({
   url: request.url,
   method: request.method,
   headers: [...request.headers],
+  redirect: request.redirect,
   body: request.body,
 })
 
