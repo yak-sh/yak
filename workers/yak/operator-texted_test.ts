@@ -19,7 +19,7 @@ import {
 import { frameOf } from './operator-host.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { giving, handleChannels, receive } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'
 import { opened } from '@yaks/platform/token'
 import { line } from '@yaks/query'
@@ -61,11 +61,19 @@ Object.assign(env, {
 let held = new Map<string, string[]>()
 let read = new Map<string, string[]>()
 let answered = new Map<string, string>()
+// What happens while the next step's model is answering.
+let meanwhile: (() => Promise<unknown>) | undefined
 let operator = operating(
   store,
   env,
-  operatorModel((req: Ask) => {
-    let at = req.items.findLastIndex((i) => i.kind == 'user')
+  operatorModel(async (req: Ask) => {
+    let happens = meanwhile
+    meanwhile = undefined
+    await happens?.()
+    // The platform's own words end in no channel.
+    let at = req.items.findLastIndex((i) =>
+      i.kind == 'user' && /by \w+$/m.test(i.text)
+    )
     let said = req.items[at]
     let words = said?.kind == 'user' ? said.text : ''
     // The turn's own words come last: before them, a turn by text or email
@@ -85,14 +93,14 @@ let operator = operating(
     let next = calls[
       req.items.slice(at).filter((i) => i.kind == 'result').length
     ]
-    return Promise.resolve({
+    return {
       id: crypto.randomUUID(),
       model: req.model,
       items: next
         ? [{ kind: 'call', id: crypto.randomUUID(), ...next }]
         : [{ kind: 'assistant', text: 'Done.' }],
       cost: 0.001,
-    })
+    }
   }),
 )
 let quiet = () => Promise.resolve({})
@@ -177,6 +185,28 @@ test('a member added by text waits for the tap on the link texted to that number
   equal(await invited(), 1)
   equal((await tap(true)).state, 'used')
   equal(await invited(), 1)
+  await drain(store)
+})
+
+test('a texted act still waits for its tap when an approval settles mid-turn', async () => {
+  let invited = async () => (await ctx.dir.read('.invite')).length
+  let before = await invited()
+  let told: boolean | undefined
+  meanwhile = async () => {
+    told = await giving(operator, env)(
+      { person, channel: 'decision' },
+      'They tapped Approve.',
+      { entity: { eid: crypto.randomUUID() } },
+    )
+  }
+  await asked(
+    'text',
+    'Call tool_load {"names":["mail_send"]}\n' +
+      'Call member_add {"email":"bo@bot.yak.sh","role":"owner"}\nby text',
+  )
+  equal(told, true)
+  equal(answered.get('text')!.includes('Nothing has happened yet'), true)
+  equal(await invited(), before)
 })
 
 test('a member the owner adds in chat at their own word is added at once', async () => {

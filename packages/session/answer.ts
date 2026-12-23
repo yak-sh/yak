@@ -73,6 +73,24 @@ let heardTo = (entries: Bundle[], i: number, whole: boolean) => {
   return at >= 0 ? at + 1 : whole ? i : undefined
 }
 
+// Where the lines no reply has heard begin. Undefined where that lies before
+// the lines read (`whole` false).
+let waitingFrom = (entries: Bundle[], whole = true) => {
+  let reply = entries.findLastIndex(replies(entries))
+  return reply >= 0 ? heardTo(entries, reply, whole) : whole ? 0 : undefined
+}
+
+/** Whether words given to a session still wait for a reply, those its newest
+ * ask has read included (./wake.ts `unanswered` leaves those out). */
+export let unreplied = async (g: Graph, session: Eid): Promise<boolean> => {
+  let { entries, whole } = await transcriptBack(
+    g,
+    session,
+    (read) => waitingFrom(read, false) != undefined,
+  )
+  return entries.slice(waitingFrom(entries, whole) ?? 0).some(given)
+}
+
 /**
  * The inputs a turn ending at `end` answers: each line given since the reply
  * before it, with a helper's report standing for the inputs of the turn whose
@@ -207,7 +225,9 @@ let writerOf = (b: Bundle) => comp(b, 'created')?.by as string | undefined
  * conversation others write in too (a room heard in full), their words start
  * a turn of their own, never the person's. Where none in view are the
  * person's (a helper's brief, its parent session's words), the newest start
- * it, as every writer's do where the person is unknown (`undefined`).
+ * it, as every writer's do where the person is unknown (`undefined`). The
+ * platform's words that come while others wait for a reply join their turn, so
+ * what that turn read still steers it.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -234,6 +254,10 @@ let writerOf = (b: Bundle) => comp(b, 'created')?.by as string | undefined
  * equal(steered([asked, read, letter, stranger], undefined), false)
  * equal(ann([asked, stranger]), false)
  * equal(ann([stranger]), false)
+ * let told = line(4, { system: {}, content: { body: 'They approved it' } })
+ * equal(ann([asked, read, letter, told]), true)
+ * let done = line(4, { output: {}, content: { body: 'Done.' } })
+ * equal(ann([asked, read, letter, done, told]), false)
  * ```
  */
 export let steered = (
@@ -243,6 +267,13 @@ export let steered = (
   let theirs = (b: Bundle) =>
     given(b) && (!person || !!b.system || (writerOf(b) ?? person) == person)
   let start = entries.findLastIndex(theirs)
+  if (start >= 0 && entries[start].system) {
+    let from = waitingFrom(entries.slice(0, start)) ?? 0
+    let own = entries.findLastIndex((b, i) =>
+      i >= from && !b.system && theirs(b)
+    )
+    start = own >= 0 ? own : entries.findIndex((b, i) => i >= from && theirs(b))
+  }
   if (start < 0) start = entries.findLastIndex(given)
   while (start > 0 && entries[start - 1].notice) start--
   return entries.slice(Math.max(0, start)).some((b) => !!b.heard)

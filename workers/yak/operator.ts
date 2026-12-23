@@ -76,6 +76,7 @@ import {
   type ToolContext,
   topOf,
   transcript,
+  unreplied,
   usingOf as usingIn,
 } from '@yaks/session'
 import { passes } from '@yaks/session/turn'
@@ -1743,6 +1744,14 @@ type Working = {
   // For an investigation, the visitor who reported what it looks into.
   visitor?: string
 }
+// How far a turn's channel holds back its tools: read-only, then each
+// privileged act waiting for a tap, then none.
+let strictness = (channel = '') =>
+  HEARSAY.has(channel) || UNPROVEN.has(channel)
+    ? 2
+    : RELAYED.has(channel)
+    ? 1
+    : 0
 let workingOf = async ({ g }: Store, session: string) => {
   let [row] = await g.get([session], ['operator_session'])
   return comp(row, 'operator_session') as Working | undefined
@@ -4182,6 +4191,18 @@ export let operating = (
     // A fixed bug's words carry on the stopped ones (operator-rerun.ts), so
     // the session keeps how those came and the number their taps go to.
     let came = o.channel == 'fixed' && was ? was : o
+    // The platform's words given while others wait for a reply join their
+    // turn, which keeps the number its taps go to and the stricter channel.
+    let joins = came == o && was && SYSTEM_CHANNELS.has(o.channel ?? '') &&
+      await unreplied(g, session)
+    if (joins) {
+      came = {
+        channel: strictness(was!.channel) > strictness(o.channel)
+          ? was!.channel
+          : o.channel,
+        confirm: was!.confirm ?? o.confirm,
+      }
+    }
     return {
       entity: { eid: session },
       completed: null,
@@ -4192,7 +4213,8 @@ export let operating = (
         confirm: came.confirm ?? null,
         ...o.signup ? { signup: o.signup } : {},
         administrative: held.administrative ?? null,
-        withholds: (came == was ? was.withholds : held.withholds) ?? null,
+        withholds: (came == was ? was.withholds : held.withholds ??
+          (joins ? was!.withholds : undefined)) ?? null,
         ...conversation ? { conversation } : {},
         ...o.recordApp ? { record_app: o.recordApp } : {},
         ...o.contentApp ? { content_app: o.contentApp } : {},
