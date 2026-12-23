@@ -3,8 +3,9 @@
 // when the held tick resumes, before any queued worker message is delivered.
 import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
+import { type Ring, ring } from './ring.ts'
+import { type Writes, writesLog, writesReader, wrote } from './stall_writes.ts'
 
-let SLOTS = 1024, BYTES = 312, HEAD = 8, TEXT = 256
 let epoch = () => performance.timeOrigin + performance.now()
 
 /** What decides whether ZFS holds a write until its next sync: it does once
@@ -18,63 +19,11 @@ export type WaitSample = {
   wait?: number
   zfs?: Zfs
 }
-export type WaitLog = {
-  buffer: SharedArrayBuffer
-  add: (sample: WaitSample) => void
-  read: () => WaitSample[]
-}
+export type WaitLog = Ring<WaitSample>
 
-/** Four minutes of 4 Hz samples, bounded even if the main thread never runs.
- * Each slot publishes its sequence after its bytes; a reader discards a slot
- * overwritten during its copy. There is one writer, in the sampling worker. */
-export let waitLog = (
-  buffer = new SharedArrayBuffer(HEAD + SLOTS * BYTES),
-): WaitLog => {
-  let words = new Int32Array(buffer), data = new DataView(buffer)
-  let encode = new TextEncoder(), decode = new TextDecoder()
-  return {
-    buffer,
-    add: ({ at, state, cpu, wait, zfs }) => {
-      let seq = Atomics.load(words, 0) + 1
-      let pos = HEAD + (seq % SLOTS) * BYTES
-      Atomics.store(words, pos / 4, -seq)
-      let text = encode.encode(state).slice(0, TEXT)
-      data.setInt32(pos + 4, text.length)
-      data.setFloat64(pos + 8, at)
-      data.setFloat64(pos + 16, cpu ?? NaN)
-      data.setFloat64(pos + 24, wait ?? NaN)
-      data.setFloat64(pos + 32, zfs?.target ?? NaN)
-      data.setFloat64(pos + 40, zfs?.dirty ?? NaN)
-      data.setFloat64(pos + 48, zfs?.held ?? NaN)
-      new Uint8Array(buffer, pos + 56, text.length).set(text)
-      Atomics.store(words, pos / 4, seq)
-      Atomics.store(words, 0, seq)
-    },
-    read: () => {
-      let end = Atomics.load(words, 0), samples: WaitSample[] = []
-      for (let seq = Math.max(1, end - SLOTS + 1); seq <= end; seq++) {
-        let pos = HEAD + (seq % SLOTS) * BYTES
-        if (Atomics.load(words, pos / 4) != seq) continue
-        let size = data.getInt32(pos + 4)
-        if (size < 0 || size > TEXT) continue
-        let at = data.getFloat64(pos + 8)
-        let cpu = data.getFloat64(pos + 16), wait = data.getFloat64(pos + 24)
-        let target = data.getFloat64(pos + 32)
-        let dirty = data.getFloat64(pos + 40), held = data.getFloat64(pos + 48)
-        let text = new Uint8Array(buffer, pos + 56, size).slice()
-        if (Atomics.load(words, pos / 4) != seq) continue
-        samples.push({
-          at,
-          state: decode.decode(text),
-          ...(Number.isFinite(cpu) ? { cpu } : {}),
-          ...(Number.isFinite(wait) ? { wait } : {}),
-          ...(Number.isFinite(target) ? { zfs: { target, dirty, held } } : {}),
-        })
-      }
-      return samples
-    },
-  }
-}
+/** Four minutes of 4 Hz samples, bounded even if the main thread never runs. */
+export let waitLog = (buffer?: SharedArrayBuffer): WaitLog =>
+  ring(1024, 512, buffer)
 
 // /proc reports syscall numbers and register contents. On these Linux ABIs,
 // decode only the clock selector: keep pointers and the other arguments out
@@ -219,6 +168,45 @@ export let watchWait = (
   }
 }
 
+/** Watches `place` and, beside it, who writes to storage: a reading every five
+ * seconds, and every second while the thread is blocked. A reading of 250
+ * processes takes about 10 ms of CPU. */
+export let watchHeld = (
+  place: string,
+  log: WaitLog,
+  writes: Ring<Writes>,
+  {
+    now = epoch,
+    tick = ticking,
+    take = writesReader(writes, now),
+    watch = watchWait,
+  }: {
+    now?: () => number
+    tick?: (fn: () => void, ms: number) => () => void
+    take?: () => void
+    watch?: (place: string, log: WaitLog) => () => void
+  } = {},
+): () => void => {
+  let blocked = false, last = now()
+  take()
+  let unwatch = watch(place, {
+    ...log,
+    add: (sample) => {
+      blocked = sample.state.startsWith('D/')
+      return log.add(sample)
+    },
+  })
+  let stop = tick(() => {
+    if (!blocked && now() - last < 5000) return
+    last = now()
+    take()
+  }, 1000)
+  return () => {
+    unwatch()
+    stop()
+  }
+}
+
 let seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 let range = (bytes: number[]) =>
@@ -291,8 +279,15 @@ export let waits = (
   return lines.join('\n')
 }
 
+/** What the observing worker is told: the thread to watch, and the memory its
+ * two histories are kept in. */
+export type Watched = {
+  place: string
+  buffer: SharedArrayBuffer
+  writes: SharedArrayBuffer
+}
 type WaitWorker = {
-  postMessage: (data: { place: string; buffer: SharedArrayBuffer }) => void
+  postMessage: (data: Watched) => void
   terminate: () => void
   onerror: ((error: ErrorEvent) => void) | null
 }
@@ -322,6 +317,7 @@ export let waitSampler = (
     }
   }
   let log = waitLog(),
+    writes = writesLog(),
     running: WaitWorker | undefined,
     failed: string | undefined
   try {
@@ -330,7 +326,7 @@ export let waitSampler = (
       error.preventDefault()
       failed = error.message
     }
-    running.postMessage({ place, buffer: log.buffer })
+    running.postMessage({ place, buffer: log.buffer, writes: writes.buffer })
   } catch (error) {
     failed = String(error)
     running?.terminate()
@@ -339,7 +335,8 @@ export let waitSampler = (
   return {
     take: (ms) => {
       let end = now()
-      return waits(log.read(), end - ms, end) +
+      return waits(log.read(), end - ms, end) + '\n' +
+        wrote(writes.read(), end - ms, end, place.split('/')[0]) +
         (failed ? `\nwait worker failed: ${failed}` : '')
     },
     close: () => {

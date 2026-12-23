@@ -1,11 +1,10 @@
 /// <reference no-default-lib="true" />
 /// <reference lib="deno.worker" />
-import { waitLog, watchWait } from './stall_wait.ts'
+import { waitLog, type Watched, watchHeld } from './stall_wait.ts'
+import { writesLog } from './stall_writes.ts'
 
 let stop: (() => void) | undefined
-self.onmessage = (
-  { data }: MessageEvent<{ place: string; buffer: SharedArrayBuffer }>,
-) => {
+self.onmessage = ({ data }: MessageEvent<Watched>) => {
   stop?.()
-  stop = watchWait(data.place, waitLog(data.buffer))
+  stop = watchHeld(data.place, waitLog(data.buffer), writesLog(data.writes))
 }
