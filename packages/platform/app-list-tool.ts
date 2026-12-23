@@ -5,7 +5,7 @@ import { mode } from '@yaks/member'
 import { an } from '@yaks/member/seats'
 import { count } from '@yaks/text/money'
 import { flag, refuse, text } from '@yaks/tools/arguments'
-import type { CallError } from '@yaks/tools/errors'
+import { type CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import { boundOf } from './app-bindings.ts'
 import type { Answer } from './app-tools.ts'
@@ -251,8 +251,12 @@ export let list = async (
   if (!exact.length && every.length > 1) {
     throw refuse(
       'arguments',
-      'Several apps match. Retry app_list with one of these app slugs: ' +
+      refusalWords(
+        'Several apps match. Retry ',
+        commandRef('app_list'),
+        ' with one of these app slugs: ',
         every.map((a) => a.slug).sort().join(', '),
+      ),
     )
   }
   if (named != null && !every.length) {

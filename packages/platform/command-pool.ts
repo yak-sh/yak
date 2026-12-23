@@ -10,7 +10,7 @@ import {
   type ToolDef,
   type Tools,
 } from '@yaks/tools/declared'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Image } from '@yaks/tools/value'
 import { legacyOptions } from '@yaks/vocab/tools'
 import type { Who } from './caller.ts'
@@ -154,11 +154,19 @@ export let runCommand = async <A extends AppPlace>(
   if (said && !mine.length) {
     throw new CallError(
       'missing',
-      'Command target not found. Call app_list() and use the app’s space and slug.',
-      `no app ${said}. app_list() lists your apps.` +
-        (all.length
-          ? closestApps(said, all.map((r) => at(r.space, r.app)))
-          : ' You have no apps yet. app_new makes one.'),
+      refusalWords(
+        'Command target not found. Call ',
+        commandRef('app_list', {}),
+        ' and use the app’s space and slug.',
+      ),
+      refusalWords(
+        `no app ${said}. `,
+        commandRef('app_list', {}),
+        ' lists your apps.',
+        ...(all.length
+          ? [closestApps(said, all.map((r) => at(r.space, r.app)))]
+          : [' You have no apps yet. ', commandRef('app_new'), ' makes one.']),
+      ),
     )
   }
   if (found.length > 1) {

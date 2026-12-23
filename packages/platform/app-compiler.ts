@@ -72,6 +72,7 @@ import { refusedSpend } from './standing.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { Unsent } from '@yaks/host/senders'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { BUILT, type Files, LOCK, own } from './versions.ts'
 import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './app-worker-config.ts'
@@ -396,10 +397,12 @@ let asked = async (
   if (r.status != KILLED) throw refuse('unavailable', UNREACHED)
   throw refuse(
     'limit',
-    `the compiler's container was killed while compiling ${named(ask)}. ` +
-      'The draft remains private and the last release still serves. ' +
-      'Try app_deploy again. If it keeps running out of memory, import less ' +
-      'code in the page scripts or worker.',
+    refusalWords(
+      `the compiler's container was killed while compiling ${named(ask)}. `,
+      'The draft remains private and the last release still serves. Try ',
+      commandRef('app_deploy'),
+      ' again. If it keeps running out of memory, import less code in the page scripts or worker.',
+    ),
   )
 }
 
@@ -908,9 +911,12 @@ export let writeResources = async (
   if (Object.values(bodies).some((body) => typeof body != 'string')) {
     throw refuse(
       'unavailable',
-      'the compiler answered in a form this platform does not read; the ' +
-        'draft remains private and the last release still serves — ' +
-        'app_deploy again',
+      refusalWords(
+        'the compiler answered in a form this platform does not read; the ',
+        'draft remains private and the last release still serves — ',
+        commandRef('app_deploy'),
+        ' again',
+      ),
     )
   }
   for (let path of assets) {

@@ -2,6 +2,7 @@ import { holding as heldUpTo, mimeOf, PIECE, type Put } from '@yaks/blob'
 import { groupBy, size } from '@yaks/fp'
 import type { Comp } from '@yaks/graph'
 import { refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { clock } from '@yaks/workerd/timing'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { Space } from './directory-types.ts'
@@ -94,8 +95,11 @@ export let ship = async (
       if (!landings.length) {
         throw refuse(
           'missing',
-          `nothing in the sandbox matches ${asked.join(', ')} — ` +
-            'sandbox_shell `ls` to see what the commands left',
+          refusalWords(
+            `nothing in the sandbox matches ${asked.join(', ')} — `,
+            commandRef('sandbox_shell'),
+            ' `ls` to see what the commands left',
+          ),
         )
       }
       let pins = pinning(drafting.raw, PIECE, true)

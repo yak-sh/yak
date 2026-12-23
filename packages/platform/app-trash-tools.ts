@@ -2,6 +2,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { fresh } from './address-arguments.ts'
 import type { Answer } from './app-tools.ts'
 import type { Who } from './caller.ts'
@@ -85,8 +86,12 @@ let erase = async ({ trash }: Work, args: Comp): Promise<Answer> => {
   if (!app.trashed) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} is not in the trash — an app is erased ` +
-        'only from the trash: app_delete puts it there first',
+      refusalWords(
+        `${space.slug}/${app.slug} is not in the trash — an app is erased `,
+        'only from the trash: ',
+        commandRef('app_delete'),
+        ' puts it there first',
+      ),
     )
   }
   return {

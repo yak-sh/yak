@@ -6,7 +6,7 @@ import type { Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { KERNEL } from './meta.ts'
 import { inspect as inspectStore } from './store-inspect.ts'
 import { type AppAt, owner, type Reach, saying } from './tool-reach.ts'
@@ -26,9 +26,13 @@ let inspected = async (reach: Reached, args: Comp) => {
     if (!(e instanceof CallError) || e.code != 'access') throw e
     throw refuse(
       'access',
-      e.message +
-        ' Store inspection requires an owner of the space. Connect ' +
-        'with your owner account, then retry with space and app from app_list().',
+      refusalWords(
+        e.message,
+        ' Store inspection requires an owner of the space. Connect ',
+        'with your owner account, then retry with space and app from ',
+        commandRef('app_list', {}),
+        '.',
+      ),
     )
   }
 }
