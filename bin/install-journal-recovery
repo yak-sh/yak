@@ -1,0 +1,12 @@
+#!/bin/sh
+# Install the box's persistent-journal recovery timer. Run as root.
+# systemd 259.5 clears the flushed flag when opening the runtime journal
+# after a failed persistent rotation, but requires it to retry implicitly.
+# The boot flush service is a oneshot; this timer retries the explicit flush
+# after space returns without restarting journald or touching journal files.
+set -eu
+cd "$(dirname -- "$0")"
+systemd-analyze verify ./yak-journal-recovery.service ./yak-journal-recovery.timer
+install -m 0644 yak-journal-recovery.service yak-journal-recovery.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now yak-journal-recovery.timer

@@ -1,0 +1,16 @@
+[Unit]
+Description=Return the system journal to persistent storage after a disk-full fallback
+After=systemd-journal-flush.service
+Requires=systemd-journald.service
+ConditionPathExists=!/run/systemd/journal/flushed
+ConditionPathExists=/run/log/journal/%m/system.journal
+RequiresMountsFor=/var/log/journal
+
+[Service]
+Type=oneshot
+# Use space available to unprivileged writers, not ext4's root reserve.
+# Leave 1 GiB and 1024 inodes free before asking journald to copy its backlog.
+ExecCondition=:/bin/sh -ec 'set -- $(/usr/bin/stat -f -c "%%a %%S %%d" /var/log/journal); test "$#" -eq 3; test "$(( $1 * $2 ))" -ge 1073741824 && test "$3" -ge 1024'
+ExecStart=/usr/bin/journalctl --flush
+ExecStartPost=/usr/bin/test -e /run/systemd/journal/flushed
+TimeoutStartSec=90s

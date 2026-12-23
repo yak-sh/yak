@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry persistent journal storage when disk space returns
+
+[Timer]
+OnCalendar=*-*-* *:*:00,30
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
