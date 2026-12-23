@@ -17,7 +17,7 @@
 import type { Bundle, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { line } from '@yaks/query'
+import { and, limit, line, parse, stringify, windowOf } from '@yaks/query'
 import { WAKE, WATCH, type Watch } from './comp.ts'
 
 /** The most rows a watch keeps track of. */
@@ -190,4 +190,32 @@ export let stir = async (
     }
   }
   return soonest
+}
+
+/** The watch as its query is read: stopped at ROWS rows, in the query's own
+ * order, so a broad query is never loaded whole. `look` keeps the first ROWS
+ * of what a read answers, so this changes what is read, not what is watched.
+ * A query that asks for fewer keeps its own limit.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { bounded } from './watch.ts'
+ * import { parse, windowOf } from '@yaks/query'
+ *
+ * let limitOf = (query: string) => windowOf(parse(bounded({ query }).query)).limit
+ * assertEquals(limitOf('.plant'), 200)
+ * assertEquals(limitOf('.plant&.limit=5'), 5)
+ * ```
+ */
+export let bounded = (watch: Watch): Watch => {
+  if (!watch.query) return watch
+  let q = parse(watch.query)
+  let asked = windowOf(q).limit
+  return {
+    ...watch,
+    query: stringify(and(
+      ...q.clauses.filter((c) => c.kind != 'limit'),
+      limit(asked == null ? ROWS : Math.min(asked, ROWS)),
+    )),
+  }
 }

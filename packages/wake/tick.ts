@@ -14,7 +14,7 @@ import { statusOf } from '@yaks/tools/errors'
 import { WAKE } from './comp.ts'
 import { due, lapsed, next, owed, ring, wakeOf } from './due.ts'
 import { cadence, matches } from './while.ts'
-import { look, type Watching, watchOf } from './watch.ts'
+import { bounded, look, type Watching, watchOf } from './watch.ts'
 
 /** The part of the graph API a driver needs, also satisfied by a client for a
  * remote graph over HTTP. */
@@ -141,7 +141,7 @@ export let tick = async (
   let once = async (wake: Bundle, every: string | null | undefined) => {
     let w = wakeOf(wake) ?? {}
     let watch = watchOf(wake)
-    let read = watch && await answered(() => watching(wake, watch))
+    let read = watch && await answered(() => watching(wake, bounded(watch)))
     let was = watch?.refused ?? null
     let looked = read &&
       ('refused' in read

@@ -22,6 +22,7 @@ import { type Bundle, derivedEid } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { type Tool, type ToolContext, topOf } from '@yaks/session'
 import {
+  bounded,
   cancel,
   held,
   look,
@@ -371,7 +372,7 @@ export let subscriptionTools = (
       let entity = { eid: crypto.randomUUID() }
       let { seen } = await look(
         {},
-        await watching({ entity, wake }, watch),
+        await watching({ entity, wake }, bounded(watch)),
       )
       let row = {
         entity,

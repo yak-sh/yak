@@ -5,7 +5,8 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { HOUR, store, T0, woken } from './testing.ts'
 import { tick } from './tick.ts'
-import { look, SOON, stir } from './watch.ts'
+import { bounded, look, ROWS, SOON, stir } from './watch.ts'
+import { parse, windowOf } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 
 let iso = (t: number) => new Date(t).toISOString()
@@ -62,7 +63,7 @@ test('a host reads what a wake watches its own way', async () => {
   let { fired } = await tick(h, T0, {
     watching: (_, w) => (asked.push(w.query), [{ entity: { eid: 'far' } }]),
   })
-  equal([asked, fired.length], [['.elsewhere'], 1])
+  equal([asked.map((q) => windowOf(parse(q)).limit), fired.length], [[ROWS], 1])
 })
 
 test('a commit stirs a resting watch to look a beat later, once a burst', async () => {
@@ -108,7 +109,7 @@ test('a look refused for its own sake fires once with why, and an outage stays d
   ])
   let { fired, refused } = await tick(h, T0, {
     watching: (_, w) => {
-      throw w.query == '.in=a/b'
+      throw w.query.startsWith('.in=a/b')
         ? new CallError('missing', 'no app a/b')
         : new CallError('unavailable', 'try later')
     },
@@ -151,4 +152,17 @@ test('a look refused again for the same reason fires nothing, however often a co
     fired.push(ticked.fired.length == 1)
   }
   equal(fired, [true, false, false, true, false, true])
+})
+
+test('a watch reads its query at most ROWS rows, keeping a smaller limit', () => {
+  let limitOf = (query: string) =>
+    windowOf(parse(bounded({ query }).query)).limit
+  equal(
+    [
+      limitOf('.plant'),
+      limitOf('.plant&.limit=5'),
+      limitOf('.plant&.limit=5000'),
+    ],
+    [ROWS, 5, ROWS],
+  )
 })
