@@ -189,8 +189,11 @@ cause is unknown, runs on `strong`. The session that designed never builds.
 
 The edit is optional. `provider: "claude"` or `provider: "codex"` holds it to
 one subscription, still in the native harness; `model` names one model, for a
-trial or when Jeff named it, and `effort` its reasoning setting. An outside agent's own CLI runs only when named
-as its provider (`claude-code`, `codex-cli`). The CLI equivalents are
+trial or when Jeff named it, and `effort` its reasoning setting. Effort is paid
+for on every request: on 2026-12-23 Sonnet 5.6 wrote about 13,700 tokens a
+request at `max` and 1,970 at its default. The default suits most work; `max` is
+for a problem a lower effort has fallen short on. An outside agent's own CLI
+runs only when named as its provider (`claude-code`, `codex-cli`). The CLI equivalents are
 `yak task new`, `yak task update` and `yak session spawn T-123`. `session_peek`
 reads progress and `session_wait` reads its ending; no reply file, shell
 background job or manual checkout is needed. The brief belongs on the task even

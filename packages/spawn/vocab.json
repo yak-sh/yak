@@ -69,7 +69,7 @@
         },
         "effort": {
           "type": "string",
-          "description": "the reasoning effort, where the model accepts such a setting"
+          "description": "the reasoning effort, where the model accepts such a setting; left out, the model's own default, which suits most work. Higher effort writes more on every request: `max` can write several times the default's tokens, so it is for a problem a lower effort has fallen short on"
         },
         "account": {
           "type": "string",

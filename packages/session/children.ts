@@ -300,7 +300,11 @@ let delegation = (
             description: 'model name, model entity id, or a tier: ' +
               GRADES.join(', '),
           },
-          effort: { type: 'string' },
+          effort: {
+            type: 'string',
+            description:
+              "The reasoning effort; left out, the parent's or the model's own. Higher effort writes more on every request: `max` can write several times the default's tokens, so it is for a problem a lower effort has fallen short on.",
+          },
         }
         : {},
       title: {
