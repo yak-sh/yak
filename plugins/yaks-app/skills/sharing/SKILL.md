@@ -502,8 +502,8 @@ their own space.
 every installed copy is unchanged and keeps working, and the name becomes
 available again. Refused if the app was not published.
 
-**`app_published(words?, name?)`** — lists published apps and skills, newest
-first, one line each; `words` keeps the listings whose text holds all of them:
+**`app_published(words?, name?)`** — lists published apps and skills, one line
+each; `words` keeps the listings whose text holds all of them:
 
     - tally v1 — Tally: Count the votes (from yourname/tally, installs as
       tally, published 2026-08-14; Reviewed by yaks.app on 2026-08-15;

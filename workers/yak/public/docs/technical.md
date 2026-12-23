@@ -91,7 +91,7 @@ lists `https://yaks.app/mcp/claude`, which requires sign-in and starts no image,
 video or audio model.
 
 Authentication uses OAuth with dynamic client registration and Client ID
-Metadata Documents (CIMD). Accounts have no password; yaks.app emails a
+Metadata Documents (CIMD). Accounts have no password; yaks.app emails or texts a
 six-digit code and stores the browser session in a signed cookie. Only a keyed
 digest of the code is stored.
 

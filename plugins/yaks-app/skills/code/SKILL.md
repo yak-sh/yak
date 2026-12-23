@@ -426,6 +426,12 @@ For links or redirects within the app, include `base` in the URL path. For
 example, `new URL(base + 'mine', req.url)` stays under the preview mount when
 called from a preview.
 
+- `/_yaks/signin` is reserved too, on an app's own address
+  (`<space>.yaks.app/<app>` or its own domain). It is the app's sign-in page,
+  and the platform answers it ahead of the app's files and its worker, so a
+  route of yours there is never reached. A signed-out visitor there is sent to
+  it and handed back to the address they asked for. On yaks.app itself, sign-in
+  stays at `/login`.
 - `/api/*` is reserved for the platform. Its paths are the platform's endpoints,
   and the platform answers a request for one without calling the worker. The
   worker's routes go outside `/api/`. The endpoints an app's code calls, with
@@ -564,14 +570,15 @@ such as "the household holding this invitation code edits its own row", has to
 be code, and the code needs access to the store that `access` does not already
 refuse. `env.APP` provides that access.
 
-**A private app's worker still runs.** `private` sends a stranger to the sign-in
-page, but only after your worker has received the request, and not for the calls
-your worker makes through `env.FILES`. So a guest holding an invitation card
-reaches your route, and your route can return a page to them. The rest of
-`private` still applies: they cannot call the store endpoints, and they cannot
-request a file directly. The scripts a page loads are the exception: the
-compiled modules and packs its HTML names with `?v=` load for anyone, so a page
-your worker returns runs without your worker serving its scripts.
+**A private app's worker still runs.** `private` sends a stranger to sign in
+(`/_yaks/signin` on the app's own address), but only after your worker has
+received the request, and not for the calls your worker makes through
+`env.FILES`. So a guest holding an invitation card reaches your route, and your
+route can return a page to them. The rest of `private` still applies: they
+cannot call the store endpoints, and they cannot request a file directly. The
+scripts a page loads are the exception: the compiled modules and packs its HTML
+names with `?v=` load for anyone, so a page your worker returns runs without
+your worker serving its scripts.
 
 Everything said above of `env.STORE` applies to `env.APP` too. It takes a path,
 not a URL. The grant naming your store is refused by every other store. Your

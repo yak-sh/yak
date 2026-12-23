@@ -176,8 +176,8 @@ app (step 1 of the routing order):
   `/*/api/*` because the front page is served at the bare hostname, where its
   own store endpoints are `/api/…` with no slug in front of them: the same
   endpoints, at two addresses.
-- `/_yaks` and every path under it, where a service's webhooks arrive, and
-  `/_yaks/signin`, the front page's sign-in page.
+- `/_yaks/hooks/...`, where a service's webhooks arrive, and `/_yaks/signin`,
+  the front page's sign-in page.
 - `/_app-guide.css` and `/_app-specimens.js`, the style guide's assets.
 - `POST /deploy`, a zip dropped on the space's page. A request to `/deploy` with
   any other method goes to the app named `deploy`, or to the front page.
