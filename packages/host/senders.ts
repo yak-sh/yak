@@ -322,6 +322,15 @@ export type DomainRecord = {
 /** A domain a provider sends and receives mail at, and the records it needs. */
 export type MailDomain = { name: string; records: DomainRecord[] }
 
+/** A mail domain's setup or read whose provider has not answered yet: its
+ * message says what it waits for, and asking again later finds the answer. */
+export class MailPending extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'MailPending'
+  }
+}
+
 /** A provider's mail domains, each named by its domain name: the provider's
  * own ids for them stay with the provider. Every verb rejects when the
  * provider refuses it, its message naming no secret. */

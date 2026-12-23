@@ -3756,6 +3756,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge

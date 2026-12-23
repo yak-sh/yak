@@ -2,7 +2,8 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { sleep } from '@yaks/fp'
 import { clock, test } from '@yaks/testing'
 import { memoryBucket } from '../blob/testing.ts'
-import { MailPending, PollUnavailable, queue } from './box-queue.ts'
+import { MailPending } from '@yaks/host/senders'
+import { PollUnavailable, queue } from './box-queue.ts'
 
 test('box domain work survives a restart and keeps the provider records', async () => {
   let { bucket } = memoryBucket()

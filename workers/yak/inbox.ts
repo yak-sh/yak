@@ -8,7 +8,7 @@
 // recipient (`received`). Both are filed by `arrived`, which knows no
 // provider.
 //
-// Where a letter lands follows the web (post.ts `mailedTo`, the same
+// Where a letter lands follows the web (@yaks/mail/mailboxes `mailedTo`, the same
 // derivation an app's letters leave under): `<space>.<app>@yaks.app` is that
 // app's store, `<space>@yaks.app` is the space's home app, an address at a
 // space's hostname is the app its local part names or else the space's own
@@ -70,10 +70,10 @@ import { bound, type Env, type Inbound } from './env.ts'
 import { signupAddress, url } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { type Mailbox, mailedTo } from './post.ts'
-import { mailFrom } from '@yaks/platform/host'
+import { type Box, mailedTo } from '@yaks/mail/mailboxes'
+import { mailFrom, mailNaming } from '@yaks/platform/host'
 import { counted } from './meter.ts'
-import { usedMail } from './space-mail.ts'
+import { spaceMail } from './mail-domains.ts'
 import { ARRIVAL } from './config.ts'
 import { lent } from './lent.ts'
 import { copyOf } from '@yaks/platform/directory-copy'
@@ -191,7 +191,7 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
     copy: copyOf(env),
     time: env.CLOCK,
   })
-  let box = await mailedTo(mail.to, dir, env)
+  let box = await mailedTo(mail.to, dir, mailNaming(env))
   if (!box) throw new Refused(`no mailbox for ${mail.to}`)
   let { space } = box
   let shared = box.custom && !box.app
@@ -287,7 +287,7 @@ export let deposited = async (
   // allowance it still lands — the ceiling is the send door's (`metering`),
   // because a letter refused here is somebody else's words lost.
   await (options.count ? options.count() : counted(env, space))
-  if (!options.connection) await usedMail(env, space)
+  if (!options.connection) await spaceMail(env).used(space)
   return eid
 }
 
@@ -377,7 +377,7 @@ let signingUp = async (
 let operatorMail = async (
   mail: Incoming,
   env: Env,
-  box: Mailbox,
+  box: Box<Space, App>,
   count = true,
 ): Promise<string | null> => {
   let dir = directoryOf(env.STORE)
@@ -616,7 +616,7 @@ let asked = async (
   }
   if (response.status == 202 && arrival.count !== false) {
     await counted(env, space)
-    await usedMail(env, space)
+    await spaceMail(env).used(space)
   }
   // A person who wrote, as the mail proves them, was on email just now
   // (whereabouts.ts).

@@ -367,7 +367,6 @@ import type {
   ReadOpts,
   Reduced,
   Taken,
-  Tx,
 } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
@@ -393,7 +392,8 @@ import { fromApp } from './outbound.ts'
 import { GRANT } from '@yaks/platform/routes'
 import { owning } from '@yaks/platform/app-worker-grant'
 import { storeWorkspace } from './sandbox.ts'
-import { DELIVER, MAIL } from '@yaks/mail'
+import { heldBy } from '@yaks/mail/mailboxes'
+import { posting } from '@yaks/mail/posting'
 import { subscription } from './notices.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
 import { formsOptions } from './forms-host.ts'
@@ -455,7 +455,7 @@ import { appTexter } from './app-texts.ts'
 import { appChatters } from './chat.ts'
 import { directoryDelivery } from './directory-delivery.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
-import { heldBy, mailTags, outgoing, platformPost } from './post.ts'
+import { mailTags, outgoing, platformPost } from './post.ts'
 import { appAddress, sendsFrom } from './mail-sender.ts'
 import { realtimeOf } from './rtc.ts'
 import type { Env } from './env.ts'
@@ -641,7 +641,7 @@ import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
-import { apex } from '@yaks/platform/host'
+import { apex, mailNaming } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
 import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
 import { appWordAdvice, inAppWords } from '@yaks/platform/app-words'
@@ -1222,9 +1222,8 @@ let killed = (bundles: Bundle[]): Eid[] => [
 // (@yaks/platform/meter-graph `spend`), and what that rule commits with it.
 let HOLD = -3
 
-// A letter's envelope, and the eid a reference property names (a read hands
-// one back bare or as `{eid, name}`).
-let mailOf = (b: Bundle) => b[MAIL] as Comp | null | undefined
+// The eid a reference property names (a read hands one back bare or as
+// `{eid, name}`).
 let refOf = (v: unknown): string | null =>
   typeof v == 'string'
     ? v
@@ -3940,132 +3939,36 @@ export class Store extends Durable {
   })
 
   /**
-   * An app's letters: the address they leave from, and who may ask for one.
-   *
-   * The `from` is the platform's word, stamped over whatever the batch said.
-   * The address is a claim about who wrote — a letter from
-   * `ada.cookbook@yaks.app` is DKIM-signed by us and read by the world as ours
-   * — and a property a client may write is a property a client may forge. So
-   * a letter that leaves keeps the `from` it names only when the address is
-   * the app's own (`heldBy`, at an attached domain) and the platform can send
-   * from that domain (`sendsFrom`): PrintBound's `hello@printbound.net`. A
-   * letter the kernel writes is left alone unless it asks to leave: an arrival
-   * (T-33687) keeps the sender's own `from`, out on the web, and the receipt
-   * the platform files beside a sale (sell.ts) leaves from the app like any
-   * other letter. A batch written as it is (`stamp: false`: a store merge, a
-   * row back from the trash) carries letters stamped when they were first
-   * written, and they keep that sender and connection.
-   *
-   * Who may ask for one to leave is `FLOORS` below, not this plugin.
+   * An app's letters leave from an address it holds (@yaks/mail/posting):
+   * `ada.cookbook@yaks.app`, or one at its own domain the platform can send
+   * from, such as PrintBound's `hello@printbound.net`. Who may ask for one to
+   * leave is `FLOORS` below, not this plugin.
    */
   #posting(): Plugin {
-    let sending = (b: Bundle) => !!(b[DELIVER] as Comp | undefined)?.to
-    let letter = (b: Bundle): Bundle => {
-      let mail = mailOf(b)
-      if (
-        mail === null || (!mail && (!sending(b) || b.text || b.chat_message))
-      ) {
-        return b
-      }
-      let { connection: _, from, ...given } = mail ?? {}
-      let own = this.#get('mail') ?? ''
-      // A letter leaving keeps the address it asks for until `replying` has
-      // read whether it may.
-      let asked = sending(b) && typeof from == 'string' ? from : own
-      return {
-        ...b,
-        [MAIL]: { ...given, from: asked },
-      }
-    }
-    // The selected transport and its address are stamped on the letter
-    // before it is queued. Gmail uses its primary address. A reply through
-    // the platform's mail transport can use a custom domain the app holds.
-    let replying = async (
-      bundles: Bundle[],
-      tx: Tx,
-      _err?: unknown,
-      context?: HookContext,
-    ): Promise<Bundle[]> => {
-      if (context?.stamp === false) return bundles
-      let own = this.#get('mail') ?? '',
-        app = this.#get('app'),
-        space = this.#get('space')
-      let letters = bundles.filter((b) =>
-        mailOf(b)?.from == own || sending(b) && mailOf(b)
-      )
-      if (!letters.length) return bundles
-      let ours = new Set(letters)
-      let stamped = (b: Bundle, from: string, connection?: string): Bundle => ({
-        ...b,
-        [MAIL]: { ...mailOf(b), from, ...(connection ? { connection } : {}) },
-      })
-      if (!own || !app || !this.#bind.STORE) {
-        return bundles.map((b) => ours.has(b) ? stamped(b, own) : b)
-      }
-      let box = space && letters.some(sending)
-        ? await (await import('./gmail-mailbox.ts')).activeMailboxFor(
-          { ...this.#bind, STORE: this.#bind.STORE },
-          space,
-        )
-        : undefined
-      let gmail = box && box.app == app ? box : undefined
-      let drafted = letters.filter((b) => !mailOf(b)?.reply_to)
-      let kept = new Map(
-        (drafted.length
-          ? await tx.get(drafted.map((b) => b.entity.eid), [MAIL])
-          : []).map((r) => [r.entity.eid, mailOf(r)?.reply_to]),
-      )
-      let answers = (b: Bundle) =>
-        refOf(mailOf(b)?.reply_to ?? kept.get(b.entity.eid))
-      let asked = [...new Set(letters.map(answers).filter((e) => e != null))]
-      let dir = this.#directory()
-      let sentFrom = space && !gmail && letters.some(sending)
-        ? await appAddress(this.#bind, dir, space, app)
-        : undefined
-      let chosen = new Map<Bundle, string>()
-      for (let b of space && !gmail ? letters.filter(sending) : []) {
-        let asked = mailOf(b)?.from
-        if (
-          typeof asked == 'string' && asked != own &&
-          await heldBy(asked, app, dir, this.#bind) &&
-          await sendsFrom(this.#bind, dir, asked)
-        ) chosen.set(b, asked)
-      }
-      let from = new Map<string, string>()
-      for (
-        let row of asked.length ? await tx.get(asked, [MAIL, DELIVER]) : []
-      ) {
-        let { to, message_id, connection } = mailOf(row) ?? {}
-        if (!message_id || row[DELIVER] || typeof to != 'string') continue
-        if (gmail && connection == gmail.connection) continue
-        if (await heldBy(to, app, dir, this.#bind)) {
-          from.set(row.entity.eid, to)
+    return posting({
+      own: () => this.#get('mail') ?? '',
+      trusted: () => this.#kernelling,
+      desk: () => {
+        let app = this.#get('app'),
+          space = this.#get('space'),
+          STORE = this.#bind.STORE
+        if (!app || !STORE) return
+        let dir = this.#directory()
+        return {
+          account: async () => {
+            if (!space) return
+            let { activeMailboxFor } = await import('./gmail-mailbox.ts')
+            let box = await activeMailboxFor({ ...this.#bind, STORE }, space)
+            return box?.app == app ? box : undefined
+          },
+          preferred: async () =>
+            space ? await appAddress(this.#bind, dir, space, app) : undefined,
+          holds: (address) => heldBy(address, app, dir, mailNaming(this.#bind)),
+          sends: async (address) =>
+            !!space && await sendsFrom(this.#bind, dir, address),
         }
-      }
-      return bundles.map((b) => {
-        if (!ours.has(b)) return b
-        let reply = answers(b) ?? ''
-        if (gmail && sending(b) && !from.has(reply)) {
-          return stamped(b, gmail.address, gmail.connection)
-        }
-        return stamped(b, chosen.get(b) ?? from.get(reply) ?? sentFrom ?? own)
-      })
-    }
-    return {
-      name: 'yak/post',
-      // Reading who holds an address leaves nothing behind, so a check that
-      // only admits a batch may run it.
-      admission: () => true,
-      hooks: {
-        normalize: (bundles, _tx, _err, context) =>
-          context?.stamp === false
-            ? bundles
-            : bundles.map((b) =>
-              this.#kernelling && !b[DELIVER] ? b : letter(b)
-            ),
-        prepare: hook([MAIL, DELIVER], replying),
       },
-    }
+    })
   }
 
   // Whether the batch running right now came in at the kernel's door. A Durable

@@ -5,7 +5,7 @@
 import { events } from './operator-event-probe.ts'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { cleanup, clock, test, until } from '@yaks/testing'
-import { MailPending } from '@yaks/resend/box-queue'
+import { MailPending } from '@yaks/host/senders'
 import {
   acknowledgeCompletion,
   completionStream,

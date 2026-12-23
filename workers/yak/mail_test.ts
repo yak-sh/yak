@@ -37,15 +37,9 @@ import { ctxOf } from './connections.ts'
 import { Store } from './graph.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { monthOf } from '@yaks/platform/meter'
-import {
-  addressed,
-  heldBy,
-  mailedTo,
-  outgoing,
-  type Reads,
-  transport,
-} from './post.ts'
-import { mailFrom } from '@yaks/platform/host'
+import { heldBy, type Reads } from '@yaks/mail/mailboxes'
+import { outgoing, transport } from './post.ts'
+import { mailFrom, mailNaming } from '@yaks/platform/host'
 import { type Host, seeding } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 
@@ -57,30 +51,6 @@ test('an app writes from a local part at the apex, or at its mail domain', () =>
     'cookbook@ada.example',
   )
   assertEquals(mailFrom('ada', null, {}, 'ada.example'), 'ada@ada.example')
-})
-
-test('an address spells a place before the directory is asked', () => {
-  assertEquals(addressed('Ada.Cookbook@yaks.app'), {
-    space: 'ada',
-    app: 'cookbook',
-  })
-  assertEquals(addressed('Clerk@Ada.Yaks.App'), {
-    space: 'ada',
-    local: 'clerk',
-  })
-  assertEquals(addressed('clerk@mail.ada.example'), {
-    host: 'mail.ada.example',
-    local: 'clerk',
-  })
-  for (
-    let nobody of [
-      'a.b.c@yaks.app',
-      'ada.@yaks.app',
-      'Ada_Lovelace@yaks.app',
-      'x@a.b.yaks.app',
-      'nope',
-    ]
-  ) assertEquals(addressed(nobody), null, nobody)
 })
 
 // A directory of one space, ada (once lovelace), with a front page, a
@@ -97,7 +67,7 @@ let AIMED: Record<string, App | null> = {
   'ada.example': null,
   'cook.example': APPS.cookbook,
 }
-let dir: Reads = {
+let dir: Reads<Space, App> & { home: () => Promise<App> } = {
   answering: (slug) =>
     Promise.resolve(['ada', 'lovelace'].includes(slug) ? AT_ADA : null),
   answeringApp: (_, slug) =>
@@ -111,50 +81,15 @@ let dir: Reads = {
   home: () => Promise.resolve(APPS.home),
 }
 
-test('an address lands where its hostname does on the web', async () => {
-  // The app's eid, `ada` for the space's own mailbox, null for nobody's.
-  let cases: [string, string | null][] = [
-    ['ada.cookbook@yaks.app', 'cookbook'],
-    ['cookbook@ada.yaks.app', 'cookbook'],
-    ['cookbook@ada.example', 'cookbook'],
-    ['cookbook@mail.ada.example', 'cookbook'],
-    ['Ada@Yaks.App', 'ada'],
-    ['clerk@ada.yaks.app', 'ada'],
-    ['clerk@ada.example', 'ada'],
-    ['clerk@mail.ada.example', 'ada'],
-    ['john.doe@ada.example', 'ada'],
-    // Every address at a hostname aimed at one app is that app.
-    ['clerk@cook.example', 'cookbook'],
-    ['anything@mail.cook.example', 'cookbook'],
-    // A former slug answers, at the apex and on the subdomain.
-    ['lovelace.recipes@yaks.app', 'cookbook'],
-    ['recipes@lovelace.yaks.app', 'cookbook'],
-    ['clerk@lovelace.yaks.app', 'ada'],
-    // An app the apex names that the space has not got, or in the trash.
-    ['ada.nothere@yaks.app', null],
-    ['ada.gone@yaks.app', null],
-    ['gone@ada.yaks.app', null],
-    ['gone@ada.example', null],
-    // Nobody's space, and a hostname nobody attached.
-    ['clerk@bob.yaks.app', null],
-    ['ana@example.com', null],
-    ['ana@mail.example.com', null],
-  ]
-  for (let [address, held] of cases) {
-    let box = await mailedTo(address, dir)
-    assertEquals(box ? (box.app?.eid ?? box.space.eid) : null, held, address)
-  }
-})
-
 test('every address an app writes from is one it can be written to', async () => {
   for (let domain of [null, 'ada.example', 'cook.example']) {
     let to = mailFrom('ada', 'cookbook', {}, domain)
-    assertEquals(await heldBy(to, 'cookbook', dir), true, to)
+    assertEquals(await heldBy(to, 'cookbook', dir, mailNaming()), true, to)
   }
   for (let domain of [null, 'ada.example']) {
     let to = mailFrom('ada', null, {}, domain)
-    assertEquals(await heldBy(to, 'home', dir), true, to)
-    assertEquals(await heldBy(to, 'cookbook', dir), false, to)
+    assertEquals(await heldBy(to, 'home', dir, mailNaming()), true, to)
+    assertEquals(await heldBy(to, 'cookbook', dir, mailNaming()), false, to)
   }
 })
 

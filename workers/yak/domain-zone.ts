@@ -46,7 +46,7 @@ import {
   records,
   unsetSetting,
 } from './domains.ts'
-import { placed, readMail, setUp } from './domain-mail.ts'
+import { domainMail } from './mail-domains.ts'
 
 type Graph = SettlePorts['graph']
 
@@ -218,7 +218,7 @@ export let attachOwned =
     let eid = held?.entity.eid ?? crypto.randomUUID()
     let had = held?.mail_domain as MailDomain | undefined
     let mail = had ??
-      (name.startsWith('www.') ? undefined : await placed(env, name))
+      (name.startsWith('www.') ? undefined : await domainMail(env).place(name))
     if (!held) {
       await graph.apply([{
         entity: { eid },
@@ -248,7 +248,7 @@ export let attachOwned =
       verified: { at },
       ...held && mail && !had ? { mail_domain: mail } : {},
     }])
-    let m = mail ? await setUp(env, mail) : { records: [] }
+    let m = mail ? await domainMail(env).setUp(mail) : { records: [] }
     return given(env, name, verification, m)
   }
 
@@ -366,7 +366,7 @@ export let zoneHeld = async (env: Env, space: string, name: string) => {
 export let releaseZone = async (env: Env, space: string, h: Host) => {
   let at = await zoneHeld(env, space, h.name)
   if (!at) return null
-  let mail = h.mail ? await readMail(env, h.mail) : { records: [] }
+  let mail = h.mail ? await domainMail(env).read(h.mail) : { records: [] }
   return await unzoned(zonePorts(env, graphOf(env), space, at.domain), {
     name: h.name,
     space,

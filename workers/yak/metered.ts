@@ -1,13 +1,14 @@
 // The doors a space's letters and an app's own model API go through, counted
 // against its allowances (@yaks/platform/meter) where they happen.
-import type { Host } from '@yaks/platform/host'
+import { type Host, mailNaming } from '@yaks/platform/host'
 import { type Sender, Undeliverable } from '@yaks/mail'
 import { ModelError, type Native } from '@yaks/model'
 import type { Namespace } from '@yaks/durable-object/door'
 import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { heldBy, mailedTo, outgoing } from './post.ts'
+import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
+import { outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
 import { ledger } from './model-spend.ts'
@@ -20,8 +21,8 @@ export let charging = (
   sender: Sender,
 ): Sender =>
   charge(bind, (batch) => stamp(bind, batch), space, sender, async () => {
-    let { usedMail } = await import('./space-mail.ts')
-    return usedMail(bind, space)
+    let { spaceMail } = await import('./mail-domains.ts')
+    return spaceMail(bind).used(space)
   })
 
 /**
@@ -61,11 +62,11 @@ export let metering = (
       })
     }
     let dir = ns && directoryOf(ns)
-    let box = dir ? await mailedTo(from() ?? '', dir, bind) : null
+    let box = dir ? await mailedTo(from() ?? '', dir, mailNaming(bind)) : null
     let own = app?.().app
     if (
       dir && own && customFrom(bind, m.from) &&
-      !await heldBy(m.from, own, dir, bind)
+      !await heldBy(m.from, own, dir, mailNaming(bind))
     ) {
       throw new Undeliverable(`${m.from} is not this app's address`)
     }
@@ -103,7 +104,7 @@ export let operatorPost = (
       }
       return await charging(env, space, mailboxSender(env, box)).send(m)
     }
-    let box = await mailedTo(m.from, directoryOf(env.STORE), env)
+    let box = await mailedTo(m.from, directoryOf(env.STORE), mailNaming(env))
     let custom = customFrom(env, m.from)
     if (
       !box || box.app || custom && spaceOf && await spaceOf() != box.space.eid

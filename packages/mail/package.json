@@ -5,6 +5,9 @@
   "exports": {
     ".": "./mod.ts",
     "./addr": "./addr.ts",
+    "./mailboxes": "./mailboxes.ts",
+    "./domains": "./domains.ts",
+    "./posting": "./posting.ts",
     "./vocab": "./vocab.ts",
     "./answers": "./answers.ts",
     "./work": "./work.ts",
@@ -46,6 +49,7 @@
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/doc": "0.2.43",
+    "@yaks/domains": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",

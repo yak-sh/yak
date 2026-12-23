@@ -129,7 +129,7 @@ export type Space = Metered & {
   seller: Seller | null
   // Where the space's own mail is beside `<space>@yaks.app`, and the provider
   // carrying it: its subdomain, set up the first time a Plus plan space uses
-  // mail (space-mail.ts, D-415). Null until then.
+  // mail (@yaks/mail/domains, D-415). Null until then.
   mail?: MailDomain | null
   // Basis points set for this space. An unset fee inherits the platform rate.
   fee?: number | null

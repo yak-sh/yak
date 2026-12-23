@@ -3,8 +3,8 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { sealed } from '@yaks/platform/kept'
 import { records } from './domains.ts'
 import { apex, hosted, spaceHost, url } from '@yaks/platform/host'
-import { addressed } from './post.ts'
-import { mailFrom } from '@yaks/platform/host'
+import { addressed } from '@yaks/mail/mailboxes'
+import { mailFrom, mailNaming } from '@yaks/platform/host'
 import { replyTo } from '@yaks/platform/host'
 import {
   aimedAt,
@@ -125,14 +125,14 @@ test('staging mail addresses round trip only within staging', () => {
   for (let app of ['recipes', null]) {
     let address = mailFrom('ada', app, env)
     assertStringIncludes(address, '@yaks.fyi')
-    assertEquals(addressed(address, env), { space: 'ada', app })
-    assertEquals(addressed(address), {
+    assertEquals(addressed(address, mailNaming(env)), { space: 'ada', app })
+    assertEquals(addressed(address, mailNaming()), {
       host: 'yaks.fyi',
       local: address.split('@')[0],
     })
   }
   assertEquals(replyTo(env), 'hello@yaks.fyi')
-  assertEquals(addressed('ada@yaks.app', env), {
+  assertEquals(addressed('ada@yaks.app', mailNaming(env)), {
     host: 'yaks.app',
     local: 'ada',
   })

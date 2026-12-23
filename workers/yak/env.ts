@@ -276,8 +276,8 @@ export type Env = AdSettings & AiBindings & {
   CF_ZONE?: string
   CF_HOSTNAMES_TOKEN?: string
   // A token that may edit that zone's DNS (Zone → DNS → Edit), which the
-  // records a space's subdomain takes mail by are written with (zone.ts,
-  // space-mail.ts). Unset, no subdomain takes mail and nothing says it failed.
+  // records a space's subdomain takes mail by are written with (mail-domains.ts
+  // `spaceMail`). Unset, no subdomain takes mail and nothing says it failed.
   CF_DNS_TOKEN?: string
   // A token for the domains people buy (@yaks/domains, facets/domains-effects.ts):
   // Cloudflare Registrar on CF_ACCOUNT, and Zone → Zone and Zone → DNS edit

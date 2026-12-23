@@ -2,7 +2,7 @@
 import type { Kind } from './confirm.ts'
 import type { Directory, Host } from './directory.ts'
 import { release } from './domains.ts'
-import { unmail } from './domain-mail.ts'
+import { domainMail } from './mail-domains.ts'
 import type { Who } from './session.ts'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
 import { unanswered } from '@yaks/domains/zone'
@@ -54,7 +54,7 @@ export let trashedDomain: Kind<Releasing> = {
   act: async (env, dir, space, h, who) => {
     await release(env, h.name)
     let dns = await releaseZone(env, space.eid, h)
-    await unmail(env, h.mail)
+    await domainMail(env).remove(h.mail)
     let senders = (await dir.hosts(space)).filter((s) => s.to == h.name)
     await dir.apply({
       entities: [

@@ -153,6 +153,13 @@ minutes. `provider(a)` fills @yaks/domains' `Zones` port with these; its `make`
 throws that port's `Full` when Cloudflare says the account may add no more
 zones.
 
+`./subdomains`: mail records for subdomains of a zone the host holds.
+`subdomains(() => ({zone, token, api?}))` has `publish(name, records)` and
+`withdraw(name, records)`, and `waiting()` says what is not set yet. Each
+subdomain gets its own proxied AAAA beside its mail records, since a wildcard
+web record stops answering a name that has records of its own. A record outside
+the subdomain is refused. It is the `dns` that @yaks/mail/domains takes.
+
 `./hostnames`: Cloudflare for SaaS custom hostnames on one zone
 (`{zone, token, api?}`), the way a person's own domain is served: `custom` looks
 one up by its name (never a stored id), `provision` asks for one with an

@@ -230,7 +230,8 @@ at `/mail/resend-box` (`./box-wire` signs each request), does each job with
 whose records have arrived (`sendingKeys()` from `./domains`).
 
 ```ts
-import { MailPending, queue } from '@yaks/resend/box-queue'
+import { MailPending } from '@yaks/host/senders'
+import { queue } from '@yaks/resend/box-queue'
 import { memoryBucket } from '@yaks/blob/memory'
 import { equal, ok, throws } from '@yaks/testing'
 

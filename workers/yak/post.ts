@@ -1,6 +1,5 @@
-// An app's post room: the address it writes from, the (space, app) an address
-// names, and the sender a letter leaves through, which a provider config.ts
-// names lends (lent.ts).
+// An app's post room: the sender a letter leaves through, which a provider
+// config.ts names lends (lent.ts).
 //
 // The yaks.app address is a local part at the apex, and that is not a style
 // choice. Cloudflare onboards mail per domain, thirty to a zone, and a
@@ -13,21 +12,14 @@
 // domain's `mail.` domain) take mail where a mail provider carries them
 // (D-415), and a letter to one lands where its pages do.
 //
-// The two directions are one derivation read each way, in one file, because an
-// app that writes from an address nobody can write back to is worse than an
-// app with no address at all: this is what holds the outbound `from` (the
-// sending effect, graph.ts) and the inbound route (`email()`, index.ts) to the
-// same sentence. A slug carries no dot (@yaks/platform/routes `SLUG`), so the single dot in
-// a local part is unambiguously the seam between the space and the app.
+// Whose mailbox an address is, the same derivation read the other way, is
+// @yaks/mail/mailboxes, over @yaks/platform/host `mailNaming`.
 import { toBase64url } from '@yaks/fp'
-import { parts, post, type Sender } from '@yaks/mail'
+import { post, type Sender } from '@yaks/mail'
 import { AwaitingSender, type Built } from '@yaks/host/senders'
-import { SLUG } from '@yaks/platform/names'
 import { BOT } from '@yaks/platform/bots'
-import { apex, type Host } from '@yaks/platform/host'
+import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
-import type { Directory } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
 import { type Post, posts } from './config.ts'
 import { keyed } from './platform-keys.ts'
 import { customFrom, mailSenderToken, mailVia } from './mail-sender.ts'
@@ -53,121 +45,6 @@ export let sink = <T extends string | string[]>(
 
 let sunk = (env: Pick<Env, 'MAIL_SINK'>, to: string[]) =>
   !!env.MAIL_SINK && !to.every((one) => one.toLowerCase().endsWith(BOT))
-
-/** What an address spells, as {@link addressed} reads it. */
-export type Addressed =
-  | { space: string; app: string | null }
-  | { space: string; local: string }
-  | { host: string; local: string }
-
-/**
- * What an address spells, before the directory is asked who holds it: at the
- * apex, a space and an app (`app` null for the space's own mailbox); at a
- * space's subdomain, the space and the local part; at any other hostname, the
- * hostname and the local part. `null` for one this platform could never carry:
- * a second dot in an apex local part, a label that is not a slug.
- *
- * ```ts
- * addressed('ada.cookbook@yaks.app') // { space: 'ada', app: 'cookbook' }
- * addressed('Clerk@Ada.Yaks.App')    // { space: 'ada', local: 'clerk' }
- * addressed('clerk@ada.example')     // { host: 'ada.example', local: 'clerk' }
- * addressed('a.b.c@yaks.app')        // null
- * ```
- */
-export let addressed = (address: string, env: Host = {}): Addressed | null => {
-  let split = parts(address.trim().toLowerCase())
-  if (!split) return null
-  let [local, host] = split
-  let zone = apex(env)
-  if (host == zone) {
-    let [space, app, ...rest] = local.split('.')
-    if (rest.length || !SLUG.test(space ?? '')) return null
-    if (app != null && !SLUG.test(app)) return null
-    return { space, app: app ?? null }
-  }
-  if (!host.endsWith(`.${zone}`)) return { host, local }
-  let space = host.slice(0, -zone.length - 1)
-  return SLUG.test(space) ? { space, local } : null
-}
-
-/** A mailbox: the space, and its app, or `null` for the space's own. */
-export type Mailbox = { space: Space; app: App | null; custom?: true }
-
-/** The directory's reads a mailbox is found by. */
-export type Reads = Pick<
-  Directory,
-  'answering' | 'answeringApp' | 'serves' | 'home'
->
-
-/**
- * The same derivation the other way: whose mailbox an address is, read where
- * the web reads its hostname (D-415, "Where a letter lands follows the web").
- *
- * - `<space>.<app>@yaks.app` is that app and `<space>@yaks.app` the space's
- *   own mailbox.
- * - At a space's hostname (its subdomain, or a domain aimed at the space, or
- *   that domain's `mail.` domain) a local part that names one of its apps is
- *   that app, and any other is the space's own mailbox.
- * - At a hostname aimed at one app, every local part is that app.
- *
- * A slug or hostname a place has left still answers, as its pages do
- * (directory.ts `answering`, `former`). `null` is nobody's: an address this
- * platform does not carry, a place that is not there or is in the trash, or
- * an apex address naming an app the space has not got.
- */
-export let mailedTo = async (
-  address: string,
-  dir: Reads,
-  env: Host = {},
-): Promise<Mailbox | null> => {
-  let at = addressed(address, env)
-  if (!at) return null
-  if ('host' in at) {
-    let aimed = await dir.serves(at.host) ??
-      (at.host.startsWith('mail.') ? await dir.serves(at.host.slice(5)) : null)
-    if (!aimed || aimed.space.trashed) return null
-    let mailbox = aimed.app
-      ? opened(aimed.space, aimed.app)
-      : await within(dir, aimed.space, at.local)
-    return mailbox && aimed.host.mail?.name == at.host
-      ? { ...mailbox, custom: true }
-      : mailbox
-  }
-  let space = await dir.answering(at.space)
-  if (!space || space.trashed) return null
-  if ('local' in at) return await within(dir, space, at.local)
-  if (!at.app) return { space, app: null }
-  return opened(space, await dir.answeringApp(space, at.app))
-}
-
-// An app in the trash has no mailbox (erase.ts, T-34430), whichever address
-// names it.
-let opened = (space: Space, app: App | null): Mailbox | null =>
-  app && !app.trashed ? { space, app } : null
-
-// A local part at a space's hostname: one of its apps, else the space's own.
-let within = async (dir: Reads, space: Space, local: string) => {
-  let app = SLUG.test(local) ? await dir.answeringApp(space, local) : null
-  return app ? opened(space, app) : { space, app: null }
-}
-
-/**
- * Whether a letter to `address` lands in app `app`'s store: its own mailbox,
- * or the space's own when `app` is the front page that one reaches for anyone
- * who is not asking the space's Operator (inbox.ts `opened`). What lets a
- * reply leave from the address the letter it answers was written to (graph.ts
- * `#posting`) and no address that is not the app's.
- */
-export let heldBy = async (
-  address: string,
-  app: string,
-  dir: Reads,
-  env: Host = {},
-): Promise<boolean> => {
-  let box = await mailedTo(address, dir, env)
-  let held = box && (box.app ?? await dir.home(box.space))
-  return held?.eid == app
-}
 
 export let diverted = (
   sender: Sender,

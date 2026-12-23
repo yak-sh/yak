@@ -13,7 +13,7 @@ import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { left, waiting } from '@yaks/workerd/waits'
 import { dropMailSender, hasMailSender, setMailSender } from './mail-sender.ts'
-import { publishSubdomainMail } from './space-mail.ts'
+import { spaceMail } from './mail-domains.ts'
 
 export let boxMail = (env: Env) => queue(env.BLOBS)
 
@@ -85,7 +85,7 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
       },
       async (name, records, token) => {
         if (!records) return await dropMailSender(env, name)
-        await publishSubdomainMail(env, name, records)
+        await spaceMail(env).publish(name, records)
         await setMailSender(
           env,
           name,

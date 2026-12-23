@@ -15,7 +15,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { caught } from '@yaks/workerd/defects'
 import { requested } from './confirm.ts'
 import type { Host as Hostname } from './directory.ts'
-import { placed, readMail, setUp } from './domain-mail.ts'
+import { domainMail } from './mail-domains.ts'
 import { binnedDomain, trashedDomain } from './domain-trash.ts'
 import { connecting, graphOf, zonesOf } from './domain-zone.ts'
 import {
@@ -86,11 +86,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
           held,
         }
       },
-      mail: {
-        place: (host) => placed(env, host),
-        setUp: (mail) => setUp(env, mail),
-        read: (mail) => readMail(env, mail),
-      },
+      mail: domainMail(env),
       offers: (query) => findDomains(registryOf(env), query),
       zones: (domain) =>
         zonesOf(env, space.eid, domain, graph, platformSpace(space)),

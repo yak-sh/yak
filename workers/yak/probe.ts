@@ -1213,7 +1213,7 @@ export let cloudflare = (
   let dns = new Map<string, string[] | null>()
   // How every lookup of a name and of those under it fails (`dnsDown`).
   let down = new Map<string, 'servfail' | 'resolver'>()
-  // The records written in the platform's own zone (zone.ts), by their id.
+  // The records written in the platform's own zone (@yaks/cloudflare/subdomains), by their id.
   let zone = new Map<string, Record<string, unknown> & { id: string }>()
   let records = async (req: Request, url: URL, at: string, id?: string) => {
     if (req.method == 'POST') {

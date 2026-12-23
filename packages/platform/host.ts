@@ -11,7 +11,8 @@
  *
  * @module
  */
-import { PLATFORM } from './names.ts'
+import type { Naming } from '@yaks/mail/mailboxes'
+import { PLATFORM, SLUG } from './names.ts'
 
 /** A deployment: its addresses, and which deploy of it is running, read
  * from its bindings, so a Worker's env is one. */
@@ -79,6 +80,13 @@ export let hosted = (
         name.slice(host.length),
     )
   })
+
+/** How this deployment's mail addresses are spelled (@yaks/mail/mailboxes):
+ * at its apex, with a space's and an app's slug. */
+export let mailNaming = (env: Host = {}): Naming => ({
+  domain: apex(env),
+  slug: SLUG,
+})
 
 /**
  * The address an app writes from: `<space>.<app>@yaks.app`, and

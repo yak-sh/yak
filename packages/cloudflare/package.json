@@ -27,6 +27,7 @@
     "./source-maps": "./source-maps.ts",
     "./hostnames": "./hostnames.ts",
     "./zones": "./zones.ts",
+    "./subdomains": "./subdomains.ts",
     "./tenant": "./tenant.ts",
     "./analytics-engine": "./analytics-engine.ts",
     "./durable-usage": "./durable-usage.ts",

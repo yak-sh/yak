@@ -6,7 +6,9 @@
 // leaves from, are inbox_test.ts's.
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
-import { MailPending, queue } from '@yaks/resend/box-queue'
+import { MailPending } from '@yaks/host/senders'
+import { written } from '@yaks/cloudflare/zones'
+import { queue } from '@yaks/resend/box-queue'
 import { memoryBucket } from '../../packages/blob/testing.ts'
 import { domainsApi } from '../../packages/resend/testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -24,9 +26,7 @@ import {
   zoneRecords,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import { mailDomains } from './mail-domains.ts'
-import { unmailSpace } from './space-mail.ts'
-import { written } from './zone.ts'
+import { mailDomains, spaceMail } from './mail-domains.ts'
 
 // The records a subdomain takes mail by, as the zone holds them.
 let recordsOf = (name: string) =>
@@ -136,7 +136,7 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
   let wrote = async (slug: string) => {
     let name = `${slug}.yaks.app`
     let { records } = await (await mailDomains(env)).setup(name)
-    await written(env, [
+    await written({ zone: 'zone', token: 'a-token', api: cf.url }, [
       ...records.map((r) => ({ type: r.type, name: r.name, content: r.value })),
       { type: 'AAAA', name, content: '100::' },
     ])
@@ -151,7 +151,7 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
     space: (slug: string) =>
       Promise.resolve(slug == 'taken' ? space('taken') : null),
   }
-  await unmailSpace(env, dir, ada)
+  await spaceMail(env, dir).remove(ada)
   assertEquals([...api.held.values()].map((d) => d.name), ['taken.yaks.app'])
   assertEquals(await zoneRecords(k), recordsOf('taken.yaks.app'))
 })
@@ -171,7 +171,10 @@ test('erasing a space leaves its mail removals with the box, a former name witho
   await box.complete(
     { id: `setup/${name}`, result: { domain: { name, records: [record] } } },
     () => Promise.reject(new Error('No mail expected')),
-    () => written(env, [{ type: 'MX', name, content: record.value }]),
+    () =>
+      written({ zone: 'zone', token: 'a-token', api: cf.url }, [
+        { type: 'MX', name, content: record.value },
+      ]),
   )
   let eve = {
     eid: 'eve',
@@ -180,7 +183,7 @@ test('erasing a space leaves its mail removals with the box, a former name witho
     tier: 'plus',
     mail: { name, via: 'resend' },
   } as unknown as Space
-  await unmailSpace(env, { space: () => Promise.resolve(null) }, eve)
+  await spaceMail(env, { space: () => Promise.resolve(null) }).remove(eve)
   assertEquals((await box.work()).jobs.map(({ id }) => id).sort(), [
     'remove/before.yaks.app',
     `remove/${name}`,

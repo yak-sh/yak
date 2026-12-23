@@ -715,7 +715,7 @@ database_id = "88b2e161-99bf-4777-ab6d-b18fcf66ca95"
 # the zone above (Zone → SSL and Certificates → Edit on yaks.app, T-33038);
 # unset, domain_attach refuses saying so and nothing is half-attached.
 # CF_DNS_TOKEN writes the records a Plus plan space's subdomain takes mail by
-# in that zone (Zone → DNS → Edit on yaks.app, zone.ts); unset, no subdomain
+# in that zone (Zone → DNS → Edit on yaks.app, mail-domains.ts); unset, no subdomain
 # is set up for mail.
 # STRIPE_KEY is the restricted Stripe API key checkout, the customer portal,
 # subscription reads and an invite's month (reward.ts, which needs Subscriptions

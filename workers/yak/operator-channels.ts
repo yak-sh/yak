@@ -44,7 +44,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import { directoryOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { customFrom, mailSenderToken, operatorAddress } from './mail-sender.ts'
-import { mailedTo } from './post.ts'
+import { mailedTo } from '@yaks/mail/mailboxes'
+import { mailNaming } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import { extractor } from './documents.ts'
 import { legible } from '@yaks/workers-ai/documents'
@@ -1038,7 +1039,7 @@ let operatorReplyAddress = async (
   if (typeof address != 'string') return
   let domain = customFrom(env, address)
   if (!domain || !await mailSenderToken(env, domain)) return
-  let box = await mailedTo(address, directoryOf(env.STORE), env)
+  let box = await mailedTo(address, directoryOf(env.STORE), mailNaming(env))
   if (box?.space.eid == space.eid && !box.app) return address
 }
 

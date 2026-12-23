@@ -783,6 +783,33 @@ The underscore rule is this package's Cloudflare-routing compatibility policy.
 `mailbox({ domain })` normalizes `email.address`, `mail.from`, and `mail.to`
 before storage. Normalization does not impose uniqueness on email entities.
 
+### Mailboxes on a host of many places
+
+A host may give each **space** a subdomain, and hold **apps** inside a space.
+`@yaks/mail/mailboxes` reads which of them an address names.
+`mailedTo(address,
+dir, {domain, slug})` answers `{space, app}`, with `app` null
+for the space's own mailbox, or null for nobody's. A letter lands where the web
+page at its hostname does: `dir` is the directory the web reads hostnames in.
+`heldBy(address, app,
+dir, naming)` says whether a letter there reaches one app.
+
+`posting(...)` from `@yaks/mail/posting` is a graph plugin that stamps `from` on
+each letter asking to leave. A letter keeps the address it names only when its
+store holds that address and the host can send from it. A reply leaves from the
+address the letter it answers was written to.
+
+### Mail domains
+
+`@yaks/mail/domains` sets up the domains a place has mail at, through the
+`MailDomains` of whichever provider carries them (`@yaks/host/senders`).
+`attached(ports)` is for a domain a person owns, whose records they write:
+`place` chooses the hostname or `mail.<hostname>`, `setUp` and `read` answer its
+records or why there are none, and `remove` takes it down. `subdomains(ports)`
+is for a place's subdomain of the host's own domain, whose records the host
+writes: `used` sets it up at the first letter, `publish` writes records a
+provider answered late, and `remove` removes the current name and former ones.
+
 ## Bodies
 
 `message()` renders a letter's Markdown body as plain text and HTML, through
@@ -876,11 +903,12 @@ Separate entry points provide `mailDoc` and `docs` from `@yaks/mail/vocab`,
 `@yaks/mail/sent`, `service()` and `EVERY` from `@yaks/mail/service`, `runs()`
 plus thread helpers from `@yaks/mail/tools`, and from `@yaks/mail/answers` who a
 letter that arrived is from (`sender`, `automated`) and the first delivered
-reply in its thread (`answers`), which `yak admin errors` times. They are not
-root re-exports. Their `host` argument is the process that opened the graph,
-represented by the services each function needs; for example, `routes()` needs
-`{ graph }`, and `{ graph, config }` to ask the configured packages what an
-arrival means.
+reply in its thread (`answers`), which `yak admin errors` times.
+`@yaks/mail/mailboxes`, `@yaks/mail/posting` and `@yaks/mail/domains` are
+described under Addresses. They are not root re-exports. Their `host` argument
+is the process that opened the graph, represented by the services each function
+needs; for example, `routes()` needs `{ graph }`, and `{ graph, config }` to ask
+the configured packages what an arrival means.
 
 `@yaks/mail/listed-vocab` and `@yaks/mail/listed-tools` declare and run
 `mail_send` as a connector directory still lists it, over a `Reach` the host

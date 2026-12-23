@@ -257,7 +257,7 @@ export let overdue = <T extends { trashed: Trashed | null }>(
 // opens (T-34596). How far provisioning has come, and when that was last read
 // from Cloudflare. `to` is another hostname of that place this one sends its
 // visitors to (kernel.ts `forwarded`), or null where it serves the place.
-// `mail` is where its mail is and the provider carrying it (mail-domains.ts),
+// `mail` is where its mail is and the provider carrying it (@yaks/mail/domains),
 // null for a hostname attached before it took mail.
 /** A number the platform holds for a space, bought through the phone `via`
  * at its price in dollars (numbers.ts), and the toll-free verification

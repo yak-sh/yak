@@ -78,8 +78,7 @@ import { drop } from '@yaks/cloudflare/app-scripts'
 import { deleteBindings } from '@yaks/platform/app-bindings'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
-import { unmail } from './domain-mail.ts'
-import { unmailSpace } from './space-mail.ts'
+import { domainMail, spaceMail } from './mail-domains.ts'
 import { bound, type Env } from './env.ts'
 import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import { apex, type Host as HostEnv } from '@yaks/platform/host'
@@ -280,14 +279,14 @@ export let erase = async (
   if (hosts.length) reachable(env)
   for (let host of hosts) {
     await release(env, host.name)
-    await unmail(env, host.mail)
+    await domainMail(env).remove(host.mail)
   }
   // Their zones too, before the rows that say whose they are die with the
   // space: a zone no row names is one nobody can connect again.
   for (let name of d.zones) await dropZone(env, d.space.eid, name)
   await purgeTunnel(env, dir, d.space, who)
   // And the mail domains at its subdomains, each one of the plan's.
-  await unmailSpace(env, dir, d.space)
+  await spaceMail(env, dir).remove(d.space)
   let files = 0
   for (let app of d.apps) {
     files += (await emptied(env, d.space, app, who, true)).length

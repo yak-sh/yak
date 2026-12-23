@@ -74,13 +74,12 @@ import { choiceOf } from '@yaks/platform/domain-renewal'
 import type { Renewing } from '@yaks/platform/billing-host'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import { readMail } from './domain-mail.ts'
+import { domainMail } from './mail-domains.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
 import { elsewhere, onlyForwards, toAdd } from '@yaks/domains/setup'
 import {
   answered,
   doh,
-  hasMx,
   nearestZone,
   type Reply,
   type Type,
@@ -170,20 +169,6 @@ export let ownership = async (env: Env, record: Partial<Rec> | null) => {
 // `env.DNS_API` names. `fetch` is read at the call, so a stub of it is heard.
 export let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
   doh(globalThis.fetch, env.DNS_API)(name, type)
-
-/**
- * Where a hostname's mail goes (D-415): the hostname itself when it is an
- * apex that takes no mail yet, and `mail.<hostname>` otherwise. Beside mail
- * the domain already takes, so its mailboxes keep working and nothing is
- * forwarded; and below an apex, because the CNAME that serves the web there
- * is the only record DNS lets a name have, which leaves no room for an MX.
- * Rejects when DNS cannot say whether it takes mail.
- */
-export let mailHost = async (env: Env, host: string) => {
-  if (!apex(host)) return `mail.${host}`
-  let reply = answered(await lookup(env, host, 'MX'), host, 'MX')
-  return hasMx(reply) ? `mail.${host}` : host
-}
 
 /** Where `host`'s DNS is managed: the zone holding it and that zone's
  * nameservers, found by asking for the NS records of the name and of each
@@ -719,7 +704,7 @@ let statusOf = async (
   let [now, mail] = await Promise.all([
     standing(env, host, recall),
     host.mail
-      ? recall(`mail:${host.mail.name}`, () => readMail(env, host.mail!))
+      ? recall(`mail:${host.mail.name}`, () => domainMail(env).read(host.mail!))
       : null,
   ])
   let live = (now?.stage ?? host.stage) == 'active'

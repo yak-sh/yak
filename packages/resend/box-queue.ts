@@ -5,7 +5,11 @@ import {
   patient,
 } from '@yaks/blob/object'
 import { type Clock, hedge, sleep, system } from '@yaks/fp'
-import type { DomainRecord, MailDomains } from '@yaks/host/senders'
+import {
+  type DomainRecord,
+  type MailDomains,
+  MailPending,
+} from '@yaks/host/senders'
 import type { Completion, Job, Work } from './box-wire.ts'
 import type { Retrieved } from './receive.ts'
 
@@ -90,12 +94,6 @@ export class PollUnavailable extends Error {
   }
 }
 
-export class MailPending extends Error {
-  constructor() {
-    super('waiting for the box to finish setting up the mail domain')
-  }
-}
-
 /** Operations stay in the bucket until the provider and the platform have
  * both accepted them. Domain operations are idempotent by name and delivery
  * is idempotent by Message-ID and recipient in the existing inbox.
@@ -131,7 +129,9 @@ export let queue = (
       let found = await state(name)
       if (found?.records) return { name, records: found.records }
       await enqueue({ job: { op: 'setup', name } })
-      throw new MailPending()
+      throw new MailPending(
+        'waiting for the box to finish setting up the mail domain',
+      )
     },
     read: async (name) => {
       let found = await state(name)
