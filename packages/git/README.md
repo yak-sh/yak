@@ -769,9 +769,10 @@ the base and its configured upstream. This mode does not rebase, format or
 update the lockfile: those operations would change the commit. A SHA identifies
 the commit; it does not approve its contents.
 
-Use `yak land --strict-push` to refuse a local merge when a configured upstream
-cannot be pushed to. Without that option, a temporarily unreachable upstream
-does not prevent a local merge.
+Use `yak land --strict-push` to require a successful push before the local
+merge. An absent or unresolvable upstream refuses the landing, as it does in
+exact-commit mode. Without either option, a missing or temporarily unreachable
+upstream does not prevent a local merge.
 
 `land(ops)` from `@yaks/git/land` is the same operation as a function:
 

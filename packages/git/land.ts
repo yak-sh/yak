@@ -198,7 +198,7 @@ export type LandOps = {
   hold?: (gitdir: string) => Promise<() => void>
   /** Publish only this exact branch-tip commit, without rewriting it. */
   expectHead?: string
-  /** Refuse to fast-forward if a configured upstream cannot be published to. */
+  /** Require a successful push before fast-forwarding the shared checkout. */
   strictPush?: boolean
   /** where a failure land catches and carries on past is reported: a push
    * the remote refused. The host's telemetry (@yaks/host `report`). */
@@ -610,6 +610,11 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       }
     }
     let up = await upstream(git, root, base)
+    if (!up && (ops.strictPush || expected)) {
+      throw new LandError(
+        `land: ${base} has no resolvable upstream; nothing landed`,
+      )
+    }
     let release = await (ops.hold ?? ((dir) => hold(dir, true)))(gitdir)
     let sha: string | undefined
     let landing: Commit[] = []

@@ -392,6 +392,22 @@ test('an exact landing refuses when fast-forward would require rebasing', async 
   assert(!f.calls.some((c) => ['push', 'merge', 'rebase'].includes(c.args[0])))
 })
 
+test('an exact landing refuses when there is no upstream to push to', async () => {
+  let f = exact({ 'rev-parse --abbrev-ref main@{u}': { code: 128 } })
+  await assertRejects(f.land, LandError, 'no resolvable upstream')
+  assert(!f.calls.some((c) => ['push', 'merge', 'rebase'].includes(c.args[0])))
+})
+
+test('a strict push requires an upstream', async () => {
+  let f = fixture({ 'rev-parse --abbrev-ref main@{u}': { code: 128 } })
+  await assertRejects(
+    () => f.invoke(undefined, {}, {}, undefined, undefined, true),
+    LandError,
+    'no resolvable upstream',
+  )
+  assert(!f.calls.some((c) => ['push', 'merge'].includes(c.args[0])))
+})
+
 test('an exact landing refuses when its push fails', async () => {
   let f = exact({
     [`push --quiet origin ${expected}:refs/heads/main`]: {

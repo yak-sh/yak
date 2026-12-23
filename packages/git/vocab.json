@@ -373,7 +373,7 @@
         },
         "strict-push": {
           "type": "boolean",
-          "description": "if there is a configured upstream, refuse to land locally when the push fails"
+          "description": "require a resolvable upstream and a successful push before landing locally"
         },
         "allow-revert": {
           "type": "string",
