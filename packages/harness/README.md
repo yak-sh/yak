@@ -482,10 +482,12 @@ A replay, including inherited fork history, includes explicitly viewed images
 again; continuation requests include only inspection results in their new
 window. User-only attachments never become model image inputs. Changing an
 artifact reference after inspection fails the revision check instead of sending
-new bytes under the previously approved revision. Requests are limited to 20 MiB
-of inspected images. These tools currently inspect signatures rather than fully
-decoding images; animated GIF, SVG, remote URL import, and video are
-unsupported. Unknown imported files receive `application/octet-stream`.
+new bytes under the previously approved revision. A request carries at most 20
+MiB of inspected images, newest first; an older one that no longer fits is named
+in words, and viewing it again shows it. These tools currently inspect
+signatures rather than fully decoding images; animated GIF, SVG, remote URL
+import, and video are unsupported. Unknown imported files receive
+`application/octet-stream`.
 
 The model imports a PNG from the session's machine, views it, and attaches it
 for the user. The machine here is a stand-in that holds one file:

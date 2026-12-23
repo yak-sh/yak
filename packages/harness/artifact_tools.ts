@@ -158,7 +158,7 @@ export let artifactTools = (
 
 /** Add pixels only for successful inspection results in the request window.
  * Images are considered newest first and kept within 20 MiB; an older image
- * that does not fit is named without its pixels, so image history cannot stop
+ * that does not fit is named without being loaded, so image history cannot stop
  * a session. A model that reads no image of its type (`current`, @yaks/model
  * `reads`) is also told the image is not shown, as is one whose image was
  * deleted after it was viewed. The transcript still names each image, and the
@@ -171,7 +171,7 @@ export let imageContext = async (
   current?: { model: Model; name: string },
 ): Promise<Map<string, Item[]>> => {
   let items = new Map<string, Item[]>()
-  let total = 0
+  let room = MAX
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
   // Asked of the model's provider once, and only when an image is here.
   let reading: Promise<Record<string, number>> | undefined
@@ -186,44 +186,45 @@ export let imageContext = async (
     let eid = String(attachment.artifact)
     let label = 'Image requested by tool call ' +
       String((call?.call as Comp)?.id) + ': ' + eid
+    let tell = (text: string) =>
+      items.set(entry.entity.eid, [{
+        kind: 'user',
+        from: 'the system',
+        text,
+      }])
     let artifact = await artifactOf(g, eid)
     if (!artifact) {
-      items.set(entry.entity.eid, [{
-        kind: 'user',
-        from: 'the system',
-        text: `${label}. It was there when you viewed it and has been ` +
+      tell(
+        `${label}. It was there when you viewed it and has been ` +
           `deleted since, so it is not shown again here.`,
-      }])
+      )
       continue
     }
-    let { bytes, mediaType, revision } = await bytesOf(artifact, blobs)
-    if (attachment.revision != revision) {
+    if (attachment.revision != artifact.address) {
       throw new ToolError('image', 'Image reference changed since admission')
     }
-    if (total + bytes.length > MAX) {
-      items.set(entry.entity.eid, [{
-        kind: 'user',
-        from: 'the system',
-        text: `${label}, which is not shown here: it would exceed the ` +
-          '20 MiB image context limit.',
-      }])
+    let size = Number(artifact.size)
+    let type = String(artifact.media_type)
+    let read = await reads()
+    if (read && size > (read[type] ?? -1)) {
+      tell(
+        `${label}, which is not shown here: this model reads no ` +
+          `${type} of ${size} bytes.`,
+      )
       continue
     }
-    total += bytes.length
+    if (size > room) {
+      tell(
+        `${label}, which is not shown again here: newer images fill the ` +
+          '20 MiB a request carries. View it again to see it.',
+      )
+      continue
+    }
+    let { bytes, mediaType } = await bytesOf(artifact, blobs)
     if (imageType(bytes) != mediaType) {
       throw new ToolError('image', 'Unsupported or invalid image type')
     }
-    let read = await reads()
-    if (read && bytes.length > (read[mediaType] ?? -1)) {
-      total -= bytes.length
-      items.set(entry.entity.eid, [{
-        kind: 'user',
-        from: 'the system',
-        text: `${label}, which is not shown here: this model reads no ` +
-          `${mediaType} of ${bytes.length} bytes.`,
-      }])
-      continue
-    }
+    room -= bytes.length
     items.set(entry.entity.eid, [{ kind: 'image', bytes, mediaType, label }])
   }
   // Allocation walks newest first, but expose the chosen items in transcript

@@ -182,7 +182,7 @@ test('image context keeps newest images within its byte limit', async () => {
     let omitted = context.get('older-result')?.[0]
     assert(
       omitted?.kind == 'user' &&
-        omitted.text.includes('20 MiB image context limit'),
+        omitted.text.includes('View it again'),
     )
     assertEquals(
       [...context.values()].flat().filter((item) => item.kind == 'image')
