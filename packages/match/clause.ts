@@ -21,7 +21,6 @@ import {
   type Refs,
   type Value,
   type Walk,
-  WALK_LIMIT,
 } from '@yaks/query/core'
 import { holds, identity, literals, Unsupported } from '@yaks/sql/operands'
 import { type Assoc, type Hop, jsonValued, type Vocab } from '@yaks/vocab'
@@ -408,7 +407,6 @@ let walk = (ctx: Ctx, w: Walk): Test => {
           seen.add(e)
           queue.push(e)
           out.add(e)
-          if (out.size == WALK_LIMIT) return out
         }
       }
       return out

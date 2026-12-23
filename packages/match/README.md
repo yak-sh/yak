@@ -299,8 +299,7 @@ A [walk](../query/README.md#walks-and-qualifiers) selects by reachability.
 `.book.author->a1` selects the entities that reach `a1` by following `author`
 references. `<-` reverses the direction, selecting the entities the target
 reaches. A bracket caps the hops: `.cites[<=3]->p1` allows at most three.
-Without a bracket the closure is unbounded, capped at @yaks/query's `WALK_LIMIT`
-rows.
+Without a bracket the walk selects everything it reaches.
 
 One hop is a `(from, to)` pair, and a bundle can state one in three ways:
 

@@ -100,8 +100,8 @@ export type Qual = { key?: string; op?: string; value: string }
 // A transitive walk: `.requires[<=3]->T-42` selects what reaches `target`
 // through at most `depth` hops of `path`; `<-` walks the other way. The path is
 // raw segments — a relation name or a reference property, which is schema. The
-// optional cap bounds the hops; without it the walk is bounded by WALK_LIMIT
-// rows instead. `target` is one entity, by eid or human id.
+// optional cap bounds the hops; without it the walk answers everything it
+// reaches. `target` is one entity, by eid or human id.
 export type Dir = '->' | '<-'
 export type Walk = {
   kind: 'walk'
@@ -111,8 +111,6 @@ export type Walk = {
   target: string
 }
 export let WALK_DEPTH = 16
-// Default closure: no hop cap, at most this many non-seed nodes (nearest first).
-export const WALK_LIMIT = 10_000
 
 // ---- rule prefixes ---- A component name may carry a prefix character saying
 // what a rule does with it. Two of those are ordinary predicates, because an

@@ -72,7 +72,7 @@ import {
 } from '@yaks/query'
 import { frozen } from '@yaks/fp'
 export { ftsTerm }
-export { WALK_DEPTH, WALK_LIMIT } from '@yaks/query'
+export { WALK_DEPTH } from '@yaks/query'
 
 // One rung of a path predicate: a component's column read on the entity this
 // hop lands on. Every hop but the last is an `{eid}` deref; the last is the
@@ -138,7 +138,7 @@ export type Pred = {
   // A WALK rather than a column read: `.requires[<=3]->T-42` selects
   // the entities that reach `value` through at most `depth` hops of one step —
   // an edge type, or a reference column (`via`) — and `<-` walks the other way.
-  // op is REACHES. No bracket means depth-free with a WALK_LIMIT row valve;
+  // op is REACHES. No bracket means everything it reaches;
   // only an explicit [<=N] brings the hop cap back.
   reach?: Reach
 }

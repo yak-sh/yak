@@ -40,7 +40,7 @@ test('a walk follows the links, bounded by its cap', () => {
   assertEquals(found(s, '.cites[<=1]->p1'), ['p2'])
   assertEquals(found(s, '.cites[<=2]->p1'), ['p2', 'p3'])
   assertEquals(found(s, '.cites[<=9]->p1'), ['p2', 'p3', 'p4'])
-  // no bracket: the default cap, deep enough for this chain
+  // no bracket: everything that reaches it
   assertEquals(found(s, '.cites->p1'), ['p2', 'p3', 'p4'])
 })
 
@@ -49,6 +49,12 @@ test('<- walks the other way: what the target reaches', () => {
   assertEquals(found(s, '.cites[<=1]<-p4'), ['p3'])
   assertEquals(found(s, '.cites<-p4'), ['p1', 'p2', 'p3'])
   assertEquals(found(s, '.cites<-p1'), [])
+})
+
+test('a walk round a cycle answers each entity once', () => {
+  let s = chain()
+  blogGraph(s).apply([link('p1', 'cites', 'p4')])
+  assertEquals(found(s, '.cites->p1'), ['p2', 'p3', 'p4'])
 })
 
 test('a walk follows one relation, not every link', () => {

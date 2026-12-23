@@ -928,9 +928,9 @@ equal(compile(parse('.fork.from[<=3]->b1'), vocab).params, ['b1', 3])
 ```
 
 A walk with no explicit depth bound deduplicates on integer id to terminate
-cycles and limits results to the query package's `WALK_LIMIT`. An explicit depth
-bound includes depth in the recursion. Every step of a chained path traverses
-the whole chain; every hop must be a reference.
+cycles and returns everything it reaches. An explicit depth bound includes depth
+in the recursion. Every step of a chained path traverses the whole chain; every
+hop must be a reference.
 
 A bundle of a [batch](../query/README.md#batches) carries a `join` clause. It
 compiles to a test of the row's own slots against a select joining the other

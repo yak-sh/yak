@@ -126,8 +126,8 @@ child; '.comments' has any, '!comments' none, '.comments>=5' counts, and '!' on
 the association negates ('.comments!.comment.author=jeff' has NONE by jeff;
 '.comments!.comment.author!=jeff' has EVERY comment by jeff, by De Morgan).
 Directives ride beside the filters — ${DIRECTIVES.map(row).join('; ')}.
-A WALK has no hop cap by default and returns at most 10,000 nearest nodes;
-only an explicit [<=N] caps it. The bracket is a QUALIFIER on the path, and a
+A WALK has no hop cap by default and returns everything it reaches; only an
+explicit [<=N] caps it. The bracket is a QUALIFIER on the path, and a
 clause refuses one it does not take. An AGGREGATE reduces the selection to a
 value instead of rows and answers from the index: ask for the number, never
 for the rows to count. A WINDOW bounds the ANSWER without changing what

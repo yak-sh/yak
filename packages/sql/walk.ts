@@ -3,9 +3,9 @@
 // every step is an index seek on the step relation's own endpoint column rather
 // than a scan. The default union deduplicates on id alone, so cycles terminate
 // and a node reachable by two paths of different lengths is never expanded
-// twice. The outer limit stops the queue at the nearest WALK_LIMIT nodes,
-// excluding the seed. Only an explicit depth cap in the query adds a depth
-// column; its arithmetic then bounds the recursion.
+// twice. A walk answers every entity it reaches: a row limit here would drop
+// members before the query's other filters see them. Only an explicit depth cap
+// in the query adds a depth column; its arithmetic then bounds the recursion.
 //
 // The only difference between the two kinds of walk is the step: the relation
 // of `"from"`/`"to"` integer id pairs that one hop follows. For an edge-typed
@@ -17,7 +17,7 @@
 //   ->  the candidate reaches the target: seed the target, follow `to` → `from`
 //   <-  the target reaches the candidate: seed the target, follow `from` → `to`
 
-import { type Walk, WALK_LIMIT } from '@yaks/query/core'
+import type { Walk } from '@yaks/query/core'
 import {
   among,
   col,
@@ -53,8 +53,8 @@ let seed = (target: string): Frag => {
 }
 
 // The set of reachable entities as a relation of one `id` column, with the
-// seed resolved, cycles handled, the explicit hop cap and the default row
-// limit. `step` projects `"from"`/`"to"` integer owner ids.
+// seed resolved, cycles handled and the explicit hop cap. `step` projects
+// `"from"`/`"to"` integer owner ids.
 let reached = (c: Walk, step: Frag): Frag => {
   let [here, there] = c.dir == '->' ? ['to', 'from'] : ['from', 'to']
   let s = seed(c.target)
@@ -69,7 +69,7 @@ let reached = (c: Walk, step: Frag): Frag => {
       `) select "id" from "__walk" where ` +
       (bounded
         ? `"depth" > 0`
-        : `"id" != (select "id" from "entity" where ${s.sql}) limit ${WALK_LIMIT}`),
+        : `"id" != (select "id" from "entity" where ${s.sql})`),
     params: c.depth != null
       ? [...s.params, ...step.params, c.depth]
       : [...s.params, ...step.params, ...s.params],

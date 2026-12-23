@@ -23,9 +23,8 @@
 import { type Blobs, streamOf } from '@yaks/blob'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
-import { WALK_LIMIT } from '@yaks/query/core'
 import { commitParts, treeOf } from './commit.ts'
-import { BLOB, GITOBJ, PARENT } from './comp.ts'
+import { BLOB, GITOBJ } from './comp.ts'
 import type { Kind } from './oid.ts'
 import { type Obj, pack } from './pack.ts'
 import { DIR, treeEntries } from './tree.ts'
@@ -141,23 +140,8 @@ export let objects = (
     }))
   }
 
-  let ancestors = async (tip: string): Promise<string[]> => {
-    let rows = await g.read(line`.gitobj&.parent<-${tip}&.limit=${WALK_LIMIT}`)
-    let ids = rows.map((r) => r.entity.eid)
-    if (ids.length < WALK_LIMIT) return ids
-    // A capped query may have stopped at any boundary. Follow only the
-    // edges that leave the set it returned, then repeat at those parents.
-    let covered = new Set([tip, ...ids])
-    let edges = await some(
-      (l) => line`.${PARENT}&.edge.from=${l}`,
-      [...covered],
-    )
-    let next = new Set(edges.map((r) => String(comp(r, 'edge').to)))
-    for (let id of next) {
-      if (!covered.has(id)) ids.push(id, ...await ancestors(id))
-    }
-    return ids
-  }
+  let ancestors = async (tip: string): Promise<string[]> =>
+    (await g.read(line`.gitobj&.parent<-${tip}`)).map((r) => r.entity.eid)
 
   async function* indexed(oids: string[]) {
     for (let i = 0; i < oids.length; i += BITE) {

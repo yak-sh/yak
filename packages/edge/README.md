@@ -274,10 +274,9 @@ try {
 ```
 
 Without a bracketed depth, SQL walks exclude the start, deduplicate eids, and
-limit results to 10,000 eids (`WALK_LIMIT` in @yaks/sql). An explicit depth
-bounds recursion by hops and can include the start if a cycle returns to it.
-Reference-property walks remain the SQL compiler's responsibility. Undeclared
-relations are refused.
+return everything they reach. An explicit depth bounds recursion by hops and can
+include the start if a cycle returns to it. Reference-property walks remain the
+SQL compiler's responsibility. Undeclared relations are refused.
 
 A link is an entity, so its rows are read like any other: `.cites&.edge.to=p3`
 selects the links citing p3, and a reverse association reaches them from a row
