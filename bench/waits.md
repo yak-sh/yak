@@ -102,10 +102,10 @@ app JavaScript. Provider generation, payment checkout and deployment include
 external waits and have their own tests/records; a local kernel number is not
 those waits.
 
-The half-hour monitor screens user-facing suites and judges a screen past its
-limit by measuring the code beside the code its baseline was banked at
-([README](README.md#the-monitor)). A check is bounded at ten minutes, so a hang
-cannot hide later suites; a run past that cap tells nothing and reports nothing.
+The half-hour monitor measures each user-facing suite beside the code its
+baseline was banked at ([README](README.md#the-monitor)). A check is bounded at
+an hour, so a hang cannot hide later suites; a run past that cap tells nothing
+and reports nothing.
 
 External provider latency and remote Cloudflare timings remain outside these
 fixture measurements. CLI results do not stand in for platform coverage.

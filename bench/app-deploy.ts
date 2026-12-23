@@ -23,8 +23,7 @@ export type Row = {
   timing?: Record<string, Record<string, number>>
 }
 
-// By hand, rows go to the tracked file; the monitor points
-// APP_DEPLOY_RECORD at its own state, outside the repo.
+// Rows go to the tracked file unless APP_DEPLOY_RECORD names another.
 export let RECORD: string | URL = Deno.env.get('APP_DEPLOY_RECORD') ??
   new URL('./app-deploys.jsonl', import.meta.url)
 
