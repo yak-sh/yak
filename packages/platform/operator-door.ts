@@ -1,5 +1,5 @@
 /** Whether the Builder can repeat this call if the connection is cut.
- * Work and repair listings only read. Opening a conversation can also mark its
+ * The work listing only reads. Opening a conversation can also mark its
  * notices read. A read of a task or conversation (operator_read) writes only
  * the store's legacy moves first, which finish what is left on a repeat.
  * Chat and repair requests with an ID keep one request across sends.
@@ -12,9 +12,7 @@
  * ```
  */
 export let operatorCall = (path: string, args: unknown) => {
-  if (path == 'work' || path == 'repairs') {
-    return { readOnly: true }
-  }
+  if (path == 'work') return { readOnly: true }
   // The person's words an outside assistant passed on are kept once by
   // their own eid (./person-said.ts).
   if (

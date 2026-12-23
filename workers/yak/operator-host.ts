@@ -3053,11 +3053,6 @@ export let operatorRequest = async (
     let { fresh, ...answer } = taken
     return Response.json(answer, { status: fresh ? 202 : 200 })
   }
-  if (path == '/operator/repairs') {
-    let { activeRepairs } = await import('@yaks/platform/operator-wait')
-    let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
-    return Response.json(await activeRepairs(store.g, spaceId, ids))
-  }
   // A shared skill kept as a copy, to install or update it
   // (shared-skill.ts): a write, an editor's.
   if (path == '/operator/skill/keep') {
