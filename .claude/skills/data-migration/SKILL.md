@@ -186,6 +186,19 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   store's marks. A reader's answer is compared by running the same script from
   an export of main (`git archive main`, its dependencies installed) on the copy
   as it stood.
+- That copy includes the spaces in the trash, and reads each file without opening
+  its store, so it counts them and changes nothing. A store moves only once it is
+  opened: `yak admin query <space> '.<word>&.count' --operator --as
+  admin@bot.yak.sh` opens one, trashed or not, and a trashed space's Operator
+  starts none of its pending work when it does (build.ts `#standing`). Open one,
+  copy it again and compare before opening the rest.
+- A write through `g.apply` owes the effects its components trigger, with `stamp:
+  false` too. A pass that must start nothing patches inside `g.storage.tx`
+  (@yaks/platform/operator-request-move), which also skips the graph's rules, so
+  what a rule keeps, such as `owner`, is compared before and after.
+- `store_restore` puts an Operator store back to any moment in the last 30 days,
+  old rows included. So a retired word's declaration, readers and pass stay until
+  30 days after the last store moved; set a wake for the deletion.
 - `yak admin copy --apps [space]` copies every app's store the same way (its
   sample's and its visitors' too) to `.scratch/stores/<space>--<app>.db`, read
   out of each Store object's file as it stands. A pass that changes what a read
