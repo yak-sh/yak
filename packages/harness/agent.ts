@@ -300,7 +300,11 @@ export type Opts<H extends Host = Host> = ChildLimits & {
 }
 
 type ContextReuse = {
-  scope: NonNullable<Deps['instructionScope']>
+  /** What must match to reuse this part of a session's context. */
+  scope: (
+    session: Eid,
+    part: 'tools' | 'instructions',
+  ) => string | Promise<string>
   retain: (work: Promise<void>) => void
   seen?: (part: 'tools' | 'instructions', reused: boolean) => void
   /** Where a session's last tools and instructions are kept beyond the
@@ -358,7 +362,7 @@ let refreshed = <T>(
     let started = ++revision
     let fresh = read(session)
     fresh.catch(() => {})
-    let scope = await cache.scope(session)
+    let scope = await cache.scope(session, part)
     let last = held.get(session)
     let next: {
       scope: string

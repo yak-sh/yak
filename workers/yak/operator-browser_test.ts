@@ -92,6 +92,7 @@ let model = ai([
   { calls: [{ name: 'browser_text', arguments: {} }] },
   { calls: [{ name: 'browser_screenshot', arguments: {} }] },
   { text: 'It says hello, and the order could not be placed.' },
+  { text: 'Hello.' },
   {
     calls: [{
       name: 'tool_load',
@@ -241,22 +242,28 @@ k.builder(eids[slug]).webSocketMessage(
 await until(() =>
   !!(page.deserializeAttachment() as { lends?: unknown })?.lends
 )
-let body = new FormData()
-body.set('say', 'What is this Watching section? Highlight it.')
-body.set('context', JSON.stringify({ screen }))
-let sent = await k.at('yaks.app', at, {
-  method: 'POST',
-  headers: { cookie, accept: 'application/json' },
-  body,
-})
-assertEquals(sent.status, 200)
-await k.settled()
+// Prime the same conversation's tool cache without a sending page.
+let say = async (text: string, context?: { screen: typeof screen }) => {
+  let body = new FormData()
+  body.set('say', text)
+  if (context) body.set('context', JSON.stringify(context))
+  let sent = await k.at('yaks.app', at, {
+    method: 'POST',
+    headers: { cookie, accept: 'application/json' },
+    body,
+  })
+  assertEquals(sent.status, 200)
+  await k.settled()
+}
+await say('Hello.')
+await say('What is this Watching section? Highlight it.', { screen })
 await k.stop()
 
 test('a page turn can read, point after reading and see the resulting screenshot', () => {
   let messages = (i: number) => JSON.stringify(model.asked[i].input.messages)
-  assertStringIncludes(messages(4), screen.summary)
-  assertEquals(messages(4).includes(screen.id), false)
+  assertStringIncludes(messages(5), screen.summary)
+  assertEquals(messages(5).includes(screen.id), false)
+  assertStringIncludes(messages(6), 'Loaded screen_read, screen_highlight')
   assertEquals(
     page.sent.map(callOf).filter(Boolean).map((c) => [c!.tool, c!.args]),
     [
@@ -265,11 +272,11 @@ test('a page turn can read, point after reading and see the resulting screenshot
       ['screen_screenshot', {}],
     ],
   )
-  assertStringIncludes(messages(6), 'Watching for a new invoice')
-  assertStringIncludes(messages(7), 'Highlighted.')
+  assertStringIncludes(messages(7), 'Watching for a new invoice')
+  assertStringIncludes(messages(8), 'Highlighted.')
   let images = (i: number) =>
     messages(i).split(`data:image/png;base64,${PNG}`).length - 1
-  assertEquals(images(8), images(7) + 1)
+  assertEquals(images(9), images(8) + 1)
 })
 
 test("the panel's chat lends the person's browser through its own socket", () => {

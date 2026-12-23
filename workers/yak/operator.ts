@@ -321,6 +321,7 @@ import {
   type Watching,
 } from './operator-schedules.ts'
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
+import { screenOf } from '@yaks/platform/operator-panel'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
 import type { Reads } from '@yaks/persona'
 import {
@@ -2129,6 +2130,12 @@ export let operating = (
       `operator work ${session}`,
       () => working(env, store, session, options.directory),
     )
+  let answeringFor = (session: string) =>
+    recallHop(
+      PLATFORM_STORE,
+      `operator answering ${session}`,
+      () => answeringAt(store, session),
+    )
   let servingFor = (session: string) =>
     recallHop(
       PLATFORM_STORE,
@@ -3279,7 +3286,7 @@ export let operating = (
     // What another conversation raised, which an approval this turn asks is
     // part of (operator-escalate.ts `linkedTo`).
     let answering = asking || channel == 'chat' || channel == 'voice'
-      ? await answeringAt(store, session)
+      ? await answeringFor(session)
       : undefined
     let raised = answering?.channel == 'escalated'
       ? answering.raised
@@ -3879,17 +3886,25 @@ export let operating = (
     },
     remote: roster,
     reuseContext: {
-      scope: (session) =>
+      scope: (session, part) =>
         recallHop(
           PLATFORM_STORE,
-          `operator context authority ${session}`,
+          `operator context authority ${part} ${session}`,
           async () => {
             let work = await workFor(session)
-            let [ctx, platform, space] = await Promise.all([
+            let [ctx, platform, space, answering] = await Promise.all([
               work.ctx,
               work.platform,
               work.space,
+              part == 'tools' && options.browsers &&
+                (work.channel == 'chat' || work.channel == 'voice')
+                ? answeringFor(session)
+                : undefined,
             ])
+            let screen = answering?.person == ctx.person &&
+                (answering?.channel == 'chat' || answering?.channel == 'voice')
+              ? screenOf(answering.context?.screen)
+              : undefined
             return JSON.stringify([
               work.eid,
               space.slug,
@@ -3906,6 +3921,9 @@ export let operating = (
               work.held.content_app,
               work.held.proposal_review,
               work.held.withholds,
+              // A list warmed before a page spoke cannot offer its tools,
+              // and a list from another page cannot stand in for this one.
+              ...screen ? [screen.id] : [],
             ])
           },
         ),
