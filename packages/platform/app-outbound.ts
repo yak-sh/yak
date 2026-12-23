@@ -1,3 +1,4 @@
+import type { Dispatch } from '@yaks/workerd/app-runner'
 import { apex, type Host } from './host.ts'
 import { bearing, queryRequest } from './routes.ts'
 import { newer, type Version } from './running.ts'
@@ -156,19 +157,6 @@ export let caughtUp = async (
     headers.delete(BEHIND)
     return headed(e.answer, headers)
   }
-}
-
-type DispatchOptions<Caller> = {
-  outbound: { CALLER: Caller }
-  limits?: { cpuMs: number; subRequests: number }
-}
-
-export type Dispatch<Caller> = {
-  get(
-    name: string,
-    args: Record<string, unknown>,
-    options: DispatchOptions<Caller>,
-  ): Bound
 }
 
 let DISPATCH = 'x-yak-dispatch'

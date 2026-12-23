@@ -141,3 +141,17 @@ equal(await store('https://a.yaks.app/trip/api', go).query('.bring'), [{
 let missing = await throws(() => viewAt('https://a.yaks.app/x.ts', {}, go))
 equal(missing instanceof Unloadable, true)
 ```
+
+## Local app backends
+
+`@yaks/native/app-runner` implements the host's app runner interface with a Deno
+Worker per invocation. The host supplies a trusted, self-contained JavaScript
+entry module (including the platform wrapper) and any cloneable bindings for the
+installed release. It also supplies the outbound HTTP handler, which receives
+the invocation's caller. Request and response bodies are transferred as streams.
+
+Start Deno with `--unstable-worker-options` to disable inherited Worker
+permissions. The adapter limits outbound requests and elapsed time, not
+per-Worker CPU or memory. It is for trusted local code only, not isolation
+between tenants. It does not install releases, emulate Cloudflare bindings, or
+provide a serving route.

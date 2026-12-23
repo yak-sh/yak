@@ -670,7 +670,7 @@ service = "yak-browser"
 remote = true
 
 # The same Worker's `Session` entrypoint: Cloudflare's browser itself, which
-# code-runtime.ts lends a script that launches one, so the script's puppeteer
+# @yaks/code-mode/worker-loader lends a script that launches one, so the script's puppeteer
 # drives it.
 [[services]]
 binding = "BROWSER_SESSION"

@@ -125,15 +125,14 @@ import {
 } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
+import { ahead, ran } from './dispatch.ts'
+import { bearing } from '@yaks/platform/routes'
 import {
-  ahead,
-  bearing,
   granted,
   grantedStore,
   itsApp,
-  ran,
   type Visitor,
-} from './dispatch.ts'
+} from '@yaks/platform/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { warmable, warmApp } from './app-warm.ts'
 import { pilled, standing } from './gallery-row.ts'

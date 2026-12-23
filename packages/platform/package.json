@@ -3,6 +3,13 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-worker-deploy": "./app-worker-deploy.ts",
+    "./app-worker-run": "./app-worker-run.ts",
+    "./authorization": "./authorization.ts",
+    "./app-worker-modules": "./app-worker-modules.ts",
+    "./app-worker-upload": "./app-worker-upload.ts",
+    "./caller": "./caller.ts",
+    "./app-worker-grant": "./app-worker-grant.ts",
     "./jump": "./jump.ts",
     "./jump-browser": "./jump-browser.ts",
     "./jump-listings": "./jump-listings.ts",

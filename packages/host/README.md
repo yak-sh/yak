@@ -820,3 +820,9 @@ equal([facet.selected, facet.loaded], [true, true])
 Its caller owns shutdown and closing. This package imports no CLI, native
 storage implementation or filesystem API. It owns the shared assembly and
 contract; the box owns its loader, command line and resource provisioning.
+
+## App workers
+
+`@yaks/host/app-runner` defines the runner an app-serving host lends. The
+platform chooses the installed release, caller, and invocation limits; the
+runner provides the request and response transport.

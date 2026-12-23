@@ -590,3 +590,21 @@ export let metadata = (
     observability: observability(),
   }
 }
+
+/** Read the release configuration, preferring wrangler.jsonc. */
+export type Read = (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
+
+export let configured = async (read: Read): Promise<Parsed> => {
+  let [jsonc, json] = await Promise.all([
+    read('wrangler.jsonc'),
+    read('wrangler.json'),
+  ])
+  let bytes = jsonc ?? json
+  let parsed = parse(bytes ? new TextDecoder().decode(bytes) : '{}')
+  if (jsonc && json) {
+    parsed.report.push(
+      'ignored wrangler.json: wrangler.jsonc takes precedence',
+    )
+  }
+  return parsed
+}

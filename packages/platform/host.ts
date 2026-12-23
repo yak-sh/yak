@@ -28,6 +28,14 @@ export type Host = {
 export let apex = (env: Host = {}) => env.APEX || PLATFORM
 export let spaceHost = (env: Host, space: string) => `${space}.${apex(env)}`
 export let url = (env: Host, path = '') => `https://${apex(env)}${path}`
+/** The canonical address of an app on its space's hostname. */
+export let appUrl = (
+  space: { slug: string },
+  app: { slug: string; home?: boolean },
+  env: Host = {},
+): string =>
+  `https://${spaceHost(env, space.slug)}/` + (app.home ? '' : `${app.slug}/`)
+
 // The address a reader answers. It lives here, with the deployment's other
 // addresses.
 export let replyTo = (env: Host = {}) => `hello@${apex(env)}`

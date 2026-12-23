@@ -201,7 +201,7 @@ export let classes: Record<string, Deferred> = {
         appAccount: async (req: Request) => {
           let [{ relayAppAccount }, { namespace }] = await Promise.all([
             import('@yaks/cloudflare/app-account'),
-            import('../dispatch.ts'),
+            import('@yaks/cloudflare/app-scripts'),
           ])
           return relayAppAccount(env, env.CF_WORKERS_TOKEN, namespace(env), req)
         },

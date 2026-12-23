@@ -627,3 +627,12 @@ caller shows a person. Which names to buy, which records a zone holds and which
 Workers a deploy puts live belong to its callers:
 [@yaks/domains](../domains/README.md) asks `./registrar` for a registry, and
 [@yaks/admin](../admin/README.md) runs the box's commands.
+
+## Application scripts and resources
+
+`./app-scripts` reads, uploads and deletes scripts in a dispatch namespace and
+sets, lists and deletes their secret bindings. The uploader packages the entry
+module, application modules and metadata supplied by the platform.
+`./app-resources` finds, creates and deletes D1, R2 and Vectorize resources by
+the stable name reserved for the app's binding. Both use the account credential
+or the host's private account relay.

@@ -9,24 +9,32 @@ import type { Deferred } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
 import { lazy } from '@yaks/fp'
 import { type Env, hasScriptBrowser } from '../env.ts'
-import type { ScriptAttempt } from '../outlast.ts'
+import type { Evaluate } from '@yaks/code-mode'
+import type {
+  Lend,
+  Outbound,
+  ScriptAttempt,
+  ScriptTrace,
+  Tail,
+} from '@yaks/code-mode/worker-loader'
+import { caught } from '@yaks/workerd/defects'
 import { homeOf } from '../outlast-home.ts'
+import type { ScriptBill } from '../script-spend.ts'
 import { entered, shelved } from './object-runtime.ts'
 
-// What a script's Worker is lent (code-runtime.ts `Lend`), the same for a
-// script run in the request and a REPL's cell run in its object: egress for
-// its caller, the tail that settles its bill, and yak-browser's browser.
-export let lending = (env: Env): import('../code-runtime.ts').Lend => {
+// The Worker receives the same capabilities in a request and in a REPL cell:
+// scoped egress, a tail to settle the bill, and optional browser access.
+export let lending = (env: Env): Lend => {
   let services = loopback as {
     ScriptOutbound(
       opts: { props: { caller?: Caller; attempt?: ScriptAttempt } },
-    ): import('../code-runtime.ts').Outbound
+    ): Outbound
     ScriptTail(
       opts: { props: { call: string } },
-    ): import('../code-runtime.ts').Tail
+    ): Tail
     ScriptBrowser(
       opts: { props: { scope: string } },
-    ): import('../code-runtime.ts').Outbound
+    ): Outbound
   }
   return {
     outbound: (caller, attempt) =>
@@ -40,9 +48,7 @@ export let lending = (env: Env): import('../code-runtime.ts').Lend => {
   }
 }
 
-type Bridge = Parameters<
-  Parameters<typeof import('../code-runtime.ts').evaluator>[1]
->[0]
+type Bridge = Parameters<Evaluate>[1]
 
 /** A script's way back to its caller's tools, as the script's Worker calls
  * it over RPC. workerd runs such a call with no AsyncLocalStorage of the
@@ -71,12 +77,13 @@ export let bridging = (bridge: Bridge) => {
 let evaluating = (env: Env, loader: NonNullable<Env['LOADER']>) =>
   lazy(async () => {
     let [{ evaluator }, { reserveScript, browseScript }] = await Promise.all([
-      import('../code-runtime.ts'),
+      import('@yaks/code-mode/worker-loader'),
       import('../script-spend.ts'),
     ])
     let repls = env.REPLS
-    return evaluator(loader, bridging, {
+    return evaluator<ScriptBill>(loader, bridging, {
       lend: lending(env),
+      report: caught,
       permit: (bill) => reserveScript(env, bill),
       browse: (bill, work) => browseScript(env, bill, work),
       ...repls
@@ -121,8 +128,7 @@ export let scriptClasses = (): Record<string, Deferred> => ({
     let { settleScript } = await import('../script-spend.ts')
     let { call } = (ctx as { props: { call: string } }).props
     return {
-      tail: (events: import('../script-spend.ts').ScriptTrace[]) =>
-        settleScript(env, call, events),
+      tail: (events: ScriptTrace[]) => settleScript(env, call, events),
     }
   }),
 })

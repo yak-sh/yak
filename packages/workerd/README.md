@@ -723,6 +723,12 @@ global or package import. `conform.ts` checks those interfaces against
 `@cloudflare/workers-types`. Runtime dependencies are `@yaks/api`, `@yaks/graph`
 and `@yaks/host`.
 
+## App worker runner
+
+`@yaks/workerd/app-runner` adapts a Workers for Platforms dispatch namespace to
+`AppRunner`. The namespace hands each invocation's caller to the outbound Worker
+and applies the requested CPU and subrequest limits.
+
 ## Related packages
 
 [@yaks/api](../api/README.md) defines routes, errors, and subscriptions;

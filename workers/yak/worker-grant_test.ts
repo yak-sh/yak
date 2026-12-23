@@ -5,7 +5,7 @@
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import * as apps from './apps.ts'
-import { granting, owning } from './dispatch.ts'
+import { granting, owning } from '@yaks/platform/app-worker-grant'
 import { storeName } from './directory.ts'
 import {
   ADA,

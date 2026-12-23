@@ -15,6 +15,7 @@
 // is doing, where the tool has said (tool.ts `Ctx.doing`). The next
 // call with the same key joins a run still going, or is handed the answer of
 // one nobody heard, once, in place of running again.
+import type { ScriptAttempt } from '@yaks/code-mode/worker-loader'
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -78,7 +79,6 @@ export type Outlasts = {
 }
 
 /** Where an outlasting script records that it is about to change state. */
-export type ScriptAttempt = { object: string; id: string }
 export type ScriptRun = { attempt: ScriptAttempt; before(): Promise<void> }
 
 let heardFrom = async (

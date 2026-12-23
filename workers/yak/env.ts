@@ -1,3 +1,5 @@
+import type { CodeEvaluate, Loader, Repls } from '@yaks/code-mode/worker-loader'
+import type { ScriptBill } from './script-spend.ts'
 import type { PosterJobs, Stream } from '@yaks/platform/stream-posters'
 import type { Media } from '@yaks/platform/blob-posters'
 import type { ServingCopies } from './directory-copy.ts'
@@ -16,7 +18,7 @@ import type { ServingCopies } from './directory-copy.ts'
 import type { AppAccountRelay } from '@yaks/cloudflare/app-account'
 import type { Bucket, Multipart } from '@yaks/blob'
 import type { D1Like } from '@yaks/d1'
-import type { Dispatch, Fetcher } from '@yaks/platform/door'
+import type { Calling, Dispatch, Fetcher } from '@yaks/platform/door'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Meta } from '@yaks/platform/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
@@ -34,10 +36,6 @@ import type { Compile } from '@yaks/esbuild/file'
 // bindings out of env.ts, and where a request may be handed is the door's to
 // define (door.ts) so that a Store object can hold one without holding this.
 export type { Fetcher }
-
-/** An object host asks the kernel for app account operations. */
-export let hasAppAccount = (env: Env): boolean =>
-  !!(env.CF_WORKERS_TOKEN || env.APP_DISPATCH)
 
 // One inbound message, as Email Routing hands it to `email()` (facets/kernel-worker.ts).
 // The slice we read: who the envelope said it was from and for, the letter's
@@ -86,8 +84,8 @@ export type Vars = Partial<Env> & Record<string, unknown>
 export type Env = {
   // Connected account used for test-mode donations alongside live payments.
   STRIPE_SANDBOX_ACCOUNT?: string
-  LOADER?: import('./code-runtime.ts').Loader
-  CODE_MODE?: import('./code-runtime.ts').CodeEvaluate
+  LOADER?: Loader
+  CODE_MODE?: CodeEvaluate<ScriptBill>
   // Platform defects and triggered Store traces, through independent intake.
   ERRORS?: { send(rows: import('@yaks/graph').Bundle[]): Promise<void> }
   ENVIRONMENT?: string
@@ -248,6 +246,7 @@ export type Env = {
   // (tunnel.ts), which binds a VPC Service, so it also holds the Connectivity
   // Directory Bind role.
   DISPATCH?: Dispatch
+  APP_RUNNER?: import('@yaks/host/app-runner').AppRunner<Calling>
   APP_DISPATCH?: Fetcher & AppAccountRelay
   CF_WORKERS_TOKEN?: string
   // The account API is directed to the probe's Cloudflare stand-in in tests.
@@ -372,7 +371,7 @@ export type Env = {
   // the workerd probes.
   BROWSER?: Fetcher
   // yak-browser's `Session`: Cloudflare's browser as it is, lent to a script
-  // as its `env.BROWSER` (code-runtime.ts), which drives it with puppeteer.
+  // as its `env.BROWSER`, which the script drives with puppeteer.
   BROWSER_SESSION?: Fetcher
   BROWSER_MACHINES?: {
     getByName(name: string): import('@yaks/browser/machine').Relay
@@ -477,7 +476,7 @@ export type Env = {
   // refuses a REPL.
   REPLS?: {
     idFromName(name: string): unknown
-    get(id: unknown): ReturnType<import('./code-runtime.ts').Repls>
+    get(id: unknown): ReturnType<Repls<ScriptBill>>
   }
   // yak-esbuild, whose container compiles an app's TypeScript and npm imports
   // at deploy, and which strips TypeScript to JavaScript for the module walk

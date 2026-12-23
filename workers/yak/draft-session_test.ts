@@ -7,7 +7,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { stated } from './vocab.ts'
 import * as apps from './apps.ts'
-import { GRANT } from './dispatch.ts'
+import { GRANT } from '@yaks/platform/routes'
 import { SELF } from '@yaks/platform/app-worker-shim'
 import worker from '../../apps/printbound/worker.ts'
 import vocab from '../../apps/printbound/vocab.json' with { type: 'json' }

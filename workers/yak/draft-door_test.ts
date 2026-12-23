@@ -12,7 +12,8 @@ import {
   visit,
 } from './serving-data-probe.ts'
 import { appStore, storeName } from './directory.ts'
-import { GRANT, owning } from './dispatch.ts'
+import { GRANT } from '@yaks/platform/routes'
+import { owning } from '@yaks/platform/app-worker-grant'
 import { fetch } from './apps.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 

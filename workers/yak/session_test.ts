@@ -23,7 +23,8 @@ import {
   sign,
   verify,
 } from '@yaks/platform/token'
-import { GRANT as VISIT, granted, granting } from './dispatch.ts'
+import { GRANT as VISIT } from '@yaks/platform/routes'
+import { granted, granting } from '@yaks/platform/app-worker-grant'
 import { GRANT, tokenOf } from './grants.ts'
 import {
   browserOf,

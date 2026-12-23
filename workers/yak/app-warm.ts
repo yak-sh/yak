@@ -7,8 +7,9 @@
 import type { App, Space } from '@yaks/platform/directory-types'
 import { scriptOf, storeName } from './directory.ts'
 import type { Env } from './env.ts'
-import { nowhere, scriptName, start } from './dispatch.ts'
-import { WARMING } from '@yaks/platform/app-worker-shim'
+import { start } from './dispatch.ts'
+import { scriptName } from '@yaks/cloudflare/app-scripts'
+import { nowhere } from '@yaks/workerd/app-runner'
 import { ahead } from '@yaks/platform/door'
 import { wake } from './used.ts'
 import { refusals } from '@yaks/durable-object/resets'
@@ -50,14 +51,14 @@ export let warmApp = (
   warm.set(key, now)
   if (warm.size > MOST) warm.delete(warm.keys().next().value!)
   wake(env, storeName(space, app))
-  let { DISPATCH } = env
-  if (!DISPATCH || app.worker === '') return
+  let { DISPATCH, APP_RUNNER } = env
+  if ((!DISPATCH && !APP_RUNNER) || app.worker === '') return
   ahead(
     async () => {
       try {
-        let started = await start(env, DISPATCH, space, app)
+        let started = await start(env, space, app)
         refused.answered(key)
-        return started
+        return started ?? new Response(null)
       } catch (error) {
         if (nowhere(error)) {
           refused.answered(key)

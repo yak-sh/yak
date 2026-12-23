@@ -12,8 +12,9 @@ import {
   type Loader,
   type Running,
   workerCode,
-} from './code-runtime.ts'
+} from '@yaks/code-mode/worker-loader'
 import { LASTS } from './repl.ts'
+import type { ScriptBill } from './script-spend.ts'
 
 type Facet = { run(bridge: unknown): Promise<string> }
 export type ReplState = {
@@ -58,7 +59,7 @@ export class Repl {
   run(
     modules: Record<string, string>,
     bridge: unknown,
-    running: Omit<Running, 'repl'>,
+    running: Omit<Running<ScriptBill>, 'repl'>,
   ): Promise<string> {
     let turn = this.#queue.then(() => this.#cell(modules, bridge, running))
     this.#queue = turn.catch(() => {})
@@ -68,7 +69,7 @@ export class Repl {
   #cell(
     modules: Record<string, string>,
     bridge: unknown,
-    running: Omit<Running, 'repl'>,
+    running: Omit<Running<ScriptBill>, 'repl'>,
   ) {
     let { storage, facets } = this.#ctx
     return cells({

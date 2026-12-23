@@ -60,7 +60,7 @@ import {
   UNKNOWN,
 } from '../../packages/esbuild/container.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { ESM, type Module } from './dispatch.ts'
+import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
 import type { Env } from './env.ts'
 import { prefixOf } from './files.ts'
 import { r2Objects } from './lib/objects.ts'

@@ -27,23 +27,22 @@ import { tokenOf as grantToken } from './grants.ts'
 import { paging } from './page-token.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
+import { ahead, commandWorker, ran, workerBreak } from './dispatch.ts'
+import { carried } from '@yaks/platform/app-worker-modules'
 import {
-  ahead,
-  carried,
-  commandWorker,
   dropSecret,
-  granted,
-  granting,
-  itsApp,
   moduleType,
-  owning,
-  ran,
   scriptName,
   secrets,
   setSecret,
-  upload,
-  workerBreak,
-} from './dispatch.ts'
+} from '@yaks/cloudflare/app-scripts'
+import { upload } from './deploy_worker.ts'
+import {
+  granted,
+  granting,
+  itsApp,
+  owning,
+} from '@yaks/platform/app-worker-grant'
 import { SHIM, shim, WARMING } from '@yaks/platform/app-worker-shim'
 import { WORKER } from '@yaks/platform/files'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
@@ -399,6 +398,30 @@ let handedAuth = async (authorization: string) => {
   await ran(envOf(m.get), space, app, visit('/hook', { authorization }), who)
   return m.seen().headers.get('authorization')
 }
+
+test('a host can lend a runner without a dispatch namespace', async () => {
+  let env = envOf(() => {
+    throw new Error(
+      'the dispatch namespace was used instead of the lent runner',
+    )
+  })
+  env.APP_RUNNER = {
+    script: (name, { caller, cpuMs }) => ({
+      fetch: (request) => {
+        assertEquals(name, scriptName(app.store!))
+        assertEquals(caller.app, app.eid)
+        assertEquals(caller.person, who.person)
+        assertEquals(cpuMs, 50)
+        assertEquals(request.headers.get('x-yak-person'), who.person)
+        assertEquals(request.headers.get('cookie'), 'theme=dark')
+        return Promise.resolve(new Response('lent worker'))
+      },
+    }),
+  }
+  delete env.DISPATCH
+  let response = await ran(env, space, app, visit(), who)
+  assertEquals(await response?.text(), 'lent worker')
+})
 
 test("a sender's own Authorization reaches the worker as sent", async () => {
   for (

@@ -15,7 +15,8 @@ import {
 } from './probe.ts'
 import { COOKIE, seal, sign } from '@yaks/platform/token'
 import { browserOf, SESSION } from './session.ts'
-import { GRANT, granting } from './dispatch.ts'
+import { GRANT } from '@yaks/platform/routes'
+import { granting } from '@yaks/platform/app-worker-grant'
 import { link } from '@yaks/edge'
 import { instrumentEid } from '@yaks/platform/instrument'
 

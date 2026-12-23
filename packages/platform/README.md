@@ -1347,6 +1347,7 @@ provider subscriptions. `@yaks/platform/payment-doors` dispatches verified
 webhooks to the host's billing and selling handlers.
 `@yaks/platform/budget-door` reads and updates the space budget using the host's
 identity check and directory.
+
 ## App Worker configuration
 
 `@yaks/platform/app-worker-config` reads an app's Wrangler configuration,
@@ -1356,3 +1357,10 @@ retains retired classes until their owner confirms deletion.
 
 `@yaks/platform/app-worker-shim` generates and versions the entry module that
 provides the scoped `STORE`, `FILES`, and `APP` bindings.
+
+`@yaks/platform/app-worker-grant` issues and verifies the one-minute grants that
+scope those bindings to one app store.
+
+`@yaks/platform/app-worker-run` prepares page and command requests, then invokes
+the runner supplied by the host. It applies the app-worker deadlines and sends
+scoped grants without forwarding the visitor's platform credentials.

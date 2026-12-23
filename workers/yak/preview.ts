@@ -60,24 +60,21 @@ import {
   defect,
   within as observing,
 } from '@yaks/workerd/defects'
-import {
-  bearing,
-  carried,
-  drop,
-  granted,
-  grantee,
-  type Module,
-  ran,
-  upload,
-} from './dispatch.ts'
-import { bound, type Env, hasAppAccount } from './env.ts'
+import { carried } from '@yaks/platform/app-worker-modules'
+import { drop, hasAppAccount, type Module } from '@yaks/cloudflare/app-scripts'
+import { ran } from './dispatch.ts'
+import { grantee } from '@yaks/platform/app-worker-run'
+import { upload } from './deploy_worker.ts'
+import { bearing } from '@yaks/platform/routes'
+import { granted } from '@yaks/platform/app-worker-grant'
+import { bound, type Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
 import { BROWSED, WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, newest, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
-import { ours } from './asking.ts'
+import { ours } from '@yaks/platform/authorization'
 import { admin } from './tool.ts'
 import {
   type Compiled,
@@ -87,7 +84,7 @@ import {
   pageInputs,
   pagesPacked,
 } from './esbuild.ts'
-import { configured } from './deploy_worker.ts'
+import { configured } from '@yaks/platform/app-worker-config'
 import { baseOf } from '@yaks/platform/woven'
 import {
   page as pagePath,

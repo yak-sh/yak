@@ -309,6 +309,8 @@ export type Served = Host & {
 
 /** How a host is composed, beyond its roles. */
 export type ComposeOpts = {
+  /** Runner lent by an app-serving host. */
+  appRunner?: Host['appRunner']
   /** The config file this host was read from, which a restart it is asked
    * for reads the box's roles from. */
   path?: string
@@ -805,6 +807,7 @@ let composed = async (
         ],
       },
       host: {
+        appRunner: opts.appRunner,
         fetch: freshFetch(),
         notice: (call) =>
           remoteKnocks(

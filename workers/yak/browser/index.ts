@@ -1,7 +1,7 @@
 // yak-browser's entry: puppeteer over Cloudflare's browser, and axe-core's
 // browser bundle for the check, both in this Worker's script so only the
 // isolates that render a draft compile them. `Session` lends the browser as
-// it is to a script, which brings its own puppeteer (code-runtime.ts).
+// it is to a script, which brings its own puppeteer (@yaks/code-mode/worker-loader).
 import puppeteer from '@cloudflare/puppeteer'
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import axe from './axe.json' with { type: 'json' }

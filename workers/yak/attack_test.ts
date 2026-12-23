@@ -12,7 +12,7 @@ import { guess, mac, TRIES } from './signin.ts'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { COOKIE, CUT, sealedOld, verify } from '@yaks/platform/token'
 import { allowed, authorizing, type Kernel, kernel, signIn } from './probe.ts'
-import { granting } from './dispatch.ts'
+import { granting } from '@yaks/platform/app-worker-grant'
 import { SESSION } from './session.ts'
 
 let DAY = 86_400

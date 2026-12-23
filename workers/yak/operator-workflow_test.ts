@@ -1,4 +1,4 @@
-import { WARMING } from './dispatch.ts'
+import { WARMING } from '@yaks/platform/app-worker-shim'
 import { line } from '@yaks/query'
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'

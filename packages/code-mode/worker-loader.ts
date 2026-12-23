@@ -1,7 +1,7 @@
 // Cloudflare isolates each script. The host lends only the scoped tool
 // bridge, egress, and to a script that launches one, Cloudflare's browser.
-// A REPL's cell runs the same Worker as its REPL's facet (repl-object.ts).
-import { ENDED, type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
+// A REPL's cell runs the Worker as a facet of its REPL object.
+import { ENDED, type Evaluate, HOSTED_LIMITS } from './mod.ts'
 import type { Caller } from '@yaks/egress'
 import {
   jittered,
@@ -10,21 +10,22 @@ import {
   untouched,
 } from '@yaks/durable-object/resets'
 import { CallError } from '@yaks/tools/errors'
-import { caught } from '@yaks/workerd/defects'
-import type { ScriptBill, ScriptTrace } from './script-spend.ts'
-import type { ScriptAttempt } from './outlast.ts'
+
+export type ScriptBill = { call: string }
+export type ScriptTrace = { readonly cpuTime: number }
+export type ScriptAttempt = { object: string; id: string }
 
 export type Outbound = { fetch(req: Request): Promise<Response> }
 /** How a script is run: for whom, billed to whom, and in which REPL. */
-export type Running = {
+export type Running<Bill extends ScriptBill = ScriptBill> = {
   caller?: Caller
-  bill?: ScriptBill
+  bill?: Bill
   isolated?: boolean
   repl?: string
   attempt?: ScriptAttempt
 }
-export type CodeEvaluate = (
-  ...args: [...Parameters<Evaluate>, options?: Running]
+export type CodeEvaluate<Bill extends ScriptBill = ScriptBill> = (
+  ...args: [...Parameters<Evaluate>, options?: Running<Bill>]
 ) => ReturnType<Evaluate>
 export type Tail = { tail(events: ScriptTrace[]): Promise<void> }
 
@@ -76,11 +77,11 @@ export let workerCode = (
 })
 
 /** A REPL's object, which runs each of its cells. */
-export type Repls = (repl: string) => {
+export type Repls<Bill extends ScriptBill = ScriptBill> = (repl: string) => {
   run(
     modules: Record<string, string>,
     bridge: unknown,
-    running: Omit<Running, 'repl'>,
+    running: Omit<Running<Bill>, 'repl'>,
   ): PromiseLike<string> & Disposable
 }
 
@@ -89,17 +90,19 @@ type Bridge = Parameters<Evaluate>[1]
  * times the host's own work before the script runs. */
 type Lent = Omit<Bridge, 'prepare'>
 
-export type Hosting = {
+export type Hosting<Bill extends ScriptBill = ScriptBill> = {
   lend?: Lend
   /** hold a billed run's most CPU on its space's budget, returning the
    * release for a run never sent */
-  permit?: (bill: ScriptBill) => Promise<() => Promise<boolean>>
+  permit?: (bill: Bill) => Promise<() => Promise<boolean>>
   /** hold and charge a billed run's browser time, when it may launch one */
-  browse?: <T>(bill: ScriptBill, work: () => Promise<T>) => Promise<T>
-  repls?: Repls
+  browse?: <T>(bill: Bill, work: () => Promise<T>) => Promise<T>
+  repls?: Repls<Bill>
   /** how a resend of a run the runtime never started waits out its pause
    * (@yaks/durable-object/resets `jittered` by default) */
   pause?: (ms: number) => Promise<void>
+  /** Report an unexpected loader or reservation failure to the host. */
+  report?: (error: unknown, tags: { where: string }) => void
 }
 
 /** What a run hears when the runtime moved the object it ran in while it
@@ -107,17 +110,20 @@ export type Hosting = {
  * again, as only the caller can tell what it already changed. yaks.app
  * deploys many times a day, so the caller hears this is routine and not a
  * fault to report (an Operator filed one as `platform_bug`). */
-export let CUT = 'a yaks.app update restarted the script while it ran. ' +
+export let CUT: string =
+  'a yaks.app update restarted the script while it ran. ' +
   'Updates are routine, so this is not a fault to report. Tool calls ' +
   'and requests it made before then may have taken effect: check what ' +
   'changed, then run what is left in another code_mode call'
 let KEPT = '; the REPL keeps what its earlier cells kept'
 
-export let evaluator = (
+export let evaluator = <Bill extends ScriptBill>(
   loader: Loader,
   target: (bridge: Bridge) => Lent,
-  { lend = {}, permit, browse, repls, pause = jittered() }: Hosting = {},
-): CodeEvaluate =>
+  { lend = {}, permit, browse, repls, pause = jittered(), report }: Hosting<
+    Bill
+  > = {},
+): CodeEvaluate<Bill> =>
 async (modules, bridge, signal, running = {}) => {
   let { bill, repl } = running
   let release: (() => Promise<boolean>) | undefined
@@ -167,12 +173,12 @@ async (modules, bridge, signal, running = {}) => {
       /CPU time|memory limit|exceeded.*limit|subrequest|syntaxerror|syntax error|no such module/i
         .test(message)
     ) throw new CallError('script', message.slice(0, 1024))
-    caught(error, { where: 'code mode evaluator' })
+    report?.(error, { where: 'code mode evaluator' })
     throw error
   } finally {
     if (release && !sent) {
       await release().catch((error) =>
-        caught(error, { where: 'release script reservation' })
+        report?.(error, { where: 'release script reservation' })
       )
     }
   }

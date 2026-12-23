@@ -3,7 +3,7 @@ import { assert, assertEquals, assertMatch } from '@std/assert'
 import { bearerFor, connector, kernel, meta, signIn } from './probe.ts'
 import { browserOf } from './session.ts'
 import { HELLO } from './mcp-probe.ts'
-import { granting } from './dispatch.ts'
+import { granting } from '@yaks/platform/app-worker-grant'
 
 let eid = (value: unknown) =>
   typeof value == 'string' ? value : (value as { eid?: string })?.eid

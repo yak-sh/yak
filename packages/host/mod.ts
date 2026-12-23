@@ -1,5 +1,6 @@
 // The portable contract a host lends every plugin. Concrete hosts own drivers,
 // directories and resource lifetime; plugins see the graph and capabilities.
+import type { AppRunner } from './app-runner.ts'
 import type {
   Bundle,
   Eid,
@@ -95,6 +96,8 @@ export type MigrationMonitor = {
  * a `runs` factory is asked for its tools before there is a runner to run
  * them. */
 export interface Host {
+  /** Runs an installed app worker when this host serves apps. */
+  appRunner?: AppRunner<never>
   /** HTTP transport owned by this host; portable callers use standard fetch. */
   fetch?: typeof fetch
   /** Working directory on a host that has one. */

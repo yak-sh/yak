@@ -1,14 +1,14 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { retiredName } from '@yaks/platform/app-migrations'
+import { carried } from '@yaks/platform/app-worker-modules'
 import {
-  carried,
   drop,
   dropSecret,
   secrets,
   setSecret,
-  upload,
-} from './dispatch.ts'
+} from '@yaks/cloudflare/app-scripts'
+import { upload } from './deploy_worker.ts'
 import type { Env } from './env.ts'
 
 let env = { CF_ACCOUNT: 'acct', CF_WORKERS_TOKEN: 'test-token' } as Env

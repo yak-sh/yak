@@ -35,7 +35,8 @@ import { admin } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 // What a grant token opens with, so identity.ts knows to open it here.
-export let GRANT = 'yaks_'
+import { GRANT_PREFIX as GRANT } from '@yaks/platform/authorization'
+export { GRANT }
 export let CLI_GRANT = 'cli-grant'
 
 // The longest life anybody may ask for, and the one they get by asking for

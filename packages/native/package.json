@@ -5,15 +5,18 @@
   "exports": {
     ".": "./index.ts",
     "./paint": "./mod.ts",
-    "./remote": "./remote.ts"
+    "./remote": "./remote.ts",
+    "./app-runner": "./app-runner.ts"
   },
   "license": "Apache-2.0",
   "description": "Loads a kit-built app's view and store outside a browser and turns its Preact tree into native nodes that a host draws with its own widgets.",
   "dependencies": {
     "@yaks/dom": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/host": "0.2.43",
+    "@yaks/react": "0.2.43",
     "@yaks/ui": "0.2.43",
-    "sucrase": "3.35.1",
-    "@yaks/react": "0.2.43"
+    "sucrase": "3.35.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

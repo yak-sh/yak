@@ -4073,9 +4073,11 @@
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/tools@0.2.43",
             "npm:smol-toml@^1.9.1",
             "npm:wrangler@4.158.0"
           ]
@@ -4118,8 +4120,11 @@
       "packages/code-mode": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/durable-object@0.2.43",
+            "npm:@yaks/egress@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/vocab@0.2.43"
           ]
@@ -5330,6 +5335,8 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/dom@0.2.43",
+            "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/host@0.2.43",
             "npm:@yaks/react@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/ui@0.2.43",

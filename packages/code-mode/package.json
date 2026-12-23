@@ -6,15 +6,20 @@
     ".": "./mod.ts",
     "./source": "./source.ts",
     "./repl": "./repl.ts",
+    "./worker-loader": "./worker-loader.ts",
     "./vocab": "./vocab.ts"
   },
   "license": "Apache-2.0",
   "description": "Typed tool objects from a scoped registry, bounded short script execution and recorded nested calls through an isolated evaluator.",
   "dependencies": {
+    "@yaks/durable-object": "0.2.43",
+    "@yaks/egress": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@yaks/testing": "0.2.43"
+  }
 }

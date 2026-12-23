@@ -18,6 +18,14 @@ several tools, filter their answers and return only what it needs.
 - A **cell** is one script of a **REPL**, whose later cells see what earlier
   ones declared.
 
+## Worker Loader
+
+`@yaks/code-mode/worker-loader` provides an evaluator for Cloudflare's Worker
+Loader. The host supplies the Loader binding and the bridge exposed over RPC. It
+can also supply scoped egress, browser access, billing, and REPL objects. The
+evaluator retries an invocation only when the runtime says it did not start, and
+disposes the RPC call when the caller aborts.
+
 ## Run a script
 
 `catalog(registry)` preserves each provider and tool name as an object path, and

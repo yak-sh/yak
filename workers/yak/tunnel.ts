@@ -47,7 +47,10 @@ import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
-import { itsApp, namespace, nowhere, script } from './dispatch.ts'
+import { namespace } from '@yaks/cloudflare/app-scripts'
+import { appRunner, nowhere } from '@yaks/workerd/app-runner'
+import { script } from '@yaks/platform/app-worker-run'
+import { itsApp } from '@yaks/platform/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { resent } from '@yaks/cloudflare/api'
 import type { Answer } from './apps.ts'
@@ -245,7 +248,7 @@ let through = (
 async (out) => {
   if (!env.DISPATCH) return null
   try {
-    return await script(env.DISPATCH, gatewayOf(space.eid), app, who)
+    return await script(appRunner(env.DISPATCH), gatewayOf(space.eid), app, who)
       .fetch(out)
   } catch (e) {
     if (nowhere(e)) return null

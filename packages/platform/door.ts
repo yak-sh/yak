@@ -146,7 +146,7 @@ export type Fetcher = import('@yaks/workerd/fetch').Bound
 // what env.ts is made of, and naming this one from dispatch.ts made the whole
 // of that module — and everything it reaches — part of the type graph of
 // anything that reads `Env`. That is the same reason `Fetcher` is here.
-export type Dispatch = import('@yaks/platform/app-outbound').Dispatch<Calling>
+export type Dispatch = import('@yaks/workerd/app-runner').Dispatch<Calling>
 
 /** What the dispatch namespace hands its outbound Worker for every fetch a
  * script makes: who calls out (@yaks/egress `Caller`), and when the request

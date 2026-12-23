@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-runner": "./app-runner.ts",
     ".": "./mod.ts",
     "./assembly": "./assembly.ts",
     "./roles": "./roles.ts",

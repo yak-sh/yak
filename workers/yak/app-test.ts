@@ -40,7 +40,7 @@ import { refuse, str } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
-import { configured } from './deploy_worker.ts'
+import { configured } from '@yaks/platform/app-worker-config'
 import { clock } from './timing.ts'
 
 // A test's call to the branch: a query or bundles, answered as the Worker

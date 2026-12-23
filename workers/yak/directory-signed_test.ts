@@ -18,7 +18,7 @@ import {
   signedDirectory,
   STALL,
 } from './directory-copy.ts'
-import { GRANT } from './dispatch.ts'
+import { GRANT } from '@yaks/platform/routes'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { Store } from './graph.ts'

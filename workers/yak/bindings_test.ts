@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertNotEquals } from '@std/assert'
-import { resourceName } from './bindings.ts'
+import { resourceName } from '@yaks/cloudflare/app-resources'
 
 test('app resources keep production names and isolate staging copies', async () => {
   let store = 'one/app.abc123'

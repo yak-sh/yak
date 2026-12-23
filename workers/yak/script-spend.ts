@@ -9,12 +9,15 @@ import { line } from '@yaks/query'
 import { meta } from './speaks.ts'
 import { browserDollars, scriptDollars } from '@yaks/platform/meter'
 import type { Space } from '@yaks/platform/directory-types'
+import type {
+  ScriptBill as Bill,
+  ScriptTrace,
+} from '@yaks/code-mode/worker-loader'
 import type { Env } from './env.ts'
 import { onHold, reserved, settled } from './model-spend.ts'
 import { refuse } from '@yaks/tools/arguments'
 
-export type ScriptBill = { space: Space; person: string; call: string }
-export type ScriptTrace = { readonly cpuTime: number }
+export type ScriptBill = Bill & { space: Space; person: string }
 
 /** How many scripts one space runs at once. */
 export let RUNS = 4

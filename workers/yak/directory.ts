@@ -1,3 +1,4 @@
+export { appUrl as url } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { builtIn, roleLevel } from '@yaks/member'
@@ -137,7 +138,7 @@ import { priceOf } from '@yaks/platform/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/platform/dashboard'
 import type { Tunnel } from '@yaks/tunnel/hosted'
-import { type Host as HostEnv, spaceHost } from '@yaks/platform/host'
+import { type Host as HostEnv } from '@yaks/platform/host'
 import { type Upstream, upstreamOf } from '@yaks/platform/upstream'
 import { type Actor, type Bundle, mint, type Tx } from '@yaks/graph'
 import {
@@ -1906,8 +1907,6 @@ export let mailbox = (space: Space, app: App, env: HostEnv = {}) =>
 // has, and everything that says one out loud reads it from one place: the
 // tools, and the letter that names what deleting a space would destroy
 // (erase.ts).
-export let url = (space: Space, app: App, env: HostEnv = {}) =>
-  `https://${spaceHost(env, space.slug)}/` + (app.home ? '' : `${app.slug}/`)
 
 /**
  * Moving the front page, as the bundles that do it (T-34227): the word comes

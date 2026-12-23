@@ -140,7 +140,8 @@ import { reveal, SECRET } from '@yaks/secrets'
 import { appStore, directory, scriptOf, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
-import { bound, type Env, hasAppAccount } from './env.ts'
+import { bound, type Env } from './env.ts'
+import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import { ceilings } from '@yaks/platform/plans'
 import { atCeiling } from '@yaks/platform/standing'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
@@ -438,7 +439,9 @@ export let rebind = async (
   connections = ctxOf(env),
 ) => {
   if (!hasAppAccount(env) || !vaulted(env)) return
-  let { dropSecret, secrets, setSecret } = await import('./dispatch.ts')
+  let { dropSecret, secrets, setSecret } = await import(
+    '@yaks/cloudflare/app-scripts'
+  )
   let script = scriptOf(space, app)
   let had = await secrets(env, script)
   if (!had) {

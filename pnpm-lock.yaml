@@ -1425,12 +1425,18 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
@@ -1521,6 +1527,12 @@ importers:
 
   packages/code-mode:
     dependencies:
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/egress':
+        specifier: 0.2.43
+        version: link:../egress
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -1533,6 +1545,10 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
 
   packages/connections:
     dependencies:
@@ -4256,6 +4272,12 @@ importers:
       '@yaks/dom':
         specifier: 0.2.43
         version: link:../dom
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react

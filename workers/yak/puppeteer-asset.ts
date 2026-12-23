@@ -1,4 +1,4 @@
-// What a script's `browser.launch()` runs (code-runtime.ts): puppeteer, made
+// What a script's `browser.launch()` runs (@yaks/code-mode/worker-loader): puppeteer, made
 // once at deploy for a Dynamic Worker, served as `_puppeteer.js` among the
 // kernel's assets and read only by a script that browses. Its browser builds
 // leave nothing for the Worker to provide but `node:buffer`.

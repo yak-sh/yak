@@ -7,7 +7,8 @@ import { mint } from '@yaks/graph'
 import type { Env } from './env.ts'
 import { client, connector, fresh } from './probe.ts'
 import { directoryOf, storeName } from './directory.ts'
-import { GRANT, owning } from './dispatch.ts'
+import { GRANT } from '@yaks/platform/routes'
+import { owning } from '@yaks/platform/app-worker-grant'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)
