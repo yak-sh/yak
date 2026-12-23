@@ -910,6 +910,7 @@ let noticed = (
   c: Clock,
 ): Promise<Notice | undefined> => {
   let heard = c.time('roster', () => rostered(ctx.env, ctx.person, asked))
+  let { activity: _, ...held } = asked
   background(heard.then(() => {}, () => {}))
   return heard.then(({ line, notices, replies }) =>
     line
@@ -918,8 +919,7 @@ let noticed = (
         said: () =>
           background(
             said(ctx.env, ctx.person, {
-              ...asked,
-              activity: undefined,
+              ...held,
               notices,
               replies,
             }).catch((

@@ -242,7 +242,8 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
         tail = tail.then(() => out.write(bytes.encode(said)))
           .catch(() => drop(held))
       },
-      end: () => void out.close().catch(() => {}),
+      // What was sent before the end still arrives.
+      end: () => void tail.then(() => out.close()).catch(() => {}),
     }
     return { held, readable }
   }
