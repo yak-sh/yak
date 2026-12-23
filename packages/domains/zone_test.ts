@@ -371,6 +371,38 @@ test('a zone pending 25 days is removed, and the owners told', async () => {
   equal(k.rows.at(-1), { entity: { eid: 'row' }, domain_zone: null })
 })
 
+test('a zone that was live and moved away is left, however old', async () => {
+  let k = keeping({ ...zone, activated: true, made: made(40) })
+  equal(await kept(k.p, about, now), 'waiting')
+  equal([k.did, k.told], [[], []])
+})
+
+test('a zone the provider dropped is not called one never switched', async () => {
+  let k = keeping()
+  equal(await kept(k.p, about, now), 'removed')
+  equal(k.did, [])
+  equal(k.told, ['space-a: ada.com is no longer connected'])
+  equal(k.rows.at(-1), { entity: { eid: 'row' }, domain_zone: null })
+})
+
+test('a zone the domain already names is not removed under it', async () => {
+  let k = keeping({ ...zone, made: made(26) })
+  let resolve = dns({
+    name: 'ada.com',
+    type: 2,
+    data: 'ada.ns.cloudflare.com.',
+  })
+  equal(await kept({ ...k.p, resolve }, about, now), 'waiting')
+  equal([k.did, k.told], [[], []])
+})
+
+test('a zone is not removed where DNS does not say who has it', async () => {
+  let k = keeping({ ...zone, made: made(26) })
+  let resolve: Resolve = () => Promise.resolve({ Status: 2 })
+  equal(await kept({ ...k.p, resolve }, about, now), 'waiting')
+  equal([k.did, k.told], [[], []])
+})
+
 test('a zone still inside its 25 days is left waiting', async () => {
   let k = keeping({ ...zone, made: made(24) })
   equal(await kept(k.p, about, now), 'waiting')

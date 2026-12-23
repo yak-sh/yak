@@ -20,13 +20,14 @@ import { CallError } from '@yaks/tools/errors'
 import { hasMx, plain, type Reply, type Resolve, type Type } from './doh.ts'
 import type { Rec } from './mod.ts'
 
-/** A zone as its provider holds it: whether the provider has seen the
- * domain's nameservers change to its own (`active`), the `nameservers` it gave
- * for the domain, the registrar the domain is held at, where it knows, and
- * when the zone was `made`. */
+/** A zone as its provider holds it: whether the provider sees the domain
+ * naming its nameservers now (`active`) and whether it ever has
+ * (`activated`), the `nameservers` it gave for the domain, the registrar the
+ * domain is held at, where it knows, and when the zone was `made`. */
 export type Standing = {
   id: string
   active: boolean
+  activated?: boolean
   nameservers: string[]
   registrar?: string
   /** when the zone was made */
@@ -519,17 +520,30 @@ export type Note = { subject: string; body: string }
 export let putAway = (domain: string): Note => ({
   subject: `${domain} was not connected`,
   body: `We got ${domain} ready to move to us 25 days ago, and its ` +
-    'nameservers have not been changed since, so we have put that setup ' +
-    `away. Nothing about ${domain} has changed: it works as it did.\n\n` +
+    'nameservers have not been changed to ours, so we have put that setup ' +
+    `away. That changes nothing about ${domain}: it works as it did.\n\n` +
     `To connect it, reply to this email or ask your Operator to connect ` +
     `${domain} again.`,
 })
 
+/** The note for a domain whose zone the provider no longer has. A zone that
+ * moved away and one never switched to are both dropped, and nothing here
+ * tells them apart, so it says neither. */
+export let dropped = (domain: string): Note => ({
+  subject: `${domain} is no longer connected`,
+  body: `The DNS setup we had for ${domain} is gone, so it is no longer ` +
+    'connected. That usually follows a while without the domain using our ' +
+    'nameservers.\n\nTo connect it again, reply to this email or ask your ' +
+    `Operator to connect ${domain}. Set the nameservers you are given then, ` +
+    'which may not be the ones from before.',
+})
+
 /** Keep one connected domain with nobody looking, at `now` (ms): put its site
- * on its zone once the zone is active; and where the zone has waited 25 days
- * for its nameservers, or the provider no longer has it, remove it, take
- * `domain_zone` off the row and `tell` the space's owners. Answers what it
- * did. */
+ * on its zone once the zone is active. A zone never active that has waited 25
+ * days for its nameservers is removed, unless the domain names them by now.
+ * One that has been active is left for its provider to keep or drop. Once a
+ * zone is gone, removed here or by its provider, take `domain_zone` off the
+ * row and `tell` the space's owners. Answers what it did. */
 export let kept = async (
   p: SettlePorts & { tell: (space: string, note: Note) => Promise<void> },
   { eid, name, space }: { eid: string; name: string; space: string },
@@ -541,11 +555,22 @@ export let kept = async (
     await settled(p, { name: domain, space }, zone, await p.zones.list(zone.id))
     return 'settled'
   }
+  // One that was live is no setup that never finished.
+  if (zone?.activated) return 'waiting'
   if (zone && now - Date.parse(zone.made ?? '') <= STALE) return 'waiting'
   // A zone that does not say when it was made is not known to be stale.
   if (zone && !zone.made) return 'waiting'
-  if (zone) await p.zones.remove(zone.id)
+  if (zone) {
+    // A domain can have switched before its provider sees it, and removing
+    // the zone then takes it off the air. A failed lookup does not say it
+    // hasn't.
+    let ours = new Set(zone.nameservers.map(plain))
+    let ns = await p.resolve(domain, 'NS')
+    let named = read(ns, domain, 'NS').some((r) => ours.has(r.content))
+    if (named || ![0, 3].includes(ns.Status)) return 'waiting'
+    await p.zones.remove(zone.id)
+  }
   await p.graph.apply([{ entity: { eid }, domain_zone: null }])
-  await p.tell(space, putAway(domain))
+  await p.tell(space, zone ? putAway(domain) : dropped(domain))
   return 'removed'
 }

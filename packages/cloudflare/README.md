@@ -131,7 +131,7 @@ is how renewal happens) and `zone` (from `./zones`). `answered(response)` in
 zone for a name, made `full` where there is none; `standing(a, name)` reads it
 as
 `{id, status, name_servers, original_name_servers, original_registrar,
-created_on}`,
+created_on, activated_on}`,
 or null. By a zone's id, with any token allowed on it: `removed(a, id)` deletes
 it, answering whether there was one; `scanned(a, id)` asks for Cloudflare's
 quick scan, waits while it finds more and adds what it found to the zone
@@ -143,11 +143,12 @@ and content and never by a stored id. The scan looks only at common names (the
 apex, `www`, `mail` and the like), so its caller compares the zone with live DNS
 afterwards. Cloudflare's limits: 25 zones added per 10 minutes; past 50 zones,
 an account with more pending zones than active ones is blocked from adding more,
-and a third party's testing finds an API token refused well before 50; a pending
-zone on the Free plan is deleted after 28 days; 200 records in a Free zone;
-1,200 API requests per 5 minutes. `provider(a)` fills @yaks/domains' `Zones`
-port with these; its `make` throws that port's `Full` when Cloudflare says the
-account may add no more zones.
+and a third party's testing finds an API token refused well before 50; on the
+Free plan a pending zone is deleted after 28 days and a moved one 7 days after
+it is marked moved; 200 records in a Free zone; 1,200 API requests per 5
+minutes. `provider(a)` fills @yaks/domains' `Zones` port with these; its `make`
+throws that port's `Full` when Cloudflare says the account may add no more
+zones.
 
 `./hostnames`: Cloudflare for SaaS custom hostnames on one zone
 (`{zone, token, api?}`), the way a person's own domain is served: `custom` looks

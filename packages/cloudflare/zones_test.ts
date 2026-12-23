@@ -170,6 +170,7 @@ test('a zone stands as Cloudflare has it, and a name with none is null', async (
     original_name_servers: ['ns1.old.example'],
     original_registrar: 'namecheap, inc.',
     created_on: '2026-12-01T00:00:00Z',
+    activated_on: null,
   })
   assertEquals(await standing(cf.account, 'nobody.com'), null)
   // Another account's zone of that name is not this account's.
@@ -294,7 +295,7 @@ test("a refusal is thrown in Cloudflare's words with its status", async () => {
 let holds = (
   cf: ReturnType<typeof cloudflare>,
   name: string,
-  status: 'pending' | 'active',
+  status: 'pending' | 'active' | 'moved',
   days: number,
 ) =>
   cf.zones.set(name, {
@@ -336,6 +337,17 @@ let connect = (
   }).find((t) => t.name == 'domain_connect')!
   return tool.run(null, { hostname: 'ada.com' })
 }
+
+test('a zone Cloudflare ever activated says so, moved or not', async () => {
+  let cf = cloudflare()
+  let { standing } = provider(cf.account)
+  holds(cf, 'new.com', 'pending', 40)
+  holds(cf, 'old.com', 'moved', 40)
+  assertEquals((await standing('new.com'))!.activated, undefined)
+  assertEquals((await standing('old.com'))!.activated, true)
+  cf.zones.get('new.com')!.activated_on = '2026-12-01T00:00:00Z'
+  assertEquals((await standing('new.com'))!.activated, true)
+})
 
 test("domain_connect leaves other spaces' zones, active or pending past 25 days", async () => {
   let cf = cloudflare()

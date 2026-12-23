@@ -14,7 +14,9 @@
 //   blocked from adding more (developers.cloudflare.com/fundamentals/
 //   manage-domains/add-multiple-sites-automation), and a third party finds a token
 //   refused well before 50 ({@link provider}'s `make`);
-// - a pending zone on the Free plan is deleted after 28 days;
+// - on the Free plan, a pending zone is deleted after 28 days and a moved one
+//   7 days after it is marked moved (developers.cloudflare.com/dns/
+//   zone-setups/reference/domain-status, read 2026-12-23);
 // - 200 records in a Free zone;
 // - 1,200 API requests per 5 minutes for a token.
 //
@@ -63,7 +65,8 @@ export type Listed =
   >
 
 /** A zone as it stands at Cloudflare: `pending` until the domain's registrar
- * names `name_servers`, then `active`; `moved` once it names others again. */
+ * names `name_servers`, then `active`; `moved` once it names others again.
+ * `activated_on` is when it was last made active, or null. */
 export type Standing = {
   id: string
   status: string
@@ -71,6 +74,7 @@ export type Standing = {
   original_name_servers: string[] | null
   original_registrar: string | null
   created_on: string
+  activated_on: string | null
 }
 
 let sent = async (a: Access, path: string, init: RequestInit = {}) =>
@@ -133,6 +137,7 @@ export let standing = async (
       original_name_servers: z.original_name_servers ?? null,
       original_registrar: z.original_registrar ?? null,
       created_on: z.created_on,
+      activated_on: z.activated_on ?? null,
     }
     : null
 }
@@ -323,6 +328,7 @@ export let provider = (
       ? {
         id: z.id,
         active: z.status == 'active',
+        ...z.activated_on || z.status == 'moved' ? { activated: true } : {},
         nameservers: z.name_servers,
         ...z.original_registrar ? { registrar: z.original_registrar } : {},
         made: z.created_on,

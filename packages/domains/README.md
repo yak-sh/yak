@@ -357,11 +357,12 @@ the pure core of that. DNS lookups come in as the `Resolve` of `./doh`, and the
 DNS provider holding the zones as the `Zones` port, which @yaks/cloudflare/zones
 fills.
 
-- `Zones`: `standing(name)` (the zone's id, whether it is `active`, its
-  `nameservers` and the domain's `registrar`), `make(name)` (a `Standing`, or
-  `{ held: true }` for a domain another account will not release; it throws
-  `Full` where the account takes no more), `remove(id)`, `scan(id)`, `list(id)`,
-  `write(id, records)` and `unwrite(id, records)`.
+- `Zones`: `standing(name)` (the zone's id, whether it is `active` and whether
+  it ever was (`activated`), its `nameservers` and the domain's `registrar`),
+  `make(name)` (a `Standing`, or `{ held: true }` for a domain another account
+  will not release; it throws `Full` where the account takes no more),
+  `remove(id)`, `scan(id)`, `list(id)`, `write(id, records)` and
+  `unwrite(id, records)`.
 - `surveyed(resolve, domain)`: the live records worth keeping, as
   `{ records, email, dnssec }`: at the bare name MX, TXT, A, AAAA and CAA;
   `www`, `mail`, `autodiscover` and `autoconfig`; `_dmarc`; and the DKIM names
@@ -395,9 +396,13 @@ fills.
   and the zone's MX and TXT records DNS no longer answers (`mail.gone`). It runs
   `settled` when the zone is active.
 - `kept(ports, {eid, name, space}, now)`: the same with nobody looking, run
-  hourly by the host over `.domain_zone` rows. An active zone is settled; one
-  pending past 25 days (`STALE`) is removed, `domain_zone` taken off its row,
-  and the space's owners told (`putAway`).
+  hourly by the host over `.domain_zone` rows. An active zone is settled. One
+  that has been active and is not now is left as it is, for the provider to drop
+  in its own time. One never active and pending past 25 days (`STALE`) is
+  removed, unless the domain names its nameservers by now, with `domain_zone`
+  taken off its row and the space's owners told (`putAway`). Where the provider
+  no longer has the zone, `domain_zone` comes off and the owners are told that
+  (`dropped`).
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
   rows `planned` gives: `www.<domain>` serving and the bare name sending to it.
   Where the account takes no more zones, the caller is told so and the host's
