@@ -31,6 +31,12 @@ export let connectedWork = (
 
 let AWAY = new Set(['no_tunnel', 'no_gateway', 'unreached'])
 
+// A relay a restart cuts short is sent again: four tries, 1 s, 2 s and 4 s
+// apart. The handover restart that cut the 2026-12-20 relays lasted a few
+// seconds (commit 2027bf26a0), and a retry after it finds the box back.
+let TRIES = 4
+let BACKOFF = (attempt: number): number => 1000 * 2 ** (attempt - 1)
+
 // What a machine's refusal says: the tunnel's `{error: {code, message}}`, or a
 // host door's `{error, message}` (@yaks/api `refusal`, or a route's own words).
 type Answer = {
@@ -50,8 +56,8 @@ let wordsOf = (answer: Answer | null): string => {
     .slice(0, 200)
 }
 
-/** Hand the observation to the owner's graph through an authorized transport. */
-export let relayWork = async (
+/** One send of the observation, and what the machine answers to it. */
+let sendWork = async (
   machine: typeof fetch,
   work: Observation,
 ): Promise<void> => {
@@ -74,5 +80,24 @@ export let relayWork = async (
         said ? `: ${said}` : ''
       }`,
     )
+  }
+}
+
+/** Hand the observation to the owner's graph through an authorized transport.
+ * A send that is refused or cut short is tried again: the observation keeps
+ * its id, and the machine keeps the newest copy (@yaks/session keepActivity).
+ * Only the last failure is thrown, so a relay that recovers reports nothing. */
+export let relayWork = async (
+  machine: typeof fetch,
+  work: Observation,
+  wait: (attempt: number) => number = BACKOFF,
+): Promise<void> => {
+  for (let attempt = 1;; attempt++) {
+    try {
+      return await sendWork(machine, work)
+    } catch (error) {
+      if (attempt >= TRIES) throw error
+      await new Promise((done) => setTimeout(done, wait(attempt)))
+    }
   }
 }
