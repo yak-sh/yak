@@ -47,6 +47,7 @@ import { fileFields, fileParams, type Receive } from '@yaks/blob/files'
 import {
   CallError,
   type CommandRef,
+  commandRef,
   REFUSAL_CODE,
   REFUSAL_COMMANDS,
   refusalWords,
@@ -766,7 +767,8 @@ export let server = (
     }
     if (!admitted || !t || t.name != name || !callable(t)) {
       settled({ call: asked, started }, { state: 'refused', code: 'tool' })
-      let err = new ProtocolError(-32602, `Tool ${name} not found`)
+      let data: Record<string, unknown> = {}
+      let err = new ProtocolError(-32602, `Tool ${name} not found`, data)
       let refusal = { code: 'tool', said: err.message }
       await hear(err, refusal, asked, name)
       let warned = await advice(asked, name, refusal)
@@ -777,9 +779,24 @@ export let server = (
         ? meant.map(toolName)
         : nearest(name, tools().map(toolName), 3, { fallback: true })
       let hint = near.length
-        ? `Try ${near.join(', ')}. Call tools/list for the full list.`
+        ? refusalWords(
+          'Try ',
+          ...near.flatMap((n, i) => [
+            ...(i ? [', '] : []),
+            commandRef(n),
+          ]),
+          '. Call tools/list for the full list.',
+        )
         : undefined
-      err.message = [err.message, hint, warned].filter(Boolean).join('\n')
+      let message = refusalWords(
+        'Tool ',
+        commandRef(name),
+        ' not found',
+        ...(hint ? ['\n', hint] : []),
+        ...(warned ? ['\n', warned] : []),
+      )
+      err.message = message.text
+      data[REFUSAL_COMMANDS] = message.commands
       throw err
     }
     // A refusal carries news too. Start the lookup beside the tool and

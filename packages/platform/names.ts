@@ -2,6 +2,7 @@
 // a space's or an app's slug, the store its directory lives in, and the paths
 // a client posts to that are not an app's.
 import { CLOSE, score } from '@yaks/names'
+import { refusalWords } from '@yaks/tools/errors'
 
 /** The platform's own host. A deployment may stand at another (workers/yak
  * host.ts `apex`); the product is always called this. */
@@ -42,16 +43,28 @@ export let appList = (space?: string): string =>
 export let fileTrashNext = (
   target: { space: string; app: string },
   options?: { spaceTrashed?: boolean; live?: { space: string; app: string } },
-): string =>
-  (options?.live
-    ? `If you meant the current app, retry with ${
-      JSON.stringify(options.live)
-    } as the target. `
-    : '') +
-  `Skip ${target.space}/${target.app} in a batch. To work on it, wait until it is restored before retrying. ` +
-  (options?.spaceTrashed
-    ? `Use ${appList()} to find another active app.`
-    : `${appList(target.space)} lists active app slugs and trash eids.`)
+) =>
+  refusalWords(
+    options?.live
+      ? `If you meant the current app, retry with ${
+        JSON.stringify(options.live)
+      } as the target. `
+      : '',
+    `Skip ${target.space}/${target.app} in a batch. To work on it, wait until it is restored before retrying. `,
+    options?.spaceTrashed ? 'Use ' : '',
+    {
+      text: appList(options?.spaceTrashed ? undefined : target.space),
+      commands: [{
+        start: 0,
+        end: appList(options?.spaceTrashed ? undefined : target.space).length,
+        name: 'app_list',
+        args: options?.spaceTrashed ? {} : { space: target.space },
+      }],
+    },
+    options?.spaceTrashed
+      ? ' to find another active app.'
+      : ' lists active app slugs and trash eids.',
+  )
 
 /** The calls for a new app, starting with a staged index.html. */
 export let firstDeploy = (space: string, slug: string): string =>

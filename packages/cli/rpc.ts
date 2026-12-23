@@ -25,7 +25,11 @@ export let PROTOCOL = '2025-06-18'
 /** The server said no: a transport failure, or a JSON-RPC error, whose
  * code it carries. */
 export class Refused extends Error {
-  constructor(message: string, readonly code?: number | string) {
+  constructor(
+    message: string,
+    readonly code?: number | string,
+    readonly data?: unknown,
+  ) {
     super(message)
   }
 }
@@ -131,7 +135,7 @@ export let rpc = (door: Door): Rpc => {
       : text
     let reply: {
       result?: Record<string, unknown>
-      error?: { code: number | string; message: string }
+      error?: { code: number | string; message: string; data?: unknown }
     }
     try {
       reply = JSON.parse(said)
@@ -149,7 +153,9 @@ export let rpc = (door: Door): Rpc => {
           : SIGN_IN,
       )
     }
-    if (reply.error) throw new Refused(reply.error.message, reply.error.code)
+    if (reply.error) {
+      throw new Refused(reply.error.message, reply.error.code, reply.error.data)
+    }
     if (!reply.result) throw new Refused(`${door.url} said ${r.status}`)
     return reply.result
   }

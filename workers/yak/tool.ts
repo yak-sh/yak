@@ -20,7 +20,11 @@ import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { appRoleStanding } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
-import { CallError } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef as call,
+  refusalWords as words,
+} from '@yaks/tools/errors'
 import { trashAdvice } from '@yaks/platform/directory'
 import { EID, refuse, str, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
@@ -29,13 +33,10 @@ import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
 import * as AIM from '@yaks/platform/aim'
 import { addressOf } from '@yaks/platform/query-line'
-import { spaceRestoreHint } from '@yaks/platform/erase'
 import {
-  appList,
   closestApps,
   fileAppMatches,
   fileTrashNext,
-  firstDeploy,
   rankedApps,
   RESERVED,
   SLUG,
@@ -368,22 +369,57 @@ export let notMember = async (
   return new CallError(
     'access',
     `${as ? `${as} is not` : 'not'} a member of ${space.slug}.`,
-    (choices.length
-      ? `Retry with ${choices.sort().join(' or ')} as the target. `
-      : '') +
-      `${await yours(ctx, seats, fileAdvice)} ` +
-      'If you have access through another account, make the call as that ' +
-      "account: reconnect with it, or name it with the yak CLI's --as. " +
-      'A support or admin agent never takes a seat: it makes the call as ' +
-      'the platform admin (--as admin@bot.yak.sh), who acts in every space ' +
-      `as its owner. To get access to ${space.slug}, ask an owner to invite you with member_add ` +
-      JSON.stringify({
+    words(
+      choices.length
+        ? `Retry with ${choices.sort().join(' or ')} as the target. `
+        : '',
+      await yours(ctx, seats, fileAdvice),
+      ' If you have access through another account, make the call as that ' +
+        "account: reconnect with it, or name it with the yak CLI's --as. " +
+        'A support or admin agent never takes a seat: it makes the call as ' +
+        'the platform admin (--as admin@bot.yak.sh), who acts in every space ' +
+        `as its owner. To get access to ${space.slug}, ask an owner to invite you with `,
+      call('member_add', {
         space: space.slug,
         email: '<your sign-in email>',
         role: write == 'owner' ? 'owner' : write ? 'editor' : 'viewer',
-      }) + '. Accept the invitation, then retry the original call.',
+      }),
+      '. Accept the invitation, then retry the original call.',
+    ),
   )
 }
+
+let cited = (text: string, name: string, args?: Record<string, unknown>) => ({
+  text,
+  commands: [{ start: 0, end: text.length, name, args }],
+})
+
+let appList = (space?: string) =>
+  cited(
+    space ? `app_list(space: '${space}')` : 'app_list()',
+    'app_list',
+    space ? { space } : {},
+  )
+
+let firstDeploy = (space: string, slug: string) =>
+  words(
+    `For a first deploy in ${space}, create the app and its starter file with `,
+    cited(
+      'app_new ' + JSON.stringify({ space, slug, title: slug }),
+      'app_new',
+      { space, slug, title: slug },
+    ),
+    '. Use ',
+    call('app_files'),
+    ' to write your files, then release them with ',
+    cited(
+      'app_deploy ' +
+        JSON.stringify({ space, app: slug, message: 'First release' }),
+      'app_deploy',
+      { space, app: slug, message: 'First release' },
+    ),
+    '.',
+  )
 
 // The spaces the caller holds a seat in and the exact next call naming one:
 // the nearest to what they `named`, or, naming nothing, their own. A name
@@ -402,17 +438,23 @@ let yours = async (
     let pick = named
       ? nearest(named, slugs, 1)[0]
       : open.find((s) => s.own)?.space.slug ?? slugs.toSorted()[0]
-    let every = `call ${appList()} with no arguments to see every app in them.`
-    return `Your spaces are ${listed(slugs)}. ` +
-      (pick
-        ? `Retry with space: ${JSON.stringify(pick)}, or ${every}`
-        : `None is named like ${named}; ${every}`)
+    return words(
+      `Your spaces are ${listed(slugs)}. `,
+      pick
+        ? `Retry with space: ${JSON.stringify(pick)}, or `
+        : `None is named like ${named}; `,
+      'call ',
+      appList(),
+      ' with no arguments to see every app in them.',
+    )
   }
   return mine.length
-    ? `Your spaces are in the trash. Call ${appList()} to see them.`
-    : `You are a member of no space yet. Call ${appList()} to open your own space, ` +
-      'sign up at ' +
-      "https://yaks.app, or accept an invitation to someone's space."
+    ? words('Your spaces are in the trash. Call ', appList(), ' to see them.')
+    : words(
+      'You are a member of no space yet. Call ',
+      appList(),
+      " to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.",
+    )
 }
 
 // The space's Operator store, which a caller names as an app called
@@ -503,25 +545,31 @@ export let noApp = async (
       other.map(({ space, app }) => `${space.slug}/${app.slug}`),
     )
   let first = build && typeof slug == 'string' && SLUG.test(slug)
-    ? (exact.length
-      ? ''
-      : ' No other space you can use for this call has that slug.') +
-      (build.create && !renamed && !home && !space.trashed &&
-          !RESERVED.has(slug)
-        ? ` ${firstDeploy(space.slug, slug)}`
-        : '')
+    ? words(
+      exact.length
+        ? ''
+        : ' No other space you can use for this call has that slug.',
+      build.create && !renamed && !home && !space.trashed && !RESERVED.has(slug)
+        ? words(' ', firstDeploy(space.slug, slug))
+        : '',
+    )
     : ''
   return new CallError(
     'missing',
     `App ${String(slug)} not found in space ${space.slug}.`,
-    `no app ${slug} in ${space.slug}.` +
-      local +
-      (spaceRead
-        ? ` ${slug} is a space, not an app: app and in= each name one app, ` +
-          `as <space>/<app>. Leave them out to read every app you can ` +
-          `reach, or name one app ${appList(String(slug))} lists.`
-        : '') +
-      (held.length
+    words(
+      `no app ${slug} in ${space.slug}.`,
+      local,
+      spaceRead
+        ? words(
+          ` ${slug} is a space, not an app: app and in= each name one app, ` +
+            `as <space>/<app>. Leave them out to read every app you can ` +
+            `reach, or name one app `,
+          appList(String(slug)),
+          ' lists.',
+        )
+        : '',
+      held.length
         ? ` Active apps (closest first): ${held.join(', ')}` +
           (more ? `, and ${more} more.` : '.') +
           (spaceRead ? '' : ` Retry with ${
@@ -531,33 +579,43 @@ export let noApp = async (
                 : { app: `${space.slug}/${held[0]}` },
             )
           } if that is the app you meant.`)
-        : '') +
-      (exact.length
+        : '',
+      exact.length
         ? elsewhere
         : elsewhere && !spaceRead
         ? ` In your other spaces:${elsewhere}`
-        : '') +
-      first +
-      (held.length || build && !build.create
+        : '',
+      first,
+      held.length || build && !build.create
         ? ''
         : build
         ? ' This space has no active apps.'
-        : ' This space has no active apps. app_new makes one.') +
+        : ' This space has no active apps.',
+      !held.length && !build ? words(' ', call('app_new'), ' makes one.') : '',
       // A space named where an app goes may mean that space's own store,
       // which is no app either.
-      (slug == 'operator' || spaceRead
+      slug == 'operator' || spaceRead
         ? ` ${ownStore(spaceRead ? String(slug) : space.slug).trimEnd()}`
-        : '') +
-      (retained && here.some((a) => a.trashed)
+        : '',
+      retained && here.some((a) => a.trashed)
         ? ` In the trash: ${
           here.filter((a) => a.trashed).slice(0, SHOWN)
             .map((a) => `${a.slug} (eid ${a.eid})`).join(', ')
         }.`
-        : '') +
-      ` ${appList(space.slug)} lists active app slugs and trash eids.` +
-      (retained
+        : '',
+      ' ',
+      appList(space.slug),
+      ' lists active app slugs and trash eids.',
+      retained
         ? ' Use an active app slug or the eid listed for a deleted app.'
-        : ' Use an active app slug. store_inspect and store_writes accept trash eids.'),
+        : words(
+          ' Use an active app slug. ',
+          call('store_inspect'),
+          ' and ',
+          call('store_writes'),
+          ' accept trash eids.',
+        ),
+    ),
   )
 }
 
@@ -828,36 +886,45 @@ let named = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
   if (!SLUG.test(slug)) {
     throw refuse(
       'arguments',
-      `space: pass a space slug or eid, not ${
-        JSON.stringify(slug)
-      }. ${await yours(
-        ctx,
-        seats,
-        false,
-        slug,
-      )}`,
+      words(
+        `space: pass a space slug or eid, not ${JSON.stringify(slug)}. `,
+        await yours(ctx, seats, false, slug),
+      ),
     )
   }
   seats ??= ctx.person ? await ctx.dir.seats(ctx.person) : []
   if (seats.some(({ space }) => space.slug == slug || space.eid == slug)) {
     throw refuse(
       'access',
-      `this connection cannot open ${slug} — ${appList()} lists the spaces it can open. ` +
+      words(
+        `this connection cannot open ${slug} — `,
+        appList(),
+        ' lists the spaces it can open. ',
         'Reconnect with an account or session that can open the requested space.',
+      ),
     )
   }
   throw refuse(
     'missing',
-    `no space ${slug}. ${await yours(ctx, seats, false, slug)}` +
-      (EID.test(slug) ? '' : ` ${makeSpace(slug)}`),
+    words(
+      `no space ${slug}. `,
+      await yours(ctx, seats, false, slug),
+      EID.test(slug) ? '' : words(' ', makeSpace(slug)),
+    ),
   )
 }
 
 // How to make the space a call named, where none has that slug.
 let makeSpace = (slug: string) =>
-  `To make ${slug}, call space_new ${
-    JSON.stringify({ slug, title: '<its name>' })
-  }.`
+  words(
+    `To make ${slug}, call `,
+    cited(
+      'space_new ' + JSON.stringify({ slug, title: '<its name>' }),
+      'space_new',
+      { slug, title: '<its name>' },
+    ),
+    '.',
+  )
 
 // The caller in the space: a member reads, an owner or editor writes.
 let callerIn = async (
@@ -880,12 +947,15 @@ let callerIn = async (
     let own = ctx.who?.space
     throw refuse(
       'access',
-      (own
-        ? `this credential reaches only ${own}, so it cannot open ${space.slug}. ` +
-          `Leave space out, or name ${own}, to read ${own}; `
-        : `this credential reaches one other space, not ${space.slug}; `) +
-        `${appList()} lists every space it opens. To open ${space.slug}, ` +
+      words(
+        own
+          ? `this credential reaches only ${own}, so it cannot open ${space.slug}. ` +
+            `Leave space out, or name ${own}, to read ${own}; `
+          : `this credential reaches one other space, not ${space.slug}; `,
+        appList(),
+        ` lists every space it opens. To open ${space.slug}, `,
         'connect with a credential that reaches it.',
+      ),
     )
   }
   let short = (role: Role | null) =>
@@ -976,21 +1046,29 @@ let awake = async (
     let role = who.administrative
       ? await ctx.dir.role(space, ctx.person)
       : who.role
-    let restore = `space_restore(space: '${space.slug}')`
+    let restore = cited(
+      `space_restore(space: '${space.slug}')`,
+      'space_restore',
+      { space: space.slug },
+    )
     let hint = (preview || fileTarget) && role != 'owner'
-      ? `ask an owner to call ${restore}${
-        preview ? ', then retry app_preview' : ''
-      }`
-      : spaceRestoreHint(space.slug, role == 'owner')
+      ? words(
+        'ask an owner to call ',
+        restore,
+        preview ? words(', then retry ', call('app_preview')) : '',
+      )
+      : role == 'owner'
+      ? words(restore, ' brings it back')
+      : 'ask an owner of the space to restore it'
     throw new CallError(
       'conflict',
-      `${space.slug} is in the trash — ${hint}`,
+      words(`${space.slug} is in the trash — `, hint),
       fileTarget
         ? fileTrashNext({ space: space.slug, app: fileTarget }, {
           spaceTrashed: true,
         })
         : preview && role == 'owner'
-        ? 'Then retry app_preview.'
+        ? words('Then retry ', call('app_preview'), '.')
         : app
         ? undefined
         : await elsewhere(ctx, space, unnamed, role == 'owner'),

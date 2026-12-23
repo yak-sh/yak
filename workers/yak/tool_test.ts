@@ -245,3 +245,31 @@ test('a miss by a tool that reads the trash names what is in it', async () => {
   let miss = await noApp(ctx, space, 'D-1', apps as unknown as App[], true)
   assert(miss.detail?.includes('In the trash: give (eid e1).'), miss.detail)
 })
+
+test('missing app advice carries command references without rewriting app names', async () => {
+  let space = { eid: 's', slug: 'checks' } as Space
+  let ctx = { dir: { reachable: () => [] }, person: 'p' } as unknown as Ctx
+  let error = await noApp(ctx, space, 'app-list', [], false, {
+    write: true,
+    create: true,
+  })
+  let { renderCommands } = await import('@yaks/tools/errors')
+  let rendered = renderCommands(
+    error.message,
+    error.commands,
+    (ref) => `yak ${ref.name.replaceAll('_', ' ')}`,
+  )
+  assert(rendered.includes('no app app-list in checks'), rendered)
+  for (
+    let name of [
+      'yak app new',
+      'yak app files',
+      'yak app deploy',
+      'yak app list',
+      'yak store inspect',
+      'yak store writes',
+    ]
+  ) {
+    assert(rendered.includes(name), rendered)
+  }
+})

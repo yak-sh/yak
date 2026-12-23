@@ -45,7 +45,8 @@ import {
 import { nearest } from './nearest.ts'
 import { reported, unknownIn } from './named.ts'
 import { timed } from '@yaks/api/timing'
-import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
+import { doorUrl, Refused, type Rpc, rpc, Unauthorized } from './rpc.ts'
+import { REFUSAL_COMMANDS, renderCommands } from '@yaks/tools/errors'
 import { configPath } from './config.ts'
 import type { Tty } from './answer.ts'
 import { type Env, stateDir, tokenFor } from './store.ts'
@@ -1092,6 +1093,17 @@ export let cli = async (
     }
   } catch (e) {
     let message = (e as Error).message
+    if (e instanceof Refused && e.data && typeof e.data == 'object') {
+      message = renderCommands(
+        message,
+        (e.data as Record<string, unknown>)[REFUSAL_COMMANDS],
+        (ref) => commandLine(ref, opts.name ?? 'yak'),
+      )
+      message = message.replace(
+        'Call tools/list for the full list.',
+        `Run ${opts.name ?? 'yak'} --help for the full list.`,
+      )
+    }
     note(
       `${opts.name ?? 'yak'}: ${
         e instanceof Unauthorized ? lost(message) : message

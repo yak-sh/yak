@@ -283,3 +283,40 @@ test('MCP and CLI spell suggested commands without rewriting the query', async (
   assert(cliText.includes('Usage: yak query graph'), cliText)
   assert(cliText.includes('Example: yak query graph --q .task'), cliText)
 })
+
+test('an unknown remote command suggests CLI commands without MCP syntax', async () => {
+  let g = graph({ storage: ram(vocab), vocab })
+  let registry = registryOf([{
+    name: 'book_list',
+    noun: 'book',
+    verb: 'list',
+    description: 'List books',
+    readOnly: true,
+    run: () => [],
+  }])
+  let door = mcp({ graph: g, registry, authenticate: () => null })
+  let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
+  let notes: string[] = []
+  let code = await cli([{
+    name: 'books_list',
+    noun: 'books',
+    verb: 'list',
+    description: 'List books',
+    run: async () => {
+      await ask('tools/call', { name: 'books_list', arguments: {} })
+      return 0
+    },
+  }], {
+    argv: ['books', 'list'],
+    host: 'tasks.test',
+    ask,
+    env: () => undefined,
+    note: (line) => notes.push(line),
+  })
+  assertEquals(code, 1)
+  let text = notes.join('\n')
+  assert(text.includes('yak books list'), text)
+  assert(text.includes('yak book list'), text)
+  assert(!text.includes('books_list'), text)
+  assert(!text.includes('tools/list'), text)
+})

@@ -89,6 +89,12 @@ test('an unknown tool suggests listed tools and keeps the retry warning', async 
     id: 1,
     error: {
       code: -32602,
+      data: {
+        'yak.sh/refusalCommands': [
+          { start: 5, end: 15, name: 'books_list', args: undefined },
+          { start: 30, end: 39, name: 'book_list', args: undefined },
+        ],
+      },
       message: 'Tool books_list not found\n' +
         'Try book_list. Call tools/list for the full list.\n' +
         'Stop retrying this call.',
