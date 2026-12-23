@@ -59,6 +59,7 @@ import { retryAsked } from '@yaks/platform/operator-retry'
 import { stopAsked } from '@yaks/platform/operator-stop'
 import { stopped } from '@yaks/platform/operator-stopped'
 import { talkAsked } from '@yaks/platform/operator-talk'
+import { sendAsked, type Sending } from '@yaks/platform/operator-send'
 import {
   type Matches,
   matchesAsked,
@@ -107,6 +108,11 @@ export type Asker = {
   conversation?: (asked: Reading) => Promise<Response>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
+  /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
+   * nothing where they name what is not theirs */
+  send?: (
+    sending: Sending,
+  ) => Promise<{ request: string; bundles?: Bundle[] } | undefined>
   /** Approve or Decline on an approval's card, pressed as theirs (build.ts) */
   press?: (pressing: Pressing) => Promise<Pressed>
   /** a contact card's number agreed to or its code given, as theirs
@@ -522,6 +528,16 @@ export let operatorApi = (
       if (!row) return missing('That request is missing.')
       await who.arming?.()
       return Response.json([row])
+    }
+    let sending = who.send && sendAsked(bundles)
+    if (sending) {
+      let sent = await who.send!(sending)
+      return sent
+        ? Response.json([
+          { entity: { eid: sent.request } },
+          ...sent.bundles ?? [],
+        ])
+        : missing('That conversation is missing.')
     }
     if (who.contentApp) return as(who)(request)
     let pressing = who.press && pressAsked(bundles)

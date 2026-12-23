@@ -3,6 +3,7 @@
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
+import { operatorSend } from '@yaks/platform/operator-send'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
 import { running } from '@yaks/durable-object/object'
@@ -11,6 +12,7 @@ import {
   assert,
   assertEquals,
   assertMatch,
+  assertRejects,
   assertStringIncludes,
 } from '@std/assert'
 import * as apps from './apps.ts'
@@ -18,9 +20,11 @@ import { Builder } from './build.ts'
 import {
   builderOf,
   type Held,
+  KEPT,
   NOBODY,
   OWED,
   seated,
+  storeSend,
   woken,
 } from './build-door.ts'
 import { PLATFORM_OBJECT, WAKE, WARM } from '@yaks/platform/door'
@@ -1446,4 +1450,62 @@ test("a member's voice ask after someone else spoke since their last is heard", 
   } finally {
     r.restore()
   }
+})
+
+// A file is named by its hash, so a write naming one is taken from the kernel
+// alone, which has just kept its bytes: anybody's could be named otherwise.
+test('words sent with a file are taken in once from the kernel, and never from a browser', async () => {
+  let o = await seeded()
+  o.bound()
+  let sending = (address: string) => ({
+    id: crypto.randomUUID(),
+    say: 'Read this.',
+    request: { channel: 'chat', administrative: true },
+    files: [{ name: 'a.txt', media_type: 'text/plain', address, size: 3 }],
+  })
+  let sent = sending('a'.repeat(64)), forged = sending('b'.repeat(64))
+  for (let _ of [1, 2]) {
+    let [row] = await storeSend(o.env, o.space, o.held, sent)
+    assertEquals(row.entity.eid, sent.id)
+  }
+  await assertRejects(() =>
+    storeSend(o.env, o.space, o.held, {
+      ...sending('c'.repeat(64)),
+      replyTo: { id: crypto.randomUUID(), text: 'Not theirs' },
+    })
+  )
+  let refused = await manage(
+    new Request('https://yaks.app/manage/ada/operator/apply', {
+      method: 'POST',
+      headers: {
+        cookie: await as(ADA),
+        origin: 'https://yaks.app',
+        'content-type': 'application/json',
+        [KEPT]: '1',
+      },
+      body: JSON.stringify(operatorSend(ADA, forged)),
+    }),
+    o.env,
+  )
+  assertEquals(refused.status, 403)
+  let store = await operatorStore(o.ctx.storage)
+  let kept = await store.g.read(line`.attachment&*`)
+  assertEquals(
+    kept.filter((b) => (b.attachment as { message: string }).message == sent.id)
+      .map((b) => (b.attachment as { artifact: string }).artifact),
+    ['a'.repeat(64)],
+  )
+  assertEquals(
+    kept.some((b) =>
+      (b.attachment as { artifact: string }).artifact != 'a'.repeat(64)
+    ),
+    false,
+  )
+  let [item, none] = await store.g.get([sent.id, forged.id])
+  assertEquals((item.doc as { body: string }).body, 'Read this.')
+  assertEquals(
+    !!(item.operator_arrival as { administrative?: boolean }).administrative,
+    false,
+  )
+  assertEquals(none?.operator_arrival, undefined)
 })

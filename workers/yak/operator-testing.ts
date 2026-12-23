@@ -17,7 +17,15 @@ import { meta } from './speaks.ts'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
 import { background, caught, refusing } from '@yaks/workerd/defects'
-import { askedBy, CONTENT_APP, type Held, SEATED } from './build-door.ts'
+import {
+  askedBy,
+  CONTENT_APP,
+  type Held,
+  KEPT,
+  SEATED,
+  seatOf,
+} from './build-door.ts'
+import type { Sending } from '@yaks/platform/operator-send'
 import { type Asker, operatorApi } from './operator-api.ts'
 import { state } from './testing.ts'
 import { HEARD } from '@yaks/platform/door'
@@ -30,6 +38,7 @@ import {
   operatorFrames,
   operatorReply,
   operatorRequest,
+  sentIn,
 } from './operator-host.ts'
 import type { Frame } from '@yaks/api'
 import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
@@ -302,6 +311,22 @@ export let operatorService = (
         person: held.person,
         space: held.space,
         contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+        ...req.headers.get(KEPT) == '1'
+          ? {
+            send: (sending: Sending) =>
+              sentIn(
+                store,
+                {
+                  ...held,
+                  ...askedBy(req.headers, held.person),
+                  contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+                },
+                seatOf(req.headers)!.space,
+                sending,
+                () => undefined,
+              ),
+          }
+          : {},
       })
     }
     try {

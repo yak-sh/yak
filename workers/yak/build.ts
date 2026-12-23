@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Sending } from '@yaks/platform/operator-send'
 import type { Confirming } from '@yaks/platform/operator-consent'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { recording, recordTurn } from './operator-timing.ts'
@@ -771,7 +772,7 @@ export class Builder extends Durable {
     let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
     let tasks = path == '/operator/tasks' || path == '/operator/search'
-    let { CONTENT_APP } = await import('./build-door.ts')
+    let { CONTENT_APP, KEPT } = await import('./build-door.ts')
     let contentApp = request.headers.get(CONTENT_APP) ?? undefined
     let inContentPanel = API.test(path) || [
       '/operator/receive',
@@ -835,12 +836,41 @@ export class Builder extends Durable {
         )
       }
     }
+    // What taking in the words of `turn` cost.
+    let took = (turn: string) =>
+      recordTurn(this.#env, { turn, space: spaceId }, {
+        phase: 'wake store',
+        at: arrived,
+        ms: awake - arrived,
+        name: cold ? 'cold' : 'warm',
+      }, {
+        phase: 'store intake',
+        at: awake,
+        ms: Date.now() - awake,
+      })
     if (API.test(new URL(request.url).pathname)) {
       let asker = {
         person,
         space: spaceId,
         contentApp,
         arming: () => this.#arming,
+        ...request.headers.get(KEPT) == '1'
+          ? {
+            send: async (sending: Sending) => {
+              let { sentIn } = await import('./operator-host.ts')
+              let sent = await sentIn(
+                read.store,
+                held,
+                space,
+                sending,
+                () => this.#arming,
+                threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+              )
+              if (sent?.fresh) took(sent.request)
+              return sent
+            },
+          }
+          : {},
         // Pressed on an approval's card in the person's conversation
         // (operator-approvals.ts `approvalCard`): theirs alone.
         press: async ({ approval, digest, act }: Pressing) =>
@@ -960,18 +990,7 @@ export class Builder extends Durable {
     if (response) {
       if (path == '/operator/receive' && response.status == 202) {
         let id = (args.options as { id?: string } | undefined)?.id
-        if (id) {
-          recordTurn(this.#env, { turn: id, space: spaceId }, {
-            phase: 'wake store',
-            at: arrived,
-            ms: awake - arrived,
-            name: cold ? 'cold' : 'warm',
-          }, {
-            phase: 'store intake',
-            at: awake,
-            ms: Date.now() - awake,
-          })
-        }
+        if (id) took(id)
       }
       return response
     }

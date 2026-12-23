@@ -14,6 +14,7 @@ import {
 } from '@yaks/platform/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
+import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
 import type { Bundle } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
@@ -114,6 +115,10 @@ export let operatorReady = async (
  * word for both, as a store does, rather than reading them again. */
 export let SEAT = 'x-yak-seat'
 export let CONTENT_APP = 'x-yak-content-app'
+
+/** The header on a write the kernel made itself, having kept the bytes it
+ * names. `carried` takes it off a browser's. */
+export let KEPT = 'x-yak-kept'
 
 /** The headers saying `space` and `who`'s seat in it (`SEAT`). */
 export let seated = (space: Space, who: Who): Record<string, string> => ({
@@ -492,6 +497,7 @@ let storeDoor = async (
   door: 'query' | 'apply',
   said: unknown,
   options?: FetchCall,
+  marks: Record<string, string> = {},
 ): Promise<unknown> => {
   let body = JSON.stringify(said)
   let asking = acting(who).who
@@ -502,6 +508,7 @@ let storeDoor = async (
         headers: {
           'content-type': 'application/json',
           ...seated(space, asking),
+          ...marks,
         },
         body,
       }),
@@ -522,6 +529,25 @@ export let storeApply = (
   who: Who,
   bundles: Bundle[],
 ) => storeDoor(env, space, who, 'apply', bundles) as Promise<Bundle[]>
+
+/** Words sent to the space's Operator as `who`: the item's row, then the
+ * drafts they spent. The item's eid keeps a send repeated across a reset
+ * from being taken in twice. */
+export let storeSend = (
+  env: Env,
+  space: Space,
+  who: Who,
+  sending: Sending,
+) =>
+  storeDoor(
+    env,
+    space,
+    who,
+    'apply',
+    operatorSend(who.person ?? '', sending),
+    { replayable: true },
+    { [KEPT]: '1' },
+  ) as Promise<Bundle[]>
 
 /** `space` as its Operator's settings say, read off its persona in its
  * store after writing `set` there, when given (operator-persona.ts

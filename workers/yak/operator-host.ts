@@ -88,7 +88,9 @@ import {
 } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { attemptState, seqOf } from '@yaks/session/status'
-import { drawnFiles } from '@yaks/platform/operator-files'
+import { drawnFiles, keptOf } from '@yaks/platform/operator-files'
+import type { Space } from '@yaks/platform/directory-types'
+import type { Sending } from '@yaks/platform/operator-send'
 import { phoneTexts } from '@yaks/platform/phone-move'
 import { channeled } from '@yaks/platform/channel-move'
 import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
@@ -2845,6 +2847,116 @@ let told = async (
   }], { trusted: true })
 }
 
+/** Words sent from a screen of yaks.app, as their door hands them on. */
+export type Sent = {
+  say?: string
+  request?: Partial<Request>
+  options?: Receiving
+  draft?: Bundle[]
+}
+
+// The conversation of an app's record that words sent to `open` carry on, or
+// nothing where it is no such conversation of theirs.
+let recordOf = async (store: Store, held: Held, open: string) => {
+  let own = (id: string) => owns(store, id, held)
+  if (!await own(open)) return
+  let [thread] = await store.g.get([open], ['operator_session', ...CAME])
+  let origin = comp(thread, 'operator_session')?.record_app
+    ? open
+    : cameOf(thread)?.resume
+  if (typeof origin != 'string') return
+  let [session] = await store.g.get([origin], ['operator_session'])
+  return !session ||
+      comp(session, 'operator_session')?.record_app && await own(origin)
+    ? origin
+    : undefined
+}
+
+/** What `held` sent, taken in as theirs, or nothing where it names what is
+ * not. How the words came is said here, never by who sends them: whether they
+ * have an administrator's authority, and from a content panel, which
+ * conversation they are for. `fresh` says they were not here already. */
+export let intake = async (
+  store: Store,
+  held: Held,
+  { say, request, options, draft }: Sent,
+  armed: () => Promise<void> | undefined,
+  threaded = false,
+): Promise<
+  { request: string; fresh: boolean; bundles?: Bundle[] } | undefined
+> => {
+  let { person, space, contentApp } = held
+  let own = (id: string) => owns(store, id, held)
+  let asked = {
+    ...request as Request,
+    person,
+    space,
+    administrative: held.administrative === true,
+  }
+  if (contentApp) {
+    asked.channel = CONTENT_CHAT
+    asked.about = contentApp
+    asked.resume = contentThread(space, contentApp, person)
+    asked.administrative = false
+  } else if (
+    asked.channel == CONTENT_CHAT || asked.channel == PROPOSAL_REVIEW
+  ) return
+  if (asked.channel == 'chat' && (threaded || asked.app)) asked.threaded = true
+  else delete asked.threaded
+  if (asked.channel == 'chat' && asked.resume) {
+    asked.resume = await recordOf(store, held, asked.resume)
+    if (!asked.resume) return
+  }
+  if (options?.replyTo && !await own(options.replyTo.id)) return
+  let also = Array.isArray(draft) ? drafts(draft, person) : undefined
+  let allowed = await Promise.all(
+    (also ?? []).map((b) => placed(store, placeOf(b), held)),
+  )
+  if (!allowed.every(Boolean)) return
+  let [old] = options?.id ? await store.g.get([options.id]) : []
+  if (old && !await own(old.entity.eid)) return
+  let { receive } = await channels()
+  let id = await elapsed(
+    'operator_intake_wait',
+    () =>
+      receive(store, asked, String(say ?? ''), {
+        ...options,
+        ...also ? { also } : {},
+      }),
+  )
+  await elapsed('operator_arm_wait', async () => await armed())
+  return {
+    request: id,
+    fresh: !cameOf(old),
+    ...also
+      ? { bundles: await store.g.get(also.map((b) => b.entity.eid)) }
+      : {},
+  }
+}
+
+/** The rows a send wrote through the store's `/apply`
+ * (@yaks/platform/operator-send), taken in as {@link intake} does. */
+export let sentIn = (
+  store: Store,
+  held: Held,
+  space: Pick<Space, 'store'>,
+  { id, say, request, files = [], replyTo, draft }: Sending,
+  armed: () => Promise<void> | undefined,
+  threaded = false,
+) =>
+  intake(
+    store,
+    held,
+    {
+      say,
+      request: { ...request, files: files.map((f) => keptOf(space, f)) },
+      options: { id, replyTo },
+      draft,
+    },
+    armed,
+    threaded,
+  )
+
 /** A person's request of the Operator, answered from its store; only `stop`
  * asks the Operator itself, which its object makes for what it runs
  * (build.ts `#work`). */
@@ -2895,12 +3007,6 @@ export let operatorRequest = async (
       },
     )
   }
-  let allowedDrafts = async (bundles: Bundle[]) => {
-    let allowed = await Promise.all(
-      bundles.map((b) => placed(store, placeOf(b), held)),
-    )
-    return bundles.filter((_, i) => allowed[i])
-  }
   // The platform's admin, inspecting: every person's conversations, each
   // called by whose it is.
   let everyone = args.everyone === true && access.administrative
@@ -2947,69 +3053,10 @@ export let operatorRequest = async (
       String((args.request as Request | undefined)?.channel),
     ))
   ) {
-    let intake = {
-      ...args.request as Request,
-      person,
-      space: spaceId,
-      administrative: access.administrative === true,
-    }
-    if (held.contentApp) {
-      intake.channel = CONTENT_CHAT
-      intake.about = held.contentApp
-      intake.resume = contentThread(spaceId, held.contentApp, person)
-      intake.administrative = false
-    } else if (
-      intake.channel == CONTENT_CHAT || intake.channel == PROPOSAL_REVIEW
-    ) return missing()
-    if (intake.channel == 'chat' && (threaded || intake.app)) {
-      intake.threaded = true
-    } else delete intake.threaded
-    if (intake.channel == 'chat' && intake.resume) {
-      let open = intake.resume
-      if (!await own(open)) return missing()
-      let [thread] = await store.g.get([open], [
-        'operator_session',
-        ...CAME,
-      ])
-      let requested = cameOf(thread)
-      let origin = comp(thread, 'operator_session')?.record_app
-        ? open
-        : requested?.resume
-      if (typeof origin != 'string') return missing()
-      let [session] = await store.g.get([origin], ['operator_session'])
-      if (
-        session &&
-        (!comp(session, 'operator_session')?.record_app || !await own(origin))
-      ) {
-        return missing()
-      }
-      intake.resume = origin
-    }
-    let options = args.options as Receiving
-    if (options?.replyTo && !await own(options.replyTo.id)) return missing()
-    if (Array.isArray(args.draft)) {
-      let also = drafts(args.draft as Bundle[], person)
-      if ((await allowedDrafts(also)).length != also.length) return missing()
-      options = { ...options, also }
-    }
-    let [old] = options?.id ? await store.g.get([options.id]) : []
-    if (old && !await own(old.entity.eid)) return missing()
-    let { receive } = await channels()
-    let id = await elapsed(
-      'operator_intake_wait',
-      () => receive(store, intake, String(args.say ?? ''), options),
-    )
-    await elapsed('operator_arm_wait', async () => await armed())
-    return Response.json({
-      request: id,
-      ...(options?.also
-        ? {
-          bundles: await store.g.get(options.also.map((b) => b.entity.eid)),
-        }
-        : {}),
-    }, {
-      status: cameOf(old) ? 200 : 202,
-    })
+    let taken = await intake(store, held, args as Sent, armed, threaded)
+    if (!taken) return missing()
+    let { fresh, ...answer } = taken
+    return Response.json(answer, { status: fresh ? 202 : 200 })
   }
   if (path == '/operator/repairs') {
     let { activeRepairs } = await import('@yaks/platform/operator-wait')
