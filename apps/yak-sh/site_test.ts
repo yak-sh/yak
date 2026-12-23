@@ -135,7 +135,7 @@ test('every file the app serves is a file read in the site, text with its conten
   let served = [...Deno.readDirSync(dir)].map((e) => e.name)
     .filter((n) =>
       kept(n) && !n.endsWith('_test.ts') &&
-      !['package.json', 'worker.ts'].includes(n)
+      !['deno.json', 'package.json', 'worker.ts'].includes(n)
     ).sort()
   equal(FILES.filter(kept).sort(), served)
   let asked: string[] = []
