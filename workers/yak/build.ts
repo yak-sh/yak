@@ -394,10 +394,17 @@ export class Builder extends Durable {
             ),
           )
         }
-        let { whole } = await import('@yaks/query')
+        let { parse, whole } = await import('@yaks/query')
+        let { aggregate, reduced } = await import('@yaks/graph/read')
         let line = whole(asked.q ?? '')
+        let op = aggregate(parse(line))
         return await this.#reads(
-          async () => Response.json(await store.g.read(line)),
+          async () =>
+            Response.json(
+              op
+                ? reduced(op, await store.g.rows(line))
+                : await store.g.read(line),
+            ),
           { admission: 'page', signal: request.signal },
         )
       } catch (error) {

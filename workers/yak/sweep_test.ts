@@ -191,6 +191,27 @@ test('the platform’s owner queries a space’s Operator store and trashes its 
   )
 })
 
+test('an Operator query that reduces answers its count, tally or distinct', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let ask = (body: unknown) =>
+    door(JEFF, '?space=ada', 'POST', sweep.OPERATOR_GRAPH_PATH, body)
+  await ask({
+    bundles: ['a', 'b', 'b'].map((title, n) => ({
+      entity: { eid: `$t${n}` },
+      task: {},
+      doc: { title },
+    })),
+  })
+  assertEquals((await ask({ q: '.task .count' })).body, { count: 3 })
+  assertEquals((await ask({ q: '.task .tally=doc.title' })).body, {
+    tally: { a: 1, b: 2 },
+  })
+  assertEquals((await ask({ q: '.task .distinct=doc.title' })).body, {
+    distinct: ['a', 'b'],
+  })
+})
+
 // A query's answer has no bound of its own, so the Operator's object reads
 // it under its read allowance: one too large for a page is refused, naming a
 // narrower ask, rather than read whole until the isolate is reset.
