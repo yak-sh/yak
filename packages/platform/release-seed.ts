@@ -4,16 +4,14 @@
 // sample data in a live app. So a seed's row that wears a word another app
 // homes is that app's kind of row, and the seed leaves it whole, rather than
 // write half of it here and half there. What it left, the release says.
-import type { App } from '@yaks/platform/directory-types'
+import type { App } from './directory-types.ts'
 import type { Door } from '@yaks/durable-object/door'
-import type { Env } from './env.ts'
-import type { Reach } from './reach.ts'
-import { type Applying, at, type Sown, type Text } from '@yaks/platform/seed'
+import { type Applying, at, type Sown, type Text } from './seed.ts'
 import type { Objects } from '@yaks/blob'
-import { addressed } from '@yaks/platform/versions'
-import { seedy } from '@yaks/platform/files'
+import { addressed } from './versions.ts'
+import { seedy } from './files.ts'
 import { Pending, said } from '@yaks/api/log'
-import type { Left } from '@yaks/platform/reseed'
+import type { Left } from './reseed.ts'
 import type { Bundle } from '@yaks/graph'
 
 /** What a store said it will do with a staged seed: the rows it writes and
@@ -21,6 +19,14 @@ import type { Bundle } from '@yaks/graph'
  * `sowing`). */
 export type Heard = { planted?: string[]; left?: Left[] }
 
+/** Split a batch by the app that keeps each component, as a host routes any
+ * write among `homes` and the app being released. */
+export type Routing = (
+  homes: App[],
+  bundles: Bundle[],
+) => Promise<{ app: App; entities: Bundle[] }[]>
+
+/** Write a seed's batch to a store, or rehearse it. */
 export let applying = (
   store: Door,
   head: Record<string, string>,
@@ -56,7 +62,8 @@ export let seedFiles = (
     })),
   )
 
-export let seedPath = (file: string, from?: string) =>
+/** Where a store takes the seed of the release whose words are `file`. */
+export let seedPath = (file: string, from?: string): string =>
   '/seed?' + new URLSearchParams({ vocab: file, ...from ? { from } : {} })
 
 /** Rows a seed left to an app whose words they wear: the app, the rows'
@@ -67,8 +74,8 @@ export type Lent = { home: string; eids: string[]; words: string[] }
  * app's words, and only the rest written to the draft. `lent` hears, once the
  * seed is written, the rows each other app keeps. */
 export let seeding = (
-  env: Env,
-  named: Reach,
+  route: Routing,
+  app: App,
   homes: App[],
   draft: Door,
   head: Record<string, string>,
@@ -76,25 +83,23 @@ export let seeding = (
   heard?: (said: Heard) => void,
   lent?: (left: Lent) => void,
 ): Applying => {
-  let reach = [...homes.map((app) => ({ ...named, app })), named]
   let eid = (b: Bundle) => b.entity?.eid
   return async (bundles, check) => {
-    let { routed } = await import('./reach.ts')
-    let { parts } = await routed(env, reach, named, bundles)
-    let theirs = parts.filter(({ r }) => r.app.eid != named.app.eid)
+    let parts = await route(homes, bundles)
+    let theirs = parts.filter((part) => part.app.eid != app.eid)
     let away = new Set(theirs.flatMap(({ entities }) => entities.map(eid)))
-    let mine = parts.find(({ r }) => r.app.eid == named.app.eid)?.entities
+    let mine = parts.find((part) => part.app.eid == app.eid)?.entities
       .filter((b) => !away.has(eid(b))) ?? []
     let no = mine.length
-      ? await applying(draft, head, seedPath(file, named.app.eid), heard)(
+      ? await applying(draft, head, seedPath(file, app.eid), heard)(
         mine,
         check,
       )
       : null
     if (no == null && !check) {
-      for (let { r, entities } of theirs) {
+      for (let { app: home, entities } of theirs) {
         lent?.({
-          home: r.app.slug,
+          home: home.slug,
           eids: entities.map((b) => eid(b)!),
           words: [...new Set(entities.flatMap(worn))].sort(),
         })
@@ -123,7 +128,7 @@ let entities = (n: number) => `${n} ${n == 1 ? 'entity' : 'entities'}`
  * equal(sownSaid([]), '')
  * ```
  */
-export let sownSaid = (sowed: Sown[], lent: Lent[] = []) => {
+export let sownSaid = (sowed: Sown[], lent: Lent[] = []): string => {
   let n = sowed.length - new Set(lent.flatMap((l) => l.eids)).size
   return n > 0
     ? `\nseeded ${entities(n)} from ${
@@ -145,7 +150,7 @@ export let sownSaid = (sowed: Sown[], lent: Lent[] = []) => {
  * equal(lentSaid([]), '')
  * ```
  */
-export let lentSaid = (lent: Lent[]) =>
+export let lentSaid = (lent: Lent[]): string =>
   lent.map(({ home, eids, words }) =>
     `\nseed left ${entities(eids.length)} to ${home}, whose ${
       words.join(', ')
@@ -168,7 +173,7 @@ export let lentSaid = (lent: Lent[]) =>
  * )
  * ```
  */
-export let resownSaid = (sowed: Sown[], heard: Required<Heard>) => {
+export let resownSaid = (sowed: Sown[], heard: Required<Heard>): string => {
   let place = new Map(sowed.map((s) => [s.bundle.entity?.eid, at(s)]))
   let where = (eid: string) => place.get(eid) ?? eid
   return (heard.planted.length

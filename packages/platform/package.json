@@ -440,6 +440,7 @@
     "./raster": "./raster.ts",
     "./ship": "./ship.ts",
     "./release-index": "./release-index.ts",
+    "./release-seed": "./release-seed.ts",
     "./version-view": "./version-view.ts",
     "./versions": "./versions.ts",
     "./cli": "./cli.ts",

@@ -248,7 +248,7 @@ import {
   seeding,
   seedPath,
   sownSaid,
-} from './release-seed.ts'
+} from '@yaks/platform/release-seed'
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { type Who } from './session.ts'
 import { acting, vouched } from '@yaks/platform/caller'
@@ -1491,8 +1491,13 @@ let published = async (
         ),
       )).filter((home): home is App => !!home)
       apply = seeding(
-        ctx.env,
-        named,
+        async (homes, bundles) => {
+          let { routed } = await import('./reach.ts')
+          let reach = [...homes.map((app) => ({ ...named, app })), named]
+          let { parts } = await routed(ctx.env, reach, named, bundles)
+          return parts.map(({ r, entities }) => ({ app: r.app, entities }))
+        },
+        named.app,
         homes,
         draft,
         head,
