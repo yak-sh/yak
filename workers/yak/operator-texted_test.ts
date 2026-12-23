@@ -23,6 +23,7 @@ import { giving, handleChannels, receive } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'
 import { opened } from '@yaks/platform/token'
 import { line } from '@yaks/query'
+import { inputOf } from '@yaks/session/intake'
 import { type Approval, digestOf } from '@yaks/platform/operator-approval-card'
 import type { Ctx } from './tools.ts'
 
@@ -208,6 +209,37 @@ test('a texted act still waits for its tap when an approval settles mid-turn', a
   equal(answered.get('text')!.includes('Nothing has happened yet'), true)
   equal(await invited(), before)
 })
+
+for (let channel of ['text', 'rcs']) {
+  test(`an act asked by ${channel} is not freed when its person writes in chat mid-turn`, async () => {
+    let invited = async () => (await ctx.dir.read('.invite')).length
+    let before = await invited()
+    let joined = false
+    meanwhile = async () => {
+      let id = await receive(
+        store,
+        { space, person, channel: 'chat' },
+        'Any news on the hall?',
+      )
+      for (let i = 0; i < 100 && !joined; i++) {
+        await store.fx.work(store.g, undefined, { passes: 1 })
+        joined = !!(await store.g.get([inputOf(id)], ['entry']))[0]?.entry
+        if (!joined) await new Promise((r) => setTimeout(r, 5))
+      }
+    }
+    await asked(
+      channel,
+      'Call tool_load {"names":["mail_send"]}\n' +
+        'Call member_add {"email":"dee@bot.yak.sh","role":"owner"}\nby ' +
+        channel,
+    )
+    equal(joined, true)
+    equal(await invited(), before)
+    if (channel == 'text') {
+      equal(answered.get('text')!.includes('Nothing has happened yet'), true)
+    }
+  })
+}
 
 test('a member the owner adds in chat at their own word is added at once', async () => {
   let invited = async () => (await ctx.dir.read('.invite')).length

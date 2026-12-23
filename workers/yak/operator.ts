@@ -4191,16 +4191,20 @@ export let operating = (
     // A fixed bug's words carry on the stopped ones (operator-rerun.ts), so
     // the session keeps how those came and the number their taps go to.
     let came = o.channel == 'fixed' && was ? was : o
-    // The platform's words given while others wait for a reply join their
-    // turn, which keeps the number its taps go to and the stricter channel.
-    let joins = came == o && was && SYSTEM_CHANNELS.has(o.channel ?? '') &&
+    // Words given while others wait for a reply join their turn. The
+    // platform's keep the number its taps go to and the stricter channel. So
+    // do the person's own, where a number alone vouches for those that wait:
+    // anyone could have sent them, and answering both must not free their acts.
+    let joins = came == o && was &&
+      (SYSTEM_CHANNELS.has(o.channel ?? '') || !!was.confirm ||
+        UNPROVEN.has(was.channel ?? '')) &&
       await unreplied(g, session)
     if (joins) {
       came = {
         channel: strictness(was!.channel) > strictness(o.channel)
           ? was!.channel
           : o.channel,
-        confirm: was!.confirm ?? o.confirm,
+        confirm: o.confirm ?? was!.confirm,
       }
     }
     return {
