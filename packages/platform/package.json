@@ -609,6 +609,7 @@
     "./operator-answering": "./operator-answering.ts",
     "./operator-listening": "./operator-listening.ts",
     "./operator-reads": "./operator-reads.ts",
+    "./operator-offering": "./operator-offering.ts",
     "./operator-telling": "./operator-telling.ts",
     "./operator-trust": "./operator-trust.ts",
     "./operator-acting": "./operator-acting.ts",

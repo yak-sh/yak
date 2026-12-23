@@ -8,17 +8,22 @@
 // machine nothing here runs it (./operator-machine-helper.ts).
 import { workingAt } from './operator-working.ts'
 import { line } from '@yaks/query'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   calledIn,
   type ChildLimits,
   noticeParent,
   raiseNotice,
+  sessionTools,
   spawnChild,
+  type Tool,
   type ToolContext,
 } from '@yaks/session'
+import { defect } from '@yaks/workerd/defects'
 import { owns } from './operator-access.ts'
+import { helperFamily, usingFamily } from './operator-model.ts'
+import { appRecap } from './operator-replies.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Withholds } from '@yaks/model'
@@ -226,4 +231,59 @@ export let questionNotice = async (
     ),
     { trusted: true },
   )
+}
+
+/** The tool that starts a helper, on a model family it may name, and the
+ * limits every helper of the Operator starts under. */
+export let consultingOf = (
+  g: Graph,
+  { using, topic }: {
+    using: NonNullable<ChildLimits['using']>
+    /** how the tool describes the topic a helper consults */
+    topic: Record<string, unknown>
+  },
+): { children: ChildLimits; consulting: Tool } => {
+  let children: ChildLimits = {
+    forkLatest: true,
+    // Its people are never shown dollars.
+    spendAlerts: false,
+    forkRecap: (request, visible) =>
+      appRecap(g, request, visible).catch((error) => {
+        defect(error, {
+          request: 'operator app recap',
+          input: request.entity.eid,
+        })
+        return undefined
+      }),
+    using,
+  }
+  let helper = (limits: ChildLimits) =>
+    sessionTools(g, { ...limits, childProperties: { topic } })
+      .find((t) => t.name == 'spawn')!
+  let spawn = helper(children)
+  let consulting: Tool = {
+    ...spawn,
+    description:
+      "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic and the question as prompt. Its answer comes back automatically.",
+    parameters: {
+      ...spawn.parameters,
+      properties: {
+        ...spawn.parameters.properties as Record<string, unknown>,
+        model: {
+          type: 'string',
+          description: 'a model family, such as luna or haiku',
+        },
+      },
+    },
+    run: async (args, context) => {
+      let family = helperFamily(args.model)
+      if (!family) return spawn.run(args, context)
+      let routed = await usingFamily(g, family)
+      return helper({
+        ...children,
+        using: (using) => ({ ...using, ...routed }),
+      }).run(args, context)
+    },
+  }
+  return { children, consulting }
 }

@@ -1237,8 +1237,8 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-tasks`, `operator-task-text`, `operator-update-title`,
   `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
   `operator-answering`, `operator-listening`, `operator-models`,
-  `operator-reads`, `operator-telling`, `operator-receive`, `operator-trust`,
-  `operator-acting`, `operator-chat-fork`, `operator-helpers`,
+  `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
+  `operator-trust`, `operator-acting`, `operator-chat-fork`, `operator-helpers`,
   `operator-skills`, `operator-decisions`, `operator-alerts`, `operator-push`,
   `operator-schedule-move`, `operator-escalation-move`, `build-queue`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,

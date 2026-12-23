@@ -463,7 +463,7 @@ export type Talk = Around & {
 }
 
 /** The Operator's own tools, as another model working for the caller calls
- * them (operator.ts `tools`). */
+ * them (@yaks/platform/operator-offering `tools`). */
 export type Tools = Awaited<ReturnType<Operator['tools']>>
 
 /** A call a model hears and speaks itself, asking the Operator. */

@@ -1,3 +1,5 @@
+import { consultingOf } from '@yaks/platform/operator-helpers'
+import { offeringOf, recorded } from '@yaks/platform/operator-offering'
 import { tellingOf } from '@yaks/platform/operator-telling'
 import { naming, proven } from '@yaks/platform/operator-trust'
 import { answeringOf } from '@yaks/platform/operator-answering'
@@ -5,7 +7,6 @@ import {
   type Asker,
   listeningOf,
   type Listens,
-  usingOf,
 } from '@yaks/platform/operator-listening'
 import {
   actorOf,
@@ -31,7 +32,6 @@ import {
   turnEnded,
   waitedSince,
 } from './operator-timing.ts'
-import { appRecap } from '@yaks/platform/operator-replies'
 import { mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -64,7 +64,6 @@ import {
   type Tool,
   type ToolContext,
   topOf,
-  transcript,
   usingOf as usingIn,
 } from '@yaks/session'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
@@ -101,7 +100,6 @@ import { inputSchemaOf } from '@yaks/tools/schema'
 import {
   CallError,
   invoke,
-  runner as toolRunner,
   unreferenced,
   type Watch,
   watched,
@@ -119,8 +117,7 @@ import {
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { workNames } from './operator-tasks.ts'
 import { worded } from '@yaks/tools'
-import { keepResult, resultValue } from '@yaks/context/kept-result'
-import { outputView } from '@yaks/context'
+import { resultValue } from '@yaks/context/kept-result'
 import type { Handlers } from '@yaks/effects'
 import { type Directory, directoryOf } from './directory.ts'
 import { expiring } from '@yaks/fp'
@@ -159,7 +156,6 @@ import { accountOf } from './meter.ts'
 import {
   background as retain,
   caught,
-  defect,
   filed,
   refused,
 } from '@yaks/workerd/defects'
@@ -269,7 +265,6 @@ import {
 import {
   finished as workFinished,
   fired,
-  helperInput,
   subscriptionTools,
   UNSUBSCRIBABLE,
   wakeTools,
@@ -282,9 +277,7 @@ import {
   BASE,
   DESIGN_PROVIDER,
   designModelSet,
-  helperFamily,
   personaFor,
-  usingFamily,
 } from '@yaks/platform/operator-model'
 import {
   oracleContext,
@@ -336,20 +329,6 @@ export type Options = {
   // through the platform's API (operator-rooms.ts `readerOf`).
   reader?: RoomReader
 }
-// Bookkeeping belongs to the invocation's agent and session as much as its
-// calls do. Direct provenance also keeps visibility independent of nesting.
-let recorded = (g: Graph, session: string, space: string): Graph => {
-  let owned = (bundles: Bundle[]) =>
-    bundles.map((b) =>
-      b.tool ? b : { ...b, $actor: b.$actor ?? { by: space, via: session } }
-    )
-  return {
-    ...g,
-    apply: (bundles, opts) => g.apply(owned(bundles), opts),
-    admit: (bundles, opts) => g.admit(owned(bundles), opts),
-  }
-}
-
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
@@ -748,9 +727,6 @@ let attended = (t: Tool): Tool =>
       },
     },
   }
-
-// What a caller other than a turn's own runner offers: the tools it holds.
-let offerable = (tools: Tool[]) => tools.filter((t) => !t.withheld)
 
 // A tool that says whether it is deferred keeps its word.
 let deferred = (tools: Tool[]): Tool[] =>
@@ -1839,48 +1815,10 @@ export let operating = (
   // conversation starts, a fork or a helper, asks the hosted model as every
   // Operator's helpers do. A helper runs on a machine only where helper_spawn
   // names one.
-  let children: ChildLimits = {
-    forkLatest: true,
-    // Its people are never shown dollars.
-    spendAlerts: false,
-    forkRecap: (request, visible) =>
-      appRecap(g, request, visible).catch((error) => {
-        defect(error, {
-          request: 'operator app recap',
-          input: request.entity.eid,
-        })
-        return undefined
-      }),
+  let { children, consulting } = consultingOf(g, {
     using: (u, parent) => childUsing(u, parent),
-  }
-  let helper = (limits: ChildLimits) =>
-    sessionTools(g, { ...limits, childProperties: { topic: TOPIC } })
-      .find((t) => t.name == 'spawn')!
-  let spawn = helper(children)
-  let consulting: Tool = {
-    ...spawn,
-    description:
-      "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic and the question as prompt. Its answer comes back automatically.",
-    parameters: {
-      ...spawn.parameters,
-      properties: {
-        ...spawn.parameters.properties as Record<string, unknown>,
-        model: {
-          type: 'string',
-          description: 'a model family, such as luna or haiku',
-        },
-      },
-    },
-    run: async (args, context) => {
-      let family = helperFamily(args.model)
-      if (!family) return spawn.run(args, context)
-      let routed = await usingFamily(g, family)
-      return helper({
-        ...children,
-        using: (using) => ({ ...using, ...routed }),
-      }).run(args, context)
-    },
-  }
+    topic: TOPIC,
+  })
   // Which machine a step reaches and whom one serves, on this space's store.
   let machines = machinesOf({
     g,
@@ -2060,7 +1998,7 @@ export let operating = (
       })
     },
   })
-  let { listening, conversing, note, started, readying, arriving } = listens
+  let { listening, conversing, note, arriving } = listens
 
   // How a turn's answer goes back (@yaks/platform/operator-answering).
   let answered = answeringOf({
@@ -2562,6 +2500,16 @@ export let operating = (
   // The platform's own words for a person, given their conversation.
   let give: ReturnType<typeof giving> = (...said) =>
     giving({ store, listening }, env)(...said)
+  // Its tools run apart from a turn (@yaks/platform/operator-offering).
+  let offering = offeringOf({
+    store,
+    dir,
+    roster,
+    listens,
+    me,
+    gone,
+    tell: options.tell,
+  })
   // What a wake set for a person asks when it fires (operator-schedules.ts
   // `fired`): its call through a runner over the person's tools as they
   // stand now, with this object's claims, and a helper in its occurrence.
@@ -2570,77 +2518,8 @@ export let operating = (
     if (!space) throw new Error('This Operator store holds no space')
     await fired(store, space, row, at, {
       give,
-      runner: async (occurrence, ask) => {
-        let offered = offerable(await roster(occurrence))
-        return toolRunner(recorded(g, occurrence, ask.space), {
-          tools: offered.map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            inputSchema: tool.parameters,
-            run: async (asked: Bundle): Promise<Bundle[]> => {
-              let answer = await tool.run(
-                comp(asked, 'call')?.args as Comp ?? {},
-                {
-                  session: occurrence,
-                  call: asked,
-                  entries: await transcript(g, occurrence),
-                },
-              )
-              let call = asked.entity.eid
-              return [{
-                entity: { eid: '$answer' },
-                content: {
-                  body: typeof answer == 'string' ? answer : answer.text,
-                },
-                ...typeof answer == 'string' ? {} : answer.with,
-                output: {
-                  source: call,
-                  ...typeof answer == 'string'
-                    ? {}
-                    : comp(answer.with as Bundle, 'output'),
-                },
-              }]
-            },
-          })),
-          owner: me,
-          gone,
-          report: (e) =>
-            caught(e, { request: 'operator scheduled tool', run: occurrence }),
-          otherwise: {
-            name: 'unavailable',
-            description: 'A scheduled tool that is no longer available.',
-            run: () => {
-              throw new Error(
-                'Scheduled tool is no longer available to this person.',
-              )
-            },
-          },
-        })
-      },
-      helper: async (session, ask, brief, heard) => {
-        let input = helperInput(session)
-        if ((await g.get([input]))[0]) return
-        let space = await dir().at(ask.space)
-        if (!space || space.trashed) {
-          throw refuse('missing', 'That space is gone.')
-        }
-        let selected = await readying(ask, space, undefined, undefined, true)
-        await started(session, ask.space, space)
-        await g.apply([{
-          entity: { eid: input },
-          entry: { session, from: 'the system' },
-          channel: { name: 'wake' },
-          system: {},
-          content: {
-            body:
-              `You are a scheduled helper. Do this work here and give a short report. Your report stays with this run and reaches nobody: when the person should hear something, tell them yourself with notification_send.\n\n${brief}`,
-          },
-          ...heard ? { heard: {} } : {},
-          using: usingOf(selected.model, selected.provider),
-          $actor: { by: ask.space, via: session },
-        }], { trusted: true })
-        options.tell?.(session)
-      },
+      runner: offering.runner,
+      helper: offering.helper,
     })
   }
   // What a turn is told (@yaks/platform/operator-telling).
@@ -2962,54 +2841,6 @@ export let operating = (
     }
   }
 
-  // What another model working for the person is offered (a call's backend
-  // on OpenAI's side, operator-calls.ts): the tools their conversation is
-  // offered, through their reach in the space, each run as a call of that
-  // conversation. Forking and starting helpers are the conversation's own,
-  // so they are left out. What a call's answer brought from someone else
-  // (`heard`) is kept for the rest of the call, so a privileged act after it
-  // waits for the person's tap (operator-approvals.ts `steering`).
-  let tools: Operator['tools'] = async (held, space, confirm) => {
-    let { session, fresh } = await conversing(held, space)
-    if (fresh) await g.apply([fresh], { trusted: true })
-    let offered = offerable(await roster(session, { confirm }))
-      .filter((t) => t.name != spawn.name && t.name != 'fork')
-    let named = new Map(offered.map((t) => [t.name, t]))
-    let heard: Bundle[] = []
-    return {
-      tools: offered.map(({ name, description, parameters }) => ({
-        name,
-        description,
-        parameters,
-      })),
-      run: async (name, args) => {
-        let tool = named.get(name)
-        if (!tool) {
-          throw new CallError('tool', `There is no tool called ${name}.`)
-        }
-        let call = {
-          entity: { eid: crypto.randomUUID() },
-          call: { to: name, args },
-        }
-        let told = await tool.run(args, { session, call, entries: heard })
-        let entry = {
-          entity: call.entity,
-          content: { body: typeof told == 'string' ? told : told.text },
-          ...typeof told == 'string' ? {} : told.with,
-        }
-        if (typeof told != 'string' && told.with.heard) {
-          heard.push({ entity: call.entity, heard: {} })
-        }
-        return outputView(
-          g,
-          entry,
-          undefined,
-          (value, source) => keepResult(g, value, source, held.person),
-        )
-      },
-    }
-  }
-
   // What to call a person in what the Operator shows of its work.
   let named = (person: string) => dir().nameAt(person)
 
@@ -3019,30 +2850,7 @@ export let operating = (
   // approved it, through theirs (operator-approvals.ts, operator-route.ts).
   let approve = approvals(
     store,
-    async (a, { who, space }) => {
-      let session = a.session
-      // An approver who never talked with the Operator has their
-      // conversation begun to do it from.
-      if (a.why == 'authority' && who) {
-        let at = await dir().at(space)
-        if (!at) throw new CallError('tool', 'That space is gone.')
-        let begun = await conversing({ person: who }, at)
-        if (begun.fresh) await g.apply([begun.fresh], { trusted: true })
-        session = begun.session
-      }
-      let tool = offerable(await roster(session, { approved: true }))
-        .find((t) => t.name == a.tool)
-      if (!tool) {
-        throw new CallError('tool', `${a.tool} is not theirs to use any more.`)
-      }
-      let call = {
-        entity: { eid: crypto.randomUUID() },
-        call: { to: a.tool, args: a.args },
-      }
-      let told = await tool.run(a.args, { session, call, entries: [] })
-      options.tell?.(await topOf(g, a.session))
-      return typeof told == 'string' ? told : told.text
-    },
+    offering.approved,
     (space, person) => dir().role({ eid: space }, person),
     async (person) => await named(person) ?? 'someone',
   )
@@ -3100,7 +2908,7 @@ export let operating = (
     reads,
     reader,
     hearing: captioning,
-    tools,
+    tools: offering.tools,
     design,
     children,
     machine: (held, space, session) =>

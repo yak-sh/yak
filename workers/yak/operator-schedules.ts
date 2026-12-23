@@ -486,10 +486,6 @@ export let uncadenced = async (store: Store): Promise<boolean> => {
   return rows.length == BATCH
 }
 
-/** The input a scheduled helper is given in an occurrence's session. */
-export let helperInput = (occurrence: string) =>
-  derivedEid(`operator-work-helper|${occurrence}`)
-
 let failed = async (
   store: OperatorStore,
   row: Bundle,
