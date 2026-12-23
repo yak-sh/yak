@@ -133,7 +133,9 @@ async (
     caught(e, { request: 'tool refusal space' })
     return null
   })
-  return { space: space?.eid ?? null, slug }
+  // The slug only where the space was found: what the caller sent that names
+  // no space stays out of the record.
+  return { space: space?.eid ?? null, slug: space?.slug }
 }
 
 /** One occurrence as the platform store keeps it. */

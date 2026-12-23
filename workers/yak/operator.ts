@@ -1333,7 +1333,11 @@ export let operatorRoster = async (
       calls: ledger(g, calls),
       ...member ? { own: { tools: memories, graph: self, calls } } : {},
       report: (e) => caught(e, { request: 'operator code mode' }),
-      refused: hearing(ctx.env, () => ({ space, session })),
+      refused: hearing(ctx.env, async () => ({
+        space,
+        session,
+        slug: (await ctx.dir.at(space))?.slug,
+      })),
       hears: (t, out, args) =>
         hears(
           t,
@@ -4387,9 +4391,11 @@ export let operating = (
     // (refusals.ts): a connector tool's is its own call's, heard here once.
     refused: hearing(env, async (call) => {
       let session = String(comp(call, 'entry')?.session ?? '')
+      let space = session ? (await workingOf(store, session))?.space : null
       return {
         session: session || null,
-        space: session ? (await workingOf(store, session))?.space : null,
+        space,
+        slug: space ? (await dir().at(space))?.slug : undefined,
       }
     }),
   })
