@@ -304,9 +304,9 @@ one of them, attach the other with `to`:
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
 with a permanent redirect, once both are live; until `www.example.com` serves,
 `example.com` shows the place itself. Detaching `www.example.com` makes
-`example.com` serve the place again. `example.com` is asked for no record, so it
-goes on showing what it showed before, and goes to www only once its nameservers
-change (`domain_connect`).
+`example.com` serve the place again. No record is asked for at `example.com`, so
+while its DNS is elsewhere it goes on showing what it showed before, and goes to
+www only once its nameservers change (`domain_connect`).
 
 ## DNS records: site and ownership
 
