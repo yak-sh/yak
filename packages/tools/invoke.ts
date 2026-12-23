@@ -114,10 +114,12 @@ export let invoke = async (
         ...(g.vocab.comp('notice') ? { notice: {} } : {}),
       }]
     }
-    // A service that did not answer for now is said plainly, as
-    // `unavailable`: neither a defect nor a refusal of the tool's, so it is
-    // neither reported nor told to whoever hears refusals.
+    // A service that did not answer for now is a retry and a metric, never a
+    // bug: the caller is answered `unavailable` and asks again. It is reported
+    // as a warning, which the tracker counts and files under no bug. It is told
+    // to no refusal hearer, since the tool did not refuse the call.
     if (unheard(error)) {
+      await opts.report?.(error, call, asked)
       return [{
         entity: { eid: '$fault' },
         content: { body: (error as Error).message },

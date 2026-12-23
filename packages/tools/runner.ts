@@ -127,8 +127,9 @@ export type Opts = {
   /** where caught failures are reported with the original thrown value, the
    * call and the tool it asked for, independently of recording its answer.
    * A refusal (a `CallError`, or an error @yaks/graph's
-   * `status` puts below 500) is never reported. A report that answers a
-   * promise is awaited before the call's answer is. */
+   * `status` puts below 500) is never reported. A service that did not
+   * answer for now (status 503) is reported as a warning. A report that
+   * answers a promise is awaited before the call's answer is. */
   report?: (err: unknown, call: Bundle, tool?: string) => unknown
   /** what hears each refusal a call is answered with, apart from
    * {@link report}: arguments its schema refuses, a tool named that this

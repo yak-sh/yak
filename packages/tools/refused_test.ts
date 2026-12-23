@@ -90,11 +90,16 @@ test('a defect is reported and never heard as a refusal', async () => {
   equal(told.length, 1)
 })
 
-test('a service slow to answer is said plainly as unavailable, and neither heard nor reported', async () => {
+test('a service slow to answer is said plainly as unavailable, reported once, and heard by no refusal hearer', async () => {
   let { answer } = await asking('slow')
   equal(
-    [codeOf(answer), answer.find((b) => b.refusal)?.content, heard, told],
-    ['unavailable', { body: 'The phone company is slow.' }, [], []],
+    [
+      codeOf(answer),
+      answer.find((b) => b.refusal)?.content,
+      heard,
+      told.map((e) => (e as Error).name),
+    ],
+    ['unavailable', { body: 'The phone company is slow.' }, [], ['Unsent']],
   )
 })
 

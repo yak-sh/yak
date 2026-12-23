@@ -87,9 +87,10 @@ export let disconnected = (error: unknown): boolean =>
   )
 
 /** Refusals are control flow, not tracked mistakes, and neither is a caller
- * that hung up, nor a service that did not answer for now (@yaks/graph
- * `unheard`), which is asked again: only one that stays slow is reported,
- * by whoever watches it. A CallError is known by its mark, not its name, so
+ * that hung up. A service that did not answer for now (@yaks/graph
+ * `unheard`, status 503) is answered 503, so its caller asks again. It is
+ * refused here, yet {@link caught} reports it as a warning: a count the digest
+ * keeps, never a bug. A CallError is known by its mark, not its name, so
  * a subclass that names itself (@yaks/connections' `AccountError`) is one
  * too. Hosts can exclude their own accepted/deferred operation before calling
  * caught. */
@@ -337,7 +338,9 @@ export let capture = (error: unknown, context: Context): Bundle[] => {
     error: {
       at: context.at ?? new Date().toISOString(),
       ...context.windowStart ? { window_start: context.windowStart } : {},
-      level: context.level ?? 'error',
+      // A service that did not answer for now is a warning: the digest
+      // counts it, and it files under no bug (./group.ts).
+      level: context.level ?? (unheard(error) ? 'warning' : 'error'),
       ...error instanceof Error
         ? {}
         : { message: shown ? `${shown.type}: ${shown.value}` : String(error) },
@@ -379,7 +382,10 @@ export let caught = (error: unknown, context: Context): Promise<void> => {
     // escaped as an uncaught error or a rejection nobody held answered no one.
     let stray = context.mechanism == 'onerror' ||
       context.mechanism == 'onunhandledrejection'
-    return !stray && refused(error) ? Promise.resolve() : report(error, context)
+    // A service that did not answer for now is reported too, as a warning.
+    return !stray && refused(error) && !unheard(error)
+      ? Promise.resolve()
+      : report(error, context)
   } catch {
     return Promise.resolve()
   }

@@ -3,7 +3,7 @@
 // headers, queries, bodies or console arguments. Repeat windows retain counts.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Bundle } from '@yaks/graph'
-import { status } from '@yaks/graph/errors'
+import { status, unheard } from '@yaks/graph/errors'
 import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
 import {
@@ -242,7 +242,7 @@ export let caught = (error: unknown, tags: Tags): void => {
  * answer that says the failure to name it (@yaks/api `FILED`), so the page's
  * trail joins it ({@link trailed}). */
 export let caughtAs = (error: unknown, tags: Tags): string | undefined =>
-  refused(error) ? undefined : filed(error, tags)?.entity.eid
+  refused(error) && !unheard(error) ? undefined : filed(error, tags)?.entity.eid
 
 /** {@link caught} as a callback, for a package that hears a failure it
  * answers anyway: a rate limiter that threw (@yaks/workerd/rate `within`). */
@@ -326,7 +326,8 @@ export let responding = async (
       message: cause.message,
       stack: cause.stack,
     }, {
-      status: 500,
+      // A service that did not answer for now is a 503: asked again.
+      status: unheard(error) ? 503 : 500,
       headers: { [FILED]: '1', 'cache-control': 'private, no-store' },
     })
   }

@@ -121,7 +121,21 @@ test('nested catches retain runtime origin and its request companion', async () 
   })
 })
 
-test('a caught failure counts once per invocation, and refusals, stopped stores and slow services stay back', async () => {
+test('a slow service is a warning, counted once per invocation in a row of its own', async () => {
+  let { rows, time, env } = recorded()
+  for (let i = 0; i < 4; i++) {
+    await within(env, { request_id: 'invocation' }, () => {
+      caught(new Unsent('voip.ms is slow to answer getSubAccounts'), {})
+    }, time)
+  }
+  equal(rows.length, 1)
+  await time.advance(10_000)
+  equal(rows.length, 2)
+  equal((rows[0][0].error as { level: string }).level, 'warning')
+  equal((rows[1][0].error as { hits: number }).hits, 3)
+})
+
+test('a caught failure counts once per invocation, and refusals and stopped stores stay back', async () => {
   let { rows, time, env } = recorded()
   let error = reused
   // A stopped store's answer, as a kernel call to it relays it (preview.ts).
@@ -130,7 +144,6 @@ test('a caught failure counts once per invocation, and refusals, stopped stores 
     await within(env, { request_id: 'invocation' }, () => {
       caught(new Refused('no'), {})
       caught(stop, { request: 'draft notice' })
-      caught(new Unsent('voip.ms is slow to answer getSubAccounts'), {})
       defect(error, { store: 'ada/notes' })
       caught(error, { request: 'outer catch' })
     }, time)

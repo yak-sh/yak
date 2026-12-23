@@ -404,3 +404,12 @@ test("a break naming its server's occurrence joins its trail there, never filed 
   )
   equal([filed, joined], [[], [[eid, breadcrumbs]]])
 })
+
+test('a service that did not answer for now is filed as a warning, never dropped', async () => {
+  let rows: Bundle[] = []
+  let busy = Object.assign(new Error('The phone company is slow.'), {
+    name: 'Busy',
+  })
+  await caught(busy, { sink: (r) => void (rows = r) })
+  equal(rows.map((row) => comp(row, 'error').level), ['warning'])
+})
