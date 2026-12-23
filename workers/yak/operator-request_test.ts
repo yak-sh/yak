@@ -10,13 +10,13 @@ import type { Item, Request as Ask } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { connected } from './located.ts'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
-import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
+import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import { answering } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 
@@ -55,19 +55,21 @@ await receive(store, {
 }, 'Find me a phone number and add it to my app.')
 await drain(store)
 
-test('a platform news reply stays in the Operator record', async () => {
+test('platform news says who is speaking, and its reply stays in the Operator record', async () => {
+  let read = ''
   let privateStore = operatorMemory()
   let reply = 'I kept the changes with the app.'
   let operator = operating(
     privateStore,
     env,
-    operatorModel((req) =>
-      Promise.resolve({
+    operatorModel((req) => {
+      read = promptOf(req)
+      return Promise.resolve({
         id: crypto.randomUUID(),
         model: req.model,
         items: [{ kind: 'assistant', text: reply }],
       })
-    ),
+    }),
   )
   handleChannels(operator, env)
   let id = await receive(
@@ -78,6 +80,7 @@ test('a platform news reply stays in the Operator record', async () => {
   await drain(privateStore)
 
   let [answer] = await answering(privateStore, await privateStore.g.get([id]))
+  ok(read.includes(SPEAKS + 'The platform guide changed.'))
   equal((answer.operator_answer as { text?: string })?.text, reply)
   ok(answer.delivered)
   equal(await privateStore.g.read('(.mail | .text | .notification)'), [])

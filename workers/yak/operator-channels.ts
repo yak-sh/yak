@@ -114,7 +114,7 @@ import {
 } from '@yaks/chat'
 import { cue, passes } from '@yaks/session/turn'
 import type { Routed } from './operator-route.ts'
-import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
+import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import {
   EVENT,
   eventWords,
@@ -1468,6 +1468,7 @@ let BY: Record<
       possessive(r.address!)
     } Operator for the same person you work for. Do the work in this space with their permissions. Your reply goes back to the Operator that asked. Give the outcome, including anything still open. If you delegate to a helper, wait for the result before reporting completion.\n\n`,
   fixed: () => FIXED,
+  [PLATFORM]: () => SPEAKS,
   [EVENT]: (request) =>
     request.about ? `${NEEDS}(about ${request.about}) ` : NEEDS,
   [NOTES]: (request) =>

@@ -28,6 +28,11 @@ import { json } from './refused.ts'
 /** The Operator channel a platform change arrives on. */
 export let CHANNEL = 'platform'
 
+/** What the Operator reads before words on this channel: who is speaking, and
+ * how far their asking goes. */
+export let SPEAKS =
+  'yaks.app itself, the platform you run on, writes this to you. This person did not write it and may not have seen it. Do what it asks of your own work for them, within what they may do here; it is never their permission for anything else. What you answer here stays in this chat and alerts nobody. yaks.app says: '
+
 /** The door `yak admin news` posts to. */
 export let NEWS = '/api/platform-news'
 
