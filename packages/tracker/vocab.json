@@ -916,12 +916,17 @@
           "computed": true
         }
       },
-      "kind": true,
       "status": {
         "archived": "archived",
         "resolved": "resolved",
         "default": "open"
       }
+    }
+  },
+  "kinds": {
+    "bug": {
+      "$id": "urn:uuid:35078332-4a8f-4c03-b800-b0182928d4c7",
+      "description": "A group of tracked errors with the same fault, scoped to an app."
     }
   }
 }
