@@ -375,6 +375,34 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ],
+  [
+    'Transcript, a closed run of steps with one under way, live',
+    h(
+      Transcript,
+      {},
+      h(
+        Transcript.Lines,
+        {},
+        h(
+          Transcript.Entry,
+          { mod: 'step' },
+          h(
+            More,
+            { mod: ['quiet', 'step'] },
+            h(
+              More.Summary,
+              {},
+              h(
+                Transcript.Live,
+                {},
+                h(StepLabel, { icon: 'search' }, 'Searching for “soup”'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ],
   ...([
     ['Transcript, steps', STEPS, 0],
     ['Transcript, steps where one failed and the work went on', RETRIED, 0],
