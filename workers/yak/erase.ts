@@ -75,7 +75,7 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { drop } from '@yaks/cloudflare/app-scripts'
-import { deleteBindings } from './bindings.ts'
+import { deleteBindings } from '@yaks/platform/app-bindings'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
 import { unmail } from './domain-mail.ts'
@@ -222,7 +222,7 @@ export let emptied = async (
     }
     await drop(env, `app-${app.eid}-r-${(app.version ?? 0) + 1}`, true)
   }
-  await deleteBindings(env, app)
+  await deleteBindings(env, meta(env), app)
   await swept(env, under(space, app), app.eid, purge)
   // Uploads beside its files went with them; a store it was given at
   // adoption keeps its uploads where the store was born.

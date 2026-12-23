@@ -177,6 +177,7 @@
     "./command-tools": "./command-tools.ts",
     "./command-tools-vocab": "./command-tools-vocab.ts",
     "./app-tools-vocab": "./app-tools-vocab.ts",
+    "./app-bindings": "./app-bindings.ts",
     "./app-tools": "./app-tools.ts",
     "./store-recovery": "./store-recovery.ts",
     "./gallery-listings": "./gallery-listings.ts",

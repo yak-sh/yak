@@ -78,7 +78,7 @@ import {
   hashing,
   leftover,
 } from '@yaks/platform/app-compiler'
-import { bindings, boundOf } from './bindings.ts'
+import { bindings, boundOf } from '@yaks/platform/app-bindings'
 import { bindingLines } from '@yaks/platform/app-worker-deploy'
 import {
   bodyOf,
@@ -1005,7 +1005,7 @@ let published = async (
   // source, and an app trashed while this runs is read as given.
   let homing = homesIn(ctx, space, app.slug, standing)
   homing.catch(() => {})
-  let bound = kept ? undefined : bindings(ctx.env, app)
+  let bound = kept ? undefined : bindings(meta(ctx.env), app)
   bound?.catch(() => {})
   // And the serving release's words, read before the next one is prepared,
   // which also gives a store first reached during a deploy the declaration

@@ -18,7 +18,7 @@ import {
   uploadScript,
 } from '@yaks/cloudflare/app-scripts'
 import type { Env } from './env.ts'
-import { bindings, provision } from './bindings.ts'
+import { bindings, provision } from '@yaks/platform/app-bindings'
 import { discard } from '@yaks/cloudflare/app-resources'
 import {
   type Bound,
@@ -90,9 +90,9 @@ export let deployWorker = (
       unavailable: hasAppAccount(env) ? undefined : NEEDS_TOKEN,
       exists: async () =>
         !!(await meta(env).query(line`.entity.eid=${app.eid}&.app`)).length,
-      bindings: () => bindings(env, app),
+      bindings: () => bindings(meta(env), app),
       provision: (config, held) =>
-        provision(env, app, storeName(space, app), config, held),
+        provision(env, meta(env), app, storeName(space, app), config, held),
       secrets: () => connectedEnv(env, app),
       name: scriptName,
       upload: (store, modules, config, bound, owner, secrets) =>

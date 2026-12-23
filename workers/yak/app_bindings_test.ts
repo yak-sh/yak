@@ -9,7 +9,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import * as apps from './apps.ts'
-import { provision } from './bindings.ts'
+import { provision } from '@yaks/platform/app-bindings'
 import { resourceName, SCOPES } from '@yaks/cloudflare/app-resources'
 import { deployWorker } from './deploy_worker.ts'
 import { configured } from '@yaks/platform/app-worker-config'
@@ -248,8 +248,8 @@ let fixture = async (vault = false) => {
       let space = (await dir.space('ada'))!
       return deployWorker(env, space, app, read, await configured(read))
     },
-    provision: (config: Parameters<typeof provision>[3]) =>
-      provision(env, app, storeName(space, app), config),
+    provision: (config: Parameters<typeof provision>[4]) =>
+      provision(env, meta(env), app, storeName(space, app), config),
     serving,
     asked,
     dir,

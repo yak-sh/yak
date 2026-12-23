@@ -3,15 +3,11 @@
 // on retry and a failed deploy never strands storage without an owner.
 import { line } from '@yaks/query'
 import { token } from '@yaks/graph/sha256'
-import type { App } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
-import {
-  type Bound,
-  type Config,
-  requests,
-} from '@yaks/platform/app-worker-config'
+import type { App } from './directory-types.ts'
+import type { AppAccount } from '@yaks/cloudflare/app-scripts'
+import type { Meta } from './meta.ts'
+import { KERNEL } from './meta.ts'
+import { type Bound, type Config, requests } from './app-worker-config.ts'
 import {
   discard,
   found,
@@ -22,18 +18,22 @@ import {
 import { namespace } from '@yaks/cloudflare/app-scripts'
 import { refuse } from '@yaks/tools/arguments'
 
+/** The directory a host lends, where an app's bindings are recorded. */
+export type Recorded = Pick<Meta, 'query' | 'apply'>
+
+/** A resource bound to an app, and the row recording it. */
 export type Binding = Bound & { eid: string; app: string }
 
 // What is bound to an app — or to many apps in one read, which is how a
 // listing asks (tools.ts `app_list`, T-35431). Every row names its own app, so
 // the flat answer groups without a second question.
 export let bindings = async (
-  env: Env,
+  dir: Pick<Recorded, 'query'>,
   app: Pick<App, 'eid'> | Pick<App, 'eid'>[],
-) => {
+): Promise<Binding[]> => {
   let eids = [app].flat().map((a) => a.eid)
   if (!eids.length) return []
-  return boundOf(await meta(env).query(line`.binding.app=${eids}`))
+  return boundOf(await dir.query(line`.binding.app=${eids}`))
 }
 
 /** The bindings among rows already read, in the order `bindings` says them
@@ -53,12 +53,13 @@ let matches = (a: Bound, b: Pick<Bound, 'name' | 'type'>) =>
 /** The resources `config` asks for, made where `held` (the app's bindings,
  * which a caller that read them already hands) has none. */
 export let provision = async (
-  env: Env,
+  env: AppAccount,
+  dir: Recorded,
   app: Pick<App, 'eid'>,
   store: string,
   config: Config,
-  had: Binding[] | Promise<Binding[]> = bindings(env, app),
-) => {
+  had: Binding[] | Promise<Binding[]> = bindings(dir, app),
+): Promise<Binding[]> => {
   let held = await had
   let bound: Binding[] = []
   for (let want of requests(config)) {
@@ -85,14 +86,14 @@ export let provision = async (
         resource,
       }
       try {
-        let [saved] = await meta(env).apply([
+        let [saved] = await dir.apply([
           { entity: { eid: '$binding' }, binding: row },
         ], KERNEL)
         b = { ...row, eid: saved.entity.eid }
       } catch (e) {
         // Two releases may ask together; the graph's unique key decides who
         // wrote the intent, and both then address the same Cloudflare name.
-        b = (await bindings(env, app)).find((b) => matches(b, want))
+        b = (await bindings(dir, app)).find((b) => matches(b, want))
         if (!b) throw e
       }
     }
@@ -118,7 +119,7 @@ export let provision = async (
         // Filled in on the row this read, naming its resource: a permanent
         // deletion that finished meanwhile swallows the write rather than
         // bringing the row back (@yaks/graph mutate.ts).
-        await meta(env).apply([
+        await dir.apply([
           {
             entity: { eid: b.eid },
             binding: { id },
@@ -128,7 +129,7 @@ export let provision = async (
       } catch (e) {
         // Permanent deletion can finish while creation is in flight. The
         // successful create still owes cleanup when its owning row is gone.
-        if (!(await bindings(env, app)).some((row) => row.eid == b!.eid)) {
+        if (!(await bindings(dir, app)).some((row) => row.eid == b!.eid)) {
           await discard(env, { ...b, id })
         }
         throw e
@@ -137,7 +138,7 @@ export let provision = async (
       // A write that raced the deletion is swallowed, not refused. Read the
       // ownership back before starting another create or an upload.
       if (
-        !(await bindings(env, app)).some((row) =>
+        !(await bindings(dir, app)).some((row) =>
           row.eid == b!.eid && row.id == id
         )
       ) {
@@ -153,11 +154,16 @@ export let provision = async (
   return bound
 }
 
-export let deleteBindings = async (env: Env, app: App) => {
-  let held = await bindings(env, app)
+/** Delete an app's resources, each with the row recording it. */
+export let deleteBindings = async (
+  env: AppAccount,
+  dir: Recorded,
+  app: App,
+): Promise<void> => {
+  let held = await bindings(dir, app)
   for (let b of held) {
     await discard(env, b)
-    await meta(env).apply([
+    await dir.apply([
       { entity: { eid: b.eid }, tombstone: {} },
     ], KERNEL)
   }
