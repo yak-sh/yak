@@ -220,7 +220,7 @@ export let views: Registry<UpdateKind> = define<UpdateKind>([
 ])
 
 /** Where yaks.app's cards lead. */
-export let paths: Paths = {
+export let paths: Required<Paths> = {
   updates: (space) => talkPath('updates', space),
   chat: chatPath,
   entity: taskEntityPath,

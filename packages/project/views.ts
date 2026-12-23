@@ -2,28 +2,101 @@
  * The `./views` facet: the pages this package offers a browsing app's
  * sidebar, each a list of what its query finds (@yaks/browse destinations):
  * the projects work is filed under, and the boards that are saved searches
- * over it. Also the owner's home page, `home`: what waits on them.
+ * over it. Also the owner's home page, `home`: what waits on them,
+ * as @yaks/dashboard's Updates.
  *
  * ```ts
- * import { destinations } from '@yaks/project/views'
- * destinations.map((d) => d.name) // ['Projects', 'Saved searches']
+ * import { places } from '@yaks/project/views'
+ * places.map((p) => p.label) // ['Projects', 'Saved searches']
  * ```
  *
  * @module
  */
 
+import type { Item } from '@yaks/dashboard/places'
+import type { Update } from '@yaks/dashboard/update-rows'
+// @ts-types="@yaks/ui/lucide"
+import Bell from 'lucide/dist/esm/icons/bell.mjs'
+// @ts-types="@yaks/ui/lucide"
+import Folder from 'lucide/dist/esm/icons/folder.mjs'
+// @ts-types="@yaks/ui/lucide"
+import Bookmark from 'lucide/dist/esm/icons/bookmark.mjs'
 import type { Bundle, Io } from '@yaks/inspect'
+
+type Edge = { from: string; to: string }
+
+let str = (b: Bundle, comp: string, prop: string): string =>
+  String((b[comp] as Record<string, unknown> | undefined)?.[prop] ?? '')
 
 // Open work assigned to one person.
 let asked = (owner: string) => `.task.status=open,wip&.filed.assignee=${owner}`
 
-/** The owner's home page: the open work assigned to them, most urgent first,
- * the sidebar saying how much waits. */
+// What waits on a task: the open work that requires it, by name.
+let blockers = (io: Io, ids: string[]): Map<string, string[]> => {
+  let edges = io.ask(
+    ids.length ? { edges: `.requires&.edge.to=${ids.join(',')}&?edge` } : {},
+  ).edges?.rows ?? []
+  let ends = edges.flatMap((e) => e.edge ? [e.edge as Edge] : [])
+  let from = [...new Set(ends.map((e) => e.from))]
+  let tasks = io.ask(
+    from.length
+      ? { waiting: `.entity.eid=${from.join(',')}&.task.status=open,wip&?doc` }
+      : {},
+  ).waiting?.rows ?? []
+  let names = new Map(tasks.map((t) => [t.entity.eid, str(t, 'doc', 'title')]))
+  let held = new Map<string, string[]>()
+  for (let { from, to } of ends) {
+    let name = names.get(from)
+    if (name) held.set(to, [...held.get(to) ?? [], name])
+  }
+  return held
+}
+
+// One open task or decision, as the card it is drawn as.
+let update = (b: Bundle, blocks: string[] | undefined): Update => {
+  let title = str(b, 'doc', 'title')
+  let decision = b.decision as
+    | { question?: string; choices?: Update['choices']; recommended?: string }
+    | undefined
+  return {
+    eid: b.entity.eid,
+    at: str(b, 'created', 'at'),
+    needs: true,
+    unread: false,
+    dismissed: false,
+    subject: title,
+    ...decision
+      ? {
+        words: decision.question || title,
+        choices: decision.choices,
+        recommended: decision.recommended,
+      }
+      : {
+        words: str(b, 'doc', 'body'),
+        task: { deadline: str(b, 'deadline', 'on') || undefined, blocks },
+      },
+  }
+}
+
+/** The owner's home page, Updates: a card for each open task or decision
+ * assigned to them, most urgent first, the sidebar saying how many wait. */
 export let home = {
-  name: 'Asks',
-  icon: 'square-check',
-  query: (owner: string): string => `${asked(owner)}&.order=queue`,
+  label: 'Updates',
+  icon: Bell,
   empty: 'Nothing is waiting on you.',
+  /** The cards, or none while the store has not answered. A hook. */
+  updates: (owner: string, io: Io): Update[] | undefined => {
+    let tasks = io.ask({
+      tasks: `${
+        asked(owner)
+      }&.order=queue&?doc&?decision&?deadline&?created&?task`,
+    }).tasks
+    let rows = tasks?.rows ?? []
+    let blocks = blockers(io, rows.map((r) => r.entity.eid))
+    return tasks?.ready || tasks?.error
+      ? rows.map((r) => update(r, blocks.get(r.entity.eid)))
+      : undefined
+  },
   waiting: (e: Bundle, io: Io): number | undefined => {
     let got = io.ask({ asks: `${asked(e.entity.eid)}&.count` }).asks
     return got?.ready && !got.error ? got.count : undefined
@@ -34,18 +107,18 @@ export let home = {
  * them up. */
 export let ranking = 'queue'
 
-/** The sidebar's pages: a key for the address, a name, an icon, a query. */
-export let destinations = [
+/** The sidebar's pages, each listing what its query finds. */
+export let places: Item[] = [
   {
-    key: 'projects',
-    name: 'Projects',
-    icon: 'folder',
-    query: '.project !archived * .order=doc.title',
+    href: '/?page=projects',
+    label: 'Projects',
+    icon: Folder,
+    page: { query: '.project !archived * .order=doc.title' },
   },
   {
-    key: 'searches',
-    name: 'Saved searches',
-    icon: 'bookmark',
-    query: '.board *',
+    href: '/?page=searches',
+    label: 'Saved searches',
+    icon: Bookmark,
+    page: { query: '.board *' },
   },
 ]

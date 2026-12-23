@@ -454,9 +454,9 @@ offers a home page. The `@yaks/web` plugin's options name its heading and query:
 Without `home`, the heading is `Home` and the query is `.doc`. The browser
 bundle imports the configured plugins' `/views` facets; their portable `views`
 and query-backed `inspectViews` enter the browsing app's shared registry, their
-`destinations` its sidebar, and a `home` page or `tabs` the places
-@yaks/browse's README describes. Domain packages own the queries and readings,
-not the web door.
+`places` its sidebar, and a `home` page or `tabs` the places @yaks/browse's
+README describes. Domain packages own the queries and readings, not the web
+door.
 
 `canvas(plugins, options)` of `./canvas` says what the canvas of a config is
 made of: its **recipe**, which names the application, the plugins that draw and

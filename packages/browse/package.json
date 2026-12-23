@@ -29,6 +29,7 @@
     "@yaks/cli": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/draft": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/file": "0.2.43",
@@ -37,6 +38,7 @@
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/harness": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/inspect": "0.2.43",
     "@yaks/kernel": "0.2.43",
@@ -46,8 +48,10 @@
     "@yaks/memory": "0.2.43",
     "@yaks/names": "0.2.43",
     "@yaks/native": "0.2.43",
+    "@yaks/preact": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/react": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
@@ -64,9 +68,7 @@
     "highlight.js": "11.11.1",
     "linkedom": "^0.18.12",
     "lucide": "1.31.0",
-    "preact": "10.29.7",
-    "@yaks/react": "0.2.43",
-    "@yaks/preact": "0.2.43"
+    "preact": "10.29.7"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

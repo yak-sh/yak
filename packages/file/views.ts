@@ -5,6 +5,7 @@
  *
  * @module
  */
+import type { Item } from '@yaks/dashboard/places'
 import type { View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import HardDrive from 'lucide/dist/esm/icons/hard-drive.mjs'
@@ -17,8 +18,13 @@ export let inspectViews = (): Promise<View[]> =>
 export let tabs = [{ view: 'Disks', icon: 'hard-drive' }]
 
 /** The page the sidebar offers: every disk looked at, by machine. */
-export let destinations = [
-  { key: 'disks', name: 'Disks', icon: 'hard-drive', view: 'Disks.Page' },
+export let places: Item[] = [
+  {
+    href: '/?page=disks',
+    label: 'Disks',
+    icon: HardDrive,
+    page: { view: 'Disks.Page' },
+  },
 ]
 
 /** The glyph it wears there. */

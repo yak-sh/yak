@@ -9,13 +9,11 @@ import { config, owner } from '../live.ts'
 import { host } from '../host_testing.ts'
 import { bindHistory, route } from '../history.ts'
 import { searchOpen } from '../live.ts'
-import { Navigation } from './Navigation.tsx'
+import { AppSidebar } from './places.tsx'
 import { offerPlaces } from './offers.ts'
-import { home as asks } from '@yaks/project/views'
+import { home as updates } from '@yaks/project/views'
 import { mount } from './mount.ts'
 import '../domain-host.tsx'
-
-let chat = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
 test('the sidebar lists its places, lights the one you are on, and goes where you ask', async () => {
   let docs = vocab.docs
@@ -25,17 +23,26 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
   let wire = host(() => ({ bundles: [] }))
   owner.value = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   offerPlaces({
-    destinations: [{ key: 'bugs', name: 'Bugs', icon: 'bug', query: '.task' }],
-    pinned: [() => [{ eid: chat, name: 'Chat with Ada', icon: 'bot' }]],
+    places: [{
+      href: '/?page=bugs',
+      label: 'Bugs',
+      icon: [],
+      page: { query: '.task' },
+    }],
+    pinned: [
+      () => [{ href: '/bbbbbbbbbb', label: 'Chat with Ada', icon: [] }],
+    ],
   })
   bindHistory(undefined)
   let mounted!: ReturnType<typeof mount>
   act(() => {
-    mounted = mount(<Navigation />)
+    mounted = mount(<AppSidebar />)
   })
   let { root, free } = mounted
   let lines = () =>
-    [...root.querySelectorAll('.Shell_Item')].map((a) => [
+    [...root.querySelectorAll('[data-side-part=places] .SideNav_Link')].map((
+      a,
+    ) => [
       a.textContent,
       a.getAttribute('href'),
     ])
@@ -50,7 +57,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
       el.dispatchEvent(Object.assign(ev, { key, button: 0 }))
     })
   let line = (name: string) =>
-    [...root.querySelectorAll('.Shell_Item')].find((a) =>
+    [...root.querySelectorAll('.SideNav_Link')].find((a) =>
       a.textContent == name
     )!
   try {
@@ -70,7 +77,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
     assertEquals([route.value, lit()], ['/?page=bugs', 'Bugs'])
     await send(line('Configuration'), 'click')
     assertEquals([route.value, lit()], ['/?page=config', 'Configuration'])
-    await send(root.querySelector('[aria-label="Search (/)"]')!, 'click')
+    await send(root.querySelector('a[href="#search"]')!, 'click')
     assertEquals(searchOpen.value, true)
     assertEquals(route.value, '/?page=config')
     searchOpen.value = false
@@ -84,7 +91,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
   }
 })
 
-test('the owner’s Asks lead the sidebar, saying how many wait', async () => {
+test('the owner’s Updates lead the sidebar, saying how many wait', async () => {
   let prior = config.host
   config.host = 'browser.test'
   let actor = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
@@ -94,15 +101,16 @@ test('the owner’s Asks lead the sidebar, saying how many wait', async () => {
       : { bundles: [] }
   )
   owner.value = actor
-  offerPlaces({ home: asks })
+  offerPlaces({ home: updates })
   bindHistory(undefined)
   let mounted!: ReturnType<typeof mount>
   act(() => {
-    mounted = mount(<Navigation />)
+    mounted = mount(<AppSidebar />)
   })
   try {
-    let first = () => mounted.root.querySelector('.Shell_Item')?.textContent
-    await until(() => first() == 'Asks7')
+    let first = () =>
+      mounted.root.querySelector('[data-side-part=places] .SideNav_Link')
+    await until(() => first()?.textContent == 'Updates7')
   } finally {
     mounted.free()
     wire.free()

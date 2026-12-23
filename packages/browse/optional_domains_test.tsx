@@ -10,7 +10,7 @@ import { hostCommands } from './host_commands.ts'
 import { actionsFor } from './components/registry.ts'
 import { Entity } from './components/Entity.tsx'
 import { useCitedComments, useCommentsOn } from './components/useQuery.ts'
-import { Navigation } from './components/Navigation.tsx'
+import { AppSidebar } from './components/places.tsx'
 import { mount } from './components/mount.ts'
 import { held, host } from './host_testing.ts'
 import { Web } from './components/views/Web.tsx'
@@ -46,14 +46,16 @@ test('a document-only vocabulary browses without task, session or box-only reads
   let View = () => {
     useCommentsOn('document')
     useCitedComments('document')
-    return h('div', {}, h(Navigation, {}), h(Entity, { eid: 'document' }))
+    return h('div', {}, h(AppSidebar, {}), h(Entity, { eid: 'document' }))
   }
   let seen = mount(h(View, {}))
   try {
     await tick()
     assertEquals(seen.root.textContent?.includes('App document'), true)
     assertEquals(
-      [...seen.root.querySelectorAll('.Shell_Label')].map((l) => l.textContent),
+      [...seen.root.querySelectorAll(
+        '[data-side-part=places] .SideNav_Link .SideNav_Label',
+      )].map((l) => l.textContent),
       ['Home', 'New', 'Recent'],
     )
     assertEquals(wire.asked().length, 0)

@@ -44,7 +44,7 @@ let fixture = () => {
 test('without canvas, home reads the owner in the offered home page and entity links still resolve', () => {
   learn(without)
   fixture()
-  offerPlaces({ home: { name: 'Desk', icon: 'lamp', view: 'Desk' } })
+  offerPlaces({ home: { label: 'Desk', icon: [], view: 'Desk' } })
   try {
     assertEquals(screenTarget('/'), { eid: 'owner', view: 'Desk' })
     assertEquals(myActor(), 'owner')

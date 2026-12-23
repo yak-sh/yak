@@ -41,7 +41,7 @@ let here = (name: string) => new URL(name, import.meta.url)
 let styles = async (app: Application) =>
   (await Promise.all([
     import('@yaks/ui').then((ui) => ui.stylesheet(ui.composition)),
-    app.styles ? text(app.styles) : '',
+    ...[app.styles ?? []].flat().map((sheet) => text(sheet)),
   ]))
     .join('\n')
 

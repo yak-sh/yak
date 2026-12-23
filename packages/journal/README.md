@@ -493,7 +493,7 @@ import { define, prepared } from '@yaks/render'
 import { plain, tree } from '@yaks/text'
 import { loadVocab } from '@yaks/vocab'
 import { journalDoc } from '@yaks/journal/vocab'
-import { destinations, inspectViews, views } from '@yaks/journal/views'
+import { inspectViews, places, views } from '@yaks/journal/views'
 import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([journalDoc])
@@ -514,7 +514,7 @@ equal(
   plain(tree(registry, row, 'Tile', vocab, shown)),
   'at noon · doc: Buy the cake',
 )
-equal(destinations[0].view, 'History.Page')
+equal(places[0].page?.view, 'History.Page')
 equal((await inspectViews()).some((v) => v.view == 'History.Page'), true)
 ```
 

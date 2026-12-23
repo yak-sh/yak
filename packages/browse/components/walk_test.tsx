@@ -100,7 +100,7 @@ let seen = await (async () => {
     let page = [!!cursor()?.closest('.Shell_Main'), held()]
     await press('g')
     await press('g')
-    let side = !!cursor()?.closest('.Shell_Side')
+    let side = !!cursor()?.closest('.Sidebar')
     let link = root.querySelector('a[href="/T-2"]')!
     await point(link)
     await press('Enter')

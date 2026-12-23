@@ -81,10 +81,10 @@ let walked = await (async () => {
     let inverse = paint(root).flatMap((line) =>
       line.filter((s) => s.style.inverse).map((s) => s.text)
     ).join('')
-    for (let n = 0; n < 9 && !cursor()?.closest('.Shell_Side'); n++) {
+    for (let n = 0; n < 9 && !cursor()?.closest('.Sidebar'); n++) {
       await press('h')
     }
-    let side = !!cursor()?.closest('.Shell_Side')
+    let side = !!cursor()?.closest('.Sidebar')
     await press('i')
     let field = doc.activeElement, insert: string = mode.value
     let text = field?.textContent

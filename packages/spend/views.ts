@@ -7,6 +7,7 @@
  *
  * @module
  */
+import type { Item } from '@yaks/dashboard/places'
 import { define, type H, type Registry, type RenderContext } from '@yaks/render'
 import { parse } from '@yaks/query/core'
 import type { Bundle } from '@yaks/graph'
@@ -82,13 +83,12 @@ export let inspectViews = (): Promise<View[]> =>
   import('./page.ts').then((m) => m.inspectViews)
 
 /** The page the sidebar offers: where the tokens went, over the days. */
-export let destinations = [
+export let places: Item[] = [
   {
-    key: 'spend',
-    name: 'Spend',
-    icon: 'coins',
-    query: '.spend * .order=-spend.day',
-    view: 'Spend.Page',
+    href: '/?page=spend',
+    label: 'Spend',
+    icon: Coins,
+    page: { query: '.spend * .order=-spend.day', view: 'Spend.Page' },
   },
 ]
 

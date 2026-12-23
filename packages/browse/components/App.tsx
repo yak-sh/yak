@@ -53,12 +53,14 @@ import { tips } from '@yaks/ui'
 import { Keybindings } from './Keybindings.tsx'
 import {
   allDestinations,
-  Navigation,
-  openSidebar,
+  AppSidebar,
+  MENU,
   SidebarMenu,
-  sidebarOpen,
   titleAt,
-} from './Navigation.tsx'
+} from './places.tsx'
+import { Updates } from './Updates.tsx'
+import { Layer } from '@yaks/ui'
+import { Icon as Glyph } from '@yaks/ui/Icon'
 import { QueryList } from './views/List.tsx'
 import { Id } from './views/Inline.tsx'
 import { refusalOf, retryOf } from './answered.ts'
@@ -179,11 +181,9 @@ export let Page = ({ at }: { at: string }) => {
   let named = titleAt(at)
   let page = home ? undefined : e
   let filter = place
-    ? place.query ? `destination:${place.key}` : undefined
+    ? place.page?.query ? `destination:${place.href}` : undefined
     : list
     ? 'app-browse'
-    : offered?.query
-    ? 'app-home'
     : page && filterable.has(view ?? '')
     ? page.eid
     : undefined
@@ -220,9 +220,9 @@ export let Page = ({ at }: { at: string }) => {
             : named && (
               <>
                 <Shell.Icon>
-                  <Icon className='Shell_Glyph' name={named.icon} size={16} />
+                  <Glyph className='Shell_Glyph' of={named.icon} />
                 </Shell.Icon>
-                {named.name}
+                {named.label}
               </>
             )}
         </Shell.Title>
@@ -293,8 +293,10 @@ export let Page = ({ at }: { at: string }) => {
           : place
           ? (
             <>
-              {place.view && <PagePart view={place.view} />}
-              {place.query && <QueryList eid={filter!} query={place.query} />}
+              {place.page?.view && <PagePart view={place.page.view} />}
+              {place.page?.query && (
+                <QueryList eid={filter!} query={place.page.query} />
+              )}
             </>
           )
           : !e && screenGone(at)
@@ -327,14 +329,8 @@ export let Page = ({ at }: { at: string }) => {
               lost={<Lost at={at} />}
             />
           )
-          : offered?.query && actor
-          ? (
-            <QueryList
-              eid='app-home'
-              query={offered.query(actor)}
-              empty={offered.empty}
-            />
-          )
+          : offered?.updates && actor
+          ? <Updates home={offered} actor={actor} />
           : offered && e
           ? <Entity eid={e.eid} view={offered.view} />
           : e
@@ -368,7 +364,7 @@ export let Page = ({ at }: { at: string }) => {
           : offered
           ? (
             <LostFrame>
-              <h1>{offered.name}</h1>
+              <h1>{offered.label}</h1>
               <p>No owner is named for this app.</p>
             </LostFrame>
           )
@@ -386,7 +382,8 @@ export let App = () => {
   useDrafts()
   let me = useDerived(myClient, [])
   let path = useObserved(route)
-  let sidebar = useDerived(sidebarOpen, [])
+  // The fragment that shows the side is not part of the page.
+  let at = path.endsWith(MENU) ? path.slice(0, -MENU.length) : path
   useHold(me && { client: me })
   // `/` raises the search palette over ANY page — canvas, doc, board.
   // The shell owns the hotkey and the one <Search> mount so any page can
@@ -433,23 +430,28 @@ export let App = () => {
     <MarkdownHost>
       <Shell
         elRef={shell}
-        mod={sidebar && 'open'}
+        className='Browse'
         onPointerDown={() => {
           menu.value = null
           run.value = null
         }}
       >
         <Fault place='Navigation'>
-          <Navigation />
+          <AppSidebar />
         </Fault>
-        <Shell.Shade
-          type='button'
-          aria-label='Close navigation'
-          onClick={() => openSidebar(false)}
-        />
-        <Shell.Main>
-          <Fault key={path} place='Page'>
-            <Page at={path} />
+        <Shell.Main as={Layer.Cover}>
+          {
+            /* On a phone the page slides aside to show the side under it,
+              and a press on what still shows of it closes the side. */
+          }
+          <Layer.Shut
+            href='#'
+            data-pane=''
+            tabIndex={-1}
+            aria-hidden='true'
+          />
+          <Fault key={at} place='Page'>
+            <Page at={at} />
           </Fault>
           <Fault place='Status'>
             <Status />

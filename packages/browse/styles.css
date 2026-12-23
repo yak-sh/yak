@@ -2850,3 +2850,23 @@ a[data-ref]:hover {
 .SearchPage {
   padding: 1rem;
 }
+
+/* On a phone the side (@yaks/dashboard/Sidebar) stands still under the page,
+   which slides aside by its width to uncover it (@yaks/ui Layer-under). */
+@media (max-width: 700px) {
+  .Browse {
+    --layer-width: min(20rem, 100vw - 4rem);
+    overflow: clip;
+  }
+  .Browse > .Shell_Main {
+    background: var(--floor-fill);
+  }
+}
+
+/* Updates are read, so their cards keep a reading width. */
+.Shell_Body > .Update_List {
+  align-content: start;
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+}

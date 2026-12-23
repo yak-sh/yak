@@ -98,7 +98,8 @@ equal(drawn.includes('Like the sign.'), true)
 
 It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus, and a card's
 forms are taken by [@yaks/inbox](../inbox)'s actions. It makes no request and
-knows no host: the host says what the places are, hands `Sidebar` its brand and
-where folding posts, says where a card leads, and hands the browser modules the
-page graph (@yaks/client) that keeps the cards current. A host with cascade
-layers puts `Sidebar.css` above its kit's parts.
+knows no host. A card offers to snooze or dismiss unless its host says nothing
+takes that (`aside`). The host says what the places are, hands `Sidebar` its
+brand and where folding posts, says where a card leads, and hands the browser
+modules the page graph (@yaks/client) that keeps the cards current. A host with
+cascade layers puts `Sidebar.css` above its kit's parts.

@@ -361,7 +361,7 @@ words, replies, a new conversation) is a @yaks/draft draft, kept everywhere.
 import { home, tabs } from '@yaks/inbox/views'
 import { equal } from '@yaks/testing'
 
-equal([home.name, home.view], ['Inbox', 'Inbox'])
+equal([home.label, home.view], ['Inbox', 'Inbox'])
 equal(tabs.map((t) => t.view), ['Inbox'])
 ```
 

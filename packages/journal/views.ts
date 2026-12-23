@@ -7,6 +7,7 @@
  *
  * @module
  */
+import type { Item } from '@yaks/dashboard/places'
 import type { View } from '@yaks/inspect'
 import { parse } from '@yaks/query/core'
 import { type Bundle, define, type H, type Registry } from '@yaks/render'
@@ -77,13 +78,12 @@ export let inspectViews = (): Promise<View[]> =>
   import('./page.ts').then((m) => m.inspectViews)
 
 /** The page the sidebar offers: what history keeps, over the days. */
-export let destinations = [
+export let places: Item[] = [
   {
-    key: 'history',
-    name: 'History',
-    icon: 'history',
-    query: '.kept * .order=-kept.day',
-    view: 'History.Page',
+    href: '/?page=history',
+    label: 'History',
+    icon: History,
+    page: { query: '.kept * .order=-kept.day', view: 'History.Page' },
   },
 ]
 

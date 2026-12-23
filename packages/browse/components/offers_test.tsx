@@ -15,7 +15,7 @@ import { bindHistory } from '../history.ts'
 import { vocab } from '../types.ts'
 import { mount } from './mount.ts'
 import { Page } from './App.tsx'
-import { Navigation } from './Navigation.tsx'
+import { AppSidebar } from './places.tsx'
 import { TabFace } from './Card.tsx'
 import { Dashboard } from './views/Dashboard.tsx'
 import { applicable } from './registry.ts'
@@ -53,8 +53,8 @@ let facet: Facet = {
     }),
   inspectViews: [{ ...desk, match: parse('.project') }],
   home: {
-    name: 'Desk',
-    icon: 'lamp',
+    label: 'Desk',
+    icon: [['circle', { cx: '12', cy: '12', r: '4' }]],
     view: 'Desk',
     waiting: (e) => waits[e.entity.eid],
   },
@@ -101,7 +101,7 @@ test('without an offered home page, / lists the host query and calls itself Home
   using w = await world(false)
   // A package declaring `subscription` is no home page.
   assertEquals(!!vocab.comp('subscription'), true)
-  let seen = mount(h('div', {}, h(Navigation, {}), h(Page, { at: '/' })))
+  let seen = mount(h('div', {}, h(AppSidebar, {}), h(Page, { at: '/' })))
   try {
     await act(() => Promise.resolve())
     assertEquals(text(seen.root, '.Shell_Title'), ['Home'])
@@ -120,10 +120,9 @@ test('without an offered home page, / lists the host query and calls itself Home
       w.wire.asked().some((a) => a.subscribe.includes(OWNER)),
       false,
     )
-    assertEquals(text(seen.root, '.Shell_Item')[0], 'Home')
     assertEquals(
-      seen.root.querySelector('.Shell_Item .Icon')?.getAttribute('class'),
-      'lucide lucide-house Icon Shell_Glyph',
+      text(seen.root, '[data-side-part=places] .SideNav_Link')[0],
+      'Home',
     )
   } finally {
     seen.free()
@@ -133,7 +132,7 @@ test('without an offered home page, / lists the host query and calls itself Home
 test('an offered home page draws the owner at /, names the first place and wears what waits', async () => {
   using w = await world(true)
   waits[OWNER] = 120
-  let seen = mount(h('div', {}, h(Navigation, {}), h(Page, { at: '/' })))
+  let seen = mount(h('div', {}, h(AppSidebar, {}), h(Page, { at: '/' })))
   try {
     await act(() => Promise.resolve())
     assertEquals(text(seen.root, '.Desk'), ['desk of Owner · all'])
@@ -143,15 +142,13 @@ test('an offered home page draws the owner at /, names the first place and wears
       w.wire.asked().some((a) => a.subscribe.includes(OWNER)),
       false,
     )
-    let first = seen.root.querySelector('.Shell_Item')!
+    let first = seen.root.querySelector(
+      '[data-side-part=places] .SideNav_Link',
+    )!
     assertEquals(first.getAttribute('href'), '/')
-    assertEquals(text(first, '.Shell_Label'), ['Desk'])
-    assertEquals(
-      first.querySelector('.Icon')?.getAttribute('class'),
-      'lucide lucide-lamp Icon Shell_Glyph',
-    )
+    assertEquals(text(first, '.SideNav_Label'), ['Desk'])
     assertEquals(first.querySelector('.Icon circle') != null, true)
-    assertEquals(text(first, '.Shell_Count'), ['99+'])
+    assertEquals(text(first, '.Sidebar_Count'), ['120'])
   } finally {
     seen.free()
   }

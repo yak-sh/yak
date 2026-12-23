@@ -58,7 +58,7 @@ test('the shared Browse App paints its sidebar and home; its search field goes t
     )
     ok(root.textContent.includes('Favorites'))
     ok(root.textContent.includes('Sessions'))
-    let search = root.querySelector('[aria-label="Search (/)"]')!
+    let search = root.querySelector('a[href="#search"]')!
     ok(search)
     keys.focus(search)
     await act(() => {

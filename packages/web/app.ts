@@ -4,7 +4,12 @@ import { subpath } from '@yaks/cli/facets'
 import { type Plug, used } from '@yaks/host/config'
 
 /** Source assets an application contributes to the browser door. */
-export type Application = { entry: URL; mount: URL; styles?: URL }
+export type Application = {
+  entry: URL
+  mount: URL
+  /** Its sheets, in the order they are laid. */
+  styles?: URL | URL[]
+}
 export type WebFacet = { app: Application }
 /** The application a config chose, and the plugin contributing it. */
 export type Chosen = Application & { plugin: string }

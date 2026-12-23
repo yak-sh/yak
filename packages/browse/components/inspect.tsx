@@ -40,7 +40,13 @@ import {
 import { front } from './fields.tsx'
 import { ago } from './Stamp.tsx'
 import { navigate } from './nav.tsx'
-import { type Home, type Offer, offerPlaces, type Pinned } from './offers.ts'
+import {
+  type Aside,
+  type Home,
+  type Offer,
+  offerPlaces,
+  type Pinned,
+} from './offers.ts'
 import { learnGlyphs } from './icons.tsx'
 import { Fault } from './Fault.tsx'
 import type { IconNode } from 'lucide'
@@ -278,7 +284,8 @@ export type Facet = {
     | (() =>
       | import('@yaks/inspect').View[]
       | Promise<import('@yaks/inspect').View[]>)
-  destinations?: import('../navigation.ts').Destination[]
+  places?: import('@yaks/dashboard/places').Item[]
+  aside?: Aside
   home?: Home
   tabs?: Offer[]
   pinned?: Pinned
@@ -310,7 +317,7 @@ export let contributedViews = async (facets: Facet[]): Promise<Entry[]> =>
   }))).flat()
 
 /** Take in what the configured packages offer, before the app paints: their
- * views, destinations, home page, tabs and glyphs. Every door does this the
+ * views, places, home page, tabs and glyphs. Every door does this the
  * same way, once. The function returned puts back the views and places they
  * displaced, so a test that takes a package in leaves the app as it found it
  * (the glyphs it learned stay). */
@@ -319,7 +326,8 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
   let dropPlaces = offerPlaces({
     home: facets.find((f) => f.home)?.home,
     tabs: facets.flatMap((f) => f.tabs ?? []),
-    destinations: facets.flatMap((f) => f.destinations ?? []),
+    places: facets.flatMap((f) => f.places ?? []),
+    aside: facets.find((f) => f.aside)?.aside,
     pinned: facets.flatMap((f) => f.pinned ? [f.pinned] : []),
     ranking: facets.find((f) => f.ranking)?.ranking,
   })
@@ -331,11 +339,13 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
 }
 
 /** What waits at an offered place for an entity, as `children` says it; none
- * while nothing does or it is still unknown. */
+ * while nothing does or it is still unknown, unless `always`, which says 0
+ * then. */
 export let Waiting = (
-  { offer, eid, children }: {
+  { offer, eid, always, children }: {
     offer: Pick<Offer, 'waiting'>
     eid: string
+    always?: boolean
     children: (n: number) => ReactNode
   },
 ) => {
@@ -343,5 +353,5 @@ export let Waiting = (
   // render and never inside a computed.
   let e = useDerived(() => bundle(ent(eid)), [eid])
   let n = offer.waiting?.(e, inspectIo)
-  return n ? <>{children(n)}</> : null
+  return n || always ? <>{children(n ?? 0)}</> : null
 }

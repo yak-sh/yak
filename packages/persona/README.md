@@ -534,8 +534,8 @@ the name is sent is the host's (yaks.app's Operator page posts it to `?name`).
 writer's desk: every persona and skill on one side, and the one open beside it,
 as an agent gets it.
 
-The sidebar offers it as **Context** (`destinations`), at `/?page=context`:
-every persona with the project it works for and every skill with its description
+The sidebar offers it as **Context** (`places`), at `/?page=context`: every
+persona with the project it works for and every skill with its description
 (`Context.Page`). A field over them finds one by the words of its title and
 description; Enter opens the first, and Escape clears it. What is typed there is
 the person's draft, through the UX host's `drafts` (@yaks/ux).
@@ -621,7 +621,7 @@ equal(views.some((v) => v.view == 'Context.Page'), true)
 | `./skills`       | Graph skill reads and read-only checkout views                                                                                                            |
 | `./skill-text`   | Portable skill parsing, frontmatter and rendering                                                                                                         |
 | `./skill-mirror` | `syncSkills`, `skillRoots` — bidirectional landed repository mirror                                                                                       |
-| `./views`        | `inspectViews()`, `tabs`, `destinations`, `icons` — the desk, as the browsing app draws it                                                                |
+| `./views`        | `inspectViews()`, `tabs`, `places`, `icons` — the desk, as the browsing app draws it                                                                      |
 | `./ui`           | `NameCard` — where a persona's people change its name                                                                                                     |
 
 `host` in `runs(host)` is the process that opened the graph; its config names

@@ -83,7 +83,7 @@ equal(selected[1].elapsed, { start: 0, ms: 20 })
 | `@yaks/timing/interaction`         | what a page reports of its opens and presses, and `interactionRows`, `interactionSummary`                                                                                                |
 | `@yaks/timing/interaction-browser` | `interactions`, which listens on a page's document                                                                                                                                       |
 | `@yaks/timing/operator`            | `turnPart`, one measured part of an Operator turn                                                                                                                                        |
-| `@yaks/timing/views`               | `views`, `inspectViews`: trace and span views, a trace's page and the trace list; `destinations`: the Traces page in a browsing app's sidebar                                            |
+| `@yaks/timing/views`               | `views`, `inspectViews`: trace and span views, a trace's page and the trace list; `places`: the Traces page in a browsing app's sidebar                                                  |
 | `@yaks/timing/vocab`               | `timingDoc`, `docs`, `description`                                                                                                                                                       |
 
 ## Closed-minute summaries

@@ -31,6 +31,7 @@
   "license": "Apache-2.0",
   "description": "Steps stored as rows, run in a write, after it commits or when a wake fires; workflows of steps, the cases moving through them, and which step made each row.",
   "dependencies": {
+    "@yaks/dashboard": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
@@ -41,6 +42,7 @@
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/wake": "0.2.43",
+    "lucide": "1.31.0",
     "preact": "10.29.7"
   },
   "devDependencies": {

@@ -1,8 +1,8 @@
 // Tests read the kit's terminal paint without a tty.
 import { lay, place, screenful, type TElement } from '@yaks/tui'
-import { composition, sheet as dress } from '@yaks/ui'
+import { painted } from '../terminal-sheet.ts'
 let sheet = {
-  ...dress(composition),
+  ...painted,
   Entry_Speaker: { block: true },
 }
 export let pane = (root: TElement) => ({

@@ -3,6 +3,9 @@
 // are portable renderers through the host's hyperscript, so `yak bug list`
 // prints the same rows a browser lists. A message reads as its headline; the
 // whole of it is on the page (./inspect.ts), one press away.
+import type { Item } from '@yaks/dashboard/places'
+// @ts-types="@yaks/ui/lucide"
+import Bug from 'lucide/dist/esm/icons/bug.mjs'
 import { bars, type ByDay, series } from '@yaks/ui/chart'
 import { parse } from '@yaks/query/core'
 import { define, type H, type RenderContext } from '@yaks/render'
@@ -17,8 +20,13 @@ import { explained } from './resolution.ts'
 export { occurrences, openBugs, relatedTraces } from './reading.ts'
 
 /** The page a browsing app's sidebar offers: the open bugs, worst first. */
-export let destinations = [
-  { key: 'bugs', name: 'Bugs', icon: 'bug', query: openBugs },
+export let places: Item[] = [
+  {
+    href: '/?page=bugs',
+    label: 'Bugs',
+    icon: Bug,
+    page: { query: openBugs },
+  },
 ]
 
 type Ctx<Node> = RenderContext<Node> & Partial<Shown<Node>>

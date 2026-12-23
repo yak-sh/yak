@@ -13,6 +13,9 @@ import { box, type Hosting } from './hosting.ts'
 import { lone } from '@yaks/draft/input'
 import { Ux } from '@yaks/ux'
 import { selecting } from '@yaks/ux/select'
+import { panes } from '@yaks/ui/panes-browser'
+import { contextMenus } from '@yaks/ux/context-menu-browser'
+import { swipe } from '@yaks/ux/swipe'
 
 export let mount = async (
   facets: Facet[] = [],
@@ -41,6 +44,10 @@ export let mount = async (
 
   // A Select opens the kit's list of its choices.
   selecting(document)
+  // A card's menu, and on a phone the side: opened by its link or a swipe.
+  contextMenus(document)
+  panes(document, window)
+  swipe(document, window)
   render(
     <Ux host={ux}>
       <App />

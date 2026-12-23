@@ -1,6 +1,7 @@
 // The `@yaks/topic/views` facet: the shelves of topics, a topic's page and
 // tree, loaded only by an interface that draws them (./inspect.ts); the tabs a
 // topic opens on; and the page the sidebar offers, every topic on its shelf.
+import type { Item } from '@yaks/dashboard/places'
 import type { View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import Library from 'lucide/dist/esm/icons/library-big.mjs'
@@ -18,8 +19,13 @@ export let tabs = [
 
 /** The page the sidebar offers: every topic on its shelf, and the field that
  * finds one. */
-export let destinations = [
-  { key: 'topics', name: 'Topics', icon: 'library-big', view: 'Topics.Page' },
+export let places: Item[] = [
+  {
+    href: '/?page=topics',
+    label: 'Topics',
+    icon: Library,
+    page: { view: 'Topics.Page' },
+  },
 ]
 
 /** The glyph it wears there. */

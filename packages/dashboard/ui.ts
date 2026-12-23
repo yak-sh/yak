@@ -85,7 +85,12 @@ export let kits: Record<string, Kit> = {
       css: here('./Sidebar.css'),
       description:
         'The side of a signed-in app: its brand, places and fold to a rail. A layer under the page on a phone.',
-      sheet: () => ({ Sidebar_Paper: { col: true, gap: true } }),
+      sheet: () => ({
+        Sidebar: { col: true, width: 24, border: 'Shell_Edge' },
+        Sidebar_Brand: { block: true, bold: true, gap: true },
+        Sidebar_Close: { hidden: true },
+        Sidebar_Paper: { col: true, gap: true },
+      }),
       specimens: () => [
         ['Sidebar', shown('guide-sidebar', false)],
         ['Sidebar-rail', shown('guide-sidebar-rail', true)],

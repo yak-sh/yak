@@ -4,7 +4,8 @@
 // paints (./inspect.tsx `contribute`); a config whose packages offer none
 // leaves `/` the host's own list and every entity on the app's own tabs.
 import type { Bundle, Io } from '@yaks/inspect'
-import type { Destination } from '../navigation.ts'
+import type { Item } from '@yaks/dashboard/places'
+import type { Update } from '@yaks/dashboard/update-rows'
 
 /** A view a package offers as a place: a tab on each entity it draws. */
 export type Offer = {
@@ -18,44 +19,62 @@ export type Offer = {
   waiting?: (e: Bundle, io: Io) => number | undefined
 }
 
-/** The owner's home page: `/` draws the owner in `view`, or lists what
- * `query` finds for them (`empty` where it finds nothing), and the sidebar's
- * first line is `name`, wearing `icon` and what waits there. */
-export type Home = Omit<Offer, 'view'> & {
-  name: string
-  view?: string
-  query?: (owner: string) => string
-  empty?: string
+/** The owner's home page: `/` draws the owner in `view`, or the Updates
+ * `updates` reads for them (`empty` where there are none), and the sidebar's
+ * first line is `label`, wearing `icon` and what waits there. */
+export type Home =
+  & Pick<Item, 'label' | 'icon'>
+  & Pick<Offer, 'waiting'>
+  & {
+    view?: string
+    /** A hook: none while the store has not answered. */
+    updates?: (owner: string, io: Io) => Update[] | undefined
+    empty?: string
+  }
+
+/** The lines under home that lead to one entity each, such as a
+ * conversation: a hook, called as the sidebar paints. */
+export type Pinned = (io: Io) => Item[]
+
+/** What puts an Update out of sight, where the configured packages can
+ * (@yaks/inbox `./views`): without it, no card offers to. */
+export type Aside = {
+  /** A person's rows for `targets`, saying which are away. A hook. */
+  held: (io: Io, actor: string, targets: string[]) => Bundle[]
+  away: (held: Bundle[], now: number) => Set<string>
+  archive: (actor: string, target: string, had?: string) => Bundle[]
+  snooze: (
+    actor: string,
+    target: string,
+    until: string,
+    had?: string,
+  ) => Bundle[]
 }
-
-/** A line under home that leads to one entity, such as a conversation. */
-export type Pin = { eid: string; name: string; icon: string }
-
-/** The pins a package offers now: a hook, called as the sidebar paints. */
-export type Pinned = (io: Io) => Pin[]
 
 let offered: {
   home?: Home
   tabs: Offer[]
-  destinations: Destination[]
+  places: Item[]
   pinned: Pinned[]
   ranking?: string
-} = { tabs: [], destinations: [], pinned: [] }
+  aside?: Aside
+} = { tabs: [], places: [], pinned: [] }
 
 /** Set what the configured packages offer: a home page, and every tab and
- * destination in the order the packages come. The function returned puts
- * back what was offered before. */
+ * place in the order the packages come. The function returned puts back what
+ * was offered before. */
 export let offerPlaces = (
-  { home, tabs = [], destinations = [], pinned = [], ranking }: {
+  { home, tabs = [], places = [], pinned = [], ranking, aside }: {
     home?: Home
     tabs?: Offer[]
-    destinations?: Destination[]
+    places?: Item[]
     pinned?: Pinned[]
     ranking?: string
+    aside?: Aside
   },
 ): () => void => {
   let prior = offered
-  offered = { home, tabs, destinations, pinned, ranking }
+  offered = { home, tabs, places, pinned, ranking, aside }
   return () => {
     offered = prior
   }
@@ -75,4 +94,7 @@ export let pinnedOffers = (): Pinned[] => offered.pinned
 export let tabOffers = (): Offer[] => offered.tabs
 
 /** The pages packages list in the sidebar. */
-export let destinationOffers = (): Destination[] => offered.destinations
+export let destinationOffers = (): Item[] => offered.places
+
+/** How Updates are put away, where a package offers it. */
+export let asideOffer = (): Aside | undefined => offered.aside

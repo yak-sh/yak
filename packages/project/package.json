@@ -20,6 +20,7 @@
   "license": "Apache-2.0",
   "description": "A portfolio: the projects work is filed under, the boards that are saved filters over it, the ventures being built, and where a project lands its source.",
   "dependencies": {
+    "@yaks/dashboard": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
@@ -27,7 +28,9 @@
     "@yaks/query": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/tools": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/ui": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "lucide": "1.31.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

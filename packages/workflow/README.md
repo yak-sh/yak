@@ -73,7 +73,7 @@ deno add jsr:@yaks/workflow
 | `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                                                                |
 | `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                                                        |
 | `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                                                          |
-| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `destinations`: a workflow's page in browse, in a browser and a terminal                                                                                                                                    |
+| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `places`: a workflow's page in browse, in a browser and a terminal                                                                                                                                          |
 
 ## A step
 

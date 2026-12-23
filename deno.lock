@@ -3809,6 +3809,7 @@
             "npm:@yaks/code@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/context@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/design@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/draft@0.2.43",
@@ -3825,6 +3826,7 @@
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/harness@0.2.43",
             "npm:@yaks/hook@0.2.43",
+            "npm:@yaks/html@0.2.43",
             "npm:@yaks/id@0.2.43",
             "npm:@yaks/inbox@0.2.43",
             "npm:@yaks/inspect@0.2.43",
@@ -4399,6 +4401,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/id@0.2.43",
@@ -4552,6 +4555,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/inspect@0.2.43",
@@ -4970,6 +4974,7 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
@@ -5446,6 +5451,7 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/client@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -5703,6 +5709,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/fp@0.2.43",
@@ -5717,7 +5724,9 @@
             "npm:@yaks/task@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:lucide@1.31.0"
           ]
         }
       },
@@ -5926,6 +5935,7 @@
             "npm:@yaks/claude@0.2.43",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/context@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/edge@0.2.43",
@@ -5964,6 +5974,7 @@
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
+            "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
@@ -6044,6 +6055,7 @@
           "dependencies": [
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/cli@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
@@ -6254,6 +6266,7 @@
       "packages/timing": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/inspect@0.2.43",
@@ -6272,6 +6285,7 @@
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vocab@0.2.43",
+            "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
@@ -6319,6 +6333,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/graph@0.2.43",
@@ -6364,6 +6379,7 @@
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/code@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
@@ -6394,6 +6410,7 @@
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
             "npm:linkedom@~0.18.12",
+            "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
@@ -6409,6 +6426,7 @@
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/copy@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -6703,6 +6721,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -6726,6 +6745,7 @@
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
             "npm:linkedom@~0.18.12",
+            "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react@19.3.0"

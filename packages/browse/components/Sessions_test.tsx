@@ -12,7 +12,7 @@ import { allSessionsPath, allSessionsQuery } from '../sessions.ts'
 import { fields } from './fields.tsx'
 import { filterField, FilterInput } from './Filter.tsx'
 import { QueryList } from './views/List.tsx'
-import { Navigation } from './Navigation.tsx'
+import { AppSidebar } from './places.tsx'
 import { mount } from './mount.ts'
 import { SessionRelated } from './views/SessionManage.tsx'
 import { contribute } from './inspect.tsx'
@@ -117,7 +117,7 @@ test('the sidebar leads to every session, even with none of your own', () => {
   config.host = 'browser.test'
   cache.value = {}
   let wire = host(() => ({ bundles: [] }))
-  let mounted = mount(<Navigation />)
+  let mounted = mount(<AppSidebar />)
   try {
     assertEquals(
       [...mounted.root.querySelectorAll('a')].filter((a) =>

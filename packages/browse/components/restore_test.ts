@@ -65,7 +65,7 @@ let context = (
   // Navigation reads this seeded working set; transport is outside this seam.
   let wire = useRoute(() => {})
   owner.value = 'person'
-  offerPlaces({ home: { name: 'Desk', icon: 'lamp', view: 'Desk' } })
+  offerPlaces({ home: { label: 'Desk', icon: [], view: 'Desk' } })
   cache.value = {
     person: {
       entity: { eid: 'person', num: 2, prefix: 'U' },

@@ -52,11 +52,11 @@
     "@yaks/task": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
-    "@yaks/vocab": "0.2.43",
-    "lucide": "1.31.0",
-    "preact": "10.29.7",
     "@yaks/ux": "0.2.43",
-    "@yaks/wake": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "@yaks/wake": "0.2.43",
+    "lucide": "1.31.0",
+    "preact": "10.29.7"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

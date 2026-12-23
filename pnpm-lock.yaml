@@ -759,6 +759,9 @@ importers:
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
@@ -783,6 +786,9 @@ importers:
       '@yaks/harness':
         specifier: 0.2.43
         version: link:../harness
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -2092,6 +2098,9 @@ importers:
 
   packages/effects:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -2442,6 +2451,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -3468,6 +3480,9 @@ importers:
 
   packages/journal:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -4459,6 +4474,9 @@ importers:
 
   packages/persona:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -5121,6 +5139,9 @@ importers:
 
   packages/project:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -5142,9 +5163,15 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -5584,6 +5611,9 @@ importers:
       '@yaks/claude':
         specifier: 0.2.43
         version: link:../claude
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -5656,6 +5686,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -5890,6 +5923,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -6371,6 +6407,9 @@ importers:
 
   packages/timing:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -6398,6 +6437,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -6521,6 +6563,9 @@ importers:
 
   packages/topic:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -6630,6 +6675,9 @@ importers:
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -6687,6 +6735,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -6751,6 +6802,9 @@ importers:
       '@yaks/copy':
         specifier: 0.2.43
         version: link:../copy
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -7434,6 +7488,9 @@ importers:
 
   packages/workflow:
     dependencies:
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -7464,6 +7521,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)

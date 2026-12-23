@@ -64,7 +64,9 @@ export type Spot = {
   eid: string
   slug: string
   title?: string
-  operator: string
+  /** Who a person can ask about an update; a space with none offers no way
+   * to. */
+  operator?: string
 }
 
 /** The apps an update can be about, by eid, where they open. */
@@ -75,7 +77,7 @@ export type Paths = {
   /** A space's Updates page, where its cards' forms are posted. */
   updates: (space: string) => string
   /** A space's conversation, at `open` where one is named. */
-  chat: (space: string, open?: string) => string
+  chat?: (space: string, open?: string) => string
   /** The page of one of a space's entities, opened over the page shown. */
   entity: (space: string, eid: string) => string
 }
@@ -152,7 +154,7 @@ let kindOf = ({ kinds }: Pick<Cards, 'kinds'>, u: Update): UpdateKind => {
  * one is on the page, and named in the address the page scrolls to and marks
  * (`row-<entry>`). */
 export let chatAt = (
-  paths: Pick<Paths, 'chat'>,
+  paths: Required<Pick<Paths, 'chat'>>,
   space: Pick<Spot, 'slug'>,
   u: Pick<Update, 'from'>,
 ): string => {
@@ -209,7 +211,12 @@ export let leading = (
   let { space, apex, paths } = at
   let app = apps.find((a) => a.eid == u.about)
   return {
-    chat: { label: 'See the chat', href: chatAt(paths, space, u) },
+    chat: paths.chat
+      ? {
+        label: 'See the chat',
+        href: chatAt({ chat: paths.chat }, space, u),
+      }
+      : undefined,
     app: app
       ? {
         label: `Open ${app.title || app.slug}`,
@@ -256,6 +263,10 @@ export let questionActions = (at: At, u: Update, apps: Apps): Actions => ({
 export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
   let { dismiss, ...own } = kindOf(at, u).actions?.(at, u, apps) ?? {}
   let id = updateIds(at, u)
+  if (at.aside == 'archive' && !u.dismissed) {
+    dismiss ??= { label: 'Archive', submits: id.dismiss }
+  }
+  if (at.aside === false) dismiss = undefined
   return {
     ...own,
     copy: {
@@ -321,6 +332,10 @@ export type At = Cards & {
   /** The moment and zone a card's times are said in, the reader's own by
    * default. A page whose drawing is kept and compared gives its own. */
   times?: { now: number; timeZone: string }
+  /** Whether a card can be put away. A host with nothing to take it says
+   * `false`: no card offers to snooze or dismiss. `'archive'` offers it on
+   * every card. By default a card offers what its kind does. */
+  aside?: false | 'archive'
 }
 
 let minted = () => crypto.randomUUID()
@@ -535,7 +550,7 @@ let other = (at: At, u: Update) => {
 
 // A way to send the Operator words about an update, opened in place.
 let replying = (at: At, u: Update) =>
-  h(
+  at.space.operator && h(
     More,
     { mod: 'quiet', className: 'Update_Reply' },
     h(More.Summary, {}, `Ask ${at.space.operator} about the update`),
@@ -701,7 +716,7 @@ export let card = (
       ),
     },
     kind.body(at, u, actions),
-    kind.lasts ? null : snoozing(at, u),
+    kind.lasts || at.aside === false ? null : snoozing(at, u),
     h('output', {
       className: 'Update_Status',
       'data-inbox-status': '',
@@ -734,6 +749,10 @@ export type UpdatesView = {
   back?: string
   here?: string
   filter?: UpdateFilter
+  aside?: At['aside']
+  /** What a list cut at `SHOWN` says under its cards, for a host that
+   * orders them another way. */
+  more?: string
 }
 
 /** The address of a list, keeping the space its frame is open in. */
@@ -848,6 +867,7 @@ export let cardsView = (
             space: u.space,
             apex: view.apex,
             back: view.here ?? view.back,
+            aside: view.aside,
             scope: view.filter ? 'history' : view.back ? 'all' : undefined,
           },
           u.dismissed ? { ...u, unread: false } : u,
@@ -864,9 +884,9 @@ export let cardsView = (
         ? h(
           'p',
           { key: 'more', className: 'Note' },
-          view.filter?.q
+          view.more ?? (view.filter?.q
             ? `The top ${SHOWN} matches. A narrower search finds the rest.`
-            : `The newest ${SHOWN}. Search finds the rest.`,
+            : `The newest ${SHOWN}. Search finds the rest.`),
         )
         : null,
     ]

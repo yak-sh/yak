@@ -26,6 +26,7 @@
   "description": "Where model tokens go: each day's requests tallied by part of the context, session, task, model and large entry, at the price paid, beside each plan limit's pace, and a page that reads the tallies so looking costs nothing.",
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

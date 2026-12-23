@@ -6,9 +6,10 @@ import { install, quit, run, Scroll, useKeys } from '@yaks/tui'
 import { interaction } from '@yaks/tui/interaction'
 import { terminalHistory } from '@yaks/tui/history'
 import { installHistory } from '@yaks/ui/history'
-import { composition, installViewport, sheet } from '@yaks/ui'
+import { composition, installViewport } from '@yaks/ui'
 import { createElement as h } from 'react'
 import type { Connection } from './remote.ts'
+import { painted } from './terminal-sheet.ts'
 import { learn } from './types.ts'
 import { box, type Hosting } from './hosting.ts'
 
@@ -140,7 +141,7 @@ export let open = async (url: string, opts: {
     await run(Terminal, {
       screen,
       sheet: {
-        ...sheet(composition),
+        ...painted,
         'Button-quiet': { block: true },
         Status: { block: true, fg: c.muted },
         Status_Mode: { bold: true, fg: c.text },

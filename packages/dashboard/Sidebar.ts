@@ -29,6 +29,8 @@ export type Sidebar = {
   /** The menu's id, `menu` unless a page draws more than one. */
   id?: string
   label: string
+  /** What a host hears on the side: the presses and drags on its lines. */
+  on?: Record<string, unknown>
   personal?: Section
   /** A side drawn again in the browser as the person's spaces and apps
    * change (the host's browser code), and what it needs to. */
@@ -82,6 +84,11 @@ let Slides = layer('aside', 'left', 'under')
 export let Sidebar = (at: Sidebar): ReactNode => {
   let id = at.id ?? 'menu'
   let draw = (s: Section) => section(s, !!at.fold?.collapsed)
+  // A list fitted to the side's height needs its script; one with none has
+  // nothing to run, and a terminal would print it.
+  let fits = at.fold ||
+    [at.personal, ...at.space?.sections ?? [], ...at.sections ?? []]
+      .some((s) => s?.fit)
   return h(
     SideNav.Edge,
     {
@@ -93,6 +100,7 @@ export let Sidebar = (at: Sidebar): ReactNode => {
       [CLASSES]: 'Sidebar-rail SideNav-rail SideNav_Link-on Shell-shut',
       'aria-label': at.label,
       'data-side-view': at.view ? JSON.stringify(at.view) : undefined,
+      ...at.on,
     },
     h(
       'div',
@@ -147,7 +155,8 @@ export let Sidebar = (at: Sidebar): ReactNode => {
             [FIRST_PAINT]: '',
             dangerouslySetInnerHTML: { __html: sidebarScript() },
           }),
-        h('script', { dangerouslySetInnerHTML: { __html: fitScript() } }),
+        fits &&
+          h('script', { dangerouslySetInnerHTML: { __html: fitScript() } }),
       ),
     ),
   )

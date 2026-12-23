@@ -16,7 +16,7 @@ import type { Options } from './routes.ts'
 type Views = {
   views?: Registry
   inspectViews?: unknown[]
-  destinations?: unknown[]
+  places?: unknown[]
   home?: unknown
   tabs?: unknown[]
   pinned?: unknown
@@ -24,7 +24,7 @@ type Views = {
 }
 
 let draws = (facet: Views | null) =>
-  !!(facet?.views || facet?.inspectViews || facet?.destinations ||
+  !!(facet?.views || facet?.inspectViews || facet?.places ||
     facet?.home || facet?.tabs || facet?.pinned || facet?.ranking)
 
 /** What the canvas of `plugins` is made of, and the entry it bundles. */

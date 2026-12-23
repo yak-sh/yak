@@ -5,6 +5,7 @@
  * and how an attempt is named wherever one is drawn.
  * @module
  */
+import type { Item } from '@yaks/dashboard/places'
 import { define, type Registry, type RenderContext } from '@yaks/render'
 import { parse } from '@yaks/query/core'
 import type { Bundle } from '@yaks/graph'
@@ -39,13 +40,18 @@ export let inspectViews = (): Promise<View[]> =>
 
 /** The pages the sidebar offers: every trial's attempts by their inputs,
  * and every change a trial decided (./adopted-page.ts). */
-export let destinations = [
-  { key: 'trials', name: 'Trials', icon: 'flask-conical', view: 'Trials.Page' },
+export let places: Item[] = [
   {
-    key: 'adopted',
-    name: 'Adopted',
-    icon: 'git-compare-arrows',
-    view: 'Adopted.Page',
+    href: '/?page=trials',
+    label: 'Trials',
+    icon: FlaskConical,
+    page: { view: 'Trials.Page' },
+  },
+  {
+    href: '/?page=adopted',
+    label: 'Adopted',
+    icon: GitCompareArrows,
+    page: { view: 'Adopted.Page' },
   },
 ]
 

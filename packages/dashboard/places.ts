@@ -48,6 +48,8 @@ export type Item = {
   /** A picture drawn in place of the icon. */
   image?: Picture
   current?: boolean
+  /** Something dragged would land on it. */
+  over?: boolean
   /** The app the line opens, where it opens one: written on the link
    * (`data-side-app`) for the host's script to read. */
   app?: { slug: string }
@@ -71,6 +73,10 @@ export type Item = {
   /** What a `submit` item's form posts besides its press. */
   fields?: Record<string, string>
   target?: '_self' | '_blank'
+  /** What the page a line opens holds, where the host draws that page from
+   * the line: the rows `query` finds, under the page part `view` draws, or
+   * that part alone. */
+  page?: { query?: string; view?: string }
 }
 
 /** Lines of a sidebar, with the heading over them where they have one. */
@@ -140,9 +146,11 @@ let mark = (at: Item) =>
  * the pages of its own (`items`). */
 export let link = (at: Item): ReactNode => {
   let within = at.items?.some((i) => i.current)
+  let key = `${at.href} ${at.label}`
   let node = h(
     SideNav.Link,
     {
+      key,
       href: at.submit ? undefined : at.href,
       as: at.submit ? 'button' : 'a',
       type: at.submit ? 'submit' : undefined,
@@ -158,7 +166,7 @@ export let link = (at: Item): ReactNode => {
       // image and its fit (@yaks/ui/navigate `morph`).
       'data-key': at.app?.slug,
       ...at.menu ? menuOf(at.menu) : {},
-      mod: at.current ? 'on' : within && 'within',
+      mod: [at.current ? 'on' : within && 'within', at.over && 'over'],
       'aria-current': at.current ? 'page' : within ? 'true' : undefined,
       'aria-controls': at.controls,
       target: at.target,
@@ -184,7 +192,7 @@ export let link = (at: Item): ReactNode => {
   if (at.items) {
     return h(
       SideNav.Group,
-      {},
+      { key },
       node,
       h(SideNav.Toggle, {
         type: 'button',
@@ -205,7 +213,7 @@ export let link = (at: Item): ReactNode => {
   return at.submit
     ? h(
       Form,
-      { className: 'Sidebar_Form', method: 'post', action: at.href },
+      { key, className: 'Sidebar_Form', method: 'post', action: at.href },
       Object.entries(at.fields ?? {}).map(([name, value]) =>
         h(Form.Hidden, { name, value })
       ),
@@ -235,7 +243,7 @@ let more = () =>
 export let section = (at: Section, collapsed: boolean): ReactNode =>
   h(
     'div',
-    { className: 'Sidebar_Section', 'data-side-part': at.id },
+    { key: at.id, className: 'Sidebar_Section', 'data-side-part': at.id },
     at.heading
       ? h(
         'div',

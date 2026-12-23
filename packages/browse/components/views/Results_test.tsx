@@ -23,7 +23,7 @@ let { BoardGrid, BoardTable, naming, saved, Saving } = await import(
   './Results.tsx'
 )
 let { Search, searchOpen } = await import('../Search.tsx')
-let { Navigation } = await import('../Navigation.tsx')
+let { AppSidebar } = await import('../places.tsx')
 let { mount } = await import('../mount.ts')
 
 let goal = (n: number): Bundle => ({
@@ -183,16 +183,16 @@ test('a search link dropped on the saved searches or the favorites saves it ther
   let p = page({})
   owner.value = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   offerPlaces({
-    destinations: [{
-      key: 'searches',
-      name: 'Saved searches',
-      icon: 'bookmark',
-      query: '.board *',
+    places: [{
+      href: '/?page=searches',
+      label: 'Saved searches',
+      icon: [],
+      page: { query: '.board *' },
     }],
   })
-  let shown = mount(<Navigation />)
+  let shown = mount(<AppSidebar />)
   let line = (name: string) =>
-    [...shown.root.querySelectorAll('.Shell_Item')].find((a) =>
+    [...shown.root.querySelectorAll('.SideNav_Link')].find((a) =>
       a.textContent == name
     )!
   let carrying = (url: string) => ({
@@ -204,9 +204,9 @@ test('a search link dropped on the saved searches or the favorites saves it ther
   try {
     let at = `${webOrigin()}/?.goal&v=Grid`
     await fire(line('Saved searches'), 'dragover', carrying(at))
-    assert(line('Saved searches').classList.contains('Shell_Item-over'))
+    assert(line('Saved searches').classList.contains('SideNav_Link-over'))
     await fire(line('Saved searches'), 'drop', carrying(at))
-    assert(!line('Saved searches').classList.contains('Shell_Item-over'))
+    assert(!line('Saved searches').classList.contains('SideNav_Link-over'))
     await fire(line('Favorites'), 'drop', carrying(`${webOrigin()}/?.task`))
     await fire(line('Favorites'), 'drop', carrying('https://else.test/?.x'))
     await until(() => boards().length == 2)

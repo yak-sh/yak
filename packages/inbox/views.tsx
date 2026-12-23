@@ -24,7 +24,11 @@ export let inspectViews = (): Promise<View[]> =>
 export let tabs = [{ view: 'Inbox', icon: 'inbox', waiting }]
 
 /** The owner's home page: their inbox. */
-export let home = { name: 'Inbox', icon: 'inbox', view: 'Inbox', waiting }
+export let home = { label: 'Inbox', icon: Glyph, view: 'Inbox', waiting }
+
+/** Putting an Update away (./aside.ts): offered only where this package is
+ * configured, so no card offers it without it. */
+export { aside } from './aside.ts'
 
 /** The glyph the tab and the home page wear. */
 export let icons = { inbox: Glyph }
