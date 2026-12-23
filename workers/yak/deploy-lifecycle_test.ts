@@ -17,7 +17,9 @@ import { slotsOf } from './store-schema.ts'
 import { platform } from './deploy-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { platform as hosted } from './directory-probe.ts'
-import { call, type Ctx, recompileRelease } from './tools.ts'
+import { recompileRelease } from '@yaks/platform/app-rerelease'
+import { releaseHost } from './release-host.ts'
+import { call, type Ctx } from './tools.ts'
 import { releaseNotice } from '@yaks/platform/app-release'
 import * as apps from './apps.ts'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
@@ -586,7 +588,11 @@ test('a release made again where it stands lists as released again, not a move',
   await f.write('one')
   await call(f.ctx, 'app_deploy', f.args)
   let space = (await f.dir.space('ada'))!
-  await recompileRelease(f.ctx, space, (await f.dir.app(space, 'recipes'))!)
+  await recompileRelease(
+    releaseHost(f.ctx),
+    space,
+    (await f.dir.app(space, 'recipes'))!,
+  )
   let list = (await call(f.ctx, 'app_versions', f.args)).text
   assertEquals(list.includes('- v1 released again '), true)
   assertEquals(list.includes('moved v1 → v1'), false)
@@ -609,7 +615,7 @@ test('a release made again while its app goes to the trash reads the serving wor
         a.eid == app.eid ? { ...a, trashed } : a
       ),
   }
-  await recompileRelease({ ...f.ctx, dir }, space, app)
+  await recompileRelease(releaseHost({ ...f.ctx, dir }), space, app)
   assertEquals((await f.dir.app(space, 'recipes'))!.version, 1)
 })
 

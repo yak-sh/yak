@@ -12,7 +12,7 @@
 // compiles kept one, has that release made again as itself, compiled by the
 // toolkit serving it now. The compiler's own source is among the digests
 // (@yaks/esbuild `COMPILER`), so a change in what pages compile to reaches
-// every app the same way (tools.ts `recompileRelease`, apps.ts `refresh`):
+// every app the same way (app-rerelease.ts `recompileRelease`, apps.ts `refresh`):
 // the next page is the fixed one, and nobody recompiles anything by hand.
 //
 // A copy of a published app is left as it is: it takes the packages its

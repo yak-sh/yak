@@ -14,7 +14,9 @@ import { outlasts, reset } from './outlast-testing.ts'
 import { PATIENCE } from '@yaks/tools/outlast'
 import { previewWait } from '@yaks/platform/routes'
 import { resultTools } from './result-tools.ts'
-import { recompileRelease, TOOLS } from './tools.ts'
+import { recompileRelease } from '@yaks/platform/app-rerelease'
+import { releaseHost } from './release-host.ts'
+import { TOOLS } from './tools.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
 import { compiled as compiledFile, strip } from '@yaks/esbuild/strip'
@@ -780,7 +782,11 @@ test('a draft preview keeps the state it built when its serving release is made 
           }))
           : assets.fetch(req),
     }
-    await recompileRelease({ env: bindings, dir: k.dir, person: '' }, at, app)
+    await recompileRelease(
+      releaseHost({ env: bindings, dir: k.dir, person: '' }),
+      at,
+      app,
+    )
   }
   let built = compiles
   let preview = await agent.answer('app_preview', {

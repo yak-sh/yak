@@ -1,3 +1,4 @@
+import { fileOperation, writesFiles } from './file-operation.ts'
 import type { Comp } from '@yaks/graph'
 import { text } from '@yaks/tools/arguments'
 import type { VocabDoc } from '@yaks/vocab'
@@ -73,4 +74,13 @@ export let errorSelection = (
   let fixed = ids(args.fixed, 'fixed')
   let seen = args.seen === true ? ['all'] : ids(args.seen, 'seen')
   return fixed.length || seen.length ? { fixed, seen } : undefined
+}
+
+/** The app calls that can use platform-admin standing. The connector's
+ * early lookup must ask with the same standing as the tool. */
+export let appAdminStanding = (name: string, args: Comp): boolean => {
+  if (name == 'app_files') return !writesFiles(fileOperation(args))
+  if (name == 'app_errors') return !errorSelection(args)
+  if (name == 'app_deploy') return args.clean_page_links != null
+  return name == 'app_versions'
 }

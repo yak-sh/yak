@@ -30,7 +30,8 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { recompileRelease } from './tools.ts'
+import { recompileRelease } from '@yaks/platform/app-rerelease'
+import { releaseHost } from './release-host.ts'
 import { drawn } from '@yaks/platform/release-record'
 
 /** What a remake remakes: an app, and the release of it to make again; and
@@ -85,11 +86,18 @@ export let remade = async (env: Env, job: Remake) => {
     release_remake: { fence },
   }], KERNEL)
   try {
-    await recompileRelease({ env, dir, person: '' }, at!.space, at!.app, {
-      left: job.fence,
-      take: fence,
-      behind: true,
-    })
+    await recompileRelease(
+      releaseHost({ env, dir, person: '' }),
+      at!.space,
+      at!.app,
+      {
+        left: job.fence,
+        take: fence,
+        behind: async (source) =>
+          await (await import('@yaks/platform/compiler-toolkit'))
+            .stale(env, source),
+      },
+    )
   } catch (e) {
     if (e instanceof CallError && EXPECTED.includes(e.code)) return
     // The fence wait's refusal (versions.ts `waiting`): a deploy took it.

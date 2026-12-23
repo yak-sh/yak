@@ -183,6 +183,7 @@
     "./app-bindings": "./app-bindings.ts",
     "./app-birth": "./app-birth.ts",
     "./app-copies": "./app-copies.ts",
+    "./app-rerelease": "./app-rerelease.ts",
     "./app-release": "./app-release.ts",
     "./app-test-tool": "./app-test-tool.ts",
     "./app-preview-tool": "./app-preview-tool.ts",

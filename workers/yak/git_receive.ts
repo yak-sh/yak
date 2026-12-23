@@ -27,7 +27,7 @@ import {
 } from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
-import { takenBack } from './tools.ts'
+import { takenBack } from '@yaks/platform/app-rerelease'
 import { type DeferredRelease, released } from '@yaks/platform/app-release'
 import { pinRelease, wroteGitDraft } from '@yaks/platform/draft-files'
 import { recordLive, recordPush } from '@yaks/platform/release-record'
@@ -320,7 +320,8 @@ let releaseSpace = async (
       // pushes again.
       if (error instanceof Stale) {
         await takenBack(
-          ctx,
+          releaseHost(ctx),
+          (space, app) => reacquire(ctx, space, app),
           space,
           targets.map(({ app }) => app),
           new Map(

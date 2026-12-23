@@ -17,7 +17,7 @@
 // - the seconds the compile took are counted on the space's meter beside the
 //   sandbox's (meter.ts `countedSpend`), and refused at the same allowance,
 //   unless yaks.app pays for it: a release made again only to carry a
-//   platform fix (tools.ts `recompileRelease`) is ours, not the space's.
+//   platform fix (app-rerelease.ts `recompileRelease`) is ours, not the space's.
 //
 // A compile that fails refuses the deploy with the compiler's own lines, and
 // nothing here has moved: the last release's worker and pages still serve.

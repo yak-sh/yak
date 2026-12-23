@@ -4,7 +4,9 @@
 import { equal, test } from '@yaks/testing'
 import { platform } from './deploy-probe.ts'
 import { ADA, seeded } from './serving-data-probe.ts'
-import { call, type Ctx, takenBack } from './tools.ts'
+import { takenBack } from '@yaks/platform/app-rerelease'
+import { call, type Ctx } from './tools.ts'
+import { releaseHost } from './release-host.ts'
 import { reacquire } from './tool.ts'
 
 let p = platform('taken back')
@@ -18,6 +20,8 @@ let deploy = async (page: string) => {
   })
   await call(ctx, 'app_deploy', { ...at, message: page })
 }
+let again: Parameters<typeof takenBack>[1] = (space, app) =>
+  reacquire(ctx, space, app)
 let standing = async () => {
   let { space } = await reacquire(ctx, {
     eid: (await dir.space('ada'))!.eid,
@@ -33,7 +37,13 @@ test("a refused push's release goes back to the version the app served before", 
   let { space, app: before } = await standing()
   await deploy('<h1>two</h1>')
   let { app: live } = await standing()
-  await takenBack(ctx, space, [before], new Map([[before.eid, live.version!]]))
+  await takenBack(
+    releaseHost(ctx),
+    again,
+    space,
+    [before],
+    new Map([[before.eid, live.version!]]),
+  )
   equal((await standing()).app.version, before.version)
   let page = await call(ctx, 'app_files', {
     ...at,
@@ -48,7 +58,13 @@ test('an app something has moved on from since is left where it is', async () =>
   await deploy('<h1>three</h1>')
   let { app: live } = await standing()
   await deploy('<h1>four</h1>')
-  await takenBack(ctx, space, [before], new Map([[before.eid, live.version!]]))
+  await takenBack(
+    releaseHost(ctx),
+    again,
+    space,
+    [before],
+    new Map([[before.eid, live.version!]]),
+  )
   let page = await call(ctx, 'app_files', {
     ...at,
     op: 'read',
