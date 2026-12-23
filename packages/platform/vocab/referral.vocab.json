@@ -281,8 +281,8 @@
         "completed"
       ],
       "target": "(.comment !support|.conversation .report)",
-      "description": "carry the platform's answer in a support thread to the person's Updates and to the Operator conversation or connector agent it came from, until each takes it",
-      "$comment": "The platform's answer in a support thread, or its completion, carried to the thread's person (support-reply.ts)."
+      "description": "carry the platform's answer in a support thread to the Operator or connector agent of whoever filed it, until it takes it",
+      "$comment": "The platform's answer in a support thread, or its completion, carried to the agent of the thread's person (support-reply.ts). No person is shown it."
     }
   }
 }

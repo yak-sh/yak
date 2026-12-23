@@ -319,7 +319,7 @@ test('a thread lookup accepts only an eid before querying the store', async () =
   ) equal(await read(store, id), null, id)
 })
 
-test('the page chat follows one support thread from receipt to progress and a fix in Updates', async () => {
+test('the page chat follows one support thread from receipt to progress and a fix, posting no Update', async () => {
   let me = await signIn(k)
   let chat = (input: FeedbackInput) =>
     sendFeedback('', input, (url, init) =>
@@ -358,8 +358,8 @@ test('the page chat follows one support thread from receipt to progress and a fi
   let own = await k.dir.own(me.person)
   let updates = await opened(talkPath('updates', own.slug), me.cookie)
   let words = updates.document.body.textContent ?? ''
-  for (let reply of [progress, done]) assertStringIncludes(words, reply)
-  ok(updates.document.querySelector(`a[href$="/support/${thread}"]`))
+  for (let reply of [progress, done]) ok(!words.includes(reply))
+  ok(!updates.document.querySelector(`a[href$="/support/${thread}"]`))
 })
 
 let visitorFeedback = (body: object, host = k.host, base = '/') =>
@@ -555,7 +555,7 @@ test('a private receipt reads only its signed-out yak support thread', async () 
   equal(read.value.messages.at(-1)?.words, 'Thanks, it is available now.')
 })
 
-test("an answer rides the agent's next result once, and the person's Updates lead to the thread and its outcome", async () => {
+test("an answer rides the agent's next result once, and the thread's page shows its outcome", async () => {
   let me = await helped()
   let { thread } =
     (await feedback(me.agent, { app: 'board', text: 'The chart is blank.' }))
@@ -572,11 +572,8 @@ test("an answer rides the agent's next result once, and the person's Updates lea
   ok(!(await carried(agent, 'about')).includes(reply), 'nobody else hears it')
 
   let updates = await opened(talkPath('updates', me.slug), me.cookie)
-  let link = [...updates.document.querySelectorAll('a')]
-    .map((a) => a.getAttribute('href') ?? '')
-    .find((href) => href.endsWith(`/support/${thread}`))
-  ok(link, 'their Updates link the thread')
-  let shown = await opened(new URL(link!).pathname, me.cookie)
+  ok(!updates.document.querySelector(`a[href$="/support/${thread}"]`))
+  let shown = await opened(`/support/${thread}`, me.cookie)
   equal(shown.status, 200)
   let text = shown.document.body.textContent ?? ''
   for (let words of ['The chart is blank.', reply, 'Marked done']) {
@@ -630,7 +627,7 @@ test('a local session reads and acknowledges its feedback reply through the same
   equal(await read(via), [])
 })
 
-test('an answer on a thread said in no space reaches the Updates of their own space, and their agent', async () => {
+test('an answer on a thread said in no space reaches their agent, and no Updates', async () => {
   // Two spaces of theirs and no app named: the thread names no space.
   let me = await helped()
   let { thread } = (await feedback(me.agent, { text: 'Where did it go?' }))
@@ -649,7 +646,7 @@ test('an answer on a thread said in no space reaches the Updates of their own sp
       .some((a) =>
         (a.getAttribute('href') ?? '').endsWith(`/support/${thread}`)
       )
-  ok(await linked(own.space.slug), 'their own Updates link the thread')
+  ok(!await linked(own.space.slug), 'nothing posts to their own Updates')
   ok(!await linked(me.slug), 'their other space hears nothing')
   assertStringIncludes(await carried(me.agent, 'about'), reply)
 })
@@ -661,10 +658,12 @@ test('a fix that is a commit links to it in the public repository, and any other
       .value
   let sha = '82e93df529d08088f62fcb6997f6174fbc3353fa'
   let task = crypto.randomUUID(), bare = crypto.randomUUID()
+  let letter = crypto.randomUUID()
   let answers: Record<string, string>[] = [
     { fix: sha, fix_message: 'T-1 Dates read in your zone\n\nWhy.' },
     { fix: task, fix_title: 'Dates read in your zone' },
     { fix: bare },
+    { fix: letter, fix_title: 'Letter from hello@bot.yak.sh: feedback: Dates' },
   ]
   for (let fields of answers) {
     equal((await support({ thread, ...fields })).status, 200)
@@ -683,15 +682,10 @@ test('a fix that is a commit links to it in the public repository, and any other
       `https://github.com/yak-sh/yak/commit/${sha}`,
     ],
     ['Fix: Dates read in your zone', null],
-    [`Fix: ${bare}`, null],
   ])
-  let updates = await opened(talkPath('updates', me.slug), me.cookie)
-  ok(
-    [...updates.document.querySelectorAll('a')].some((a) =>
-      a.getAttribute('href')?.endsWith(`/commit/${sha}`)
-    ),
-    'their Updates link the commit',
-  )
+  // A fix with nothing to say of itself is left out, a letter's subject too.
+  let page = await opened(`/support/${thread}`, me.cookie)
+  ok(!page.document.body.textContent?.includes('Letter from'))
   assertStringIncludes(
     await carried(me.agent, 'about'),
     `T-1 Dates read in your zone (https://github.com/yak-sh/yak/commit/${sha})`,

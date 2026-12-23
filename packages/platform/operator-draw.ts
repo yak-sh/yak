@@ -147,7 +147,7 @@ export let VIA: Record<string, [IconName, string]> = {
   escalated: ['message-circle', 'Raised from another conversation'],
   escalation: ['message-circle', 'From another conversation'],
   'operator-handoff': ['message-circle', 'Between Operators'],
-  support: ['message-circle', 'From Shep, who runs yaks.app'],
+  support: ['message-circle', 'From yaks.app, answering feedback'],
   // What the person said to their own assistant outside yaks.app, which it
   // passed on with a connector call (./person-said.ts `CONNECTOR`).
   connector: ['bot', 'Said to your assistant outside yaks.app'],
@@ -1476,7 +1476,8 @@ let own = (summary: boolean): Kind<Heard>[] => [
     '.system',
     (b) =>
       scheduled(b) ??
-        (recovery(said(b)) || summary && cameBy(b).name == 'error'
+        (recovery(said(b)) ||
+            summary && ['error', 'support'].includes(cameBy(b).name ?? '')
           ? null
           : said(b)
           ? {

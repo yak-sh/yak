@@ -7,14 +7,14 @@
 // first `copy` address from `copyFrom`, unless the person is the owner
 // himself, or nobody's (a test account, @yaks/platform/bots `testIs`).
 //
-// Each conversation is one mail thread under one subject, the person and what
-// they asked about, and each answer is one letter in it, however much it has to
-// carry: whatever of the conversation the owner has not been sent yet, in
-// order, each side whole ("Ann: …" for what they said, "We answered: …" for
-// us), then whether it is settled and the one link to the conversation.
-// Completing a conversation he already has every word of sends nothing. A
-// letter's eid derives from the newest turn it carries, so a call tried again
-// finds the letter it already wrote.
+// Each conversation is one mail thread under one subject, what they asked. A
+// person's words are sent as their feedback letter arrives (./effects.ts), and
+// an answer as it is given; each letter opens with the request, then whatever
+// of the conversation the owner has not been sent yet, each message quoted
+// under who wrote it, and below them what was never part of the conversation:
+// what fixed it and whether it is closed. A letter's eid derives from the
+// newest turn it carries, so a call tried again finds the letter it already
+// wrote.
 
 import type { Bundle, Eid, ReadTx } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
@@ -22,15 +22,12 @@ import { line } from '@yaks/query'
 import type { SupportThread } from './api.ts'
 import type { Options } from './service.ts'
 
-/** What one call answered: words, a fix, a completion. */
-export type Answered = { said: boolean; complete: boolean }
-
 /** One side's turn in a conversation, as its copy says it. */
 type Turn = {
   id: string
   from: 'person' | 'platform'
   words: string
-  fixes?: { eid: string; title: string | null }[]
+  fixes?: { eid: string; title: string | null; href?: string | null }[]
 }
 
 /** The letter whose newest turn is `said`: derived, so it is found. */
@@ -49,17 +46,16 @@ export let short = (words: string, max: number): string => {
 
 /// about('It scrolls sideways. On my phone, too.') -> 'It scrolls sideways.'
 /// about('Gmail mailbox\nI connected it but') -> 'Gmail mailbox'
-/** What a conversation is about: the first sentence of what opened it. */
-export let about = (words: string): string =>
-  short(words.trim().split(/\n|(?<=[.!?])\s/)[0], 60)
+/** What a conversation is about, from the line its thread is titled with. */
+export let about = (title: string): string =>
+  short(title.trim().split(/\n|(?<=[.!?])\s/)[0], 70)
 
 /** The person a thread is for, as a reader names them. */
 export let named = (t: SupportThread): string =>
   t.who?.name ?? t.who?.email ?? 'Someone'
 
 /** The subject every copy of one conversation carries. */
-export let subject = (t: SupportThread) =>
-  `${named(t)}: ${about(t.words ?? t.title)}`
+export let subject = (t: SupportThread) => `${named(t)}: ${about(t.title)}`
 
 /** The conversation as turns, oldest first: its opening words, then its
  * messages. */
@@ -68,24 +64,55 @@ let turns = (t: SupportThread): Turn[] => [
   ...(t.messages ?? []).map((m) => ({ ...m, id: m.eid })),
 ]
 
-/** What one letter says: `fresh`, the turns it carries, and whether the
- * conversation is settled. */
+/// quoted('One.\n\nTwo.') -> '> One.\n> \n> Two.'
+/** Words as they were sent, set off from the letter's own. */
+export let quoted = (words: string): string =>
+  words.trim().split('\n').map((line) => `> ${line}`).join('\n')
+
+// What fixed it, said for the owner: a commit by what it changed, linked.
+let fixed = (t: SupportThread, turn: Turn): string[] =>
+  (turn.fixes ?? []).flatMap((f) => {
+    if (!f.title) return []
+    let what = f.title.replace(/^T-\d+\s+/, '')
+    return f.href
+      ? [`Fixed by: [${what}](${f.href})`]
+      : [`${t.completed ? 'Fixed by' : 'Tracked as'}: ${what}`]
+  })
+
+/** What one letter says: the request, then `fresh`, the turns not sent yet,
+ * each under who wrote it, and the owner's notes below them. */
 export let letter = (t: SupportThread, fresh: Turn[]) => {
-  let said = fresh.flatMap((turn) => [
-    !turn.words
-      ? ''
-      : turn.from == 'person'
-      ? `${named(t).split(' ')[0]}: ${turn.words.trim()}`
-      : `We answered: ${turn.words.trim()}`,
-    ...(turn.fixes ?? []).map((f) => `Fix: ${f.title ?? f.eid}`),
-  ])
-  let settled = t.completed
-    ? 'Settled.'
-    : fresh.at(-1)?.from == 'platform'
-    ? 'Still open.'
-    : ''
-  return [...said, settled, `[Open the conversation](${t.link})`]
-    .filter(Boolean).join('\n\n')
+  let all = turns(t)
+  let [opening] = all
+  let from = all.findIndex((turn) => turn.id == fresh[0].id)
+  // The person's latest words before the fresh turns, which they answer.
+  let asked = all.slice(1, from).findLast((turn) => turn.from == 'person')
+  let shown = [
+    opening,
+    ...asked ? [asked] : [],
+    ...fresh.filter((turn) => turn.id != opening.id),
+  ]
+  let us = t.page && t.app ? 'App support' : 'yaks.app'
+  let messages = shown.flatMap((turn) =>
+    turn.words.trim()
+      ? [
+        `**${turn.from == 'person' ? named(t) : us} wrote:**`,
+        quoted(turn.words),
+      ]
+      : []
+  )
+  let state = t.completed
+    ? 'This conversation is closed.'
+    : all.some((turn) => turn.from == 'platform')
+    ? 'This conversation is still open.'
+    : 'Not answered yet.'
+  return [
+    ...messages,
+    '—',
+    ...new Set(fresh.flatMap((turn) => fixed(t, turn))),
+    state,
+    `[Open the conversation](${t.link})`,
+  ].join('\n\n')
 }
 
 /** The letter copying `fresh` to the entity `to`, answering `before`. */
@@ -102,21 +129,17 @@ export let copyOf = (
 })
 
 /** The rows copying to the owner what of `t` he has not been sent: none where
- * copying is off, the call said nothing new, the person is the owner or
- * nobody's, or it is all copied. */
+ * copying is off, the person is the owner or nobody's, or it is all copied. */
 export let copying = async (
   options: Pick<Options, 'copy' | 'copyFrom'>,
-  tx: ReadTx,
+  tx: Pick<ReadTx, 'get' | 'read'>,
   t: SupportThread,
-  a: Answered,
 ): Promise<Bundle[]> => {
   // On only when `copy` lists an address, as an effect's option is.
   let owners = Array.isArray(options.copy) ? options.copy : []
   let [owner] = owners
   let from = options.copyFrom
   if (!owner || !from || !t.person || t.who?.test) return []
-  if (!a.said && !a.complete) return []
-  if (a.said && !t.messages?.some((m) => m.from == 'platform')) return []
   let email = t.who?.email?.toLowerCase()
   if (email && owners.some((o) => o.toLowerCase() == email)) return []
   let all = turns(t)

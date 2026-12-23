@@ -1102,10 +1102,7 @@ export let runs = (
         complete,
       })
       // The owner's copy of what the person was told (./support-copy.ts).
-      let copies = await copying(options, graph, t, {
-        said: !!(text || fix),
-        complete,
-      })
+      let copies = await copying(options, graph, t)
       return [
         said(call, conversation(t)),
         ...copies,

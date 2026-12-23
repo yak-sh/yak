@@ -22,7 +22,7 @@ import { registrationOf, renewalPrice } from './domains.ts'
 import { plans } from './payments.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
-import { deliverUpdate } from './support-reply.ts'
+import { deliver } from './support-reply.ts'
 
 type Purchase = Awaited<ReturnType<Directory['domainOrders']>>[number]
 
@@ -101,10 +101,9 @@ let tell = async (
   let path = managePath('domains', space.slug) + '#' + purchase.order.name
   await Promise.all(owners.map((person) => {
     let eid = derivedEid(`domain-renewal|${key}|${purchase.eid}|${person}`)
-    return deliverUpdate(env, space.eid, {
+    return deliver(env, space.eid, {
       person,
       session: null,
-      note: { eid, body: words, by: null, via: null },
       update: {
         id: eid,
         to: person,

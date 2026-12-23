@@ -5,6 +5,13 @@
   },
   "title": "admin",
   "$defs": {
+    "support_notice": {
+      "effect": true,
+      "created": ["mail"],
+      "target": ".mail !deliver",
+      "option": "copy",
+      "description": "Send the first copy address a person's words as their feedback letter arrives, so the owner holds each support conversation from its first message."
+    },
     "public_work": {
       "$id": "urn:uuid:a19deebd-535b-4421-9a18-56dbf7313766",
       "component": true,

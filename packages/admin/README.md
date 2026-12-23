@@ -383,16 +383,18 @@ downloading its screenshot both require a platform owner.
 
 ### The owner's copy
 
-`support` with text, a fix or `--complete` reaches the thread's person on
-yaks.app. With `copy` set, the box sends the first address listed a copy of the
+`support` with text, a fix or `--complete` reaches whoever filed the thread:
+their Operator, which decides whether to tell them, or their connector agent.
+With `copy` set, the box sends the first address listed a copy of the
 conversation as letters from `copyFrom`, the way @yaks/mail's `bcc` copies
-letters and @yaks/phone's `copy` copies texts. Each conversation is one mail
-thread, its subject the person and what they asked about, and each answer is one
-letter in it: whatever of the conversation was not sent yet, in order ("Ann: …"
-for what they said, "We answered: …" for the answer), then whether it is settled
-and the link to the conversation. Completing a conversation already sent whole
-sends nothing. No copy is sent for a thread the owner opened himself, one opened
-by someone signed out, or one of a test account (@yaks/platform/bots `testIs`).
+letters and @yaks/phone's `copy` copies texts. A person's words are sent as
+their feedback letter arrives, and an answer as it is given. Each conversation
+is one mail thread, its subject the person and what they asked. A letter opens
+with their request, then carries whatever was not sent yet, each message quoted
+under who wrote it. Below the messages it says what fixed it and whether the
+conversation is closed. No copy is sent for a thread the owner opened himself,
+one opened by someone signed out, or one of a test account (@yaks/platform/bots
+`testIs`).
 
 ```json
 {

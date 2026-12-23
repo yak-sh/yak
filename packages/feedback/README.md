@@ -102,9 +102,10 @@ space's budget. The pane names who a report reaches from where it opened
 (`addressed` in `@yaks/feedback/routing`): "Feedback about yaks.app", going to
 the yaks.app team, or "Feedback about Menu", going to Nova, the space's Operator
 by name, from the `to` names its page passes `bindFeedback`. Replies appear in
-the open chat, under the same name, and in the signed-in sender's Updates. A
-custom client can also keep a signed-out sender's private receipt to reopen the
-thread.
+the open chat, under the same name. yaks.app's answer also reaches the sender's
+Operator or connected agent, which tells them in its own words if they need to
+know. A custom client can also keep a signed-out sender's private receipt to
+reopen the thread.
 
 ### Composing the button
 

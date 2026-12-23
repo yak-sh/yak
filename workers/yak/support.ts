@@ -60,6 +60,8 @@ export type Said = {
    * connect: whose next tool result carries the platform's answers */
   agent?: string | null
   recipient?: string
+  /** what the words ask, in a line, where one was written for them */
+  title?: string
 }
 
 /** Where they stood when they opened a thread. */
@@ -164,8 +166,15 @@ let derived = (kind: string, of: string) =>
   derivedEid(JSON.stringify([`support-${kind}`, of]))
 
 /// title('The board scrolls sideways.\nAnd more.') -> 'The board scrolls sideways.'
-/** A thread's title: the first line of what opened it. */
-export let title = (words: string) => words.trim().split('\n')[0].slice(0, 80)
+/// title('word '.repeat(30)).endsWith('word…') -> true
+/** A thread's title where no summary of it could be written
+ * (support-title.ts): its first sentence, cut between words. */
+export let title = (words: string) => {
+  let line = words.trim().split(/\n|(?<=[.!?])\s/)[0]
+  if (line.length <= 80) return line
+  return line.slice(0, 80).replace(/\s+\S*$/, '').replace(/[\s,;:–—-]+$/, '') +
+    '…'
+}
 
 /** Where a person reads a thread. */
 export let link = (env: Host, thread: string) =>
@@ -215,7 +224,7 @@ export let opening = (
     entity: { eid },
     conversation: {},
     ...where.capture ? { feedback_page: where.capture.page } : {},
-    doc: { title: title(said.words), body: said.words },
+    doc: { title: said.title ?? title(said.words), body: said.words },
     report: {
       app: where.app ?? null,
       space: where.space ?? null,
@@ -277,12 +286,14 @@ export type Answer = {
 export let subject = (message: string) => message.trim().split('\n')[0]
 
 /** A fix as a person reads it, out of its row in this store, if one is
- * kept. */
+ * kept. A task made of a letter is titled with the letter's subject, which
+ * says nothing of what changed, so it has no title here. */
 export let fixOf = (eid: string, row: Bundle = { entity: { eid } }): Fix => {
   let message = str(comp(row, 'commit').message)
+  let title = message != null ? subject(message) : str(comp(row, 'doc').title)
   return {
     eid,
-    title: message != null ? subject(message) : str(comp(row, 'doc').title),
+    title: title?.startsWith('Letter from ') ? null : title,
     href: row.commit ? `${REPO}/commit/${eid}` : null,
   }
 }
@@ -294,9 +305,6 @@ export let named = (f: Fix) => f.title ?? f.eid
 
 /** A fix in words with where it is read, for a reader with no links. */
 export let spelled = (f: Fix) => f.href ? `${named(f)} (${f.href})` : named(f)
-
-/** A fix in Markdown: its title, linked to its commit. */
-export let marked = (f: Fix) => f.href ? `[${named(f)}](${f.href})` : named(f)
 
 /** The rows of the platform's answer, `eid` the message's: a message
  * without support{}, an about edge from it to the fix, and the thread's
@@ -319,7 +327,7 @@ export let answering = (
       ? [{
         entity: { eid },
         comment: { target: thread, reply_to: a.reply_to ?? null },
-        doc: { body: words || `Fixed: ${named(fixOf(fix!.eid, kept))}` },
+        doc: { body: words || 'Fixed.' },
       }]
       : [],
     ...fix ? [linked(eid, 'about', fix.eid)] : [],
@@ -327,6 +335,10 @@ export let answering = (
     ...a.complete ? [{ entity: { eid: thread }, completed: {} }] : [],
   ]
 }
+
+// Answers once written for a fix alone repeated that fix's letter subject.
+let plain = (words: string) =>
+  words.startsWith('Fixed: Letter from ') ? 'Fixed.' : words
 
 /** A thread and its messages as rows read them, with the about edges from
  * its messages and the rows kept of their fixes. */
@@ -365,7 +377,7 @@ export let threadOf = (
       let said = m.support as Row | undefined
       return {
         eid: m.entity.eid,
-        words: str(comp(m, 'doc').body) ?? '',
+        words: plain(str(comp(m, 'doc').body) ?? ''),
         from: said ? 'person' : 'platform',
         by: ref(comp(m, 'created').by),
         via: ref(comp(m, 'created').via),
@@ -590,12 +602,15 @@ export let valueOf = (t: Thread, env: Host) => ({
 })
 
 /** The platform's answer `m` (none: the thread was only marked completed),
- * as the agent the thread came from hears it: its Operator, as a note, or a
- * connector, beside its next tool result (support-reply.ts). */
+ * as the agent the thread came from hears it: its Operator
+ * (support-reply.ts), or a connector, beside its next tool result. No person
+ * reads these words. */
 export let noted = (t: Thread, m: Message | undefined, env: Host): string =>
   [
     m
-      ? `Shep answered for yaks.app in the support thread “${t.title}” (thread ${t.eid}), opened with feedback: ${m.words}`
+      ? `${
+        forApp(t) ? 'App support answered' : 'Shep answered for yaks.app'
+      } in the support thread “${t.title}” (thread ${t.eid}): ${m.words}`
       : `Shep marked the support thread “${t.title}” (thread ${t.eid}) completed.`,
     ...m?.fixes.length ? [`Fix: ${m.fixes.map(spelled).join(', ')}.`] : [],
     ...m ? [t.completed ? 'It is marked completed.' : 'It is still open.'] : [],
@@ -603,24 +618,6 @@ export let noted = (t: Thread, m: Message | undefined, env: Host): string =>
       link(env, t.eid)
     }.`,
   ].join(' ')
-
-/** The same, as the person reads it in their Updates: in Markdown, with
- * the way to the whole thread and how it stands. */
-export let told = (t: Thread, m: Message | undefined, env: Host): string =>
-  [
-    m
-      ? `${
-        forApp(t) ? 'App support' : 'yaks.app'
-      } answered your feedback “${t.title}”: ${m.words}`
-      : `${
-        forApp(t) ? 'App support' : 'yaks.app'
-      } marked your feedback “${t.title}” done.`,
-    [
-      ...m?.fixes.length ? [`Fix: ${m.fixes.map(marked).join(', ')}.`] : [],
-      ...m && t.completed ? ['It is marked done.'] : [],
-      `[Read the thread](${link(env, t.eid)})`,
-    ].join(' '),
-  ].join('\n\n')
 
 /** The platform's answer `m` (none: the thread was only marked completed),
  * or the completion `eid` names, as a letter to Shep for a thread its
@@ -635,7 +632,7 @@ export let relayed = (
 ): Bundle[] =>
   toPlatform(OWNER, derived('relayed', eid), {
     subject: `${m ? 'answered' : 'completed'}: ${t.title}`,
-    body: `${told(t, m, env)}\n\n—\nthread \`${t.eid}\`\n` +
+    body: `${noted(t, m, env)}\n\n—\nthread \`${t.eid}\`\n` +
       `read: \`yak admin support ${t.eid}\``,
     about: eid,
     reply: NOREPLY,

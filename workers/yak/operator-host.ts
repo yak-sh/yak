@@ -2647,11 +2647,13 @@ export let operatorReply = async (
   let { store } = operator
   let proposal = await proposalIntake(operator, space, path, args, armed)
   if (proposal) return proposal
-  // Shep's answer in a support thread of someone here
-  // (support-reply.ts): their Update, and the note in their conversation.
+  // An answer to feedback someone here filed (support-reply.ts), for their
+  // Operator, or an Update the platform posts itself.
   if (path == '/operator/support') {
     let { heard } = await import('./support-reply.ts')
-    return Response.json(await heard(store, args as unknown as Carried))
+    return Response.json(
+      await heard(store, args as unknown as Carried, space, armed),
+    )
   }
   // A walkthrough the home page shows (walkthrough.ts).
   if (path == WALKTHROUGH) {

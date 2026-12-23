@@ -684,7 +684,7 @@ export type SupportThread = {
     eid: string
     words: string
     from: 'person' | 'platform'
-    fixes: { eid: string; title: string | null }[]
+    fixes: { eid: string; title: string | null; href?: string | null }[]
   }[]
 }
 export let SUPPORT = '/api/support'

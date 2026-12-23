@@ -455,6 +455,9 @@ importers:
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -516,9 +519,6 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
-      '@yaks/effects':
-        specifier: 0.2.43
-        version: link:../effects
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel

@@ -1,8 +1,7 @@
 import { SAYS } from '@yaks/feedback/hosted'
 import { canAnswer, forApp } from '@yaks/feedback/routing'
 // A support thread's page (support.ts), at `/support/<thread>`, the link the
-// feedback tool answers with and the person's Updates lead to
-// (support-reply.ts): what was told yaks.app, every answer after it with the
+// feedback tool answers with: what was told yaks.app, every answer after it with the
 // fix it links, and how it stands, and a box to add to it.
 //
 // Read and written signed in, through the same operations the feedback tool
@@ -61,11 +60,9 @@ let speaker = (t: Thread, m: Pick<Message, 'from' | 'person'>, me: string) =>
 
 // A fix as the person reads it: a commit links to its page in the public
 // repository, by its title; anything else is its title alone, and a fix
-// with nothing kept of it its id (support.ts `fixOf`).
-let fixed = (f: Fix) =>
-  f.href
-    ? h('a', { href: f.href }, named(f))
-    : f.title ?? h('code', null, f.eid)
+// with nothing to say of itself is left out (support.ts `fixOf`).
+let told = (fixes: Fix[]) => fixes.filter((f) => f.title || f.href)
+let fixed = (f: Fix) => f.href ? h('a', { href: f.href }, named(f)) : f.title
 
 // One message: who said it and when, its words, and the fix it links.
 let message = (
@@ -80,12 +77,12 @@ let message = (
       subtitle: m.at ? h(Time, { at: m.at }) : null,
     },
     h('div', { className: 'Support_Words' }, markdown(m.words)),
-    m.fixes.length
+    told(m.fixes).length
       ? h(
         'p',
         { className: 'Support_Fix' },
         'Fix: ',
-        m.fixes.map((f, i) => [i ? ', ' : '', fixed(f)]),
+        told(m.fixes).map((f, i) => [i ? ', ' : '', fixed(f)]),
       )
       : null,
   )

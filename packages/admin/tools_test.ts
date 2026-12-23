@@ -19,6 +19,8 @@ import {
 } from '../../workers/tracker/core.ts'
 import { ended, Refused, review, runs } from './tools.ts'
 import { adminDoc } from './vocab.ts'
+import { effects } from './effects.ts'
+import { INBOX, SENDER } from './support-scope.ts'
 import { readable } from '@yaks/tools/readable'
 import { structured, worded } from '@yaks/tools'
 
@@ -639,7 +641,7 @@ test('support reads the page trail and fetches the private screenshot only on re
   }
 })
 
-test("each support conversation is copied to the owner as its own thread, both sides, once, and never the owner's own or a test account's", async () => {
+test("each support conversation is copied to the owner as its own thread, the request first and each message under who wrote it, once, and never the owner's own or a test account's", async () => {
   let copy = { copy: ['jeff@example.com'], copyFrom: 'support@box.test' }
   let thread = (
     eid: string,
@@ -649,7 +651,7 @@ test("each support conversation is copied to the owner as its own thread, both s
     more: { completed?: boolean; test?: boolean } = {},
   ) => ({
     eid,
-    title: words.slice(0, 20),
+    title: words.split('\n')[0],
     words,
     link: `https://y.test/${eid}`,
     text: 'T',
@@ -709,6 +711,7 @@ test("each support conversation is copied to the owner as its own thread, both s
   }
   let ann = 'ann@example.com', long = 'word '.repeat(80)
   let t1 = 'The board scrolls sideways. On my phone.'
+  let asked = `**Ann Lee wrote:**\n\n> ${t1}`
   equal(
     await copies(copy, [
       [thread('t1', ann, t1, [['platform', 'Fixed.']]), { text: 'Fixed.' }],
@@ -742,13 +745,16 @@ test("each support conversation is copied to the owner as its own thread, both s
     [
       [
         'Ann Lee: Mailbox',
-        `Ann: Mailbox\n${long.trim()}\n\nSettled.`,
+        `**Ann Lee wrote:**\n\n> Mailbox\n> ${long.trim()}\n\n—\n\n` +
+        'This conversation is closed.',
       ],
       [
         'Ann Lee: The board scrolls sideways.',
-        'Ann: The board scrolls sideways. On my phone.\n\n' +
-        'We answered: Fixed.\n\nStill open.',
-        `Ann: Still.\n\nWe answered: ${long.trim()}\n\nSettled.`,
+        `${asked}\n\n**yaks.app wrote:**\n\n> Fixed.\n\n—\n\n` +
+        'This conversation is still open.',
+        `${asked}\n\n**Ann Lee wrote:**\n\n> Still.\n\n` +
+        `**yaks.app wrote:**\n\n> ${long.trim()}\n\n—\n\n` +
+        'This conversation is closed.',
       ],
     ],
   )
@@ -758,6 +764,49 @@ test("each support conversation is copied to the owner as its own thread, both s
     }]]),
     [],
   )
+})
+
+test("a person's words reach the owner as their feedback letter arrives", async () => {
+  let { host, kept } = await box({})
+  try {
+    await kept(ADMIN, 'admin-bearer')
+    let thread = crypto.randomUUID()
+    let copy = { copy: ['jeff@example.com'], copyFrom: 'support@box.test' }
+    let letter = async (verified: boolean) => {
+      let eid = crypto.randomUUID()
+      await host.graph.apply([{
+        entity: { eid },
+        mail: { from: SENDER, to: INBOX, verified },
+        doc: { body: `It scrolls.\n\n—\nthread \`${thread}\`` },
+      }])
+      let written: Bundle[] = []
+      await answering(() =>
+        Response.json({
+          eid: thread,
+          title: 'The board scrolls sideways',
+          words: 'It scrolls.',
+          link: 'https://y.test/t',
+          person: 'p',
+          who: { name: 'Ann Lee', email: 'ann@example.com' },
+          completed: null,
+        }), () =>
+        Promise.resolve(
+          effects(host, copy).support_notice(
+            { entity: { eid } } as never,
+            host.graph as never,
+            ((rows: Bundle[]) => written.push(...rows)) as never,
+          ),
+        ).then(() => {}))
+      return written.filter((r) => r.mail).map((r) => (r.doc as Comp).body)
+    }
+    equal(await letter(false), [])
+    equal(await letter(true), [
+      '**Ann Lee wrote:**\n\n> It scrolls.\n\n—\n\nNot answered yet.\n\n' +
+      '[Open the conversation](https://y.test/t)',
+    ])
+  } finally {
+    await host.close()
+  }
 })
 
 // What the hosted tools are asked, for each gallery decision the CLI takes.

@@ -1,23 +1,22 @@
 // The platform's answer in a support thread (support.ts), carried to whoever
-// the thread is for (D-152906), so nobody forwards an answer by hand.
+// filed it (D-152906), so nobody forwards an answer by hand. These words are
+// for agents: no person is shown them, and nothing here posts to anyone's
+// Updates. The person's Operator reads them and posts an Update in its own
+// words if it judges its person needs to know.
 //
 // An answer Shep writes owes `support_reply`, a run of the platform
 // store's pool (facets/directory-vocab.ts), so it is carried after the write
 // commits and again until it is taken. Each place it goes keeps it once,
 // under an id derived from the message, however often it is sent:
 //
-//   - the person's Updates in the space the thread was said in, or their own
-//     space (directory.ts `own`) where it was said in none: a
-//     notification{about: thread} for them, its words linking the thread's
-//     page (support-page.ts);
-//   - the Operator conversation it came from, when its session is one of
-//     that space's Operator sessions and the person's own: a note attributed
-//     to Shep, which starts no turn and is there for the next one, as
-//     an escalation's answer is (operator-escalate.ts `escalationAnswer`);
-//   - otherwise the connector agent it was said through (support.agent): the
-//     person's Wire holds it for that agent alone, and its next tool result
-//     carries it (stream.ts `Reply`), across reconnects.
-//
+//   - a thread a connector agent filed (support.agent, support.recipient):
+//     the person's Wire holds it for that agent alone, and its next tool
+//     result carries it (stream.ts `Reply`), across reconnects;
+//   - otherwise the person's Operator conversation in the space the thread
+//     was said in, or their own space (directory.ts `own`): an outcome or a
+//     question starts a turn there on the `support` channel, and any other
+//     answer is a line it reads on its next turn. Neither is drawn to the
+//     person (operator-draw.ts);
 //   - for a thread the platform's owner opened, a letter to Shep
 //     (support.ts `relayed`), as his feedback's own letter went: whichever
 //     session answers or closes it, Shep hears it.
@@ -26,7 +25,7 @@
 import { line } from '@yaks/query'
 import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
-import { type Bundle, type Comp, token } from '@yaks/graph'
+import { type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
@@ -40,21 +39,32 @@ import {
   read,
   relayed,
   type Thread,
-  told,
 } from './support.ts'
 import type { Telling } from '@yaks/platform/operator-updates'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { topOf } from '@yaks/session'
+import { rootAt } from '@yaks/platform/operator-root'
 
 type Store = OperatorStore
 
-/** What a space's Builder is handed to keep: the note for the Operator
- * conversation `session` names, if it is `person`'s, and their Update. */
+/** What a space's Builder is handed to keep for a person: an answer to
+ * feedback for their Operator, and `turn` where it may need them now; or an
+ * Update the platform posts itself (domain-renewal.ts). `session` is the one
+ * the feedback was filed in. */
 export type Carried = {
   person: string
   session: string | null
-  note: { eid: string; body: string; by: string | null; via: string | null }
-  update: Telling
+  answer?: {
+    eid: string
+    body: string
+    turn: boolean
+    /** whether the words are someone else's than yaks.app's: an app's
+     * owner answering a visitor */
+    hearsay: boolean
+    by: string | null
+    via: string | null
+  }
+  update?: Telling
 }
 
 /**
@@ -75,7 +85,8 @@ export let carrying = (t: Thread, eid: string): { m?: Message } | null => {
     : {}
 }
 
-// The rows of what the Builder is handed, as carrying `eid` makes them.
+/** What the Builder is handed as `eid` is carried. An outcome or a question
+ * may need the person, so it starts a turn; anything else waits for one. */
 export let carried = (
   t: Thread,
   eid: string,
@@ -84,18 +95,13 @@ export let carried = (
 ): Carried => ({
   person: t.person!,
   session: t.session,
-  note: {
+  answer: {
     eid,
     body: noted(t, m, env),
+    turn: !!t.completed || /\?(\s|$)/.test(m?.words ?? ''),
+    hearsay: forApp(t),
     by: m?.by ?? t.completed?.by ?? null,
     via: m?.via ?? null,
-  },
-  update: {
-    to: t.person!,
-    words: told(t, m, env),
-    about: t.eid,
-    ...m?.by ? { by: m.by } : {},
-    id: `support|${eid}`,
   },
 })
 
@@ -165,8 +171,8 @@ export let toOperator = async (
 }
 
 /**
- * Carry what `eid`, a platform message or a completed thread, owes its
- * person. It throws when a place it goes did not take it, so the pool runs
+ * Carry what `eid`, a platform message or a completed thread, owes whoever
+ * filed it. It throws when a place it goes did not take it, so the pool runs
  * it again.
  */
 export let carry = async (
@@ -178,20 +184,26 @@ export let carry = async (
   let t = await threadAt(store, eid)
   let what = t && carrying(t, eid)
   if (!t || !what) return
+  // The app Operator's instant first answer is read in the page's own chat.
+  if (forApp(t) && what.m?.by == t.space) return
   let c = carried(t, eid, what.m, env)
   if (!forApp(t) && await owns(dir, t.person, await dir.emailAt(t.person!))) {
     await store.apply(relayed(env, t, what.m, eid), KERNEL)
   }
-  let space = t.space && (!t.page || await dir.role({ eid: t.space }, c.person))
-    ? t.space
-    : await own(store, c.person)
-  let heard = space ? await deliverUpdate(env, space, c) : null
-  if (heard || t.page) return
+  let connector = !t.page &&
+    !!(t.recipient || t.agent && t.agent != 'operator')
+  if (!connector) {
+    let space = t.space && await dir.role({ eid: t.space }, c.person)
+      ? t.space
+      : await own(store, c.person)
+    let filed = space ? await deliver(env, space, c) : null
+    if (filed || t.page) return
+  }
   let { owe } = await import('./stream.ts')
   await owe(env, c.person, {
     agent: t.recipient ?? t.agent ?? '',
     id: eid,
-    line: c.note.body,
+    line: c.answer!.body,
   })
 }
 
@@ -200,10 +212,10 @@ export let carry = async (
 let own = async (store: Pick<Meta, 'query'>, person: string) =>
   ownOf(await store.query(seatsLine(person)) as Row[], person)?.eid ?? null
 
-// The space's Builder, keeping the Update and, where the thread came from
-// an Operator conversation of the person's, the note: that conversation's
-// session, or null when it came from elsewhere.
-export let deliverUpdate = async (env: Env, space: string, c: Carried) => {
+/** Hand a space's Builder what it keeps for a person, answering the Operator
+ * conversation the feedback was filed in, or null when it was filed
+ * elsewhere. */
+export let deliver = async (env: Env, space: string, c: Carried) => {
   let { builderOf, SPACE } = await import('./build-door.ts')
   let r = await builderOf(env, space)(() =>
     new Request('https://builder/operator/support', {
@@ -232,36 +244,45 @@ let conversation = async (store: Store, session: string, person: string) => {
   return await topOf(store.g, session)
 }
 
-/** The Builder's half: keep the person's Update and, where `session` is an
- * Operator conversation of theirs here, the note in it. */
+/** The Builder's half: an answer starts a turn in the person's conversation,
+ * or waits there as a line that starts none; an Update is kept as it is. */
 export let heard = async (
   store: Store,
   c: Carried,
+  space: string,
+  armed: () => Promise<void> | undefined,
 ): Promise<{ session: string | null }> => {
-  let { notification } = await import('@yaks/platform/operator-updates')
-  let session = c.session
-    ? await conversation(store, c.session, c.person)
-    : null
-  let rows: Bundle[] = [
-    notification({ ...c.update, ...session ? { via: session } : {} }),
-  ]
-  if (session) {
-    rows.push({
-      entity: { eid: derivedEid(`support-note|${c.note.eid}`) },
-      entry: { session, from: 'Shep' },
-      content: { body: c.note.body },
-      // Shep's words, said in one quiet line under where they came
-      // from (operator-draw.ts `VIA`), starting no turn.
-      notice: {},
-      system: {},
-      channel: { name: 'support' },
-      ...c.note.by
-        ? {
-          $actor: { by: c.note.by, ...c.note.via ? { via: c.note.via } : {} },
-        }
-        : {},
-    })
+  let filed = c.session ? await conversation(store, c.session, c.person) : null
+  if (c.update) {
+    let { notification } = await import('@yaks/platform/operator-updates')
+    await store.g.apply([notification(c.update)], { trusted: true })
   }
-  await store.g.apply(rows, { trusted: true })
-  return { session }
+  let a = c.answer
+  if (!a) return { session: filed }
+  let { ANSWERED, receive, SUPPORT_CHANNEL } = await import(
+    './operator-channels.ts'
+  )
+  if (a.turn) {
+    await receive(
+      store,
+      { space, person: c.person, channel: SUPPORT_CHANNEL },
+      a.body,
+      { id: derivedEid(`support-answer|${a.eid}`), heard: a.hearsay },
+    )
+    await armed()
+    return { session: filed }
+  }
+  let root = filed ?? await rootAt(store, space, c.person)
+  let [there] = await store.g.get([root], ['session'])
+  if (!there?.session) return { session: filed }
+  await store.g.apply([{
+    entity: { eid: derivedEid(`support-note|${a.eid}`) },
+    entry: { session: root, from: 'yaks.app' },
+    content: { body: ANSWERED + a.body },
+    notice: {},
+    system: {},
+    channel: { name: SUPPORT_CHANNEL },
+    ...a.by ? { $actor: { by: a.by, ...a.via ? { via: a.via } : {} } } : {},
+  }], { trusted: true })
+  return { session: filed }
 }

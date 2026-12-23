@@ -6,6 +6,14 @@ import {
   screenshot,
 } from '@yaks/feedback/page'
 import { canAnswer, pageLines } from '@yaks/feedback/routing'
+import { derivedEid } from '@yaks/graph/identity'
+import { listPrice } from '@yaks/model'
+import { DESIGN_PROVIDER } from '@yaks/platform/operator-model'
+import { summarizeAsk } from '@yaks/platform/operator-update-title'
+import { BudgetError } from '@yaks/platform/operator-wait'
+import { operatorProviders } from './config.ts'
+import { accounted } from './meter.ts'
+import { platform, served } from './providers.ts'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import { line } from '@yaks/query'
@@ -115,6 +123,36 @@ let receipt = (secret: string) => ({
     ))?.eid ?? null,
 })
 
+// What the words ask, in a line, billed to the platform. Null work where it
+// cannot be written: the thread then takes its first sentence (support.ts).
+let TITLER = 'gpt-5.4-nano'
+
+let summary = async (
+  ctx: Ctx,
+  words: string,
+): Promise<string | undefined> => {
+  let { env, dir, person } = ctx
+  try {
+    let model = served(env, () =>
+      platform(env), operatorProviders)[DESIGN_PROVIDER]
+    if (!model) return
+    let ask = accounted(
+      env,
+      () => dir.platform(),
+      model,
+      () => Promise.resolve(listPrice(TITLER)),
+      () => Promise.resolve({ visitor: person, person }),
+      DESIGN_PROVIDER,
+    )
+    let call = derivedEid(`support title|${ctx.call ?? words}`)
+    return await summarizeAsk(ask, TITLER, call, words) || undefined
+  } catch (error) {
+    if (!(error instanceof BudgetError)) {
+      caught(error, { tool: 'feedback', request: 'title the thread' })
+    }
+  }
+}
+
 let support = (
   ctx: Ctx,
   args: Args,
@@ -203,9 +241,10 @@ let support = (
       let where = app && space
         ? `${space.slug}/${app.slug}${app.version ? ` v${app.version}` : ''}`
         : space?.slug ?? ''
+      let named = me ? await summary(ctx, words) : undefined
       let eid = await open(
         store,
-        { words, ...evidence },
+        { words, ...named ? { title: named } : {}, ...evidence },
         {
           capture: picture,
           app: app?.eid ?? null,
@@ -216,7 +255,7 @@ let support = (
           at,
         },
         !me ? null : {
-          subject: `feedback: ${title(words)}`,
+          subject: `feedback: ${named ?? title(words)}`,
           lines: [
             me.from,
             ...picture ? pageLines(picture.page, address) : [],
