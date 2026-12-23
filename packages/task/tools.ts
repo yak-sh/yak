@@ -99,14 +99,14 @@ let listed = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
   let newest = graph.vocab.prop('created', 'at') &&
     !clauses.some((c) => c.kind == 'order')
   let asked = said || '.task.status=open'
-  let found = await graph.read(
-    listing(newest ? conjoin(asked, '.order=-created.at') : asked, PAGE),
-  )
-  if (found.length < PAGE) return found
-  let { count } = reduced(
-    'count',
-    await graph.rows(whole(conjoin('.task', asked, '.count'))),
-  ) as { count: number }
+  // Asked together: a full page is the ordinary case, and needs both.
+  let [found, rows] = await Promise.all([
+    graph.read(
+      listing(newest ? conjoin(asked, '.order=-created.at') : asked, PAGE),
+    ),
+    graph.rows(whole(conjoin('.task', asked, '.count'))),
+  ])
+  let { count } = reduced('count', rows) as { count: number }
   if (count <= found.length) return found
   return [...found, {
     entity: { eid: '$said' },
