@@ -44,6 +44,7 @@
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "mime-types": "^3.0.2"
   }
 }

@@ -7,7 +7,7 @@ import { restart, type Restartable } from '@yaks/platform/running'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { bounded, SCAN } from '@yaks/durable-object/ceiling'
-import { kvStorage } from './testing.ts'
+import { durable as raw } from '../../packages/durable-object/testing.ts'
 
 class Subject {
   constructor(_state: unknown, _env: unknown) {
@@ -82,7 +82,7 @@ test('instrumentation keeps a store Scan as a warning and returns the answer', (
   let state = {
     id: { name: 'ada/notes' },
     storage: {
-      ...kvStorage(),
+      ...raw(),
       sql: { exec: () => [] },
       transactionSync: <T>(run: () => T) => run(),
     },
@@ -121,7 +121,7 @@ test('a deliberate restart is retried without reporting the retiring instance', 
   }
   let state = {
     storage: {
-      ...kvStorage(),
+      ...raw(),
       sql: { exec: () => [] },
       transactionSync: <T>(run: () => T) => run(),
     },

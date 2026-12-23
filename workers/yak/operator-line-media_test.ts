@@ -1,7 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Arrival } from '@yaks/phone'
 import { lineArrived } from './operator-line.ts'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import { space } from './directory-fixture.ts'
 import { attached } from './attachments.ts'
 import type { Env } from './env.ts'
@@ -27,9 +27,9 @@ let sender = crypto.randomUUID()
 let fixture = (match = mine.eid, stopped = false) => {
   let replies: { space: string; person: string; say: string; files: File[] }[] =
     []
-  let blobs = bucket()
+  let blobs = memoryBucket()
   let env = {
-    BLOBS: blobs.r2,
+    BLOBS: blobs.bucket,
     BUILDER: {
       idFromName: (name: string) => name,
       get: (id: unknown) => ({

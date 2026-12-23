@@ -26,12 +26,16 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/cli": "0.2.43",
     "@yaks/doc": "0.2.43",
+    "@yaks/edge": "0.2.43",
     "@yaks/kernel": "0.2.43",
     "@yaks/mail": "0.2.43",
+    "@yaks/mcp": "0.2.43",
     "@yaks/notify": "0.2.43",
     "@yaks/provenance": "0.2.43",
     "@yaks/ram": "0.2.43",
+    "@yaks/task": "0.2.43",
     "@yaks/testing": "0.2.43"
   }
 }

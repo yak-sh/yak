@@ -3,7 +3,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { connector, fresh, seed, unique } from './probe.ts'
-import { limiter } from './binding-probe.ts'
+import { limiter } from '../../packages/workerd/testing.ts'
 
 let source = unique('rate').slice(-8)
 let from = (ip: string, prefix = source.slice(0, 4)) => ({

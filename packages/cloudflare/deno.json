@@ -1,5 +1,8 @@
 {
   "publish": {
-    "exclude": ["**/*_test.ts"]
+    "exclude": [
+      "**/*_test.ts",
+      "testing.ts"
+    ]
   }
 }

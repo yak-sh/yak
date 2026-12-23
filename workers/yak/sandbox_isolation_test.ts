@@ -1,7 +1,8 @@
 // A leftover process must never see a different member's command environment.
 import { whole } from '@yaks/query'
 import { equal, match, test } from '@yaks/testing'
-import { kv, platform, sandboxes } from './testing.ts'
+import { kv } from '../../packages/workerd/testing.ts'
+import { platform, sandboxes } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { held, ledger, mint } from './grants.ts'

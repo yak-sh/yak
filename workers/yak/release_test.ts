@@ -12,7 +12,7 @@ import {
   staged,
 } from '@yaks/platform/release-files'
 import { fileBytes } from './files.ts'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { holding } from '@yaks/platform/written'
@@ -341,19 +341,19 @@ test('a release of modules writes nothing per script, and serves each at its own
 type Body = string | Uint8Array
 let made = 0
 let first = async (written: Record<string, Body>, path: string) => {
-  let b = bucket()
+  let b = memoryBucket()
   // Each its own release, as every deploy's is: what a release's config says
   // is kept by its name (files.ts `configOf`).
   let source = `ada/.releases/app/${made++}`
   // The deploy's isolate, holding the index it wrote; the view's holds none.
-  let deploy = { ...b.r2 } as unknown as Env['BLOBS']
+  let deploy = { ...b.bucket } as unknown as Env['BLOBS']
   let stage = staged(r2RawObjects(deploy), {}, source)
   for (let [at, body] of Object.entries(written)) {
     let put = typeof body == 'string' ? bytes(body) : body
     await stage.files.put(`${source}/${at}`, put)
   }
   await stage.finish()
-  let env = { BLOBS: b.r2 } as unknown as Env
+  let env = { BLOBS: b.bucket } as unknown as Env
   // A view is one request, which shares its own reads (@yaks/workerd/shared).
   let r = await within(
     {},

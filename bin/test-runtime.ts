@@ -1,4 +1,4 @@
-// `cloudflare:workers` resolves to the kernel's own host module.
+// `cloudflare:workers` resolves to @yaks/workerd's stand-in.
 import '../workers/yak/runtime-resolve.ts'
 // The Workers runtime's HTMLRewriter global, there before any file loads.
 import '../workers/yak/html-rewriter.ts'

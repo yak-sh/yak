@@ -7,18 +7,7 @@ import { type Clock, system } from '@yaks/fp'
 import { durable } from './store-state-probe.ts'
 export { durable } from './store-state-probe.ts'
 import { bindings } from './binding-probe.ts'
-export {
-  analytics,
-  assets,
-  bucket,
-  cards,
-  compiler,
-  dataset,
-  emailed,
-  kv,
-  kvStorage,
-  limiter,
-} from './binding-probe.ts'
+export { cards } from './binding-probe.ts'
 export { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import * as workersAi from '../../packages/workers-ai/testing.ts'
 export { modelPage, type Turn } from '../../packages/workers-ai/testing.ts'

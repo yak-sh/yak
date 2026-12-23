@@ -6,7 +6,8 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import type { Env } from './env.ts'
-import { assets } from './binding-probe.ts'
+import { readAsset } from './site-assets-probe.ts'
+import { assets } from '../../packages/workerd/testing.ts'
 import { declared } from './directory-fixture.ts'
 import { directory, fetch as directoryDoor } from './directory.ts'
 import { APEX, listingAt } from '@yaks/platform/kept'
@@ -27,7 +28,7 @@ let html = (body: string, drawn?: string) =>
 
 // The deploy's own files: a page of the site as the Worker drew it, of the
 // drawing `drawn`, anything else (the woven scripts) from public/.
-let disk = assets()
+let disk = assets(readAsset)
 let deploy = (drawn?: string) =>
   ({
     fetch: (req: Request) => {

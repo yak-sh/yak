@@ -15,7 +15,8 @@ import {
   picked,
   tooLong,
 } from './standing.ts'
-import { app as fixture, bucket, space as home } from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { app as fixture, space as home } from './testing.ts'
 import type { Ctx } from './tools.ts'
 
 let space = (slug: string) =>
@@ -92,8 +93,8 @@ test('the roster names every app and what it holds', () => {
 test('an app never deployed is listed with nothing read', async () => {
   // Its files are its draft's alone (written.ts), so it has no notes and no
   // words to read; a read for them was a bucket miss on every initialize.
-  let blobs = bucket()
-  let ctx = { env: { BLOBS: blobs.r2 }, person: 'ada' } as unknown as Ctx
+  let blobs = memoryBucket()
+  let ctx = { env: { BLOBS: blobs.bucket }, person: 'ada' } as unknown as Ctx
   let reach = [{ space: home(), app: fixture({ version: null, source: null }) }]
   for (let n = 0; n < 2; n++) {
     let [line] = await listed(ctx, reach)

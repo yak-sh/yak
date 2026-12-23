@@ -19,9 +19,15 @@ import {
 import { memoryBucket } from './testing.ts'
 
 // A bucket that says, for each put, whether it was handed a stream or bytes:
-// a file streams through when every put of it is a stream.
+// a file streams through when every put of it is a stream. It takes no
+// multipart uploads, so every write is a put.
 let watched = () => {
-  let { bucket, held } = memoryBucket()
+  let { bucket: whole, held } = memoryBucket()
+  let {
+    createMultipartUpload: _create,
+    resumeMultipartUpload: _resume,
+    ...bucket
+  } = whole
   let puts: string[] = []
   let put: typeof bucket.put = (key, value) => {
     puts.push(`${key} ${value instanceof ReadableStream ? 'stream' : 'bytes'}`)

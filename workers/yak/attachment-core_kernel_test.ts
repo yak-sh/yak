@@ -11,7 +11,7 @@ import { directoryOf } from './directory.ts'
 import { connector, fresh } from './probe.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { compiler } from './testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => {

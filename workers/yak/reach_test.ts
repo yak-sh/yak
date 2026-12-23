@@ -20,7 +20,7 @@ import type { Env } from './env.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { type Reach, read, rereading, written } from './reach.ts'
-import { bucket } from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import { keepDeclaration } from './declaration.ts'
 
 let space = (slug: string): Space => ({
@@ -465,7 +465,10 @@ let reading = app('reading', nora.eid)
 let lending = app('lending', nora.eid)
 
 let where = async () => {
-  let env = { STORE: namespace(), BLOBS: bucket().r2 } as unknown as Env
+  let env = {
+    STORE: namespace(),
+    BLOBS: memoryBucket().bucket,
+  } as unknown as Env
   let reach: Reach[] = [
     { space: nora, app: reading, who: owner },
     { space: nora, app: lending, who: owner },

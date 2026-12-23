@@ -6,7 +6,8 @@ import { type Bundle, token } from '@yaks/graph'
 import { Store } from './graph.ts'
 import { appStore, storeName } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { bucket, durable } from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { durable } from './testing.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { type Reach, read, written } from './reach.ts'
@@ -126,7 +127,7 @@ let deploy = async (env: Env, r: Reach, manifest: Record<string, unknown>) => {
 }
 
 let ns = namespace()
-let env = { STORE: ns, BLOBS: bucket().r2 } as unknown as Env
+let env = { STORE: ns, BLOBS: memoryBucket().bucket } as unknown as Env
 let here = space('multi-outbox')
 let reach: Reach[] = ['left', 'right'].map((slug) => ({
   space: here,

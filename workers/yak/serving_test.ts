@@ -45,7 +45,9 @@ import { scriptName } from '@yaks/cloudflare/app-scripts'
 import { granting } from '@yaks/platform/app-worker-grant'
 import { WARMING } from '@yaks/platform/app-worker-shim'
 import type { Env } from './env.ts'
-import { analytics, assets, bucket, dataset } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { analytics, dataset } from '../../packages/cloudflare/testing.ts'
+import { assets } from '../../packages/workerd/testing.ts'
 import { app as appFixture, declared } from './directory-fixture.ts'
 import { emptied, trash, trashSpace } from './erase.ts'
 import { call, type Ctx, type Listed, wrote } from './tools.ts'
@@ -141,7 +143,7 @@ let client = (env: Env, cookie?: string) => {
 let CAKE = 'c0000000-0000-4000-8000-00000000cake'.replace('cake', '0001')
 
 // The platform's own scripts, read once.
-let ASSETS = assets()
+let ASSETS = assets(readAsset)
 await pageScript(ASSETS, '/', 0, { badge: 'https://yaks.app/' })
 
 // ---- the tests -------------------------------------------------------------
@@ -765,9 +767,9 @@ test('legacy app icon and manifest URLs still serve the app files', async () => 
 })
 
 test('the generated icon serves at both icon addresses', async () => {
-  let blobs = bucket()
+  let blobs = memoryBucket()
   blobs.held.set('space/.declarations/a1/icon.png', new Uint8Array([4, 5, 6]))
-  let env = { BLOBS: blobs.r2 } as unknown as Env
+  let env = { BLOBS: blobs.bucket } as unknown as Env
   let space = {
     store: 'space',
     logo: { sha: 'sha', type: 'image/webp' },
@@ -871,9 +873,9 @@ test('an app that wrote an icon.svg and no icon.png is served the svg drawn', as
   let drawing = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
   let asked: string[] = []
   let up = true
-  let b = bucket()
+  let b = memoryBucket()
   let env = {
-    BLOBS: b.r2,
+    BLOBS: b.bucket,
     RASTER: {
       fetch: async (req: Request) => {
         asked.push(await req.text())
@@ -3109,11 +3111,11 @@ test('an open visitor cannot choose generated media, and the editor browser can'
 // files door says which file answered (`FILE`), and @yaks/platform/woven
 // `baseOf` where its relative URLs start from.
 let site = (written: Record<string, string>) => {
-  let b = bucket()
+  let b = memoryBucket()
   for (let [path, body] of Object.entries(written)) {
     b.held.set(`ada/cookbook/${path}`, new TextEncoder().encode(body))
   }
-  let env = { BLOBS: b.r2 } as unknown as Env
+  let env = { BLOBS: b.bucket } as unknown as Env
   return async (path: string) => {
     let r = await fileDoor.fileBytes(env, 'eid', 'ada/cookbook', path, '')
     return {

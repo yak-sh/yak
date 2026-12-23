@@ -526,6 +526,7 @@ export let RUNS = [
   rel(new URL('../packages/testing/run.ts', import.meta.url)),
   rel(new URL('./test-runtime.ts', import.meta.url)),
   rel(new URL('../workers/yak/runtime-resolve.ts', import.meta.url)),
+  rel(new URL('../packages/workerd/resolve_testing.ts', import.meta.url)),
 ]
 
 /** Time for a change's consumers, in milliseconds including test loading, by

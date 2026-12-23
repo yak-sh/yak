@@ -1,4 +1,4 @@
-import { kvStorage } from './binding-probe.ts'
+import { durable } from '../../packages/durable-object/testing.ts'
 import { servingAuthority } from './app-serving-authority.ts'
 import { copyOf, servingDirectory } from '@yaks/platform/directory-copy'
 import { fetch as directoryFetch, inTrash } from './directory.ts'
@@ -44,7 +44,6 @@ import { eraseStore, weighing } from '@yaks/platform/app-storage'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
 import { weighed } from './meter.ts'
 import { fitSchema, reshapeSlots, shapeOf, slotsOf } from './store-schema.ts'
-import type { durable } from '../../packages/durable-object/testing.ts'
 import type { Snapshot } from '../../packages/sqlite/testing.ts'
 
 type Page = {
@@ -83,7 +82,7 @@ export let lifecycleStores = (
   let store = (name: string, restored?: Physical) => {
     let slots = new Map<string, string>()
     let unselectable = new Set<string>()
-    let memory = kvStorage()
+    let memory = durable()
     let physical: Physical | undefined
     let persistence = () => physical ?? memory
     let sql: (Driver & Disposable) | undefined
@@ -273,7 +272,7 @@ export let lifecycleStores = (
         close: () => wire.subs.stop(),
         clear: async () => {
           if (physical) await clearStorage(physical)
-          memory.map.clear()
+          memory = durable()
         },
         plant: () => {
           wire.subs.stop()

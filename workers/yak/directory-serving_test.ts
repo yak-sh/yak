@@ -13,7 +13,7 @@ import {
   STALL,
 } from '@yaks/platform/directory-copy'
 import type { Env } from './env.ts'
-import { bucket } from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import { pageAt, SEEN } from '@yaks/platform/kept'
 import { sign } from '@yaks/platform/token'
 import { fetch as siteFetch } from './site.ts'
@@ -159,7 +159,7 @@ let fixture = (
       },
     },
     ASSETS: { fetch: () => Promise.resolve(new Response('platform module')) },
-    BLOBS: bucket().r2,
+    BLOBS: memoryBucket().bucket,
   } as unknown as Env
   return {
     ...f,

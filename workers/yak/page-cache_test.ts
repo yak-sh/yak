@@ -15,7 +15,7 @@ import { clock } from './timing.ts'
 import { within } from '@yaks/workerd/defects'
 import { WAKE } from '@yaks/platform/door'
 import { seal, sign } from '@yaks/platform/token'
-import { dataset } from './testing.ts'
+import { dataset } from '../../packages/cloudflare/testing.ts'
 
 let space = { eid: 's', slug: 'ada', store: 'ada.5e1f00' }
 let app = { eid: 'a', slug: 'cookbook' }

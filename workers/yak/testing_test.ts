@@ -4,7 +4,8 @@ import { lasting, seededState } from './testing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { clock, test, until } from '@yaks/testing'
 import { DIM } from './embedding.ts'
-import { bucket, platform } from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { platform } from './testing.ts'
 import { digest } from '@yaks/graph/sha256'
 
 test('a seeded Store fixture resets rows, values and alarms between callers', async () => {
@@ -154,17 +155,17 @@ let receipt = '{"call":"original"}'
 let receiptTag = await digest(receipt)
 let viewTag = await digest(new Uint8Array([1, 2]))
 test('the runtime bucket stores strings and the bytes selected by a view', async () => {
-  let { r2 } = bucket()
-  await r2.put('receipt', receipt)
-  let stored = (await r2.get('receipt'))!
+  let { bucket } = memoryBucket()
+  await bucket.put('receipt', receipt)
+  let stored = (await bucket.get('receipt'))!
   assertEquals(stored.etag, receiptTag)
   assertEquals(
     new TextDecoder().decode(await stored.arrayBuffer()),
     receipt,
   )
   let bytes = new Uint8Array([9, 1, 2, 8])
-  await r2.put('view', new DataView(bytes.buffer, 1, 2))
-  let view = (await r2.get('view'))!
+  await bucket.put('view', new DataView(bytes.buffer, 1, 2))
+  let view = (await bucket.get('view'))!
   assertEquals(view.etag, viewTag)
   assertEquals(
     new Uint8Array(await view.arrayBuffer()),

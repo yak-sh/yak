@@ -8,7 +8,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operating, operatorContext, operatorRoster } from './operator.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
-import { compiler } from './testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 
 // Exercise the Operator's tools through the same presentation boundary a

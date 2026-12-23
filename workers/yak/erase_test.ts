@@ -49,7 +49,6 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { declared } from './directory-fixture.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
-import { kvStorage } from './binding-probe.ts'
 import { builders } from './builder-probe.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from './store-state-probe.ts'
@@ -534,7 +533,7 @@ test('a deleted space takes its conversation and its workbench', async () => {
   let box = sandboxes()
   let stores: ReturnType<typeof durable>[] = []
   let { builder, namespace } = builders(() => env, () => {
-    let storage = Object.assign(durable(), kvStorage())
+    let storage = durable()
     stores.push(storage)
     cleanup(() => storage[Symbol.dispose]())
     let live: Wire[] = []

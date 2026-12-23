@@ -8,11 +8,12 @@ import { aloneOf, cornerOf, seenBadge } from './apps.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { pageScript } from './page-script.ts'
-import { assets } from './binding-probe.ts'
+import { readAsset } from './site-assets-probe.ts'
+import { assets } from '../../packages/workerd/testing.ts'
 import { FEEDBACK_PILL } from '@yaks/platform/skins'
 import { chatPath } from '@yaks/platform/routes'
 
-let ASSETS = assets()
+let ASSETS = assets(readAsset)
 let script = async (name: string) =>
   (await ASSETS.fetch(new Request('https://assets.invalid/' + name))).text()
 let code = await script('edit.js')

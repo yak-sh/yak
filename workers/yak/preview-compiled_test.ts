@@ -3,13 +3,13 @@
 // preview.ts `fromPreview`).
 import { equal, test } from '@yaks/testing'
 import { connector, fresh } from './probe.ts'
-import { compiler } from './testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
 import type { PackJob } from '@yaks/esbuild/pack'
 import { PACKER } from '@yaks/esbuild/file'
 import { PACKED_BY } from '../../packages/esbuild/container.ts'
 import { RECORD } from '@yaks/platform/preview'
 import { decode, META } from '@yaks/platform/release-index'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 
 let PAGE = [
   {
@@ -153,9 +153,9 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
 test('a draft preview in a space releasing modules loads each page packed from its first load, its pages packed in one compile', async () => {
   let packed: string[][] = []
   let exposed: string[] = []
-  let blobs = bucket()
+  let blobs = memoryBucket()
   let k = await fresh({
-    BLOBS: blobs.r2,
+    BLOBS: blobs.bucket,
     HASHED_MODULES_SPACES: '*',
     ESBUILD: compiler(async (req) => {
       let { pack } = await req.json() as PackJob

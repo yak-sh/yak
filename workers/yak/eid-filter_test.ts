@@ -14,7 +14,7 @@ import {
   INLINE,
   inlineBytes,
 } from '@yaks/platform/directory-eid-filter'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
 let store = (kept: Kept | null = null) => {
@@ -251,13 +251,13 @@ test('an older directory does not end inline filter publication', async () => {
 })
 
 test('legacy filter rows backfill once per digest and guard against withdrawal', async () => {
-  let { r2, gets } = bucket()
+  let { bucket, gets } = memoryBucket()
   let id = mint(), alias = aliasEid(id)
   let bytes = eidFilter([alias]), filter = sha256(bytes)
   let app = mint(), copy = mint(), wrong = mint(), checked = mint()
   let invalid = sha256(eidFilter([wrong]))
-  await r2.put(filterKey(filter), bytes)
-  await r2.put(filterKey(invalid), bytes)
+  await bucket.put(filterKey(filter), bytes)
+  await bucket.put(filterKey(invalid), bytes)
   let patches: Bundle[] = []
   await filterBackfill(
     [
@@ -266,7 +266,7 @@ test('legacy filter rows backfill once per digest and guard against withdrawal',
       { entity: { eid: wrong }, eids: { filter: invalid } },
       { entity: { eid: checked }, eids: { filter, inline: '' } },
     ],
-    r2,
+    bucket,
     (patch) => Promise.resolve(void patches.push(patch)),
   )
   assertEquals(gets.map(({ key }) => key), [
@@ -304,10 +304,10 @@ test('filters larger than the old inline limit fit, without an unbounded reply',
 })
 
 test('a bounded batch can pass missing objects and records oversized filters', async () => {
-  let { r2, gets } = bucket()
+  let { bucket, gets } = memoryBucket()
   let bytes = new Uint8Array(INLINE + 1)
   let filter = sha256(bytes), app = mint()
-  await r2.put(filterKey(filter), bytes)
+  await bucket.put(filterKey(filter), bytes)
   let rows: Bundle[] = Array.from({ length: FILL }, () => {
     let eid = mint()
     return { entity: { eid }, eids: { filter: sha256(eid) } }
@@ -315,10 +315,10 @@ test('a bounded batch can pass missing objects and records oversized filters', a
   rows.push({ entity: { eid: app }, eids: { filter } })
   let patches: Bundle[] = []
   let write = (patch: Bundle) => Promise.resolve(void patches.push(patch))
-  await filterBackfill(rows, r2, write)
+  await filterBackfill(rows, bucket, write)
   assertEquals(gets.length, FILL)
   assertEquals(patches, [])
-  await filterBackfill(rows, r2, write, FILL)
+  await filterBackfill(rows, bucket, write, FILL)
   assertEquals(gets[FILL].key, filterKey(filter))
   assertEquals(patches.map((p) => p.eids), [{ inline: '' }])
 })

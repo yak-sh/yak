@@ -4,7 +4,7 @@
 // here imports a Cloudflare name, so the whole contract holds in plain Deno;
 // the door it hangs on is held through the kernel (identity_test.ts).
 import { test } from '@yaks/testing'
-import { kv } from './testing.ts'
+import { kv } from '../../packages/workerd/testing.ts'
 import { kernel } from './probe.ts'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { seal } from '@yaks/platform/token'

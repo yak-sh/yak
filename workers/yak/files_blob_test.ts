@@ -108,11 +108,11 @@ let metadataBytes = new Uint8Array([0, 1, 2, 3, 4, 5])
 files.held.set(key, metadataBytes)
 test('R2 metadata and ranged reads keep the same content tag', async () => {
   let bytes = metadataBytes
-  let tag = (await files.r2.head(key))!.etag
+  let tag = (await files.bucket.head(key))!.etag
   let [again, seek, metadata] = await Promise.all([
-    files.r2.get(key),
-    files.r2.get(key, { range: { offset: 2, length: 3 } }),
-    files.r2.head(key),
+    files.bucket.get(key),
+    files.bucket.get(key, { range: { offset: 2, length: 3 } }),
+    files.bucket.head(key),
   ])
   assertEquals([again!.etag, seek!.etag, metadata!.etag], [tag, tag, tag])
   assertEquals(metadata!.size, bytes.length)
@@ -125,15 +125,15 @@ test('R2 metadata and ranged reads keep the same content tag', async () => {
 
 test('R2 reads snapshot a buffer before hashing it', async () => {
   let bytes = metadataBytes
-  let tag = (await files.r2.head(key))!.etag
+  let tag = (await files.bucket.head(key))!.etag
   // A held buffer may change while its earlier reads are still hashing.
   let original = bytes.slice()
   bytes[0] = 7
   let snapshot = bytes.slice()
-  let pending = files.r2.get(key)
-  let pendingHead = files.r2.head(key)
+  let pending = files.bucket.get(key)
+  let pendingHead = files.bucket.head(key)
   bytes[0] = 9
-  let changed = await files.r2.get(key)
+  let changed = await files.bucket.get(key)
   assertNotEquals(changed!.etag, tag)
   assertEquals(new Uint8Array(await changed!.arrayBuffer()), bytes)
   let previous = (await pending)!
@@ -142,7 +142,7 @@ test('R2 reads snapshot a buffer before hashing it', async () => {
   assertEquals((await pendingHead)!.etag, previous.etag)
   assertEquals(new Uint8Array(await previous.arrayBuffer()), snapshot)
   bytes.set(original)
-  assertEquals((await files.r2.head(key))!.etag, tag)
+  assertEquals((await files.bucket.head(key))!.etag, tag)
 })
 
 test('R2 writes own input views and returned buffers', async () => {
@@ -156,16 +156,16 @@ test('R2 writes own input views and returned buffers', async () => {
   ) {
     let caller = input instanceof Uint8Array ? input : new Uint8Array(input)
     let written = caller.slice()
-    let putting = files.r2.put(key, input)
+    let putting = files.bucket.put(key, input)
     caller.fill(0)
     await putting
-    let stored = (await files.r2.get(key))!
+    let stored = (await files.bucket.get(key))!
     assertEquals(new Uint8Array(await stored.arrayBuffer()), written)
     let returned = new Uint8Array(await stored.arrayBuffer())
     returned.fill(9)
-    assertEquals((await files.r2.head(key))!.etag, stored.etag)
+    assertEquals((await files.bucket.head(key))!.etag, stored.etag)
     assertEquals(
-      new Uint8Array(await (await files.r2.get(key))!.arrayBuffer()),
+      new Uint8Array(await (await files.bucket.get(key))!.arrayBuffer()),
       written,
     )
   }

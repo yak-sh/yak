@@ -345,13 +345,17 @@ let boot = async (
 ) => {
   let [
     { handler, email },
-    { ai, dataset, emailed, kernelTime, lasting, PROBE_DEPLOY },
+    { ai, kernelTime, lasting, PROBE_DEPLOY },
     { within },
+    { dataset },
+    { emailed },
   ] = await Promise
     .all([
       import('./kernel.ts'),
       import('./testing.ts'),
       import('@yaks/workerd/defects'),
+      import('../../packages/cloudflare/testing.ts'),
+      import('../../packages/cloudflare-mail/testing.ts'),
     ])
   let secret = signed?.secret ?? crypto.randomUUID()
   let log = crypto.randomUUID()

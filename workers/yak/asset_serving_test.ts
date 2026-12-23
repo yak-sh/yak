@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { edged, fetch as serve } from './apps.ts'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import { platform } from './directory-rows-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { declared } from './directory-fixture.ts'
@@ -80,10 +80,10 @@ test('a missing extensionless asset does not fall back to the app page', async (
 })
 
 test('Site reads a fresh release page through its directory route', async () => {
-  let { r2, gets } = bucket()
-  let { env, release } = await serving('public', { BLOBS: r2 })
+  let { bucket, gets } = memoryBucket()
+  let { env, release } = await serving('public', { BLOBS: bucket })
   // Site has a cold isolate's release index cache over the same bucket.
-  let edge = { ...env, BLOBS: { ...r2 } }
+  let edge = { ...env, BLOBS: { ...bucket } }
   for (let version of ['first release', 'second release']) {
     await release({
       'dist/index.html': `<h1>${version}</h1>`,

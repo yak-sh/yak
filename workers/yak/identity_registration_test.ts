@@ -1,6 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { kv } from './binding-probe.ts'
+import { kv } from '../../packages/workerd/testing.ts'
 import { allowed, authorizing, fresh, signIn } from './probe.ts'
 
 let time = clock()

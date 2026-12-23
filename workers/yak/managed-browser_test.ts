@@ -22,7 +22,8 @@ import {
 } from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
 import { attachmentBytes } from './attachments.ts'
-import { kv, platform, signedInAs } from './testing.ts'
+import { kv } from '../../packages/workerd/testing.ts'
+import { platform, signedInAs } from './testing.ts'
 
 let oauth = kv()
 let started: { lease: Lease; site: Site }[] = []

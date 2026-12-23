@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { bucket } from './binding-probe.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepShared } from './shared-files.ts'
@@ -28,9 +28,9 @@ let types = {
   'x.webp': 'image/webp',
 }
 let body = '<script>parent.postMessage(document.cookie, "*")</script>'
-let b = bucket()
-let raw = r2RawObjects(b.r2)
-let env = { BLOBS: b.r2 } as unknown as Env
+let b = memoryBucket()
+let raw = r2RawObjects(b.bucket)
+let env = { BLOBS: b.bucket } as unknown as Env
 let asked = (root: string, path: string, init?: RequestInit) =>
   fetch(new Request(`https://yaks.app/${root}${path}`, init), env)
 

@@ -7124,15 +7124,24 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/cli':
+        specifier: 0.2.43
+        version: link:../cli
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/mcp':
+        specifier: 0.2.43
+        version: link:../mcp
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
@@ -7142,6 +7151,9 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -7566,6 +7578,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      mime-types:
+        specifier: ^3.0.2
+        version: 3.0.2
 
   packages/workers-ai:
     dependencies:

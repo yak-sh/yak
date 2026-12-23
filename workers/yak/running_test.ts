@@ -25,13 +25,9 @@ import {
   WORKER_VERSION,
   WORKER_VERSION_AT,
 } from '@yaks/platform/running'
-import {
-  app as appFixture,
-  bucket,
-  kvStorage,
-  space as spaceFixture,
-  state,
-} from './testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { durable as raw } from '../../packages/durable-object/testing.ts'
+import { app as appFixture, space as spaceFixture, state } from './testing.ts'
 import { within } from '@yaks/workerd/defects'
 import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -69,7 +65,7 @@ let restartable = () => {
 let unpaused = () => Promise.resolve()
 let object = () => {
   let r = restartable()
-  return { ...r, ctx: { storage: kvStorage(), abort: r.abort } }
+  return { ...r, ctx: { storage: raw(), abort: r.abort } }
 }
 
 // A store's own door: a newer caller is answered on the code the store has
@@ -415,7 +411,7 @@ let borrowedFacts = appVocab({
     },
   },
 })
-let releases = { BLOBS: bucket().r2 }
+let releases = { BLOBS: memoryBucket().bucket }
 await keepDeclaration(releases, archive, ancestry, releaseOf(ancestry), {
   vocab: currentFacts,
   tools: {},

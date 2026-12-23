@@ -17,7 +17,8 @@ import { publicPage, type Site } from '@yaks/platform/public-site'
 import { pageAt } from '@yaks/platform/kept'
 import { FILE } from '@yaks/platform/release-file'
 import { mint } from '@yaks/graph'
-import { assets } from './binding-probe.ts'
+import { readAsset } from './site-assets-probe.ts'
+import { assets } from '../../packages/workerd/testing.ts'
 import { clock } from './timing.ts'
 
 test("an app's page is served with only the sheets it links, on every origin it answers at", async () => {
@@ -169,7 +170,7 @@ test('public Site serves the same fallback guide when it keeps a release page', 
     }),
     withFiles: () => ({
       host: {
-        ASSETS: assets(),
+        ASSETS: assets(readAsset),
         script: (name) => `/${name}`,
         client: () => null,
         releaseAssets: () => Promise.resolve({}),

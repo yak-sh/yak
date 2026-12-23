@@ -6,7 +6,7 @@ import {
   OAuthProvider,
 } from '@yaks/cloudflare/oauth-provider'
 import { challenge } from '@yaks/oauth'
-import { kv } from './binding-probe.ts'
+import { kv } from '../../packages/workerd/testing.ts'
 import { consent, unwrapped } from './identity.ts'
 import { agentsOf, replace } from './connected.ts'
 import type { Env } from './env.ts'

@@ -4,7 +4,7 @@
 // compiles; `runs` the Workers.
 import { compile } from '@yaks/esbuild/compile'
 import type { Env } from './env.ts'
-import { compiler } from './testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
 
 let url = (source: string) =>
   'data:text/javascript,' + encodeURIComponent(source)

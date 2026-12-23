@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { connector, fresh } from './probe.ts'
-import { compiler } from './testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
 
 let k = await fresh({}, (e) => {
   Object.assign(e, { ESBUILD: compiler() })

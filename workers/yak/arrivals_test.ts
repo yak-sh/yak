@@ -33,7 +33,7 @@ import { friendsOf } from './friend-reads.ts'
 import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
 import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { personRows } from './side.ts'
-import { analytics } from './testing.ts'
+import { analytics } from '../../packages/cloudflare/testing.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => {
