@@ -398,6 +398,42 @@
           }
         }
       }
+    },
+    "operatorJoin": {
+      "$id": "urn:uuid:bb4cc177-9676-4ae7-a1af-d073e4a56601",
+      "component": true,
+      "type": "object",
+      "description": "What a person brings to a space's Operator as they come to it, written on the space by the kernel alone; answered with what came of it.",
+      "properties": {
+        "act": {
+          "$id": "urn:uuid:a1d8c2ba-55cf-4510-a239-1278744e70da",
+          "type": "string",
+          "enum": [
+            "linked",
+            "handover",
+            "stepped"
+          ]
+        },
+        "from": {
+          "$id": "urn:uuid:4711a45d-3123-4f0e-ba03-579f97a687d9",
+          "type": "string"
+        },
+        "name": {
+          "$id": "urn:uuid:62b37570-ed28-4c56-8a05-934afad2b5dc",
+          "type": "string"
+        },
+        "lines": {
+          "$id": "urn:uuid:57567682-53c1-4f12-97ac-5afa06a521b6",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "begun": {
+          "$id": "urn:uuid:63cc5081-ab91-4480-9c43-cf4a1183c875",
+          "type": "boolean"
+        }
+      }
     }
   }
 }

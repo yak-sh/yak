@@ -5,6 +5,7 @@
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
+import { operatorJoin } from '@yaks/platform/operator-join'
 import { operatorSend } from '@yaks/platform/operator-send'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
@@ -28,6 +29,7 @@ import {
   OWED,
   seated,
   storeApply,
+  storeJoin,
   storeQuery,
   storeReading,
   storeSend,
@@ -1628,4 +1630,63 @@ test('a viewer searches a space through its store, and asks nothing else of it',
       doc: { title: 'Changed' },
     }])
   )
+})
+
+// Each names what somebody else had, or carries whole lines, so a browser's
+// own write of one is refused whatever headers it sets.
+test('what a person brings as they come to a space is taken from the kernel alone', async () => {
+  let o = await seeded()
+  o.bound()
+  let was = crypto.randomUUID(), asked = crypto.randomUUID()
+  let store = await operatorStore(o.ctx.storage)
+  await store.g.apply([{
+    entity: { eid: asked },
+    operator_request: { space: o.space.eid, person: was, channel: 'chat' },
+    doc: { body: 'Plan the picnic' },
+  }], { trusted: true })
+  let whose = async () => {
+    let [row] = await store.g.get([asked])
+    return (row.operator_request as { person: string }).person
+  }
+  let handover = { act: 'handover' as const, from: was }
+  let refused = await manage(
+    new Request('https://yaks.app/manage/ada/operator/apply', {
+      method: 'POST',
+      headers: {
+        cookie: await as(ADA),
+        origin: 'https://yaks.app',
+        'content-type': 'application/json',
+        [KEPT]: '1',
+      },
+      body: JSON.stringify([operatorJoin(o.space.eid, handover)]),
+    }),
+    o.env,
+  )
+  assertEquals([refused.status, await whose()], [403, was])
+  for (let _ of [1, 2]) {
+    assertEquals(await storeJoin(o.env, o.space, o.held, handover), {})
+    assertEquals(await whose(), ADA)
+  }
+  assertEquals(
+    await storeJoin(o.env, o.space, o.held, {
+      act: 'linked',
+      from: crypto.randomUUID(),
+      name: 'Ada',
+    }),
+    {},
+  )
+  let session = crypto.randomUUID()
+  let stepped = {
+    act: 'stepped' as const,
+    lines: [{
+      entity: { eid: crypto.randomUUID() },
+      entry: { session, seq: 1 },
+      content: { body: 'Make me a recipe box' },
+    }],
+  }
+  let begun = []
+  for (let _ of [1, 2]) {
+    begun.push((await storeJoin(o.env, o.space, o.held, stepped)).begun)
+  }
+  assertEquals(begun, [true, false])
 })

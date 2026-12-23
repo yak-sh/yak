@@ -1,4 +1,5 @@
 import type { Pressing } from '@yaks/platform/operator-press'
+import type { Joining } from '@yaks/platform/operator-join'
 import type { Acting } from '@yaks/platform/updates-act'
 import type { Sending } from '@yaks/platform/operator-send'
 import type { Confirming } from '@yaks/platform/operator-consent'
@@ -864,6 +865,26 @@ export class Builder extends Durable {
               )
               if (sent?.fresh) took(sent.request)
               return sent
+            },
+            join: async (joining: Joining) => {
+              if (joining.act == 'handover') {
+                let { handOver } = await import('./operator-channels.ts')
+                await handOver(read.store, spaceId, joining.from, person)
+                return {}
+              }
+              let operator = await this.#work()
+              if (joining.act == 'stepped') {
+                return {
+                  begun: await operator.begunWith(held, space, joining.lines),
+                }
+              }
+              let { linkedTo } = await import('./operator-escalate.ts')
+              await linkedTo(operator, this.#env, space, joining.from, {
+                person,
+                role,
+                name: joining.name || 'the person',
+              })
+              return {}
             },
           }
           : {},

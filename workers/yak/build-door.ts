@@ -17,6 +17,12 @@ import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
+import {
+  type Joined,
+  joinedOf,
+  type Joining,
+  operatorJoin,
+} from '@yaks/platform/operator-join'
 import type { Bundle, Graph } from '@yaks/graph'
 import {
   and,
@@ -612,6 +618,27 @@ export let storeSend = (
     { replayable: true },
     { [KEPT]: '1' },
   ) as Promise<Bundle[]>
+
+/** What `who` brings as they come to the space, done in its Operator's store.
+ * Said again across a reset it changes nothing more, but a beginning repeated
+ * would answer that it had begun already, so that one is sent once. */
+export let storeJoin = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  joining: Joining,
+): Promise<Joined> =>
+  joinedOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'apply',
+      [operatorJoin(space.eid, joining)],
+      { replayable: joining.act != 'stepped' },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
 
 /** `space` as its Operator's settings say, read off its persona in its
  * store after writing `set` there, when given (operator-persona.ts

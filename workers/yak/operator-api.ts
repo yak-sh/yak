@@ -29,6 +29,12 @@ import {
   actedRow,
   type Acting,
 } from '@yaks/platform/updates-act'
+import {
+  joinAsked,
+  type Joined,
+  joinedRow,
+  type Joining,
+} from '@yaks/platform/operator-join'
 import { searchAsked, searchRow } from '@yaks/platform/operator-search'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
@@ -122,6 +128,9 @@ export type Asker = {
   conversation?: (asked: Reading) => Promise<Response>
   /** a site search of the space's work as they may open it (build.ts) */
   search?: (q: string) => Promise<Destination[]>
+  /** what they bring as they come to the space, on the kernel's own write
+   * alone (build.ts `KEPT`) */
+  join?: (joining: Joining) => Promise<Joined>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
   /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
@@ -607,6 +616,12 @@ export let operatorApi = (
         : missing('That conversation is missing.')
     }
     if (who.contentApp) return as(who)(request)
+    let joining = who.join && joinAsked(bundles)
+    if (joining) {
+      let joined = await who.join!(joining)
+      await who.arming?.()
+      return Response.json([joinedRow(who.space, joined)])
+    }
     let pressing = who.press && pressAsked(bundles)
     if (pressing) {
       let standing = await who.press!(pressing)
