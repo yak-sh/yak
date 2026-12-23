@@ -195,7 +195,7 @@ let turn = async (
       (sum, b) => sum + Number((b.cost as { dollars?: number })?.dollars ?? 0),
       0,
     ),
-    told: entries.filter((b) => b.operator_hosted).map((b) => !!b.completed),
+    told: entries.filter((b) => b.hosted_fallback).map((b) => !!b.completed),
     session: out.session,
   }
 }

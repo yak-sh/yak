@@ -723,6 +723,19 @@
         "machine"
       ]
     },
+    "hosted_fallback": {
+      "$id": "urn:uuid:a10cbee9-2ece-494e-b128-f288d4598b86",
+      "component": true,
+      "type": "object",
+      "description": "on a notice in a conversation: a hosted model answers it in place of its person's own machine, which did not answer a step. It stands until the machine answers again, which marks it completed.",
+      "properties": {
+        "code": {
+          "$id": "urn:uuid:83fcab81-9142-4a11-8e03-67125b133f0d",
+          "type": "string",
+          "description": "the code of the machine's failure: `unreachable`, `stalled`, or its provider's own"
+        }
+      }
+    },
     "withholds": {
       "$id": "urn:uuid:e1655584-b172-4089-88c3-71a4e7106956",
       "component": true,

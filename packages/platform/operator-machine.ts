@@ -322,7 +322,7 @@ const HOSTED =
   "The person's own machine did not answer this request, so a hosted model is answering instead of their subscription, and the space pays for it. Tell them so in one short sentence in your reply, once. Carry on with what they asked."
 
 /** The line that tells a conversation a hosted model is answering it
- * (`operator_hosted`): `fell` says it once (@yaks/model/machine `falling`),
+ * (`hosted_fallback`): `fell` says it once (@yaks/model/machine `falling`),
  * and `returned` marks it completed when the machine answers again, after
  * which it can be said anew. A helper's step says nothing of its own; its
  * conversation's next step meets the same machine. */
@@ -334,7 +334,7 @@ export let hostedLine = (
 } => {
   let standing = async (session: string) => {
     let [row] = await g.read(
-      line`.entry.session=${session}&.operator_hosted&!completed&.limit=1&.fields=entity.eid`,
+      line`.entry.session=${session}&.hosted_fallback&!completed&.limit=1&.fields=entity.eid`,
     )
     return row?.entity.eid
   }
@@ -361,7 +361,7 @@ export let hostedLine = (
         entry: { session, from: 'the system' },
         notice: {},
         content: { body: HOSTED },
-        operator_hosted: { code: error.code },
+        hosted_fallback: { code: error.code },
       }], { trusted: true })
       return {
         ...req,

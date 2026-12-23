@@ -1859,7 +1859,7 @@ asked of the next model `agents.machine` names, where it names another provider
 of the machine's, and then of the hosted model, which the space pays for
 (@yaks/model/machine `falling`). Every step asks the machine first, so nothing
 needs resetting once it is back. The first step of a conversation that falls to
-the hosted model writes a line there (`operator_hosted{code}`) telling the model
+the hosted model writes a line there (`hosted_fallback{code}`) telling the model
 to say so once; the line stands until the machine answers that conversation
 again, which marks it `completed`.
 
