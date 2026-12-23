@@ -318,6 +318,9 @@ export type At = Cards & {
   /** Mints the ids a card's actions are sent under, fresh by default. A page
    * whose drawing is kept and compared gives its own. */
   mint?: () => string
+  /** The moment and zone a card's times are said in, the reader's own by
+   * default. A page whose drawing is kept and compared gives its own. */
+  times?: { now: number; timeZone: string }
 }
 
 let minted = () => crypto.randomUUID()
@@ -598,7 +601,12 @@ export let taskBody = (at: At, u: Update, actions: Actions): ReactNode => {
     null,
     words(u.words),
     deadline
-      ? h('p', { className: 'Update_Meta' }, 'Due ', h(Time, { at: deadline }))
+      ? h(
+        'p',
+        { className: 'Update_Meta' },
+        'Due ',
+        h(Time, { ...at.times, at: deadline }),
+      )
       : null,
     blocks.length
       ? h(
@@ -659,13 +667,13 @@ export let card = (
         Fragment,
         null,
         where,
-        h(Time, { at: u.at }),
+        h(Time, { ...at.times, at: u.at }),
         u.snoozed
           ? h(
             Fragment,
             null,
             h(State, null, 'Snoozed until'),
-            h(Time, { at: u.snoozed }),
+            h(Time, { ...at.times, at: u.snoozed }),
           )
           : u.resurfaced
           ? h(State, null, 'Back from snooze')

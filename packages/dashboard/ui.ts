@@ -64,6 +64,7 @@ let drawn = (eid: string, more: Partial<Update>) =>
       space: { eid: 'guide-space', slug: 'bakery', operator: 'Elihu' },
       apex: 'yaks.app',
       mint: () => eid,
+      times: { now: Date.parse('2026-11-03T11:30:00Z'), timeZone: 'UTC' },
     },
     {
       eid,

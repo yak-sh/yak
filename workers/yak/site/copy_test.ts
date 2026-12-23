@@ -25,6 +25,26 @@ test('every page, filled from the copy it was drawn from, is as drawn', async ()
   }
 })
 
+// The box draws the pages the home app releases and the deploy's build draws
+// the Worker's own, on another day and in another zone. A released page is
+// served only where the two are one drawing (drawing.ts).
+test('a page is one drawing whatever day and zone it is drawn in', () => {
+  let real = Date.now
+  for (let name of Object.keys(PAGES)) {
+    let html = page(name)
+    try {
+      Date.now = () => real() + 40 * 86_400_000
+      assertEquals(page(name), html, name)
+    } finally {
+      Date.now = real
+    }
+    let unzoned = parseHTML(html).document.querySelectorAll(
+      'time.Time:not([data-zone])',
+    )
+    assertEquals([...unzoned].map(String), [], name)
+  }
+})
+
 test('a snippet changed in the copy is what the served page says', async () => {
   let copy = parse(set(committed, {
     'home.hello.title': 'Ask for an app',
