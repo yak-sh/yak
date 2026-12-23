@@ -2,6 +2,9 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { operatorSettle } from '@yaks/platform/operator-open'
+import { operatorRemove } from '@yaks/platform/operator-removing'
+import { requestAsk } from '@yaks/platform/support-contract'
 import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { operatorInspect } from '@yaks/platform/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
@@ -40,10 +43,14 @@ import {
   seated,
   storeApply,
   storeJoin,
+  storeOpen,
   storeQuery,
   storeReading,
+  storeRemove,
   storeSaid,
   storeSend,
+  storeSettle,
+  storeSupport,
   woken,
 } from './build-door.ts'
 import { PLATFORM_OBJECT, WAKE, WARM } from '@yaks/platform/door'
@@ -1751,6 +1758,63 @@ test('a viewer reads the Tasks page and adds a task once through the store, and 
   }
   await assertRejects(() => storeQuery(o.env, o.space, viewer, '.task'))
   assertEquals(tasksOf(await ask()).length, 1)
+})
+
+test('the kernel files a support request once, settles it and removes what is theirs', async () => {
+  let o = await seeded()
+  o.bound()
+  let ask = requestAsk(ADA, {
+    id: 'r1',
+    space: 'Club',
+    name: 'Bo',
+    replyTo: '',
+    words: 'Update the hours.',
+  })
+  let eid = ask.entity.eid
+  for (let _ of [0, 1]) await storeSupport(o.env, o.space, o.held, ask)
+  let open = await storeOpen(o.env, o.space, o.held)
+  assertEquals(open.map((w) => [w.eid, w.kind, w.approvers]), [
+    [eid, 'decision', [ADA]],
+  ])
+  await assertRejects(() =>
+    storeSettle(o.env, o.space, o.held, [crypto.randomUUID()], 'Done.')
+  )
+  let entry = crypto.randomUUID()
+  await storeSend(o.env, o.space, o.held, {
+    id: entry,
+    say: 'I moved.',
+    request: { channel: 'chat' },
+  })
+  for (
+    let rows of [
+      operatorRemove([entry]),
+      operatorSettle({ ids: [eid], reason: 'Forged.' }),
+    ]
+  ) {
+    let refused = await manage(
+      new Request('https://yaks.app/manage/ada/operator/apply', {
+        method: 'POST',
+        headers: {
+          cookie: await as(ADA),
+          origin: 'https://yaks.app',
+          'content-type': 'application/json',
+          [KEPT]: '1',
+        },
+        body: JSON.stringify(rows),
+      }),
+      o.env,
+    )
+    assertEquals(refused.status, 403)
+    await refused.body?.cancel()
+  }
+  let settled = await storeSettle(o.env, o.space, o.held, [eid], 'Done.')
+  assertEquals(settled.map((w) => w.eid), [eid])
+  assertEquals(await storeOpen(o.env, o.space, o.held), [])
+  let removed = await storeRemove(o.env, o.space, o.held, [entry])
+  assertEquals(removed.includes(entry), true)
+  await assertRejects(() =>
+    storeRemove(o.env, o.space, o.held, [crypto.randomUUID()])
+  )
 })
 
 test('words a person said elsewhere are kept once from the kernel, and never from a browser', async () => {

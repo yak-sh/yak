@@ -663,6 +663,8 @@
     "./operator-search": "./operator-search.ts",
     "./operator-repairs": "./operator-repairs.ts",
     "./operator-inspect": "./operator-inspect.ts",
+    "./operator-open": "./operator-open.ts",
+    "./operator-removing": "./operator-removing.ts",
     "./operator-tasks-page": "./operator-tasks-page.ts",
     "./operator-join": "./operator-join.ts",
     "./updates-read": "./updates-read.ts",

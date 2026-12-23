@@ -114,7 +114,12 @@ import {
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
-import { mayWrite, sight } from '@yaks/platform/operator-access'
+import { mayWrite, owns, sight } from '@yaks/platform/operator-access'
+import { openAsked, openRow, settleAsked } from '@yaks/platform/operator-open'
+import { operatorRemove, removeAsked } from '@yaks/platform/operator-removing'
+import { requestAsked } from '@yaks/platform/support-contract'
+import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
+import { addressed, Stale } from '@yaks/graph'
 import { spaceOf } from '@yaks/platform/operator-root'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { paged } from './build-door.ts'
@@ -163,6 +168,9 @@ export type Asker = {
   /** which of these repairs are underway, whoever they run for, on the
    * kernel's own read alone (build.ts `KEPT`) */
   repairs?: (ids: string[]) => Promise<string[]>
+  /** asked by the kernel itself (build.ts `KEPT`), which alone removes and
+   * settles what is here and files a support request */
+  kept?: boolean
   /** every person's work here or what it spent, on the kernel's own read for
    * the platform's admin alone (build.ts `KEPT`) */
   inspect?: (asked: Inspecting) => Promise<Inspected>
@@ -579,7 +587,11 @@ export let operatorApi = (
       throw e
     }
   }
-  let query = async (request: Request, who: Asker): Promise<Response> => {
+  let query = async (
+    request: Request,
+    who: Asker,
+    administrative: boolean,
+  ): Promise<Response> => {
     let said = request.method == 'POST'
       ? await request.clone().text()
       : new URL(request.url).searchParams.get('q') ?? ''
@@ -602,6 +614,17 @@ export let operatorApi = (
             ? [repairingRow(repairs, await who.repairs(repairs.ids))]
             : [],
         )
+      }
+      let open = who.kept ? openAsked(line) : undefined
+      if (open) {
+        if (open != who.space) return Response.json([])
+        let { waitingFor } = await import('@yaks/platform/operator-settle')
+        await escalationsMoved(store)
+        let waiting = await waitingFor(store.g, {
+          person: who.person,
+          administrative,
+        })
+        return Response.json(waiting.map((o) => openRow(open, o)))
       }
       let inspect = inspectAsked(line)
       if (inspect) {
@@ -648,6 +671,60 @@ export let operatorApi = (
     let wait = /\b(attachment|artifact)\b/.test(said) && await owned()
     return wait || await as(who)(request)
   }
+  // What the kernel alone writes: rows removed, asks settled, and a support
+  // request filed once with the person who provides it.
+  let keptWrite = async (
+    bundles: Bundle[],
+    who: Asker,
+    administrative: boolean,
+  ): Promise<{ rows: Bundle[] } | { missing: string } | undefined> => {
+    let removing = removeAsked(bundles)
+    if (removing) {
+      let ids = await addressed(store.g, removing)
+      let mine = administrative ||
+        (await Promise.all(ids.map((id) => owns(store, id, who))))
+          .every(Boolean)
+      if (!mine) {
+        return {
+          missing:
+            'One or more IDs are unavailable in this space. Call operator_read with this space and no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them with operator_read lists its lines. Pass only those IDs as ids.',
+        }
+      }
+      let { remove } = await import('@yaks/platform/operator-remove')
+      return { rows: operatorRemove(await remove(store, ids)) }
+    }
+    let settling = settleAsked(bundles)
+    if (settling) {
+      let { settle } = await import('@yaks/platform/operator-settle')
+      await escalationsMoved(store)
+      let { settled, unknown } = await settle(
+        store.g,
+        await addressed(store.g, settling.ids),
+        settling.reason,
+        { person: who.person, administrative },
+      )
+      return unknown.length
+        ? {
+          missing: `${
+            unknown.join(', ')
+          } names nothing waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
+        }
+        : { rows: settled.map((o) => openRow(who.space, o)) }
+    }
+    let ask = requestAsked(who.person, bundles)
+    if (!ask) return
+    try {
+      await store.g.apply(
+        [{ ...ask, $was: { decision: { question: null } } }],
+        {
+          trusted: true,
+        },
+      )
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
+    return { rows: [{ entity: ask.entity }] }
+  }
   // A pick on the Matches page is made as the person, and answered with the
   // round as it then stands.
   let apply = async (
@@ -678,6 +755,14 @@ export let operatorApi = (
         : missing('That conversation is missing.')
     }
     if (who.contentApp) return as(who)(request)
+    if (who.kept) {
+      let answer = await keptWrite(bundles, who, administrative)
+      if (answer) {
+        return 'missing' in answer
+          ? missing(answer.missing)
+          : Response.json(answer.rows)
+      }
+    }
     let adding = who.tasks && addAsked(bundles)
     if (adding) {
       return Response.json([
@@ -768,7 +853,7 @@ export let operatorApi = (
       if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
         let asked = new Request(url, request)
         return url.pathname == '/query'
-          ? query(asked, who)
+          ? query(asked, who, administrative)
           : url.pathname == '/apply'
           ? apply(asked, who, administrative)
           : as(who)(asked)

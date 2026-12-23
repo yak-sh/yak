@@ -1,5 +1,12 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
+import {
+  opensOf,
+  operatorOpen,
+  operatorSettle,
+} from '@yaks/platform/operator-open'
+import type { Open } from '@yaks/platform/operator-settle'
+import { operatorRemove } from '@yaks/platform/operator-removing'
 import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
 import type { Asking, Merges } from '@yaks/platform/draft-merge'
@@ -703,6 +710,66 @@ export let storeJoin = async (
       { [KEPT]: '1' },
     ) as Bundle[],
   )
+
+// What the kernel alone writes to the store, as `who`.
+let storeKept = (
+  env: Env,
+  space: Space,
+  who: Who,
+  bundles: Bundle[],
+  options?: FetchCall,
+) =>
+  storeDoor(env, space, who, 'apply', bundles, options, {
+    [KEPT]: '1',
+  }) as Promise<Bundle[]>
+
+/** `ids` removed from the space's Operator with what exists only because of
+ * them, where all are `who`'s: the eids removed. */
+export let storeRemove = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  ids: string[],
+): Promise<string[]> =>
+  (await storeKept(env, space, who, operatorRemove(ids)))
+    .map((b) => b.entity.eid)
+
+/** What waits in the space's Operator that `who` may settle. */
+export let storeOpen = async (
+  env: Env,
+  space: Space,
+  who: Who,
+): Promise<Open[]> =>
+  opensOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'query',
+      { q: operatorOpen(space.eid) },
+      { readOnly: true },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
+
+/** What `ids` name of that, settled by `who` for `reason`. */
+export let storeSettle = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  ids: string[],
+  reason: string,
+): Promise<Open[]> =>
+  opensOf(await storeKept(env, space, who, operatorSettle({ ids, reason })))
+
+/** A support request filed with `who`, who provides it, once however often it
+ * is sent (@yaks/platform/support-contract `requestAsk`). */
+export let storeSupport = (
+  env: Env,
+  space: Space,
+  who: Who,
+  ask: Bundle,
+): Promise<Bundle[]> => storeKept(env, space, who, [ask], { replayable: true })
 
 /** What `who` said to an assistant elsewhere, kept in the space's Operator
  * store as their words, once however often it is sent. */

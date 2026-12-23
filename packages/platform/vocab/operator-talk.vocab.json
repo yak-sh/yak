@@ -574,6 +574,42 @@
           "type": "object"
         }
       }
+    },
+    "operatorOpen": {
+      "$id": "urn:uuid:e3baab7a-5c7f-42f9-a89c-05d684cc006d",
+      "component": true,
+      "type": "object",
+      "description": "Something a space's Operator asked of people and nobody answered, as the kernel lists it: what it asks and who may answer.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:af8c2348-e9ff-4ecc-b70c-f7d62aed291f",
+          "type": "string"
+        },
+        "kind": {
+          "$id": "urn:uuid:61f19fae-7bbd-49dc-8e6e-e2243a101d45",
+          "type": "string",
+          "enum": [
+            "approval",
+            "escalation",
+            "decision"
+          ]
+        },
+        "say": {
+          "$id": "urn:uuid:cac9efdc-6eaf-48dc-a304-06c0de7eb70b",
+          "type": "string"
+        },
+        "approvers": {
+          "$id": "urn:uuid:a0f839ba-1ac2-4042-bfe6-ddfdd5e59db5",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "$id": "urn:uuid:7f81b490-9b0e-423b-ae1c-4b68aa6a2d37",
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -155,3 +155,18 @@ export let requestAsk = (
     },
   }
 }
+
+/** The request `bundles` file with `recipient`, when that is all they do. */
+export let requestAsked = (
+  recipient: string,
+  bundles: Bundle[],
+): Bundle | undefined => {
+  let [ask, ...rest] = bundles
+  let names = ['entity', 'task', 'filed', 'doc', 'decision']
+  return !rest.length && ask?.entity?.eid && ask.decision &&
+      (ask.filed as { assignee?: string } | undefined)?.assignee ==
+        recipient &&
+      Object.keys(ask).every((k) => names.includes(k))
+    ? ask
+    : undefined
+}

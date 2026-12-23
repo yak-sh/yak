@@ -43,6 +43,8 @@ export type Sending = {
  * }
  * equal(sendAsked(operatorSend('ada', sending)), sending)
  * equal(sendAsked([{ entity: { eid: 'i1' }, doc: { body: 'Hello' } }]), undefined)
+ * let failed = { id: 'i2', say: 'Fix it', request: { channel: 'error', app: 'a1', about: 'b1' } }
+ * equal(sendAsked(operatorSend('ada', failed)), failed)
  * let texted = { ...sending, request: { channel: 'text', address: '+12695550142' } }
  * equal(sendAsked(operatorSend('ada', texted)), undefined)
  * ```
@@ -70,13 +72,15 @@ let replied = (row: Bundle): ReplyReference | undefined => {
   }
 }
 
-/** What `bundles` send, when their first row is words from a screen. A text or
+/** What `bundles` send, when their first row is words from a screen, or an
+ * app's failure for the Operator to repair (./app-recovery.ts). A text or
  * a call comes by its own door, which knows the number it came from. */
 export let sendAsked = (bundles: Bundle[]): Sending | undefined => {
   let [item, ...rest] = bundles
   let came = item?.operator_arrival as Comp | undefined
   let id = item?.entity?.eid
-  if (!id || !SCREENS.has(String(came?.channel))) return
+  let channel = String(came?.channel)
+  if (!id || !SCREENS.has(channel) && channel != 'error') return
   let rows = new Map(rest.flatMap((b) => b.entity ? [[b.entity.eid, b]] : []))
   let files: Attached[] = []
   for (let use; (use = rows.get(attachmentOf(id, files.length))?.attachment);) {

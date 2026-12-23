@@ -397,6 +397,7 @@ export let operatorService = (
         }, req),
         ...req.headers.get(KEPT) == '1'
           ? {
+            kept: true,
             repairs: (ids: string[]) => activeRepairs(store.g, held.space, ids),
             ...req.headers.get('x-yak-administrative') == '1'
               ? {

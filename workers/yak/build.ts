@@ -855,6 +855,7 @@ export class Builder extends Durable {
         arming: () => this.#arming,
         ...request.headers.get(KEPT) == '1'
           ? {
+            kept: true,
             repairs: async (ids: string[]) => {
               let { activeRepairs } = await import(
                 '@yaks/platform/operator-wait'
