@@ -3,7 +3,6 @@ import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
 import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { managedBrowserTools } from './managed-browser-tools.ts'
-import { proposalTools } from './app-proposals.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { operatorTools } from './operator-tools.ts'
@@ -318,7 +317,6 @@ export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
   ...OURS.map(worded),
-  ...proposalTools.map(worded),
   ...operatorTools.map(worded),
   ...connectorTools,
   ...numberTools.map(worded),

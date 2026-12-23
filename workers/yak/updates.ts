@@ -7,7 +7,11 @@ import {
   answerTransfer,
   transferUpdates,
 } from '@yaks/platform/app-transfer-tool'
-import { answerProposal, proposalUpdates } from './app-proposal-updates.ts'
+import {
+  answerProposal,
+  proposalUpdates,
+} from '@yaks/platform/app-proposal-updates'
+import { proposalHost } from './app-proposals.ts'
 import {
   answerFriend,
   friendUpdates,
@@ -79,15 +83,23 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
       (await Promise.all([
         transferUpdates(dir(), space, who, history),
         friendUpdates(dir(), space, who),
-        proposalUpdates(env, dir(), space, who, files),
+        proposalUpdates(
+          proposalHost({ env, dir: dir(), person: who.person ?? '' }),
+          space,
+          who,
+          files,
+        ),
       ])).flat(),
     messages: (space, who, q) => messageUpdates(dir(), space, who, q),
     seated: (person) => Promise.resolve(dir().seated(person)),
     seat: (space, person) => dir().seat(space, person, true),
     proposal: (space, who, proposal, verdict, reason) =>
       answerProposal(
-        env,
-        directoryOf(env.STORE, env),
+        proposalHost({
+          env,
+          dir: directoryOf(env.STORE, env),
+          person: who.person ?? '',
+        }),
         space,
         who,
         proposal,

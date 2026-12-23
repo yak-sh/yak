@@ -1,3 +1,9 @@
+import {
+  listed,
+  proposed,
+  type Proposing,
+  reviewed,
+} from './app-proposal-tool.ts'
 import { transferred } from './app-transfer-tool.ts'
 import {
   machined,
@@ -99,6 +105,7 @@ export type AppWork = {
   /** the directory opened afresh: a transfer moves an app out from under a
    * snapshot of it */
   transfers: Directory
+  proposing: Proposing
   listings: Listings
   sandbox: Sandboxed
   releases: Releases
@@ -147,6 +154,12 @@ export let runs = (
   app_update: async (call) =>
     answer(await updated(reach, apps, argsOf(call)), apps),
   app_preview: async (call) => answer(await preview(apps, argsOf(call)), apps),
+  app_propose: async (call) =>
+    answer(await proposed(reach, apps, argsOf(call)), apps),
+  app_proposals: async (call) =>
+    answer(await listed(reach, apps, argsOf(call)), apps),
+  app_proposal_review: async (call) =>
+    answer(await reviewed(reach, apps, argsOf(call)), apps),
   app_publish: async (call) =>
     answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>

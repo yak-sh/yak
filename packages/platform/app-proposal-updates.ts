@@ -1,24 +1,25 @@
-import type { Space } from '@yaks/platform/directory-types'
+import type { Space } from './directory-types.ts'
 import type { InboxReceipt } from '@yaks/inbox/actions'
-import type { Update } from '@yaks/platform/update-rows'
+import type { Update } from './update-rows.ts'
 import { refuse } from '@yaks/tools/arguments'
 import {
   proposalRows,
   proposalStanding,
+  type Proposing,
   reviewProposal,
-} from './app-proposals.ts'
+} from './app-proposal-tool.ts'
 import type { Directory } from './directory.ts'
-import type { Env } from './env.ts'
-import type { Who } from './session.ts'
+import type { Who } from './caller.ts'
 
+/** A space's proposals as Updates, those `who` may see. */
 export let proposalUpdates = async (
-  env: Env,
-  dir: Directory,
+  host: Proposing,
   space: Space,
   who: Who,
   includeFiles = true,
 ): Promise<Update[]> => {
   if (!who.person) return []
+  let dir = host.directory
   let apps = new Map<string, ReturnType<Directory['appAt']>>()
   let proposals = await proposalRows(dir, space)
   let updates = await Promise.all(proposals.map(async (proposal) => {
@@ -27,8 +28,7 @@ export let proposalUpdates = async (
     let found = await app
     if (!found || found.app.trashed || found.space.eid != space.eid) return
     let standing = await proposalStanding(
-      env,
-      dir,
+      host,
       space,
       found.app,
       who,
@@ -70,8 +70,7 @@ export let proposalUpdates = async (
 
 /** An Updates action uses the proposal tool's current review authority. */
 export let answerProposal = async (
-  env: Env,
-  dir: Directory,
+  host: Proposing,
   space: Space,
   who: Who,
   id: string,
@@ -79,6 +78,7 @@ export let answerProposal = async (
   reason?: string,
 ): Promise<InboxReceipt> => {
   if (!who.person) throw refuse('access', 'Sign in to review this proposal.')
+  let dir = host.directory
   let [proposal] = await proposalRows(dir, space, undefined, id)
   let found = proposal && await dir.appAt(proposal.app)
   if (
@@ -96,12 +96,12 @@ export let answerProposal = async (
   // The browser may have lost the receipt while the retained review committed.
   if (
     same &&
-    (await proposalStanding(env, dir, space, found.app, who, proposal)).review
+    (await proposalStanding(host, space, found.app, who, proposal)).review
   ) {
     return receipt
   }
   await reviewProposal(
-    { env, dir, person: who.person },
+    host,
     space,
     found.app,
     id,

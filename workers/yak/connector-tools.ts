@@ -1,3 +1,4 @@
+import { proposalHost } from './app-proposals.ts'
 import type { Befriending } from '@yaks/platform/friend-tools'
 import { friendHost } from './friends.ts'
 import { invitation } from './referral.ts'
@@ -405,6 +406,7 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   get transfers() {
     return friendHost(ctx.env).directory
   },
+  proposing: proposalHost(ctx),
   listings: {
     seats: (slug, seats) => seatIn(ctx, slug, seats),
     holding: (app, holding) => ownSpace(ctx, app, holding),

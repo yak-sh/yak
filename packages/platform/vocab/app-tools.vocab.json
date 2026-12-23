@@ -1768,6 +1768,131 @@
       "required": [
         "app"
       ]
+    },
+    "app_propose": {
+      "tool": true,
+      "destructive": false,
+      "title": "Propose an app change",
+      "description": "Send a requested app change and optional text files to the role’s reviewer. The proposal leaves the live app unchanged until approved.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string",
+          "description": "the change requested, in the requester’s own words"
+        },
+        "files": {
+          "type": "array",
+          "description": "text files of the change, each {path, content}",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "app-relative path"
+              },
+              "content": {
+                "type": "string",
+                "description": "text"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "role": {
+          "type": "string",
+          "description": "which of your app roles to send the proposal through"
+        }
+      },
+      "required": [
+        "app",
+        "request"
+      ]
+    },
+    "app_proposals": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read app proposals",
+      "description": "Read your app proposals and proposals you can review. Pass a proposal id to see its requested change, files, and outcome.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "proposal": {
+          "type": "string",
+          "description": "the app proposal id"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_proposal_review": {
+      "tool": true,
+      "destructive": true,
+      "title": "Review an app proposal",
+      "description": "The assigned reviewer publishes the reviewed file changes or returns the proposal with a reason. A proposal is tied to the app version it was made against.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "proposal": {
+          "type": "string",
+          "description": "the app proposal id"
+        },
+        "act": {
+          "type": "string",
+          "enum": [
+            "publish",
+            "return",
+            "prepare",
+            "refer"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "why the proposal is being returned"
+        },
+        "files": {
+          "type": "array",
+          "description": "text files of the change, each {path, content}",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "app-relative path"
+              },
+              "content": {
+                "type": "string",
+                "description": "text"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      "required": [
+        "app",
+        "proposal",
+        "act"
+      ]
     }
   }
 }

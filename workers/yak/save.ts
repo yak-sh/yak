@@ -62,7 +62,8 @@ import {
   waiting,
 } from '@yaks/platform/release-record'
 import { served } from '@yaks/platform/written'
-import { proposeAppChange } from './app-proposals.ts'
+import { proposeAppChange } from '@yaks/platform/app-proposal-tool'
+import { proposalHost } from './app-proposals.ts'
 
 /** What a save answers: the version it released, or the live one where
  * nothing it was sent differed, and the keys it changed. */
@@ -312,12 +313,16 @@ export let proposedCopy = async (
     path,
     content,
   }))
-  let proposal = await proposeAppChange(ctx, { space, app, who }, {
-    role: edition.role,
-    copy: true,
-    request: releaseMessage(note),
-    files,
-  })
+  let proposal = await proposeAppChange(
+    proposalHost(ctx),
+    { space, app, who },
+    {
+      role: edition.role,
+      copy: true,
+      request: releaseMessage(note),
+      files,
+    },
+  )
   return { ...proposal, keys }
 }
 

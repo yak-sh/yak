@@ -185,6 +185,8 @@
     "./app-test-tool": "./app-test-tool.ts",
     "./app-preview-tool": "./app-preview-tool.ts",
     "./app-transfer-tool": "./app-transfer-tool.ts",
+    "./app-proposal-tool": "./app-proposal-tool.ts",
+    "./app-proposal-updates": "./app-proposal-updates.ts",
     "./app-files-tool": "./app-files-tool.ts",
     "./file-read": "./file-read.ts",
     "./app-list-tool": "./app-list-tool.ts",
