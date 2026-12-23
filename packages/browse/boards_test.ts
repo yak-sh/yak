@@ -72,6 +72,13 @@ test('a board opens on the view asked, else the one it remembers, else its first
   assertEquals(boardView(board('Gone'), tabs), 'Board')
 })
 
+test('a project opens on its list, ahead of what else it is', () => {
+  let project = { ...board(), project: { eid: 'b' } } as Ent
+  let tabs = ['Topic', 'List', 'Board']
+  assertEquals(boardView(project, tabs), 'List')
+  assertEquals(boardView(project, tabs, 'Topic'), 'Topic')
+})
+
 test('a board remembers a results view chosen on it, never a page about it', () => {
   assertEquals(viewChange(board('List'), 'Grid'), {
     eid: 'b',

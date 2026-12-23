@@ -121,6 +121,10 @@ export let boardView = (
     ? asked
     : REMEMBERED.has(kept) && tabs.includes(kept)
     ? kept
+    // A project opens on its open tasks, ahead of any page a package puts
+    // first on what it also is, such as its topic's.
+    : e?.project && tabs.includes('List')
+    ? 'List'
     : tabs[0]
 }
 

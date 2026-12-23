@@ -169,7 +169,7 @@ export let Page = ({ at }: { at: string }) => {
     let url = new URL(at, 'http://x')
     let change = e && viewChange(e, v)
     if (change) mutate(change)
-    let first = e?.board && REMEMBERED.has(v) ? v : tabs[0]
+    let first = !e?.board ? tabs[0] : REMEMBERED.has(v) ? v : boardView(e, tabs)
     if (v == first) url.searchParams.delete('v')
     else url.searchParams.set('v', v)
     navigate(url.pathname + url.search, { replace: true })
