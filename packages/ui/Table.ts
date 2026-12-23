@@ -195,7 +195,7 @@ let branch = (
  * a tree; and a table of pairs. */
 export let specimens = (): Specimen[] => [
   [
-    'Table, a name column beside many numbers',
+    'Table, a name and a text column beside many numbers',
     h(
       'div',
       narrow,
@@ -204,7 +204,7 @@ export let specimens = (): Specimen[] => [
         {},
         h(
           Table,
-          { cols: ['name', 'num', 'num', 'num'] },
+          { cols: ['name', null, 'num', 'num', 'num'] },
           h(
             Body,
             {},
@@ -213,6 +213,7 @@ export let specimens = (): Specimen[] => [
                 Row,
                 { key: name },
                 h(Cell, {}, name),
+                h(Cell, {}, 'workshop'),
                 ['$1,204.00', '$310.50', '$42.75'].map((n) =>
                   h(Cell, { key: n, mod: 'num' }, n)
                 ),

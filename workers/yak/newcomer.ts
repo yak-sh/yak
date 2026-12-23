@@ -42,13 +42,8 @@ import { refuse } from '@yaks/tools/arguments'
 
 type Env = { STORE: Namespace }
 
-/** The dollars one newcomer's build may spend. Every Operator turn holds
- * its most before it starts (model-spend.ts `reserved`), about $1.30 for
- * its first and growing slowly with the conversation (@yaks/model
- * `requestBound`), and a turn that does not fit what is left is refused, so
- * a build spends up to this, less one such hold. */
-export let PER_BUILD = 5
-export { DAILY, PER_SOURCE } from '@yaks/platform/newcomer-builds'
+import { PER_BUILD } from '@yaks/platform/newcomer-builds'
+export { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/platform/newcomer-builds'
 
 // After verifying an address, a space's later apps can be independent of
 // the site that brought them here. Their existing previews keep their marks.

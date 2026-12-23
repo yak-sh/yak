@@ -2,6 +2,12 @@ import type { Bundle, Comp, Tx } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { after } from '@yaks/fp'
 
+/** The dollars one newcomer's build may spend. Every Operator turn holds
+ * its most before it starts (./model-spend.ts `reserved`), about $1.30 for
+ * its first and growing slowly with the conversation (@yaks/model
+ * `requestBound`), and a turn that does not fit what is left is refused, so
+ * a build spends up to this, less one such hold. */
+export let PER_BUILD: number = 5
 /** Newcomers' spaces opened a day (UTC), across everybody. */
 export let DAILY: number = 10
 /** The same, from one address. */

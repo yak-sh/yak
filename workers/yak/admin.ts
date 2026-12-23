@@ -1,5 +1,18 @@
 import { ledgerOf } from './visit.ts'
-import { newcomerIs, type Row } from '@yaks/platform/directory-row'
+import { type Row } from '@yaks/platform/directory-row'
+import {
+  around,
+  buildsView,
+  card,
+  grouped,
+  invited,
+  invitesView,
+  type Reading,
+  referrals,
+  refOf,
+  rowsSearch,
+  slugOf,
+} from '@yaks/platform/admin-directory-view'
 import { operatorTimingView } from '@yaks/platform/operator-timing-view'
 import { operatorTimings } from './operator-admin.ts'
 import { minted } from '@yaks/graph'
@@ -84,15 +97,9 @@ import {
 import type { Space } from '@yaks/platform/directory-types'
 import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import { type Tally, tally } from '@yaks/platform/trial'
-import {
-  budget,
-  byPerson,
-  monthOf,
-  SOURCES,
-  starterOf,
-} from '@yaks/platform/meter'
+import { budget, byPerson, monthOf, SOURCES } from '@yaks/platform/meter'
 import { freeBudgetOf, split, unmeasured } from '@yaks/platform/budget'
-import { DAILY, opened, PER_BUILD, PER_SOURCE } from './newcomer.ts'
+import { opened } from './newcomer.ts'
 import { sessionAt, type Who } from './session.ts'
 import { recorded } from '@yaks/admin/action'
 import { drawn } from './render/mod.ts'
@@ -100,13 +107,11 @@ import {
   activeSpaces,
   appSpace,
   byEid,
-  type Census,
   type Counts,
   countsOf,
   fieldsOf,
   type Figures,
   gather,
-  group,
   indexed,
   keyed,
   legacyWork,
@@ -116,13 +121,11 @@ import {
   seatSpace,
   shownAt,
   spendingSince,
-  sum,
   TILES,
   uses,
   workOf,
 } from '@yaks/platform/census'
-import { type Ref, type Uses } from '@yaks/platform/directory-view'
-import { personName, type Writers, writers } from '@yaks/platform/stamps'
+import { personName, writers } from '@yaks/platform/stamps'
 import {
   createElement as h,
   Fragment,
@@ -138,7 +141,6 @@ import {
   More,
   Rows,
   Search,
-  Stack,
 } from '@yaks/ui/parts'
 import { day, esc, markup, raw } from './html.ts'
 import { lost, oops, shell } from './pages.ts'
@@ -235,23 +237,6 @@ export let staff = async (req: Request, env: Env, dir: Directory) => {
 // What a page that asks spaces' Operators reads of each: its space whole.
 let OPERATORS = ['space', ...SPACE_PARTS, 'trend']
 
-// One page's reading of the directory: the rows it draws and those their
-// figures are counted from (`gather`), what each row uses, the names a row
-// points at by, and how many each list holds.
-type Reading = {
-  skin?: string
-  env: Host
-  census: Census
-  counts: Counts
-  uses: Map<string, Uses>
-  /** what each writer a stamp names is called (stamps.ts `writers`) */
-  writers: Writers
-  spaces: Map<string, Space>
-  apps: Map<string, Row>
-  tests: boolean
-  ready: boolean
-}
-
 // What every space is given free each month: the platform space's word.
 let freeOf = (d: Reading) =>
   freeBudgetOf(d.census.spaces.find((r) => platformSpace(r.space)))
@@ -268,6 +253,7 @@ export let read = (
   )
   return {
     env,
+    drawn,
     census,
     counts,
     uses: uses(census),
@@ -279,189 +265,6 @@ export let read = (
     tests,
     ready,
   }
-}
-
-let slugOf = (d: Reading, space: string) => d.spaces.get(space)?.slug ?? ''
-let refOf = (d: Reading, r: Row): Ref => ({
-  eid: r.entity.eid,
-  name: r.person
-    ? personName(r)
-    : r.space
-    ? r.space.slug
-    : `${slugOf(d, appSpace(r))}/${r.app?.slug ?? ''}`,
-})
-
-// The context a row is drawn with: what it uses, and its address.
-let around = (d: Reading, r: Row) => {
-  let space = r.app ? slugOf(d, appSpace(r)) : ''
-  return {
-    base: PATH,
-    uses: d.uses.get(r.entity.eid),
-    writers: d.writers,
-    space,
-    address: r.space
-      ? spaceHost(d.env, r.space.slug)
-      : r.app
-      ? `${spaceHost(d.env, space)}/${r.app.slug ?? r.former?.slug ?? ''}`
-      : '',
-  }
-}
-
-// Who is shown: everyone with tests asked for, else nobody's work left out.
-let shown = (d: Reading, rows: Row[]) =>
-  d.tests ? rows : rows.filter((r) => !d.uses.get(r.entity.eid)?.test)
-
-// Most recently active first; never-active last, by name.
-let ordered = (d: Reading, rows: Row[]) =>
-  [...rows].sort((a, b) =>
-    (d.uses.get(b.entity.eid)?.active ?? '').localeCompare(
-      d.uses.get(a.entity.eid)?.active ?? '',
-    ) || refOf(d, a).name.localeCompare(refOf(d, b).name)
-  )
-
-// A list on one card, each row drawn by the worker's registry.
-let card = (drawings: string[]) => listCard(raw(drawings.join('')))
-
-let rows = (d: Reading, all: Row[]) =>
-  all.length
-    ? card(
-      ordered(d, all).map((r) => drawn(r, 'Directory.List.Tile', around(d, r))),
-    )
-    : null
-let grouped = (d: Reading, title: string, all: Row[]) =>
-  all.length ? h(Fragment, null, h(Group, null, title), rows(d, all)) : null
-
-// A person a row points at, by name, or said gone once erased.
-let personRef = (d: Reading, eid: string): Ref => {
-  let r = d.census.people.find((p) => p.entity.eid == eid)
-  return r ? refOf(d, r) : { eid, name: 'Someone gone' }
-}
-let newest = (rows: Row[], at: (r: Row) => string) =>
-  [...rows].sort((a, b) => at(b).localeCompare(at(a)))
-
-// Who signed up through somebody's invite (referral.ts), newest first; with
-// tests asked for, those between test accounts too.
-let invited = (d: Reading) =>
-  newest(
-    d.census.referrals.filter((r) =>
-      r.referral?.inviter &&
-      (d.tests || [r.referral.invitee, r.referral.inviter]
-        .every((p) => !d.uses.get(idOf(p))?.test))
-    ),
-    (r) => r.created?.at ?? '',
-  )
-let referrals = (d: Reading, all: Row[]) =>
-  card(all.map((r) =>
-    drawn(r, 'Directory.List.Tile', {
-      base: PATH,
-      invitee: personRef(d, idOf(r.referral!.invitee)),
-      inviter: personRef(d, idOf(r.referral!.inviter!)),
-      space: r.rewarded ? slugOf(d, idOf(r.rewarded.space)) : '',
-    })
-  ))
-
-// Everybody given the starter (@yaks/platform/plans `STARTER`), newest first:
-// when their first space was made, what of it is left and what their spaces
-// spent.
-let starters = (d: Reading) => {
-  let made = new Map(
-    d.census.spaces.map((r) => [r.entity.eid, r.created?.at ?? '']),
-  )
-  let given = (r: Row) => made.get(idOf(r.started!.space!)) ?? ''
-  let all = newest(
-    shown(d, d.census.people.filter((r) => r.started?.space)),
-    given,
-  )
-  return all.length
-    ? card(all.map((r) => {
-      let space = d.spaces.get(idOf(r.started!.space!))
-      return drawn(r, 'Directory.Starter.Tile', {
-        base: PATH,
-        uses: d.uses.get(r.entity.eid),
-        at: given(r),
-        space: space?.slug ?? '',
-        left: space ? starterOf(space) : 0,
-      })
-    }))
-    : empty('Nobody has been given the starter yet')
-}
-
-// Every visitor's build (newcomer.ts), newest first: each space the home
-// page's box opened a newcomer (its `visitor_build`), and who owns it now when
-// a newcomer no longer does: whoever kept it by signing up (newcomer.ts
-// `keep`). One a test account kept, such as an agent's check of the path, is
-// shown only with tests asked for.
-let builds = (d: Reading) => {
-  let owners = group(
-    d.census.seats.filter((s) => s.member!.role == 'owner'),
-    seatSpace,
-  )
-  let newcomers = new Set(
-    d.census.people.filter(newcomerIs).map((r) => r.entity.eid),
-  )
-  return newest(
-    shown(d, d.census.spaces.filter((r) => r.visitor_build)),
-    (r) => r.visitor_build!.at ?? '',
-  ).map((r) => ({
-    r,
-    space: d.spaces.get(r.entity.eid),
-    keeper: (owners.get(r.entity.eid) ?? []).map(seatPerson)
-      .find((p) => !newcomers.has(p)),
-  }))
-}
-
-let rowsSearch = (label: string, groups?: string) =>
-  h(Search, { label, items: '.Rows_Item', groups })
-
-// The visitors' builds: how many the box opened today against the day's cap,
-// how many were kept and what they spent, then each of them.
-let buildsPage = (d: Reading, today: number) => {
-  let all = builds(d)
-  let spent = sum(
-    all.map((b) => d.uses.get(b.space?.eid ?? '')?.spend?.spent ?? 0),
-  )
-  return desk(
-    d,
-    { title: 'Visitor builds', search: rowsSearch('Search visitor builds') },
-    'builds',
-    h(
-      Fragment,
-      null,
-      facts([
-        ['Opened today', `${today} of ${DAILY}`],
-        ['Kept', `${all.filter((b) => b.keeper).length} of ${all.length}`],
-        ['Spent this month', dollars(spent)],
-        [
-          'Limits',
-          `${
-            dollars(PER_BUILD)
-          } per build, ${PER_SOURCE} per day from one address`,
-        ],
-      ]),
-      h(Group, null, 'Builds'),
-      all.length
-        ? card(
-          all.map(({ r, space, keeper }) =>
-            drawn(r, 'Directory.Build.Tile', {
-              base: PATH,
-              uses: space && {
-                ...d.uses.get(space.eid),
-                spend: {
-                  ...d.uses.get(space.eid)?.spend ??
-                    split(budget(space).spent),
-                  limit: budget(space).limit,
-                },
-              },
-              space: space && { eid: space.eid, name: space.slug },
-              address: space ? spaceHost(d.env, space.slug) : '',
-              trashed: !!space?.trashed,
-              keeper: keeper ? personRef(d, keeper).name : '',
-            })
-          ),
-        )
-        : empty('Nobody has built from the home page yet'),
-    ),
-  )
 }
 
 // Outreach trials (@yaks/platform/outreach-trial): what every space's
@@ -604,40 +407,6 @@ let trialPage = (
             ? 'The batch wrote no letters'
             : 'The letters are still being written',
         ),
-    ),
-  )
-}
-
-// Who invited whom and the month each first app gave, then everybody given
-// the starter. Inviting yourself and making accounts for the starter are
-// against the terms, and are watched here rather than refused anywhere
-// (D-136811, 'Invites').
-let invitesPage = (d: Reading) => {
-  let all = invited(d)
-  return desk(
-    d,
-    {
-      title: 'Invites',
-      search: rowsSearch('Search invites and starters', 'section.Stack'),
-    },
-    'invites',
-    h(
-      Fragment,
-      null,
-      h(
-        Stack,
-        { as: 'section' },
-        h(Group, null, 'Signed up through an invite'),
-        all.length
-          ? referrals(d, all)
-          : empty('Nobody has signed up through an invite yet'),
-      ),
-      h(
-        Stack,
-        { as: 'section' },
-        h(Group, null, 'Given the starter'),
-        starters(d),
-      ),
     ),
   )
 }
@@ -1766,8 +1535,25 @@ export let answer = async (
   if (isList(rest)) {
     return c.measure('render', () => list(d, rest, q, at.found!))
   }
-  if (rest == 'invites') return invitesPage(d)
-  if (rest == 'builds') return buildsPage(d, await opened(dir))
+  if (rest == 'invites') {
+    return desk(
+      d,
+      {
+        title: 'Invites',
+        search: rowsSearch('Search invites and starters', 'section.Stack'),
+      },
+      'invites',
+      invitesView(d),
+    )
+  }
+  if (rest == 'builds') {
+    return desk(
+      d,
+      { title: 'Visitor builds', search: rowsSearch('Search visitor builds') },
+      'builds',
+      buildsView(d, await opened(dir)),
+    )
+  }
   if (rest == 'sessions') return await sessionsPage(d, dir, env, who)
   if (rest == 'support-contracts') {
     let rows = await allSupport(env)

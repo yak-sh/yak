@@ -24,6 +24,11 @@
   grid-template-columns: var(--cols) 1fr;
   min-width: 0;
 }
+/* A scrollport has room for every column, so text there keeps enough to be
+   read instead of shrinking away beside the numbers. */
+.Table_Scroll .Table {
+  --col: minmax(6em, max-content);
+}
 .Table_Head,
 .Table_Body,
 .Table_Row {
