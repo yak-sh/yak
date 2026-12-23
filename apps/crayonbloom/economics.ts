@@ -74,9 +74,9 @@ export let crayonbloom: Venture = {
   monthly: [
     {
       name: 'Model spend outside books (Operator, assistant)',
-      cents: 4951,
+      cents: 150,
       source:
-        'December 1–22: $97.39 spent (`yak admin budget crayonbloom`) less $47.88 of cost rows in the store',
+        'at most, December 1–22: under $1 through the 12th (that day’s spend audit, T-7513) and $0.52 since, the space’s metered spend less the store’s cost rows. The budget’s $97.39 also counts holds and estimates for drawings never made',
     },
     {
       name: 'yaks.app Plus plan',
