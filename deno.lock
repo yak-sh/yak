@@ -4069,7 +4069,9 @@
       "packages/cloudflare": {
         "packageJson": {
           "dependencies": [
+            "npm:@cloudflare/workers-oauth-provider@0.10.3",
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/api@0.2.43",
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
@@ -6782,7 +6784,6 @@
             "npm:@cloudflare/containers@0.3.7",
             "npm:@cloudflare/puppeteer@1.4.0",
             "npm:@cloudflare/sandbox@0.12.9",
-            "npm:@cloudflare/workers-oauth-provider@0.10.3",
             "npm:@gabrielbryk/jq-ts@1.7.0",
             "npm:@hyzyla/pdfium@3.0.0",
             "npm:@jsr/std__assert@1",

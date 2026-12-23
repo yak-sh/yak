@@ -12,7 +12,7 @@ import type { Role } from '@yaks/platform/directory-types'
 import { copyOf } from './directory-copy.ts'
 import * as dirPart from './directory.ts'
 import { CLI_GRANT, GRANT, ledger, sealed } from './grants.ts'
-import { held } from './grant-rows.ts'
+import { held } from './oauth.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { bound, type Env } from './env.ts'
 import { says } from '@yaks/platform/routes'
@@ -105,9 +105,8 @@ export let asking = async (
     // answering wherever it was read. The grant's row also names the agent
     // holding it, as the person's connections do: a connector that
     // initialized signed out holds no session naming its client.
-    let { person: id, grant, until } =
-      await (await import('./oauth-provider.ts'))
-        .unwrapped(env, token, door)
+    let { person: id, grant, until } = await (await import('./oauth.ts'))
+      .unwrapped(env, token, door)
     return {
       who: id && grant
         ? await person({

@@ -26,9 +26,17 @@ import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph'
 import type { GrantSummary } from '@cloudflare/workers-oauth-provider'
 import { Pending } from '@yaks/api/log'
-import type { Directory } from './directory.ts'
-import type { GrantRow as Row } from '@yaks/platform/directory-row'
-import { agentCalled } from '@yaks/platform/agents'
+type Row = {
+  person: string
+  id: string
+  client: string
+  created: number
+  redirect?: string
+  name?: string
+  scope?: string
+  expires?: number
+  until?: number
+}
 
 /** The directory as the rows need it: a person's rows, whether they are
  * whole (`listed`) and whether the directory holds the person at all
@@ -65,7 +73,7 @@ let keyed = (key: string) => {
     : undefined
 }
 
-let eidOf = (id: string) => identityEid('oauth_grant', [id])
+export let grantEid = (id: string): string => identityEid('oauth_grant', [id])
 
 let seconds = (now: number) => Math.floor(now / 1000)
 
@@ -98,7 +106,7 @@ let rowOf = (person: string, stored: unknown, until?: number): Row => {
 // omits, so a grant put again without a lapse (its code exchanged) would keep
 // the `until` its code had, and lapse from its listing ten minutes later.
 let bundleOf = (row: Row): Bundle => ({
-  entity: { eid: eidOf(row.id) },
+  entity: { eid: grantEid(row.id) },
   oauth_grant: {
     redirect: null,
     name: null,
@@ -111,7 +119,7 @@ let bundleOf = (row: Row): Bundle => ({
 
 // A grant's row gone, as KV let its grant go on its own.
 let unlisted = (id: string): Bundle => ({
-  entity: { eid: eidOf(id) },
+  entity: { eid: grantEid(id) },
   oauth_grant: null,
 })
 
@@ -119,34 +127,10 @@ let unlisted = (id: string): Bundle => ({
 // at once (`stands`), and what a late write of the grant (a refresh that read
 // it from KV before the delete reached there) cannot undo.
 let revoked = (id: string): Bundle => ({
-  entity: { eid: eidOf(id) },
+  entity: { eid: grantEid(id) },
   oauth_grant: null,
   cancelled: {},
 })
-
-/**
- * Whether a token's grant still stands, as the directory says (T-1353), and
- * if so, the agent holding it by the name the person's connections call it
- * (@yaks/platform/agents `agentCalled`), or `{}` where its row names none. The
- * provider reads the token from KV, which a location that read it before a
- * revocation keeps answering for a minute or more. A grant the provider
- * deleted has its row cancelled, so its tokens are refused at once. A grant
- * with no row is still KV's to answer: rows began after grants did, and a row
- * KV let go on its own (`listing`) names no token.
- */
-export let held = async (
-  dir: Pick<Directory, 'credential'>,
-  grant: string,
-  person: string,
-): Promise<{ agent?: string } | null> => {
-  let { present, row } = await dir.credential(eidOf(grant), person)
-  if (!present || row?.cancelled) return null
-  let g = row?.oauth_grant
-  let { name } = g
-    ? agentCalled(g.redirect ?? undefined, g.name ?? undefined)
-    : {}
-  return name ? { agent: name } : {}
-}
 
 /** The grant a row lists, as the provider summarizes one. */
 let summary = (row: Row): GrantSummary => ({

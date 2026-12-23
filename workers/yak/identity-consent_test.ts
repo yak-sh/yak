@@ -4,7 +4,7 @@ import {
   getOAuthApi,
   type OAuthHelpers,
   OAuthProvider,
-} from '@cloudflare/workers-oauth-provider'
+} from '@yaks/cloudflare/oauth-provider'
 import { challenge } from '@yaks/oauth'
 import { kv } from './binding-probe.ts'
 import { consent, unwrapped } from './identity.ts'

@@ -1416,6 +1416,12 @@ importers:
 
   packages/cloudflare:
     dependencies:
+      '@cloudflare/workers-oauth-provider':
+        specifier: 0.10.3
+        version: 0.10.3
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../domains
@@ -7647,9 +7653,6 @@ importers:
       '@cloudflare/sandbox':
         specifier: 0.12.9
         version: 0.12.9
-      '@cloudflare/workers-oauth-provider':
-        specifier: 0.10.3
-        version: 0.10.3
       '@gabrielbryk/jq-ts':
         specifier: 1.7.0
         version: 1.7.0(typescript@6.0.3)

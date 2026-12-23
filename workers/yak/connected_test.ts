@@ -6,7 +6,7 @@ import type {
   ClientInfo,
   GrantSummary,
   OAuthHelpers,
-} from '@cloudflare/workers-oauth-provider'
+} from '@yaks/cloudflare/oauth-provider'
 import { agentsOf, disconnect, disconnectAll, servicesOf } from './connected.ts'
 
 let grant = (

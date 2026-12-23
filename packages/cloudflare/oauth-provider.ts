@@ -2,31 +2,52 @@ import {
   getOAuthApi,
   type OAuthProviderOptions,
 } from '@cloudflare/workers-oauth-provider'
-import { type Host, url as hostUrl } from '@yaks/platform/host'
-import { OAUTH } from '@yaks/platform/routes'
-import type { Env } from './env.ts'
+export {
+  AuthorizationError,
+  CimdFetchError,
+  getOAuthApi,
+  OAuthProvider,
+} from '@cloudflare/workers-oauth-provider'
+export type {
+  AuthRequest,
+  ClientInfo,
+  GrantSummary,
+  ListOptions,
+  OAuthHelpers,
+} from '@cloudflare/workers-oauth-provider'
+export { type Book, listing, through } from './grant-rows.ts'
+
+type Bindings = { CIMD?: string }
+export type Endpoints = {
+  authorize: string
+  token: string
+  register: string
+  scope: string
+  name: string
+}
 
 // The person is the only claim this platform puts into a grant.
 export type Props = { person: string }
 
 let YEAR = 365 * 24 * 60 * 60
 
-type Serving =
+type Serving<Env> =
   & Required<Pick<OAuthProviderOptions<Env>, 'apiHandler'>>
   & Pick<OAuthProviderOptions<Env>, 'defaultHandler' | 'tokenExchangeCallback'>
 let absent = { fetch: () => new Response(null, { status: 404 }) }
 
 /** The provider requires HTTP handlers even when only its token helper is
  * used. Identity supplies its handlers when it runs the provider as a door. */
-export let providerOptions = (
+export let providerOptions = <Env extends Bindings>(
+  endpoints: Endpoints,
   env: Env,
-  serving: Serving = { defaultHandler: absent, apiHandler: absent },
+  serving: Serving<Env> = { defaultHandler: absent, apiHandler: absent },
 ): OAuthProviderOptions<Env> => ({
   ...serving,
   apiRoute: '/oauth/me',
-  authorizeEndpoint: OAUTH.authorize,
-  tokenEndpoint: OAUTH.token,
-  clientRegistrationEndpoint: OAUTH.register,
+  authorizeEndpoint: endpoints.authorize,
+  tokenEndpoint: endpoints.token,
+  clientRegistrationEndpoint: endpoints.register,
   clientIdMetadataDocumentEnabled: env.CIMD != 'off',
   // The owner, 2026-09-05: "the oauth should never expire". A connector is a
   // door a person opened, and it closes when they close it and not before —
@@ -44,10 +65,10 @@ export let providerOptions = (
   accessTokenTTL: YEAR,
   refreshTokenTTL: undefined,
   clientRegistrationTTL: undefined,
-  scopesSupported: [OAUTH.scope],
+  scopesSupported: [endpoints.scope],
   resourceMetadata: {
-    scopes_supported: [OAUTH.scope],
-    resource_name: 'yaks.app',
+    scopes_supported: [endpoints.scope],
+    resource_name: endpoints.name,
   },
 })
 
@@ -60,9 +81,12 @@ export let providerOptions = (
 // server's hands (T-803). The provider is told no resource of its own:
 // pinned, it would refuse a grant bound to the origin where a client names
 // `/mcp`, and every connector holding one would be signed out (M-37923).
-export let forUs = (resource: string | string[] | undefined, env: Host) =>
+export let forUs = (
+  resource: string | string[] | undefined,
+  origin: string,
+): boolean =>
   [resource ?? []].flat().every((r) =>
-    URL.canParse(r) && new URL(r).origin == new URL(hostUrl(env, '/')).origin
+    URL.canParse(r) && new URL(r).origin == new URL(origin).origin
   )
 
 // Whether a token's audience is the one app door asking (app-mcp.ts): a
@@ -82,17 +106,20 @@ let only = (audience: string | string[] | undefined, door: string | true) => {
  * the directory whether the grant still stands: grant-rows.ts `stands`). A
  * token for another resource is nobody here; `door` names the one app door
  * (app-mcp.ts) a token granted for it also opens, or is `true` for any one. */
-export let unwrapped = async (
+export let unwrapped = async <Env extends Bindings>(
+  endpoints: Endpoints,
+  origin: string,
   env: Env,
   token: string,
   door?: string | true,
-) => {
-  let held = await getOAuthApi<Env>(providerOptions(env), env).unwrapToken<
-    Props
-  >(token)
+): Promise<{ person?: string; grant?: string; until?: number }> => {
+  let held = await getOAuthApi<Env>(providerOptions(endpoints, env), env)
+    .unwrapToken<
+      Props
+    >(token)
   if (
     !held ||
-    !(forUs(held.audience, env) || door && only(held.audience, door))
+    !(forUs(held.audience, origin) || door && only(held.audience, door))
   ) return {}
   return {
     person: held.grant.props?.person,

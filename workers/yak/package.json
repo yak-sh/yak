@@ -7,7 +7,6 @@
     "@cloudflare/containers": "0.3.7",
     "@cloudflare/puppeteer": "1.4.0",
     "@cloudflare/sandbox": "0.12.9",
-    "@cloudflare/workers-oauth-provider": "0.10.3",
     "@hyzyla/pdfium": "3.0.0",
     "@resvg/resvg-wasm": "2.6.2",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -92,7 +92,7 @@ import {
   type ListOptions,
   type OAuthHelpers,
   OAuthProvider,
-} from '@cloudflare/workers-oauth-provider'
+} from '@yaks/cloudflare/oauth-provider'
 import { cookieValue, opened, seal } from '@yaks/platform/token'
 import {
   agentsOf,
@@ -137,7 +137,7 @@ import {
   signInPage,
 } from '@yaks/platform/signin-page'
 import { staged } from '@yaks/web/stage'
-import { type Book, listing, through } from './grant-rows.ts'
+import { type Book, listing, through } from '@yaks/cloudflare/oauth-provider'
 import {
   doomed,
   erase,
@@ -325,8 +325,9 @@ import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
 
-import { forUs, type Props, providerOptions } from './oauth-provider.ts'
-export { unwrapped } from './oauth-provider.ts'
+import { endpoints, forUs } from './oauth.ts'
+import { type Props, providerOptions } from '@yaks/cloudflare/oauth-provider'
+export { unwrapped } from './oauth.ts'
 
 // Who is asking, and how they got in: session.ts's word, beside `Who`. Said
 // again here because this door is what mints one, and every caller of it
@@ -2706,7 +2707,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
 // Identity supplies the HTTP doors and the effect a reauthorization owes.
 // A query can unwrap a bearer without loading any of them.
 let opts = (env: Env) =>
-  providerOptions(env, {
+  providerOptions(endpoints, env, {
     defaultHandler: { fetch: ours },
     apiHandler: {
       fetch: async (req: Request, env: Env) => {
