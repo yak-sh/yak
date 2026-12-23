@@ -334,7 +334,12 @@ test('a list cached before the server sent its group lines is listed again once'
   let asked: string[] = []
   let ask = (
     method: string,
-  ) => (asked.push(method), Promise.resolve({ tools: [] }))
+  ) => (asked.push(method),
+    Promise.resolve(
+      method == 'tools/list'
+        ? { tools: [], nouns: { space: 'Spaces.' } }
+        : { tools: [] },
+    ))
   try {
     await remember('yaks.test', { tools: [] }, home)
     for (let _ of [1, 2]) {

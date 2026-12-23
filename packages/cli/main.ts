@@ -159,7 +159,7 @@ export let YAK: Opts = {
   elsewhere: async (c) => {
     let kept = await cached(c.host, c.state)
     // A roster cached before the server sent its group lines is listed again once.
-    if (kept && !kept.nouns) {
+    if (kept && kept.nouns === undefined) {
       kept = await (await import('./platform.ts'))
         .rosterOf(c.host, c.ask, c.state, true)
         .catch(() => kept)
