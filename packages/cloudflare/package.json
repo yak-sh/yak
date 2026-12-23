@@ -7,6 +7,7 @@
     "./app-account": "./app-account.ts",
     "./registrar": "./registrar.ts",
     "./analytics": "./analytics.ts",
+    "./edge": "./edge.ts",
     "./alarm-logs": "./alarm-logs.ts",
     "./observability": "./observability.ts",
     "./deployed": "./deployed.ts",

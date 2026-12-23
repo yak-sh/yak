@@ -139,7 +139,9 @@ key the same way (or piped in: `op read 'op://…' | yak secret set <name>`), an
 yaks.app's connections page takes a pasted key. `yak secret list` prints the
 names the box's vault keeps, never a value, and `yak secret remove <name>`
 disconnects one, to the trash. `yak auth <name> --key` is the same code as
-`yak secret set <name>` and keeps working.
+`yak secret set <name>` and keeps working. Both keep a connection, which
+`reveal(vault, name)` does not find: a key code reads by name is written as
+`secret{name, value}` through `graph_apply`, the value piped in by a script.
 
 ## When the owner gives us a key
 
@@ -456,6 +458,12 @@ Worker's config but the frozen executor's (workers/model) sets
 removing query strings from request URLs in logs and traces. Whether an
 outbound call's span is covered is unchecked, so print only the parameters you
 name.
+
+What the edge answered, a request no Worker saw included, is `yak admin logs
+--hostname <name>` (or `--path`, or `--ray`). It reads with the secret
+`CLOUDFLARE_ZONE_ANALYTICS_TOKEN`, an account-owned token holding Analytics Read
+on the yaks.app zone alone; custom domains' requests are rows of that zone, not
+of their own.
 
 The admin's Wrangler commands have a token of their own:
 `yak admin deploys|tail|rollback --as admin` run Wrangler with

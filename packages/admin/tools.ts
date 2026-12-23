@@ -134,7 +134,7 @@ import { blobs, fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
 import { buildRead, buildToken } from './built.ts'
-import { script as wrangled } from '@yaks/cloudflare/deployed'
+import { script as wrangled, vars } from '@yaks/cloudflare/deployed'
 import { revert } from './revert.ts'
 import { modelLine, operatorModel, operatorRows } from './model.ts'
 import { orgRead, orgSpend, spendLines } from '@yaks/openai/organization'
@@ -152,6 +152,8 @@ let TUNNEL_TOKEN = 'TUNNEL_TOKEN'
 let ADMIN_TOKEN = 'CLOUDFLARE_ADMIN_TOKEN'
 // The box's own token for Workers Logs: Workers Observability read, no more.
 let LOGS_TOKEN = 'CLOUDFLARE_WORKERS_LOGS_TOKEN'
+// And for what the zone's edge answered: Analytics Read on that zone.
+let EDGE_TOKEN = 'CLOUDFLARE_ZONE_ANALYTICS_TOKEN'
 
 let word = (a: Args, name: string): string | undefined =>
   typeof a[name] == 'string' ? a[name] as string : undefined
@@ -1652,11 +1654,19 @@ export let runs = (
         )
       }
       let toml = await fs.readTextFile(`${checkout}/workers/yak/wrangler.toml`)
+      let edge = await reveal(vault, EDGE_TOKEN)
+      if (!edge && (a.ray || a.hostname || a.path)) {
+        throw new Error(
+          `${EDGE_TOKEN} is not in this box’s vault: the edge is read with it`,
+        )
+      }
       let lines = await observe({
         ray: word(a, 'ray'),
         trace: word(a, 'trace'),
         service: word(a, 'service'),
         match: word(a, 'match'),
+        hostname: word(a, 'hostname'),
+        path: word(a, 'path'),
         errors: a.errors === true,
         since: word(a, 'since'),
         until: word(a, 'until'),
@@ -1665,6 +1675,7 @@ export let runs = (
         CF_ACCOUNT: wrangled(toml).account ?? '',
         token,
         now: Date.now(),
+        zone: edge ? { id: vars(toml).CF_ZONE!, token: edge } : undefined,
       }, host.fetch)
       return [said(call, lines.join('\n'))]
     }),

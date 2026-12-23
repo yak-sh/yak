@@ -210,12 +210,26 @@ window (`--since`, `--until`, an hour by default) takes `--service`, `--match`
 and `--errors`. Each event is one line, oldest first: its Worker, kind
 (invocation, span or console line), outcome, status, wall and CPU time, message,
 a console line's own fields, and the ray, request, trace, span, Durable Object
-and version ids. Only those fields are shown, with the credentials an address
-carries hidden (@yaks/tracker `redacted`): no headers, addresses or places.
+and version ids.
+
+A request refused in front of a Worker leaves no line there. So a ray,
+`--hostname` or `--path` also lists what Cloudflare's edge answered in the same
+window (@yaks/cloudflare `./edge`): each request's status, cache status,
+security action and user agent, and each firewall event, under a line saying how
+many of each. It reads the zone's analytics with the secret
+`CLOUDFLARE_ZONE_ANALYTICS_TOKEN` (Analytics Read on the yaks.app zone, nothing
+more). A custom domain's requests are rows of that zone too. Requests are kept
+90 days and firewall events 31, and the data is sampled: a missing row proves
+nothing.
+
+Only those fields are shown, with the credentials an address carries hidden
+(@yaks/tracker `redacted`): no addresses or places, and no header but the edge's
+user agent.
 
 ```sh
 yak admin logs --ray a6684244dac669cd
 yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp
+yak admin logs --since 2026-12-22T22:35:29Z --until 2026-12-22T22:35:32Z --hostname printbound.net --path /send.ts
 ```
 
 ## Letters and news to Operators

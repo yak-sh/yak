@@ -62,7 +62,19 @@ export let envs = (args: string[]): string[] =>
 type Config = {
   name?: string
   account_id?: string
-  env?: Record<string, { name?: string; account_id?: string }>
+  vars?: Record<string, string>
+  env?: Record<
+    string,
+    { name?: string; account_id?: string; vars?: Record<string, string> }
+  >
+}
+
+/// vars('[vars]\nCF_ZONE="z"').CF_ZONE -> 'z'
+/// vars('[vars]\nA="1"\n[env.s.vars]\nA="2"', 's').A -> '2'
+/** The plain-text variables a config gives an environment's Worker. */
+export let vars = (toml: string, env?: string): Record<string, string> => {
+  let config = parse(toml) as Config
+  return (env ? config.env?.[env]?.vars : config.vars) ?? {}
 }
 
 /// script('name="yak"\naccount_id="a"', 'staging').name -> 'yak-staging'

@@ -37,8 +37,9 @@ export type Answer<T> = {
 export let ask = async <T>(
   env: Analytics,
   query: string,
-  variables: Record<string, string>,
+  variables: Record<string, unknown>,
   wait: (ms: number) => Promise<void> = sleep,
+  go: typeof fetch = fetch,
 ): Promise<Answer<T>> => {
   let r = await resent(
     `${api(env)}/graphql`,
@@ -50,7 +51,7 @@ export let ask = async <T>(
       },
       body: JSON.stringify({ query, variables }),
     },
-    { idempotent: true },
+    { idempotent: true, fetch: go },
     wait,
   )
   if (!r.ok) {

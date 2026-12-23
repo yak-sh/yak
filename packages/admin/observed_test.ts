@@ -174,3 +174,77 @@ test('a long statement in a logged list hides neither the next nor what each rea
   )
   ok(said.includes('…","read":7},{"shape":"select \\"call\\"","read":5}]'))
 })
+
+// Workers Logs that saw nothing, beside a zone's analytics answering these
+// rows, keeping the filter each dataset was asked for.
+let edged = (requests: unknown[], firewall: unknown[] = []) => {
+  let asked: Record<string, unknown>[] = []
+  let go = (url: string | URL | Request, init?: RequestInit) => {
+    if (!String(url).endsWith('/graphql')) {
+      return Promise.resolve(
+        Response.json({ success: true, result: { events: { events: [] } } }),
+      )
+    }
+    let { query, variables } = JSON.parse(String(init?.body))
+    asked.push(variables.filter)
+    let rows = query.includes('firewallEventsAdaptive') ? firewall : requests
+    return Promise.resolve(
+      Response.json({ data: { viewer: { zones: [{ rows }] } } }),
+    )
+  }
+  return { asked, go: go as typeof fetch }
+}
+let zoned = { ...door, zone: { id: 'zone', token: 'edge' } }
+let visit = {
+  since: '2026-12-08T02:14:50Z',
+  until: '2026-12-08T02:14:52Z',
+  hostname: 'printbound.net',
+  path: '/send.ts',
+}
+let refused = {
+  datetime: '2026-12-08T02:14:51Z',
+  clientRequestHttpMethodName: 'GET',
+  clientRequestHttpHost: 'printbound.net',
+  clientRequestPath: '/send.ts',
+  edgeResponseStatus: 403,
+  userAgent: 'Mozilla/5.0',
+  rayName: ray,
+}
+
+test('a request no Worker saw is listed as the edge answered it', async () => {
+  let { asked, go } = edged(
+    [{ ...refused, cacheStatus: 'none', securityAction: 'unknown' }],
+    [{ ...refused, action: 'block', source: 'waf', ruleId: 'r1' }],
+  )
+  let lines = await observe(visit, zoned, go)
+  equal(asked[0], {
+    datetime_geq: '2026-12-08T02:14:50.000Z',
+    datetime_leq: '2026-12-08T02:14:52.000Z',
+    clientRequestHttpHost: 'printbound.net',
+    clientRequestPath: '/send.ts',
+  })
+  equal(lines, [
+    '0 events, 2026-12-08T02:14:50.000Z to 2026-12-08T02:14:52.000Z',
+    'edge: 1 requests, 1 firewall events, to 2026-12-08T02:14:52.000Z; sampled, so a missing row proves nothing',
+    '2026-12-08T02:14:51Z  edge  request  403  GET  https://printbound.net/send.ts  cache=none  ray=a6684244dac669cd  agent="Mozilla/5.0"',
+    '2026-12-08T02:14:51Z  edge  firewall block  403  GET  https://printbound.net/send.ts  source=waf  rule=r1  ray=a6684244dac669cd  agent="Mozilla/5.0"',
+  ])
+})
+
+test('a window past what firewall events keep reads requests alone and says so', async () => {
+  let { asked, go } = edged([])
+  let [, head] = await observe(
+    {
+      since: '2026-10-29T00:00:00Z',
+      until: '2026-10-29T01:00:00Z',
+      hostname: 'a.test',
+    },
+    zoned,
+    go,
+  )
+  equal(asked.length, 1)
+  equal(
+    head,
+    'edge: 0 requests, firewall events are kept 31 days, to 2026-10-29T01:00:00.000Z; sampled, so a missing row proves nothing',
+  )
+})

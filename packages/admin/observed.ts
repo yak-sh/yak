@@ -1,10 +1,13 @@
 // What yaks.app's Workers did, as Workers Logs kept it: the invocations, spans
-// and console lines of one request's trace, or of a window. A fixer reads its
-// bug's evidence here with the box's read-only Observability token. Only named
-// fields are shown, each with the credentials an address carries out of sight
-// (@yaks/tracker/report `redacted`): no headers, addresses or places.
+// and console lines of one request's trace, or of a window. A ray, hostname or path
+// also reads what the zone's edge answered (@yaks/cloudflare/edge), which has a
+// row for a request no Worker saw. A fixer reads its bug's evidence here with
+// the box's read-only tokens. Only named fields are shown, each with the
+// credentials an address carries out of sight (@yaks/tracker/report
+// `redacted`): no addresses or places, and no header but the edge's user agent.
 import { CallError } from '@yaks/tools/errors'
 import { redacted } from '@yaks/tracker/report'
+import { edge, type Row as Answered, SETS } from '@yaks/cloudflare/edge'
 import {
   type Event,
   type Filter,
@@ -27,10 +30,21 @@ export type Ask = {
   trace?: string
   service?: string
   match?: string
+  hostname?: string
+  path?: string
   errors?: boolean
   since?: string
   until?: string
   limit?: number
+}
+
+/** Where each read goes: the account's Workers Logs, and the zone whose edge
+ * answers for it. */
+export type Door = {
+  CF_ACCOUNT: string
+  token: string
+  now: number
+  zone?: { id: string; token: string }
 }
 
 type Read = Omit<Telemetry, 'CF_ACCOUNT' | 'WORKERS_API' | 'token'>
@@ -58,6 +72,12 @@ let instant = (name: string, value: string | undefined, fallback: number) => {
  * first for its traces (`traced`), then each trace whole. */
 export let reading = (ask: Ask, now: number): Read => {
   let ray = hex('ray', ask.ray, 16), trace = hex('trace', ask.trace, 32)
+  if (ask.hostname != undefined && !/^[^/:\s]+$/.test(ask.hostname)) {
+    throw new CallError('hostname', 'hostname is bare, such as ada.yaks.app')
+  }
+  if (ask.path != undefined && !/^\/[^?#\s]*$/.test(ask.path)) {
+    throw new CallError('path', 'path starts with / and carries no query')
+  }
   let limit = ask.limit ?? 50
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MOST) {
     throw new CallError('limit', `limit is 1..${MOST}`)
@@ -75,11 +95,19 @@ export let reading = (ask: Ask, now: number): Read => {
     ...ask.service ? [filter('$metadata.service', ask.service)] : [],
     ...ask.match ? [filter('$metadata.message', ask.match, 'includes')] : [],
     ...ask.errors ? [filter('$metadata.level', 'error')] : [],
+    // An invocation's message is its method and address. A ray or trace is
+    // read whole, so neither is narrowed by these.
+    ...ray || trace ? [] : [
+      ...ask.hostname
+        ? [filter('$metadata.message', `//${ask.hostname}`, 'includes')]
+        : [],
+      ...ask.path ? [filter('$metadata.message', ask.path, 'includes')] : [],
+    ],
   ]
   if (!filters.length && until - since > 6 * HOUR) {
     throw new CallError(
       'since',
-      'Name a ray, trace, service, match or errors for a window over six hours',
+      'Name a ray, trace, service, match, hostname, path or errors for a window over six hours',
     )
   }
   return { id: 'yak-admin-logs', since, until, limit, filters }
@@ -200,14 +228,83 @@ export let logLines = (
   ]
 }
 
-/** Read what an ask names. A ray answers the whole of each trace it belongs
- * to: the invocations its request made and the spans and lines under them. */
-export let observe = async (
+let iso = (ms: number) => new Date(ms).toISOString()
+
+/** One request or firewall event at the edge as a line. */
+export let edgeLine = (r: Answered): string => {
+  let secured = r.securityAction && r.securityAction != 'unknown'
+  return [
+    r.datetime,
+    'edge',
+    r.action ? `firewall ${r.action}` : 'request',
+    text(r.edgeResponseStatus),
+    r.clientRequestHttpMethodName,
+    shown(
+      `https://${r.clientRequestHttpHost ?? ''}${r.clientRequestPath ?? ''}`,
+    ),
+    r.cacheStatus && `cache=${r.cacheStatus}`,
+    r.originResponseStatus ? `origin=${r.originResponseStatus}` : '',
+    secured ? `security=${r.securityAction}/${r.securitySource}` : '',
+    r.source && `source=${r.source}`,
+    r.ruleId && `rule=${r.ruleId}`,
+    r.description && shown(r.description, 100),
+    r.requestSource && r.requestSource != 'eyeball'
+      ? `from=${r.requestSource}`
+      : '',
+    r.rayName && `ray=${r.rayName}`,
+    r.userAgent && `agent="${shown(r.userAgent, 200)}"`,
+  ].filter(Boolean).join('  ')
+}
+
+/** What the edge answered: a line saying what was read, then its requests and
+ * firewall events, oldest first. */
+let edgeLines = async (
   ask: Ask,
-  door: { CF_ACCOUNT: string; token: string; now: number },
-  go: typeof fetch = fetch,
+  read: Read,
+  zone: NonNullable<Door['zone']>,
+  now: number,
+  go: typeof fetch,
 ): Promise<string[]> => {
-  let read = reading(ask, door.now)
+  let got = await edge(
+    { CF_ANALYTICS_TOKEN: zone.token },
+    {
+      zone: zone.id,
+      since: read.since,
+      until: read.until,
+      limit: read.limit,
+      ray: ask.ray,
+      host: ask.hostname,
+      path: ask.path,
+      errors: ask.errors,
+    },
+    now,
+    go,
+  )
+  let said = (['requests', 'firewall'] as const).map((key) => {
+    let name = key == 'requests' ? 'requests' : 'firewall events'
+    let set = got[key]
+    if (!set) return `${name} are kept ${SETS[key].kept / 86_400_000} days`
+    let count = set.more ? `the newest ${set.rows.length}` : set.rows.length
+    let from = set.since > read.since ? ` since ${iso(set.since)}` : ''
+    return `${count} ${name}${from}`
+  })
+  let rows = [...got.requests?.rows ?? [], ...got.firewall?.rows ?? []]
+  return [
+    `edge: ${said.join(', ')}, to ${iso(read.until)}; ` +
+    'sampled, so a missing row proves nothing',
+    ...rows.sort((a, b) => a.datetime.localeCompare(b.datetime)).map(edgeLine),
+  ]
+}
+
+// Workers Logs' part of an answer. A ray answers the whole of each trace it
+// belongs to: the invocations its request made and the spans and lines under
+// them.
+let workers = async (
+  ask: Ask,
+  read: Read,
+  door: Door,
+  go: typeof fetch,
+): Promise<string[]> => {
   let account = { CF_ACCOUNT: door.CF_ACCOUNT, token: door.token }
   let found = await telemetry({ ...account, ...read }, go)
   let traces = ask.ray ? traced(found.events) : []
@@ -229,4 +326,22 @@ export let observe = async (
   }
   let trace = await telemetry({ ...account, ...whole }, go)
   return logLines(trace.events, trace.count, whole)
+}
+
+/** Read what an ask names: Workers Logs, then for a ray, hostname or path what the
+ * zone's edge answered in the same window. */
+export let observe = async (
+  ask: Ask,
+  door: Door,
+  go: typeof fetch = fetch,
+): Promise<string[]> => {
+  let read = reading(ask, door.now)
+  let { zone } = door
+  let [logged, edged] = await Promise.all([
+    workers(ask, read, door, go),
+    zone && (ask.ray || ask.hostname || ask.path)
+      ? edgeLines(ask, read, zone, door.now, go)
+      : [],
+  ])
+  return [...logged, ...edged]
 }

@@ -312,6 +312,31 @@ sets it), and `said(answer)` reads its data or throws its errors, as
 `Unavailable` when every one is Cloudflare's internal failure. `api(env)` is
 where analytics reads go, the Analytics Engine SQL API's base as well.
 
+`./edge`:
+`edge(env, {zone, since, until, limit, ray?, host?, path?, errors?},
+now, fetch?)`
+reads a zone's `requests` and `firewall` events, newest first, with a token
+holding Analytics Read on the zone. It sees a request answered before any Worker
+ran, and a custom hostname's requests are rows of the zone that serves them. A
+dataset that no longer reaches the window (`SETS` says how far each does) is
+left out. The data is sampled, so a missing row proves nothing.
+
+```ts
+import { edge } from '@yaks/cloudflare/edge'
+import { equal } from '@yaks/testing'
+
+let row = { datetime: '2026-12-22T22:35:29Z', edgeResponseStatus: 403 }
+let zone = async () =>
+  Response.json({ data: { viewer: { zones: [{ rows: [row, row] }] } } })
+let got = await edge(
+  { CF_ANALYTICS_TOKEN: 't' },
+  { zone: 'z', since: 0, until: 1000, limit: 1 },
+  1000,
+  zone,
+)
+equal(got.requests, { since: 0, rows: [row], more: true })
+```
+
 `./observability`: `telemetry(query, fetch?)` reads Workers Logs' events that
 `filter(key, value, operation?)`s pick in a window, with a token holding Workers
 Observability read. It answers the events and how many matched in all, which the
