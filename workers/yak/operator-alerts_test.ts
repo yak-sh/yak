@@ -828,3 +828,39 @@ test('the Operator dismisses an Update it told them, which stays in their archiv
     true,
   )
 })
+
+// Someone who only opens one app talks with the Operator beside it, and the
+// space's chat and Updates don't open for them.
+let [viewer, hall] = [crypto.randomUUID(), crypto.randomUUID()]
+await dir.apply({
+  entities: [
+    {
+      entity: { eid: viewer },
+      person: {},
+      email: { address: 'vi@bot.yak.sh' },
+    },
+    {
+      entity: { eid: hall },
+      app: { slug: 'hall', version: 1, space: eid, access: 'private' },
+      doc: { title: 'Hall' },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      grant: { app: hall, person: viewer, access: 'viewer' },
+    },
+  ],
+}, owner)
+take(letters)
+await notificationSend(
+  { ...ctx, person: viewer, contentApp: hall },
+  space,
+  store,
+).run({ text: 'Your room is booked.' })
+await service.drain()
+let toViewer = take(letters)
+test('a notice from an app’s chat links someone who only opens that app to it', () => {
+  assertEquals(toViewer.map((l) => l.to), ['vi@bot.yak.sh'])
+  assertStringIncludes(String(toViewer[0].text), 'open Hall: ')
+  assertStringIncludes(String(toViewer[0].text), '/hall/')
+  assertEquals(String(toViewer[0].text).includes('/ana/updates'), false)
+})

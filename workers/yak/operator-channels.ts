@@ -1317,7 +1317,7 @@ let inChat = (request: Request) => {
 
 // The channels a person's own words come by from a yaks.app page, answered in
 // the chat, which alerts nobody.
-let IN_CHAT = new Set(['chat', 'update', 'decision'])
+let IN_CHAT = new Set(['chat', CONTENT_CHAT, 'update', 'decision'])
 let AWAY =
   'They are not looking at this conversation as this reaches you, and your reply here alerts nobody: when it holds something they would want to hear now, tell them with notification_send. '
 

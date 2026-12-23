@@ -39,9 +39,10 @@ import { clock } from './timing.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
+import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
 
 let p = platform('operator-updates')
-let [ada, bo, eid] = [0, 1, 2].map(() => crypto.randomUUID())
+let [ada, bo, eid, hall] = [0, 1, 2, 3].map(() => crypto.randomUUID())
 await directoryOf(p.env.STORE).apply({
   entities: [
     ...[[ada, 'Ada'], [bo, 'Bo']].flatMap(([person, title]) => [
@@ -939,20 +940,41 @@ test('a generic answer to an approval resumes once, after its approved call', as
 test('a chat reply is never an Update, and a turn is told when its person is away', async () => {
   let AWAY = 'They are not looking at this conversation'
   let before = (await read(ada)).updates.length
+  // The app some of the words are asked beside.
+  await directoryOf(p.env.STORE).apply({
+    entities: [{
+      entity: { eid: hall },
+      app: { slug: 'hall', version: 0, space: eid, access: 'private' },
+    }],
+  }, { 'x-yak-person': ada, 'x-yak-role': 'owner' })
   try {
     for (let state of ['here', 'background', 'away'] as const) {
       await where(state)
-      script.push(said(`Booked while ${state}.`))
-      let request = await receive(
-        store,
-        { space: eid, person: ada, channel: 'chat' },
-        'Book it',
-      )
-      await service.drain()
-      let [input] = await store.g.get([inputOf(request)])
-      let framing = String((input?.channel as Comp | undefined)?.framing ?? '')
-      assertEquals(framing.includes(AWAY), state != 'here', state)
-      assertEquals(asked.at(-1)!.includes('Book it'), true)
+      // The space's chat, and the one beside an app.
+      for (
+        let asking of [
+          { channel: 'chat' },
+          { channel: CONTENT_CHAT, about: hall },
+        ]
+      ) {
+        script.push(said(`Booked while ${state}.`))
+        let request = await receive(
+          store,
+          { space: eid, person: ada, ...asking },
+          'Book it',
+        )
+        await service.drain()
+        let [input] = await store.g.get([inputOf(request)])
+        let framing = String(
+          (input?.channel as Comp | undefined)?.framing ?? '',
+        )
+        let why = `${asking.channel} ${state}`
+        assertEquals(framing.includes(AWAY), state != 'here', why)
+        assertEquals(asked.at(-1)!.includes('Book it'), true)
+        if (asking.channel == CONTENT_CHAT) {
+          assertEquals(tooled.at(-1)!.includes('notification_send'), true, why)
+        }
+      }
     }
     assertEquals((await read(ada)).updates.length, before)
   } finally {

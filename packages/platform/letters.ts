@@ -224,7 +224,8 @@ export let mcpUnshared = (
 /**
  * An alert by email: what the Operator tells the person, an invitation to
  * answer by replying, and where their Updates are; or what it `asks` them,
- * and where in their Updates its choices answer it in one press.
+ * and where in their Updates its choices answer it in one press. Someone who
+ * cannot open the space's Updates is linked to the app named `place` instead.
  *
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
@@ -236,6 +237,10 @@ export let mcpUnshared = (
  *   alerted(ada, 'Email bo@x.com?', 'https://yaks.app/ada/updates#u-1', true),
  *   'Answer it in your Updates: https://yaks.app/ada/updates#u-1',
  * )
+ * assertStringIncludes(
+ *   alerted(ada, 'Booked.', 'https://ada.yaks.app/hall/', false, 'Hall'),
+ *   'or open Hall: https://ada.yaks.app/hall/',
+ * )
  * ```
  */
 export let alerted = (
@@ -243,9 +248,10 @@ export let alerted = (
   words: string,
   updates: string,
   asks = false,
+  place = 'your Updates',
 ) =>
   `${words}\n\n` +
   (asks
     ? `Answer it in your Updates: ${updates}\n\n`
-    : `Reply to this email to answer me, or open your Updates: ${updates}\n\n`) +
+    : `Reply to this email to answer me, or open ${place}: ${updates}\n\n`) +
   signed(space)

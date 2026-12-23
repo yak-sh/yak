@@ -94,8 +94,25 @@ let spaceFor = async (store: Store, row: Bundle) =>
   (row.decision ? await spaceOf(store) : undefined) ??
     String(part(row, 'created')?.by ?? '')
 
-// Only writers can open this space's Updates. A customer can instead
-// follow the question's link through the app's usual access checks.
+// Only writers can open this space's chat and Updates. Anyone else is sent
+// to the app a notice is `about`, through the app's usual access checks.
+let customerAt = async (
+  env: Env,
+  space: Space,
+  person: string,
+  about?: string,
+) => {
+  if (!about) return
+  let { app, role } = await directoryOf(env.STORE).target(
+    space.eid,
+    person,
+    about,
+  )
+  if (!app || app.trashed || writes(role)) return
+  return { url: appUrl(space, app, env), title: app.title || app.slug }
+}
+
+// A customer can follow the question's link to the app that asked it.
 let reviewAt = async (env: Env, space: Space, person: string, row: Bundle) => {
   let from = part(row, 'app_decision')?.app
   if (!from || person != assignee(row)) return
@@ -162,17 +179,18 @@ export let alert = async (
   // The app's review link is already in the question itself.
   let page = asks ? await reviewAt(env, space, to, row) : undefined
   let answer = asks && !page ? `${updates}#${updateAnchor(eid)}` : undefined
+  let app = asks ? undefined : await customerAt(env, space, to, told.about)
   let note: Note = {
     ...told,
     id: eid,
     row,
     at: written,
     updates,
-    open: page ?? answer ??
+    open: page ?? answer ?? app?.url ??
       openAt(url(env, chatPath(space.slug)), updates, told.about),
     ...answer ? { answer } : {},
   }
-  let host = senders(env, store, dir, space, to, written)
+  let host = senders(env, store, dir, space, to, written, app)
   await store.g.apply(await delivered(host, route, note), { trusted: true })
 }
 
@@ -187,6 +205,7 @@ let senders = (
   space: Space,
   person: string,
   at?: string,
+  app?: { url: string; title: string },
 ): Teller<Direct> => ({
   next: (except) => routeFor(dir, person, at, except),
   owed: (error) => error instanceof Unsent,
@@ -249,9 +268,13 @@ let senders = (
       eid: letterFor(id),
       to,
       title: subjectOf(String(subject ?? title ?? words)),
-      body: asks && !answer
-        ? `${words}\n\n${signed(space)}`
-        : alerted(space, words, answer ?? updates, asks),
+      body: asks && !answer ? `${words}\n\n${signed(space)}` : alerted(
+        space,
+        words,
+        answer ?? app?.url ?? updates,
+        asks,
+        app?.title,
+      ),
       target: id,
     })
     // Written for the person it alerts, so a reply finds it from any address
@@ -316,6 +339,7 @@ let noticeFor = async (
     ? note.open ?? await reviewAt(env, space, person, row) ??
       `${updates}#${updateAnchor(row.entity.eid)}`
     : await replyAt(env, store, space, person, row) ??
+      (await customerAt(env, space, person, note.about))?.url ??
       openAt(url(env, chatPath(space.slug)), updates, note.about)
   return noticeIn(store, row, tellingOf(env, space, pushAddress(open)))
 }
@@ -601,7 +625,9 @@ export let notificationSend = (
   store: Store,
   repair?: string,
 ): Tool =>
-  told(async ({ words, subject, about, via, from, key }) => {
+  told(async ({ words, subject, about: named, via, from, key }) => {
+    // Told from an app's chat, it is about that app, which its link opens.
+    let about = ctx.contentApp ?? named
     let { notification } = await import('@yaks/platform/operator-updates')
     let row = notification({
       to: ctx.person,

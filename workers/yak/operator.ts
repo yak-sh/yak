@@ -3259,13 +3259,18 @@ export let operating = (
           proposal: work.proposal_review,
         })
       }
-      return operatorRoster(ctx, store, {
-        space: space.eid,
-        session,
-        member: false,
-        remote: false,
-        appReach: apps,
-      })
+      return [
+        ...await operatorRoster(ctx, store, {
+          space: space.eid,
+          session,
+          member: false,
+          remote: false,
+          appReach: apps,
+        }),
+        // Their chat beside the app alerts nobody, so once they leave it
+        // this is how they hear.
+        notificationSend(ctx, space, store),
+      ]
     }
     let fork = comp(row, 'fork')
     let request = (fork?.request ?? fork?.from ??
