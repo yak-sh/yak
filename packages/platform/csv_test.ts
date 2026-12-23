@@ -4,6 +4,7 @@
 // the header. The end-to-end proof — a CSV loaded into a store twice — is
 // mcp_test.ts.
 import { test } from '@yaks/testing'
+import { CallError, renderCommands } from '@yaks/tools/errors'
 import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { type Sheet, sheet } from './csv.ts'
 
@@ -139,10 +140,22 @@ test('a row that is only what it IS still wears the component', () => {
   })
 })
 
-test('a CSV with no `as` says what it needs', () => {
+test('a CSV with no `as` offers a command in the caller’s spelling', () => {
+  let error = assertThrows(
+    () => sheet('data/cities.csv', 'name\nOslo\n'),
+    CallError,
+  )
+  assertStringIncludes(error.message, 'say which component a row becomes')
+  assertEquals(error.commands?.map(({ name, args }) => ({ name, args })), [
+    { name: 'store_load', args: { as: 'city' } },
+  ])
   assertStringIncludes(
-    assertThrows(() => sheet('data/cities.csv', 'name\nOslo\n'), Error).message,
-    "say which component a row becomes — store_load(as: 'city')",
+    renderCommands(
+      error.message,
+      error.commands,
+      (ref) => `yak store load --as=${ref.args?.as}`,
+    ),
+    'yak store load --as=city',
   )
 })
 

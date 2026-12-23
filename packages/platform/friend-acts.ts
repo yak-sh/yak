@@ -28,6 +28,7 @@ import type { Seat } from './directory-decisions.ts'
 import type { Space } from './directory-types.ts'
 import { vouched, type Who } from './caller.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Update } from './operator-updates.ts'
 import {
   accepted,
@@ -249,7 +250,10 @@ export let otherOf = async (
   if (args.person != null) {
     let person = text(args.person, 'person')
     if (!EID.test(person)) {
-      throw refuse('arguments', 'Name a person from friend_list.')
+      throw refuse(
+        'arguments',
+        refusalWords('Name a person from ', commandRef('friend_list'), '.'),
+      )
     }
     return person
   }

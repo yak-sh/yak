@@ -23,6 +23,7 @@
 import { parse } from 'csv-parse/sync'
 import type { Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 
 /** A component's properties, as the type each takes: the word that names each
  * property's type (vocab.ts `wordsOf`). */
@@ -133,8 +134,11 @@ export let sheet = (file: string, text: string, spec?: Sheet): Sown[] => {
   if (!spec) {
     throw refuse(
       'arguments',
-      `${file} is a CSV: say which component a row becomes — ` +
-        "store_load(as: 'city'), and the headers are its properties",
+      refusalWords(
+        `${file} is a CSV: say which component a row becomes — `,
+        commandRef('store_load', { as: 'city' }),
+        ', and the headers are its properties',
+      ),
     )
   }
   let rows: string[][]

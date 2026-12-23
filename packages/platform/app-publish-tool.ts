@@ -1,7 +1,7 @@
 import { part, progress } from '@yaks/effects/progress'
 import type { Comp } from '@yaks/graph'
 import { flag, refuse, text } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import { slug } from './address-arguments.ts'
 import type { Answer, AppWork } from './app-tools.ts'
@@ -38,9 +38,13 @@ export let publish = async (
   if (taken && taken.app.eid != app.eid) {
     throw refuse(
       'conflict',
-      `${name} is published by ${taken.space.slug}/${taken.app.slug} — ` +
-        'a published name is one app on the whole platform, so offer ' +
-        'this one under another (app_publish name: …)',
+      refusalWords(
+        `${name} is published by ${taken.space.slug}/${taken.app.slug} — `,
+        'a published name is one app on the whole platform, so offer ',
+        'this one under another with ',
+        commandRef('app_publish'),
+        '.',
+      ),
     )
   }
   // What is on offer is what is serving, and an app that never deployed
@@ -49,8 +53,11 @@ export let publish = async (
   if (!version) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} has never been deployed — app_deploy ` +
-        'it, then publish what is serving',
+      refusalWords(
+        `${space.slug}/${app.slug} has never been deployed — use `,
+        commandRef('app_deploy'),
+        ', then publish what is serving',
+      ),
     )
   }
   let about = args.about == null

@@ -9,7 +9,7 @@
 import { line, sub } from '@yaks/query'
 import { bodyOf, mimeOf, type Put, type Seen } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { bytesOf, refuse, rejected, text } from '@yaks/tools/arguments'
@@ -522,7 +522,11 @@ export let runs = (_host: unknown, { reach }: Reaching): Runs => ({
         'conflict',
         state.state == 'failed'
           ? `${eid} could not be read: ${state.reason}`
-          : `${eid} is still being read; library_list says when it is searchable`,
+          : refusalWords(
+            `${eid} is still being read; `,
+            commandRef('library_list'),
+            ' says when it is searchable',
+          ),
       )
     }
     let pages = (await graph.query(line`.document_page.document=${eid}`))

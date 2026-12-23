@@ -1,6 +1,7 @@
 import type { Actor, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Directory } from './directory.ts'
 import type { App, Space } from './directory-types.ts'
 import {
@@ -29,7 +30,7 @@ export type Asking = {
 let shotFrom = (app: string): string =>
   `the eid POST /${app}/api/blob answered for it (64 hex characters, not ` +
   'the attachment it answered beside it; the url it answered works too), ' +
-  'or the screenshot app_preview answered with released: true and keep: true'
+  'or the screenshot from a released, kept preview'
 
 // What app_set says when its screenshot names no image among the app's
 // uploads.
@@ -61,9 +62,16 @@ export let ask = async (
   if (!app.published) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} is not published — the gallery shows what ` +
-        'people can install, so app_publish it first (or app_publish(app, ' +
-        'gallery: true), which does both)',
+      refusalWords(
+        `${space.slug}/${app.slug} is not published — the gallery shows what `,
+        'people can install, so publish it first with ',
+        commandRef('app_publish', {
+          space: space.slug,
+          app: app.slug,
+          gallery: true,
+        }),
+        ', which does both',
+      ),
     )
   }
   if (standing(app) == 'listed') {
@@ -81,9 +89,13 @@ export let ask = async (
   if (!await gallery.picture(space, app)) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} needs a screenshot before gallery review — ` +
-        'pass app_set(screenshot: …) an image among its uploads: ' +
+      refusalWords(
+        `${space.slug}/${app.slug} needs a screenshot before gallery review — `,
+        'pass ',
+        commandRef('app_set'),
+        ' a screenshot among its uploads: ',
         `${shotFrom(app.slug)}; or give its index.html an og:image`,
+      ),
     )
   }
   if (skip) {
