@@ -10,13 +10,12 @@ import {
 import { ram } from '@yaks/ram'
 import { parse, whole } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
-import { ID_URI, idKeywords } from '@yaks/id'
 import { preparedDriver, snapshot } from './testing.ts'
 import { storage as sqliteStorage } from './mod.ts'
 import { reader } from './reader.ts'
 
 let vocab = loadVocab([{
-  $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+  $vocabulary: { 'https://yak.sh/vocab/core': true },
   $defs: {
     entity: {
       component: true,
@@ -33,7 +32,7 @@ let vocab = loadVocab([{
       properties: { post: { type: 'string', ref: 'post' } },
     },
   },
-}], [idKeywords])
+}])
 let seed = [
   { entity: { eid: 'parent' }, post: { title: 'Parent' } },
   { entity: { eid: 'guest-0' }, comment: { post: 'parent' } },

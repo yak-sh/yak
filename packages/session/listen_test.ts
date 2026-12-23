@@ -2,7 +2,6 @@ import { equal, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { line, parse } from '@yaks/query'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
-import { idKeywords } from '@yaks/id'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { mailDoc } from '@yaks/mail/vocab'
@@ -31,7 +30,7 @@ import {
 import { LEASE, operate } from './operating.ts'
 import { statusComputed } from './state.ts'
 
-let vocab = loadVocab([docDoc, sessionDoc], [idKeywords])
+let vocab = loadVocab([docDoc, sessionDoc])
 let named = (eid: string) => eid.toUpperCase()
 
 test('an item is one line, whitespace folded, naming what it points at', () => {
@@ -71,7 +70,7 @@ let ears = loadVocab([docDoc, sessionDoc, {
     },
     notified: { component: true, type: 'object', properties: {} },
   },
-}], [idKeywords])
+}])
 let stub = (rows: () => Bundle[]) => {
   let applied: Bundle[] = []
   let graph = {
@@ -145,7 +144,7 @@ let words = loadVocab([
   personaDoc,
   projectDoc,
   edgeDoc,
-], [idKeywords])
+])
 let wrote = (by: string, to: string, n = 1): Bundle[] => [
   {
     entity: { eid: `letter-${by}-${n}` },
@@ -934,7 +933,7 @@ let leasable = loadVocab([
   edgeDoc,
   effectDoc,
   processDoc,
-], [idKeywords])
+])
 let attended = async () => {
   let g = graph({
     storage: ram(leasable, { computed: statusComputed }),

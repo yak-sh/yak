@@ -17,7 +17,7 @@ import * as mcpTools from '@yaks/mcp/tools'
 import { argsOf, type Bundle, type Comp, detached, mint } from '@yaks/graph'
 import { answerOf, CallError, toolEid } from '@yaks/tools'
 import type { VocabDoc } from '@yaks/vocab'
-import { idKeywords, prefixes } from '@yaks/id'
+import { prefixes } from '@yaks/id'
 import { channel, type Event } from '@yaks/trace'
 import { kits, themes } from '@yaks/ui'
 import { ids } from '@yaks/id/graph'
@@ -361,7 +361,6 @@ test('a numbered host reads an eid in prose as the id it holds', async () => {
               },
             },
           }],
-          keywords: [idKeywords],
         },
       },
     }),
@@ -397,7 +396,6 @@ test('a read-only host resolves prose ids without reading every series', async (
             },
           },
         }],
-        keywords: [idKeywords],
       },
     },
   })
@@ -454,7 +452,6 @@ test('a read-only host resolves prose ids without reading every series', async (
               gitobj: { component: true },
             },
           }],
-          keywords: [idKeywords],
         },
       },
     }),

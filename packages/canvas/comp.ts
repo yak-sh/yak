@@ -132,7 +132,7 @@ export type Cursor = {
 
 /**
  * The canvas vocabulary, to load beside your own:
- * `loadVocab([canvasDoc, ...mine], [idKeywords, nameKeywords])`.
+ * `loadVocab([canvasDoc, ...mine], [nameKeywords])`.
  *
  * It declares nothing about what a card shows — `card.target` points at any
  * entity in your own vocabulary — only where things sit and who is looking.

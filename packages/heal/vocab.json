@@ -1,8 +1,7 @@
 {
   "$id": "urn:uuid:eaadf3da-891d-4747-9bcb-18d91cb0d37f",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true
+    "https://yak.sh/vocab/core": true
   },
   "title": "heal",
   "$defs": {

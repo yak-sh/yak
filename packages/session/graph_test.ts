@@ -6,7 +6,6 @@ import { assertEquals } from '@std/assert'
 import { graph } from '@yaks/graph'
 import { docDoc } from '@yaks/doc'
 import { ram } from '@yaks/ram'
-import { idKeywords } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
@@ -24,7 +23,7 @@ let spine: VocabDoc = {
   },
 }
 
-let vocab = loadVocab([sessionDoc, spine, docDoc], [idKeywords])
+let vocab = loadVocab([sessionDoc, spine, docDoc])
 
 let host = () => {
   let s = ram(vocab, { number: true })

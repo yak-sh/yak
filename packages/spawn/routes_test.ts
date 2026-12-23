@@ -9,7 +9,7 @@ import { loadTools } from '@yaks/graph/tools'
 import { loadVocab } from '@yaks/vocab'
 import { link } from '@yaks/edge'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { nameKeywords } from '@yaks/names'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -47,7 +47,7 @@ let vocab = loadVocab(
     edgeDoc,
     provenanceDoc,
   ],
-  [kernelKeywords, idKeywords, nameKeywords, edgeKeywords],
+  [kernelKeywords, nameKeywords, edgeKeywords],
 )
 
 let MODEL = identityEid('model', ['opus'])

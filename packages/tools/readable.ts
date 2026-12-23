@@ -24,7 +24,6 @@ let DELEGATE = 64 * 1024
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { loadVocab } from '@yaks/vocab'
- * import { idKeywords } from '@yaks/id'
  * let vocab = loadVocab({
  *   $defs: {
  *     doc: {
@@ -33,7 +32,7 @@ let DELEGATE = 64 * 1024
  *     },
  *     task: { component: true, kind: true, prefix: 'T', properties: {} },
  *   },
- * }, [idKeywords])
+ * })
  * let eid = '0e513227-de00-4000-8000-000000000001'
  * let task = { entity: { eid, num: 12, prefix: 'T' }, task: {}, doc: { body: 'Me.' } }
  * let note = { entity: { eid: 'n1' }, doc: { body: `See ${eid}.` } }

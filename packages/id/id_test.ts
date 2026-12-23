@@ -3,8 +3,7 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { extendMeta, loadVocab, type VocabDoc } from '@yaks/vocab'
-import { ID_URI, idKeywords } from './keywords.ts'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import {
   answering,
   format,
@@ -24,7 +23,7 @@ import {
 } from './id.ts'
 
 let catalog: VocabDoc = {
-  $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+  $vocabulary: { 'https://yak.sh/vocab/core': true },
   $defs: {
     book: {
       component: true,
@@ -49,7 +48,7 @@ let catalog: VocabDoc = {
   },
 }
 
-let v = loadVocab([catalog], [idKeywords])
+let v = loadVocab([catalog])
 let library = loadVocab([{
   ...catalog,
   $defs: {
@@ -62,7 +61,7 @@ let library = loadVocab([{
       properties: { title: { type: 'string' } },
     },
   },
-}], [idKeywords])
+}])
 let id = idOf(v)
 let eid = '9f1c8d2a-0b44-4e51-9f77-6a0c1e2d3b45'
 
@@ -124,8 +123,6 @@ test('what is not a human id says so', () => {
 })
 
 test("the letter is the kind's, declared on a component or under kinds", () => {
-  // read with the kind, whatever keywords the load registered
-  assertEquals(prefixes(loadVocab([catalog])), { book: 'B', author: 'A' })
   // a component with a prefix is the kind of its name; a shape names its own
   let shelf = loadVocab([{
     $defs: {
@@ -137,8 +134,6 @@ test("the letter is the kind's, declared on a component or under kinds", () => {
   assertEquals(prefixes(shelf), { stack: 'S', box: 'X' })
   assertEquals(seriesOf(shelf)(['box', 'shelf']), 'S')
   assertEquals(seriesOf(shelf)(['box']), 'X')
-  let meta = extendMeta([idKeywords]) as Record<string, Record<string, unknown>>
-  assertEquals(meta.$vocabulary[ID_URI], true)
 })
 
 test('ids are found in prose only as words of their own', () => {

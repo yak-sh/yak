@@ -2,8 +2,7 @@
   "$id": "urn:uuid:9633882a-0d6a-4d95-a205-6049603458de",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/fence": true,
-    "https://yak.sh/vocab/id": true
+    "https://yak.sh/vocab/fence": true
   },
   "title": "notify",
   "$defs": {

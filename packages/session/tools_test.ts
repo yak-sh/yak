@@ -2,7 +2,6 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
-import { idKeywords } from '@yaks/id'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
@@ -15,7 +14,7 @@ import { edgeKeywords } from '@yaks/edge'
 import { kernelDoc } from '@yaks/kernel'
 import { notifyDoc } from '@yaks/notify'
 
-let vocab = loadVocab([docDoc, taskDoc, sessionDoc], [idKeywords])
+let vocab = loadVocab([docDoc, taskDoc, sessionDoc])
 
 // The runs, built the way a host builds them: a facet is a factory now, and
 // these tools take nothing from the host but its words.
@@ -156,7 +155,6 @@ test('a hook payload names the session, where it started, its subagent and the a
 // writes nothing itself, so every test reads the one graph.
 let fleetVocab = loadVocab([...personas.docs, sessionDoc], [
   edgeKeywords,
-  idKeywords,
 ])
 let checkouts = fleet('/r', fleetVocab)
 checkouts.apply([{
@@ -360,7 +358,6 @@ test('a held task is said with every ask made of its work, oldest first', async 
   let [call, g] = asked({ session: 'abc' }, rows)
   let words = loadVocab(
     [kernelDoc, docDoc, taskDoc, sessionDoc, notifyDoc],
-    [idKeywords],
   )
   let said = await tools.session_context!(
     call,

@@ -24,10 +24,10 @@
  * import { assertEquals } from '@std/assert'
  * import { mint } from '@yaks/graph'
  * import { loadVocab } from '@yaks/vocab'
- * import { idKeywords, idOf, parse } from '@yaks/id'
+ * import { idOf, parse } from '@yaks/id'
  *
  * let book = { component: true, kind: true, prefix: 'B', properties: {} }
- * let v = loadVocab([{ $defs: { book } }], [idKeywords])
+ * let v = loadVocab([{ $defs: { book } }])
  * let id = idOf(v)
  *
  * assertEquals(id({ eid: mint(), kind: 'book', num: 7, prefix: 'B' }), 'B-7')
@@ -51,7 +51,6 @@
  * request it has no plugin for.
  *
  * The pieces:
- * - `keywords.ts` — the `$vocabulary` URI of ids, ready to register
  * - `id.ts` — the prefix table, `(prefix, num)` → id and back, and the short
  *   handle an entity shows before it has been numbered
  * - `vocab.ts` — `entity{num}`, the property the number is kept in
@@ -60,6 +59,5 @@
  * @module
  */
 
-export * from './keywords.ts'
 export * from './id.ts'
 export { idDoc } from './vocab.ts'

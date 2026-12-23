@@ -2,8 +2,7 @@
   "$id": "urn:uuid:22c9b495-618d-472f-b9ee-c574e4393380",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/fence": true,
-    "https://yak.sh/vocab/id": true
+    "https://yak.sh/vocab/fence": true
   },
   "title": "replay",
   "$defs": {

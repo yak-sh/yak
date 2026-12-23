@@ -5,7 +5,6 @@
 // in. Storage is @yaks/ram, so a test builds exactly what a browser page
 // would.
 
-import { idKeywords } from '@yaks/id'
 import { loadVocab, pick, type Vocab } from '@yaks/vocab'
 import { type Graph, graph, type Storage } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -50,7 +49,7 @@ export let team: Vocab = loadVocab(
     projectDoc,
     doc,
   ],
-  [edgeKeywords, kernelKeywords, idKeywords],
+  [edgeKeywords, kernelKeywords],
 )
 
 /** A fresh in-memory storage over that vocabulary. */

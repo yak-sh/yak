@@ -1,8 +1,7 @@
 {
   "$id": "urn:uuid:af06a219-1f75-4eab-9ff8-f3846f206f4f",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true
+    "https://yak.sh/vocab/core": true
   },
   "title": "push",
   "$defs": {

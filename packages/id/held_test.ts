@@ -3,7 +3,6 @@ import { assertEquals } from '@std/assert'
 import { type Bundle, type Graph, graph, type Taken } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { idKeywords } from './keywords.ts'
 import { idDoc } from './vocab.ts'
 import { called, held } from './held.ts'
 
@@ -14,7 +13,7 @@ let doc: VocabDoc = {
     task: { component: true, type: 'object', kind: true, prefix: 'T' },
   },
 }
-let vocab = loadVocab([doc, idDoc], [idKeywords])
+let vocab = loadVocab([doc, idDoc])
 
 /** A graph's reader that keeps each query it is asked, counts too. */
 let asking = (g: Graph) => {
@@ -63,7 +62,7 @@ test('a held entity is drawn by the first series it is numbered in, and nothing 
       },
     },
   }
-  let vocab = loadVocab([doc, idDoc], [idKeywords])
+  let vocab = loadVocab([doc, idDoc])
   let g = graph({ storage: ram(vocab, { number: true }), vocab })
   await g.apply([
     { entity: { eid: 'a' }, app: {}, project: {} },

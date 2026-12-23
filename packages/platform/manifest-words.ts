@@ -18,7 +18,7 @@ import { blobKeywords } from '@yaks/blob'
 import { edgeKeywords } from '@yaks/edge'
 import { keyKeywords } from '@yaks/key'
 import { memberKeywords } from '@yaks/member'
-import { idKeywords, prefixes } from '@yaks/id'
+import { prefixes } from '@yaks/id'
 import { fenceKeywords } from './fence.ts'
 import type { Series } from '@yaks/graph/storage'
 import { derived as builds } from '@yaks/builders/vocab'
@@ -40,7 +40,6 @@ export let appKeywords: Keywords[] = [
   turnKeywords,
 ]
 export let metaKeywords: Keywords[] = [
-  idKeywords,
   fenceKeywords,
   ...appKeywords,
 ]

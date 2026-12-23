@@ -7,7 +7,6 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
-import { idKeywords } from '@yaks/id'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
@@ -35,7 +34,7 @@ let vocab = loadVocab([
   toolsDoc,
   personaDoc,
   projectDoc,
-], [kernelKeywords, idKeywords])
+], [kernelKeywords])
 
 let JEFF = '+12695550142'
 let OURS = '+12695550100'

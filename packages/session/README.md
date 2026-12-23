@@ -1718,7 +1718,6 @@ the shapes a credential takes.
 import { graph } from '@yaks/graph'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { fileDoc } from '@yaks/file/vocab'
-import { idKeywords } from '@yaks/id'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model'
 import { processDoc } from '@yaks/process/vocab'
@@ -1737,7 +1736,7 @@ let vocab = loadVocab([
   machineDoc,
   processDoc,
   edgeDoc,
-], [edgeKeywords, idKeywords])
+], [edgeKeywords])
 let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
 
 let path = await Deno.makeTempFile({ suffix: '.jsonl' })

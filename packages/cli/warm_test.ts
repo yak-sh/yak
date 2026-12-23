@@ -7,7 +7,7 @@ import { equal, ok, test, throws } from '@yaks/testing'
 import { addressed } from '@yaks/api/tools'
 import { docDoc } from '@yaks/doc'
 import { graph } from '@yaks/graph'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
@@ -26,7 +26,7 @@ let vocab = loadVocab([
   { ...docDoc, label: '@yaks/doc' },
   { ...taskDoc, label: '@yaks/task' },
   { ...toolsDoc, label: '@yaks/tools' },
-], [kernelKeywords, idKeywords])
+], [kernelKeywords])
 
 let DB = '/box/yak.db'
 // The config this command line reads: the server's plugins, whose own words

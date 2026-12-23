@@ -2,7 +2,6 @@
   "$id": "urn:uuid:361af1ff-bdfa-4abf-b662-7da1973f275a",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true,
     "https://yak.sh/vocab/edge": true
   },
   "title": "dreaming",

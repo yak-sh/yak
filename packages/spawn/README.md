@@ -55,7 +55,7 @@ import { loadTools } from '@yaks/graph/tools'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { fileDoc } from '@yaks/file/vocab'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { machineDoc } from '@yaks/machine/vocab'
@@ -91,7 +91,7 @@ let vocab = loadVocab([
   fileDoc,
   machineDoc,
   spawnDoc,
-], [kernelKeywords, idKeywords, nameKeywords, edgeKeywords])
+], [kernelKeywords, nameKeywords, edgeKeywords])
 let g = graph({
   storage: ram(vocab, { number: true }),
   vocab,
@@ -660,7 +660,7 @@ import { loadTools } from '@yaks/graph/tools'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { fileDoc } from '@yaks/file/vocab'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { machineDoc } from '@yaks/machine/vocab'
@@ -696,7 +696,7 @@ let vocab = loadVocab([
   fileDoc,
   machineDoc,
   spawnDoc,
-], [kernelKeywords, idKeywords, nameKeywords, edgeKeywords])
+], [kernelKeywords, nameKeywords, edgeKeywords])
 let g = graph({
   storage: ram(vocab, { number: true }),
   vocab,

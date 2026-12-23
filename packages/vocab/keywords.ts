@@ -5,7 +5,7 @@
 // through that same mechanism.
 //
 // The core keyword set (meta.ts) describes what a component table needs.
-// Anything beyond that — an id prefix, a name property, a unit of measure — is
+// Anything beyond that — a relation, a name property, a unit of measure — is
 // somebody else's concern, so it arrives as a `Keywords` registration:
 // `loadVocab(docs, [myKeywords])` makes the loader copy those keywords onto the
 // components and properties that declare them, and `extendMeta` composes them
@@ -58,7 +58,7 @@ let admit = (def: unknown, add: Record<string, unknown>): unknown =>
  * The meta-schema, composed with extension keyword vocabularies: every
  * registered keyword is admitted on the component or property it belongs to,
  * and each vocabulary's URI is declared under `$vocabulary`. A vocabulary
- * document that uses `prefix` validates against `extendMeta([idKeywords])`, not
+ * document that uses `edge` validates against `extendMeta([edgeKeywords])`, not
  * against the bare core meta-schema.
  */
 export let extendMeta = (extras: Keywords[]): JsonSchema => {

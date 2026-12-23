@@ -18,7 +18,7 @@ import { mintSql, objects, respine, storage } from './mod.ts'
 import { population } from './population.ts'
 import { writtenDdl } from './written.ts'
 import { owe, owed, SIZES, work } from './owe.ts'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 
 let vocab = loadVocab([idDoc, {
   $defs: {
@@ -32,7 +32,7 @@ let vocab = loadVocab([idDoc, {
     // A memory saved from a task is a memory: its kind comes first.
     memory: { component: true, kind: true, before: ['task'] },
   },
-}], [idKeywords])
+}])
 let SERIES = { task: 'T', memory: 'M' }
 
 type Opts = {

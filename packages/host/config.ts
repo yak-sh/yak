@@ -112,7 +112,6 @@ export type Config = {
  *
  * ```ts
  * import { numbering } from '@yaks/host/config'
- * import { idKeywords } from '@yaks/id'
  * import { loadVocab } from '@yaks/vocab'
  * import { equal } from '@yaks/testing'
  *
@@ -121,7 +120,7 @@ export type Config = {
  *     task: { component: true, prefix: 'T', properties: {} },
  *     edge: { component: true, properties: {} },
  *   },
- * }, [idKeywords])
+ * })
  * equal(numbering(vocab, undefined), false)
  * equal(numbering(vocab, true), { task: 'T' })
  * ```

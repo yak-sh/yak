@@ -7,12 +7,9 @@
 // every storage adapter already has. A graph that loads this document has
 // numbers; one that does not has none, and nothing else about it changes.
 
-import type { Keywords, VocabDoc } from '@yaks/vocab'
-import { idKeywords } from './keywords.ts'
+import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 import manifest from './package.json' with { type: 'json' }
-
-export { idKeywords }
 
 /** `entity{num}`: the number a human id is built from. */
 export let idDoc: VocabDoc = doc as VocabDoc
@@ -23,6 +20,3 @@ export let description: string = manifest.description
 
 /** Every document this plugin declares. */
 export let docs: VocabDoc[] = [idDoc]
-
-/** The keyword registration those documents name. */
-export let keywords: Keywords[] = [idKeywords]

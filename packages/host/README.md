@@ -286,8 +286,8 @@ equal(words.docs.some((doc) => 'book' in (doc.$defs ?? {})), true)
 - `beneath(docs, own)` drops the plugin declarations the graph's own replace.
 - `docsOf(docs)` adds the machine, file, git and invocation definitions that no
   plugin supplies.
-- `understood(keywords)` adds the keywords for ids, typed names and edges to the
-  ones brought.
+- `understood(keywords)` adds the keywords for typed names and edges to the ones
+  brought.
 
 ```ts
 import { beneath, docsOf, selected } from '@yaks/host/documents'
@@ -314,8 +314,8 @@ equal(Object.keys(left.$defs!), ['shelf'])
 equal(docsOf(docs).some((doc) => 'machine' in (doc.$defs ?? {})), true)
 
 let keywords = understood()
-equal(keywords.length, 3)
-equal(understood([keywords[0]]).length, 3)
+equal(keywords.length, 2)
+equal(understood([keywords[0]]).length, 2)
 ```
 
 ## Config options

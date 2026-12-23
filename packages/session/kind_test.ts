@@ -3,12 +3,12 @@
 
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { idKeywords, seriesOf } from '@yaks/id'
+import { seriesOf } from '@yaks/id'
 import { processDoc } from '@yaks/process'
 import { loadVocab } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
 
-let vocab = loadVocab([sessionDoc, processDoc], [idKeywords])
+let vocab = loadVocab([sessionDoc, processDoc])
 
 test('a session that carries its process is numbered as the session', () => {
   let row = {

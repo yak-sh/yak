@@ -2,7 +2,6 @@
   "$id": "urn:uuid:124c81e9-94ba-47f5-b0d7-d8207732130f",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true,
     "https://yak.sh/vocab/blob": true
   },
   "title": "hook",

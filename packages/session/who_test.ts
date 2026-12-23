@@ -5,7 +5,6 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { graph, Refused } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { idKeywords } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
@@ -24,7 +23,7 @@ let spine: VocabDoc = {
   },
 }
 
-let vocab = loadVocab([sessionDoc, spine], [idKeywords])
+let vocab = loadVocab([sessionDoc, spine])
 
 // Two runs: one the graph numbered (so a person can say `S-1`), one a harness
 // named and nothing else knows about.
@@ -104,7 +103,7 @@ let works = (() => {
         properties: { project: { type: 'string', ref: 'project' } },
       },
     },
-  }], [idKeywords])
+  }])
   let g = graph({ storage: ram(words), vocab: words })
   g.apply([
     { entity: { eid: 'p1' }, person: {} },

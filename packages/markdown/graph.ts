@@ -38,12 +38,11 @@ let letters = (vocab: Vocab) => {
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { loadVocab } from '@yaks/vocab'
- * import { idKeywords } from '@yaks/id'
  * let vocab = loadVocab({
  *   $defs: {
  *     task: { component: true, kind: true, prefix: 'T', properties: {} },
  *   },
- * }, [idKeywords])
+ * })
  * let eid = '0e513227-de00-4000-8000-000000000001'
  * let tx = { get: () => [{ entity: { eid, num: 12 }, task: {} }] }
  * let at = new Map([['T-12', eid], ['K-12', eid]])

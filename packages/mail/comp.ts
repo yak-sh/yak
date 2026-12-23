@@ -79,9 +79,9 @@ export let NOTIFIED = 'notified'
  * the envelope of a letter, who it is for, and what became of it. The subject
  * and the body are `doc.title` and `doc.body`.
  *
- * The `prefix` keywords are {@link https://jsr.io/@yaks/id | @yaks/id}'s: load
- * that package's keywords and a letter reads back as `E-7`, an address as
- * `A-3`. A loader that never registers them simply drops both.
+ * Its kinds declare a `prefix`, so with {@link https://jsr.io/@yaks/id |
+ * @yaks/id} numbering a graph, a letter reads back as `E-7` and an address as
+ * `A-3`.
  *
  * `mail` declares `before: ['doc']` — an entity carrying both is a letter,
  * not the `doc` it also carries, so `mail` sorts first. The component it sorts

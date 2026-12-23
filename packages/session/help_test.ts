@@ -11,7 +11,7 @@ import { signed } from '@yaks/graph/provenance'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -51,7 +51,7 @@ let vocab = loadVocab([
   taskDoc,
   edgeDoc,
   topicDoc,
-], [kernelKeywords, idKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords])
 
 let CLAUDE = identityEid('provider', ['claude'])
 let SONNET = identityEid('model', ['sonnet'])

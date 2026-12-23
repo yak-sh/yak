@@ -20,7 +20,6 @@ import {
 } from '@yaks/graph'
 import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { docDoc } from '@yaks/doc'
-import { idKeywords } from '@yaks/id'
 import { ram } from '@yaks/ram'
 import { effectDoc, effects } from '@yaks/effects'
 import { personaDoc } from './comp.ts'
@@ -107,7 +106,7 @@ let doc: VocabDoc = {
 /** A vocabulary with the persona components, both relations, and ids. */
 export let said: Vocab = loadVocab(
   [machineDoc, fileDoc, edgeDoc, docDoc, personaDoc, doc],
-  [edgeKeywords, idKeywords],
+  [edgeKeywords],
 )
 
 let { contains: _carries, ...rest } = doc.$defs ?? {}
@@ -116,19 +115,18 @@ let { contains: _carries, ...rest } = doc.$defs ?? {}
  * @yaks/task. */
 export let thin: Vocab = loadVocab(
   [machineDoc, fileDoc, edgeDoc, docDoc, personaDoc, { $defs: rest }],
-  [edgeKeywords, idKeywords],
+  [edgeKeywords],
 )
 
 /** {@link said} without the edge every link carries — a server that composed
  * @yaks/task, which declares `contains`, and not @yaks/edge. */
 export let edgeless: Vocab = loadVocab(
   [machineDoc, fileDoc, docDoc, personaDoc, doc],
-  [edgeKeywords, idKeywords],
+  [edgeKeywords],
 )
 
 let pooled = loadVocab([...said.docs, effectDoc], [
   edgeKeywords,
-  idKeywords,
 ])
 
 /** {@link said} keeping the effects pool's rows: a graph that writes down a

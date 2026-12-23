@@ -3,7 +3,7 @@ import { assertEquals } from '@std/assert'
 import { type Bundle, graph, type Plugin } from '@yaks/graph'
 import { edited, runs } from '@yaks/graph/tools'
 import { ram } from '@yaks/ram'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { plugins } from './graph.ts'
@@ -30,7 +30,7 @@ let doc: VocabDoc = {
     entry: { component: true, type: 'object', kind: true, properties: {} },
   },
 }
-let vocab = loadVocab([doc, idDoc], [idKeywords])
+let vocab = loadVocab([doc, idDoc])
 let PROJECT = '352e9920-08ae-436c-94e2-14bd02a37b2d'
 let TASK = '0e513227-de00-4000-8000-000000000001'
 

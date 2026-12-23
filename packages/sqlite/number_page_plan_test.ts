@@ -3,7 +3,6 @@ import { equal, ok, test } from '@yaks/testing'
 import './sqlitepath.ts'
 import { Database } from './legacy.ts'
 import { loadVocab } from '@yaks/vocab'
-import { ID_URI, idKeywords } from '@yaks/id'
 import { compile, type Extension, insert, render } from '@yaks/sql'
 import { raw } from '../sql/ast.ts'
 import { search } from '../fts/compile.ts'
@@ -279,7 +278,7 @@ test("a numbered page of a component no recent entity wears reads each shape's n
 // store held (bug 945f4afd).
 test("a projected page of a crowded component reads each shape's newest", () => {
   let lettered = loadVocab([{
-    $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+    $vocabulary: { 'https://yak.sh/vocab/core': true },
     $defs: {
       entity: {
         component: true,
@@ -299,7 +298,7 @@ test("a projected page of a crowded component reads each shape's newest", () => 
         properties: { y: { type: 'number' } },
       },
     },
-  }], [idKeywords])
+  }])
   let { driver, steps } = stepping()
   let s = storage(driver, lettered, { number: true })
   s.install()
@@ -334,7 +333,7 @@ test("a projected page of a crowded component reads each shape's newest", () => 
 // The oldest first, read off each shape's number index from its start.
 test("a page of a component's oldest owners reads each shape's oldest", () => {
   let numbered = loadVocab([archetypeDoc, {
-    $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+    $vocabulary: { 'https://yak.sh/vocab/core': true },
     $defs: {
       entity: {
         component: true,
@@ -350,7 +349,7 @@ test("a page of a component's oldest owners reads each shape's oldest", () => {
       },
       doc: { component: true, properties: { title: { type: 'string' } } },
     },
-  }], [idKeywords])
+  }])
   let { driver, steps } = stepping()
   let s = storage(driver, numbered, { number: true })
   s.install()

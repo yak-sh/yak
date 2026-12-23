@@ -8,7 +8,6 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
-import { idKeywords } from '@yaks/id'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
@@ -45,7 +44,7 @@ let vocab = loadVocab([
   edgeDoc,
   goalDoc,
   topicDoc,
-], [kernelKeywords, idKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords])
 
 let MORNING = '0 7 * * * America/Detroit'
 let NOTE = 'Morning: plan the day, then write the standup (M-124435).'

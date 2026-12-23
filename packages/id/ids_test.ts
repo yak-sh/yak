@@ -1,7 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Bundle, Tx } from '@yaks/graph'
-import { idKeywords } from './keywords.ts'
 import { human } from './id.ts'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { ids } from './ids.ts'
@@ -15,7 +14,7 @@ let doc: VocabDoc = {
     memory: { component: true, type: 'object', kind: true, prefix: 'M' },
   },
 }
-let vocab = loadVocab([doc, idDoc], [idKeywords])
+let vocab = loadVocab([doc, idDoc])
 
 // The store, as far as addressing is concerned: the entities numbered so far.
 let rows: Bundle[] = [

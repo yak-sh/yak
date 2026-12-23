@@ -14,7 +14,6 @@ import { open } from './db.ts'
 import { driver, prepared } from './ffi/driver.ts'
 import { handle } from './ffi/engine.ts'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
-import { ID_URI, idKeywords } from '@yaks/id'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
 import {
   type Column,
@@ -291,7 +290,7 @@ export let textual = (limits: Limits = {}, from?: Snapshot) => {
 
 // The shop vocabulary, authored as JSON Schema plus the yaks keywords.
 let doc: VocabDoc = {
-  $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+  $vocabulary: { 'https://yak.sh/vocab/core': true },
   $defs: {
     entity: {
       component: true,
@@ -384,7 +383,7 @@ let doc: VocabDoc = {
   },
 }
 
-export let shop: Vocab = loadVocab([doc], [idKeywords])
+export let shop: Vocab = loadVocab([doc])
 
 // A recipe whose properties hold JSON values beside a plain one: an object, an
 // array, and a union that may be a string — the case a driver parsing JSON

@@ -7,7 +7,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { signed } from '@yaks/graph/provenance'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -40,7 +40,7 @@ let vocab = loadVocab([
   processDoc,
   taskDoc,
   edgeDoc,
-], [kernelKeywords, idKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords])
 
 // A locus that spawned a native run on a task, the run's turn settled with
 // its report, and what that end published.

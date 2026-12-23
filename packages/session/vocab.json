@@ -7,7 +7,6 @@
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true,
     "https://yak.sh/vocab/blob": true,
     "https://yak.sh/vocab/kernel": true
   },

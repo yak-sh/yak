@@ -20,7 +20,6 @@ import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge/vocab'
-import { idKeywords } from '@yaks/id'
 import { sessionDoc } from './comp.ts'
 import { type SessionOpts, sessions } from './plugin.ts'
 import { statusComputed } from './state.ts'
@@ -97,7 +96,7 @@ export let pages: Vocab = loadVocab([
   processDoc,
   edgeDoc,
   doc,
-], [edgeKeywords, idKeywords])
+], [edgeKeywords])
 
 /** The ids the tests share: two people, two of their runs, a run the graph
  * never saw, two pages. */

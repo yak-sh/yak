@@ -12,7 +12,7 @@ import { ram } from '@yaks/ram'
 import { ramVault, secretEid, secretsDoc } from '@yaks/secrets'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { personaDoc } from '@yaks/persona/vocab'
 import { loadVocab } from '@yaks/vocab'
@@ -149,11 +149,11 @@ test('a pasted yaks.app grant works beside an OAuth integration without a regist
 // caller selected; composing a host is the executable-plugin boundary.
 let baseVocab = loadVocab(
   [kernelDoc, provenanceDoc, idDoc, connectionsDoc, secretsDoc],
-  [kernelKeywords, idKeywords],
+  [kernelKeywords],
 )
 let ownerVocab = loadVocab(
   [kernelDoc, provenanceDoc, idDoc, connectionsDoc, secretsDoc, personaDoc],
-  [kernelKeywords, idKeywords],
+  [kernelKeywords],
 )
 let owner = '12345678-1234-1234-1234-123456789abc'
 let memoryAccounts = () => {

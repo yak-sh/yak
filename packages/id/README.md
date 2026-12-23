@@ -30,7 +30,7 @@ row. Either prints the stored pair, and the short handle for a row stored
 without a prefix.
 
 ```ts
-import { human, idKeywords, idOf, parse } from '@yaks/id'
+import { human, idOf, parse } from '@yaks/id'
 import { loadVocab } from '@yaks/vocab'
 import { equal } from '@yaks/testing'
 
@@ -38,7 +38,7 @@ const vocab = loadVocab({
   $defs: {
     book: { component: true, kind: true, prefix: 'B', properties: {} },
   },
-}, [idKeywords])
+})
 const eid = 'a3f19c02-4b00-4000-8000-000000000001'
 equal(idOf(vocab)({ eid, kind: 'book', num: 7, prefix: 'B' }), 'B-7')
 equal(human(vocab)({ entity: { eid, num: 7, prefix: 'B' }, book: {} }), 'B-7')
@@ -62,11 +62,11 @@ deno add jsr:@yaks/id
 
 ## Exports
 
-| Import           | Exports                                                                                                                                                                                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/id`       | `idKeywords`, `ID_URI`, `short`, `SHORT`, `hexOf`, `BARE`, `HUMAN`, `LETTERED`, `WRITTEN`, `prefixes`, `prefixOf`, `seriesOf`, `format`, `parse`, `idOf`, `human`, `idsIn`, `replaceIds`, `mentions`, `key`, `names`; `Named`, `Parsed`, `Wearing`; `idDoc` |
-| `@yaks/id/vocab` | `idDoc`, `docs`, `idKeywords`, `keywords`, `description`                                                                                                                                                                                                    |
-| `@yaks/id/graph` | `numbers`, `ids`, `starting`, `plugins`; `held`, `called`, `Held`, `Known`, `SMALL`                                                                                                                                                                         |
+| Import           | Exports                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/id`       | `short`, `SHORT`, `hexOf`, `BARE`, `HUMAN`, `LETTERED`, `WRITTEN`, `prefixes`, `prefixOf`, `seriesOf`, `format`, `parse`, `idOf`, `human`, `idsIn`, `replaceIds`, `mentions`, `key`, `names`; `Named`, `Parsed`, `Wearing`; `idDoc` |
+| `@yaks/id/vocab` | `idDoc`, `docs`, `description`                                                                                                                                                                                                      |
+| `@yaks/id/graph` | `numbers`, `ids`, `starting`, `plugins`; `held`, `called`, `Held`, `Known`, `SMALL`                                                                                                                                                 |
 
 ## Prefixes and short handles
 
@@ -81,15 +81,7 @@ word somebody chose (`facade`) is not taken for one. `short()` formats the eid
 without checking whether it is hex.
 
 ```ts
-import {
-  BARE,
-  format,
-  idKeywords,
-  prefixes,
-  prefixOf,
-  SHORT,
-  short,
-} from '@yaks/id'
+import { BARE, format, prefixes, prefixOf, SHORT, short } from '@yaks/id'
 import { loadVocab } from '@yaks/vocab'
 import { equal } from '@yaks/testing'
 
@@ -98,7 +90,7 @@ const vocab = loadVocab({
     book: { component: true, prefix: 'B', properties: {} },
     author: { component: true, properties: {} },
   },
-}, [idKeywords])
+})
 equal(prefixes(vocab), { book: 'B' })
 equal(prefixOf(vocab)('author'), undefined)
 equal(format('B', 7), 'B-7')
@@ -175,7 +167,7 @@ handles.
 
 ```ts
 import { graph } from '@yaks/graph'
-import { human, idDoc, idKeywords } from '@yaks/id'
+import { human, idDoc } from '@yaks/id'
 import { numbers } from '@yaks/id/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
@@ -186,7 +178,7 @@ const vocab = loadVocab([idDoc, {
     entity: { component: true, properties: {} },
     book: { component: true, kind: true, prefix: 'B', properties: {} },
   },
-}], [idKeywords])
+}])
 // This store numbers on write, books in the B series; the allocator returns
 // the number it keeps.
 const storage = ram(vocab, { number: { book: 'B' } })
@@ -209,7 +201,7 @@ equal(human(vocab)(book), 'B-1')
 The resolver's `address` accepts a read transaction and the ids to resolve:
 
 ```ts
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
@@ -220,7 +212,7 @@ const vocab = loadVocab([idDoc, {
     entity: { component: true, properties: {} },
     book: { component: true, kind: true, prefix: 'B', properties: {} },
   },
-}], [idKeywords])
+}])
 const eid = 'a3f19c02-4b00-4000-8000-000000000001'
 const storage = ram(vocab, { number: { book: 'B' } })
 storage.tx((tx) => tx.patch([{ entity: { eid }, book: {} }]))

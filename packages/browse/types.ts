@@ -20,7 +20,6 @@ import {
   type VocabDoc,
 } from '@yaks/vocab'
 import { hexOf, idOf as idsOf, SHORT } from '@yaks/id'
-import { idKeywords } from '@yaks/id/vocab'
 import { nameKeywords } from '@yaks/names'
 import { edgeKeywords } from '@yaks/edge/vocab'
 import { relations as edgeRelations } from '@yaks/edge'
@@ -67,7 +66,6 @@ export let hostnameStages = ['pending', 'active', 'error'] as const
 // The keyword vocabularies the documents are written with: every set the
 // packages ship.
 export let keywords: Keywords[] = [
-  idKeywords,
   nameKeywords,
   edgeKeywords,
   blobKeywords,

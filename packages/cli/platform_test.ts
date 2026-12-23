@@ -8,7 +8,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { docDoc } from '@yaks/doc'
 import { graph } from '@yaks/graph'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
@@ -43,7 +43,7 @@ let vocab = loadVocab([
       },
     },
   },
-], [kernelKeywords, idKeywords])
+], [kernelKeywords])
 
 // One command line against a server holding two tasks, one of them done, with
 // the tool list cached in a scratch directory this test takes away.

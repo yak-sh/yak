@@ -11,7 +11,7 @@ import { eidOf, graph, identityEid, mint } from '@yaks/graph'
 import { edgeDoc, edgeKeywords, link, relation } from '@yaks/edge'
 import { loadTools } from '@yaks/graph/tools'
 import { loadVocab } from '@yaks/vocab'
-import { human, idDoc, idKeywords } from '@yaks/id'
+import { human, idDoc } from '@yaks/id'
 import { nameKeywords } from '@yaks/names'
 import { kernelDoc, kernelKeywords, spineDoc } from '@yaks/kernel'
 import { ids } from '@yaks/id/graph'
@@ -77,7 +77,7 @@ let host = () => {
       provenanceDoc,
       wakeDoc,
     ],
-    [kernelKeywords, idKeywords, nameKeywords, edgeKeywords],
+    [kernelKeywords, nameKeywords, edgeKeywords],
   )
   let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
   let g: Graph = graph({

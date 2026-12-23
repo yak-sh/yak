@@ -1,13 +1,12 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { loadVocab, storable } from '@yaks/vocab'
-import { idKeywords } from '@yaks/id'
 import { nameKeywords } from '@yaks/names'
 import { syncOf } from '@yaks/vocab'
 import { canvasDoc, PER_CLIENT } from './comp.ts'
 import { canvas } from './plugin.ts'
 
-let v = loadVocab([canvasDoc], [idKeywords, nameKeywords])
+let v = loadVocab([canvasDoc], [nameKeywords])
 
 test('the document is storable — every property lowers to a column', () => {
   assertEquals(storable(canvasDoc), [])

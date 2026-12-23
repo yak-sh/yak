@@ -6,7 +6,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
-import { human, idDoc, idKeywords } from '@yaks/id'
+import { human, idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -50,7 +50,7 @@ let vocab = loadVocab([
   personaDoc,
   projectDoc,
   processDoc,
-], [kernelKeywords, idKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords])
 
 let JEFF = { by: 'jeff', via: 'web' }
 

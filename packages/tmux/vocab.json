@@ -1,8 +1,7 @@
 {
   "$id": "urn:uuid:c7401eb3-2984-4aa4-abd4-abdd9a52f967",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true,
-    "https://yak.sh/vocab/id": true
+    "https://yak.sh/vocab/core": true
   },
   "title": "tmux",
   "$defs": {

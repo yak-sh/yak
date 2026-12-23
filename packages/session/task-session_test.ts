@@ -1,7 +1,7 @@
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '@yaks/doc'
 import { type Bundle, graph, identityEid } from '@yaks/graph'
-import { idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import type { Request } from '@yaks/model'
@@ -35,7 +35,7 @@ let vocab = loadVocab([
   projectDoc,
   taskDoc,
   edgeDoc,
-], [kernelKeywords, idKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords])
 
 let provider = identityEid('provider', ['fake'])
 let model = identityEid('model', ['fake'])

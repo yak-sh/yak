@@ -9,7 +9,6 @@ import {
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords } from '@yaks/edge/vocab'
 import { views as docViews } from '@yaks/doc/views'
-import { idKeywords } from '@yaks/id'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { taskDoc } from '@yaks/task'
 import { views as taskViews } from '@yaks/task/views'
@@ -32,7 +31,6 @@ import { show } from './terminal.ts'
 
 let vocab = loadVocab([kernelDoc, edgeDoc, docDoc, taskDoc, toolsDoc], [
   kernelKeywords,
-  idKeywords,
   edgeKeywords,
 ])
 let modules: Record<string, unknown> = {

@@ -2,13 +2,13 @@
 // in the order's column, the keyset bounds that column at the anchor's value,
 // and the walk seeks there instead of reading every row the cursor passed.
 import { equal, ok, test } from '@yaks/testing'
-import { ID_URI, idDoc, idKeywords } from '@yaks/id'
+import { idDoc } from '@yaks/id'
 import { loadVocab } from '@yaks/vocab'
 import { storage } from './mod.ts'
 import { stepping } from './testing.ts'
 
 let vocab = loadVocab([idDoc, {
-  $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+  $vocabulary: { 'https://yak.sh/vocab/core': true },
   $defs: {
     entity: { component: true, properties: {} },
     thing: {
@@ -21,7 +21,7 @@ let vocab = loadVocab([idDoc, {
       },
     },
   },
-}], [idKeywords])
+}])
 
 // Every tenth thing has no rank and no note; one note is empty, and ranks
 // run below zero.
