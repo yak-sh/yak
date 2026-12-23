@@ -12,7 +12,6 @@ import { recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Press } from './operator-approvals.ts'
-import type { Bundle } from '@yaks/graph'
 import {
   type Hibernation,
   queryMemory,
@@ -1013,29 +1012,6 @@ export class Builder extends Durable {
     if (new URL(request.url).pathname == '/operator/receive') {
       let { heardAt } = await import('./operator-channels.ts')
       return await heardAt(operator, this.#env, held, space, args)
-    }
-    // A chat account the guest `from` spoke as is the person's now: what that
-    // guest raised is re-read as theirs (operator-escalate.ts `linkedTo`).
-    if (new URL(request.url).pathname == '/operator/linked') {
-      let { linkedTo } = await import('./operator-escalate.ts')
-      let back = await linkedTo(
-        operator,
-        this.#env,
-        space,
-        String(args.from ?? ''),
-        { person, role, name: String(args.name ?? '') || 'the person' },
-      )
-      await this.#arming
-      return Response.json({ back })
-    }
-    // A conversation begun from a home-page demo (identity.ts `begun`).
-    if (new URL(request.url).pathname == '/operator/stepped') {
-      let begun = await operator.begunWith(
-        held,
-        space,
-        (args.lines ?? []) as Bundle[],
-      )
-      return Response.json({ begun })
     }
     if (new URL(request.url).pathname == '/operator/helper') {
       let { spawnHelper } = await import('./operator-helpers.ts')

@@ -3122,12 +3122,6 @@ export let operatorRequest = async (
     ) await armed()
     return Response.json(answer)
   }
-  // What `from` had here is the person's now (newcomer.ts `keep`).
-  if (path == '/operator/handover') {
-    let { handOver } = await channels()
-    await handOver(store, spaceId, String(args.from ?? ''), person)
-    return Response.json({})
-  }
   // The conversation open, or with none named the person's own, which
   // `root` names either way, begun or not. With `updates`, the person's
   // Updates beside it: a chat page's two reads in one request.
