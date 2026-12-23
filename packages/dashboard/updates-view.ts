@@ -315,13 +315,18 @@ export type At = Cards & {
   apex: string
   back?: string
   scope?: 'all' | 'history'
+  /** Mints the ids a card's actions are sent under, fresh by default. A page
+   * whose drawing is kept and compared gives its own. */
+  mint?: () => string
 }
+
+let minted = () => crypto.randomUUID()
 
 // Every form a card holds is one of its actions, which the page sends by
 // script (@yaks/inbox `bindActions`) and the server takes as a plain post
 // too. A reply carries a request id so sending it twice sends it once.
 export let updateForm = (
-  { space, back, paths }: At,
+  { space, back, paths, mint = minted }: At,
   fields: [string, string][],
   id: string | undefined,
   ...inner: ReactNode[]
@@ -343,7 +348,7 @@ export let updateForm = (
     [
       ...fields,
       ...back ? [['back', back] as [string, string]] : [],
-      ['id', crypto.randomUUID()],
+      ['id', mint()],
     ].map(([name, value]) => h(Form.Hidden, { key: name, name, value })),
     ...inner,
   )
@@ -640,7 +645,7 @@ export let card = (
         ? 'Update Update-new'
         : 'Update',
       'data-key': u.eid,
-      'data-inbox-card': crypto.randomUUID(),
+      'data-inbox-card': (at.mint ?? minted)(),
       'data-inbox-waits': u.needs ? at.space.slug : undefined,
       ...menuOf(menu),
       title: asking && !kind.titled

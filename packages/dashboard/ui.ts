@@ -63,6 +63,7 @@ let drawn = (eid: string, more: Partial<Update>) =>
       paths: { updates: () => '#', chat: () => '#', entity: () => '#' },
       space: { eid: 'guide-space', slug: 'bakery', operator: 'Elihu' },
       apex: 'yaks.app',
+      mint: () => eid,
     },
     {
       eid,

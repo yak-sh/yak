@@ -47,6 +47,7 @@ let offered = (eid: string, more: Partial<Update>) =>
       ...cards,
       space: { eid: 'guide-space', slug: 'bakery', operator: 'Elihu' },
       apex: 'yaks.app',
+      mint: () => eid,
     },
     {
       eid,
