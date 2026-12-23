@@ -139,6 +139,8 @@ export type Pointing = {
   said: string
   connected?: boolean
   directions?: string
+  /** the name still to open, where `name` itself already does */
+  waits?: string
 }
 
 /** A connection as the space holds it. */
@@ -401,8 +403,9 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       why: [{
         does: `Makes ${place} open at ${d.name}.`,
         who: `Someone who can sign in where ${d.name} was bought.`,
-        skipped:
-          `${d.name} won’t open ${place}. Its yaks.app address keeps working.`,
+        skipped: `${
+          d.waits ?? d.name
+        } won’t open ${place}. Its yaks.app address keeps working.`,
       }],
       address: blockersPath(slug, eid),
       unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],

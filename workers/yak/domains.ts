@@ -357,10 +357,16 @@ export let pointings = async (
       )
       let left = stood.filter((now) => now?.stage != 'active')
       let live = !left.length
+      // Where the step's own name already opens, what is left is named.
+      let shut = of.filter((_, i) => stood[i]?.stage != 'active')
+        .map((h) => h.name)
+      let waits = glance || shut.includes(name) ? undefined : shut[0]
       // A name that takes no record (`forwards`) is a bare one sent to www,
       // and answers here only once its nameservers change.
       let said = live
         ? 'Live.'
+        : waits
+        ? `${waits} is not live yet.`
         : left.every((now) => now?.forwards)
         ? unmoved(`www.${domain}`)
         : 'Not live yet.'
@@ -372,7 +378,7 @@ export let pointings = async (
           said: live ? 'Live.' : glance.said,
           ...live ? {} : { directions: nextStep(glance, domain) },
         }
-        : { ...base, live, said }
+        : { ...base, live, said, waits }
       return [named.eid, pointing] as const
     }))).filter((p) => !!p),
   )

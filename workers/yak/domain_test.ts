@@ -1214,6 +1214,10 @@ test('a domain whose bare name goes live first keeps its step until www is live 
   await dnsTxt(k, given.name, given.value)
   assertEquals(await step(), before)
   assertEquals(await step(), before)
+  // What it says is still to open is www, not the name that already does.
+  let { directions, why } = await look.step()
+  assertStringIncludes(directions!, www)
+  assertStringIncludes(why![0].skipped!, www)
   let stages = (await k.dir.hosts({ eid: space })).map((h) => [h.name, h.stage])
   assertEquals(Object.fromEntries(stages), {
     [bare]: 'active',
