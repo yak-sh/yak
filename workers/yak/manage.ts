@@ -874,7 +874,7 @@ export let manage = async (
         donation: [fundsLater(from.pathname + from.search)],
       })
     }
-    let { fundSettings } = await import('./sale-door.ts')
+    let { fundSettings } = await import('./sale-bindings.ts')
     let action = new URL(donationPath(space.slug), url)
     return fundSettings(
       {

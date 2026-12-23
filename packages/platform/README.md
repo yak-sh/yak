@@ -1060,7 +1060,7 @@ module that draws them and a `-browser` module that runs it in the browser.
   `version-view`.
 - Selling, billing and giving: `payment-rows`, `payment-view`,
   `payment-browser`, `embedded-payment`, `plan-details`, `plan-invoice`,
-  `plan-given`, `plan-payment`, `trial`, `comp`, `fee`, `sales`,
+  `plan-given`, `plan-payment`, `trial`, `comp`, `fee`, `sales`, `sale-routes`,
   `sale-recovery`, `donation-loans`, `fundraising`, `fundraising-orders`,
   `giving`, `giving-view`, `giving-pages`, `giving-browser`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
@@ -1181,6 +1181,12 @@ equal(countsOf(countRows('s1', null), 's1'), null)
 ```
 
 ### Selling, billing and giving
+
+`@yaks/platform/sale-routes` serves customer receipts, subscriptions, private
+artifacts, merchant quote and refund requests, and donation settings. The app
+host supplies the authenticated caller, the seller's app store, payment and blob
+operations, image resizing, and the page renderer. The routes check the caller's
+authority before returning seller or buyer data.
 
 The arithmetic a checkout, a page and a letter share is pure, so no payment
 provider is called here. `fee` is the platform's share of a sale, `giving` is

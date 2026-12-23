@@ -409,7 +409,7 @@ let lineMetadata = () => import('./app-texts.ts').then((m) => m.lineAnswer)
 // its segment it does not serve.
 let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['drafts', async () => (await import('./draft-door.ts')).draftDoor],
-  ['pay', async () => (await import('./sale-door.ts')).saleDoor],
+  ['pay', async () => (await import('./sale-bindings.ts')).saleDoor],
   ['stats', async () => (await import('./views.ts')).stats],
   ['connections', async () => (await import('./connections.ts')).own],
   ['env', async () => (await import('./outbound.ts')).envDoor],
@@ -1976,7 +1976,7 @@ let appDoor = async (
         req.headers.get('content-type')?.split(';')[0] ==
           'application/x-www-form-urlencoded'
     ) {
-      return (await import('./sale-door.ts')).showGiving(asked, shown())
+      return (await import('./sale-bindings.ts')).showGiving(asked, shown())
     }
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     return (await import('./sell.ts')).giving(env, {

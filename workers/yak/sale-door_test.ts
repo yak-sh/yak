@@ -112,6 +112,27 @@ test('public catalog readers cannot query stored or webhook-created orders and m
   assertEquals((await seller.json()).length, 2)
 })
 
+test('only the app editor may read or write quotes and refund requests', async () => {
+  let id = crypto.randomUUID()
+  for (
+    let [path, method] of [
+      [`pay/quotes/${id}`, 'GET'],
+      ['pay/quotes', 'POST'],
+      [`pay/quotes/${id}/close`, 'POST'],
+      [`pay/refunds/${id}`, 'GET'],
+      ['pay/refunds', 'POST'],
+    ]
+  ) {
+    assertEquals((await orders.ask(path, ANA, { method })).status, 403)
+  }
+  let refund = await orders.ask(`pay/refunds/${id}`, ADA)
+  assertEquals(refund.status, 404)
+  assertEquals(await refund.json(), { error: 'not_found' })
+  let quote = await orders.ask('pay/quotes', ADA)
+  assertEquals(quote.status, 405)
+  assertEquals(await quote.json(), { error: 'method_not_allowed' })
+})
+
 test('each buyer receives only their own receipt without provider identifiers', async () => {
   let webhook = sell.orderEid('cs_webhook')
   for (let [id, buyer, other] of [[stored, ANA, BO], [webhook, BO, ANA]]) {

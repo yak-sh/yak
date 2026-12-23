@@ -29,7 +29,11 @@ export let storeOfSale = (env: Env, space: Space, app: App) =>
     'x-yak-role': 'editor',
   })
 
-export let sellingAt = (env: Env): sell.Selling => ({
+export let sellingAt = (
+  env: Env,
+): sell.Selling & {
+  store: (space: Space, app: App) => ReturnType<typeof storeOfSale>
+} => ({
   APEX: env.APEX,
   LOCAL_DEV: env.LOCAL_DEV,
   CLOCK: env.CLOCK,
@@ -98,8 +102,6 @@ export let linkable = at(sell.linkable)
 export let linking = at(sell.linking)
 export let disconnect = at(sell.disconnect)
 export let buying = at(sell.buying)
-export let quoteDoor = door(sell.quoteDoor)
-export let refundDoor = door(sell.refundDoor)
 export let apply = at(sell.apply)
 export let sandboxGift = at(sell.sandboxGift)
 export let giving = at(sell.giving)

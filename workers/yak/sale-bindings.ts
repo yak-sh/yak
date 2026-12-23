@@ -1,0 +1,61 @@
+// The app host lends its stores, blob bindings, and page renderer to selling.
+import * as sale from '@yaks/platform/sale-routes'
+import { imageVariant } from '@yaks/platform/blob-images'
+import type { Answer, Asked } from './apps.ts'
+import { blobPrefix } from './blob-key.ts'
+import type { Env } from './env.ts'
+import { blobBytes } from './files.ts'
+import { r2Objects } from './lib/objects.ts'
+import { page } from './pages.ts'
+import { keyed } from './platform-keys.ts'
+import { privateImagesReady } from './private-images.ts'
+import { sellingAt, storeOfSale } from './sell.ts'
+import { asset } from './sheets.ts'
+import { uploaded } from './uploads.ts'
+
+let uploadAt =
+  (env: Env): sale.SaleHost['upload'] => (space, app, bytes, file) =>
+    uploaded(env, space, app, storeOfSale(env, space, app), bytes, file)
+
+let bound = (env: Env): sale.SaleHost => ({
+  ...sellingAt(env),
+  upload: uploadAt(env),
+  bytes: (space, app, sha, range, method) =>
+    blobBytes(env, app, blobPrefix(space, app), sha, range, method),
+  resize: (space, app, base) =>
+    imageVariant(
+      app.eid,
+      base,
+      env.IMAGES,
+      env.SESSION_SECRET,
+      undefined,
+      undefined,
+      { store: r2Objects(env.BLOBS), prefix: blobPrefix(space, app) },
+    ),
+  references: (space, app) => ({
+    bucket: env.BLOBS,
+    scope: blobPrefix(space, app),
+    images: env.IMAGES,
+    ready: async () => privateImagesReady(await keyed(env)),
+  }),
+  page: (params, ...parts) => page(env, params, ...parts),
+  givingScript: () => asset(env, '_giving.js'),
+})
+
+export let saleDoor: Answer = (at) =>
+  sale.saleDoor({ ...at, env: bound(at.env) })
+export let showGiving = (at: Asked, shown: URL) =>
+  sale.showGiving({ ...at, env: bound(at.env) }, shown)
+export let fundSettings = (
+  at: Omit<Parameters<typeof sale.fundSettings>[0], 'env'> & { env: Env },
+  ...args: [
+    Parameters<typeof sale.fundSettings>[1],
+    Parameters<typeof sale.fundSettings>[2],
+  ]
+) => sale.fundSettings({ ...at, env: bound(at.env) }, ...args)
+export let keepArtifact = (
+  env: Env,
+  ...args: Tail<Parameters<typeof sale.keepArtifact>>
+) => sale.keepArtifact(uploadAt(env), ...args)
+
+type Tail<T> = T extends [unknown, ...infer Rest] ? Rest : never

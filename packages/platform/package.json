@@ -359,6 +359,7 @@
     "./price": "./price.ts",
     "./fee": "./fee.ts",
     "./sell": "./sell.ts",
+    "./sale-routes": "./sale-routes.ts",
     "./pricing": "./pricing.ts",
     "./sale-private": "./sale-private.ts",
     "./service-quotes": "./service-quotes.ts",

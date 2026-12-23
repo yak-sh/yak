@@ -25,7 +25,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { caught } from '@yaks/workerd/defects'
-import { keepArtifact } from './sale-door.ts'
+import { keepArtifact } from './sale-bindings.ts'
 
 /** The door's two addresses under an app's mount. */
 export let MCP = '/mcp'
