@@ -774,7 +774,6 @@ export class Builder extends Durable {
     let inContentPanel = API.test(path) || [
       '/operator/receive',
       '/operator/conversation',
-      '/operator/retry',
       '/operator/turn-timing',
     ].includes(path)
     if (
@@ -839,6 +838,7 @@ export class Builder extends Durable {
         person,
         space: spaceId,
         contentApp,
+        arming: () => this.#arming,
         conversation: async ({ space: _, ...asked }: Reading) => {
           let { mentionsOf } = await import('./operator-lists.ts')
           let mentions = await mentionsOf(this.#env, person, spaceId)

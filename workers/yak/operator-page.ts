@@ -12,6 +12,7 @@ import {
   panelStyles,
   panelView,
 } from '@yaks/platform/operator-panel-view'
+import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart } from '@yaks/platform/operator-timing'
@@ -760,9 +761,12 @@ export let operatorAnswer = async (
   }
   if (q.has('retry') && req.method == 'POST') {
     let { request } = await req.json() as { request?: string }
-    return Response.json(
-      await operatorDoor(env, space, who, 'retry', { request, chat: true }),
-    )
+    // The iOS shell's, and a page's opened before Retry went to the store.
+    return Response.json(retryOf(
+      await storeApply(env, space, who, [
+        operatorRetry(request ?? '', { chat: true }),
+      ]),
+    ))
   }
   if (q.has('stop') && req.method == 'POST') {
     let { task } = await req.json() as { task?: string }
@@ -3218,7 +3222,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3429,8 +3433,7 @@ let talk = mountTalk({
   mentions,
   pane: () => content,
   retry: async (request) => {
-    let response = await fetch('${at}?retry=1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request }), signal })
-    if (!response.ok) throw new Error('Retrying a saved message failed (' + response.status + ')')
+    await store.apply([operatorRetry(request, { chat: true })])
     await read()
     poll()
   },

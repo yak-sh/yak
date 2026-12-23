@@ -41,6 +41,8 @@ import {
   readingAsked,
   readingRow,
 } from '@yaks/platform/operator-reading'
+import { retried } from '@yaks/platform/operator-retried'
+import { retryAsked } from '@yaks/platform/operator-retry'
 import { stopAsked } from '@yaks/platform/operator-stop'
 import { stopped } from '@yaks/platform/operator-stopped'
 import { talkAsked } from '@yaks/platform/operator-talk'
@@ -90,6 +92,8 @@ export type Asker = {
   /** a conversation read as they read it (build.ts), which shares and bounds
    * such reads; none are answered without */
   conversation?: (asked: Reading) => Promise<Response>
+  /** the object's alarm, once what a write owes has armed it (build.ts) */
+  arming?: () => Promise<void> | undefined
 }
 
 /** What the door asks of the object it stands in. */
@@ -489,19 +493,27 @@ export let operatorApi = (
     who: Asker,
     administrative: boolean,
   ): Promise<Response> => {
-    if (who.contentApp) return as(who)(request)
     let bundles = bundlesIn(await request.clone().text())
+    // Refused alike whether what it names is missing or another's. A 404 from
+    // here says the object has no such door (operator-page.ts `storeAnswer`).
+    let missing = (message: string) =>
+      Response.json({ error: 'Denied', message }, { status: 403 })
+    let retry = retryAsked(bundles)
+    if (retry) {
+      let row = await retried(store, who, retry, administrative)
+      if (!row) return missing('That request is missing.')
+      await who.arming?.()
+      return Response.json([row])
+    }
+    if (who.contentApp) return as(who)(request)
     let open = stopAsked(bundles)
     if (open) {
       let row = await stopped(store, who, open, administrative)
-      // Alike whether it is missing or another's. A 404 from here says the
-      // object has no such door (operator-page.ts `storeAnswer`).
-      return row ? Response.json([row]) : Response.json({
-        error: 'Denied',
-        message: 'That conversation is missing.\nCall operator_read with no ' +
+      return row ? Response.json([row]) : missing(
+        'That conversation is missing.\nCall operator_read with no ' +
           'task to list your recent tasks and conversations in this space, ' +
           'and pass one of their ids.',
-      }, { status: 403 })
+      )
     }
     let said = pickOf(bundles)
     if (said?.space != who.space) return as(who)(request)

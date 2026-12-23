@@ -618,6 +618,8 @@
     "./operator-reading": "./operator-reading.ts",
     "./operator-stop": "./operator-stop.ts",
     "./operator-stopped": "./operator-stopped.ts",
+    "./operator-retry": "./operator-retry.ts",
+    "./operator-retried": "./operator-retried.ts",
     "./dates": "./dates.ts",
     "./dates-browser": "./dates-browser.ts",
     "./mascot": "./mascot.ts",

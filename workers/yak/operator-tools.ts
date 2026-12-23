@@ -5,6 +5,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { inSpace, SPACE } from './tool.ts'
 import { refuse, rejected, str } from '@yaks/tools/arguments'
+import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
 import { operatorDoor, storeApply } from './build-door.ts'
 import { writes } from '@yaks/member'
@@ -428,6 +429,12 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
       },
       required: ['request'],
     },
-    run: (ctx, args) => ask(ctx, args, '/operator/retry'),
+    run: (ctx, args) =>
+      ask(ctx, args, '/operator/retry', true, async (space, who) =>
+        retryOf(
+          await storeApply(ctx.env, space, who, [
+            operatorRetry(String(args.request ?? '')),
+          ]),
+        )),
   },
 ]

@@ -352,6 +352,20 @@ test('an app record has one conversation for its uploads and the person’s repl
   assertEquals(first.status, 202)
   let { request } = await first.json()
   await k.settled()
+  let retry = async (request: string) => {
+    let answer = await k.at(`${slug}.yaks.app`, path + '/retry', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ request }),
+    })
+    return [answer.status, await answer.json()] as const
+  }
+  let [status, standing] = await retry(request)
+  assertEquals([status, standing.request], [200, request])
+  assertEquals(await retry(crypto.randomUUID()), [
+    404,
+    { message: 'That request is missing.' },
+  ])
 
   let form = new FormData()
   form.set('say', 'Check the last row.')

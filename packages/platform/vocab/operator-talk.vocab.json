@@ -1,6 +1,30 @@
 {
   "$id": "urn:uuid:191c9963-c7a0-4b05-b7f5-19ac61da9b06",
   "$defs": {
+    "operatorRetry": {
+      "$id": "urn:uuid:66b72b9e-5fe8-4b96-8faa-c88042fafbba",
+      "component": true,
+      "type": "object",
+      "description": "Written on a request that could not finish, to take it up again; answered with where the request stands.",
+      "properties": {
+        "chat": {
+          "$id": "urn:uuid:8115d4d0-2412-47d1-a50c-fd7faa37f271",
+          "type": "boolean"
+        },
+        "app": {
+          "$id": "urn:uuid:f2b78edb-c8e7-49b9-937e-cbe26070f80e",
+          "type": "string"
+        },
+        "state": {
+          "$id": "urn:uuid:1e6372a8-20bc-4fbf-b8a3-dad5cbba1066",
+          "type": "string"
+        },
+        "text": {
+          "$id": "urn:uuid:6f811a38-2475-45cd-a0b0-7297720ebb11",
+          "type": "string"
+        }
+      }
+    },
     "operatorReading": {
       "$id": "urn:uuid:b4bad1bd-2abb-4a76-941a-33ecd5495cfa",
       "component": true,

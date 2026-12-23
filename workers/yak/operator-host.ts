@@ -18,7 +18,6 @@ import {
 } from '@yaks/platform/operator-replies'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
-import { requestAnswer } from '@yaks/platform/operator-record'
 import {
   ASKED as CAME,
   askedOf as cameOf,
@@ -61,9 +60,8 @@ import { refuse } from '@yaks/tools/arguments'
 import { remove } from '@yaks/platform/operator-remove'
 import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { draftEid } from '@yaks/draft'
-import { effectInvocation } from '@yaks/effects'
 import { derivedEid } from '@yaks/graph/identity'
-import { sha256, token } from '@yaks/graph/sha256'
+import { sha256 } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
 import { held as wakesFor } from '@yaks/wake'
 import { writes } from '@yaks/member'
@@ -3011,90 +3009,6 @@ export let operatorRequest = async (
         : {}),
     }, {
       status: cameOf(old) ? 200 : 202,
-    })
-  }
-  // A request that could not finish, taken in again as itself once its cause
-  // is fixed, so the person need not send it again: its failure, the answer
-  // that told of it and what was read of its files are dropped, and its
-  // intake runs anew (operator-channels.ts `takeIn`).
-  if (path == '/operator/retry') {
-    let id = String(args.request ?? '')
-    let [row] = await store.g.get([id])
-    let requested = cameOf(row)
-    let kept = row?.operator_arrival ? 'operator_arrival' : 'operator_request'
-    let app = args.recordApp
-    let allowed = held.contentApp
-      ? requested?.channel == CONTENT_CHAT &&
-        requested.about == held.contentApp && await own(id)
-      : args.chat
-      ? requested?.channel == 'chat' && await own(id)
-      : app == null
-      ? access.administrative || await own(id)
-      : requested?.app == app && !!requested.resume && await own(id)
-    if (!requested || !allowed) {
-      return Response.json({ message: 'That request is missing.' }, {
-        status: 404,
-      })
-    }
-    let latest = async () =>
-      (await store.g.read(
-        q`.operator_answer.request=${id}&?failed .order=-created.at .limit=1`,
-      ))[0]
-    let status = (row: Bundle, last: Bundle | undefined) => {
-      let answer = requestAnswer(last, cameOf(row)?.retry)
-      let state = row.failed || answer?.failed
-        ? 'failed'
-        : answer || row.operator_answer
-        ? 'answered'
-        : 'working'
-      let text = state == 'answered'
-        ? `request ${id} has already been answered`
-        : state == 'working'
-        ? `request ${id} is already in progress`
-        : `request ${id} failed again`
-      return Response.json({ request: id, state, text })
-    }
-    let last = await latest()
-    let retry = requested.resume && requested.app &&
-        requestAnswer(last, requested.retry)?.failed
-      ? last.entity.eid
-      : undefined
-    if (!row.failed && !retry) {
-      return status(row, last)
-    }
-    let [told] = await store.g.get([derivedEid('operator-answer|' + id)])
-    try {
-      await store.g.apply([
-        {
-          entity: row.entity,
-          failed: null,
-          content: null,
-          ...retry ? { [kept]: { retry } } : {},
-          $was: {
-            failed: { at: token(comp(row, 'failed')?.at) },
-            [kept]: { retry: token(requested.retry) },
-          },
-        },
-        ...told ? [{ entity: told.entity, $delete: true as const }] : [],
-        effectInvocation(
-          row.operator_arrival ? 'operator_arrive' : 'operator_receive',
-          id,
-        ),
-      ], { trusted: true })
-    } catch (error) {
-      if (!(error instanceof Stale) || error.eid != id) throw error
-      let [current] = await store.g.get([id])
-      return cameOf(current)
-        ? status(current, await latest())
-        : Response.json({ message: 'That request is missing.' }, {
-          status: 404,
-        })
-    }
-    await armed()
-    return Response.json({
-      request: id,
-      state: 'working',
-      text: `retrying request ${id}`,
     })
   }
   if (path == '/operator/repairs') {

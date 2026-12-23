@@ -21,6 +21,7 @@
 // words would reach the owners' Operator, so whatever a page may ask goes
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
+import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { derivedEid } from '@yaks/graph/identity'
 import { wholeObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
@@ -122,19 +123,21 @@ export let record: Answer = async (
       return await refuse('not_a_writer')
     }
   }
-  let { operatorDoor } = await import('./build-door.ts')
+  let { operatorDoor, storeApply } = await import('./build-door.ts')
   if (retry) {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     let sent = await req.json().catch(() => null) as
       | { request?: unknown }
       | null
     if (!eid(sent?.request)) return json(400, 'arguments')
-    return Response.json(
-      await operatorDoor(env, space, who, 'retry', {
-        request: sent.request,
-        recordApp: app.slug,
-      }),
-    )
+    // A request the store has none of for them is a 404 here, which published
+    // apps' code reads; the store's door says it as a refusal.
+    let rows = await storeApply(env, space, who, [
+      operatorRetry(String(sent!.request), { app: app.slug }),
+    ]).catch((e) => e?.status == 403 ? null : Promise.reject(e))
+    return rows
+      ? Response.json(retryOf(rows))
+      : Response.json({ message: 'That request is missing.' }, { status: 404 })
   }
   let address = (id: string) => url(env, aboutPath(space.slug, app.slug, id))
   if (req.method == 'GET' && !cameFromApp) {

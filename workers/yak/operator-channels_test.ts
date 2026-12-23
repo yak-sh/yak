@@ -1,3 +1,5 @@
+import { retried } from '@yaks/platform/operator-retried'
+import { retryOf } from '@yaks/platform/operator-retry'
 import { line as ql } from '@yaks/query'
 import { attachedTo } from '@yaks/blob/attachment'
 import { answer as atApex } from './apex.ts'
@@ -1346,9 +1348,7 @@ let recovering = conversation(
 await drain(stuck)
 let before = await answerOf(stuck, stuckId)
 let retry = (held: Parameters<typeof operatorRequest>[1]) =>
-  operatorRequest(stuckOperator, held, '/operator/retry', {
-    request: stuckId,
-  }, () => undefined)
+  retried(stuck, held, { request: stuckId }, held.administrative)
 let stranger = await retry({ ...f.held, person: crypto.randomUUID() })
 let admin = {
   ...f.held,
@@ -1356,19 +1356,19 @@ let admin = {
   administrative: true,
 }
 let [early, concurrent] = await Promise.all([retry(admin), retry(admin)])
-let concurrentRetry = await concurrent!.json()
+let concurrentRetry = retryOf([concurrent!])
 f.env.IMAGES = images
 await drain(stuck)
 let again = await answerOf(stuck, stuckId)
 let twice = await retry(f.held)
-let finished = await twice!.json()
+let finished = retryOf([twice!])
 test('a request that could not finish is retried as itself once its cause is fixed, and goes through', () => {
   assertEquals(conversions > 1, true)
   assertStringIncludes(recovering, 'try again automatically')
   assertEquals(recovering.includes('Images is down'), false)
   assertEquals(!!before.failed, true)
-  assertEquals(stranger!.status, 404)
-  assertEquals(early!.status, 200)
+  assertEquals(stranger, undefined)
+  assertEquals(!!early, true)
   assertEquals(again.failed, undefined)
   assertEquals(stuckAsks.length, 1)
   assertStringIncludes(
@@ -1379,12 +1379,10 @@ test('a request that could not finish is retried as itself once its cause is fix
     (again.operator_answer as { text: string }).text,
     'Built the church app.',
   )
-  assertEquals(concurrent!.status, 200)
   assertEquals(
     [concurrentRetry.request, concurrentRetry.state],
     [stuckId, 'working'],
   )
-  assertEquals(twice!.status, 200)
   assertEquals([finished.request, finished.state], [stuckId, 'answered'])
 })
 
@@ -1411,11 +1409,7 @@ test('a failed record answer can be retried in the same conversation', async () 
     resume: thread,
   }, 'Review the submitted record.')
   let status = async () => (await recordStatuses(store.g, [thread])).get(thread)
-  let retry = () =>
-    operatorRequest(operator, f.held, '/operator/retry', {
-      request,
-      recordApp: 'register',
-    }, () => undefined)
+  let retry = () => retried(store, f.held, { request, app: 'register' })
   await drain(store)
   assertEquals((await status())?.state, 'failed')
   await store.g.apply([{
@@ -1423,18 +1417,17 @@ test('a failed record answer can be retried in the same conversation', async () 
     stalled: { fault: 'Temporary provider error' },
   }], { trusted: true })
   failed = false
-  assertEquals((await retry())?.status, 200)
+  assertEquals(!!await retry(), true)
   assertEquals((await status())?.state, 'working')
   let pending = await retry()
-  assertEquals(pending?.status, 200)
-  let receipt = await pending!.json()
+  let receipt = retryOf([pending!])
   assertEquals([receipt.request, receipt.state], [request, 'working'])
   await drain(store)
   let standing = await status()
   assertEquals(standing?.request, request)
   assertEquals(standing?.state, 'answered')
   assertEquals(standing?.summary, 'Reviewed both pages.')
-  let finished = await (await retry())!.json()
+  let finished = retryOf([(await retry())!])
   assertEquals([finished.request, finished.state], [request, 'answered'])
   assertEquals(
     (await store.g.get([thread], ['stalled']))[0]?.stalled,
