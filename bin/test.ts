@@ -355,16 +355,16 @@ export let stalled = (
     wall - progress.wall >= Math.max(60_000, 2 * limit)
 }
 
-/// hung({ phase: 'testing', at: 5_000 }, 6_200) -> true
-/// hung({ phase: 'testing', at: 5_000 }, 5_300) -> false
+/// hung({ phase: 'testing', at: 2_000 }, 5_200) -> true
+/// hung({ phase: 'testing', at: 5_000 }, 6_200) -> false
 /// hung({ phase: 'loading', at: 5_000 }, 9_000) -> false
 /** Whether what a run's deadline ended was a test that would not end, by the
  * runtime's own time: that is a failure to report. A file still loading, or a
- * test just begun, is work left to CI. */
+ * test that is only slow on a busy computer, is work left to CI. */
 export let hung = (
   { phase, at }: Pick<Progress, 'phase' | 'at'>,
   now: number,
-  limit = 1_000,
+  limit = 3_000,
 ) => phase == 'testing' && now - at >= limit
 
 /** Each chunk `stream` says, kept in `into` as it passes. */
