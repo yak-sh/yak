@@ -34,17 +34,23 @@ test('each record says what it is for, in one plain sentence', () => {
   )
 })
 
-test('each mail record says what it is for, whatever carries the domain', () => {
+test('each mail record says what it is for, the two MX records apart', () => {
+  let line = (type: string, name: string) =>
+    mailPurposeOf('yaks.app', 'mail.ada.com', { type, name })
   equal(
-    mailPurposeOf('yaks.app', 'mail.ada.com', 'MX'),
-    'Carries mail to and from mail.ada.com through yaks.app.',
+    line('MX', 'mail.ada.com'),
+    'Brings mail sent to mail.ada.com to yaks.app.',
   )
   equal(
-    mailPurposeOf('yaks.app', 'mail.ada.com', 'TXT'),
-    'Lets other mail servers check that mail from mail.ada.com is really from yaks.app.',
+    line('MX', 'send.mail.ada.com'),
+    'Tells yaks.app when mail sent for mail.ada.com bounces.',
   )
   equal(
-    mailPurposeOf('yaks.app', 'mail.ada.com', 'CNAME'),
+    line('TXT', 'send.mail.ada.com'),
+    'Lets other mail servers check that yaks.app may send mail for mail.ada.com.',
+  )
+  equal(
+    line('CNAME', 'rsend.mail.ada.com'),
     'Routes part of the mail for mail.ada.com through yaks.app.',
   )
 })

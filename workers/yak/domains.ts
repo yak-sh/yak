@@ -711,7 +711,7 @@ let statusOf = async (
     ? mail.records.map((r) => ({
       ...r,
       mail: true,
-      purpose: mailPurposeOf(hostApex(env), host.mail!.name, r.type),
+      purpose: mailPurposeOf(hostApex(env), host.mail!.name, r),
     }))
     : []
   let unmailed = mail && !ready(mail) && !mail.records.length && host.mail

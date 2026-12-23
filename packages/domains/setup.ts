@@ -38,21 +38,24 @@ export let purposeOf = (
     ? `Lets ${platform} confirm that you control ${name}.`
     : `Makes ${name} show your ${platform} site.`
 
-/** What a record a mail domain needs is for, in one plain sentence: an MX
- * carries mail to and from `domain` through `platform`, a TXT lets other mail
- * servers check that the mail is really from `platform`, and any other record
- * routes part of that mail through `platform`. Read from the type alone, so it
- * holds whichever provider carries the domain. */
+/** What a record a mail domain needs is for, in one plain sentence. The MX at
+ * `domain` itself brings in the mail sent there; one at a name below it returns
+ * word of mail that bounced. A TXT record lets other mail servers check what
+ * `platform` sends, and any other record routes part of the mail through it.
+ * Read from the type and name, so it holds whichever provider carries the
+ * domain. */
 export let mailPurposeOf = (
   platform: string,
   domain: string,
-  type: string,
+  r: { type: string; name: string },
 ): string =>
-  type == 'MX'
-    ? `Carries mail to and from ${domain} through ${platform}.`
-    : type == 'TXT'
-    ? `Lets other mail servers check that mail from ${domain} is really from ${platform}.`
-    : `Routes part of the mail for ${domain} through ${platform}.`
+  r.type == 'TXT'
+    ? `Lets other mail servers check that ${platform} may send mail for ${domain}.`
+    : r.type != 'MX'
+    ? `Routes part of the mail for ${domain} through ${platform}.`
+    : plain(r.name) == plain(domain)
+    ? `Brings mail sent to ${domain} to ${platform}.`
+    : `Tells ${platform} when mail sent for ${domain} bounces.`
 
 /** What `host` points at now, when that is not `origin`: the name its CNAME
  * holds, or else its address. Undefined when it points at nothing, or here.

@@ -318,7 +318,7 @@ let pending = domain({
       value: 'mx.test',
       priority: 10,
       mail: true,
-      purpose: 'Carries mail to and from mail.oak.test through yaks.app.',
+      purpose: 'Brings mail sent to mail.oak.test to yaks.app.',
     },
   ],
 })
@@ -356,7 +356,7 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
   equal(mail.textContent!.includes('MX · priority 10'), true)
   equal(
     mail.textContent!.includes(
-      'ForCarries mail to and from mail.oak.test through yaks.app.',
+      'ForBrings mail sent to mail.oak.test to yaks.app.',
     ),
     true,
   )
