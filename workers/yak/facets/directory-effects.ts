@@ -167,7 +167,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         .all([
           import('@yaks/platform/arrivals'),
           import('../funnel.ts'),
-          import('../ads.ts'),
+          import('@yaks/platform/ads'),
           import('../owner-news.ts'),
         ])
       let store = ledgerOf(env)

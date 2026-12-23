@@ -124,7 +124,7 @@ let seen = (req: Request, env: Env, page: Response) => {
   let conversion = isPage(req, page) && conversionOf('view', req)
   if (conversion) {
     background(
-      import('./ads.ts').then(({ told }) => told(env, conversion))
+      import('@yaks/platform/ads').then(({ told }) => told(env, conversion))
         .catch((error) => caught(error, { request: 'apex view conversion' })),
     )
   }

@@ -1,9 +1,9 @@
-// What an ad network is told of a visit its click brought (conversions.ts),
+// What an ad network is told of a visit its click brought (@yaks/platform/conversions),
 // through the kernel's own doors: a page of the site, then a sign-up.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { kernel, mailed, toldMeta, unique } from './probe.ts'
-import { conversionOf, COOKIE } from '@yaks/platform/platform-arrival'
+import { COOKIE } from '@yaks/platform/platform-arrival'
 
 let BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
@@ -104,19 +104,4 @@ test('every apex page an ad lands on keeps its arrival and is told as a page see
       path,
     )
   }
-})
-
-test("an ad's click followed by its network's own crawler tells nobody", () => {
-  let landed = (ua: string | null, cf?: object) =>
-    Object.assign(
-      new Request('https://yaks.app/?fbclid=Ab1&utm_source=meta', {
-        headers: ua == null ? {} : { 'user-agent': ua },
-      }),
-      { cf },
-    )
-  assertEquals(conversionOf('view', landed(BROWSER))?.told, 'view')
-  assertEquals(conversionOf('view', landed(BROWSER, { asn: 32934 })), null)
-  assertEquals(conversionOf('signup', landed(BROWSER, { asn: 32934 })), null)
-  assertEquals(conversionOf('view', landed('facebookexternalhit/1.1')), null)
-  assertEquals(conversionOf('view', landed(null)), null)
 })

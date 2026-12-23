@@ -1,6 +1,6 @@
 // Meta's Conversions API, the network a `fbclid` click came from: a page seen
 // is its PageView and a sign-up its CompleteRegistration, sent to the dataset
-// META_DATASET names with the token META_CONVERSIONS_TOKEN, a Worker secret
+// META_DATASET names with the token META_CONVERSIONS_TOKEN, a secret
 // scoped to that dataset alone. Meta is told what its click id says
 // (`fbc`), the page, the time, and the browser's address and user agent,
 // which a website event needs; never a name, an address or the session.
@@ -8,8 +8,19 @@
 // events instead of counting it.
 import type { Network } from './conversions.ts'
 
+/** What the host sets for Meta. Without the dataset and token it is told
+ * nothing. */
+export type MetaSettings = {
+  META_DATASET?: string
+  META_CONVERSIONS_TOKEN?: string
+  /** Files events as Events Manager's test events, while set. */
+  META_TEST_CODE?: string
+  /** Where events are sent, when a test aims them away from Meta. */
+  META_API?: string
+}
+
 /** The Graph API version the events go to. */
-export let VERSION = 'v27.0'
+export let VERSION: string = 'v27.0'
 
 /** Where the events go: Meta's Graph API, unless META_API aims a probe
  * somewhere else, the way MAIL_API is aimed. */
@@ -18,6 +29,8 @@ let API = 'https://graph.facebook.com'
 let NAMES = { view: 'PageView', signup: 'CompleteRegistration' } as const
 
 /**
+ * Meta, told through its Conversions API.
+ *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let c = {
@@ -25,7 +38,7 @@ let NAMES = { view: 'PageView', signup: 'CompleteRegistration' } as const
  *   at: 1_700_000_000_500, ip: '203.0.113.9', agent: 'Safari',
  *   came: { at: 1_700_000_000_000, said: { fbclid: 'Ab1' } },
  * }
- * let env = { META_DATASET: '22', META_CONVERSIONS_TOKEN: 'tok' } as never
+ * let env = { META_DATASET: '22', META_CONVERSIONS_TOKEN: 'tok' }
  * let req = meta.request(c, 'Ab1', env)!
  * assertEquals(req.url, 'https://graph.facebook.com/v27.0/22/events')
  * let body = await req.json()
@@ -33,10 +46,10 @@ let NAMES = { view: 'PageView', signup: 'CompleteRegistration' } as const
  * assertEquals(body.data[0].event_name, 'CompleteRegistration')
  * assertEquals(body.data[0].event_time, 1_700_000_000)
  * assertEquals(body.data[0].user_data.fbc, 'fb.1.1700000000000.Ab1')
- * assertEquals(meta.request(c, 'Ab1', {} as never), null)
+ * assertEquals(meta.request(c, 'Ab1', {}), null)
  * ```
  */
-export let meta: Network = {
+export let meta: Network<MetaSettings> = {
   name: 'meta',
   click: 'fbclid',
   request: (c, click, env) => {

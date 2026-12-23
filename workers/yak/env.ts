@@ -20,6 +20,7 @@ import type { Bucket, Multipart } from '@yaks/blob'
 import type { D1Like } from '@yaks/d1'
 import type { Calling, Dispatch, Fetcher } from '@yaks/platform/door'
 import type { Namespace } from '@yaks/durable-object/door'
+import type { AdSettings } from '@yaks/platform/ads'
 import type { Meta } from '@yaks/platform/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
 import type { Outlasts } from './outlast.ts'
@@ -81,7 +82,8 @@ export type Images = {
  * `phoneConfig`). */
 export type Vars = Partial<Env> & Record<string, unknown>
 
-export type Env = {
+// The ad networks' settings (@yaks/platform/ads) are the package's to name.
+export type Env = AdSettings & {
   // Connected account used for test-mode donations alongside live payments.
   STRIPE_SANDBOX_ACCOUNT?: string
   LOADER?: Loader
@@ -386,15 +388,6 @@ export type Env = {
   // domain (apex.ts serves it at /.well-known/openai-apps-challenge). A
   // secret so the open-source repo carries no token; unset, that path 404s.
   OPENAI_APPS_CHALLENGE?: string
-  // Meta's Conversions API (meta-ads.ts): the dataset a page seen and a
-  // sign-up its ad's click brought are sent to, the token for that dataset
-  // alone (a secret), and, while set, the Events Manager test code that files
-  // them as test events. Without the dataset and token Meta is told nothing.
-  META_DATASET?: string
-  META_CONVERSIONS_TOKEN?: string
-  META_TEST_CODE?: string
-  // Where they are sent, when a probe aims them away from Meta.
-  META_API?: string
   // A part split into its own Worker, when it has been; absent, in-process.
   IDENTITY?: Fetcher
   MCP?: Fetcher

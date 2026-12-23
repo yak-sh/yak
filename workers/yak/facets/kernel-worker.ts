@@ -363,9 +363,9 @@ export let classes: Record<string, Deferred> = {
     }
   }),
   // What yak-front owes an ad network for a page it answered from the edge:
-  // the conversion it saw (ads.ts).
+  // the conversion it saw (@yaks/platform/ads).
   Ads: entered(WorkerEntrypoint, ['told'], async (_ctx, env) => {
-    let { told } = await import('../ads.ts')
+    let { told } = await import('@yaks/platform/ads')
     return { told: (c: Conversion) => told(env, c) }
   }),
   // An app's worker calling out (outbound.ts): the namespace's outbound

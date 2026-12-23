@@ -811,7 +811,7 @@ export type Letter = {
 export let letters = (k: Pick<Kernel, 'log'>, to: string): Letter[] =>
   (logs.get(k.log)?.mail.get(to) ?? []).map((l) => structuredClone(l))
 
-/** Every event Meta's Conversions API was sent (meta-ads.ts), with the token
+/** Every event Meta's Conversions API was sent (@yaks/platform/meta-ads), with the token
  * it came with. */
 export let toldMeta = (k: Pick<Kernel, 'log'>) =>
   structuredClone(logs.get(k.log)?.conversions ?? [])

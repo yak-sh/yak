@@ -325,7 +325,7 @@ export let kept = (
           )
         }
         // The ad network whose click brought this visit is the kernel's to tell
-        // (ads.ts), behind this answer; the arrival is kept here (arrival.ts).
+        // (@yaks/platform/ads), behind this answer; the arrival is kept here (arrival.ts).
         let c = env.ADS && isPage(req, page) && conversionOf('view', req)
         if (c) {
           ctx.waitUntil(

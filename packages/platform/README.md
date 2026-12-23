@@ -389,9 +389,11 @@ equal(await verify(session, 'secret', (exp + 1) * 1000), null)
 URLs and cookies. `./arrivals` records the first arrival and marks sign-up once
 the person has an email address or phone number and a space. The host supplies
 the directory and delivers the funnel event, ad conversion and owner
-notification. `./attribution` and `./attribution-effects` record and reconcile
-browser guest writes after sign-in. The host verifies the browser and supplies
-the directory and app stores.
+notification. `./ads` tells the ad network whose click brought a visit about a
+page seen or a sign-up, using the settings the host passes it. `./conversions`
+sends to any list of networks, and `./meta-ads` is Meta's. `./attribution` and
+`./attribution-effects` record and reconcile browser guest writes after sign-in.
+The host verifies the browser and supplies the directory and app stores.
 
 `@yaks/platform/referral` issues personal invite and public share codes and
 records who brought each new account in. `./referral-link` carries the most
