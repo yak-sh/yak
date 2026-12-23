@@ -18,6 +18,7 @@
 // writer's conversation that starts no turn, and the rest are told it is
 // answered. Each side's words say where they came from (operator-channels.ts
 // `BY`, operator-draw.ts `VIA`).
+import { owns } from '@yaks/platform/operator-access'
 import { addressed, type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
@@ -63,12 +64,28 @@ import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
 type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 
-/** Whether a request is a reply to the Operator's letter or text: one on the
- * channel an outsider's letter or text comes on, naming what it answers
- * (operator-channels.ts `ANSWERING`). */
-let replying = (request?: Request) =>
-  (request?.channel == 'letter' || request?.channel == 'texted') &&
-  !!request.about
+/** What an outsider's letter or text answers of the Operator's, and the
+ * address it came from: a letter by what it replies to, a text by the request
+ * it came in, as a letter did before its door took it in itself
+ * (operator-channels.ts `TAKING`). Nothing for a row that answers none. */
+let replyOf = (
+  row?: Bundle,
+): { about: string; address?: string } | undefined => {
+  let request = part<Request | undefined>(row, 'operator_request')
+  if (request) {
+    let { channel, about, address } = request
+    return (channel == 'letter' || channel == 'texted') && about
+      ? { about, address }
+      : undefined
+  }
+  let mail = part<Comp | undefined>(row, 'mail')
+  return mail?.reply_to && !row!.deliver
+    ? {
+      about: String(mail.reply_to),
+      address: String(mail.from).trim().toLowerCase(),
+    }
+    : undefined
+}
 
 // The row `id` names, read in full, and its request.
 let named = async (store: Store, id: string) => {
@@ -84,14 +101,15 @@ let once = (what: string, context?: ToolContext) =>
 
 // The refusal of a reply id this conversation has none of, naming where one
 // comes from and the conversation's own.
-let noReply = async (store: Store, person: string, id: unknown) => {
+let noReply = async (store: Store, session: string, id: unknown) => {
   let rows = await store.g.read(
-    q`.operator_request.person=${person} ?created .order=-created.at .limit=50`,
+    q`.entry.session=${session} .intake.item .channel.name=letter,texted .order=-entry.seq .limit=20 .fields=intake.item`,
   )
-  let ids = rows.filter((r) => replying(part<Request>(r, 'operator_request')))
-    .slice(0, 5).map((r) =>
-      `${kindOf(part<Request>(r, 'operator_request'))} ${short(r.entity.eid)}`
-    )
+  let items = await store.g.get(
+    rows.map((r) => String(part<Comp>(r, 'intake').item)),
+  )
+  let ids = items.filter((r) => replyOf(r)).slice(0, 5)
+    .map((r) => `${kindOf(r)} ${short(r.entity.eid)}`)
   return `There is no reply ${id} of yours. A reply's id is the one its ` +
     'words come with in this conversation ("Their reply is letter …, the ' +
     'id to name for it"). ' +
@@ -101,8 +119,10 @@ let noReply = async (store: Store, person: string, id: unknown) => {
 }
 
 /** What a reply was to: a letter or a text. */
-export let kindOf = (request?: Request) =>
-  request?.channel == 'texted' ? 'text' : 'letter'
+export let kindOf = (reply?: Bundle) =>
+  part<Request | undefined>(reply, 'operator_request')?.channel == 'texted'
+    ? 'text'
+    : 'letter'
 
 // Everyone who may answer what the writer of conversation `from` raises:
 // the member they say they are (`claims`, a name or an address), else
@@ -245,15 +265,18 @@ let hosting = (
 // sent for. Only a reply of `person`'s own conversation.
 let repliedTo = async (
   store: Store,
+  space: string,
   person: string,
+  from: string,
   reply: string,
 ): Promise<Recipient> => {
-  let { row, request } = await named(store, reply)
-  if (!request || request.person != person || !replying(request)) {
-    throw refuse('missing', await noReply(store, person, reply))
+  let { row } = await named(store, reply)
+  let answers = replyOf(row)
+  if (!answers || !await owns(store, row.entity.eid, { person, space })) {
+    throw refuse('missing', await noReply(store, from, reply))
   }
-  let [sent] = request.about ? await store.g.get([request.about]) : []
-  let kind = kindOf(request)
+  let [sent] = await store.g.get([answers.about])
+  let kind = kindOf(row)
   let member = String(
     part<Comp | undefined>(sent, `operator_${kind}`)?.person ?? '',
   )
@@ -266,7 +289,7 @@ let repliedTo = async (
   return {
     person: member,
     about: row.entity.eid,
-    ...request.address ? { address: request.address } : {},
+    ...answers.address ? { address: answers.address } : {},
   }
 }
 
@@ -321,7 +344,7 @@ export let escalate = (
     let from = await rootAt(store, space.eid, person)
     let reply = args.reply == null ? '' : String(args.reply)
     let recipients = async (): Promise<Recipient[]> => {
-      if (reply) return [await repliedTo(store, person, reply)]
+      if (reply) return [await repliedTo(store, space.eid, person, from, reply)]
       let to = await answerers(
         store,
         ctx.dir,

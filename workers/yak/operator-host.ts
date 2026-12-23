@@ -1,3 +1,5 @@
+import type { Env } from './env.ts'
+import { directoryOf } from './directory.ts'
 import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
 import { CONVERSATION } from '@yaks/platform/talk-views'
 import {
@@ -2657,12 +2659,14 @@ let drafts = (bundles: Bundle[], person: string) =>
  */
 export let operatorReply = async (
   operator: Pick<Operator, 'store'>,
+  env: Env,
   space: string,
   path: string,
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
   sender: string | null,
-  conversing: Conversing,
+  // The Operator, asked for only to take words in or begin a conversation.
+  work: () => Promise<Pick<Operator, 'store' | 'listening' | 'conversing'>>,
 ): Promise<Response> => {
   let { store } = operator
   let proposal = await proposalIntake(operator, space, path, args, armed)
@@ -2695,16 +2699,39 @@ export let operatorReply = async (
     )
     return Response.json({ stopped: await textStopped(store.g, arrival) })
   }
-  let { letterOf, receive, textOf } = await channels()
+  let { beginning, hear, itemOf, letterOf, receive, textOf } = await channels()
+  // Taken in once, however often the kernel brings it: a letter as the next
+  // input of its writer's conversation, a text as a request.
+  let known = async (id: string) =>
+    (await store.g.get([id, inputOf(id)], ['operator_request', 'entry']))
+      .some((b) => b?.operator_request || b?.entry)
+  let intake = async (request: Request, id: string, options?: Receiving) => {
+    let say = String(args.say ?? '')
+    let fresh = !await known(id)
+    if (request.channel != 'letter') {
+      await receive(store, request, say, { ...options, id })
+    } else if (fresh) {
+      let at = await directoryOf(env.STORE).at(space)
+      if (!at || at.trashed) throw refuse('missing', 'That space is gone.')
+      fresh = (await hear(
+        await work(),
+        env,
+        at,
+        request,
+        say,
+        itemOf(id, say, options),
+      )).fresh
+    }
+    await armed()
+    return Response.json({ request: id }, { status: fresh ? 202 : 200 })
+  }
   if (path == '/operator/signup' || path == '/operator/guest') {
     if (!sender) {
       return Response.json({ message: 'No sender.' }, { status: 403 })
     }
     let options = args.options as Receiving
-    let [old] = options?.id ? await store.g.get([options.id]) : []
     let request = args.request as Request
-    let id = await receive(
-      store,
+    return await intake(
       {
         ...request,
         space,
@@ -2712,13 +2739,9 @@ export let operatorReply = async (
         channel: path == '/operator/signup' ? 'signup' : request.channel,
         administrative: false,
       },
-      String(args.say ?? ''),
+      options?.id ?? crypto.randomUUID(),
       options,
     )
-    await armed()
-    return Response.json({ request: id }, {
-      status: old?.operator_request ? 200 : 202,
-    })
   }
   let thread = Array.isArray(args.thread) ? args.thread.map(String) : []
   let texted = args.texted as { from: string; to: string } | undefined
@@ -2758,26 +2781,20 @@ export let operatorReply = async (
   let member = String(
     comp(letter, texted ? 'operator_text' : 'operator_letter')!.person,
   )
-  let say = String(args.say ?? '')
   let options = args.options as Receiving
   let id = options?.id ?? crypto.randomUUID()
-  let [old] = await store.g.get([id])
-  if (!old?.operator_request && sender != member) {
+  if (sender != member && !await known(id)) {
     await told(
       store,
       member,
       { ...request, person: member },
       id,
-      say,
-      conversing,
+      String(args.say ?? ''),
+      beginning(env, space, work),
     )
   }
   if (!sender) return Response.json({ told: member })
-  await receive(store, { ...request, person: sender }, say, { ...options, id })
-  await armed()
-  return Response.json({ request: id }, {
-    status: old?.operator_request ? 200 : 202,
-  })
+  return await intake({ ...request, person: sender }, id, options)
 }
 
 /** A person's conversation, with the row that begins it where it has not

@@ -501,13 +501,16 @@ test('a Gmail reply is filed and reaches the member whose Operator wrote', async
   let letters = await appMail('mail_list', { direction: 'received' })
   assertEquals(letters.length, 1)
   assertEquals((letters[0].doc as { body: string }).body, 'Tuesday at 3 works.')
-  let [asked] = await operator.g.read('.operator_request.channel=letter&*')
+  let [asked] = await operator.g.read(
+    '.channel.name=letter&.intake.item&!notice&*',
+  )
   assert(asked?.heard, 'the reply is heard')
+  let [kept] = await operator.g.get([(asked.intake as { item: string }).item])
   assertEquals(
-    (asked.operator_request as { address: string }).address,
+    (kept.mail as { from: string }).from.toLowerCase(),
     'tester@example.net',
   )
-  assert((asked.operator_request as { person: string }).person != member)
+  assert((asked.created as { by: string }).by != member)
   // The member's conversation alone holds it, and no Update is posted.
   let told = async (person: string) =>
     (await operator.g.read(

@@ -29,7 +29,6 @@ import type { Frame } from '@yaks/api'
 import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
 import {
   attachmentTools,
-  beginning,
   handleChannels,
   heardAt,
 } from './operator-channels.ts'
@@ -258,12 +257,13 @@ export let operatorService = (
       }
       return operatorReply(
         operator,
+        env,
         held.space,
         path,
         await req.json(),
         () => undefined,
         req.headers.get('x-yak-person'),
-        beginning(env, held.space, () => Promise.resolve(operator)),
+        () => Promise.resolve(operator),
       )
     }
     assertEquals(req.headers.get('x-yak-person'), held.person)

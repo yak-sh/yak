@@ -13,7 +13,7 @@ import { PASS } from '@yaks/session/turn'
 import { platform } from './directory-rows-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { operating } from './operator.ts'
-import { beginning, handleChannels, type Request } from './operator-channels.ts'
+import { handleChannels, type Request } from './operator-channels.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operatorReply, operatorRequest } from './operator-host.ts'
 import { spaceArrived, textControl } from './operator-signup.ts'
@@ -112,12 +112,13 @@ env.BUILDER = {
       return req.headers.get('x-yak-kernel') == '1'
         ? await operatorReply(
           operator,
+          env,
           spaceId,
           path,
           await req.json(),
           () => {},
           person,
-          beginning(env, spaceId, () => Promise.resolve(operator)),
+          () => Promise.resolve(operator),
         )
         : (await operatorRequest(
           operator,

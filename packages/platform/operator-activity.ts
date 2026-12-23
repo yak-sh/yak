@@ -316,25 +316,36 @@ let reports = (
 }
 
 // What the platform gave a person's conversation, by the channel it came on,
-// and what each is called where its words are not.
+// and what each is called where its words are not. A letter from someone who
+// does not write in the space is their own words, called by its subject.
 let GIVEN: Record<string, string | undefined> = {
   wake: scheduledText('wake'),
   subscription: scheduledText('subscription'),
   decision: 'Answer to your question',
   tasks: 'Review open tasks',
   machine: undefined,
+  letter: undefined,
 }
 
-// Work the platform started in the person's conversation, with its answer.
+// Work the platform or a letter started in the person's conversation, with its
+// answer.
 // Older words came in a request, which lists them itself.
 let started = async (
   g: Pick<Graph, 'read' | 'get'>,
   rows: Bundle[],
 ): Promise<ActivityItem[]> => {
   let items = rows.flatMap((b) => text(comp(b, 'intake').item) ?? [])
+  let held = items.length
+    ? await g.get(items, ['operator_request', 'mail', 'doc'])
+    : []
   let requests = new Set(
-    (items.length ? await g.get(items, ['operator_request']) : [])
-      .filter((b) => b.operator_request).map((b) => b.entity.eid),
+    held.filter((b) => b.operator_request).map((b) => b.entity.eid),
+  )
+  let subjects = new Map(
+    held.filter((b) => b.mail).map((b) => [
+      b.entity.eid,
+      text(comp(b, 'doc').title),
+    ]),
   )
   let mine = rows.filter((b) => !requests.has(String(comp(b, 'intake').item)))
   let found = await Promise.all(mine.map(async (row) => {
@@ -353,6 +364,7 @@ let started = async (
       : 'failed'
     let detail = standing == 'done' ? answer!.text : undefined
     let title = GIVEN[cameBy(row).name ?? ''] ??
+      subjects.get(String(comp(row, 'intake').item)) ??
       text(comp(row, 'content').body)?.split('\n')[0].slice(0, 160)
     return [item(row, {
       ...told(title, 'A request', detail),
@@ -390,7 +402,7 @@ export let operatorActivity = async (
     g.read(
       line`.channel.name=${
         Object.keys(GIVEN)
-      }&.system&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
+      }&(.system|.channel.name=letter)&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
     ),
   ])
   let ids = requests.map((b) => b.entity.eid)

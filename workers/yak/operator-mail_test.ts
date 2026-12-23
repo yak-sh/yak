@@ -1,3 +1,5 @@
+import { inputOf } from '@yaks/session/intake'
+import { operatorActivity } from '@yaks/platform/operator-activity'
 import { line } from '@yaks/query'
 import { short } from '@yaks/id'
 import { test } from '@yaks/testing'
@@ -162,7 +164,7 @@ let request = await arrived(
 )
 await service.drain()
 let [replied] = await store.g.get([request])
-let asking = replied.operator_request as Record<string, unknown>
+let [asking] = await store.g.get([inputOf(request)])
 let root = await conversationOf(store, '/at', rootOf(eid, person))
 let writer = (await dir.personAt('alvarez@clinic.example'))!
 let theirs = await conversationOf(store, '/at', rootOf(eid, writer))
@@ -171,6 +173,9 @@ let notices = await store.g.read('.notification&*')
 let answeredBack = letters.find((l) =>
   l.to == 'alvarez@clinic.example' && l.text?.includes('Thank you')
 )!
+
+let { activity } = await operatorActivity(store.g, writer)
+let writerTurn = asked.find((r) => said(r, /By email from alvarez/))!
 
 // Writing back in the same thread.
 let ctx = await operatorContext(env, held, space)
@@ -213,14 +218,18 @@ test("a fork sends the owner's requested letter to someone new without a tap, fr
 
 test("a reply to the letter is answered in its writer's own conversation and in its thread, told in the person's, and counted", () => {
   assert(writer && writer != person)
-  assertEquals(asking.person, writer)
-  assertEquals(asking.channel, 'letter')
-  assertEquals(asking.about, kept.entity.eid)
+  assertEquals(replied.operator_request, undefined)
+  assertEquals((asking.created as { by: string }).by, writer)
+  assertEquals((asking.channel as { name: string }).name, 'letter')
+  assertEquals((asking.intake as { item: string }).item, request)
   assertEquals(
     (replied.mail as Record<string, unknown>).reply_to,
     kept.entity.eid,
   )
-  assertEquals(asking.session, rootOf(eid, writer))
+  assertEquals(
+    (asking.entry as { session: string }).session,
+    rootOf(eid, writer),
+  )
   assertStringIncludes(theirs.html, 'Tuesday at 3 works for us.')
   assertStringIncludes(theirs.html, 'Thank you; I will tell Jeff.')
   assertEquals(answeredBack.to, 'alvarez@clinic.example')
@@ -244,6 +253,17 @@ test("a reply to the letter is answered in its writer's own conversation and in 
   assertEquals(notices, [])
   // The letter, its reply and its answer.
   assertEquals(meter, 3)
+})
+
+test("a reply's turn reads what its writer was sent, and is in their Activity by its subject", () => {
+  assertStringIncludes(
+    JSON.stringify(writerTurn.items),
+    'everything this person was sent',
+  )
+  assertEquals(
+    activity.map(({ title, about, standing }) => [title, about, standing]),
+    [['Thank you; I will tell Jeff.', 'Re: Checkup on Tuesday', 'done']],
+  )
 })
 
 test('a letter answering the reply threads on it and keeps its subject', () => {
@@ -335,6 +355,7 @@ test('the Operator intake refuses a reply from another letter recipient before r
   let armed = 0
   let response = await operatorReply(
     { store },
+    env,
     eid,
     '/operator/replied',
     {
@@ -522,18 +543,24 @@ let vicAsked = asked.length
 let unvouched = await arrived(await cold(false), env).catch((e) => e)
 let vicRequest = await arrived(await cold(true), env)
 await service.drain()
-let [vicRow] = await store.g.get([vicRequest])
+let [vicLetter, vicInput] = await store.g.get([
+  vicRequest,
+  inputOf(vicRequest),
+])
 let vicTurns = asked.slice(vicAsked)
 
 test("a viewer's letter to the space, answering nothing, is answered by its guest helper in its thread", () => {
   assert(unvouched instanceof Refused)
   assertStringIncludes(unvouched.message, 'no front page')
   assertEquals(vicTurns.length, 1)
-  let { channel, person, about } = vicRow.operator_request as Record<
-    string,
-    unknown
-  >
-  assertEquals([channel, person, about], ['letter', vic, undefined])
+  assertEquals(
+    [
+      (vicInput.channel as { name: string }).name,
+      (vicInput.entry as { session: string }).session,
+      (vicLetter.mail as { reply_to?: string }).reply_to,
+    ],
+    ['letter', rootOf(eid, vic), undefined],
+  )
   assertStringIncludes(
     JSON.stringify(vicTurns[0].items),
     "to the space's address",

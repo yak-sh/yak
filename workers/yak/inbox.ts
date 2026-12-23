@@ -538,7 +538,7 @@ export let mailboxReply = async (
 }
 
 // A letter for the Operator, its attachments kept, handed to the space's
-// builder object at `path` as the request it answers on.
+// builder object at `path`, which takes it in.
 let asked = async (
   mail: Incoming,
   env: Env,
