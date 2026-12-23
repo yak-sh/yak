@@ -10,7 +10,7 @@ import { copying } from './copy.ts'
 import { type Stash, stash } from './stash.ts'
 
 export let effects = (
-  host?: Pick<Host, 'texters'> | null,
+  host?: Pick<Host, 'texters' | 'report'> | null,
   options: Options = {},
 ): Handlers => {
   let kept: Stash | undefined
@@ -39,7 +39,10 @@ export let effects = (
         ? `waiting for a texter: nothing lends ${via}`
         : texter.waiting?.()
       if (!reason) {
-        return sending({ sender: texter! })(event, tx, write, attempt)
+        return sending({
+          sender: texter!,
+          ...(host?.report ? { report: host.report } : {}),
+        })(event, tx, write, attempt)
       }
       if (unsure(row)) {
         if (attempt?.defer) return attempt.defer(60_000, reason)

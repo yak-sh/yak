@@ -253,12 +253,16 @@ export let sending = (
         { entity: event.entity, [name]: { at: now(), ...out } },
         attempt,
       )
-    // The provider's words reach the log, and a log that fails is no reason
-    // to fail the letter's outcome.
-    let log = (error: unknown) => {
+    // The provider's words go to the log. A log that fails is not the letter's
+    // outcome, so the outcome is written first and the failure is thrown after
+    // it, where the host's reporter hears it.
+    let told = async (error: unknown): Promise<unknown> => {
       try {
-        Promise.resolve(report?.(error)).catch(() => {})
-      } catch { /* the log is not the letter's outcome */ }
+        await report?.(error)
+        return undefined
+      } catch (why) {
+        return why
+      }
     }
     let fail = async (reason: string, error: unknown = new Error(reason)) => {
       await settle({ reason }, BOUNCED)
@@ -308,15 +312,23 @@ export let sending = (
             receipt = await sender.send({ ...outgoing, id: event.entity.eid })
           } catch (err) {
             if (err instanceof Unsent) {
-              if (err.detail) log(new Error(err.detail, { cause: err }))
-              return release(write, letter!, stamp, err, attempt)
+              let lost = err.detail
+                ? await told(new Error(err.detail, { cause: err }))
+                : undefined
+              await release(write, letter!, stamp, err, attempt)
+              if (lost) throw lost
+              return
             }
             if (err instanceof Undeliverable) {
-              if (err.detail) log(new Error(err.detail, { cause: err }))
-              return settle({
+              let lost = err.detail
+                ? await told(new Error(err.detail, { cause: err }))
+                : undefined
+              await settle({
                 reason: err.message.slice(0, 240),
                 refused: true,
               }, BOUNCED)
+              if (lost) throw lost
+              return
             }
             return fail(
               String((err as Error)?.message ?? err).slice(0, 240),

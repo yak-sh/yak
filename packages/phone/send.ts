@@ -44,6 +44,9 @@ export type Texting = {
   agreed?: (person: string) => Promise<string | undefined>
   /** the clock, for a test to hold still */
   now?: () => string
+  /** where a provider's own words about a refused text go, for the log; the
+   * text's outcome, which a person reads, never carries them */
+  report?: (error: unknown) => unknown
 }
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -92,7 +95,7 @@ let later = async (attempt: Attempt | undefined, why: string) => {
  * and thrown, so the host's reporter hears it.
  */
 export let sending = (
-  { sender, agreed, now = () => new Date().toISOString() }: Texting,
+  { sender, agreed, now = () => new Date().toISOString(), report }: Texting,
 ): Handler =>
 async (event, tx, write, attempt) => {
   let entity: Entity = event.entity
@@ -107,6 +110,16 @@ async (event, tx, write, attempt) => {
     bounce(
       'A fault on our side was reported. We couldn’t confirm delivery. Check with the recipient before sending again.',
     )
+  // The provider's words go to the log. A log that fails is thrown after the
+  // outcome is written, where the host's reporter hears it.
+  let told = async (error: unknown): Promise<unknown> => {
+    try {
+      await report?.(error)
+      return undefined
+    } catch (why) {
+      return why
+    }
+  }
   let delivered = (to: string, receipt: Receipt) =>
     settle({
       text: {
@@ -199,10 +212,14 @@ async (event, tx, write, attempt) => {
     let why = error instanceof Error ? error.message : String(error)
     let expected = error instanceof Blocked ||
       error instanceof Undeliverable
+    let lost = error instanceof Undeliverable && error.detail
+      ? await told(new Error(error.detail, { cause: error }))
+      : undefined
     // Only a carrier's no, a text that can never go and a refused key are
     // said as they are; any other failure is ours, reported below, and
     // said so.
     await (expected || error instanceof Denied ? bounce(why) : fault())
+    if (lost) throw lost
     if (expected) return
     throw error
   }

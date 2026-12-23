@@ -95,10 +95,16 @@ export let NEEDS_ZONE = 'Custom domains are not available on this platform yet.'
 
 // A platform missing one of its own settings is ours to fix: the tracker hears
 // which variable is unset, and the person reads the plain line.
+// Each variable is reported once per process: every request that asks again
+// finds it unset, and the tracker needs one bug for it, not one per request.
+let reported = new Set<string>()
 export let unsetSetting = (variable: string, plain: string): CallError => {
-  caught(new Error(`${variable} is not set on this platform`), {
-    request: 'domain setup',
-  })
+  if (!reported.has(variable)) {
+    reported.add(variable)
+    caught(new Error(`${variable} is not set on this platform`), {
+      request: 'domain setup',
+    })
+  }
   return new CallError('unavailable', plain)
 }
 

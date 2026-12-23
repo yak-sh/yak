@@ -222,21 +222,22 @@ let tagging = (kept: Kept = memory()) => {
 
 export let store = (storage: Storage, config: Config) => {
   let tags = tagging(config.kept)
+  let report = (error: unknown) => {
+    if (config.report) void config.report(error)
+    else {
+      void caught(error, {
+        sink: config.sink,
+        ...origin('yak-tracker', undefined, 'Tracker.effect'),
+      })
+    }
+  }
   let fx = effects(vocab, {
     singleOwner: true,
     defer: true,
     max: 4,
     free: config.free,
     write: (rows) => g.apply(rows, { trusted: true }),
-    report: (error) => {
-      if (config.report) void config.report(error)
-      else {
-        void caught(error, {
-          sink: config.sink,
-          ...origin('yak-tracker', undefined, 'Tracker.effect'),
-        })
-      }
-    },
+    report,
   })
   let g = graph({
     vocab,
@@ -245,7 +246,9 @@ export let store = (storage: Storage, config: Config) => {
   })
   fx.handle({
     ...handlers({ graph: g }, config),
-    ...config.sender ? { mail_post: sending({ sender: config.sender }) } : {},
+    ...config.sender
+      ? { mail_post: sending({ sender: config.sender, report }) }
+      : {},
   })
   let read = (app?: string, query = '.bug', count = 50) =>
     g.read(

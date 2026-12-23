@@ -104,7 +104,10 @@ export let rows = (
   })
   g.use(fx)
   fx.handle({
-    mail_post: sending({ sender: outgoing(env, {}, posts.platform) }),
+    mail_post: sending({
+      sender: outgoing(env, {}, posts.platform),
+      report: (error) => void failures.push(error),
+    }),
     ...handlers?.(g),
   })
   cleanup(() => fx.stop())

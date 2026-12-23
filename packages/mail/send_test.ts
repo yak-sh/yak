@@ -210,6 +210,26 @@ test("the provider's words on a refused letter go to the log, never to the lette
   )
 })
 
+test('a log that fails is thrown after the outcome is written, so the reporter hears it', async () => {
+  let { go, row } = posting({
+    sender: {
+      send: () =>
+        Promise.reject(
+          new Undeliverable(
+            "The address didn't accept the letter.",
+            'the provider refused the recipient',
+          ),
+        ),
+    },
+    report: () => Promise.reject(new Error('the log is down')),
+  })
+  await assertRejects(go, Error, 'the log is down')
+  assertEquals(
+    comp(await row(), 'bounced')?.reason,
+    "The address didn't accept the letter.",
+  )
+})
+
 // A letter whose transport drops the first `drops` sends before they leave: a
 // try that never left fails, so the pool hands the letter over again.
 let dropping = (drops: number) => {
