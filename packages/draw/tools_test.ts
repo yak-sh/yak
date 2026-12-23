@@ -66,6 +66,21 @@ test('a drawing is tiny unless proofed, and says what its session spent', async 
   equal(asked.at(-1)?.input?.quality, 'low')
 })
 
+test('a drawing names a model and a quality, drawn at the full size', async () => {
+  let { as, asked } = await setup()
+  let said = await as({
+    size: '2400x3040',
+    model: 'gemini-nano-banana-3',
+    quality: 'medium',
+  })
+  equal(said.includes('(gemini-nano-banana-3, 2400x3040, medium)'), true)
+  equal([asked[0].model, asked[0].input], ['gemini-nano-banana-3', {
+    quality: 'medium',
+    size: '2400x3040',
+    output_format: 'png',
+  }])
+})
+
 test('a session is refused past its budget, and another is not', async () => {
   let { as } = await setup()
   for (let i = 0; i < 4; i++) await as({})

@@ -60,8 +60,10 @@ yak image draw --prompt 'a lighthouse' --out /tmp/10.png --mock
 ```
 
 It draws with GPT Image 2.6 Sunburst on the key named `OPENAI_DRAW_KEY` in the
-host's [vault](../secrets/README.md). The query `.drawing .cost` reads every
-drawing's spend.
+host's [vault](../secrets/README.md). To compare models, a call names a `model`
+(another GPT Image release, or `gemini-nano-banana-3` on the key
+`GOOGLE_VERTEX_SERVICE_ACCOUNT`) and a `quality`, drawn at the full size. The
+query `.drawing .cost` reads every drawing's spend.
 
 `draw(call, graph, artist)` from `./tools` is the tool, with the image model
 passed in. Here a stand-in artist draws one byte for $1.50 instead of calling
@@ -98,8 +100,8 @@ try {
 
 ## Exports
 
-| export    | what it has                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.`       | the sizes and budget rules: `look`, `tiny`, `atLeast`, `spentBy`, `unproofed`, `MODEL`, `KEY`, `BUDGET`, `PROOF`, `MIN_PIXELS` |
-| `./vocab` | the `drawing` component and the `image_draw` declaration                                                                       |
-| `./tools` | `runs`, which a host with a vault gives the tool, and `draw`                                                                   |
+| export    | what it has                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`       | the sizes and budget rules: `look`, `tiny`, `atLeast`, `spentBy`, `unproofed`, `MODEL`, `KEY`, `GOOGLE_KEY`, `BUDGET`, `PROOF`, `MIN_PIXELS` |
+| `./vocab` | the `drawing` component and the `image_draw` declaration                                                                                     |
+| `./tools` | `runs`, which a host with a vault gives the tool, and `draw`                                                                                 |

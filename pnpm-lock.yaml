@@ -1962,6 +1962,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/vertex-ai':
+        specifier: 0.2.36
+        version: link:../vertex-ai
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab

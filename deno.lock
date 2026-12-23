@@ -4337,6 +4337,7 @@
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/vertex-ai@0.2.36",
             "npm:@yaks/vocab@0.2.43"
           ]
         }

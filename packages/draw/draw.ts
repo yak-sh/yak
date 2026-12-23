@@ -4,12 +4,16 @@
 // its `cost` so the spend is read in the graph rather than on the bill. The
 // mock draws for free. The key is the box's own, so no agent mints one.
 
-/** The image model a drawing is made with. */
+/** The image model a drawing is made with unless it names another. */
 export let MODEL = 'gpt-image-2.6-sunburst'
 
 /** The box's key for drawings, in its vault: a service account of OpenAI's
  * "yak image pilot" project, which allows image models only. */
 export let KEY = 'OPENAI_DRAW_KEY'
+
+/** The box's service account for Google's image model, on its Google Cloud
+ * credits. */
+export let GOOGLE_KEY = 'GOOGLE_VERTEX_SERVICE_ACCOUNT'
 
 /** The dollars a session spends on drawings unless it names a budget. */
 export let BUDGET = 5
@@ -51,18 +55,20 @@ export let tiny = (size: string, long = 1024): string => {
 }
 
 /** How a drawing is made: small and cheap, or at full quality to proof. */
-export type Look = { quality: 'low' | 'max'; size: string }
+export type Look = { quality: string; size: string }
 
 /// look('2400x3040', false) -> { quality: 'low', size: '816x1024' }
 /// look('2400x3040', true) -> { quality: 'max', size: '2400x3040' }
 /// look('512x512', true) -> { quality: 'max', size: '816x816' }
+/// look('2400x3040', false, 'medium') -> { quality: 'medium', size: '2400x3040' }
 /** A drawing's quality and size: Jeff's "Use tiny images if you want the
  * whole book. Use few images if you want to proof the quality". A proof is
- * drawn at the requested size, grown to the minimum if it falls below it. */
-export let look = (size: string, proof: boolean): Look => {
-  if (!proof) return { quality: 'low', size: tiny(size) }
+ * drawn at the requested size, grown to the minimum if it falls below it, and
+ * so is a drawing that names its quality, to compare one with another. */
+export let look = (size: string, proof: boolean, quality?: string): Look => {
+  if (!proof && !quality) return { quality: 'low', size: tiny(size) }
   let [w, h] = size.split('x').map(Number)
-  return { quality: 'max', size: fmt(...atLeast(w, h)) }
+  return { quality: quality ?? 'max', size: fmt(...atLeast(w, h)) }
 }
 
 /** What a session's drawings so far have spent, and how many were full

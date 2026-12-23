@@ -24,7 +24,7 @@
         "quality": {
           "$id": "urn:uuid:43548616-fb42-495b-b7bc-4210f482bb0f",
           "type": "string",
-          "description": "`low` for a small drawing, `max` for one drawn to proof the quality"
+          "description": "`low` for a small drawing, `max` for one drawn to proof the quality, or the one its call named"
         },
         "size": {
           "$id": "urn:uuid:c22f94ba-8105-44ce-af63-a0e0e9454fc7",
@@ -74,6 +74,15 @@
         "proof": {
           "type": "boolean",
           "description": "draw at full quality and the full size, to proof a few"
+        },
+        "model": {
+          "type": "string",
+          "description": "the exact image model, to compare one with another: a GPT Image release (`gpt-image-2.6-flare`) or `gemini-nano-banana-3` (default `gpt-image-2.6-sunburst`)"
+        },
+        "quality": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "xhigh", "max"],
+          "description": "draw at the full size at this quality, to compare one with another; `max` is a proof"
         },
         "mock": {
           "type": "boolean",

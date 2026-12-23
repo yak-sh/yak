@@ -17,8 +17,18 @@ import type { Item, Model } from '@yaks/model'
 import { budget } from '@yaks/model/budget'
 import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
-import { BUDGET, KEY, look, MODEL, spentBy, unproofed } from './draw.ts'
-import { providers } from '@yaks/openai/provider'
+import {
+  BUDGET,
+  GOOGLE_KEY,
+  KEY,
+  look,
+  MODEL,
+  spentBy,
+  unproofed,
+} from './draw.ts'
+import { providers as openai } from '@yaks/openai/provider'
+import { NANO_BANANA } from '@yaks/vertex-ai'
+import { providers as vertex } from '@yaks/vertex-ai/provider'
 
 let money = (n: number) => '$' + n.toFixed(2)
 
@@ -67,28 +77,25 @@ let writing = (out: string): ArtifactStore => async (bytes, media_type) => {
   return { address: out, media_type, size: bytes.length }
 }
 
-/** The models a drawing is made on: OpenAI with the box's key, and the mock. */
+/** The models a drawing is made on, by name: OpenAI's and Google's with the
+ * box's keys, and the mock. */
 export type Artists = (
   store: ArtifactStore,
   mocked: boolean,
+  model: string,
 ) => Promise<Model>
 
-let artists = (vault: Vault): Artists => async (store, mocked) => {
+let artists = (vault: Vault): Artists => async (store, mocked, model) => {
   if (mocked) return mock({ store })
-  let key = await reveal(vault, KEY)
-  if (!key) {
-    throw new Refused(
-      `the box's vault has no ${KEY}: the drawing key of OpenAI's "yak image pilot" project`,
-    )
-  }
+  let google = model == NANO_BANANA
+  let name = google ? GOOGLE_KEY : KEY
+  let key = await reveal(vault, name)
+  if (!key) throw new Refused(`the box's vault has no ${name} to draw with`)
   let none = () => Promise.resolve(undefined)
-  return providers({
-    fetch,
-    env: () => undefined,
-    key: none,
-    refresh: none,
-    store,
-  }, { key, credentialFallback: false }).openai
+  let lent = { fetch, env: () => undefined, key: none, refresh: none, store }
+  return google
+    ? vertex(lent, { key })['vertex-ai']
+    : openai(lent, { key, credentialFallback: false }).openai
 }
 
 /** Draw one picture as a call asks (`image_draw`). */
@@ -124,17 +131,19 @@ export let draw = async (
       } drawing budget. Draw small, with mock for free, or name a larger budget.`,
     )
   }
-  let proof = a.proof === true && !mocked
+  let model = String(a.model ?? MODEL)
+  let quality = a.quality == null ? undefined : String(a.quality)
+  let proof = (a.proof === true || quality == 'max') && !mocked
   let refused = proof ? unproofed(past.proofs, named) : undefined
   if (refused) throw new Refused(refused)
-  let how = look(size, proof)
+  let how = look(size, proof, quality)
   let refs = await Promise.all(
     ((a.references ?? []) as unknown[]).map((f, i) => reference(String(f), i)),
   )
   await ready(out)
   let held = budget({ dollars, spent: past.dollars, say: () => {} })
-  let reply = await held(await artist(writing(out), mocked))({
-    model: MODEL,
+  let reply = await held(await artist(writing(out), mocked, model))({
+    model,
     items: [...refs, { kind: 'user', text: prompt }],
     input: { ...how, output_format: 'png' },
     tools: [],
@@ -143,7 +152,9 @@ export let draw = async (
   return [
     answer(
       call,
-      `Drew ${out} (${how.size}, ${how.quality}${mocked ? ', mock' : ''}): ` +
+      `Drew ${out} (${
+        a.model == null ? '' : model + ', '
+      }${how.size}, ${how.quality}${mocked ? ', mock' : ''}): ` +
         `${money(cost)}. This session has spent ${money(held.spent())} of ` +
         `its ${money(dollars)} drawing budget.`,
     ),
@@ -151,7 +162,7 @@ export let draw = async (
       entity: { eid: mint() },
       drawing: {
         prompt,
-        model: MODEL,
+        model,
         quality: how.quality,
         size: how.size,
         file: out,
