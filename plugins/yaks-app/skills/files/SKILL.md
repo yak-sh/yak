@@ -95,10 +95,10 @@ checkout, shell or computer is needed:
 2. Call `app_preview(app: 'recipes', width: 390, height: 844)` for a phone, then
    `app_preview(app: 'recipes', width: 2560, height: 1300)` for a wide monitor.
 3. Read the screenshot, console messages, JavaScript errors, HTTP status, the
-   layout line (whether the page fits the window's width, and what reaches past
-   its edge when it scrolls sideways) and WCAG 2.1 AA accessibility report. Fix
-   the reported problems before deploying and preview again. Each problem names
-   its rule, element and one-line fix.
+   layout lines (whether the page fits the window's width, what reaches past its
+   edge when it scrolls sideways, and which boxes their text spills out of) and
+   WCAG 2.1 AA accessibility report. Fix the reported problems before deploying
+   and preview again. Each problem names its rule, element and one-line fix.
 4. Release with `app_deploy` and share the released app's URL.
 
 A new app is released this way as soon as its first draft works: its first
