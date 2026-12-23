@@ -267,7 +267,9 @@ let testsPresence = (line: string, name: string): boolean => {
 
 let orderingGuess = (line: string, name: string, at?: string): boolean => {
   let { clauses } = parse(line)
-  if (clauses.some((c) => c.kind == 'order')) return true
+  // A query that sorts guessed at sorting only if its order names the word.
+  let orders = clauses.flatMap((c) => c.kind == 'order' ? [c.value] : [])
+  if (orders.length) return orders.some((o) => o.replace(/^-/, '') == name)
   // In directory lists, a bare name alongside a filter can be a sort guess.
   return at == PLATFORM_STORE &&
     clauses.some((c) => namesPresence(c, name)) &&

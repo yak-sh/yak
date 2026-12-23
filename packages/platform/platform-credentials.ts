@@ -98,13 +98,19 @@ export let importCredential = (
   binding: string,
   source: Source,
 ): Promise<Imported> => {
-  if (
-    !Object.hasOwn(imports, binding) ||
-    source.mint && imports[binding] != openai
-  ) {
+  let bindings = Object.keys(imports)
+  if (!Object.hasOwn(imports, binding)) {
     throw new CallError(
       'binding',
-      'Choose a supported platform provider binding',
+      `Choose a supported platform provider binding: ${bindings.join(', ')}`,
+    )
+  }
+  if (source.mint && imports[binding] != openai) {
+    let minted = bindings.filter((b) => imports[b] == openai)
+    throw new CallError(
+      'binding',
+      `A project issues a key for ${minted.join(', ')} only. ` +
+        'To import this binding from its Worker secret, omit project.',
     )
   }
   return c.vault.lock(

@@ -50,3 +50,14 @@ test('Operator query advice does not embed the MCP query tool name', async () =>
     equal(advice?.message.includes('self: true'), true)
   }
 })
+
+test('sort advice follows an order that names the unknown word, not any order', async () => {
+  let advised = async (line: string) =>
+    (await queryRefusal(
+      new Error('unknown prop: .deployed'),
+      line,
+      'yak/platform',
+    ))?.message.includes('To sort by a property') ?? false
+  equal(await advised('.app .order=-deployed'), true)
+  equal(await advised('.app&.deployed&.order=-created.at'), false)
+})
