@@ -8,7 +8,7 @@
 // key, so two spaces cannot both claim it.
 import { BROWSER_UA } from './report-testing.ts'
 import { refresh } from './domains.ts'
-import { test } from '@yaks/testing'
+import { cleanup, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -28,6 +28,7 @@ import {
   client,
   connector,
   dnsCname,
+  dnsDown,
   dnsMx,
   dnsNs,
   dnsNsDown,
@@ -1287,6 +1288,51 @@ test('names of one domain that open two places are a step each', async () => {
     [`Connect ${www}`]: waits,
   })
   assertEquals(await steps(), { [`Connect ${www}`]: waits })
+})
+
+let silent = await watched()
+let unreachable = await watched()
+let adrift = await watched()
+
+test('a domain whose own nameservers answer SERVFAIL waits, and no bug is filed', async () => {
+  let { k, host, slug, agent, look } = silent
+  let bare = host.slice('www.'.length)
+  await dnsDown(k, bare)
+  // Attaching asks where its mail goes too.
+  await agent.tool('domain_attach', {
+    space: slug,
+    app: 'site',
+    hostname: bare,
+    to: host,
+  })
+  let step = await look.step()
+  assertEquals([step.title, step.state], [`Connect ${bare}`, 'unpointed'])
+  await k.flushReports()
+  // Nothing filed says the domain, in its words or its tags.
+  assertEquals(
+    k.reported.filter((r) => JSON.stringify(r).includes(bare)),
+    [],
+  )
+})
+
+test('a lookup our DNS server fails leaves the domain waiting and is filed', async () => {
+  let { k, host, look } = unreachable
+  await dnsDown(k, host, 'resolver')
+  assertEquals((await look.step()).state, 'unpointed')
+  await k.flushReports()
+  assert(heard(k, host).length)
+})
+
+test('our own origin name failing to answer is filed', async () => {
+  let { k, host, look } = adrift
+  let origin = 'origin.saas.yaks.app'
+  // A name showing a site elsewhere is compared with what the origin answers.
+  await dnsCname(k, host, 'old.example.net')
+  await dnsDown(k, origin)
+  cleanup(() => dnsDown(k, origin, null))
+  await look.step()
+  await k.flushReports()
+  assert(heard(k, origin).length)
 })
 
 // The directory's own sweeps of the domains (@yaks/domains/sweep), rung as

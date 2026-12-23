@@ -249,6 +249,10 @@ equal(ready({ records: [{ type: 'MX', name: 'ada.com', value: 'mx' }] }), false)
   DNS over HTTPS server through `fetch` and reads its JSON answer. It throws
   when the server answers anything but 2xx. The server defaults to Cloudflare's,
   as `CLOUDFLARE`.
+- `answered(reply, name, type)`: the reply, when DNS answered with records or
+  "no such name". Any other status throws. SERVFAIL throws `ServFail`: the
+  name's own nameservers did not answer, so a host asks again later and files no
+  bug.
 - `nearestZone(names, replies)`: the nearest name above a domain that has
   nameservers, its zone and those nameservers. Throws where a lookup failed.
 - `hasMx(reply)`: whether an MX reply names a mail server.

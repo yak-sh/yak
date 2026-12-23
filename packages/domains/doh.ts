@@ -35,21 +35,42 @@ export type Resolve = (name: string, type: Type) => Promise<Reply>
 export let hasMx = (reply: Reply): boolean =>
   (reply.Answer ?? []).some((a) => a.type == 15)
 
+/** A lookup answered SERVFAIL, as when the name's own nameservers do not
+ * answer. What failed is that name's DNS, not the lookup, so a host asks again
+ * later and files no bug (@yaks/graph `unheard`). */
+export class ServFail extends Error {
+  override name = 'ServFail'
+}
+
+/** `reply`, when DNS answered: records (status 0) or no such name (3). Any
+ * other status throws, so a failed lookup is never read as a name with no
+ * records: {@link ServFail} for SERVFAIL (2), a plain `Error` for the rest.
+ *
+ * ```ts
+ * import { unheard } from '@yaks/graph/errors'
+ * import { equal, throws } from '@yaks/testing'
+ * import { answered } from './doh.ts'
+ *
+ * let failed = await throws(() => answered({ Status: 2 }, 'ada.com', 'MX'))
+ * equal(unheard(failed), true)
+ * ```
+ */
+export let answered = (reply: Reply, name: string, type: Type): Reply => {
+  if (reply.Status == 0 || reply.Status == 3) return reply
+  let said = `${type} lookup for ${name} answered DNS status ${reply.Status}`
+  throw reply.Status == 2 ? new ServFail(said) : new Error(said)
+}
+
 /** The nearest of `names` (each a name and the ones above it, nearest first)
  * whose NS reply names nameservers: its zone and those nameservers. `replies`
  * are the NS replies in the same order. Undefined when none names any. Throws
- * when a reply it had to read failed (SERVFAIL, say): DNS did not say. */
+ * when a reply it had to read failed (`answered`). */
 export let nearestZone = (
   names: string[],
   replies: Reply[],
 ): { zone: string; ns: string[] } | undefined => {
   for (let [i, reply] of replies.entries()) {
-    if (reply.Status != 0 && reply.Status != 3) {
-      throw new Error(
-        `NS lookup for ${names[i]} answered DNS status ${reply.Status}`,
-      )
-    }
-    let ns = (reply.Answer ?? [])
+    let ns = (answered(reply, names[i], 'NS').Answer ?? [])
       .filter((a) => a.type == 2 && plain(a.name) == names[i])
       .map((a) => plain(a.data))
     if (ns.length) return { zone: names[i], ns }

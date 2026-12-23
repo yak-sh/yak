@@ -114,6 +114,31 @@ let CAA: Custom = {
   },
 }
 
+test('a certificate whose authority got no answer about the name waits', () => {
+  let looked = (message: string, status = 'pending_validation'): Custom => ({
+    ...LIVE,
+    ssl: { status, validation_errors: [{ message }] },
+  })
+  for (
+    let message of [
+      'SERVFAIL looking up CAA for ada.com',
+      'Certificate authority encountered a SERVFAIL during DNS lookup, ' +
+      'please check your DNS reachability.',
+      'DNS problem: server failure at resolver looking up CAA for ada.com',
+      'dns problem: looking up caa for ada.com: dnssec: bogus',
+    ]
+  ) {
+    assertEquals(stageOf(steps(looked(message), true)), 'pending')
+    assertEquals(stuck(looked(message)), undefined)
+  }
+  // No such name is an answer.
+  let none = 'DNS problem: NXDOMAIN looking up A for ada.com'
+  assertStringIncludes(stuck(looked(none))!, none)
+  // Cloudflare's retries have run out, so that one is told.
+  let late = looked('SERVFAIL looking up CAA', 'validation_timed_out')
+  assertStringIncludes(stuck(late)!, 'validation_timed_out')
+})
+
 test('what Cloudflare is stuck on is told in its own words', () => {
   assertEquals(stageOf(steps(CAA, true)), 'error')
   assertStringIncludes(stuck(CAA)!, 'caa_error: pki.goog')

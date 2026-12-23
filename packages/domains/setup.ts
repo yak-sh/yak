@@ -17,7 +17,14 @@
 
 import { apex } from './attach.ts'
 import { type DnsHost, dnsHostOf, type Rec, relative } from './dns-hosts.ts'
-import { type Answer, hasMx, nearestZone, plain, type Resolve } from './doh.ts'
+import {
+  type Answer,
+  answered,
+  hasMx,
+  nearestZone,
+  plain,
+  type Resolve,
+} from './doh.ts'
 
 /** What a record a person adds is for, in one plain sentence. A TXT record
  * lets `platform` confirm that the person controls `name`; any other record
@@ -161,11 +168,9 @@ export let lookedUp = async (
   let replies = await Promise.all(names.map((n) => resolve(n, 'NS')))
   let where = nearestZone(names, replies)
   let host = where && dnsHostOf(where.ns)
-  let mx = await resolve(domain, 'MX')
-  // A lookup that failed is no answer: nothing here guesses that a domain has no mail.
-  if (mx.Status != 0 && mx.Status != 3) {
-    throw new Error(`MX lookup for ${domain} answered DNS status ${mx.Status}`)
-  }
+  // A lookup that failed is no answer: nothing here guesses that a domain has no
+  // mail.
+  let mx = answered(await resolve(domain, 'MX'), domain, 'MX')
   return {
     domain,
     zone: where?.zone ?? domain,

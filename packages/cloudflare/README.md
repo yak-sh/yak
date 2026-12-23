@@ -160,7 +160,10 @@ far it has come (ownership, DNS, validation, certificate), each step `done`,
 `waiting` or `error`, and `stageOf` sums them as `active`, `pending` or `error`.
 One that is `live` stays done while its certificate is replaced. The words a
 person reads about a step are the host's. `stuck(custom)` is what Cloudflare
-says of a hostname it cannot bring up, for the host's tracker.
+says of a hostname it cannot bring up, for the host's tracker. An authority
+whose lookup of the name got no answer (SERVFAIL, say) has refused nothing: the
+certificate waits, and `stuck` says nothing of it until Cloudflare's retries run
+out (`validation_timed_out`).
 
 `renewalQuote(registrar, name)` in `./registrar` is the standard yearly renewal
 price of the name's extension, in cents, read from a check of two names nobody

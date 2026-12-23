@@ -77,6 +77,7 @@ import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
 import { elsewhere, leaveBe, lineOf, onlyForwards } from '@yaks/domains/setup'
 import {
+  answered,
   doh,
   hasMx,
   nearestZone,
@@ -202,10 +203,7 @@ export let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
  */
 export let mailHost = async (env: Env, host: string) => {
   if (!apex(host)) return `mail.${host}`
-  let reply = await lookup(env, host, 'MX')
-  if (reply.Status != 0 && reply.Status != 3) {
-    throw new Error(`MX lookup for ${host} answered DNS status ${reply.Status}`)
-  }
+  let reply = answered(await lookup(env, host, 'MX'), host, 'MX')
   return hasMx(reply) ? `mail.${host}` : host
 }
 
@@ -230,17 +228,17 @@ let hasArrived = (how: Step[], r: Rec) =>
 // (@yaks/domains/setup `elsewhere`).
 let awayAt = async (env: Env, host: string) => {
   let origin = `origin.saas.${hostApex(env)}`
-  let asked = async (name: string, type: Type) => {
-    let reply = await lookup(env, name, type)
-    if (reply.Status != 0 && reply.Status != 3) {
-      throw new Error(`${type} lookup for ${name}: DNS status ${reply.Status}`)
-    }
-    return reply.Answer ?? []
-  }
+  let asked = async (name: string, type: Type) =>
+    answered(await lookup(env, name, type), name, type).Answer ?? []
+  // The origin is our own name, so DNS failing at it is ours to fix.
+  let ours = () =>
+    asked(origin, 'A').catch((cause) => {
+      throw new Error(`our origin ${origin} did not resolve`, { cause })
+    })
   let answers = (await Promise.all([asked(host, 'CNAME'), asked(host, 'A')]))
     .flat()
   return elsewhere(host, origin, answers) &&
-    elsewhere(host, origin, answers, await asked(origin, 'A'))
+    elsewhere(host, origin, answers, await ours())
 }
 
 /** Whether `row` is a bare name sent to www whose DNS provider takes no record

@@ -227,6 +227,13 @@ export let prepared = (c: Custom | null): boolean =>
 let refusals = (c: Custom | null) =>
   (c?.ssl?.validation_errors ?? []).flatMap((e) => e.message || [])
 
+// A certificate authority's words for a lookup of the name that got no answer:
+// any SERVFAIL (Cloudflare's docs word it two ways), and Let's Encrypt's `DNS
+// problem: …` (bdns/problem.go in its Boulder server, which Cloudflare's docs
+// also show in lower case), all but NXDOMAIN, which is an answer. It has
+// refused nothing, so the certificate waits on the name's DNS.
+let UNLOOKED = /servfail|dns problem: (?!nxdomain )/i
+
 // How Cloudflare puts a name that does not point here yet: one of three
 // sentences, by what the account is entitled to.
 // developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/error-codes/
@@ -268,7 +275,8 @@ export let steps = (
   let points: State = on ? 'done' : dns(c)
   if (away && points == 'done') points = 'waiting'
   let cert: State = on ? 'done' : read(CERT, c?.ssl?.status)
-  if (refusals(c).length && cert != 'done') cert = 'error'
+  let declined = refusals(c).some((said) => !UNLOOKED.test(said))
+  if (declined && cert != 'done') cert = 'error'
   return [
     { step: 'ownership', state: owned ? 'done' : 'waiting' },
     { step: 'dns', state: points },

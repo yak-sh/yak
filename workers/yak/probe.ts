@@ -1207,6 +1207,8 @@ export let cloudflare = (
   // Hostnames refused when asked for, and what is said of each.
   let refusals = new Map<string, string>()
   let dns = new Map<string, string[] | null>()
+  // How every lookup of a name and of those under it fails (`dnsDown`).
+  let down = new Map<string, 'servfail' | 'resolver'>()
   // The records written in the platform's own zone (zone.ts), by their id.
   let zone = new Map<string, Record<string, unknown> & { id: string }>()
   let records = async (req: Request, url: URL, at: string, id?: string) => {
@@ -1426,6 +1428,12 @@ export let cloudflare = (
       if (custom) Object.assign(custom, over)
       return ok(custom ?? null)
     }
+    if (url.pathname == '/probe/down') {
+      let { name, how } = await req.json()
+      if (how) down.set(name, how)
+      else down.delete(name)
+      return ok(null)
+    }
     if (url.pathname == '/probe/dropped') {
       let { hostname, refusal } = await req.json()
       held.delete(hostname)
@@ -1436,9 +1444,14 @@ export let cloudflare = (
     if (url.pathname == '/dns-query') {
       let name = url.searchParams.get('name') ?? ''
       let type = url.searchParams.get('type') ?? 'TXT'
-      let values = dns.get(`${type} ${name}`)
+      let [, how] = [...down].find(([at]) =>
+        name == at || name.endsWith(`.${at}`)
+      ) ?? []
+      if (how == 'resolver') return new Response(null, { status: 502 })
+      let values = how ? null : dns.get(`${type} ${name}`)
       return Response.json({
-        // A name set to null (`dnsNsDown`) is one DNS fails to answer.
+        // A name set to null (`dnsNsDown`), or under one that is down
+        // (`dnsDown`), is one DNS fails to answer.
         Status: values === null ? 2 : 0,
         Answer: (values ?? []).map((value) => ({
           name,
@@ -1627,6 +1640,21 @@ export let dnsNsDown = async (
   let response = await fetch(`${k.cloudflare}/probe/ns`, {
     method: 'POST',
     body: JSON.stringify({ name, values: null }),
+  })
+  await response.body?.cancel()
+}
+
+/** Every lookup of `name`, and of a name under it, fails at the kernel's DNS
+ * stand-in: with SERVFAIL, as from nameservers that do not answer, or as the
+ * DNS server's own error (`resolver`). `null` mends it. */
+export let dnsDown = async (
+  k: Pick<Kernel, 'cloudflare'>,
+  name: string,
+  how: 'servfail' | 'resolver' | null = 'servfail',
+) => {
+  let response = await fetch(`${k.cloudflare}/probe/down`, {
+    method: 'POST',
+    body: JSON.stringify({ name, how }),
   })
   await response.body?.cancel()
 }

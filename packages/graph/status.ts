@@ -53,6 +53,9 @@ export let STATUS: Record<string, number> = {
   // the same call is taken later, so it is answered and retried, never
   // reported. Only a service that stays slow is, by whoever watches it.
   Unsent: 503,
+  // @yaks/domains/doh's: SERVFAIL for a name, such as one whose own
+  // nameservers do not answer. Not a fault of ours, so never reported.
+  ServFail: 503,
   Busy: 503,
 }
 
