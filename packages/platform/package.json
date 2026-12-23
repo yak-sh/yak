@@ -551,6 +551,8 @@
     "./upload-erase": "./upload-erase.ts",
     "./passes": "./passes.ts",
     "./uploads": "./uploads.ts",
+    "./connector-activity": "./connector-activity.ts",
+    "./connector-request": "./connector-request.ts",
     "./connector-upload": "./connector-upload.ts",
     "./kept": "./kept.ts",
     "./drawing": "./drawing.ts",

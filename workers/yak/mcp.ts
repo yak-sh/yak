@@ -1,8 +1,22 @@
+import {
+  early,
+  observing,
+  type Watching,
+} from '@yaks/platform/connector-activity'
+import {
+  agentOf,
+  clientOf,
+  instrumentOf,
+  knockLane,
+  minted,
+  needsReach,
+  scopeFor,
+} from '@yaks/platform/connector-request'
 import { CallError } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { VIA } from '@yaks/api'
-import { identityEid, minted as isEid } from '@yaks/graph/identity'
-import { type Refusal } from '@yaks/tools'
+import { minted as isEid } from '@yaks/graph/identity'
+import type { Refusal } from '@yaks/tools'
 import { digest } from '@yaks/graph/sha256'
 import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
 import { copyOf } from '@yaks/platform/directory-copy'
@@ -80,7 +94,6 @@ import {
   mcp,
   misread,
   type Notice,
-  type Outcome,
   roster,
   rosterVersion,
   type Rpc,
@@ -90,38 +103,25 @@ import { coded } from './agent-code.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { translated } from '@yaks/mcp/tools'
 import { connected, named, reaching, ROWS, searching } from './agent.ts'
-import { scope as queryScope } from '@yaks/platform/query-line'
 import { asked, opened, READS, scope } from './anon.ts'
 import * as dirPart from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { Space } from '@yaks/platform/directory-types'
 import { directory, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
-import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
-import { agentCalled } from '@yaks/platform/agents'
 import { connectorPath, withholdsOf } from '@yaks/platform/listings'
 import {
-  type Activity,
-  activity,
   activityAgent,
-  activityMachine,
-  answerActivity,
   binding,
-  CLIENT_META,
   CONVERSATION_META,
-  MACHINE_META,
-  operatorLink,
-  refusedActivity,
-  withOperator,
 } from '@yaks/platform/connected-activity'
-import { connectedWork, relayWork } from '@yaks/platform/connected-work'
-import { argsOf, type Bundle, mint } from '@yaks/graph'
+import { argsOf, type Bundle } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
-import { at, type Reach } from './reach.ts'
+import { type Reach } from './reach.ts'
 import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
@@ -155,7 +155,6 @@ import { url as hostUrl } from '@yaks/platform/host'
 import { QUERY_GUIDE } from '@yaks/platform/query-refusal'
 import { source, within } from '@yaks/workerd/rate'
 import * as appAddress from './app-address.ts'
-import { opened as unseal, seal } from '@yaks/platform/token'
 import { foresee } from './unseen.ts'
 import { scheduleUse } from './used.ts'
 
@@ -321,104 +320,6 @@ let heard = (
 // the human VERSION stands in.
 let markOf = (env: Env) => env.CF_VERSION_METADATA?.id ?? VERSION
 
-// Which client a session is: `initialize` mints the session id with the
-// client's own name in front (`claude-ai~<seal>`), so every later POST says
-// which client it came from without a read, and every POST stays stateless.
-// A session minted before this, or a client that named nothing, is none.
-let minted = async (
-  info: unknown,
-  person: string,
-  secret: string | undefined,
-): Promise<string> => {
-  let name = String((info as { name?: unknown } | null)?.name ?? '')
-    .trim().replace(/\s+/g, '-')
-    .replace(/[^\w.-]/g, '')
-    .slice(0, 40)
-  let via = crypto.randomUUID()
-  let id = secret ? await seal('instrument', { person, via }, secret) : via
-  return name ? `${name}~${id}` : id
-}
-let clientOf = (session: string): string | undefined =>
-  session.includes('~') ? session.split('~')[0] : undefined
-
-// A session id supplies an instrument only when the kernel sealed it for
-// this authenticated person. Old or caller-invented ids still name their
-// streams and rosters; the credential supplies their writer instrument.
-let instrumentOf = async (
-  session: string,
-  person: string,
-  secret: string | undefined,
-) => {
-  if (!secret) return null
-  let instrument = await unseal<{ person: string; via: string }>(
-    'instrument',
-    session.slice(session.indexOf('~') + 1),
-    secret,
-  )
-  return instrument?.person == person && typeof instrument.via == 'string' &&
-      instrument.via
-    ? instrumentEid(instrument.via)
-    : null
-}
-
-let needsReach = (
-  rpc: Rpc,
-) => (rpc.method == 'initialize' ||
-  reads({ method: rpc.method }, 'resources') ||
-  reads({ method: rpc.method }, 'prompts') ||
-  rpc.method == 'completion/complete' ||
-  rpc.method == 'tools/call' &&
-    [
-      'graph_apply',
-      'graph_query',
-      'graph_show',
-      'graph_schema',
-      'graph_trash',
-      'search',
-      'code_mode',
-    ]
-      .includes(String(rpc.params?.name)))
-
-// The MCP server itself, built per request around the person the edge
-// verified: the caller's whole reach as one graph, the platform's tools on it
-// as a plugin, and the same `Authenticate` callback every other way into this
-// data uses — here it has already run, so it returns what the edge decided.
-//
-// It returns the handler and the tool list it is about to serve (T-34277): the
-// tool names, and the version naming them, which `initialize` records for this
-// session and every later call is compared against.
-let scopeFor = (rpc: Rpc) => {
-  let args = rpc.params?.arguments as Record<string, unknown> | undefined
-  if (
-    rpc.method != 'tools/call' || rpc.params?.name != 'graph_query' ||
-    typeof args?.q != 'string'
-  ) return
-  try {
-    return queryScope(
-      [args.q, ...(Array.isArray(args.filters) ? args.filters : [])].join('&'),
-    ).said
-  } catch (error) {
-    // The tool itself returns syntax errors through the ordinary refusal path.
-    if (!(error instanceof SyntaxError)) throw error
-  }
-}
-
-let agentOf = (auth: Caller, session: string) =>
-  auth.via == 'grant'
-    ? 'yak'
-    : auth.agent && auth.agent != UNNAMED
-    ? auth.agent
-    : agentCalled(undefined, clientOf(session)).name ?? UNNAMED
-
-let knockLane = (who: Caller, session: string) =>
-  who.via != 'session' && isEid(session)
-    ? identityEid('yak/knock-recipient', [
-      who.person,
-      who.spaceEid ?? who.space ?? '',
-      session.toLowerCase(),
-    ])
-    : undefined
-
 let knockInbox = (
   env: Env,
   who: Caller,
@@ -434,161 +335,6 @@ let knockInbox = (
     ids.some((id) => typeof id != 'string' || !id || id.length > 200)
   ) return json(400, { error: 'Give the IDs of the notices you received.' })
   return knocksAt(env, who.person, recipient, ids)
-}
-
-let observing = (
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  auth: Caller,
-  rpc: Rpc,
-  session?: string,
-) => {
-  if (!env.WIRE || auth.via == 'session' || rpc.method != 'tools/call') return
-  let meta = rpc.params?._meta as Record<string, unknown> | undefined
-  let connection = auth.connection ?? auth.grant ?? auth.agent ?? auth.via
-  let bound = binding(
-    auth.person,
-    connection,
-    meta?.[CONVERSATION_META],
-    session,
-  )
-  let named = () => {
-    let name = rpc.params?.name
-    return TOOLS.find((tool) => tool.name == name) ??
-      tier().find((tool) => tool.name == name)
-  }
-  let current: Invocation | undefined
-  let linked: ReturnType<typeof operatorLink>
-  let machine = activityMachine(meta?.[MACHINE_META])
-  let agent = meta?.[CLIENT_META] == 'yak' ? 'yak' : auth.agent ?? UNNAMED
-  let appArgument = (rpc.params?.arguments as { app?: unknown })?.app
-  let scoped = (typeof appArgument == 'string' && !!appArgument) ||
-    scopeFor(rpc)?.includes('/')
-  let apps = new Map<string, App>()
-  let onlyApp = () => apps.size == 1 ? apps.values().next().value : undefined
-  let remember = (app: App) => {
-    if (apps.size >= 2 || apps.has(app.eid)) return
-    apps.set(app.eid, app)
-    return true
-  }
-  let machineAt = async (spaceId: string) => {
-    let space = await dir.at(spaceId)
-    if (!space?.tunnel || space.trashed || space.tunnelTrashed) return
-    let { machine } = await import('./tunnel.ts')
-    let fetch = await machine(env, space.eid, auth.person, {
-      caller: 'connector',
-      own: true,
-    })
-    if (fetch) return { fetch, space: space.slug }
-  }
-  let destination: ReturnType<typeof machineAt> | undefined
-  let relay = (step: Activity, app: App) => {
-    if (
-      auth.via != 'oauth' || step.agent.toLowerCase() == 'yak' ||
-      step.operator
-    ) return
-    destination ??= machineAt(app.space)
-    background(
-      destination.then((at) => {
-        if (!at) return
-        let work = connectedWork(step, at.space)
-        if (work) return relayWork(at.fetch, work)
-      }).catch((error) => caught(error, { request: 'mcp activity relay' })),
-    )
-  }
-  let app = (app: App) => {
-    if (remember(app) && scoped && current && apps.size == 1) {
-      relay(step(current), app)
-    }
-  }
-  let on = (reach: Reach[], rows: Bundle[]) => {
-    let stores = new Set(
-      rows.flatMap((row) => Object.values(row._stores ?? {})),
-    )
-    for (let target of reach) {
-      if (stores.has(at(target))) remember(target.app)
-    }
-  }
-  let link = (call: string, space: string, open: unknown) => {
-    if (current?.call.entity.eid == call) linked = operatorLink(space, open)
-  }
-  let step = (invocation: Invocation, finished = false) => {
-    let app = onlyApp()
-    return {
-      ...activity(
-        invocation.call.entity.eid,
-        invocation.started,
-        agent,
-        bound,
-        invocation.tool ?? named(),
-        (invocation.call.call as { args?: Record<string, unknown> })?.args,
-        finished,
-      ),
-      ...machine ? { machine } : {},
-      ...app ? { app: { id: app.eid, name: app.slug } } : {},
-    }
-  }
-  let start = (invocation: Invocation) => {
-    let row = step(invocation)
-    current = invocation
-    return row
-  }
-  let settled = (
-    invocation: Invocation,
-    result: Outcome,
-    reach: Reach[] = [],
-  ) => {
-    if (result.state == 'returned' && !apps.size && reach.length) {
-      on(reach, result.answer)
-    }
-    let row = step(invocation, result.state == 'returned')
-    let start = linked && result.state == 'returned'
-      ? withOperator(row, auth.person, connection, linked)
-      : row
-    if (start.operator) delete start.app
-    let value =
-      (result.state == 'returned'
-        ? result.answer.find((row) =>
-          (row.output as { source?: string })?.source == start.id
-        )?.output
-        : undefined) as
-          | { value?: { running?: boolean; status?: string } }
-          | undefined
-    let status = value?.value?.status
-    let chat = start.tool == 'operator_chat' || start.tool == 'operator_run'
-    let accepted = value?.value?.running === true ||
-      chat && ['empty', 'pending', 'running'].includes(status ?? '') ||
-      ['conversation_start', 'conversation_send'].includes(start.tool)
-    let failure = result.state == 'refused'
-      ? 'refused' as const
-      : result.state == 'failed' || chat && status == 'failed'
-      ? 'failed' as const
-      : undefined
-    let outcome = result.state == 'refused'
-      ? refusedActivity(result.code)
-      : failure == 'failed'
-      ? 'Failed'
-      : result.state == 'accepted' || result.state == 'returned' && accepted
-      ? 'Accepted'
-      : result.state == 'returned'
-      ? answerActivity(start.tool, result.answer)
-      : 'Outcome unavailable'
-    let finished = { ...start, ended: Date.now(), outcome, failure }
-    background(
-      activityFinished(env, auth.person, finished)
-        .catch((error) => caught(error, { request: 'mcp activity finish' })),
-    )
-    let target = onlyApp()
-    if (target) relay(finished, target)
-  }
-  return { bound, link, start, settled, app }
-}
-
-let early = (observation: ReturnType<typeof observing>, outcome: Outcome) => {
-  observation?.settled({
-    call: { entity: { eid: mint() } },
-    started: Date.now(),
-  }, outcome)
 }
 
 // These are reads only. Authentication still finishes before any tool runs.
@@ -729,6 +475,14 @@ let retryAdvice =
       : undefined
   }
 
+// The MCP server itself, built per request around the person the edge
+// verified: the caller's whole reach as one graph, the platform's tools on it
+// as a plugin, and the same `Authenticate` callback every other way into this
+// data uses — here it has already run, so it returns what the edge decided.
+//
+// It returns the handler and the tool list it is about to serve (T-34277): the
+// tool names, and the version naming them, which `initialize` records for this
+// session and every later call is compared against.
 let serving = async (
   ctx: Ctx,
   session: string,
@@ -861,6 +615,28 @@ let serving = async (
     }),
   }
 }
+
+// What following a call (@yaks/platform/connector-activity) is lent.
+let watching = (
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  person: string,
+): Watching => ({
+  tool: (name) =>
+    TOOLS.find((tool) => tool.name == name) ??
+      tier().find((tool) => tool.name == name),
+  machine: async (id) => {
+    let space = await dir.at(id)
+    if (!space?.tunnel || space.trashed || space.tunnelTrashed) return
+    let { machine } = await import('./tunnel.ts')
+    let fetch = await machine(env, space.eid, person, {
+      caller: 'connector',
+      own: true,
+    })
+    if (fetch) return { fetch, space: space.slug }
+  },
+  finished: (step) => activityFinished(env, person, step),
+})
 
 // What the person's Wire has for this result, asked beside the tool.
 // The Wire forgets a notice only when a result carries it.
@@ -1141,7 +917,14 @@ let served = async (
     ...agent ? { agent } : {},
     ...withholds ? { withholds } : {},
   }
-  let observation = observing(env, base, who, rpc, instrument || undefined)
+  let observation = env.WIRE
+    ? observing(
+      watching(env, base, auth.person),
+      who,
+      rpc,
+      instrument || undefined,
+    )
+    : undefined
   let wrong = misread(rpc)
   if (wrong) {
     early(observation, { state: 'refused', code: wrong.code })
