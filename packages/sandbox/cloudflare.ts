@@ -647,6 +647,7 @@ let writeFile = async (
   encoding?: 'base64',
 ) => {
   let dir = path.slice(0, path.lastIndexOf('/'))
-  if (dir) await box.mkdir(dir, { recursive: true })
+  // The working directory always stands, so a file in it is one round trip.
+  if (dir && dir != CWD) await box.mkdir(dir, { recursive: true })
   await box.writeFile(path, content, encoding ? { encoding } : undefined)
 }

@@ -373,7 +373,7 @@ let methods: Array<{ method: keyof Box; args: unknown[]; result: unknown }> = [
   },
   {
     method: 'writeFile',
-    args: ['a', 'café', undefined],
+    args: ['/workspace/a', 'café', undefined],
     result: 'written',
   },
   {
