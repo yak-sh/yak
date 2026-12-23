@@ -7,7 +7,7 @@ import { jittered } from '@yaks/durable-object/resets'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
 import { line } from '@yaks/query'
-import { appCopyOf, copyOf } from './directory-copy.ts'
+import { appCopyOf, copyOf } from '@yaks/platform/directory-copy'
 import {
   type App,
   type GitStorage,
@@ -15,15 +15,14 @@ import {
   type Space,
 } from '@yaks/platform/directory-types'
 import {
+  appRoleReviewers,
   type Directory,
   directory,
   releaseOf,
   served,
   storeAt,
 } from '@yaks/platform/directory'
-import { idOf } from '@yaks/platform/listing'
 import { storeName } from '@yaks/platform/names'
-import type { Row } from '@yaks/platform/directory-row'
 import type { Host as HostEnv } from '@yaks/platform/host'
 import {
   fetch as door,
@@ -172,30 +171,6 @@ export let appRoleFor = async (
   let grants = await dir.appGrants(app, person)
   return appRoleStanding(env, space, app, seat, grants.map((g) => g.access))
 }
-
-let roleReviewersOf = (rows: readonly (Bundle | Row)[]) => {
-  let settings = new Map<string, Map<string, string>>()
-  for (let row of rows) {
-    let rule = row.app_role_review as Row['app_role_review']
-    if (!rule) continue
-    let reviewer = rule.operator ? 'operator' : rule.person && idOf(rule.person)
-    if (!reviewer) continue
-    let app = idOf(rule.app)
-    let roles = settings.get(app) ?? new Map()
-    roles.set(rule.role, reviewer)
-    settings.set(app, roles)
-  }
-  return settings
-}
-
-/** One directory read gets the configured reviewers of all the named apps. */
-export let appRoleReviewers = async (
-  dir: Pick<Directory, 'read'>,
-  apps: readonly string[],
-): Promise<Map<string, Map<string, string>>> =>
-  roleReviewersOf(
-    apps.length ? await dir.read(line`.app_role_review.app=${[...apps]}`) : [],
-  )
 
 /** The reviewer a proposal can still reach. An empty setting opens it to owners. */
 export let appRoleReviewer = async (

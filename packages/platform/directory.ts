@@ -1517,6 +1517,30 @@ let listedIn = (rows: ReadRow[], seats: Seat[], viewer: string): Listing => {
   }
 }
 
+let roleReviewersOf = (rows: readonly (Bundle | Row)[]) => {
+  let settings = new Map<string, Map<string, string>>()
+  for (let row of rows) {
+    let rule = row.app_role_review as Row['app_role_review']
+    if (!rule) continue
+    let reviewer = rule.operator ? 'operator' : rule.person && idOf(rule.person)
+    if (!reviewer) continue
+    let app = idOf(rule.app)
+    let roles = settings.get(app) ?? new Map()
+    roles.set(rule.role, reviewer)
+    settings.set(app, roles)
+  }
+  return settings
+}
+
+/** One directory read gets the configured reviewers of all the named apps. */
+export let appRoleReviewers = async (
+  dir: Pick<Directory, 'read'>,
+  apps: readonly string[],
+): Promise<Map<string, Map<string, string>>> =>
+  roleReviewersOf(
+    apps.length ? await dir.read(line`.app_role_review.app=${[...apps]}`) : [],
+  )
+
 // Every read carries the directory's revision. The app and the homes it borrows
 // from select declarations written by one directory commit.
 // Address lookups select one app, routing the app and the front page; the
