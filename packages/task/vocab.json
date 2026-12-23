@@ -395,7 +395,7 @@
         },
         "limit": {
           "type": "number",
-          "description": "Maximum results.",
+          "description": "Maximum results (default 50, with a line saying how many match).",
           "short": "n"
         }
       },

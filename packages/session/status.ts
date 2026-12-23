@@ -509,13 +509,27 @@ export let sessionStatus = {
     let waiting = !background ? lit(false) : few
       ? exists(select({
         cols: [lit(1)],
-        from: table('tool_async', 'p'),
-        joins: [{
-          ...cross(table('entry', 'pe')),
-          on: eq(col('entity', 'p'), col('entity', 'pe')),
-        }],
+        // One session's calls are sought between its first and last entries,
+        // so a long transcript is not walked. Over every open session those
+        // spans overlap, each holding most of the store's background calls,
+        // so there each session's own entries are walked instead.
+        ...one
+          ? {
+            from: table('tool_async', 'p'),
+            joins: [{
+              ...cross(table('entry', 'pe')),
+              on: eq(col('entity', 'p'), col('entity', 'pe')),
+            }],
+          }
+          : {
+            from: table('entry', 'pe'),
+            joins: [{
+              ...cross(table('tool_async', 'p')),
+              on: eq(col('entity', 'p'), col('entity', 'pe')),
+            }],
+          },
         where: and(
-          within(owner, col('entity', 'p')),
+          ...one ? [within(owner, col('entity', 'p'))] : [],
           eq(col('session', 'pe'), owner),
           unanswered('p'),
         ),

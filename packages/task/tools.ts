@@ -18,10 +18,11 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
+import { reduced } from '@yaks/graph/read'
 import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Refused } from '@yaks/graph/errors'
-import { conjoin, type Line, line, whole } from '@yaks/query'
+import { conjoin, type Line, line, parse, whole } from '@yaks/query'
 import { taskText } from './text.ts'
 import { linking } from '@yaks/edge'
 
@@ -78,6 +79,44 @@ export let listing = (query?: unknown, limit?: unknown): Line =>
     limit == null ? '' : line`.limit=${Number(limit)}`,
     '*',
   ))
+
+/** How many tasks a listing that names no limit answers. A task comes whole,
+ * so thousands of them take seconds to read and nobody reads them. */
+export let PAGE = 50
+
+// What a query says of its own window or shape, which a listing leaves alone.
+let WINDOWED = new Set(['limit', 'count', 'distinct', 'tally'])
+
+// The tasks a call lists. One that names no limit is answered its first PAGE,
+// newest first unless it says an order, and told how many more there are.
+let listed = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
+  let { query, limit } = argsOf(call)
+  let said = String(query ?? '').trim()
+  let clauses = said ? parse(said).clauses : []
+  if (limit != null || clauses.some((c) => WINDOWED.has(c.kind))) {
+    return await graph.read(listing(said, limit))
+  }
+  let newest = graph.vocab.prop('created', 'at') &&
+    !clauses.some((c) => c.kind == 'order')
+  let asked = said || '.task.status=open'
+  let found = await graph.read(
+    listing(newest ? conjoin(asked, '.order=-created.at') : asked, PAGE),
+  )
+  if (found.length < PAGE) return found
+  let { count } = reduced(
+    'count',
+    await graph.rows(whole(conjoin('.task', asked, '.count'))),
+  ) as { count: number }
+  if (count <= found.length) return found
+  return [...found, {
+    entity: { eid: '$said' },
+    content: {
+      body: `${found.length} of ${count} tasks. Give a limit for more, ` +
+        'or a query to narrow them.',
+    },
+    output: { source: call.entity.eid },
+  }]
+}
 
 type Args = Record<string, unknown>
 
@@ -358,8 +397,7 @@ export let runs = (): Runs => ({
 
   task_new: (call): Bundle[] => plans(argsOf(call)),
 
-  task_list: (call, graph) =>
-    graph.read(listing(argsOf(call).query, argsOf(call).limit)),
+  task_list: listed,
 
   task_update: (call, graph) => updates(argsOf(call), graph),
 })

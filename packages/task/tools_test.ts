@@ -4,7 +4,7 @@ import { type Bundle, type Comp, type Graph, Stale, token } from '@yaks/graph'
 import { statusOf } from './words.ts'
 import { Refused } from '@yaks/graph/errors'
 import { store, team, teamGraph } from './testing.ts'
-import { listing, runs } from './tools.ts'
+import { listing, PAGE, runs } from './tools.ts'
 import { line } from '@yaks/query'
 
 // The runs, built the way a host builds them: a facet is a factory.
@@ -409,4 +409,30 @@ test('a long title with its own body keeps both whole', async () => {
     title: whole,
     body: 'Use the latest plan.',
   })
+})
+
+test('a listing with no limit answers the newest page and says how many match', async () => {
+  let { g } = teamGraph()
+  let add = (n: number) =>
+    g.apply(Array.from({ length: n }, (_, i) => ({
+      entity: { eid: `n${n}-${i}` },
+      task: {},
+      doc: { title: `task ${i}` },
+    })))
+  let list = async (args: Record<string, unknown>) =>
+    await tools.task_list!(
+      { entity: { eid: 'c1' }, call: { args } },
+      g,
+    ) as Bundle[]
+  await add(PAGE)
+  assertEquals((await list({})).length, PAGE)
+  await add(3)
+  let page = await list({})
+  assertEquals(page.length, PAGE + 1)
+  assertEquals(
+    String(comp(page.at(-1)!, 'content').body).split('.')[0],
+    `${PAGE} of ${PAGE + 3} tasks`,
+  )
+  assertEquals((await list({ limit: 1000 })).length, PAGE + 3)
+  assertEquals((await list({ query: '.task .limit=52' })).length, 52)
 })

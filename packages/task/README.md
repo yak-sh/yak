@@ -441,8 +441,10 @@ contents.
 ### Listing and lookup
 
 `task_list` always includes `.task`, combines it with the caller's query using
-`&`, and defaults to `.task.status=open`. Every store reads that computed status
-from the vocabulary, as described above.
+`&`, and defaults to `.task.status=open`. A call that names no limit, as an
+argument or in its query, is answered the 50 newest and a line saying how many
+match. Every store reads that computed status from the vocabulary, as described
+above.
 
 The tools can write `doc` and `filed` without importing their packages because
 bundles are plain data. Load `@yaks/doc` and `@yaks/project` to keep those

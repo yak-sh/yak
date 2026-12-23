@@ -195,3 +195,42 @@ test('a transcript with no ask does not pay for its earlier calls', async () => 
   let plain = await prosed(), worked = await called()
   ok(worked < plain * 1.2, `${plain} VM steps of prose, ${worked} of calls`)
 })
+
+// Open sessions at rest whose entries begin before, and end after, `calls`
+// background calls of a session that has ended.
+let around = async (calls: number) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab, { derived: sessionDerived(vocab) })
+  s.install()
+  let g = graph({ storage: s, vocab })
+  let open = Array.from({ length: 10 }, (_, n) => `open${n}`)
+  let trusted = { trusted: true }
+  await g.apply([
+    ...open.map((eid) => ({ entity: { eid }, session: {} })),
+    { entity: { eid: 'busy' }, session: { ended: true } },
+    ...open.flatMap((t) => turn(t, 0).slice(0, 2)),
+  ], trusted)
+  await g.apply(
+    Array.from({ length: calls }, (_, i) => ({
+      entity: { eid: `call-${i}` },
+      entry: { session: 'busy', seq: i + 1 },
+      call: {},
+      tool_async: {},
+    })),
+    trusted,
+  )
+  await g.apply(open.map((t) => turn(t, 0)[2]), trusted)
+  let query = line`.session.status=running .fields=entity.eid`
+  await g.read(query)
+  return async () => {
+    let before = steps()
+    equal(await g.read(query), [])
+    return steps() - before
+  }
+}
+let quiet = await around(10), crowded = await around(1000)
+
+test("filtering open sessions does not read other sessions' background calls", async () => {
+  let few = await quiet(), many = await crowded()
+  ok(many < few * 1.2, `${few} VM steps beside 10 calls, ${many} beside 1000`)
+})
