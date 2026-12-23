@@ -128,8 +128,8 @@ The **mount** is the path yaks.app serves an app under: its slug, or what
 `x-yak-mount` says. `@yaks/store/request` reads it. `relative(request)` is the
 request with its path below the mount, keeping its body, and `address(request)`
 the public URL the person asked for. `root(request)` is the app's public root,
-for links and payment returns, and `signIn(page)` the sign-in URL that returns
-there.
+for links and payment returns. `signIn(request)` is the app's own sign-in page,
+which returns to the address asked, or to the page named second.
 
 ```ts
 import { address, relative, root, signIn } from '@yaks/store/request'
@@ -144,7 +144,7 @@ equal(new URL(request.url).pathname, '/list')
 equal(address(request).href, 'https://ada.yaks.app/recipes/list')
 equal(root(request).href, 'https://ada.yaks.app/recipes/')
 equal(
-  signIn(root(request)),
-  'https://yaks.app/login?return=https%3A%2F%2Fada.yaks.app%2Frecipes%2F',
+  signIn(request),
+  'https://ada.yaks.app/recipes/_yaks/signin?return=https%3A%2F%2Fada.yaks.app%2Frecipes%2Flist',
 )
 ```

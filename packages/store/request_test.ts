@@ -1,15 +1,49 @@
 import { equal, test } from '@yaks/testing'
-import { address, relative, signIn } from './request.ts'
+import { address, relative, root, signIn } from './request.ts'
 
-test('signing in hands the person back to the public page they asked for', () => {
-  let page = address(relative(
-    new Request('https://print.example/studio/new?x=1', {
-      headers: { 'x-yak-mount': '/', 'x-yak-app': 'preview' },
-    }),
-  ))
+let asked = (url: string, headers: Record<string, string>) =>
+  relative(new Request(url, { headers }))
+
+test('signing in is on the app’s own page and returns to the address asked', () => {
+  let cases: [string, Record<string, string>, string][] = [
+    [
+      'https://print.example/studio/new?x=1',
+      { 'x-yak-mount': '/', 'x-yak-app': 'preview' },
+      'https://print.example/_yaks/signin',
+    ],
+    [
+      'https://ada.yaks.app/preview/studio/new?x=1',
+      { 'x-yak-app': 'preview' },
+      'https://ada.yaks.app/preview/_yaks/signin',
+    ],
+    [
+      'https://yaks.app/studio/new?x=1',
+      { 'x-yak-mount': '/', 'x-yak-app': 'site' },
+      'https://yaks.app/login',
+    ],
+  ]
+  for (let [url, headers, page] of cases) {
+    let to = new URL(signIn(asked(url, headers)))
+    equal(to.origin + to.pathname, page)
+    equal(to.searchParams.get('return'), url)
+  }
+})
+
+test('signing in returns to a page named for it', () => {
+  let request = asked('https://print.example/api/order', {
+    'x-yak-mount': '/',
+  })
+  let to = new URL(signIn(request, root(request)))
+  equal(to.pathname, '/_yaks/signin')
+  equal(to.searchParams.get('return'), 'https://print.example/')
+})
+
+// What a released Worker calls, with no request to read the app's root from.
+test('signing in from a page alone is yaks.app’s login', () => {
+  let page = address(asked('https://print.example/studio', {}))
   let to = new URL(signIn(page))
   equal(to.origin + to.pathname, 'https://yaks.app/login')
-  equal(to.searchParams.get('return'), 'https://print.example/studio/new?x=1')
+  equal(to.searchParams.get('return'), 'https://print.example/studio')
 })
 
 test('mount normalization preserves legacy capability query and request body', async () => {

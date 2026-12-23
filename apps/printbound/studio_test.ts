@@ -10,7 +10,7 @@ import { type Page, start } from './desk.ts'
 let html = (await Deno.readTextFile(new URL('./studio.html', import.meta.url)))
   .replace(
     '<!--mast-->',
-    '<a data-account href="https://yaks.app/login">Sign in to order</a>',
+    '<a data-account href="https://fixture.test/_yaks/signin">Sign in to order</a>',
   )
 let NEW = '00000000-0000-4000-8000-000000000001'
 let AT = 'https://fixture.test/studio'
@@ -190,7 +190,7 @@ studio(
   await desk(),
   async (d) => {
     let fresh = d.account()
-    equal(fresh.origin + fresh.pathname, 'https://yaks.app/login')
+    equal(fresh.origin + fresh.pathname, 'https://fixture.test/_yaks/signin')
     equal(fresh.searchParams.get('return'), `${AT}/new/${NEW}`)
     equal(d.bound, ['book:' + NEW])
     await d.go('/book/b')

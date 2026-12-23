@@ -5,7 +5,7 @@
 // The app is private, so a visitor has only what this door hands over.
 import { type ComponentChildren, h } from 'preact'
 import type { Binding } from '@yaks/store'
-import { address, root, signIn } from '@yaks/store/request'
+import { root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
 import { draw, framed, type Framing, Head, pageFile } from './site/frame.ts'
 import { Home, HomeHead } from './site/home.ts'
@@ -144,9 +144,7 @@ let answers: Record<
   studio: (files, base, request) =>
     filed(files, base, 'studio.html', {
       studio: true,
-      signIn: request.headers.has('x-yak-person')
-        ? undefined
-        : signIn(address(request)),
+      signIn: request.headers.has('x-yak-person') ? undefined : signIn(request),
     }),
   [MAKE]: (files, base) => intakePage(files, base),
   [SEND]: (files, base) =>

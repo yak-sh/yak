@@ -33,11 +33,25 @@ export let address = (request: Request): URL =>
 export let root = (request: Request): URL =>
   new URL(mounted(request), address(request))
 
-/** Where a person signs in to yaks.app and is handed back to `page`. On an
- * app's own domain the platform asks their consent and hands that host a
- * sign-in of its own, since the platform's cookie never rides there. */
-export let signIn = (page: string | URL): string => {
-  let to = new URL('https://yaks.app/login')
-  to.searchParams.set('return', String(page))
+/** Where a visitor signs in: the app's own sign-in page, `_yaks/signin` under
+ * its root, which hands them back to `page`, by default the address they asked
+ * for. It returns only to a page on the same host. An app on yaks.app's own
+ * host uses yaks.app's login.
+ *
+ * Code released with `signIn(page)` still works: a page does not say where its
+ * app is mounted, so it goes to yaks.app's login, which hands them back too. */
+export let signIn = (
+  from: Request | string | URL,
+  page?: string | URL,
+): string => {
+  let asked = from instanceof Request ? from : null
+  let own = asked && new URL('_yaks/signin', root(asked))
+  let to = own && own.hostname != 'yaks.app'
+    ? own
+    : new URL('https://yaks.app/login')
+  to.searchParams.set(
+    'return',
+    String(page ?? (asked ? address(asked) : from)),
+  )
   return to.href
 }

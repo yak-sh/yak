@@ -20,7 +20,7 @@ test('a buyer back from checkout with no session here signs in and returns to th
   equal(res.status, 303)
   equal(
     res.headers.get('location'),
-    'https://yaks.app/login?return=' +
+    'https://printbound.net/_yaks/signin?return=' +
       encodeURIComponent(`https://printbound.net/receipt?order=${order}`),
   )
   equal((await asked('POST')).status, 403)

@@ -3,7 +3,7 @@ import { Button, Card, Notice } from '@yaks/ui/parts'
 import { type Order, progress, said, settled } from '@yaks/print/fulfillment'
 import { store } from '@yaks/store'
 import { seller } from './request.ts'
-import { address, root, signIn } from '@yaks/store/request'
+import { root, signIn } from '@yaks/store/request'
 import { caller, commands } from '@yaks/print/service'
 import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
@@ -32,7 +32,7 @@ export let receiptPage = async (
   // this domain yet: they sign in and come back to this receipt.
   if (!who.person) {
     return ['GET', 'HEAD'].includes(request.method)
-      ? Response.redirect(signIn(address(request)), 303)
+      ? Response.redirect(signIn(request), 303)
       : denied()
   }
   let [order] = await store(env.APP).query<Order>(`.entity.eid=${id}`)
