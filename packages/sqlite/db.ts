@@ -12,7 +12,7 @@ import * as io from '@yaks/file/io'
 // this.
 
 import { engine } from '#platform'
-import { type Driver, render } from '@yaks/sql'
+import { type Driver, render, type Stmt } from '@yaks/sql'
 import { writing } from '@yaks/sql/core'
 import { chunked, driver } from './native.ts'
 import { checkpoint } from './checkpoint.ts'
@@ -127,6 +127,42 @@ export let filled = (d: Driver, wal: number): () => boolean => {
   }
 }
 
+// Whether a statement leaves the WAL as it was: a query, a setting read, or a
+// transaction's edge. Anything else may have written.
+let still = (s: Stmt): boolean =>
+  s.t == 'raw'
+    ? !!s.origin && still(s.origin)
+    : s.t == 'pragma'
+    ? s.value === undefined
+    : [
+      'select',
+      'compound',
+      'begin',
+      'savepoint',
+      'commit',
+      'release',
+      'rollback',
+    ].includes(s.t)
+
+/** Whether to ask for a checkpoint after each statement, told once it ran and
+ * whether a transaction is still open. `full` looks at the WAL file, so it is
+ * asked only once a write has ended since it last said no: most transactions
+ * only read, and a read grows no WAL. A WAL found full is asked about again
+ * until it is cut back, and so is the one a connection opens on. */
+export let due = (
+  full: () => boolean,
+): (s: Stmt, inside: boolean) => boolean => {
+  let wrote = true
+  return (s, inside) => {
+    wrote ||= !still(s)
+    if (
+      !wrote || inside ||
+      !(s.t == 'commit' || s.t == 'release' || writing(s))
+    ) return false
+    return wrote = full()
+  }
+}
+
 // WAL mode with WAL's crash-safe pairing `synchronous = normal`, a WAL of `wal`
 // bytes, and its checkpoints on ./checkpoint.ts's thread.
 let logged = (d: Opened, path: string, wal: number) => {
@@ -155,14 +191,11 @@ let logged = (d: Opened, path: string, wal: number) => {
   // size, read after a statement that committed.
   set('wal_autocheckpoint', 0)
   let checkpoints = checkpoint(path)
-  let full = filled(d, wal)
+  let asks = due(filled(d, wal))
   let query = d.query
   d.query = (s) => {
     let rows = query(s)
-    if (
-      (s.t == 'commit' || s.t == 'release' || writing(s)) &&
-      !d.inTransaction?.() && full()
-    ) checkpoints.run()
+    if (asks(s, !!d.inTransaction?.())) checkpoints.run()
     return rows
   }
   let close = d.close

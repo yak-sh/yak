@@ -3,9 +3,19 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
-import { as, col, insert, isNull, lit, scan, select, val } from '@yaks/sql'
+import {
+  as,
+  col,
+  insert,
+  isNull,
+  lit,
+  scan,
+  select,
+  table,
+  val,
+} from '@yaks/sql'
 import { open as checkpointing } from './checkpoint_worker.ts'
-import { filled, open } from './db.ts'
+import { due, filled, open } from './db.ts'
 
 let value = (v: number) => select({ cols: [as(val(v), 'value')] })
 
@@ -207,6 +217,36 @@ let scratch = () => {
   let sql = open(':memory:')
   return { ...sql, [Symbol.dispose]: sql.close }
 }
+
+test('the WAL is looked at once a write ends, and not after a read', () => {
+  let looks = 0, size = false
+  let asks = due(() => (looks++, size))
+  let ran = (...said: Parameters<typeof asks>[0][]) => {
+    looks = 0
+    let asked = said.map((s, i) => asks(s, i < said.length - 1))
+    return [looks, asked.at(-1)]
+  }
+  let read = select({ cols: [col('x')], from: table('t') })
+  let write = insert('t', { x: 1 })
+  // What the connection opened on is looked at once.
+  assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [1, false])
+  assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [0, false])
+  assertEquals(ran({ t: 'begin' }, write, read, { t: 'commit' }), [1, false])
+  assertEquals(ran(write), [1, false])
+  assertEquals(
+    ran({ t: 'begin' }, { t: 'drop', kind: 'table', name: 't' }, {
+      t: 'commit',
+    }),
+    [1, false],
+  )
+  // A full one is asked about until it is cut back.
+  size = true
+  assertEquals(ran(write), [1, true])
+  assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [1, true])
+  size = false
+  assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [1, false])
+  assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [0, false])
+})
 
 test('a WAL past its mark is seen through a symlink to the file', () => {
   let dir = Deno.makeTempDirSync()
