@@ -136,13 +136,14 @@ environment names another, or with no value runs it here. `deno task test` and
 seconds. `bin/elsewhere.ts` says how a run gets there and back.
 
 `deno task install` writes `~/.deno/bin/yak`, a shim that runs
-`deno run -A --config deno.json packages/cli/yak.ts` in this checkout, so every
-edit runs at once and nothing needs reinstalling.
-`deno run -A packages/cli/yak.ts serve` from the checkout does the same without
-the shim. Installing from jsr.io writes the same `~/.deno/bin/yak`, so the last
-install wins: a "newer than the specified minimum dependency date" error means
-the published `yak` is the one running, and `deno task install` in the checkout
-puts the checkout's back.
+`deno run -A --config deno.json packages/cli/yak.ts` in this checkout, so
+nothing needs reinstalling after an edit. The shim first offers the line to a
+running `yak serve`, which answers with the code it started with: `yak restart`
+gives it your edits. `deno run -A packages/cli/yak.ts serve` from the checkout
+does the same without the shim. Installing from jsr.io writes the same
+`~/.deno/bin/yak`, so the last install wins: a "newer than the specified minimum
+dependency date" error means the published `yak` is the one running, and
+`deno task install` in the checkout puts the checkout's back.
 
 ## License
 

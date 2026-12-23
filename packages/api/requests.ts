@@ -42,6 +42,16 @@ let closing = () =>
 export let cutOf = (request: Request): AbortSignal | undefined =>
   cuts.get(request)
 
+/** `inner`, a call a handler makes of its own host to answer `outer`: the
+ * listener lets it go, cuts it and waits for it as it does `outer`. */
+export let within = (outer: Request, inner: Request): Request => {
+  for (let kept of [owners, readers, cuts] as WeakMap<Request, unknown>[]) {
+    let held = kept.get(outer)
+    if (held) kept.set(inner, held)
+  }
+  return inner
+}
+
 /** A cancelled read has no caller waiting for its answer. A write remains
  * admitted even if its connection goes away after the body was received. */
 export let receive = async <T>(

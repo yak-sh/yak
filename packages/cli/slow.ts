@@ -8,7 +8,7 @@ export let shortLived = (tool: Pick<Declared, 'roles' | 'longRunning'>) =>
 
 // These commands spend their duration waiting for a remote operation or for a
 // change to go live rather than doing local work themselves.
-let waiting = (name: string, args: Record<string, unknown>): boolean => {
+export let waiting = (name: string, args: Record<string, unknown>): boolean => {
   switch (name) {
     case 'session_listen':
     case 'session_wait':

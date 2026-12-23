@@ -473,6 +473,16 @@ let composed = async (
   if (load == facet && !uses.has('@yaks/egress')) {
     config = { ...config, plugins: [...config.plugins ?? [], '@yaks/egress'] }
   }
+  // A web runs the command lines typed at this config (./routes.ts).
+  if (load == facet && roles.includes('web') && opts.path) {
+    config = {
+      ...config,
+      plugins: [
+        ...config.plugins ?? [],
+        { use: '@yaks/cli', with: { config: opts.path } },
+      ],
+    }
+  }
   let platformOperations = roles.includes('effects')
     ? (await import('./platform_effects.ts')).platformEffects
     : undefined

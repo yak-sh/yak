@@ -141,7 +141,11 @@ let table = async (
   let place = c.config ?? c.host
   return commands.map((command) => ({
     ...(command.name == 'graph_apply'
-      ? restorable(command, async (args, c) => (await local()).restore(args, c))
+      ? restorable(
+        command,
+        async (args, c) =>
+          c.server ? c.server.leave() : (await local()).restore(args, c),
+      )
       : command),
     place,
   }))

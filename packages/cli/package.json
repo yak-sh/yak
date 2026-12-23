@@ -19,7 +19,8 @@
     "./terminal": "./terminal.ts",
     "./dependencies": "./dependencies.ts",
     "./vault": "./vault.ts",
-    "./hidden": "./hidden.ts"
+    "./hidden": "./hidden.ts",
+    "./routes": "./routes.ts"
   },
   "runs": {
     ".": [
@@ -62,6 +63,9 @@
       "node"
     ],
     "./hidden": [
+      "node"
+    ],
+    "./routes": [
       "node"
     ]
   },

@@ -15,7 +15,7 @@ import { type Declarations, declarations } from './declarations.ts'
 import { prepare } from './prepare.ts'
 import type { Command, Ctx } from './run.ts'
 import { traceCommand } from './trace_control.ts'
-import { shortLived, slow } from './slow.ts'
+import { shortLived, slow, waiting } from './slow.ts'
 import { warm } from './warm.ts'
 import { restartAfter, withRestart } from './land.ts'
 import { nounsIn } from '@yaks/vocab/runtime'
@@ -49,9 +49,17 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
   ) => prepare(config, command, selected, !c.json)
   let tools = said.tools.map((declared) => {
     let run = async (args: Record<string, unknown>): Promise<number> => {
+      let files = Object.keys(fileFields(declared.inputSchema ?? {})).length
+      // A file is its reader's to open, and a wait keeps the process its
+      // caller can stop.
+      if (
+        c.server &&
+        (files || !shortLived(declared) || waiting(declared.name, args))
+      ) return c.server.leave()
       let plugin = said.owners[declared.name]
       let control = said.controls.find((v) => v.plugin == plugin)?.value
       if (control?.tools?.includes(declared.name)) {
+        if (c.server) return c.server.leave()
         let cli = await subpath<CliFacet>(plugin, 'cli')
         let code = await cli?.tools?.[declared.name]?.(args, {
           ...c,
@@ -62,9 +70,9 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
         })
         if (code !== undefined) return code
       }
-      let code = await warm(c, config, declared, args)
+      let code = await warm(c, config, declared, args, c.server?.fetch)
       if (code !== undefined) return code
-      let files = Object.keys(fileFields(declared.inputSchema ?? {})).length
+      if (c.server) return c.server.leave()
       let tool = files
         ? { ...declared, roles: [...declared.roles ?? [], 'web'] as const }
         : declared
@@ -116,12 +124,15 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
       },
     }))
   )
+  // A control of this terminal runs in the process that holds it.
+  let held = (command: Command): Command =>
+    c.server ? { ...command, run: c.server.leave } : command
   return [
-    traceCommand(config),
-    ...controls,
+    held(traceCommand(config)),
+    ...controls.map(held),
     ...tools.map((tool) =>
       tool.name == 'land' && said.owners.land == '@yaks/git'
-        ? withRestart(tool, restartAfter(config, c.config!))
+        ? withRestart(tool, c.server?.leave ?? restartAfter(config, c.config!))
         : tool
     ),
   ]

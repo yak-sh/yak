@@ -23,6 +23,11 @@ deno run -A "$root/bin/sqlite.ts" shell >/dev/null
 mkdir -p "$bin"
 # The copied config a `deno install -g` of this CLI left behind.
 rm -rf "$bin/.yak"
+# A line is first handed to the `yak serve` running over its graph
+# (packages/cli/line.ts), which answers most of them: that client loads no
+# config and no module, so it is over before the CLI would have started. Its
+# exit code 75 says nothing ran, and the CLI starts, in the shim's own process.
+#
 # A command checks node_modules against the lockfile only when the lockfile is
 # newer than pnpm's record of its last install, which the check moves forward
 # when they agree: otherwise every command would start a second Deno first.
@@ -30,6 +35,9 @@ rm -rf "$bin/.yak"
 # goes to stderr: stdout is the command's answer.
 cat >"$bin/yak" <<EOF
 #!/bin/sh
+YAK_PARENT=\$PPID deno run -q -A --no-config '$root/packages/cli/line.ts' "\$@"
+code=\$?
+[ \$code = 75 ] || exit \$code
 [ '$root/node_modules/.pnpm/lock.yaml' -nt '$root/pnpm-lock.yaml' ] ||
   deno run -q -A --config '$root/deno.json' '$root/bin/workspace-dependencies.ts' >&2 || exit \$?
 exec deno run -q -A --config '$root/deno.json' '$root/packages/cli/yak.ts' "\$@"

@@ -1,0 +1,136 @@
+/// <reference lib="deno.ns" />
+// A command line handed to the server running over its graph: the client's own
+// `ask`, over a connection held in memory, to the route a composed web host
+// answers it at.
+import { equal, ok, test, throws } from '@yaks/testing'
+import { compose } from './host.ts'
+import { read } from './config.ts'
+import { ask, type Line, placed, type Wire } from './line.ts'
+
+let dir = await Deno.makeTempDir()
+let config = `${dir}/yak.json`
+await Deno.writeTextFile(
+  config,
+  JSON.stringify({
+    db: './yak.db',
+    port: 1,
+    duties: false,
+    plugins: [
+      '@yaks/api',
+      '@yaks/mcp',
+      '@yaks/kernel',
+      '@yaks/provenance',
+      '@yaks/id',
+      '@yaks/doc',
+      '@yaks/edge',
+      '@yaks/project',
+      '@yaks/task',
+      '@yaks/session',
+      '@yaks/process',
+    ],
+  }),
+)
+let host = await compose(read(config), ['graph', 'web'], undefined, {
+  path: config,
+})
+let eid = crypto.randomUUID()
+await host.graph.apply([{ entity: { eid }, doc: { title: 'Fix ü' }, task: {} }])
+let { db } = placed(JSON.parse(await Deno.readTextFile(config)), config)!
+
+let line = (argv: string[], more: Partial<Line> = {}): Line => ({
+  argv: ['--config', config, ...argv],
+  cwd: dir,
+  ms: 0,
+  env: { HOME: dir },
+  ...more,
+})
+
+// A server's end of one connection. `lose` drops it before or after the body
+// is read.
+let wire = (lose?: 'before' | 'after'): Wire => {
+  let sent = ''
+  let out: Uint8Array[] = []
+  let asked = false
+  return {
+    write: (bytes) => {
+      sent += new TextDecoder().decode(bytes)
+      return Promise.resolve(bytes.length)
+    },
+    read: async (into) => {
+      if (!out.length) {
+        let [head, body] = sent.split(/\r\n\r\n(.*)/s)
+        if (!asked) {
+          if (lose == 'before') return null
+          asked = true
+          out.push(new TextEncoder().encode('HTTP/1.1 100 Continue\r\n\r\n'))
+        } else if (body && lose != 'after') {
+          sent = ''
+          let headers = head.split('\r\n').slice(1).map((h) => h.split(': '))
+          let answer = await host.handler!(
+            new Request('http://localhost/command', {
+              method: 'POST',
+              headers: headers as [string, string][],
+              body,
+            }),
+          )
+          let said = new Uint8Array(await answer.arrayBuffer())
+          out.push(
+            new TextEncoder().encode(
+              `HTTP/1.1 ${answer.status} X\r\ncontent-length: ${said.length}\r\n\r\n`,
+            ),
+            said,
+          )
+        } else return null
+      }
+      let next = out.shift()!
+      into.set(next)
+      return next.length
+    },
+  }
+}
+
+let shown = await ask(wire(), db, line(['graph', 'show', eid, '--json']))
+
+test('the server runs a line and says what it printed', () => {
+  equal(shown?.code, 0)
+  equal(shown?.said.map(([fd]) => fd), [1])
+  equal(JSON.parse(shown!.said[0][1]).result[0].doc.title, 'Fix ü')
+})
+
+test('a line the server cannot run whole is left, with nothing run', async () => {
+  let left: [string, Line][] = [
+    ['a write no session makes', line(['graph', 'apply', '--bundles', '[]'])],
+    ['a value on stdin', line(['graph', 'query', '-'])],
+    ['a value in a file', line(['graph', 'query', '@q.txt'])],
+    ['a held answer', line(['graph', 'query', '.task', '--tui'])],
+    ['a server', line(['serve'])],
+    ['a command of this terminal', line(['restart'])],
+    ['a word nobody claims', line(['nonesuch'])],
+    ['a remote host', { ...line([]), argv: ['--host', 'yaks.app', 'x'] }],
+    ['another config', { ...line([]), argv: ['--config', '/b.json', 'task'] }],
+  ]
+  for (let [why, said] of left) {
+    equal(await ask(wire(), db, said), undefined, why)
+  }
+  equal(await ask(wire(), '/other.db', line(['version'])), undefined)
+})
+
+test('a connection lost before the line is read leaves it, and after is an error', async () => {
+  let said = line(['version'])
+  equal(await ask(wire('before'), db, said), undefined)
+  await throws(() => ask(wire('after'), db, said), 'closed before it answered')
+  ok((await ask(wire(), db, said))?.said.length)
+})
+
+test('a server that never starts reading is left, and sent no line', async () => {
+  let sent = ''
+  let hung: Wire = {
+    read: () => new Promise(() => {}),
+    write: (bytes) => {
+      sent += new TextDecoder().decode(bytes)
+      return Promise.resolve(bytes.length)
+    },
+  }
+  equal(await ask(hung, db, line(['restart']), 0), undefined)
+  ok(sent.endsWith('\r\n\r\n'))
+})

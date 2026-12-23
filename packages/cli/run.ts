@@ -86,6 +86,13 @@ export type Ctx = {
    * (./store.ts): its own, unless a test hands in a scratch one. */
   state?: string
   ask: Rpc
+  /** Set where a running server runs this line for the process it was typed
+   * in (./routes.ts): how it calls its own `/mcp`, and how a command that
+   * needs a process of its own leaves the line to one. */
+  server?: {
+    fetch: (request: Request) => Promise<Response>
+    leave: () => never
+  }
   reads: Reads
   out: (line: string) => void
   note: (line: string) => void
@@ -218,6 +225,9 @@ export type Opts = {
   env?: Env
   /** Where a value written `@path` or `-` is read from. */
   reads?: Reads
+  /** The terminal answers are painted on, for a program printing somewhere
+   * other than its own stdout. */
+  tty?: Tty
   out?: (line: string) => void
   note?: (line: string) => void
 }
@@ -874,7 +884,7 @@ export let cli = async (
       tui,
       // Only this process's own stdout can be a terminal: a caller that hands
       // in `out` reads text.
-      tty: opts.out ? undefined : terminal(env),
+      tty: opts.tty ?? (opts.out ? undefined : terminal(env)),
       help,
       via: speaks,
       state,

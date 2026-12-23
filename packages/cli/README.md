@@ -337,6 +337,12 @@ the command opens the graph in its own process, runs the tool, and exits, so it
 does not require `yak serve`. SQLite uses WAL mode for file-backed graphs,
 allowing separate CLI and server processes to share the database.
 
+The `yak` a checkout installs hands that server the whole command line first
+([`line.ts`](./line.ts), answered by [`routes.ts`](./routes.ts)), so the server
+parses the line, runs it and says what to print, and the command starts none of
+the CLI. The server leaves a line it cannot run whole, having run nothing, and
+the CLI then starts as usual.
+
 A command stays in its own process when the server could not run it the same
 way: a tool that declares a role beyond the graph (`serve`), an answer held in
 the terminal (`--tui`), a plugin's terminal control, and a write typed at a
