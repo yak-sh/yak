@@ -272,9 +272,11 @@ test('the machine tools write, run and read, and a ship copies out', async () =>
   })
   assertStringIncludes(again.text, 'deleted 1 the build no longer makes')
   let listed = await tool('app_files').run(ctx, { app: 'chess', op: 'list' })
-  assertStringIncludes(listed.text, 'site/_astro/app2.js')
-  assert(!listed.text.includes('site/_astro/app.js '), listed.text)
-  assertStringIncludes(listed.text, 'chess.js')
+  let held = (listed.value as { files: { path: string }[] }).files
+    .map((f) => f.path)
+  assert(held.includes('site/_astro/app2.js'), listed.text)
+  assert(!held.includes('site/_astro/app.js'), listed.text)
+  assert(held.includes('chess.js'), listed.text)
 
   dist.splice(1)
   let trimmed = await tool('sandbox_ship').run(reconnected, {
