@@ -11,6 +11,7 @@
     "./machine": "./machine.ts",
     "./tools": "./runs.ts",
     "./conversations": "./conversations.ts",
+    "./conversation-page": "./conversation-page.ts",
     "./cli": "./cli.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",

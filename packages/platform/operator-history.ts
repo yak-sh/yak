@@ -7,6 +7,10 @@
  *
  * @module
  */
+import type {
+  ConversationPage,
+  PageOptions,
+} from '@yaks/harness/conversation-page'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'
@@ -14,23 +18,15 @@ import { and, eq, parse, stringify } from '@yaks/query/core'
 /** What is asked: the newest work, or `task` (a task, a conversation or any
  * line of one), back from `before` or on from the time `since`, with what its
  * model was told where `context`. */
-export type HistoryAsked = {
+export type HistoryAsked = PageOptions & {
   space: string
   task?: string
-  before?: string
-  since?: string
-  context?: boolean
 }
 
 /** What it is answered with; `missing` says why there is nothing to read. */
-export type OperatorRead = {
+export type OperatorRead = ConversationPage & {
   tasks?: Bundle[]
   conversations?: Bundle[]
-  task?: Bundle
-  comments?: Bundle[]
-  sessions?: Bundle[]
-  entries?: Bundle[]
-  earlier?: { count: number; before: string }
   waiting?: Bundle[]
   wakes?: Bundle[]
   subscriptions?: Bundle[]
@@ -38,7 +34,7 @@ export type OperatorRead = {
 }
 
 const HEAD = '.operatorHistory.space='
-const WORDS = ['space', 'task', 'before', 'since']
+const WORDS = ['space', 'task', 'before', 'since', 'section']
 
 /** The line that asks it.
  *
@@ -48,19 +44,21 @@ const WORDS = ['space', 'task', 'before', 'since']
  *   let asked of [
  *     { space: 's1' },
  *     { space: 's1', task: 'T-12', since: '2026-12-23T22:00:00.000Z' },
- *     { space: 's1', task: 't1', before: 'e1', context: true },
+ *     { space: 's1', task: 't1', before: 'e1', context: true, maxBytes: 4096, limit: 10, section: 'comments' as const },
  *   ]
  * ) equal(historyAsked(operatorHistory(asked)), asked)
  * equal(historyAsked('.task'), undefined)
  * ```
  */
 export let operatorHistory = (
-  { space, task, before, since, context }: HistoryAsked,
+  { space, task, before, since, context, section, limit, maxBytes }:
+    HistoryAsked,
 ): string =>
   stringify(and(
-    ...Object.entries({ space, task, before, since }).flatMap(([k, v]) =>
-      v ? [eq(`operatorHistory.${k}`, v)] : []
-    ),
+    ...Object.entries({ space, task, before, since, section, limit, maxBytes })
+      .flatMap(([k, v]) =>
+        v != null && v !== '' ? [eq(`operatorHistory.${k}`, String(v))] : []
+      ),
     ...context ? [eq('operatorHistory.context', 'true')] : [],
   ))
 
@@ -74,6 +72,9 @@ export let historyAsked = (text: string): HistoryAsked | undefined => {
       if (raw == null) return []
       if (c.path[1] == 'context') {
         return raw == 'true' ? [['context', true]] : []
+      }
+      if (c.path[1] == 'limit' || c.path[1] == 'maxBytes') {
+        return [[c.path[1], Number(raw)]]
       }
       return WORDS.includes(c.path[1]) ? [[c.path[1], raw]] : []
     }),

@@ -637,6 +637,18 @@
           "$id": "urn:uuid:36d85583-4a02-427f-80fc-7f9b4873765a",
           "type": "boolean"
         },
+        "section": {
+          "$id": "urn:uuid:411fc567-8145-4609-b0e4-f3f8ef139977",
+          "type": "string"
+        },
+        "limit": {
+          "$id": "urn:uuid:9e240c40-9eff-4dfa-8af9-a069d8f522e1",
+          "type": "integer"
+        },
+        "maxBytes": {
+          "$id": "urn:uuid:75cc5ad6-71b4-444c-a564-cd687948aca9",
+          "type": "integer"
+        },
         "read": {
           "$id": "urn:uuid:c175d8b4-989b-4d11-9f06-8436e814be73",
           "type": "object"

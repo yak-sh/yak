@@ -367,7 +367,7 @@
         "done": "Read your Operator's work",
         "icon": "read"
       },
-      "description": "Read this space's private operator tasks, conversations, replies and native session entries. Pass task (a task, or a conversation's session) for its lines, a conversation's newest 64, or omit it for the twenty latest tasks and conversations, with your wake-ups and subscriptions that will fire again. While a conversation has lines before those answered, its earlier says how many and the before to pass for the 64 preceding them. To follow new entries in a task or conversation, pass since as a timestamp. Repeat with the newest entry time and deduplicate by entry id. Model instruction snapshots are omitted unless context is true.",
+      "description": "Read private Operator work. Name a task or conversation for its newest entries first; omit task to list recent work, wake-ups and subscriptions. Use earlier.before with the same task and section for the next page; earlier.count is the number of remaining rows. For a task, section can read comments or sessions independently, starting with commentsEarlier.before or sessionsEarlier.before from the entry page when present. If commentsOversized or sessionsOversized appears, start that section without before. Use since to follow entries from an inclusive timestamp; keep since on continuation pages. If oversized is returned, retry the same page with maxBytes at least oversized.bytes rather than advancing. Model instruction snapshots are omitted unless context is true.",
       "input": {
         "space": {
           "type": "string"
@@ -376,13 +376,30 @@
           "type": "string",
           "description": "The Operator task, conversation session or transcript line ID in the space where it was recorded. Omit task to list recent work, then copy entity.eid from the matching row in tasks or conversations. For an Operator session from a tracker error or turn timing, pass its space eid as space."
         },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "description": "Maximum rows per page (default 64)."
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 2048,
+          "maximum": 10485760,
+          "description": "Maximum UTF-8 bytes of the serialized page (default 65536)."
+        },
+        "section": {
+          "type": "string",
+          "enum": ["entries", "comments", "sessions"],
+          "description": "Which rows to page. Defaults to entries; comments and sessions require a task."
+        },
         "context": {
           "type": "boolean",
           "description": "Include the model instruction snapshots beside transcript entries (omitted by default)."
         },
         "before": {
           "type": "string",
-          "description": "An entry of the conversation, as an answer's earlier.before names it, to read the 64 lines before it."
+          "description": "The cursor from earlier.before, to read older rows in the same section."
         },
         "since": {
           "type": "string",

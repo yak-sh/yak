@@ -487,7 +487,7 @@ test('words given while the Operator works land in its running session, which an
     'Make it Friday instead.',
   )
   assertEquals(
-    steeredRead.comments?.map((b) => comp(b, 'doc').body).at(-1),
+    steeredRead.comments?.map((b) => comp(b, 'doc').body)[0],
     'Friday it is.',
   )
 })
@@ -536,7 +536,7 @@ test('words given during a tool call change what the running turn does next', ()
   assertEquals(toolRead.sessions?.length, 1)
   assertEquals(toolSteering.length, 2)
   assertEquals(
-    toolRead.comments?.map((b) => comp(b, 'doc').body).at(-1),
+    toolRead.comments?.map((b) => comp(b, 'doc').body)[0],
     'Repainting it warm.',
   )
 })

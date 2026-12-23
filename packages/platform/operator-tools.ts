@@ -214,9 +214,6 @@ export let runs = (
     helper_spawn: (call) => told(calling('helper_spawn', argsOf(call), true)),
     operator_read: async (call) => {
       let args = argsOf(call)
-      if (args.since != null && args.before != null) {
-        throw refuse('arguments', 'Choose either since or before.')
-      }
       if (args.since != null && !args.task) {
         throw refuse(
           'arguments',
@@ -229,10 +226,14 @@ export let runs = (
       }
       let word = (k: string) =>
         typeof args[k] == 'string' && args[k] ? { [k]: args[k] } : {}
-      let asked = {
+      let section = args.section
+      let asked: Omit<HistoryAsked, 'space'> = {
         ...word('task'),
         ...word('before'),
         ...word('since'),
+        ...typeof args.limit == 'number' ? { limit: args.limit } : {},
+        ...typeof args.maxBytes == 'number' ? { maxBytes: args.maxBytes } : {},
+        ...section === 'comments' || section === 'sessions' ? { section } : {},
         ...args.context === true ? { context: true } : {},
       }
       return await told(

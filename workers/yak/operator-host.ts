@@ -1,3 +1,8 @@
+import {
+  conversationPage,
+  pageBytes,
+  pageLimits,
+} from '@yaks/harness/conversation-page'
 import type { OperatorRead } from '@yaks/platform/operator-history'
 import type { Inspected, Inspecting } from '@yaks/platform/operator-inspect'
 import { workingFrom, WORKS } from '@yaks/platform/operator-working'
@@ -3240,9 +3245,6 @@ export let historyIn = async (
   return { missing: { summary, detail } }
 }
 
-// How many of a conversation's newest lines operator_read answers.
-let LINES = 64
-
 type OperatorReader = Pick<Held, 'person' | 'space' | 'administrative'>
 
 let readableBy = (store: Store, held: OperatorReader, id: string) =>
@@ -3277,11 +3279,9 @@ let operatorListing = async (store: Store, held: OperatorReader) => {
  * subscriptions set for `held` that will fire again, or one of them as
  * @yaks/harness's `conversation_read` reads it whole, found as the chat
  * app finds it (a task, a conversation, a helper, any line of one, or a
- * request no session has taken yet, which reads alone as it waits): a task
- * with its comments and every line of its conversations, or a
- * conversation's newest lines a page at a time back from `before`, with how
- * many come before them (`earlier`). A `since` read asks the store only for
- * entries created at or after that time. Model instruction snapshots are
+ * request no session has taken yet, which reads alone as it waits). Entries
+ * read newest first within a bounded page, including incremental `since`
+ * reads. Task comments and sessions have their own pages. Model snapshots are
  * left out unless `context`. Missing and inaccessible work read alike.
  */
 export let operatorRead = async (
@@ -3296,22 +3296,32 @@ export let operatorRead = async (
   if (!await readableBy(store, held, open)) return null
   let found = await openedOf(store, open)
   let row = found.session ?? found.task
-  if (!row) return found.waiting ? { waiting: found.waiting } : null
   if (
-    row.entity.eid != open && !await readableBy(store, held, row.entity.eid)
+    row && row.entity.eid != open &&
+    !await readableBy(store, held, row.entity.eid)
   ) {
     return null
   }
-  let { conversationLines } = await import('@yaks/harness/conversations')
-  let before = typeof args.before == 'string' ? args.before : undefined
-  let since = typeof args.since == 'string' ? args.since : undefined
-  let history = await conversationLines(store.g, row, {
-    before,
-    since,
-    limit: LINES,
+  let section = args.section
+  let options = {
+    before: typeof args.before == 'string' ? args.before : undefined,
+    since: typeof args.since == 'string' ? args.since : undefined,
     context: args.context === true,
-  })
-  return row.task ? history : { sessions: [row], ...history }
+    limit: typeof args.limit == 'number' ? args.limit : undefined,
+    maxBytes: typeof args.maxBytes == 'number' ? args.maxBytes : undefined,
+    section: section === 'comments'
+      ? 'comments' as const
+      : section === 'sessions'
+      ? 'sessions' as const
+      : undefined,
+  }
+  if (row) return conversationPage(store.g, row, options)
+  if (!found.waiting) return null
+  let answer = { waiting: found.waiting }
+  let bytes = pageBytes(answer)
+  return bytes <= pageLimits(options).maxBytes
+    ? answer
+    : { oversized: { eid: open, bytes } }
 }
 
 /** A kernel-vouched delivery receipt for this space's private mail: every

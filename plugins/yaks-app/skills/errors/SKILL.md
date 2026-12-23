@@ -266,7 +266,12 @@ The tracker starts the space's Operator on each distinct error in a release. A
 failed handoff retries automatically. The Operator uses the space's model budget
 to find the cause, repair the app and verify the fix. It reports platform
 failures with `platform_bug`. Read its work with `operator_read` before working
-on the same error. Automatic repairs run separately from
+on the same error. `operator_read` returns the newest entries first, up to 64
+entries and 65,536 bytes of JSON by default. Use `earlier.before` as `before` to
+read older entries. If `oversized` is returned, raise `maxBytes` to at least
+`oversized.bytes` and retry the same page.
+
+Automatic repairs run separately from
 [background task review](wakes.md#background-task-review) and stay off the
 space’s Tasks page.
 

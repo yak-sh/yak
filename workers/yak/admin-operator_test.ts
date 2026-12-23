@@ -370,12 +370,18 @@ test('operator_read reads a long conversation back to its start, the newest 64 f
     [64, total - 128],
     [total - 128, undefined],
   ])
-  assertEquals(pages.toReversed().flatMap(eids), [...first, ...said])
+  let read = pages.flatMap(eids)
+  assertEquals(new Set(read).size, total)
+  assertEquals(read, [
+    ...said.slice(-3).sort().reverse(),
+    ...said.slice(0, -3).sort().reverse(),
+    ...first,
+  ])
 })
 test('operator_read can follow entries from a timestamp, including every entry tied at that time', async () => {
   let update = await read(long, { since })
   assertEquals(update.status, 200)
-  assertEquals(eids(update.value), said.slice(-3))
+  assertEquals(eids(update.value), said.slice(-3).sort().reverse())
   assertEquals(update.value.earlier, undefined)
   let caughtUp = await read(long, { since: '2040-01-01T00:00:00.001Z' })
   assertEquals(eids(caughtUp.value), [])
@@ -502,12 +508,14 @@ test('an entry keeps its sent time under a shared divider without repeating it i
 test('admin page and tool reads record the administrator and their requested conversation', async () => {
   let target = rootOf(eid, jeff), via = crypto.randomUUID()
   await get(`${at}/${target}`)
-  await TOOLS.find((t) => t.name == 'operator_read')!.run({
+  let out = await TOOLS.find((t) => t.name == 'operator_read')!.run({
     env: p.env,
     dir,
     person: root,
     who: { person: root, via: 'oauth', instrument: via },
-  }, { space: 'clerk', task: target })
+  }, { space: 'clerk', task: target, limit: 1, maxBytes: 2048 })
+  let page = out.value as { entries: { entity: { eid: string } }[] }
+  assertEquals(eids(page), [said.slice(-3).sort()[2]])
   let rows = await meta(p.env).query(
     line`.admin_action.space=${eid} .admin_action.target=${target} &*`,
   )
