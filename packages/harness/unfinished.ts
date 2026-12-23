@@ -25,7 +25,17 @@ let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
 
 type Report = Host['report']
 
+let lastCall = async (
+  g: Graph,
+  session: string,
+): Promise<Bundle | undefined> =>
+  (await g.read(
+    line`.entry.session=${session}&.call&.order=-entry.seq&.limit=1&.fields=entry.seq,created.at`,
+  ))[0]
+
 // A comment-started session keeps its claim once it has answered the comment.
+// It is asked to say it picked the comment up before it works (@yaks/session
+// start.ts), so a comment with calls after it is not yet the answer.
 // Heal's follower owns the continuation of its fixer unless muted or stopped.
 let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
   if (!g.vocab.comp('task') || !g.vocab.comp('native')) return []
@@ -49,9 +59,11 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
     let id = task.entity.eid
     if (id == answering) {
       let [answer] = await g.read(
-        line`.comment.target=${id}&.created.via=${session}&.fields=entity.eid&.limit=1`,
+        line`.comment.target=${id}&.created.via=${session}&.order=-created.at&.limit=1&.fields=created.at`,
       )
-      if (answer) continue
+      let worked = await lastCall(g, session)
+      let at = (b: Bundle) => String(comp(b, 'created')?.at)
+      if (answer && (!worked || at(answer) >= at(worked))) continue
     }
     if (bug && !fixer?.stop && !fixer?.exit) {
       let [muted] = await g.read(
@@ -208,9 +220,7 @@ export let recoverSettled = (g: Graph, report?: Report) => {
       line`.entry.session=${session}&.output&.content&!result&!reasoning&!notice&!lines&.order=-entry.seq&.limit=1&.fields=entity.eid,output.source,content.body,created.by`,
     )
     if (!reply || await currentStatus(g, session) != 'settled') return false
-    let [worked] = await g.read(
-      line`.entry.session=${session}&.call&.order=-entry.seq&.limit=1&.fields=entry.seq`,
-    )
+    let worked = await lastCall(g, session)
     let called = Number(comp(worked, 'entry')?.seq ?? 0)
     let owed: [Bundle, string][] = []
     let used: Bundle[] = []

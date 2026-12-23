@@ -76,7 +76,7 @@ let fixture = async (mode: string) => {
       using: { provider, model },
     },
   ]
-  if (mode == 'comment' || mode == 'comment-unanswered') {
+  if (mode.startsWith('comment')) {
     writes.push({
       entity: { eid: 'question' },
       comment: { target: task },
@@ -144,6 +144,24 @@ let fixture = async (mode: string) => {
           $actor: { via: session },
         }], { trusted: true })
       }
+      let pickedUp = asks == 1 && mode.startsWith('comment-picked-up')
+      if (pickedUp) {
+        // Stamped before the call that follows it.
+        await g.apply([{
+          entity: { eid: 'pickup' },
+          comment: { target: task },
+          doc: { body: 'Picked up.' },
+          $actor: { via: session },
+        }], { trusted: true, now: '2026-01-01T00:00:00.000Z' })
+      }
+      if (asks == 2 && mode == 'comment-picked-up-answered') {
+        await g.apply([{
+          entity: { eid: 'reply' },
+          comment: { target: task },
+          doc: { body: 'The policy trace is on the task.' },
+          $actor: { via: session },
+        }], { trusted: true })
+      }
       if (asks == 2 && (mode == 'complete' || mode == 'release')) {
         await g.apply(
           mode == 'complete'
@@ -166,7 +184,7 @@ let fixture = async (mode: string) => {
         model: 'scripted',
         items: [
           { kind: 'assistant' as const, text: latest },
-          ...asks == 2 && mode.startsWith('resumed') ||
+          ...pickedUp || asks == 2 && mode.startsWith('resumed') ||
               asks % 2 == 0 && mode == 'looping'
             ? [{
               kind: 'call' as const,
@@ -276,4 +294,19 @@ for (let mode of ['blocked', 'blocked-leaf']) {
       equal((root?.claim as Comp | undefined)?.session, session)
     }
   })
+}
+
+for (let answered of [false, true]) {
+  let f = await fixture(`comment-picked-up${answered ? '-answered' : ''}`)
+  test(
+    `a comment picked up, worked on and ${
+      answered ? 'answered keeps its claim' : 'left unanswered is handed back'
+    }`,
+    async () => {
+      let { work, reports, asks } = await f.run()
+      equal(asks, answered ? 2 : 3)
+      equal(!!work.claim, answered)
+      equal(reports.length, answered ? 0 : 1)
+    },
+  )
 }
