@@ -587,11 +587,12 @@ yak admin client google 'op://vault/google/client id' 'op://vault/google/client 
 the `package-lock.json` the compile wrote beside a pushed `package.json`. A push
 that changes nothing deploys nothing. A `*_test.ts` that imports `@yaks/testing`
 or a file outside the directory is a test of this repository's suite and is left
-out, since an app could not load it (push.ts `repoTest`). Each source directory,
-account and target remembers its **base version**: the live version first read,
-or the version its last successful push deployed. The record lives under `push/`
-beside the box's graph, separate from the source files. A fresh file list leaves
-that base version intact.
+out, since an app could not load it (push.ts `repoTest`). So is the directory's
+own `deno.json`, the repository's format and lint settings for it
+(apps/README.md). Each source directory, account and target remembers its **base
+version**: the live version first read, or the version its last successful push
+deployed. The record lives under `push/` beside the box's graph, separate from
+the source files. A fresh file list leaves that base version intact.
 
 A base version behind the live version returns the live files the deploy would
 remove or replace and leaves the live version alone. After reviewing that

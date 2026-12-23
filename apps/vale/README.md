@@ -95,20 +95,22 @@ The timing command uses a native headless canvas, reporting first paint, pan and
 zoom, and chart calls and milliseconds per pan. It measures both ground already
 grown for play and the reload case, and removes its baseline checkout.
 
-Deploy only from the main checkout after the release's commits have landed:
+Landing is deploying. Once a landed commit is live on yaks.app, the deploy
+catch-up ([@yaks/admin](../../packages/admin/README.md#the-deploy-catch-up))
+publishes this directory, so there is nothing to push. It has happened when the
+newest version is marked live and carries the commit's message:
 
 ```sh
-yak admin push apps/vale --space yourname --app vale --as admin
+yak --host yaks.app app_versions --space yourname --app vale --as admin
 yak --host yaks.app app_errors --space yourname --app vale --as admin
 ```
 
 A release pins the `@yaks/*` packages yaks.app serves when it compiles, and
-keeps them until the app's files change (T-6201). A change that uses a new
-toolkit export is deployed once `yak admin deploys` serves its commit.
+keeps them until the app's files change (T-6201).
 
-Check `app_errors` immediately after every deploy and fix new errors before
-continuing. A feature worktree is not a release source: deploying its snapshot
-can undo another landed change.
+Check `app_errors` after every release and fix new errors before continuing. A
+feature worktree is not a release source: pushing its snapshot can undo another
+landed change.
 
 Ability seed changes do not rewrite existing Store rows. For this effect-set
 update, generate guarded patches against the previous shipped seed, preserving

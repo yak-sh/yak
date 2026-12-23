@@ -32,10 +32,16 @@ the previous version in history. If the app's generated `package-lock.json`
 conflicts, the release compiler regenerates it from the merged `package.json`
 and the push saves the new lock in git.
 
-An app with a `package.json` of its own is formatted with the repository's
-settings only when they are named: `deno fmt --config deno.json apps/<name>`.
-Without `--config`, Deno takes the app's `package.json` as its configuration and
-rewrites every file in its default style.
+Deno reads an app's `package.json` as a project of its own, with none of the
+repository's format and lint settings. So an app that has one also has a
+`deno.json` linking to [them](deno.shared.json), and a plain `deno fmt` leaves
+it in the repository's style:
+
+```sh
+ln -s ../deno.shared.json apps/<name>/deno.json
+```
+
+A push leaves that file out of the app.
 
 Git holds an app's code, not its pictures, fonts or sounds: `apps/.gitignore`
 keeps their bytes out of history. They are released with the code all the same,

@@ -599,7 +599,7 @@ export let specimens = (): Specimen[] => [
             app: {
               title: 'Recipe Box',
               href: 'https://yourname.yaks.app/recipes/',
-              icon: '/favicon-32.png',
+              icon: 'https://yaks.app/favicon-32.png',
             },
           }),
           h(Transcript.Bubble, {}, 'Lunch at noon?'),

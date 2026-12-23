@@ -189,7 +189,8 @@ export let yak = (src?: string, waits?: ReactNode, tucked = false): ReactNode =>
 
 // ---- The style guide's -------------------------------------------------
 
-let YAK = '/yak.webp'
+// Whole addresses, since the guide is also drawn inside apps (apps/vale).
+let YAK = 'https://yaks.app/yak.webp'
 
 let faces = h(
   Sidecar.Faces,

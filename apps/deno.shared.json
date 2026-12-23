@@ -1,0 +1,4 @@
+{
+  "fmt": { "semiColons": false, "singleQuote": true },
+  "lint": { "rules": { "exclude": ["prefer-const"] } }
+}

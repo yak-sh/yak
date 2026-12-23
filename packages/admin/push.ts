@@ -242,6 +242,14 @@ export let repoTest = (f: File): boolean =>
     /^@yaks\/testing(\/|$)/.test(spec) || leaves(f.path, spec)
   )
 
+/// repoFile({ path: 'deno.json', content: '{}' }) -> true
+/// repoFile({ path: 'lib/deno.json', content: '{}' }) -> false
+/// repoFile({ path: 'main.ts', content: '' }) -> false
+/** Whether a file in an app's directory is the repository's and no part of the
+ * app: a test of the repository's suite (`repoTest`), or the `deno.json`
+ * holding the settings Deno formats and lints the directory with. */
+export let repoFile = (f: File): boolean => f.path == 'deno.json' || repoTest(f)
+
 /** Every file under `dir`, paths relative to it, dotfiles left out, sorted.
  * A link to a file is that file's bytes, so an app can serve a file kept in a
  * package (apps/yak-sh's gouache.css is @yaks/ui's); a link to a directory is
@@ -530,8 +538,8 @@ let made = async (
 }
 
 /**
- * Make the app hold exactly `local`, less the repository's own tests
- * ({@link repoTest}), released as a version, along with each picture, PDF,
+ * Make the app hold exactly `local`, less the repository's own files
+ * ({@link repoFile}), released as a version, along with each picture, PDF,
  * font or sound it holds that `local` lacks. An app that does not exist yet is
  * created first. A refusal of its file list is passed through unless the
  * platform says the app is missing.
@@ -654,7 +662,7 @@ let pushing = async (
   // Left out only now, so a change made to one on the platform was first merged
   // against the checkout's text.
   let shas = new Map(local.map((f, i) => [f.path, hashes[i]]))
-  local = local.filter((f) => !repoTest(f))
+  local = local.filter((f) => !repoFile(f))
   // A retry may find the deletion already staged in its draft.
   relock ||= held.lockRemoved && local.some((f) => f.path == LOCK)
   let keep = new Set([...local.map((f) => f.path), ...opts.keep ?? []])
