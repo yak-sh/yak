@@ -186,12 +186,11 @@ test('a file a step brought back opens only for its session’s owner', async ()
 })
 
 test('request and transcript doors hide other people’s requests and tasks', async () => {
-  assertEquals((await read(ada, 'request', { id: request })).status, 200)
-  assertEquals(
-    await read(bea, 'request', { id: request }),
-    await read(bea, 'request', { id: unknown }),
-  )
-  assertEquals((await read(bea, 'messages')).body, [])
+  let asks = async (person: string) =>
+    (await asking(store, { person, space })('.operator_request') as Bundle[])
+      .map((b) => b.entity.eid)
+  assertEquals((await asks(ada)).includes(request), true)
+  assertEquals(await asks(bea), [])
   assertEquals((await read(bea, 'work')).body, [])
   assertEquals((await read(bea, 'read')).body, {
     tasks: [],

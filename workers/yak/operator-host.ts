@@ -3093,12 +3093,6 @@ export let operatorRequest = async (
       text: `retrying request ${id}`,
     })
   }
-  if (path == '/operator/request') {
-    let [row] = await store.g.get([String(args.id ?? '')])
-    return row?.operator_request && await own(row.entity.eid)
-      ? Response.json((await answering(store, [row]))[0])
-      : Response.json({ message: 'That request is missing.' }, { status: 404 })
-  }
   if (path == '/operator/repairs') {
     let { activeRepairs } = await import('@yaks/platform/operator-wait')
     let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
@@ -3106,25 +3100,6 @@ export let operatorRequest = async (
   }
   if (path == '/operator/fixes') {
     return Response.json(await fixesIn(store, person ?? ''))
-  }
-  if (path == '/operator/messages') {
-    let rows = (await requested(store)).reverse()
-    let allowed = await Promise.all(
-      rows.map((r) => inChat(store, r.entity.eid, held)),
-    )
-    rows = rows.filter((_, i) => allowed[i])
-    let failed = await store.g.read('.effect.state=failed')
-    return Response.json(rows.map((row) => {
-      let run = failed.find((b) =>
-        (b.effect as { target?: string }).target == row.entity.eid
-      )
-      return run
-        ? {
-          ...row,
-          failed: { reason: (run.effect as { error?: string }).error },
-        }
-        : row
-    }))
   }
   // The skills the space keeps, as the person reads them, for their
   // connected Claude (operator-skills.ts).

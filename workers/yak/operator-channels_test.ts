@@ -67,7 +67,6 @@ import { reachedApply } from './reached-writes.ts'
 import { CallError } from '@yaks/tools/errors'
 import { textingOf } from '@yaks/platform/operator-settings'
 import { elsewhere } from '@yaks/platform/operator-settings-view'
-import { operatorDoor } from './build-door.ts'
 import { arrived, reading, Refused } from './inbox.ts'
 import type { Env, Inbound } from './env.ts'
 import { endpoints } from './endpoints.ts'
@@ -471,12 +470,15 @@ let texting = async (id: string, text: string, sign = true) => {
 }
 let rejoined = await choose({ number: ANA, agreed: 'yes' })
 let welcome = texted.splice(0)
-// The Operator's requests by text, as its page reads them.
-let byText = async () =>
-  (await operatorDoor(f.env, f.space, f.held, 'messages', {}) as Bundle[])
-    .filter((r) =>
-      (r.operator_request as { channel: string }).channel == 'text'
-    )
+// The requests a store took by text, oldest first, each with its answer.
+let textsIn = async (store: typeof f.served) =>
+  answering(
+    store,
+    await store.g.read(
+      '.operator_request.channel=text ?doc ?created .order=created.at',
+    ),
+  )
+let byText = () => textsIn(f.served)
 let priorTexts = (await f.dir.at(f.space.eid))!.meter!.texts ?? 0
 let unsigned = await texting('t0', 'Post the agenda', false)
 let afterUnsigned = (await byText()).length
@@ -1010,9 +1012,7 @@ let liveDraft = desk({
 let savedOnlyFile = await liveDraft.spend('operator', [{
   entity: { eid: onlyFile },
 }])
-let onlyFileRow = await operatorDoor(f.env, f.space, f.held, 'request', {
-  id: onlyFile,
-}) as import('@yaks/graph').Bundle
+let [onlyFileRow] = await f.served.g.get([onlyFile])
 liveDraft.close()
 test('an attachment-only page submission reaches intake even when its draft is empty', () => {
   assertEquals(savedOnlyFile, true)
@@ -1495,11 +1495,7 @@ let pinnacleSigned = await pinnacleInbound('msg_request', 'Post the agenda')
 await pf.drain()
 await pinnacleInbound('msg_request', 'Post the agenda')
 await pf.drain()
-let pinnacleRequests =
-  (await operatorDoor(pf.env, pf.space, pf.held, 'messages', {}) as Bundle[])
-    .filter((row) =>
-      (row.operator_request as { channel: string }).channel == 'text'
-    )
+let pinnacleRequests = await textsIn(pf.served)
 await pinnacleInbound('msg_stop', 'STOP')
 let pinnacleStopped = await pf.dir.texting(pf.person)
 await pinnacleApi.stop()
