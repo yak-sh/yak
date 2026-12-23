@@ -29,7 +29,11 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
 
 let env!: Env
-let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
+let k = await fresh({
+  CF_REGISTRAR_TOKEN: 'a-token',
+  CF_TENANT_UNIT: 'unit',
+  CF_TENANT_TOKEN: 'tenant-token',
+}, (e) => env = e)
 let slug = unique('zoned')
 let domain = `${slug}.com`
 let owner = await seed(k, [{ slug, apps: [] }])
@@ -336,6 +340,37 @@ test('a zone no row names is neither connected nor removed by a purge', async ()
   ok(await zoneState(k, unnamed))
 })
 
+test('a tenant-enabled customer connects only in its own managed account', async () => {
+  let first = await zoneState(k, domain)
+  let second = await zoneState(k, idle)
+  if (!first || !second) throw new Error('Expected both customer zones')
+  ok(first.account != env.CF_ACCOUNT)
+  ok(first.account != second.account)
+  let [claim] = await claims(domain, eids[slug])
+  equal((claim.domain_zone as { account: string }).account, first.account)
+  await agent.tool('domain_connect', { space: slug, hostname: domain })
+  equal((await zoneState(k, domain))?.id, first.id)
+})
+
+test('without tenant access a new customer domain cannot use the platform account', async () => {
+  let key = env.CF_TENANT_TOKEN
+  let name = `${unique('records-only')}.com`
+  try {
+    env.CF_TENANT_TOKEN = undefined
+    await assertRejects(
+      () => ours.tool('domain_connect', { space: mine, hostname: name }),
+      Error,
+      'nameservers is not available',
+    )
+    equal(await zoneState(k, name), null)
+    equal(await claims(name, us.eids[mine]), [])
+    await ours.tool('domain_attach', { space: mine, hostname: `www.${name}` })
+    ok(await k.dir.hostname(`www.${name}`))
+  } finally {
+    env.CF_TENANT_TOKEN = key
+  }
+})
+
 test('a connected domain takes its zone along as it moves space', async () => {
   let name = `${unique('moving')}.com`
   await ours.tool('domain_connect', {
@@ -343,6 +378,9 @@ test('a connected domain takes its zone along as it moves space', async () => {
     app: 'menu',
     hostname: name,
   })
+  let original = await zoneState(k, name)
+  if (!original) throw new Error('Expected the original zone')
+  ok(original.account != env.CF_ACCOUNT)
   await ours.tool('app_transfer', { space: mine, app: 'menu', to: second })
   equal((await claims(name, us.eids[second])).length, 1)
   let offered = await spaceAct(k, us, us.eids[second], {
@@ -360,7 +398,9 @@ test('a connected domain takes its zone along as it moves space', async () => {
     }),
   })
   await accepted.body?.cancel()
-  equal((await claims(name, them.eids[neighbor])).length, 1)
+  let [moved] = await claims(name, them.eids[neighbor])
+  equal((moved.domain_zone as { account: string }).account, original.account)
+  equal(await zoneState(k, name), original)
 })
 
 test('a purge of the bare name leaves www and mail answering, and the last name takes the zone', async () => {

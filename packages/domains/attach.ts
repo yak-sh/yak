@@ -211,8 +211,8 @@ export type Opened<
     read: (mail: MailDomain) => Promise<Mail>
   }
   offers: (query: string) => Promise<Offer[]>
-  /** the DNS provider's zones on the host's account */
-  zones: Zones
+  /** the DNS provider for a domain, scoped to its account */
+  zones: (domain: string) => Zones
   /** what DNS answers for a name and type */
   resolve: Resolve
   /** the rest of what connecting a domain by its nameservers reaches: the

@@ -167,7 +167,7 @@ let opened = (
       read: () => Promise.resolve({ records: [] }),
     },
     offers: () => Promise.resolve([]),
-    zones: world.zones,
+    zones: () => world.zones,
     resolve: world.resolve,
     connecting: {
       graph: {

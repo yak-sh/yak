@@ -6,7 +6,7 @@
  * the `Resolve` of `./doh`, and the DNS provider that holds the zone as a
  * {@link Zones} port, which @yaks/cloudflare/zones fills.
  *
- * `domain_zone{name, space}` says the domain's zone was made for a space. It
+ * `domain_zone{name, space, account}` says the domain's zone was made for a space. It
  * is written before the zone is made and removed only with it, going to the
  * trash while the domain is detached. A space takes over only a zone its own
  * `domain_zone` or `domain_order` names, and removes only one made for it.
@@ -47,8 +47,10 @@ export class Full extends Error {
   override name = 'Full'
 }
 
-/** The DNS provider that holds the zones, on the host's account. */
+/** The DNS provider for the domain, scoped to its account. */
 export type Zones = {
+  /** Provision and return the managed account to record on a new claim. */
+  prepare?: () => Promise<string | undefined>
   /** the zone for a domain, or undefined where the account has none */
   standing: (name: string) => Promise<Standing | undefined>
   /** make a zone for a domain, throwing {@link Full} where the account takes
@@ -370,8 +372,8 @@ export let connected = async (
   ])
   // A zone already there with no `domain_zone` of this space's is used only
   // where this space bought the domain.
+  if (bought.some((o) => o.space != space)) throw elsewhere(domain)
   if (had && !owner) {
-    if (bought.some((o) => o.space != space)) throw elsewhere(domain)
     if (!bought.some((o) => o.held)) {
       throw new CallError(
         'conflict',
@@ -384,9 +386,10 @@ export let connected = async (
   // The row before the zone, so no zone is left that no space can claim.
   let eid = row?.entity.eid ?? mint()
   if (!row) {
+    let account = await p.zones.prepare?.()
     await p.graph.apply([{
       entity: { eid },
-      domain_zone: { name: domain, space },
+      domain_zone: { name: domain, space, ...account ? { account } : {} },
     }])
   }
   // No zone, no row. Where the provider can't say whether it made one, the row

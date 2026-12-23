@@ -390,7 +390,7 @@ export let runs = <
     p.reachable()
     let serving = www
     let c = await connected(
-      { ...p.connecting, zones: p.zones, resolve: p.resolve },
+      { ...p.connecting, zones: p.zones(domain), resolve: p.resolve },
       { name: domain, space: space.eid },
     ).catch((e) => {
       failing(p, 'domain_connect')(e)
@@ -809,7 +809,7 @@ export let runs = <
         }
         let app = apps.find((a) => a.eid == row.serves) ?? null
         let c = await checked(
-          { ...p.connecting, zones: p.zones, resolve: p.resolve },
+          { ...p.connecting, zones: p.zones(domain), resolve: p.resolve },
           { name: domain, space: space.eid },
         ).catch(failing(p, 'domain_status'))
         let switched = c?.stands == 'finishing' || c?.stands == 'live'

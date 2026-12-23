@@ -7,6 +7,7 @@ import { leaveBe, reading } from '@yaks/domains/setup'
 import type { Reach } from '@yaks/domains/tools'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { apex as platformHost, spaceHost } from '@yaks/platform/host'
+import { platformSpace } from '@yaks/platform/names'
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
 import { foreign, manageAt } from '@yaks/platform/routes'
 import { domainsFull } from '@yaks/platform/standing'
@@ -16,7 +17,7 @@ import { requested } from './confirm.ts'
 import type { Host as Hostname } from './directory.ts'
 import { placed, readMail, setUp } from './domain-mail.ts'
 import { binnedDomain, trashedDomain } from './domain-trash.ts'
-import { connecting, zonesOf } from './domain-zone.ts'
+import { connecting, graphOf, zonesOf } from './domain-zone.ts'
 import {
   bareType,
   customOf,
@@ -41,6 +42,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       app: null,
     }
     let env = ctx.env
+    let graph = graphOf(env)
     return {
       space,
       app,
@@ -90,9 +92,10 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
         read: (mail) => readMail(env, mail),
       },
       offers: (query) => findDomains(registryOf(env), query),
-      zones: zonesOf(env),
+      zones: (domain) =>
+        zonesOf(env, space.eid, domain, graph, platformSpace(space)),
       resolve: (name, type) => lookupDns(env, name, type),
-      connecting: connecting(env),
+      connecting: connecting(env, graph),
       caught,
       renewal: DOMAIN_RENEWAL,
     }

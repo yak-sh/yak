@@ -1234,6 +1234,10 @@ export let cloudflare = (
   // a name beginning `taken` is someone else's, every other one costs $10.44
   // a year and registers at once; and each zone made is kept by its name.
   let names = new Map<string, { auto_renew: boolean }>()
+  let accounts = new Map<
+    string,
+    { id: string; name: string; parent_organization_id: string }
+  >()
   // A zone is pending until a test says its nameservers changed
   // (`/probe/zone-status`).
   let zones = new Map<string, Record<string, unknown> & { id: string }>()
@@ -1271,10 +1275,28 @@ export let cloudflare = (
     })
   let registrar = async (req: Request, url: URL) => {
     let path = url.pathname
+    if (path == '/accounts' && req.method == 'POST') {
+      let { name, unit } = await req.json()
+      let key = req.headers.get('idempotency-key')
+      if (
+        !key || unit?.id != 'unit' ||
+        req.headers.get('authorization') != 'Bearer tenant-token'
+      ) return missing()
+      let account = accounts.get(key) ?? {
+        id: crypto.randomUUID(),
+        name,
+        parent_organization_id: unit.id,
+      }
+      accounts.set(key, account)
+      return ok(account)
+    }
     if (path == '/zones' && req.method == 'GET') {
-      let { name, status } = Object.fromEntries(url.searchParams)
+      let { name, status, 'account.id': account } = Object.fromEntries(
+        url.searchParams,
+      )
       let rows = [...zones.values()].filter((z) =>
-        (!name || z.name == name) && (!status || z.status == status)
+        (!name || z.name == name) && (!status || z.status == status) &&
+        (!account || z.account == account)
       )
       return Response.json({
         success: true,
@@ -1283,8 +1305,17 @@ export let cloudflare = (
       })
     }
     if (path == '/zones' && req.method == 'POST') {
-      let { name } = await req.json()
-      let made = zones.get(name) ?? {
+      let { name, account } = await req.json()
+      let id = account?.id ?? 'account'
+      if (
+        id != 'account' &&
+        (!Array.from(accounts.values()).some((a) => a.id == id) ||
+          req.headers.get('authorization') != 'Bearer tenant-token')
+      ) return missing()
+      let held = zones.get(name)
+      if (held && held.account != id) return missing()
+      let made = held ?? {
+        account: id,
         id: crypto.randomUUID(),
         name,
         status: 'pending',
@@ -1666,7 +1697,9 @@ export let zoneState = async (
   k: Pick<Kernel, 'cloudflare'>,
   name: string,
   over: Record<string, unknown> = {},
-): Promise<{ id: string; status: string; created_on: string } | null> => {
+): Promise<
+  { id: string; account: string; status: string; created_on: string } | null
+> => {
   let response = await fetch(`${k.cloudflare}/probe/zone-status`, {
     method: 'POST',
     body: JSON.stringify({ name, ...over }),

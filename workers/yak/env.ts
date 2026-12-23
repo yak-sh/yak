@@ -285,6 +285,10 @@ export type Env = AdSettings & AiBindings & {
   // own there. Unset, domain_search and buying a domain refuse saying so,
   // and a paid order waits for it.
   CF_REGISTRAR_TOKEN?: string
+  // Tenant API access for customer nameserver connections, never registrar
+  // or platform DNS access. The unit is the unit_tag, not the tenant ID.
+  CF_TENANT_UNIT?: string
+  CF_TENANT_TOKEN?: string
   // And the base URL those calls go to, which a probe aims somewhere other
   // than Cloudflare — the same seam MAIL_API is, and for the same reason:
   // attaching a domain is a conversation, and the test that holds it must be

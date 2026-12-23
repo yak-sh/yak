@@ -1,7 +1,8 @@
 // A domain connected by its nameservers (@yaks/domains/zone), wired to this
-// platform: its zones are Cloudflare's on the platform's account
-// (@yaks/cloudflare/zones, CF_REGISTRAR_TOKEN), its graph the directory, and
-// a name whose DNS is ours is attached the way a bought one is, since the
+// platform: new customer zones are isolated in Cloudflare tenant accounts,
+// with the account recorded on the directory claim. The platform account
+// still serves its own zones, registered domains, and existing claims.
+// A name whose DNS is ours is attached the way a bought one is, since the
 // platform writes every record either one needs.
 import { afresh, type Recall } from '@yaks/api/recall'
 import type { Bundle } from '@yaks/graph'
@@ -9,6 +10,8 @@ import { line, sub } from '@yaks/query'
 import { pause } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
+import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
+import { derivedEid } from '@yaks/graph/identity'
 import type { Rec } from '@yaks/domains'
 import type { Mail } from '@yaks/domains/attach'
 import {
@@ -52,26 +55,115 @@ export let NEEDS_ZONES =
   'yet. domain_attach still serves a name below a domain, such as its www, ' +
   'for an owner who adds its records.'
 
-/** The platform's zones, or ones whose every call refuses, saying which
- * credential is missing. */
-export let zonesOf = (env: Env): Zones => {
-  if (env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN) {
-    return provider({
-      account: env.CF_ACCOUNT,
-      token: env.CF_REGISTRAR_TOKEN,
+let tenantOf = (env: Env): Tenant | undefined =>
+  env.CF_TENANT_UNIT && env.CF_TENANT_TOKEN
+    ? {
+      unit: env.CF_TENANT_UNIT,
+      token: env.CF_TENANT_TOKEN,
       api: env.HOSTNAMES_API,
-    }, (ms) => pause(ms, env.CLOCK))
+    }
+    : undefined
+
+let platformZones = (env: Env) =>
+  env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN
+    ? zonesIn(env, env.CF_ACCOUNT, env.CF_REGISTRAR_TOKEN)
+    : undefined
+
+let zonesIn = (env: Env, account: string, token: string): Zones =>
+  provider(
+    { account, token, api: env.HOSTNAMES_API },
+    (ms) => pause(ms, env.CLOCK),
+  )
+
+let platformZone = (env: Env) => {
+  let zones = platformZones(env)
+  if (!zones) throw unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_ZONES)
+  return zones
+}
+
+let boughtHere = async (graph: Graph, name: string, space: string) =>
+  (await graph.read(
+    line`.domain_order.name=${name}&.domain_order.space=${space}&.domain_registered&!domain_refused`,
+  )).length > 0
+
+/** Choose a domain's provider from its claim, not its current space: a transfer
+ * moves the claim, not the Cloudflare zone or its nameservers. New customer
+ * domains get their own managed account, never the platform's account. */
+export let zonesOf = (
+  env: Env,
+  space: string,
+  name: string,
+  graph: Graph = graphOf(env),
+  owned = false,
+): Zones => {
+  let claim = async () => {
+    let [row] = await graph.read(line`.domain_zone.name=${name}&?trashed`)
+    return row?.domain_zone as { space: unknown; account?: string } | undefined
   }
-  let refuse = () =>
-    Promise.reject(unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_ZONES))
+  let account: string | undefined
+  let legacy = false
+  let found: Promise<Zones | undefined> | undefined
+  let find = () =>
+    found ??= (async () => {
+      let row = await claim()
+      if (row && idOf(row.space) != space) {
+        throw new CallError(
+          'conflict',
+          `${name} is already connected in another space`,
+        )
+      }
+      account = row?.account
+      if (account) return managed(account)
+      if (owned || await boughtHere(graph, name, space)) {
+        return platformZone(env)
+      }
+      if (row) {
+        legacy = true
+        return platformZone(env)
+      }
+      if (!tenantOf(env)) throw new CallError('unavailable', NEEDS_ZONES)
+    })()
+  let managed = (id: string) => {
+    if (id == env.CF_ACCOUNT) {
+      throw new Error('cloudflare: tenant account is the platform account')
+    }
+    if (!env.CF_TENANT_TOKEN) throw unsetSetting('CF_TENANT_TOKEN', NEEDS_ZONES)
+    return zonesIn(env, id, env.CF_TENANT_TOKEN)
+  }
+  let ready = async (): Promise<Zones> => {
+    let zones = await find()
+    if (!zones) throw new Error('cloudflare: domain has no zone account')
+    return zones
+  }
   return {
-    standing: refuse,
-    make: refuse,
-    remove: refuse,
-    scan: refuse,
-    list: refuse,
-    write: refuse,
-    unwrite: refuse,
+    // The platform's existing zones are read here only to detect conflicts.
+    standing: async (name) =>
+      (await find() ?? platformZones(env))?.standing(name),
+    prepare: async () => {
+      if (await find()) return account
+      let t = tenantOf(env)!
+      // A separate account per domain keeps it isolated even after transfer.
+      let key = derivedEid(`cloudflare tenant ${t.unit} ${space} ${name}`)
+      let label = `yaks.app domain ${key}`
+      account = await provisionAccount(t, label, key)
+      found = Promise.resolve(managed(account))
+      return account
+    },
+    make: async (name) => {
+      let zones = await ready()
+      if (legacy) {
+        throw new CallError(
+          'unavailable',
+          'The original Cloudflare zone is missing. Retry to connect this domain again.',
+        )
+      }
+      return await zones.make(name)
+    },
+    remove: async (id) => (await ready()).remove(id),
+    scan: async (id) => (await ready()).scan(id),
+    list: async (id) => (await ready()).list(id),
+    write: async (id, records) => (await ready()).write(id, records),
+    unwrite: async (id, records) => (await ready()).unwrite(id, records),
   }
 }
 
@@ -250,16 +342,20 @@ export let connecting = (
 })
 
 /** Everything a connected domain is prepared, looked at and kept through. */
-export let zonePorts = (env: Env, graph?: Graph): SettlePorts => ({
+export let zonePorts = (
+  env: Env,
+  graph: Graph,
+  space: string,
+  name: string,
+): SettlePorts => ({
   ...connecting(env, graph),
-  zones: zonesOf(env),
+  zones: zonesOf(env, space, name, graph),
   resolve: (name, type) => lookup(env, name, type),
 })
 
 /** The zone made for `space` that `name` is in, and whether another name still
  * uses it (@yaks/domains/zone `zoneAt`), or null where there is none. */
 export let zoneHeld = async (env: Env, space: string, name: string) => {
-  if (!env.CF_REGISTRAR_TOKEN) return null
   return await zoneAt(graphOf(env), { name, space })
 }
 
@@ -268,9 +364,10 @@ export let zoneHeld = async (env: Env, space: string, name: string) => {
  * `unzoned`). It reads the mail domain's records, so it runs before the mail
  * domain is removed. A platform with no zones has none. */
 export let releaseZone = async (env: Env, space: string, h: Host) => {
-  if (!env.CF_REGISTRAR_TOKEN) return null
+  let at = await zoneHeld(env, space, h.name)
+  if (!at) return null
   let mail = h.mail ? await readMail(env, h.mail) : { records: [] }
-  return await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, {
+  return await unzoned(zonePorts(env, graphOf(env), space, at.domain), {
     name: h.name,
     space,
     records: given(env, h.name, h.verification, mail),
@@ -280,8 +377,7 @@ export let releaseZone = async (env: Env, space: string, h: Host) => {
 /** Remove the zone made for `space` for the domain `name`, whichever names use
  * it, as the space is erased. */
 export let dropZone = async (env: Env, space: string, name: string) => {
-  if (!env.CF_REGISTRAR_TOKEN) return
-  await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, {
+  await unzoned(zonePorts(env, graphOf(env), space, name), {
     name,
     space,
     records: [],
@@ -300,26 +396,26 @@ export let zonedOf = async (
 ): Promise<Map<string, Glanced>> => {
   let names = await dir.zoned(walkTo(space.slug, space.eid))
   let ports = {
-    zones: zonesOf(env),
     resolve: (name: string, type: Parameters<SettlePorts['resolve']>[1]) =>
       lookup(env, name, type),
   }
   return new Map(
     await Promise.all(names.map(async (domain) => {
       let glance = await recall(
-        `glance:${domain}`,
+        `glance:${space.eid}:${domain}`,
         () =>
-          glanced(ports, domain).catch((e): Glanced => {
-            if (!(e instanceof CallError)) {
-              caught(e, { request: 'glance at a connected domain', domain })
-            }
-            return {
-              stands: 'prepare',
-              said: sentence(said('prepare', { domain })),
-              nameservers: [],
-              email: false,
-            }
-          }),
+          glanced({ ...ports, zones: zonesOf(env, space.eid, domain) }, domain)
+            .catch((e): Glanced => {
+              if (!(e instanceof CallError)) {
+                caught(e, { request: 'glance at a connected domain', domain })
+              }
+              return {
+                stands: 'prepare',
+                said: sentence(said('prepare', { domain })),
+                nameservers: [],
+                email: false,
+              }
+            }),
       )
       return [domain, glance] as const
     })),

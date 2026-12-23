@@ -269,7 +269,6 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           await owe(env, { eid: space }, { to, person, ...note })
         }
       }
-      let zp = { ...zonePorts(env, graph), tell }
       let now = env.CLOCK?.now() ?? Date.now()
       for (let row of rows) {
         let zone = row.domain_zone as { name: string; space: unknown }
@@ -286,7 +285,11 @@ export let effects = (_host: unknown, options: Options): Handlers => {
             since,
             trashed,
           }
-          await kept(zp, of, now)
+          await kept(
+            { ...zonePorts(env, graph, space, zone.name), tell },
+            of,
+            now,
+          )
         } catch (error) {
           caught(error, { request: 'keep domain zones', domain: zone.name })
         }
