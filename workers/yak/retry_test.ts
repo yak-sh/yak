@@ -1,11 +1,14 @@
 // Retry the public callers, not just the helper: stubs consume POST bodies
 // before failing, and each new stub permits only one call.
+import { operatorReading } from '@yaks/platform/operator-reading'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
 import { operatorInspect } from '@yaks/platform/operator-inspect'
 import {
-  operatorDoor,
+  storeCall,
   storeInspect,
+  storeReading,
+  storeSend,
   WALKED,
   WALKTHROUGH,
   wiped,
@@ -184,12 +187,20 @@ test('the Operator conversation survives a remote reset and a cut-off reply', as
     remote: true,
     retryable: true,
   })
-  let ns = namespace([lost, interrupted(lost), Response.json({ root: 'chat' })])
+  let ns = namespace([
+    lost,
+    interrupted(lost),
+    Response.json([{
+      entity: { eid: 'row' },
+      operatorReading: { root: 'chat' },
+    }]),
+  ])
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
   let args = { open: 'chat', updates: true }
-  let answer = operatorDoor(env, space, who, 'conversation', args)
-  assertEquals(await settled(answer), { root: 'chat' })
-  assertEquals(ns.sent.map((s) => s.body), Array(3).fill(JSON.stringify(args)))
+  let answer = await settled(storeReading(env, space, who, args))
+  assertEquals(answer?.root, 'chat')
+  let q = operatorReading({ ...args, space: space.eid, page: true })
+  assertEquals(ns.sent.map((s) => s.body), Array(3).fill(JSON.stringify({ q })))
   assertEquals(ns.gets.length, 3)
 })
 
@@ -241,9 +252,9 @@ test('Operator chat intake is not resent on an opaque internal error, even with 
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
   await assertRejects(
     () =>
-      settled(operatorDoor(env, space, who, 'receive', {
+      settled(storeSend(env, space, who, {
+        id: 'chat',
         request: { channel: 'chat' },
-        options: { id: 'chat' },
         say: 'hello',
       })),
     Error,
@@ -252,15 +263,14 @@ test('Operator chat intake is not resent on an opaque internal error, even with 
   assertEquals(ns.sent.length, 1)
 })
 
-test('Operator chat intake without a request ID is sent once after a remote reset', async () => {
+test('a tool called in the Operator is sent once, even after a remote reset', async () => {
   let ns = namespace([deployed(), Response.json({ request: 'another' })])
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
   await assertRejects(
     () =>
-      settled(operatorDoor(env, space, who, 'receive', {
-        request: { channel: 'chat' },
-        say: 'hello',
-      })),
+      settled(
+        storeCall(env, space, who, 'operator_chat', { say: 'hello' }),
+      ),
     Error,
     'newer deploy',
   )

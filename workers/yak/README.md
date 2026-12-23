@@ -1742,8 +1742,8 @@ never finished; `satisfied_by` links the work that serves it), and
 `decision_new`, its question to the person it works for, who answers it in
 Updates. The connector lists the same task and goal declarations
 (operator-tasks.ts `shared`), each taking `space`, for a member who writes
-there. A call is sent to the space's Builder object at `/operator/tool` and runs
-in the Operator's store as the caller.
+there. A call is written to the space's Operator store through its `/apply`
+(@yaks/platform/operator-calling) and runs there as the caller.
 
 The fork inherits the main conversation's completed context. Each caller input
 and reply stays in the fork. Five minutes without another input closes a settled

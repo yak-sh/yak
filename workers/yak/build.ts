@@ -1077,43 +1077,8 @@ export class Builder extends Durable {
       let { heardAt } = await import('./operator-channels.ts')
       return await heardAt(operator, this.#env, held, space, args)
     }
-    if (new URL(request.url).pathname == '/operator/helper') {
-      let { spawnHelper } = await import('@yaks/platform/operator-helpers')
-      return Response.json(await spawnHelper(operator, held, space, args))
-    }
-    if (new URL(request.url).pathname == '/operator/talk') {
-      let { converse, keptFrom } = await import('./operator-conversations.ts')
-      return Response.json(
-        await converse(
-          operator,
-          held,
-          space,
-          String(args.tool),
-          args.args as Record<string, unknown>,
-          keptFrom(space, args.kept),
-        ),
-      )
-    }
     // A path this code has no door for, as a kernel on other code may ask.
-    if (path != '/operator/run') return no(404, 'no route')
-    // A chat's words are worked by the store's own alarm, which they arm,
-    // and its answer read once it ends or the wait does.
-    let { chat, settled } = await import('./operator-conversations.ts')
-    return Response.json(
-      await chat(
-        operator,
-        held,
-        space,
-        args,
-        (s) =>
-          settled(operator.store.g, s, {
-            heard: (stirred) => {
-              this.#heard.add(stirred)
-              return () => this.#heard.delete(stirred)
-            },
-          }),
-      ),
-    )
+    return no(404, 'no route')
   }
 
   // The Operator's store, what to call a person, and what the pages watching

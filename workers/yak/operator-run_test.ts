@@ -4,7 +4,9 @@ import { type Bundle, mint } from '@yaks/graph'
 import type { Reply } from '@yaks/model'
 import { statusOf } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { calls, operatorModel, operatorService } from './operator-testing.ts'
+import { historyIn } from './operator-host.ts'
+import { calledOf } from '@yaks/platform/operator-calling'
 import { entry } from './defects-runtime.ts'
 
 let fixture = async (name: string) => {
@@ -32,23 +34,17 @@ let fixture = async (name: string) => {
       return reply.promise
     }),
   })
-  let ask = (path: string, args: object) => {
-    let req = new Request('https://builder/operator/' + path, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-space-eid': space,
-        'x-yak-person': person,
-      },
-      body: JSON.stringify(args),
-    })
-    return entry(
+  let at = (await p.dir.at(space))!
+  let who = { person, role: 'owner' as const }
+  let run = (say: string) =>
+    entry(
       p.env,
       'Builder fetch',
-      () => service.binding.get(space).fetch(req),
-      req,
+      () => calls(service.binding, at, who, 'operator_chat', { say }),
+      new Request('https://builder/api/apply', { method: 'POST' }),
     )
-  }
+  let read = (task: string) =>
+    historyIn(service.store, { person, space }, { task })
   let finish = () =>
     reply.resolve({
       id: mint(),
@@ -56,12 +52,17 @@ let fixture = async (name: string) => {
       items: [{ kind: 'assistant', text: 'Finished the work.' }],
       cost: 0.001,
     })
-  return { time, errors, began, service, ask, finish }
+  return { time, errors, began, service, run, read, finish }
 }
+
+type Run = Record<'task' | 'session' | 'text' | 'status', string> & {
+  cost: number
+}
+let ran = async (response: Response) => calledOf(await response.json()) as Run
 
 let slow = await fixture('operator-slow-run')
 let answered = false
-let pending = slow.ask('run', { say: 'Do the work.' })
+let pending = slow.run('Do the work.')
   .then((response) => (answered = true, response))
 await slow.began.promise
 test('a long connector run answers with its task while work continues and its final reply remains readable', async () => {
@@ -73,7 +74,7 @@ test('a long connector run answers with its task while work continues and its fi
     equal(answered, true)
     let response = await pending
     equal(response.status, 200)
-    let progress = await response.json()
+    let progress = await ran(response)
     equal(progress.status, 'running')
     equal(progress.cost, 0)
     ok(progress.text.includes('operator_read'))
@@ -83,11 +84,11 @@ test('a long connector run answers with its task while work continues and its fi
     equal(slow.errors, [])
     slow.finish()
     await slow.service.drain()
-    let read = await (await slow.ask('read', { task: progress.task })).json()
-    equal(read.sessions[0].entity.eid, progress.session)
-    equal(statusOf(read.entries), 'settled')
+    let read = await slow.read(progress.task)
+    equal(read.sessions![0].entity.eid, progress.session)
+    equal(statusOf(read.entries!), 'settled')
     ok(
-      read.entries.some((row: Bundle) =>
+      read.entries!.some((row: Bundle) =>
         row.output &&
         (row.content as { body?: string })?.body == 'Finished the work.'
       ),
@@ -101,8 +102,8 @@ test('a long connector run answers with its task while work continues and its fi
 
 let quick = await fixture('operator-quick-run')
 quick.finish()
-let response = await quick.ask('run', { say: 'Do the work.' })
-let result = await response.json()
+let response = await quick.run('Do the work.')
+let result = await ran(response)
 test('a quick connector run still returns its final reply and cancels its response timer', async () => {
   equal(result.text, 'Finished the work.')
   equal(result.status, 'settled')

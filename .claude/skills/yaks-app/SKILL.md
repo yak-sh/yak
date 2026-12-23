@@ -677,7 +677,7 @@ from that:
   stamped `by` its `acts_for{person}` row (instrument.ts `agentEid`, session.ts
   `acting`), its session in `via`, never as the person's own act. What it says
   to an Operator (operator_chat, the conversation tools) is the agent's words
-  in the person's conversation (build-door.ts `operatorDoor`), so recall never
+  in the person's conversation (build-door.ts `storeDoor`), so recall never
   quotes it as theirs. The Operator's own acts stand as the space, named by
   its Operator on every page and as the author of a release's Git commit
   (stamps.ts `writerName`).

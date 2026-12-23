@@ -3,10 +3,11 @@ import {
   type Inspecting,
   operatorInspect,
 } from '@yaks/platform/operator-inspect'
-import { inspectIn } from './operator-host.ts'
+import { historyIn, inspectIn } from './operator-host.ts'
+import { calledIn } from './operator-called.ts'
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
 import { attachmentRows } from '@yaks/blob/attachment'
@@ -134,15 +135,23 @@ let read = async (
   return { status: response.status, body: await response.json() }
 }
 
+let history = async (person: string, args: Record<string, unknown> = {}) => {
+  let { missing, ...read } = await historyIn(store, who(person), args)
+  return {
+    status: missing ? 404 : 200,
+    body: JSON.parse(JSON.stringify(missing ?? read)),
+  }
+}
+
 // operator_read's answer for `task`, the id it echoes back set aside: another
 // person's work and nothing at all read alike.
 let miss = async (person: string, task: string) =>
-  JSON.stringify(await read(person, 'read', { task })).replaceAll(task, '<id>')
+  JSON.stringify(await history(person, { task })).replaceAll(task, '<id>')
 
 test('operator_read offers readable conversation IDs on a miss', async () => {
-  let missed = await read(ada, 'read', { task: unknown })
+  let missed = await history(ada, { task: unknown })
   assertEquals(missed.status, 404)
-  assertStringIncludes(missed.body.message, root)
+  assertStringIncludes(missed.body.detail, root)
   // it names the id it looked for, and which calls give an id
   assertEquals(
     missed.body.summary,
@@ -150,11 +159,11 @@ test('operator_read offers readable conversation IDs on a miss', async () => {
   )
   assertStringIncludes(missed.body.detail, 'from tasks or conversations')
   assertStringIncludes(missed.body.detail, "connector's instrument ID")
-  assertEquals((await read(ada, 'read', { task: root })).status, 200)
-  let foreign = await read(bea, 'read', { task: root })
+  assertEquals((await history(ada, { task: root })).status, 200)
+  let foreign = await history(bea, { task: root })
   assertEquals(await miss(bea, root), await miss(bea, unknown))
   assertEquals(foreign.body.detail.includes(root), false)
-  assertStringIncludes(foreign.body.message, 'no recent tasks or conversations')
+  assertStringIncludes(foreign.body.detail, 'no recent tasks or conversations')
 })
 
 for (
@@ -215,16 +224,26 @@ test('request and transcript doors hide other people’s requests and tasks', as
       .map((b) => b.entity.eid)
   assertEquals((await asks(ada)).includes(request), true)
   assertEquals(await asks(bea), [])
-  assertEquals((await read(bea, 'read')).body, {
+  assertEquals((await history(bea)).body, {
     tasks: [],
     conversations: [],
     wakes: [],
     subscriptions: [],
   })
   assertEquals(await miss(bea, task), await miss(bea, unknown))
-  let own = await read(ada, 'read', { task })
+  let own = await history(ada, { task })
   assertStringIncludes(JSON.stringify(own.body.entries), secret)
-  assertEquals((await read(bea, 'run', { task })).status, 404)
+  let never = () => Promise.reject(new Error('no work starts'))
+  await assertRejects(
+    () =>
+      calledIn({ store, work: never, chat: never }, who(bea), at, {
+        id: crypto.randomUUID(),
+        to: 'operator_chat',
+        args: { task, say: 'Go on.' },
+      }),
+    Error,
+    'That conversation is missing.',
+  )
   let held = { person: bea, space }
   assertEquals(await stopped(store, held, task), undefined)
   assertEquals(await stopped(store, held, unknown), undefined)

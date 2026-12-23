@@ -1,4 +1,5 @@
-import type { Calling } from '@yaks/platform/operator-calling'
+import type { Who } from './session.ts'
+import { type Calling, operatorCalling } from '@yaks/platform/operator-calling'
 import type { HistoryAsked } from '@yaks/platform/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
@@ -25,6 +26,7 @@ import {
   type Held,
   KEPT,
   SEATED,
+  seated,
   seatOf,
 } from './build-door.ts'
 import type { Sending } from '@yaks/platform/operator-send'
@@ -40,7 +42,7 @@ import { HEARD } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
 import { operating, type Operator, type Options } from './operator.ts'
-import { chat, converse, ended, keptFrom } from './operator-conversations.ts'
+import { chat, ended } from './operator-conversations.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   historyIn,
@@ -465,9 +467,7 @@ export let operatorService = (
       )
       if (response) return response
       if (
-        path == '/operator/run' || path == '/operator/helper' ||
-        path == '/operator/settings' || path == '/operator/talk' ||
-        path == '/operator/receive'
+        path == '/operator/settings' || path == '/operator/receive'
       ) {
         let { directoryOf } = await import('./directory.ts')
         let space = await directoryOf(env.STORE).at(held.space)
@@ -485,28 +485,7 @@ export let operatorService = (
             ),
           )
         }
-        if (path == '/operator/receive') {
-          return await heardAt(operator, env, asker, space, args)
-        }
-        if (path == '/operator/helper') {
-          let { spawnHelper } = await import('@yaks/platform/operator-helpers')
-          return Response.json(await spawnHelper(operator, asker, space, args))
-        }
-        if (path == '/operator/talk') {
-          return Response.json(
-            await converse(
-              operator,
-              asker,
-              space,
-              args.tool,
-              args.args,
-              keptFrom(space, args.kept),
-            ),
-          )
-        }
-        return Response.json(
-          await chatted(operator, asker, space, args, env.CLOCK),
-        )
+        return await heardAt(operator, env, asker, space, args)
       }
       throw new Error(`Unhandled Operator route: ${req.url}`)
     } catch (e) {
@@ -622,3 +601,27 @@ export let talking = (
     ready: () => until(() => heard.length > 0, { label: 'its answer' }),
   }
 }
+
+/** The tool `to` called in the Operator behind `binding`, as the kernel calls
+ * it for `who` (build-door.ts `storeCall`): the whole response. */
+export let calls = async (
+  binding: Env['BUILDER'],
+  space: Space,
+  who: Who,
+  to: string,
+  args: Record<string, unknown>,
+  files?: Calling['files'],
+): Promise<Response> =>
+  await binding.get(space.eid).fetch(
+    new Request('https://builder/api/apply', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...seated(space, who),
+        [KEPT]: '1',
+      },
+      body: JSON.stringify(
+        operatorCalling({ id: crypto.randomUUID(), to, args, files }),
+      ),
+    }),
+  )

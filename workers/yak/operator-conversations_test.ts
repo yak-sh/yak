@@ -8,7 +8,7 @@ import { readyTasks } from '@yaks/platform/operator-tasks'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { addressOf } from '@yaks/blob'
 import { platform } from './directory-rows-probe.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { calls, operatorModel, operatorService } from './operator-testing.ts'
 
 let p = platform('operator-conversations')
 let person = mint()
@@ -27,26 +27,19 @@ let service = operatorService(p.env, { person, space, role: 'owner' }, {
     })
   ),
 })
+let at = (await p.dir.at(space))!
 // An agent holding the person's credential is named by the kernel
-// (build-door.ts `operatorDoor`); the person at their own page is not.
+// (build-door.ts `storeDoor`); the person at their own page is not.
 let talk = async (
   tool: string,
-  args: object,
+  args: Record<string, unknown>,
   actor?: string,
-  kept?: object[],
-) =>
-  await (await service.binding.get(space).fetch(
-    new Request('https://builder/operator/talk', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-space-eid': space,
-        'x-yak-person': person,
-        ...actor ? { 'x-yak-actor': actor } : {},
-      },
-      body: JSON.stringify({ tool, args, kept }),
-    }),
-  )).json()
+  files?: Parameters<typeof calls>[5],
+) => {
+  let who = { person, role: 'owner' as const, ...actor ? { actor } : {} }
+  let answer = await calls(service.binding, at, who, tool, args, files)
+  return JSON.parse((await answer.json())[0].content.body)
+}
 
 // What the task review would take up after each commit that begins one.
 let { g } = service.store
@@ -152,20 +145,10 @@ service.store.g.read = (async (...a: Parameters<typeof reading>) => {
   )
   return rows
 }) as typeof reading
-let run = await (await service.binding.get(space).fetch(
-  new Request('https://builder/operator/run', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-space-eid': space,
-      'x-yak-person': person,
-    },
-    body: JSON.stringify({
-      task: (link.edge as { from: string }).from,
-      say: 'Once more.',
-    }),
-  }),
-)).json()
+let run = await talk('operator_chat', {
+  task: (link.edge as { from: string }).from,
+  say: 'Once more.',
+})
 service.store.g.read = reading
 
 test('carrying on a long conversation answers without reading its whole history', () => {
@@ -177,13 +160,12 @@ test('carrying on a long conversation answers without reading its whole history'
 // by the names they were sent with, though nobody had sent them before.
 let note = new TextEncoder().encode('Remember the milk.')
 let sha = await addressOf(note)
-let at = await p.dir.at(space)
-await p.env.BLOBS.put(attachmentKey(at!, sha), note)
+await p.env.BLOBS.put(attachmentKey(at, sha), note)
 let withFile = await talk(
   'conversation_send',
   { session: started.session, text: 'See the note.', request: 'r9' },
   undefined,
-  [{ name: 'Notes.txt', mime: 'text/plain', key: 'any/' + sha, size: 18 }],
+  [{ name: 'Notes.txt', media_type: 'text/plain', address: sha, size: 18 }],
 )
 await service.drain()
 let attachedTo = await service.store.g.read(

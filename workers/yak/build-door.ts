@@ -78,7 +78,6 @@ import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'
 import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
-import { operatorCall } from '@yaks/platform/operator-door'
 import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
@@ -109,7 +108,7 @@ export type Held = {
 /** The header the kernel says what the asking agent withholds in. */
 export let WITHHOLDS = 'x-yak-withholds'
 
-/** The agent the kernel says asks for `person` (`operatorDoor`), as a
+/** The agent the kernel says asks for `person` (`storeDoor`), as a
  * {@link Held} carries it: none where the person asks with their own hand. */
 export let askedBy = (
   headers: Headers,
@@ -502,45 +501,6 @@ export let forwarded = async (
   })
 }
 
-/** A request to a space's Operator, in its builder object, as `who` in
- * `space`, both as the caller read them (operator-host.ts
- * `operatorRequest`): its answer, or the refusal thrown. */
-export let operatorDoor = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  path: string,
-  args: unknown,
-) => {
-  if (who.administrative && ['read', 'work', 'conversation'].includes(path)) {
-    let asked = (args ?? {}) as { task?: string; open?: string }
-    let target = asked.task || asked.open
-    await audit(stamping(env), who, {
-      operation: `operator_${path}`,
-      space: space.eid,
-      ...target ? { target } : {},
-    })
-  }
-  let body = JSON.stringify(args)
-  // An agent holding the person's credential speaks as itself (M-31958):
-  // the Operator records its words as the agent's, for the person.
-  let asking = acting(who).who
-  let response = await builderOf(env, space.eid)(
-    () =>
-      new Request(`https://builder/operator/${path}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...seated(space, asking),
-        },
-        body,
-      }),
-    operatorCall(path, args),
-  )
-  if (!response.ok) throw await answered(response)
-  return response.json()
-}
-
 // The space's Operator store through its @yaks/api (operator-api.ts), asked as
 // `who`: its answer, or the refusal thrown.
 let storeDoor = async (
@@ -553,6 +513,8 @@ let storeDoor = async (
   marks: Record<string, string> = {},
 ): Promise<unknown> => {
   let body = JSON.stringify(said)
+  // An agent holding the person's credential speaks as itself (M-31958):
+  // the Operator records its words as the agent's, for the person.
   let asking = acting(who).who
   let response = await builderOf(env, space.eid)(
     () =>

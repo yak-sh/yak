@@ -18,7 +18,6 @@ import { changes, type Heard } from '@yaks/session/wait'
 import type { Space } from '@yaks/platform/directory-types'
 import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'
@@ -75,22 +74,6 @@ export let converse = async (
   }, operator.store.g) as Bundle[]
   return JSON.parse(String(comp(said, 'content')?.body))
 }
-
-/** The files the chat page kept for a conversation's words, as its door
- * names them (operator-page.ts): each a digest the space's bucket keeps,
- * with its name, type and size. */
-export let keptFrom = (space: Space, value: unknown): File[] =>
-  (Array.isArray(value) ? value : []).flatMap((v) => {
-    let f = (v ?? {}) as Record<string, unknown>
-    let sha = String(f.key ?? '').split('/').at(-1) ?? ''
-    if (!/^[a-f0-9]{64}$/.test(sha)) return []
-    return [{
-      name: String(f.name ?? sha),
-      mime: String(f.mime ?? 'application/octet-stream'),
-      key: attachmentKey(space, sha),
-      ...typeof f.size == 'number' ? { size: f.size } : {},
-    }]
-  })
 
 let ENDED = new Set(['settled', 'failed', 'stopped'])
 

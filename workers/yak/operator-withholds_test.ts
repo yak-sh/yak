@@ -7,8 +7,12 @@ import type { Item, Request } from '@yaks/model'
 import { withholdsOf } from '@yaks/platform/listings'
 import { agentEid } from '@yaks/platform/instrument'
 import { platform } from './directory-rows-probe.ts'
-import { seated } from './build-door.ts'
-import { callable, operatorModel, operatorService } from './operator-testing.ts'
+import {
+  callable,
+  calls,
+  operatorModel,
+  operatorService,
+} from './operator-testing.ts'
 
 let p = platform('operator-withholds')
 let person = mint()
@@ -36,21 +40,20 @@ let service = operatorService(p.env, { person, space: eid, role: 'owner' }, {
 })
 let withholds = withholdsOf('/mcp/claude')
 let talk = async (prompt: string, by: { withholds?: typeof withholds }) => {
-  await (await service.binding.get(eid).fetch(
-    new globalThis.Request('https://builder/operator/talk', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...seated(space, {
-          person,
-          role: 'owner',
-          actor: agentEid(person, 'Claude'),
-          ...by,
-        }),
-      },
-      body: JSON.stringify({ tool: 'conversation_start', args: { prompt } }),
-    }),
-  )).json()
+  let who = {
+    person,
+    role: 'owner' as const,
+    actor: agentEid(person, 'Claude'),
+  }
+  let answer = await calls(
+    service.binding,
+    space,
+    { ...who, ...by },
+    'conversation_start',
+    { prompt },
+  )
+  equal(answer.status, 200)
+  await answer.body?.cancel()
   await service.drain()
   return asked.at(-1)!
 }

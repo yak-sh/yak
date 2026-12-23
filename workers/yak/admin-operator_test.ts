@@ -17,7 +17,7 @@ import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/platform/operator-root'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf, historyIn } from './operator-host.ts'
 import { dates } from '@yaks/platform/dates'
 import { COOKIE, sign } from '@yaks/platform/token'
 
@@ -307,18 +307,15 @@ test('the admin sessions page recovers a space listing without auditing it twice
 // operator_read, asked by the admin, finds each conversation as the admin
 // page does: the person's conversation, and a request no session has taken.
 let read = async (task: string, more = {}) => {
-  let out = await service.binding.get(eid).fetch(
-    new Request('https://builder/operator/read', {
-      method: 'POST',
-      headers: {
-        'x-space-eid': eid,
-        'x-yak-person': root,
-        'x-yak-administrative': '1',
-      },
-      body: JSON.stringify({ task, ...more }),
-    }),
+  let { missing, ...value } = await historyIn(
+    service.store,
+    { person: root, space: eid, administrative: true },
+    { task, ...more },
   )
-  return { status: out.status, value: await out.json() }
+  return {
+    status: missing ? 404 : 200,
+    value: JSON.parse(JSON.stringify(missing ?? value)),
+  }
 }
 let talked = await read(rootOf(eid, jeff))
 let waits = await read(calendar)
@@ -333,7 +330,7 @@ test("operator_read reads any person's conversation for the admin, a request no 
     ['Add a calendar.'],
   )
   assertEquals(nothing.status, 404)
-  assertStringIncludes(nothing.value.message, 'operator_read with no task')
+  assertStringIncludes(nothing.value.detail, 'operator_read with no task')
 })
 test('operator_read given any line of a conversation reads that conversation', () => {
   assertEquals(byLine.status, 200)

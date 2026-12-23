@@ -20,7 +20,7 @@ import { addressOf } from '@yaks/blob'
 import { inputOf } from '@yaks/session/intake'
 import { directoryOf } from './directory.ts'
 import { embeds, platform } from './testing.ts'
-import { operatorService } from './operator-testing.ts'
+import { calls, operatorService } from './operator-testing.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { onPage } from '@yaks/platform/operator-view'
 import { browserDrafts } from '@yaks/draft/browser'
@@ -618,17 +618,11 @@ let catalogueRun = (
   service: ReturnType<typeof catalogueService>,
   model = 'files',
 ) =>
-  service.binding.get(space.eid).fetch(
-    new Request('https://builder/operator/run', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-space-eid': space.eid,
-        'x-yak-person': person,
-      },
-      body: JSON.stringify({ provider: 'openai', model, say: 'Read it.' }),
-    }),
-  )
+  calls(service.binding, space, { person, role: 'owner' }, 'operator_chat', {
+    provider: 'openai',
+    model,
+    say: 'Read it.',
+  })
 let unavailable = catalogueService({ info: () => Promise.reject(permission) })
 let unavailableList = catalogueService({
   info: () => Promise.resolve(undefined),

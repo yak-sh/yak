@@ -72,7 +72,6 @@ import { writes } from '@yaks/member'
 import { eids } from '@yaks/markdown/structural'
 import {
   chatOwner,
-  conversant,
   inChat,
   owns,
   placed,
@@ -2999,7 +2998,6 @@ export let operatorRequest = async (
   let { store } = operator
   await caughtUp(store)
   let access = held
-  let own = (id: string) => owns(store, id, held)
   let missing = () => {
     let summary = 'That conversation is missing.'
     let detail = 'Call operator_read with no task to list your recent ' +
@@ -3017,39 +3015,6 @@ export let operatorRequest = async (
   let everyone = args.everyone === true && access.administrative
     ? operator.named
     : undefined
-  if (
-    path == '/operator/run' && args.task && !await own(String(args.task))
-  ) return missing()
-  // The space's tasks and goals, as the connector reaches them
-  // (operator-tasks.ts), their prose drawn as its reader reads it.
-  if (path == '/operator/tool') {
-    if (
-      args.tool == 'machine_register' &&
-      (args.args as Record<string, unknown> | undefined)?.browser_key_hash !=
-        null &&
-      held.role != 'owner'
-    ) {
-      throw refuse(
-        'access',
-        'Only a space owner can attach a browser to the space.',
-      )
-    }
-    let { working } = await import('./operator-tasks.ts')
-    return Response.json(
-      await store.readable(
-        await working(
-          store,
-          {
-            person,
-            member: writes(held.role),
-            ...held.actor ? { actor: held.actor } : {},
-          },
-          String(args.tool),
-          args.args ?? {},
-        ),
-      ),
-    )
-  }
   // Words a channel's door takes in itself go to the Operator (build.ts
   // `#operate`, operator-channels.ts `heardAt`).
   if (
@@ -3176,34 +3141,6 @@ export let operatorRequest = async (
       ...await news(read.task || undefined),
       activity: await activity,
     })
-  }
-  // A conversation tool that only reads runs here, as the person; one that
-  // talks makes the Operator (build.ts).
-  if (
-    path == '/operator/talk' &&
-    ['conversation_read', 'conversation_recent'].includes(String(args.tool))
-  ) {
-    let { conversations } = await import('@yaks/harness/conversations')
-    let tool = String(args.tool)
-    let [said] = await conversations(conversant(store, held))[tool]!({
-      entity: { eid: crypto.randomUUID() },
-      call: {
-        to: tool,
-        args: { ...args.args as object, project: held.space },
-      },
-      $actor: { by: person },
-    }, store.g) as Bundle[]
-    return Response.json(JSON.parse(String(comp(said, 'content')?.body)))
-  }
-  if (path == '/operator/read') {
-    let read = await historyIn(store, held, args)
-    if (!read.missing) return Response.json(read)
-    let { summary, detail } = read.missing
-    return Response.json({
-      message: `${summary}\n${detail}`,
-      summary,
-      detail,
-    }, { status: 404 })
   }
   return null
 }

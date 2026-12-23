@@ -40,7 +40,6 @@ import {
   type Held,
   KEPT,
   NOBODY,
-  operatorDoor,
   OWED,
   seated,
   storeApply,
@@ -1612,11 +1611,6 @@ test('a page opens on its conversation through /query, and that of anybody else 
     request: { channel: 'chat' },
   })
   let asked = { open, updates: true, activity: true }
-  let old = await operatorDoor(o.env, o.space, o.held, 'conversation', {
-    ...asked,
-    updateCounts: true,
-    at: '/manage/ada/operator',
-  }) as Record<string, unknown>
   let { space, ...now } = (await storeReading(
     o.env,
     o.space,
@@ -1624,11 +1618,8 @@ test('a page opens on its conversation through /query, and that of anybody else 
     asked,
   ))! as Record<string, unknown>
   assertEquals(space, o.space.eid)
-  assertEquals(Object.keys(now).sort(), Object.keys(old).sort())
-  assertEquals(
-    [now.root, now.begun, now.title, now.updates],
-    [old.root, old.begun, old.title, old.updates],
-  )
+  assertEquals([now.title, now.begun], ['Sort the tables.', open])
+  assertEquals([!!now.root, !!now.updates, !!now.activity], [true, true, true])
   assertEquals(
     await storeReading(o.env, o.space, o.held, { open: crypto.randomUUID() }),
     undefined,
@@ -1652,7 +1643,7 @@ test('a page opens on its conversation through /query, and that of anybody else 
   )
   assertEquals(
     (await storeReading(o.env, o.space, admin, theirs))?.begun,
-    old.begun,
+    now.begun,
   )
 })
 
