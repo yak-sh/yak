@@ -26,7 +26,7 @@ import { operatorDoc } from '@yaks/platform/operator-vocab'
 import { deliverWatches, watchRecords } from '@yaks/platform/operator-watches'
 import { spaceOf } from '@yaks/platform/operator-root'
 import { ORACLES, PROJECTS } from '@yaks/platform/oracle-move'
-import { OWNERS } from '@yaks/platform/operator-owner'
+import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
 import { due, lapsed, soonest, tick } from '@yaks/wake'
 import type { Watching } from './operator-schedules.ts'
@@ -250,6 +250,7 @@ export let operatorStore = async (
         marks.setAll({
           ...left.length ? {} : { [FITTED]: print },
           [OWNERS]: 'done',
+          [HUNG_OWNERS]: 'done',
           [MEMORY_OWNERS]: 'done',
           [ORACLES]: 'done',
           [PROJECTS]: 'done',

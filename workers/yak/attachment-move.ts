@@ -107,12 +107,12 @@ export let attachmentBackfill = async (
           (await store.g.read(line`.attachment.artifact=${sha}&.limit=1`))
             .length
         ) continue
-        let bundles = attachmentRows(row.entity.eid, [
+        // Listed by the conversation alone, it is the conversation's file.
+        let eid = attachmentOf(row.entity.eid, i)
+        let [bytes, use] = attachmentRows(row.entity.eid, [
           attachedOf(await sized(env, file)),
         ])
-        let eid = attachmentOf(row.entity.eid, i)
-        let { message: _, ...attachment } = bundles[1].attachment as Comp
-        bundles[1] = { entity: { eid }, attachment }
+        let bundles = [bytes, { ...use, entity: { eid } }]
         await store.g.apply(
           [...bundles, link(row.entity.eid, 'contains', eid)],
           { trusted: true },

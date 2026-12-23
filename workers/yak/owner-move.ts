@@ -4,10 +4,24 @@
 // the rule's. The pass walks the store in eid order from where it stopped;
 // until it is done, the store is read by the paths an owner is named on
 // (operator-access.ts `owned`), never by owners it has yet to write.
+//
+// Attachments and answers became their message's and request's owner's after
+// stores had finished that pass, so they are walked by a second one with its
+// own mark (`HUNG_OWNERS`): beginning the first again would put every read
+// back on the paths. Until it reaches one, members read it as they did: a
+// clause hiding it would join two more tables for every table a read names,
+// past what workerd's SQLite takes (@yaks/sql `cursors`).
 import { joined, line, sub } from '@yaks/query'
 import type { Meta } from '@yaks/sqlite'
-import type { Graph } from '@yaks/graph'
-import { MADE, OWNED, OWNERS, reckon } from '@yaks/platform/operator-owner'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import {
+  HUNG,
+  HUNG_OWNERS,
+  MADE,
+  OWNED,
+  OWNERS,
+  reckon,
+} from '@yaks/platform/operator-owner'
 
 // What can name an owner, on an entity or by what it hangs on.
 let BEARING = [
@@ -18,23 +32,90 @@ let BEARING = [
 ].map((c) => line`.${c}`)
 let BEARS = joined(BEARING, '|')
 
+let HANGS = joined(HUNG.map(([name]) => line`.${name}`), '|')
+
 /** How many entities one batch reads. */
 export let BATCH = 200
 
-/** One batch of the pass: the next entities that may have an owner, each
- * given the one it makes. Answers whether another alarm has work; the cursor
- * advances only after the batch's writes land. A store kept nowhere was made
+type Kept = {
+  g: Graph
+  marks?: Pick<Meta, 'get' | 'set'>
+  waiting?: () => number
+}
+
+let ref = (b: Bundle | undefined, name: string, prop: string) =>
+  (b?.[name] as Comp | undefined)?.[prop] as string | undefined
+
+// Writes these fifty at a time, and answers whether all of them landed: the
+// store's write window may close between two.
+let landed = async ({ g, waiting }: Kept, owed: Bundle[]) => {
+  for (let i = 0; i < owed.length; i += 50) {
+    if (waiting?.()) return false
+    await g.apply(owed.slice(i, i + 50), { trusted: true, stamp: false })
+  }
+  return true
+}
+
+// The attachment pass kept a file only its conversation listed as linked from
+// that conversation (`contains`), naming no message. It names the conversation
+// where exactly one holds it; any other stays as it is, nobody's to read.
+let messages = async (g: Graph, eids: string[]): Promise<Bundle[]> => {
+  let links: Bundle[] = []
+  for (let i = 0; i < eids.length; i += 50) {
+    let bare = (await g.read(
+      line`.entity.eid=${
+        eids.slice(i, i + 50)
+      }&.attachment&!attachment.message&!entry&.fields=entity.eid`,
+    )).map((b) => b.entity.eid)
+    if (!bare.length) continue
+    links.push(
+      ...await g.read(
+        line`.contains&.edge.to=${bare}&.edge.from.operator_session&.fields=edge.from,edge.to`,
+      ),
+    )
+  }
+  let by = Map.groupBy(links, (b) => ref(b, 'edge', 'to')!)
+  return [...by].flatMap(([eid, held]) => {
+    let from = new Set(held.map((b) => ref(b, 'edge', 'from')!))
+    return from.size == 1
+      ? [{ entity: { eid }, attachment: { message: [...from][0] } }]
+      : []
+  })
+}
+
+// One batch of the second pass. A file the attachment pass adds meanwhile is
+// given its owner by the rule.
+let hungBackfill = async (store: Kept): Promise<boolean> => {
+  let { g } = store, marks = store.marks!
+  let at = marks.get(HUNG_OWNERS)
+  if (at == 'done') return false
+  if (store.waiting?.()) return true
+  let rows = await g.read(
+    line`(${sub(HANGS)})${
+      sub(at ? line`&.entity.eid>${at}` : line``)
+    }&.order=entity.eid&.limit=${BATCH}&.fields=entity.eid`,
+  )
+  let eids = rows.map((r) => r.entity.eid)
+  // Naming a message writes its owner in the same commit (`owning`).
+  if (!await landed(store, await messages(g, eids))) return true
+  if (!await landed(store, await reckon((e, c) => g.get(e, c), eids))) {
+    return true
+  }
+  let more = eids.length == BATCH
+  marks.set(HUNG_OWNERS, more ? eids.at(-1)! : 'done')
+  return more
+}
+
+/** One batch of the passes: the next entities that may have an owner, each
+ * given the one it makes, then the attachments and answers. Answers whether
+ * another alarm has work; a cursor advances only after its batch's writes
+ * land, and a batch done again writes nothing. A store kept nowhere was made
  * in memory with the rule, and owes no pass. */
-export let ownerBackfill = async (
-  store: {
-    g: Graph
-    marks?: Pick<Meta, 'get' | 'set'>
-    waiting?: () => number
-  },
-): Promise<boolean> => {
+export let ownerBackfill = async (store: Kept): Promise<boolean> => {
   let { g, marks } = store
-  let at = marks?.get(OWNERS)
-  if (!marks || at == 'done') return false
+  if (!marks) return false
+  let at = marks.get(OWNERS)
+  if (at == 'done') return await hungBackfill(store)
   if (store.waiting?.()) return true
   let rows = await g.read(
     line`(${sub(BEARS)})${
@@ -42,13 +123,9 @@ export let ownerBackfill = async (
     }&.order=entity.eid&.limit=${BATCH}&.fields=entity.eid`,
   )
   let eids = rows.map((r) => r.entity.eid)
-  let owed = await reckon((e, c) => g.get(e, c), eids)
-  for (let i = 0; i < owed.length; i += 50) {
-    // Keep the cursor until the whole page lands; repeated patches are empty.
-    if (store.waiting?.()) return true
-    await g.apply(owed.slice(i, i + 50), { trusted: true, stamp: false })
+  if (!await landed(store, await reckon((e, c) => g.get(e, c), eids))) {
+    return true
   }
-  let last = eids.at(-1)
-  marks.set(OWNERS, eids.length < BATCH || !last ? 'done' : last)
-  return eids.length == BATCH
+  marks.set(OWNERS, eids.length < BATCH ? 'done' : eids.at(-1)!)
+  return eids.length == BATCH || marks.get(HUNG_OWNERS) != 'done'
 }

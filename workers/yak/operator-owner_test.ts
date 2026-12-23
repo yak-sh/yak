@@ -11,14 +11,20 @@ import { storage } from '@yaks/durable-object/store'
 import { operatorMemory } from './operator-testing.ts'
 import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
+import { driver } from '@yaks/durable-object/sql'
+import { col, select, table } from '@yaks/sql'
+import { reclassify } from '@yaks/sqlite'
+import { unit } from '@yaks/sqlite/unit'
 import { snapshot } from '../../packages/sqlite/testing.ts'
 import { seenBy } from '@yaks/platform/operator-access'
-import { OWNERS } from '@yaks/platform/operator-owner'
+import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
 import {
   MEMORY_OWNERS,
   memoryOwnerBackfill,
 } from '@yaks/platform/operator-memory'
 import { ownerBackfill } from './owner-move.ts'
+import { attachmentRows } from '@yaks/blob/attachment'
+import { link } from '@yaks/edge'
 import { ORACLES } from '@yaks/platform/oracle-move'
 import { inputOf } from '@yaks/session/intake'
 import { standingBrief } from '@yaks/platform/operator-brief'
@@ -406,4 +412,138 @@ test('legacy memories with a saving conversation become private and untraceable 
   at.marks!.del(MEMORY_OWNERS)
   equal(await memoryOwnerBackfill(at), false)
   equal(await at.g.get([kept]), [row])
+})
+
+// One file beside `message`, and the attachment's eid.
+let file = (message: string): [string, Bundle[]] => {
+  let rows = attachmentRows(message, [{
+    name: 'private.pdf',
+    media_type: 'application/pdf',
+    address: 'a'.repeat(64),
+  }])
+  return [rows[1].entity.eid, rows]
+}
+
+test('an attachment is its message’s owner’s, and an answer its request’s, and both follow it', async () => {
+  let s = id(), h = id(), request = id(), e = id(), letter = id()
+  let call = id(), task = id(), answer = id()
+  let on = [s, request, e, letter, call, task].map(file)
+  let files = on.map(([eid]) => eid)
+  await write([
+    session(ada, s),
+    { entity: { eid: h }, session: {}, spawned: { parent: s } },
+    { entity: { eid: request }, operator_request: { person: ada, space } },
+    { entity: { eid: e }, entry: { session: h } },
+    { entity: { eid: letter }, doc: { title: 'Hi' } },
+    { entity: { eid: call }, entry: { session: s }, call: { name: 'image' } },
+    { entity: { eid: task }, task: {}, doc: { title: 'shared' } },
+    { entity: { eid: answer }, operator_answer: { request, text: 'done' } },
+    ...on.flatMap(([, rows]) => rows),
+  ])
+  equal(await owners(...files, answer), [
+    ada,
+    ada,
+    ada,
+    undefined,
+    ada,
+    undefined,
+    ada,
+  ])
+  // The letter's words are taken after its file was kept.
+  await write([{
+    entity: { eid: inputOf(letter) },
+    entry: { session: h },
+    intake: { item: letter },
+  }])
+  equal(await owners(files[3]), [ada])
+  await write([
+    { entity: { eid: s }, operator_session: { person: bea } },
+    { entity: { eid: request }, operator_request: { person: bea } },
+  ])
+  equal(await owners(...files, answer), [
+    bea,
+    bea,
+    bea,
+    bea,
+    bea,
+    undefined,
+    bea,
+  ])
+  let seen = async (person: string, member: boolean) =>
+    (await seenBy(store, { person, member }).get([...files, answer])).length
+  equal(
+    [await seen(ada, true), await seen(bea, true), await seen(bea, false)],
+    // The shared task's file is every member's.
+    [1, 7, 6],
+  )
+})
+
+test('a file whose message is deleted, or that names none, is nobody’s to read', async () => {
+  let request = id(), bare = id(), [eid, rows] = file(request)
+  await write([
+    { entity: { eid: request }, operator_request: { person: ada, space } },
+    ...rows,
+    { entity: { eid: bare }, attachment: { name: 'x' } },
+  ])
+  equal(await owners(eid, bare), [ada, 'nobody'])
+  await write([{ entity: { eid: request }, $delete: true }])
+  equal(await owners(eid), ['nobody'])
+})
+
+test('a store whose owners were done before attachments had them is given theirs by the second pass', async () => {
+  using disk = durable()
+  let at = await operatorStore(disk)
+  let s = id(), request = id(), task = id(), answer = id(), loose = id()
+  let listed = id()
+  let [sent, sentRows] = file(request), [shared, sharedRows] = file(task)
+  await at.g.apply([
+    session(ada, s),
+    { entity: { eid: request }, operator_request: { person: ada, space } },
+    { entity: { eid: task }, task: {}, doc: { title: 'shared' } },
+    { entity: { eid: answer }, operator_answer: { request, text: 'done' } },
+    ...sentRows,
+    ...sharedRows,
+    // As the attachment pass kept a file only a conversation listed.
+    { entity: { eid: listed }, attachment: { name: 'old.pdf' } },
+    link(s, 'contains', listed),
+    { entity: { eid: loose }, attachment: { name: 'untraceable.pdf' } },
+  ], { trusted: true })
+  let hung = [sent, shared, answer, listed, loose]
+  // No owner written, then the first pass alone: where a kept store stands.
+  let sql = driver(disk)
+  unit(sql, () => {
+    let held = [s, request, task, ...hung]
+    sql.query({ t: 'delete', from: 'owner' })
+    reclassify(sql, held)
+    at.marks!.del(OWNERS)
+    at.marks!.del(HUNG_OWNERS)
+  })
+  equal(await ownerBackfill(at), true)
+  equal(at.marks!.get(OWNERS), 'done')
+  let kept = async () =>
+    (await at.g.get(hung, ['owner'])).map((b) =>
+      b.owner ? (b.owner as { person?: string }).person ?? 'nobody' : undefined
+    )
+  let seen = async (person: string, member: boolean) => {
+    let rows = await seenBy(at, { person, member }).get(hung)
+    return hung.map((e) => rows.some((b) => b.entity.eid == e))
+  }
+  equal(await kept(), hung.map(() => undefined))
+  let none = hung.map(() => false)
+  equal(await ownerBackfill(at), false)
+  equal(at.marks!.get(HUNG_OWNERS), 'done')
+  equal(await kept(), [ada, undefined, ada, ada, 'nobody'])
+  equal(await seen(bea, true), [false, true, false, false, false])
+  equal(await seen(bea, false), none)
+  equal(await seen(ada, true), [true, true, true, true, false])
+  let rows = await at.g.get(hung)
+  equal(rows[3].attachment, { name: 'old.pdf', message: s })
+  // Run again, it writes nothing.
+  let total = () =>
+    sql.query(select({ cols: [col('entity')], from: table('owner') })).length
+  let count = total()
+  at.marks!.del(HUNG_OWNERS)
+  equal(await ownerBackfill(at), false)
+  equal(await at.g.get(hung), rows)
+  equal(total(), count)
 })

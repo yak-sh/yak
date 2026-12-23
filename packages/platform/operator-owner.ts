@@ -6,13 +6,15 @@
 // An owner is what the store's components say. A person is named by the
 // components that are theirs (`OWNED`), on an entity or on what it hangs on
 // (`ON`): a helper's session by the session it works for, an entry by its
-// session and that session's parent, a request's files by the request. A
-// call, its result and a model's output are also the person's whose
-// conversation made them. An entity naming nobody is nobody's; one naming
-// one person is theirs; one naming more than one, or a component that names
-// nobody, is nobody's to read, and keeps an owner with no person. An item a
-// person's words came in (a letter, a text: @yaks/session/intake `take`) is
-// the person's whose session took it, read through the input that names it.
+// session and that session's parent, a request's files by the request. An
+// attachment takes the owner kept on its message, and an answer the one kept on
+// its request (`HUNG`); one whose message is gone, or that names none, is
+// nobody's to read. A call, its result and a model's output are also the
+// person's whose conversation made them. An entity naming nobody is nobody's;
+// one naming one person is theirs; one naming more than one, or a component
+// that names nobody, is nobody's to read, and keeps an owner with no person. An
+// item a person's words came in (a letter, a text: @yaks/session/intake `take`)
+// is the person's whose session took it, read through the input that names it.
 //
 // The rule (`owning`) writes it in the commit that makes or changes what it
 // is read from, so no read sees an entity without its owner or with an old
@@ -70,6 +72,12 @@ export const ON = [
   'entry.session.',
   'entry.session.spawned.parent.',
 ]
+/** What is another entity's owner's, by the property that names that entity:
+ * a file by the message it came with, an answer by the request it answers. */
+export const HUNG: [string, string][] = [
+  ['attachment', 'message'],
+  ['operator_answer', 'request'],
+]
 /** What is also its conversation's: a call, its result, a model's output. */
 export const MADE = ['call', 'result', 'output']
 
@@ -77,6 +85,10 @@ export const MADE = ['call', 'result', 'output']
  * while it goes on (yaks.app's owner-move.ts), `done` once it has. A store made new
  * is born done. */
 export let OWNERS = 'operator:owners'
+
+/** Where a store says every attachment's and answer's owner is written, as
+ * `OWNERS` does: they had none when stores first finished that pass. */
+export let HUNG_OWNERS = 'operator:hung-owners'
 
 // On stores whose owners are still being written, each path must name the
 // reader or be absent. Guests also need a path naming them.
@@ -144,6 +156,7 @@ let BEARING = [
   'spawned',
   'entry',
   ...MADE,
+  ...HUNG.map(([name]) => name),
   'created',
 ]
 // What an entity's part in another's owner is read from.
@@ -217,9 +230,19 @@ type Get = (eids: string[], comps: string[]) => Bundle[] | Promise<Bundle[]>
 // stays synchronous through here (a Durable Object's `transactionSync`).
 type Maybe<T> = T | Promise<T>
 
+// What a file or an answer hangs on: null when it names nothing, and undefined
+// for anything else, an entry keeping its own answer among them.
+let hangsOn = (e: Bundle): string | null | undefined => {
+  let held = HUNG.filter(([name]) => e[name])
+  if (!held.length) return
+  let [on] = held.flatMap(([name, by]) => ref(e, name, by) ?? [])
+  return on ?? (e.entry ? undefined : null)
+}
+
 /** The owner patches these entities owe: each whose kept owner is not the one
  * it makes, read through `get` in three reads: the entities, what they hang
- * on, and what their sessions hang on. */
+ * on, and what their sessions hang on. A file or an answer takes the owner its
+ * message or request is given here, or the one kept on it. */
 export let reckon = (get: Get, eids: string[]): Maybe<Bundle[]> => {
   if (!eids.length) return []
   let held = new Map<string, Bundle>()
@@ -232,6 +255,7 @@ export let reckon = (get: Get, eids: string[]): Maybe<Bundle[]> => {
   }
   return after(get(eids, [...BEARING, 'owner']), (rows) => {
     let live = rows.filter((r) => !dead(r))
+    let on = [...new Set(live.flatMap((e) => hangsOn(e) ?? []))]
     // An entity that hangs on nothing may be an item whose words a session
     // took: its input is read, then that input's session.
     let loose = live.filter((e) =>
@@ -265,12 +289,32 @@ export let reckon = (get: Get, eids: string[]): Maybe<Bundle[]> => {
               NAMING,
             ),
             () =>
-              live.flatMap((e) => {
-                let want = owner(owners(e, at))
-                let had = (e.owner as Comp | undefined) ?? null
-                return !had == !want && had?.person == want?.person
-                  ? []
-                  : [{ entity: { eid: e.entity.eid }, owner: want }]
+              after(on.length ? get(on, ['owner']) : [], (messages) => {
+                let kept = new Map(messages.map((b) => [b.entity.eid, b]))
+                let own = new Map(
+                  live.map((e) => [e.entity.eid, owners(e, at)]),
+                )
+                return live.flatMap((e) => {
+                  let named = own.get(e.entity.eid)!
+                  let message = hangsOn(e)
+                  if (!named.length && message !== undefined) {
+                    let b = message == null ? undefined : kept.get(message)
+                    let given = message == null ? undefined : own.get(message)
+                    let holds = given?.length
+                      ? owner(given)
+                      : b?.owner as Comp | undefined
+                    named = !b || dead(b)
+                      ? [null]
+                      : holds
+                      ? [holds.person == null ? null : String(holds.person)]
+                      : []
+                  }
+                  let want = owner(named)
+                  let had = (e.owner as Comp | undefined) ?? null
+                  return !had == !want && had?.person == want?.person
+                    ? []
+                    : [{ entity: { eid: e.entity.eid }, owner: want }]
+                })
               }),
           ))
       },
@@ -294,15 +338,39 @@ let fifties = (eids: string[]) =>
 
 let MADE_BY = joined(MADE.map((c) => line`.${c}`), '|')
 
-// The entities that hang on these: a helper's session, an entry, a request's
-// files, what a conversation made, and an entry of a helper's session.
+let found = (tx: Pick<Tx, 'read'>, qs: Built[]): Maybe<string[]> =>
+  each(qs, [] as string[], (out, q) =>
+    after(
+      tx.read(line`${sub(q)}&.fields=entity.eid`),
+      (rows) => [...out, ...rows.map((r) => r.entity.eid)],
+    ))
+
+// The attachments of these messages, and the answers to these requests.
+let hung = (tx: Pick<Tx, 'read'>, eids: string[]): Maybe<string[]> =>
+  found(
+    tx,
+    fifties(eids).flatMap((list) => [
+      line`.attachment.message=${list}`,
+      line`.operator_answer.request=${list}`,
+    ]),
+  )
+
+// What follows these once their owners change: the items whose words they
+// took in (`intake{item}`), and the files and answers of both.
+let following = (tx: Pick<Tx, 'read' | 'get'>, eids: string[]) =>
+  after(eids.length ? tx.get(eids, ['intake']) : [], (rows) => {
+    let items = rows.flatMap((b) => ref(b, 'intake', 'item') ?? [])
+    let all = [...new Set([...eids, ...items])]
+    return after(
+      all.length ? hung(tx, all) : [],
+      (rest) => [...items, ...rest],
+    )
+  })
+
+// The entities that hang on these: a helper's session, an entry, what a
+// conversation made, and an entry of a helper's session.
 let hanging = (tx: Pick<Tx, 'read'>, eids: string[]): Maybe<string[]> => {
-  let ids = (qs: Built[]) =>
-    each(qs, [] as string[], (out, q) =>
-      after(
-        tx.read(line`${sub(q)}&.fields=entity.eid`),
-        (rows) => [...out, ...rows.map((r) => r.entity.eid)],
-      ))
+  let ids = (qs: Built[]) => found(tx, qs)
   return after(
     ids(fifties(eids).map((list) => line`.spawned.parent=${list}`)),
     (helpers) =>
@@ -326,10 +394,11 @@ let hanging = (tx: Pick<Tx, 'read'>, eids: string[]): Maybe<string[]> => {
  * cascade's or a stamp's, each entity it wrote an owner is read from on is
  * given the owner it now makes, and so is everything hanging on one whose own
  * part moved: a session carried on by another person, a helper given another
- * parent, a request or conversation deleted. An entity's part is read as the
- * transaction first writes it, and again once its writes are done. The rule's
- * own writes are beneath it, so an owner anyone else writes is put back to
- * the one its entity makes.
+ * parent, a request or conversation deleted. What hangs on an entity whose
+ * owner that changed (its files, its answers, the item an input took its words
+ * from) follows it. An entity's part is read as the transaction first writes
+ * it, and again once its writes are done. The rule's own writes are beneath
+ * it, so an owner anyone else writes is put back to the one its entity makes.
  */
 export let owning = (): Plugin => ({
   name: 'operator-owner',
@@ -382,17 +451,32 @@ export let owning = (): Plugin => ({
           let now = new Map(rows.map((b) => [b.entity.eid, b]))
           let moved = [...was].filter(([e, p]) => part(now.get(e)) != p)
             .map(([e]) => e)
-          return after(moved.length ? hanging(tx, moved) : [], (hung) =>
+          let settle = (eids: string[]): Maybe<Bundle[]> =>
             after(
-              reckon((e, c) => tx.get(e, c), [...new Set([...wrote, ...hung])]),
+              reckon((e, c) => tx.get(e, c), eids),
               (patches) =>
-                patches.length
-                  ? after(tx.patch(patches), () => [
+                patches.length ? after(tx.patch(patches), () => patches) : [],
+            )
+          return after(moved.length ? hanging(tx, moved) : [], (under) => {
+            let first = [...new Set([...wrote, ...under])]
+            return after(settle(first), (patches) => {
+              let changed = [
+                ...new Set([...moved, ...patches.map((b) => b.entity.eid)]),
+              ]
+              return after(following(tx, changed), (rest) => {
+                return after(
+                  settle([...new Set(rest)]),
+                  (more) => [
                     ...bundles,
-                    ...patches.map((b) => ({ ...b, $quiet: true })),
-                  ])
-                  : bundles,
-            ))
+                    ...[...patches, ...more].map((b) => ({
+                      ...b,
+                      $quiet: true,
+                    })),
+                  ],
+                )
+              })
+            })
+          })
         })
       },
     }
