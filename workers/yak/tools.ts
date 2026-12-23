@@ -687,7 +687,7 @@ let FILE = {
   properties: {
     path: str('path relative to the app root'),
     content: str('the file text'),
-    base64: str('the file bytes, toBase64, instead of content'),
+    base64: str('the file bytes, base64, instead of content'),
   },
   required: ['path'],
 }
@@ -4451,7 +4451,7 @@ export let fetched = async (said: string, send: typeof fetch = fetch) => {
   }
 }
 
-// The same digest a `<script integrity>` attribute wants: toBase64, not hex.
+// The same digest a `<script integrity>` attribute wants: base64, not hex.
 // So a page that goes on loading the file from a CDN can be pinned to the
 // bytes this fetch actually got.
 export let sri = (sha: string) =>

@@ -1282,14 +1282,14 @@ test('PDF pages and a JPEG photo are read through metered extraction before aski
     JSON.stringify(mediaAsks[0].items),
     'Forwarded PDF: meeting approved.',
   )
-  assertStringIncludes(JSON.stringify(ocrInputs), 'data:image/jpeg;toBase64,')
+  assertStringIncludes(JSON.stringify(ocrInputs), 'data:image/jpeg;base64,')
   assertEquals(afterMedia > beforeMedia, true)
   assertEquals((mediaAnswer as { text: string }).text, 'Read the documents.')
 })
 test('a HEIC photo reaches the vision model converted to JPEG', () => {
   assertStringIncludes(
     JSON.stringify(ocrInputs),
-    'data:image/jpeg;toBase64,' + toBase64(CONVERTED),
+    'data:image/jpeg;base64,' + toBase64(CONVERTED),
   )
 })
 test('a picture nothing can read is never sent to the model, and the person is told which formats it reads', () => {
