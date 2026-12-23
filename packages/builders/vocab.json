@@ -817,16 +817,29 @@
       "$id": "urn:uuid:9b1b500d-361b-4275-a331-fd83199fd4c1",
       "description": "a query-to-tool transformation; content.body is its optional $var template and using chooses a model",
       "with": {
-        "doc": true
+        "doc": true,
+        "content": true,
+        "using": true
       },
       "examples": [
         {
           "builder": {
-            "query": ".memory !belief"
+            "query": ".memory !belief, doc.body=$body"
           },
           "doc": {
             "title": "Beliefs",
             "body": "One point each memory makes"
+          },
+          "content": {
+            "body": "Say the one point this memory makes: $body"
+          },
+          "using": {
+            "provider": "openai",
+            "model": "gpt-6.2-sol",
+            "effort": "low"
+          },
+          "sending": {
+            "instructions": "Answer in one sentence."
           }
         }
       ]
