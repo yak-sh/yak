@@ -459,7 +459,10 @@ let best = (
   let opts = proven(db, asked)
   let phrase = opts.name?.includes(' ') && term(opts.name)
   if (!phrase || t == phrase) return page(db, fields, t, opts)
-  let first = page(db, fields, `(${t}) AND ${phrase}`, opts)
+  // A row holding the phrase holds every word, so the phrase is asked alone:
+  // beside the words, bm25 merged each prefix again to rank the same rows, 1.2 s
+  // for 13 of the box's transcript entries where the phrase takes 0.3 s.
+  let first = page(db, fields, phrase, opts)
   let limit = opts.limit ?? 20
   if (!first || first.length >= limit) return first
   let rest = page(db, fields, t, { ...opts, name: undefined }) ?? []
