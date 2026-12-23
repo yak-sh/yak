@@ -6,15 +6,9 @@ import {
 } from '@yaks/platform/app-tools-vocab'
 import { toolsSaid } from '@yaks/vocab/tools'
 import { token } from '@yaks/graph/sha256'
-import {
-  forgotten,
-  fresh,
-  lost,
-  slug,
-  titled,
-} from '@yaks/platform/address-arguments'
+import { fresh, slug, titled } from '@yaks/platform/address-arguments'
 import { an } from '@yaks/member/seats'
-import { appRoleRows, stamping } from './directory.ts'
+import { appRoleRows } from './directory.ts'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
@@ -33,11 +27,7 @@ import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 import { numberTools } from './numbers.ts'
-import {
-  ownedPrefix,
-  releasesPrefix,
-  rootedPrefix,
-} from '@yaks/platform/file-root'
+import { releasesPrefix, rootedPrefix } from '@yaks/platform/file-root'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
 // brings graph_apply, graph_query, graph_show, graph_schema and search over
@@ -77,7 +67,7 @@ import type { Reload } from '@yaks/platform'
 import type { Rows } from './draft-merge.ts'
 import { deployWorker } from './deploy_worker.ts'
 import { configured } from '@yaks/platform/app-worker-config'
-import { ON_FAIL, onFail, testPaths, testsSaid } from '@yaks/platform/app-tests'
+import { testPaths } from '@yaks/platform/app-tests'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from '@yaks/platform/app-worker-config'
 import {
@@ -93,7 +83,6 @@ import {
   bodyOf,
   broken,
   holding as heldUpTo,
-  mediaTypeOf,
   type Objects,
   PIECE,
   prefixed,
@@ -101,7 +90,7 @@ import {
   stored as streamedTo,
 } from '@yaks/blob'
 import { Untaken } from '@yaks/blob/upload'
-import { blobPrefix, shaOf } from './blob-key.ts'
+import { blobPrefix } from './blob-key.ts'
 import { belowFloor, uploaded } from './uploads.ts'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import {
@@ -116,7 +105,7 @@ import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
-import { type Actor, type Bundle, derivedEid } from '@yaks/graph'
+import { type Bundle, derivedEid } from '@yaks/graph'
 import { unlike } from '@yaks/people'
 import {
   appDoc,
@@ -138,7 +127,6 @@ import {
 } from './vocab.ts'
 import {
   type Join,
-  joinErrors,
   repairManifest,
   VOCABS,
   withoutJoin,
@@ -160,7 +148,6 @@ import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
-  addresses,
   appStore,
   clamped,
   daysLeft,
@@ -168,18 +155,13 @@ import {
   directory,
   draftStore,
   handle,
-  homing,
   installOf,
-  kept,
   type Listing,
   mailbox,
-  META,
-  MODES,
   ranked,
   RESERVED,
   url,
 } from './directory.ts'
-import { chatAccess } from '@yaks/platform/space-apps'
 import type {
   Access,
   App,
@@ -189,7 +171,15 @@ import type {
 } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { isFleetAddress } from '@yaks/platform/bots'
-import { HELD, previewing } from './newcomer.ts'
+import { previewing } from './newcomer.ts'
+import { HELD } from '@yaks/platform/site-preview'
+import {
+  access,
+  type Addressing,
+  occupiedAt,
+  taking,
+  told,
+} from '@yaks/platform/app-address'
 import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
 import {
   copying,
@@ -198,12 +188,11 @@ import {
   pinned,
   reloads,
   sandboxed,
-  sandboxing,
   taken,
   vetted,
 } from '@yaks/platform/installs'
 import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
-import { DEMO, demonstrate } from './gallery-demo.ts'
+import { DEMO } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
@@ -219,24 +208,8 @@ import { subdomainBox } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
-import {
-  drop as unGallery,
-  expecting,
-  judge,
-  ours,
-  pending,
-  saying,
-  submission as gallerySubmission,
-  submit as submitGallery,
-} from '@yaks/platform/gallery-review'
-import { decider as decides } from '@yaks/platform/gallery-tools'
-import {
-  codeReviewLetter,
-  ownerLetter as reviewLetter,
-  pictureOf,
-} from './gallery.ts'
-import { letterRows } from './mail.ts'
-import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
+import { expecting, ours } from '@yaks/platform/gallery-review'
+import { reputation, reputed } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
@@ -250,19 +223,18 @@ import {
 } from '@yaks/machine/tools'
 import { platformFee, selling } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
-import { payments, plans } from './payments.ts'
+import { plans } from './payments.ts'
 import { billedTo } from '@yaks/platform/billing'
-import { pricing, refusedPrice } from '@yaks/platform/pricing'
 import { owing, Unbought } from '@yaks/platform/purchases'
-import { amount, perUnit, priceTag } from '@yaks/platform/price'
+import { perUnit } from '@yaks/platform/price'
 import { appStarter } from '@yaks/platform/app-starter'
 import { withoutKit } from '@yaks/platform/toolkit'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import { spaceHost } from '@yaks/platform/host'
-import { pageAt, styleGuideRead } from '@yaks/platform/routes'
+import { styleGuideRead } from '@yaks/platform/routes'
 import { fileAppMatches } from '@yaks/platform/names'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
-import { globs, platformPath } from './router.ts'
+import { platformPath } from '@yaks/platform/home-router'
 import { vocabAt } from './reach.ts'
 import {
   applying,
@@ -379,7 +351,6 @@ import {
 } from './written.ts'
 import { promptly } from '@yaks/workerd/purge'
 import { appTag, keepable, SHORT, spaceTag } from '@yaks/platform/kept'
-import { owner } from '@yaks/platform/tool-reach'
 import {
   accounted,
   admin,
@@ -424,9 +395,7 @@ import { step } from './funnel.ts'
 import {
   adopt,
   installableVisit,
-  sampleOrder,
   sampleProgress,
-  sampling,
   unadopt,
   type Visit,
 } from '@yaks/platform/visits'
@@ -747,169 +716,6 @@ let entries = (v: unknown) => {
     if (!own.length) throw refuse('arguments', `drafts[${i}]: ${say}`)
     return own
   })
-}
-
-let access = (v: unknown): Access => {
-  let s = text(v, 'access')
-  if (!(MODES as readonly string[]).includes(s)) {
-    throw refuse('arguments', `access: one of ${MODES.join(', ')}`)
-  }
-  return s as Access
-}
-
-// Where app_set's screenshot comes from: an image among the app's uploads,
-// named as the call that kept it answered. An upload also answers an
-// attachment, the row naming the image, which is 64 hex characters too.
-let shotFrom = (app = '<app>') =>
-  `the eid POST /${app}/api/blob answered for it (64 hex characters, not ` +
-  'the attachment it answered beside it; the url it answered works too), ' +
-  'or the screenshot app_preview answered with released: true and keep: true'
-
-// What app_set says when its screenshot names no image among the app's
-// uploads.
-let unshot = (v: string, space: Space, app: App) =>
-  `no image ${v} among ${space.slug}/${app.slug}'s uploads: screenshot is ` +
-  shotFrom(app.slug)
-
-// A CSS colour (apps.ts `manifesting`/`pinned`, T-33055) — a hex triple like
-// `#4c773e`, an `rgb()`/`hsl()` function, or a named colour. Loose enough for
-// any of those, tight enough that it can never break out of the HTML
-// attribute it is woven into unescaped.
-let CSS_COLOR = /^[#a-zA-Z0-9(),.%\s-]{1,64}$/
-let color = (v: unknown, what: string) => {
-  let s = text(v, what).trim()
-  if (!CSS_COLOR.test(s)) {
-    throw refuse('arguments', `${what}: a CSS colour like #4c773e`)
-  }
-  return s
-}
-
-// A yes or a no. Models send a JSON boolean where the schema says one and
-// the word where they are typing prose, so both are read rather than
-// teaching an agent to guess again (`list` above takes the same line).
-// The caller as the space's owner, on one of its apps. Offering an app to the
-// whole platform is the space's act, not one its editors make: an editor
-// writes the app's files, and publishing hands the code to strangers.
-// `over` reads the platform admin's standing in the same snapshot as the
-// space, which an ask that skips gallery review asks of (`skipping`).
-let ownsApp = async (ctx: Ctx, args: Args, over = false) =>
-  owner(await inApp(ctx, args, true, over))
-
-// Asking for the gallery (gallery.ts, T-34476), from either door that takes
-// the word — `app_publish(gallery: true)` and `app_set(gallery: true)`. The
-// ask is one stamp and a letter to the platform's owner, who decides; the
-// listing is not the app owner's to write, because the page it lands on is
-// ours (M-4522).
-//
-// An ordinary repeat keeps the pending review's original timestamp. A listed
-// app can still refresh its demo.
-//
-// `skip` is the platform admin listing the app with no letter, which an agent
-// does only when the platform's owner asks (`skipping`). It passes the same
-// checks an ask does, and writes the decision a review would.
-let waitingForGallery = (at: string) => `already waiting for review since ${at}`
-
-let toGallery = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  skip: Actor | null = null,
-  previouslyPublished?: number,
-) => {
-  if (!app.published) {
-    throw refuse(
-      'conflict',
-      `${space.slug}/${app.slug} is not published — the gallery shows what ` +
-        'people can install, so app_publish it first (or app_publish(app, ' +
-        'gallery: true), which does both)',
-    )
-  }
-  if (onGallery(app) == 'listed') {
-    await demonstrate(ctx, space, app, call)
-    return saying('listed', ctx.env)
-  }
-  let ownedHere = await ours(ctx.dir, space)
-  let askedVersion = app.gallery?.askedVersion ?? previouslyPublished
-  if (
-    !skip && app.gallery?.askedAt &&
-    (ownedHere || askedVersion == null || askedVersion >= app.published.version)
-  ) {
-    return waitingForGallery(app.gallery.askedAt)
-  }
-  if (!await pictureOf(ctx.env, space, app)) {
-    throw refuse(
-      'conflict',
-      `${space.slug}/${app.slug} needs a screenshot before gallery review — ` +
-        'pass app_set(screenshot: …) an image among its uploads: ' +
-        `${shotFrom(app.slug)}; or give its index.html an og:image`,
-    )
-  }
-  if (skip) {
-    await demonstrate(ctx, space, app, call)
-    await judge(stamping(ctx.env), app, true, skip, 'listed without review')
-    return saying('listed', ctx.env)
-  }
-  let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
-  let now = new Date(
-    Math.max(Date.now(), Date.parse(app.gallery?.askedAt || '') + 1 || 0),
-  )
-  let asking = ownedHere
-    ? await reviewLetter(ctx.env, space, pending(app, now), owner)
-    : codeReviewLetter({
-      title: app.title,
-      about: app.published.about,
-      url: url(space, app, ctx.env),
-      owner,
-      app: `${space.slug}/${app.slug}`,
-      name: app.published.name,
-      version: app.published.version,
-      submission: gallerySubmission(pending(app, now))!,
-    })
-  try {
-    await submitGallery(
-      stamping(ctx.env),
-      app,
-      (at) => letterRows(asking, ctx.env, at),
-      now,
-    )
-  } catch (e) {
-    if (
-      e instanceof Stale && e.comp == 'gallery' && typeof e.current == 'string'
-    ) {
-      if (e.prop == 'listed_at') return saying('listed', ctx.env)
-      if (e.prop == 'asked_at') return waitingForGallery(e.current)
-    }
-    throw new Error(
-      `${space.slug}/${app.slug} is published, but the gallery could not be ` +
-        'asked: the submission and letter could not be recorded. Ask again to retry.',
-      { cause: e },
-    )
-  }
-  return saying('asked', ctx.env)
-}
-
-let decider = (ctx: Ctx, args: Args): Promise<Actor> =>
-  decides(
-    { directory: ctx.dir, person: ctx.person, instrument: ctx.who?.instrument },
-    args,
-  )
-
-// `review: false` beside `gallery: true`: the ask lists the app at once, with
-// no letter. Only the platform admin may, and an agent holding that credential
-// does it only when the platform's owner asks; every other ask goes to him.
-let skipping = async (ctx: Ctx, args: Args): Promise<Actor | null> => {
-  if (args.review == null || flag(args.review, 'review')) return null
-  if (args.gallery == null || !flag(args.gallery, 'gallery')) {
-    throw refuse('arguments', 'review: false goes with gallery: true')
-  }
-  if (!await admin(ctx)) {
-    throw refuse(
-      'access',
-      'only the platform admin lists an app without review; ask with ' +
-        'gallery: true and yaks.app reviews it',
-    )
-  }
-  return await decider(ctx, args)
 }
 
 // What every app in the space declares as its own, ranked as homes are
@@ -3015,78 +2821,13 @@ let answer = (
 let fileKey = (space: Space, app: App, path: string) =>
   `${prefixOf(space, app)}/${path.replace(/^\/+/, '')}`
 
-// ---- addresses left behind (T-34658, T-34659) -------------------------------
-//
-// An app and a space keep the same address history and change it in the same
-// two ways, so the words and the arithmetic are here once rather than twice in
-// two tools that would drift.
-
-// The `join` app_set was given, checked against the words the app declares,
-// or null for {}: what the row's component becomes.
-let joining = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  given: unknown,
-): Promise<Join | null> => {
-  if (given && typeof given == 'object' && !Object.keys(given).length) {
-    return null
-  }
-  let defs = (await declarationOf(ctx.env, space, app)).vocab.$defs
-  let wrong = joinErrors(given, defs)
-  if (wrong.length) throw refuse('arguments', `join: ${wrong.join('; ')}`)
-  return given as Join
-}
-
-// The first numbered address beside `slug` that no app answers at, live or
-// by redirect: the one to build at instead.
-let vacancy = (ctx: Ctx, space: Space, slug: string) =>
-  landing(slug, slug, async (at) => {
-    if (RESERVED.has(at)) return false
-    let [held, left] = await Promise.all([
-      ctx.dir.app(space, at),
-      ctx.dir.former(space, at),
-    ])
-    return (!held || !!held.trashed) && !left
-  })
-
-// What a caller asking for an address an app holds is answered: that app,
-// and where to build instead. Nothing was made, and the app stays.
-let occupied = (ctx: Ctx, space: Space, app: App, free: string) =>
-  `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
-  `${url(space, app, ctx.env)}. Nothing was made or changed. Build at ` +
-  `${free}, which is free; an app is never deleted, moved or replaced to ` +
-  `take its slug. To change ${app.slug}, ` +
-  (app.installed
-    ? `use app_update(app: '${app.slug}') to take its publisher's release, `
-    : '') +
-  `write files with app_files and release them with app_deploy(app: '${app.slug}').`
-
-let occupiedAt = async (ctx: Ctx, space: Space, app: App, slug: string) =>
-  refuse('conflict', occupied(ctx, space, app, await vacancy(ctx, space, slug)))
-
-// Taking an address supersedes redirects and any legacy trash reservation.
-// `apps`, where the caller has already read the space's, answers who holds
-// the address without asking the directory again.
-let taking = async (
-  ctx: Ctx,
-  space: Space,
-  slug: string,
-  who: Who,
-  by?: string,
-  apps?: App[],
-) => {
-  let taken = apps
-    ? apps.find((a) => a.slug == slug) ?? null
-    : await ctx.dir.app(space, slug)
-  if (taken && taken.eid != by) {
-    if (!taken.trashed) {
-      throw await occupiedAt(ctx, space, taken, slug)
-    }
-    await trash(ctx.env, ctx.dir, space, taken, who)
-  }
-  return ctx.dir.claimApp(space, slug, by, apps)
-}
+let addressing = (ctx: Ctx): Addressing => ({
+  site: ctx.env,
+  directory: ctx.dir,
+  trash: {
+    discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),
+  },
+})
 
 /**
  * An app's row as it is born, at both doors that make one — app_new and
@@ -4083,15 +3824,6 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
 // What an app's access means where it is felt: what happens when the person
 // sends someone the link. Said on every tool that sets it, so the agent can
 // repeat it and the person is never surprised by who can act on their app.
-let told = (access: Access) =>
-  access == 'open'
-    ? 'anyone with the link can use it, signed in or not'
-    : access == 'friends'
-    ? 'space owners, confirmed friends of a space owner and people with an app grant can read it'
-    : access == 'private'
-    ? 'only its members can see it; member_add mails an invitation to one'
-    : 'anyone with the link can see it; only its members can change it'
-
 // The inviter's own message, where they sent one (T-32963): a line or two
 // saying what this is, carried at the top of the invitation. A paragraph, not
 // a newsletter — an invitation mails an address the sender chose, so free text
@@ -4270,7 +4002,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       let apps = had.filter((a) => !a.trashed)
       let front = apps.find((app) => app.home)
       let existing = apps.find((a) => a.slug == s)
-      if (existing) throw await occupiedAt(ctx, space, existing, s)
+      if (existing) throw await occupiedAt(addressing(ctx), space, existing, s)
       // The app in the trash this address last served, said in the answer:
       // taking its slug is never silent.
       let gone = had.find((a) => a.trashed && a.slugs.includes(s))
@@ -4280,7 +4012,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       let full = appsFull(space, had, ctx.env)
       if (full) throw refuse('limit', full)
       warmed(ctx.env, row)
-      let claims = await taking(ctx, space, s, who, undefined, had)
+      let claims = await taking(addressing(ctx), space, s, who, undefined, had)
       let entities: Bundle[] = [...claims, row]
       let applied = await ctx.dir.apply({ entities }, vouched(maker.who))
       let eid = applied.find((row) => row.app)?.entity.eid
@@ -5626,298 +5358,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       )
     },
   },
-  app_set: {
-    run: async (ctx, args) => {
-      let skip = await skipping(ctx, args)
-      let { space, app, who } = await inApp(ctx, args, true, !!skip)
-      let title = args.title == null ? null : titled(args.title)
-      let to = args.slug == null ? null : fresh(args.slug, 'slug')
-      let open = args.access == null ? null : access(args.access)
-      let chat = chatAccess(args.chat)
-      if (
-        (open == 'friends' || app.access == 'friends' && open) &&
-        who.role != 'owner'
-      ) {
-        throw refuse('access', `not an owner of ${space.slug}`)
-      }
-      if (open && open != 'private' && app.preview) {
-        throw refuse('access', HELD(app.preview.site))
-      }
-      let home = args.home == null ? null : flag(args.home, 'home')
-      let drop = args.forget == null ? null : slug(args.forget, 'forget')
-      // The globs are checked before anything is written or any file moves:
-      // a refusal here has to leave the app exactly as it was (router.ts).
-      let first = args.first == null ? null : globs(args.first, [META.app])
-      let show = args.gallery == null ? null : flag(args.gallery, 'gallery')
-      let image = args.screenshot == null
-        ? null
-        : args.screenshot == ''
-        ? ''
-        : text(args.screenshot, 'screenshot')
-      let themeColor = args.theme_color == null
-        ? null
-        : color(args.theme_color, 'theme_color')
-      let background = args.background_color == null
-        ? null
-        : color(args.background_color, 'background_color')
-      let lead = args.signin_lead == null
-        ? null
-        : args.signin_lead == ''
-        ? ''
-        : text(args.signin_lead, 'signin_lead').replace(/\s+/g, ' ').trim()
-      let wall = args.sandboxed == null
-        ? null
-        : flag(args.sandboxed, 'sandboxed')
-      let fails = args.tests == null ? null : onFail(args.tests)
-      if (fails != null && fails != args.tests) {
-        throw refuse('invalid', `tests must be ${ON_FAIL.join(', ')}`)
-      }
-      if (
-        title == null && to == null && open == null && home == null &&
-        first == null && show == null && image == null && drop == null &&
-        themeColor == null && background == null && lead == null &&
-        wall == null && args.join == null && fails == null && chat == null
-      ) {
-        throw refuse(
-          'arguments',
-          'nothing to change: pass title, slug, access, chat, home, first, ' +
-            'gallery, screenshot, theme_color, background_color, signin_lead, ' +
-            'join, tests, sandboxed, forget, or all',
-        )
-      }
-      // The space owner grants membership and decides who may spend on chat.
-      if ((args.join != null || chat != null) && who.role != 'owner') {
-        throw refuse('access', `not an owner of ${space.slug}`)
-      }
-      let join = args.join == null
-        ? undefined
-        : await joining(ctx, space, app, args.join)
-      // Whether a copy is walled off from its space is the space owner's: what
-      // letting it out costs is everything in the space
-      // (@yaks/platform/installs).
-      if (wall != null) {
-        if (who.role != 'owner') {
-          throw refuse('access', `not an owner of ${space.slug}`)
-        }
-        if (!app.installed) {
-          throw refuse(
-            'conflict',
-            `${space.slug}/${app.slug} was not installed from anywhere — ` +
-              "the space's own apps are never sandboxed",
-          )
-        }
-      }
-      // Letting an address go is the space owner's, the way the front page is:
-      // what it costs is every link anybody was ever given to it, and an
-      // editor writes the app rather than deciding what its addresses are.
-      if (drop != null) {
-        if (who.role != 'owner') {
-          throw refuse('access', `not an owner of ${space.slug}`)
-        }
-        forgotten(app.slug, app.slugs, drop)
-      }
-      // Being shown is the space owner's, the way publishing is: an editor
-      // writes the app, and putting it on our own front page is not that.
-      if (show != null && who.role != 'owner') {
-        throw refuse('access', `not an owner of ${space.slug}`)
-      }
-      if (image != null) {
-        if (who.role != 'owner') {
-          throw refuse('access', `not an owner of ${space.slug}`)
-        }
-        if (image == '' && onGallery(app) == 'listed' && show != false) {
-          throw refuse(
-            'conflict',
-            'withdraw the gallery listing before clearing its screenshot',
-          )
-        }
-        if (image) {
-          let sha = shaOf(image)
-          if (!sha) throw refuse('arguments', unshot(image, space, app))
-          image = sha
-          let bytes = await r2Objects(ctx.env.BLOBS).read(
-            blobPrefix(space, app) + image,
-          )
-          if (!bytes || !mediaTypeOf(bytes)) {
-            throw refuse('missing', unshot(image, space, app))
-          }
-        }
-      }
-      // Which app the bare hostname opens is the SPACE's, not this app's:
-      // everyone who is given the space lands there, so it is the owner's
-      // to move, the way publishing and membership are (`ownsApp` above).
-      if (home != null && who.role != 'owner') {
-        throw refuse('access', `not an owner of ${space.slug}`)
-      }
-      let moving = to != null && to != app.slug
-      let claims = moving ? await taking(ctx, space, to!, who, app.eid) : []
-      // The address it leaves keeps answering, as a permanent redirect to the
-      // new one: a page already open on a phone writes to the old address for
-      // as long as it stays open, and a link someone was given is forever
-      // (C-32574 item 4, where a rename broke every open tab in silence).
-      let had = kept(app.slug, app.slugs, moving, drop)
-      // The address changes; its files and store keep their identities.
-      let entities: Bundle[] = [...claims]
-      if (
-        title != null || moving || open || had || themeColor != null ||
-        background != null || wall != null || image != null ||
-        join !== undefined || fails != null || chat != null
-      ) {
-        entities.push({
-          entity: { eid: app.eid },
-          ...(fails == null ? {} : { testing: { fail: fails } }),
-          ...(wall == null ? {} : { installed: sandboxing(wall) }),
-          ...(title == null ? {} : { doc: { title } }),
-          ...(moving || open || chat != null
-            ? {
-              app: {
-                ...(moving
-                  ? { slug: to!, files: ownedPrefix(space, app) }
-                  : {}),
-                ...(open ? { access: open } : {}),
-                ...(chat != null ? { chat } : {}),
-              },
-            }
-            : {}),
-          ...(had ? { former: addresses(had) } : {}),
-          ...(image == null
-            ? {}
-            : { screenshot: image ? { blob: image } : null }),
-          ...(join === undefined ? {} : { join: { policy: join } }),
-          ...(lead == null ? {} : { signin_page: lead ? { lead } : null }),
-          ...(themeColor != null || background != null
-            ? {
-              theme: {
-                ...(themeColor != null ? { theme_color: themeColor } : {}),
-                ...(background != null ? { background_color: background } : {}),
-              },
-            }
-            : {}),
-        })
-      }
-      // The globs are properties of the word that says which app is home
-      // (vocab.ts), so an app that is not the front page has nowhere to put
-      // them — and routing another app's paths from a page nobody is served
-      // is a rule that would never fire. Said rather than silently kept.
-      if (first?.length && home == false) {
-        throw refuse(
-          'arguments',
-          'a front page routes first; home: false routes nothing',
-        )
-      }
-      if (first != null && home == null && !app.home) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} is not the front page — ` +
-            'app_set(app, home: true) makes it one, and it routes from there',
-        )
-      }
-      // Moving the front page is one batch that takes the word off the app
-      // that had it and puts it on this one, which is what keeps a space to
-      // one (directory.ts `homing`). The write empties the directory's cache,
-      // so the hostname answers the new front page on the next request rather
-      // than a TTL later. `home: false` is about this app: a space whose front
-      // page is some other app keeps the one it has.
-      if (home == false) {
-        if (app.home) entities.push(...homing(app, null))
-      } else if (home || first != null) {
-        entities.push(
-          ...homing(await ctx.dir.home(space), app, first),
-        )
-      }
-      let write = join === undefined && chat == null
-        ? ctx.dir.apply
-        : ctx.dir.stamp
-      await write({ entities }, vouched(who))
-      let now: App
-      if (ctx.reopen) {
-        let current = await reacquire(ctx, space, app, true, !!skip)
-        space = current.space
-        who = current.who
-        now = current.app!
-      } else now = (await ctx.dir.app(space, to ?? app.slug))!
-      // The gallery, after the rest: what the letter names is the app as it
-      // stands when the ask goes, title and address included, so a rename in
-      // the same call is already in it.
-      let shown: string | null = null
-      if (show) {
-        shown = await toGallery(ctx, space, now, skip)
-      } else if (show == false && onGallery(now) != 'no') {
-        await unGallery(stamping(ctx.env), now)
-        shown = saying('no', ctx.env)
-      }
-      return {
-        text: `app ${space.slug}/${now.slug}${
-          title == null ? '' : ` "${title}"`
-        }: ${url(space, now, ctx.env)}${
-          moving ? ` (moved from /${app.slug}/, which now redirects here)` : ''
-        }${open ? ` — ${told(open)}` : ''}${
-          chat == null ? '' : ` — Operator chat: ${now.chat ?? 'off'}`
-        }${
-          // What the app is now, off the row just read back: `home: false` on
-          // an app that was never the front page changes nothing, and saying
-          // it did would be a sentence the address disagrees with.
-          home == null || now.home == app.home
-            ? ''
-            : now.home
-            ? ` — it is the front page now: https://${
-              spaceHost(ctx.env, space.slug)
-            }/ ` +
-              'opens it'
-            : ` — no longer the front page: https://${
-              spaceHost(ctx.env, space.slug)
-            }/ ` +
-              "lists the space's apps again until another one is set home"}${
-          // Read off the row that was just written, never off what arrived:
-          // the sentence says what the app is now (directory.ts `appOf`).
-          first == null
-            ? ''
-            : now.first.length
-            ? ` — it answers ${
-              now.first.join(', ')
-            } before the apps that own them`
-            : ' — it answers no path before the app that owns it'}${
-          shown ? ` — ${shown}` : ''
-        }${
-          image == null
-            ? ''
-            : image
-            ? ` — screenshot: ${url(space, now, ctx.env)}api/blob/${image}`
-            : ' — screenshot cleared'
-        }${
-          wall == null
-            ? ''
-            : wall
-            ? ' — sandboxed: it runs in its own origin and reaches only its ' +
-              'own data; its next release (app_deploy) plants every word it ' +
-              'declares in its own store'
-            : " — it runs like the space's own apps, and can read and " +
-              'change everything in this space; app_set(sandboxed: true) ' +
-              'walls it off again'
-        }${
-          themeColor == null && background == null ? '' : ` — colours set: ${
-            [
-              themeColor == null ? '' : `theme ${themeColor}`,
-              background == null ? '' : `background ${background}`,
-            ].filter(Boolean).join(', ')
-          }`
-        }${fails == null ? '' : ` — ${testsSaid(fails)}`}${
-          join === undefined
-            ? ''
-            : join
-            ? ` — eligible people may join as ${join.role ?? 'viewer'}`
-            : app.installed
-            ? ' — nobody joins it without an invitation now'
-            : " — join: it answers its own vocab.json's word again, if it says one"
-        }${
-          drop == null
-            ? ''
-            : ` — ${lost(`${spaceHost(ctx.env, space.slug)}/${drop}/`)}`
-        }`,
-        space,
-      }
-    },
-  },
   app_list: {
     run: async (ctx, args) => {
       // One app asked about is listed alone, in full and with its people
@@ -6247,147 +5687,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       }
     },
   },
-  app_publish: {
-    run: async (ctx, args) => {
-      if (args.skill != null) return await shared.published(ctx, args)
-      let skip = await skipping(ctx, args)
-      let { space, app, who } = await ownsApp(ctx, args, !!skip)
-      // A name is claimed once. Publishing again with none said keeps the
-      // name the offer already has: a republish that quietly renamed
-      // `chore-chart` to the app's slug left everyone who had been told to
-      // install `chore-chart` finding nothing (C-32905 item 4). Only a first
-      // publish falls back to the app's own slug, and only an explicit name
-      // moves one.
-      let was = app.published?.name ?? null
-      let name = args.name == null ? was ?? app.slug : slug(args.name, 'name')
-      // A published name means one app on the whole platform, so a second
-      // claim on it is refused rather than moved: the person who installed
-      // `recipes` last week and the one installing it today get one app.
-      let taken = await ctx.dir.offered(name)
-      if (taken && taken.app.eid != app.eid) {
-        throw refuse(
-          'conflict',
-          `${name} is published by ${taken.space.slug}/${taken.app.slug} — ` +
-            'a published name is one app on the whole platform, so offer ' +
-            'this one under another (app_publish name: …)',
-        )
-      }
-      // What is on offer is what is serving, and an app that never deployed
-      // serves nothing an installer could copy.
-      let version = app.version ?? 0
-      if (!version) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} has never been deployed — app_deploy ` +
-            'it, then publish what is serving',
-        )
-      }
-      let about = args.about == null
-        ? (app.published?.about ?? '')
-        : text(args.about, 'about')
-      let show = args.gallery == null ? null : flag(args.gallery, 'gallery')
-      let sample = args.demo == null || flag(args.demo, 'demo')
-      // A price stays until one call changes it, and stands only where the
-      // space can take the money: a priced offer nobody can pay for is a page
-      // that can only refuse its buyers.
-      let had = app.published?.price ?? null
-      let price = pricing(args, had)
-      if (price) {
-        let { name, shops } = await payments(ctx.env)
-        let no = refusedPrice(space, name, ctx.env)
-        if (no) throw no
-        let least = shops.minimum('usd')
-        if (price.cents < least) {
-          throw refuse(
-            'arguments',
-            `price: ${name} takes no payment under ${amount(least)}`,
-          )
-        }
-      }
-      let published = {
-        name,
-        version,
-        at: new Date().toISOString(),
-        about,
-        price_cents: price?.cents ?? null,
-        interval: price?.interval ?? null,
-      }
-      let prepare = sample && sampling({ access: app.access, published })
-      let withdraw = show == false && onGallery(app) != 'no'
-      await ctx.dir.stamp({
-        entities: [{
-          entity: { eid: app.eid },
-          published,
-          ...sampleOrder(prepare ? who : null),
-          ...withdraw ? { gallery: null, code_review: null } : {},
-        }],
-      }, vouched(who))
-      // What the answer has to carry is whether the name moved, because that
-      // is the half nobody can see: a rename strands every link and every
-      // instruction holding the old one.
-      let said = was == null
-        ? `\nanyone can app_install(name: '${name}') and get their own copy ` +
-          'at their own address, with their own data'
-        : was == name
-        ? `\nstill offered as ${name} — the name it was published under, ` +
-          'so everyone already told to install it still finds it'
-        : `\nit was offered as ${was}, and that name no longer resolves: ` +
-          `anyone holding it finds nothing, so tell them ${name}`
-      let moved = had?.cents != price?.cents || had?.interval != price?.interval
-      let costs = price
-        ? `\na copy costs ${priceTag(price)}` +
-          (had && moved ? ', for new buyers' : '') +
-          '\neach space pays it before its copy is installed'
-        : had
-        ? '\nit is free again'
-        : ''
-      // The gallery: true puts the offer forward, false takes it back, and
-      // an existing listing refreshes its demo on republish. Read back first — the
-      // letter names the offer as it now stands, and on a first publish the
-      // app in hand has no offer on it at all.
-      let shown = withdraw ? saying('no', ctx.env) : ''
-      if (show || (show == null && onGallery(app) != 'no')) {
-        let gallery = await part(async () => {
-          let current = ctx.reopen
-            ? await reacquire(ctx, space, app, true, !!skip)
-            : { space, app: await ctx.dir.app(space, app.slug) }
-          return await toGallery(
-            ctx,
-            current.space,
-            current.app!,
-            skip,
-            app.published?.version,
-          )
-        }, (e) => {
-          if (e instanceof CallError) {
-            shown = e.summary
-            return
-          }
-          caught(e, {
-            tool: 'app_publish',
-            request: 'gallery',
-            space: space.slug,
-            app: app.slug,
-          })
-        })
-        shown = gallery.ok ? gallery.value : progress({ state: 'failed' }, {
-          pending: '',
-          failed: (shown || 'We couldn’t confirm the gallery listing.') +
-            ` Retry just the gallery with app_set(app: '${space.slug}/${app.slug}', gallery: true).`,
-        }).message
-      }
-      return {
-        text: `published ${name} v${version} from ${space.slug}/${app.slug}` +
-          (about ? ` — ${about}` : '') + said + costs +
-          `\nits page, to open it or make a copy: ${pageAt(name, ctx.env)}` +
-          (prepare
-            ? `\n${sampleProgress({}).message} Check app_list for progress.`
-            : '') +
-          (shown ? `\n${shown}` : ''),
-        space,
-      }
-    },
-  },
   app_install: {
     run: async (ctx, args) => {
       let name = slug(args.name, 'name')
@@ -6495,7 +5794,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
         previews,
       })
       warmed(ctx.env, birth)
-      let claims = await taking(ctx, space, s, who)
+      let claims = await taking(addressing(ctx), space, s, who)
       let version = installing(offer, args.version)
       let theirs = await ctx.dir.deploys(offer.app)
       let release = releaseAt(theirs, version)

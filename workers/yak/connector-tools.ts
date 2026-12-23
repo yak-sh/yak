@@ -58,7 +58,9 @@ import {
 } from './connections.ts'
 import { addingAt, pageOf } from '@yaks/platform/connection-reads'
 import { mailbox, stamp, stamping, url as appUrl } from './directory.ts'
-import { ownerLetter } from './gallery.ts'
+import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
+import { submission } from '@yaks/platform/gallery-review'
+import { payments } from './payments.ts'
 import { demonstrate } from './gallery-demo.ts'
 import { letterRows } from './mail.ts'
 import * as skills from './shared-skill.ts'
@@ -84,6 +86,7 @@ import {
   inBin,
   inSpace,
   type Out,
+  reacquire,
   retainedApp,
   runOf,
   type Shape,
@@ -318,7 +321,16 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   person: ctx.person,
   instrument: ctx.who?.instrument,
   site: ctx.env,
-  directory: ctx.dir,
+  // A getter, since reacquiring a target replaces the caller's directory.
+  get directory() {
+    return ctx.dir
+  },
+  definitions: async (space, app) =>
+    (await declarationOf(ctx.env, space, app)).vocab.$defs,
+  payments: () => payments(ctx.env),
+  reacquire: ctx.reopen
+    ? (space, app, over) => reacquire(ctx, space, app, true, over)
+    : undefined,
   operatorRecovery: (space) => operatorRecovery(ctx.env, space),
   recordRestore: async (entities) => {
     await stamp(ctx.env, { entities })
@@ -350,6 +362,20 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
       let letter = await ownerLetter(ctx.env, space, app, owner, code)
       return (at) => letterRows(letter, ctx.env, at)
     },
+    codeLetter: (space, app, owner) => {
+      let letter = codeReviewLetter({
+        title: app.title,
+        about: app.published!.about,
+        url: appUrl(space, app, ctx.env),
+        owner,
+        app: `${space.slug}/${app.slug}`,
+        name: app.published!.name,
+        version: app.published!.version,
+        submission: submission(app)!,
+      })
+      return (at) => letterRows(letter, ctx.env, at)
+    },
+    picture: (space, app) => pictureOf(ctx.env, space, app),
     demonstrate: async (space, app) =>
       await demonstrate(
         ctx,
@@ -358,6 +384,7 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
         (await import('./tools.ts')).call,
       ),
     skills: {
+      published: (args) => skills.published(ctx, args),
       unpublished: (args) => skills.unpublished(ctx, args),
       decided: (args, actor) => skills.decided(ctx, args, actor),
       codeReviewed: (args, actor) => skills.codeReviewed(ctx, args, actor),

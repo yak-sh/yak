@@ -32,6 +32,7 @@ import { sampleOrder } from './visits.ts'
 /** The same acts on a shared skill, which the host keeps with a space's
  * Operator. */
 export type Skills = {
+  published: (args: Comp) => Promise<Answer>
   unpublished: (args: Comp) => Promise<Answer>
   decided: (args: Comp, actor: Actor) => Promise<Answer>
   codeReviewed: (args: Comp, actor: Actor) => Promise<Answer>
@@ -51,8 +52,12 @@ export type Gallery = {
     space: Space,
     app: App,
     owner: string,
-    code: Verdict,
+    code?: Verdict,
   ) => Promise<Letter>
+  /** the letter asking an agent to review a stranger's code first */
+  codeLetter: (space: Space, app: App, owner: string) => Letter
+  /** the picture its card would show, or '' */
+  picture: (space: Space, app: App) => Promise<string>
   /** put a listed app's sample in the demo space, where it needs one */
   demonstrate: (space: Space, app: App) => Promise<void>
   skills: Skills

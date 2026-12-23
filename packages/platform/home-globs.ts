@@ -14,16 +14,10 @@
 // store, no directory — so it is the same rule in a test, in `app_set`, and in
 // the router.
 
-import { globbed } from '@yaks/platform/files'
+import { globbed } from './files.ts'
 import { refuse } from '@yaks/tools/arguments'
 
-import { PLATFORM_PATHS } from '@yaks/platform/home-router'
-export {
-  covers,
-  PLATFORM_PATHS,
-  platformPath,
-} from '@yaks/platform/home-router'
-
+import { PLATFORM_PATHS } from './home-router.ts'
 // A glob's witness: the pattern with its wildcards filled by a character no
 // path may hold, so only another wildcard can match it. Two globs overlap when
 // either answers the other's witness — which catches both directions with one

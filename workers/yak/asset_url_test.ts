@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { apiOut, assetMaps, assetUrl, unfound } from '@yaks/platform/asset-url'
 import { assetPath, releaseId } from '@yaks/platform/versions'
-import { platformPath } from './router.ts'
+import { platformPath } from '@yaks/platform/home-router'
 
 test('release URLs keep local assets under their mount', () => {
   let id = '3c92f71b-848e-4492-95e7-c73402b90ffc'

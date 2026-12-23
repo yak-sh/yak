@@ -1,0 +1,95 @@
+// Who an app is open to, and the address it takes in its space.
+import type { Bundle } from '@yaks/graph'
+import { refuse, text } from '@yaks/tools/arguments'
+import type { CallError } from '@yaks/tools/errors'
+import type { Trash } from './app-trash-tools.ts'
+import type { Who } from './caller.ts'
+import { type Directory, MODES } from './directory.ts'
+import { RESERVED } from './directory-names.ts'
+import type { Access, App, Space } from './directory-types.ts'
+import { appUrl, type Host } from './host.ts'
+import { landing } from './installs.ts'
+
+/** What taking an address reads, and how it puts an app in the trash. */
+export type Addressing = {
+  site: Host
+  directory: Pick<Directory, 'app' | 'former' | 'claimApp'>
+  trash: Pick<Trash, 'discard'>
+}
+
+/** An `access` argument, or the refusal naming the modes. */
+export let access = (v: unknown): Access => {
+  let s = text(v, 'access')
+  if (!(MODES as readonly string[]).includes(s)) {
+    throw refuse('arguments', `access: one of ${MODES.join(', ')}`)
+  }
+  return s as Access
+}
+
+/** Who an app at this access is open to, in a sentence's words. */
+export let told = (access: Access): string =>
+  access == 'open'
+    ? 'anyone with the link can use it, signed in or not'
+    : access == 'friends'
+    ? 'space owners, confirmed friends of a space owner and people with an app grant can read it'
+    : access == 'private'
+    ? 'only its members can see it; member_add mails an invitation to one'
+    : 'anyone with the link can see it; only its members can change it'
+
+// The first numbered address beside `slug` that no app answers at, live or
+// by redirect: the one to build at instead.
+let vacancy = (work: Addressing, space: Space, slug: string) =>
+  landing(slug, slug, async (at) => {
+    if (RESERVED.has(at)) return false
+    let [held, left] = await Promise.all([
+      work.directory.app(space, at),
+      work.directory.former(space, at),
+    ])
+    return (!held || !!held.trashed) && !left
+  })
+
+// What a caller asking for an address an app holds is answered: that app,
+// and where to build instead. Nothing was made, and the app stays.
+let occupied = (work: Addressing, space: Space, app: App, free: string) =>
+  `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
+  `${appUrl(space, app, work.site)}. Nothing was made or changed. Build at ` +
+  `${free}, which is free; an app is never deleted, moved or replaced to ` +
+  `take its slug. To change ${app.slug}, ` +
+  (app.installed
+    ? `use app_update(app: '${app.slug}') to take its publisher's release, `
+    : '') +
+  `write files with app_files and release them with app_deploy(app: '${app.slug}').`
+
+export let occupiedAt = async (
+  work: Addressing,
+  space: Space,
+  app: App,
+  slug: string,
+): Promise<CallError> =>
+  refuse(
+    'conflict',
+    occupied(work, space, app, await vacancy(work, space, slug)),
+  )
+
+// Taking an address supersedes redirects and any legacy trash reservation.
+// `apps`, where the caller has already read the space's, answers who holds
+// the address without asking the directory again.
+export let taking = async (
+  work: Addressing,
+  space: Space,
+  slug: string,
+  who: Who,
+  by?: string,
+  apps?: App[],
+): Promise<Bundle[]> => {
+  let taken = apps
+    ? apps.find((a) => a.slug == slug) ?? null
+    : await work.directory.app(space, slug)
+  if (taken && taken.eid != by) {
+    if (!taken.trashed) {
+      throw await occupiedAt(work, space, taken, slug)
+    }
+    await work.trash.discard(space, taken, who)
+  }
+  return work.directory.claimApp(space, slug, by, apps)
+}

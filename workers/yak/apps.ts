@@ -207,7 +207,7 @@ import {
   signInAt,
   styleGuideRead,
 } from '@yaks/platform/routes'
-import { platformPath } from './router.ts'
+import { platformPath } from '@yaks/platform/home-router'
 import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { covered } from '@yaks/platform/home-router'
 import {

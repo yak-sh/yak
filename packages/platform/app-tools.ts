@@ -1,4 +1,9 @@
 import { type Diagnostics, errors } from './app-errors-tool.ts'
+import { publish } from './app-publish-tool.ts'
+import { settings } from './app-settings-tool.ts'
+import type { Payments } from '@yaks/host/payments'
+import type { joinErrors } from './manifest.ts'
+import type { App } from './directory-types.ts'
 import { type Releases, rollback } from './app-rollback-tool.ts'
 import * as gallery from './gallery-tools.ts'
 import * as trash from './app-trash-tools.ts'
@@ -38,17 +43,36 @@ export type AppWork = {
     & gallery.GalleryWork['directory']
     & Pick<
       Directory,
+      | 'app'
+      | 'apply'
+      | 'claimApp'
       | 'deployIndex'
       | 'deploysAt'
       | 'switches'
       | 'writers'
+      | 'former'
       | 'galleryListings'
+      | 'home'
+      | 'nameAt'
       | 'restores'
     >
   operatorRecovery: (space: string) => Restorable
   recordRestore: (rows: Bundle[]) => Promise<void>
   refreshServing: (app: string) => Promise<unknown>
   attachmentBytes: (space: Space, id: string, who: Who) => Promise<Uint8Array>
+  /** the words an app's live release declares itself */
+  definitions: (
+    space: Space,
+    app: App,
+  ) => Promise<Parameters<typeof joinErrors>[1]>
+  payments: () => Promise<Pick<Payments, 'name' | 'shops'>>
+  /** read the app and the caller's standing again after a directory write,
+   * where the host's `directory` answers one snapshot */
+  reacquire?: (
+    space: Space,
+    app: App,
+    over: boolean,
+  ) => Promise<{ space: Space; app?: App; who: Who }>
   releases: Releases
   gallery: gallery.Gallery
   trash: trash.Trash
@@ -80,6 +104,10 @@ export let runs = (
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>
     saying(await searched(apps.directory, argsOf(call), apps.site)),
+  app_publish: async (call) =>
+    answer(await publish(reach, apps, argsOf(call)), apps),
+  app_set: async (call) =>
+    answer(await settings(reach, apps, argsOf(call)), apps),
   app_rollback: async (call) =>
     answer(await rollback(reach, apps, argsOf(call)), apps),
   app_versions: async (call) =>
