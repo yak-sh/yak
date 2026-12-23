@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { declared } from './directory-fixture.ts'
 import { call, type Ctx } from './tools.ts'
 import { staged } from '@yaks/platform/release-files'
@@ -13,10 +13,8 @@ import { keepFile } from './operator-channels.ts'
 import { attachmentId } from '@yaks/platform/operator-files'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { resultDoor } from './build-door.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 
 let { env, dir } = platform('command-file')
-lifecycleStores(env)
 let person = crypto.randomUUID()
 let who = { 'x-yak-person': person, 'x-yak-role': 'owner' }
 let id = await dir.mint(person, 'house', 'House', who)

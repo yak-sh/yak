@@ -37,15 +37,14 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform as bindings } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform as bindings } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 
 let platform = (vars: Vars = {}) => {
   let scenario = bindings(SECRET, { BUILDER: operators, ...vars })
-  return { ...scenario, ...lifecycleStores(scenario.env) }
+  return scenario
 }
 
 // ---- the shop example, deployed and shopped in (T-34517) --------------------

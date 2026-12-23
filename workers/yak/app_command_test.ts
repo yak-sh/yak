@@ -1,5 +1,6 @@
 // A page and an agent invoke the same declared app command with their caller's
 // authority. The page door exercises the stored declaration and HTTP result.
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
@@ -22,9 +23,8 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'
 let words = {
@@ -72,7 +72,6 @@ let words = {
 test('a page invokes declared commands as its owner; the command door refuses an editor', async () => {
   await using p = platform(SECRET, { BUILDER: operators })
   let { env } = p
-  lifecycleStores(env)
   let { dir, space, app } = await seeded(env, 'private', p.dir)
   await dir.apply({
     entities: [
@@ -213,7 +212,6 @@ test('a page invokes declared commands as its owner; the command door refuses an
 test('command leaves unseen errors alone on reads and starts reading them before a write', async () => {
   await using p = platform(SECRET, { BUILDER: operators })
   let { env } = p
-  lifecycleStores(env)
   let { dir, space, app } = await seeded(env, 'private', p.dir)
   await keepDeclaration(env, space, app, releaseOf(app), {
     vocab: {},
@@ -248,7 +246,11 @@ test('command leaves unseen errors alone on reads and starts reading them before
       return {
         ...stub,
         fetch: (request: Request) => {
-          if (new URL(request.url).pathname == '/apply') events.push('apply')
+          // The directory also hears a store's size, whatever the command.
+          if (
+            args[0] != PLATFORM_OBJECT &&
+            new URL(request.url).pathname == '/apply'
+          ) events.push('apply')
           return stub.fetch(request)
         },
       }

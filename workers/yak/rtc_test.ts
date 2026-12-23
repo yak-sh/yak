@@ -12,8 +12,7 @@ import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
-import { platform as directory } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform as directory } from './directory-probe.ts'
 import { platform } from './testing.ts'
 import { meta as platformMeta } from './speaks.ts'
 
@@ -26,7 +25,6 @@ test("an app's voice door calls for its members, and for visitors where it opens
       REALTIME_API: cf.url,
     })
     let { env } = p
-    lifecycleStores(env)
     let { space, app, dir } = await seeded(env, 'open', p.dir)
     let owner = { cookie: await as(ADA) }
     let stranger = { 'cf-connecting-ip': '198.18.7.7' }

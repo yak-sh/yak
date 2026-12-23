@@ -3,9 +3,8 @@ import { agentToken } from '@yaks/platform/agent-token'
 import { equal, ok, test } from '@yaks/testing'
 import { parseTools } from '@yaks/tools/declared'
 import { fetch } from './apps.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { keepDeclaration } from './declaration.ts'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { releaseOf } from './directory.ts'
 import { ADA, SECRET, seeded, visit } from './serving-data-probe.ts'
 
@@ -30,7 +29,6 @@ let tools = parseTools(vocab, ['doc'])
 let fixture = async (access: string) => {
   let p = platform(SECRET)
   let { env } = p
-  lifecycleStores(env)
   let { space, app } = await seeded(env, access, p.dir)
   await keepDeclaration(env, space, app, releaseOf(app), { vocab: {}, tools })
   let get = (path: string, token = '', accept = '*/*', body?: unknown) =>

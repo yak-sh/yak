@@ -6,8 +6,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { call, type Ctx } from './tools.ts'
 import { appStore, storeName } from './directory.ts'
 import { declared } from './directory-fixture.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { platform as isolated } from './deploy-probe.ts'
 import { r2Objects } from '@yaks/platform/bucket'
@@ -21,7 +20,6 @@ let backed = platform('trash-address-backed', { BUILDER: operators }, {
   handlers: (env, graph) =>
     effects(undefined, { store: { meta: true, env, graph } as Stored }),
 })
-lifecycleStores(backed.env)
 let addresses = isolated('trash-address')
 let NOTE = {
   $defs: {

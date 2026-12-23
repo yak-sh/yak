@@ -22,8 +22,7 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import {
   allowed,
   authorizing,
@@ -67,7 +66,6 @@ let filing = {
 
 let setup = async (declared: object = words) => {
   let p = platform(SECRET)
-  lifecycleStores(p.env)
   let { dir, space, app } = await seeded(p.env, 'private', p.dir)
   await dir.apply(
     { entities: [{ entity: { eid: ELI }, person: {} }] },

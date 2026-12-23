@@ -3,16 +3,15 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { handler } from './kernel.ts'
 import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { LIFE } from '@yaks/platform/signin'
 import { code, LENGTH, LETTERS, shown, typed } from '@yaks/platform/screen-pair'
 import { screens, standing } from './screen.ts'
 
 let runtime = platform(SECRET, { BUILDER: operators })
-let { env } = { ...runtime, ...lifecycleStores(runtime.env) }
+let { env } = runtime
 let { dir } = await seeded(env, 'private', runtime.dir)
 let BEA = 'b0000000-0000-4000-8000-0000000000be'
 await dir.apply({ entities: [{ entity: { eid: BEA }, person: {} }] }, ADA_OWNS)

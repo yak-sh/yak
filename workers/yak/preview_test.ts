@@ -1,4 +1,4 @@
-import { clock, equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws, until } from '@yaks/testing'
 import { appStore, releaseOf, storeName } from './directory.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { handler } from './kernel.ts'
@@ -8,9 +8,8 @@ import { tools } from './preview-tools.ts'
 import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
 import { manage } from './manage.ts'
 import { parseHTML } from 'linkedom'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
 import { addressOf, START } from '@yaks/blob'
@@ -26,7 +25,7 @@ let kernel = (req: Request, env: Parameters<typeof handler.fetch>[1]) =>
   handler.fetch(req, env)
 
 let runtime = platform(SECRET, { BUILDER: operators })
-let scenario = { ...runtime, ...lifecycleStores(runtime.env) }
+let scenario = runtime
 let { env } = scenario
 let { dir, space } = await seeded(env, 'public', runtime.dir)
 let ctx: Ctx = { env, dir, person: ADA }
@@ -400,7 +399,7 @@ test("a draft link's page uploads a file whole and in parts, its rows on the dra
   for (let eid of [file.eid, parted.eid]) {
     equal(
       await live.consume(
-        `/query?q=.entity.eid=${eid}`,
+        `/query?q=${encodeURIComponent(`.entity.eid=${eid}&.blob`)}`,
         (r) => r.json(),
         {},
         ADA_OWNS,
@@ -410,26 +409,23 @@ test("a draft link's page uploads a file whole and in parts, its rows on the dra
   }
 })
 
-// The store a draft's link pages are on: its branch of the app's store, as
-// this platform keeps one (app-lifecycle-probe.ts).
-let branchStore = async (link: string) => {
-  let d = (await dir.drafts(app)).find((d) => d.eid == link)!
-  return `${storeName(space, app)}@${d.branch}`
-}
+// The branch of the app's store a draft's link pages are on.
+let branchOf = async (link: string) =>
+  (await dir.drafts(app)).find((d) => d.eid == link)!.branch
 
 // A socket on a draft's link, as its branch holds one: what it was sent.
 let heard = async (link: string) => {
   let sent: {
     draft: { link: string; draft: string | null; files: unknown }
   }[] = []
-  let name = await branchStore(link)
-  scenario.sockets.get(name)!.push({
+  let branch = await branchOf(link)
+  scenario.states.get(storeName(space, app))!.acceptWebSocket({
     readyState: 1,
     send: (data: string) => void sent.push(JSON.parse(data)),
     close: () => {},
     serializeAttachment: () => {},
     deserializeAttachment: () => null,
-  } as never)
+  } as never, [`branch:${branch}`])
   return sent
 }
 let write = (path: string, content: string) =>
@@ -452,6 +448,7 @@ test('the link follows the draft: each write is told to its pages and served on 
   )
   equal(await (await at('style.css')).text(), 'body { color: tomato }')
   ok((await (await at()).text()).includes('Soup tonight'))
+  await until(() => sent.length >= 2)
   equal(sent.map((m) => [m.draft.link, m.draft.draft]), [
     [draft, draft],
     [draft, draft],
@@ -509,12 +506,15 @@ test('a page host takes a write of its views module from the link in place: the 
     equal(root.textContent, 'Soup pot')
     let drawn = root.firstChild
     await write('views.js', views('Stew'))
+    // A page is told of a write once the write has answered.
+    let stew = await digest(views('Stew'))
+    await until(() => JSON.stringify(sent.at(-1) ?? '').includes(stew))
     let news = sent.at(-1)!.draft as unknown as {
       files: { path: string; sha: string }[]
     }
     equal(news.files, [{
       path: 'views.js',
-      sha: await digest(views('Stew')),
+      sha: stew,
     }])
     let reloads = 0
     let event = Object.assign(
@@ -592,7 +592,7 @@ test("an open link rides through its draft's release: its pages hear it and see 
   await run('app_deploy', { app: 'draft' })
   app = (await dir.app(space, 'draft'))!
   equal((await dir.drafts(app)).map((d) => d.eid), [])
-  await new Promise((done) => setTimeout(done, 10))
+  await until(() => sent.length)
   equal(sent.map((m) => [m.draft.link, m.draft.draft, m.draft.files]), [
     [draft, null, []],
   ])
@@ -709,12 +709,10 @@ test('two drafts of one app preview side by side, each at its own link on its ow
   ok(warm.url != plain.url)
   ok(warm.text.includes('Warm') && !warm.text.includes('Plain'))
   ok(plain.text.includes('Plain') && !plain.text.includes('Warm'))
-  let stores = [...scenario.sockets.keys()]
   let branches = await Promise.all(
-    [one.value!.draft, two.value!.draft].map((d) => branchStore(String(d))),
+    [one.value!.draft, two.value!.draft].map((d) => branchOf(String(d))),
   )
   ok(branches[0] != branches[1], branches.join(' '))
-  for (let b of branches) ok(stores.includes(b), stores.join(' '))
 })
 
 // The platform declares `event` (@yaks/events). An app that declared it first
@@ -764,7 +762,6 @@ test('preview viewport uses CSS pixels at phone and desktop widths, and settles 
 test('a stylesheet from a new draft state answers while its branch cannot take new words', async () => {
   await using runtime = platform(SECRET, { BUILDER: operators })
   let { env } = runtime
-  lifecycleStores(env)
   let { dir } = await seeded(env, 'public', runtime.dir)
   let ctx: Ctx = { env, dir, person: ADA }
   let run = (name: string, args: Record<string, unknown>) =>

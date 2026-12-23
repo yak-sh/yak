@@ -8,9 +8,8 @@ import { matched } from '@yaks/trial/match'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { ADA, SECRET, seeded } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { matching, seeing } from './operator-trials.ts'
@@ -18,7 +17,7 @@ import type { Tapping } from '@yaks/platform/operator-matches'
 import { matchesView } from '@yaks/platform/operator-matches-view'
 
 let runtime = platform(SECRET, { BUILDER: operators })
-let { env } = { ...runtime, ...lifecycleStores(runtime.env) }
+let { env } = runtime
 let { dir, space } = await seeded(env, 'public', runtime.dir)
 let ctx: Ctx = { env, dir, person: ADA }
 let run = (name: string, args: Record<string, unknown>) =>

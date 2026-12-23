@@ -6,8 +6,7 @@ import { keepDeclaration } from './declaration.ts'
 import { releaseOf, storeName } from './directory.ts'
 import { serviceOffer } from './app-services.ts'
 import { as, SECRET, seeded, visit } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import * as apps from './apps.ts'
 import { answer as apex } from './apex.ts'
 import { parseHTML } from 'linkedom'
@@ -66,7 +65,6 @@ import { assertRejects } from '@std/assert'
 // order as the person it was called for.
 let merchantScene = async (p: ReturnType<typeof platform>) => {
   let { env } = p
-  lifecycleStores(env)
   let source = await seeded(env, 'private', p.dir)
   let { dir } = source
   let eli = mint()

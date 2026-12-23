@@ -3,8 +3,7 @@
 // draft held.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import { type Ctx, type Listed, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
@@ -16,7 +15,7 @@ import { type AppDraft, toolDraft } from '@yaks/platform/draft-choice'
 import { parseHTML } from 'linkedom'
 
 let runtime = platform(SECRET)
-let { env } = { ...runtime, ...lifecycleStores(runtime.env) }
+let { env } = runtime
 let { dir, space } = await seeded(env, 'public', runtime.dir)
 await dir.stamp({
   entities: [{ entity: { eid: ADA }, doc: { title: 'Ada' } }, {

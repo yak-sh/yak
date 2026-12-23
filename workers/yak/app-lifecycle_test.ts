@@ -1,11 +1,9 @@
 import { equal, test } from '@yaks/testing'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
-import { platform } from './directory-rows-probe.ts'
+import { platform } from './directory-probe.ts'
 import { ADA, SECRET } from './serving-data-probe.ts'
 
 test('candidate declarations and seed trials leave the serving graph alone until selected', async () => {
   let { env } = platform(SECRET)
-  lifecycleStores(env)
   let app = crypto.randomUUID()
   let store = env.STORE.get(env.STORE.idFromName('candidate'))
   let request = (
@@ -85,15 +83,14 @@ test('candidate declarations and seed trials leave the serving graph alone until
   equal(await (await request('/query?q=.note', '3')).json(), [])
 })
 
-test('dormancy keeps RAM rows, revival serves them, and erasure plants an empty graph', async () => {
-  let { env } = platform(SECRET)
-  lifecycleStores(env)
+test('dormancy keeps rows, revival serves them, and erasure plants an empty graph', async () => {
+  let { env, settled } = platform(SECRET)
   let store = env.STORE.get(env.STORE.idFromName('dormant'))
   let request = (path: string, method = 'GET', body?: unknown) =>
     store.fetch(
       new Request(`https://store${path}`, {
         method,
-        headers: { 'x-yak-kernel': '1' },
+        headers: { 'x-yak-kernel': '1', 'x-store': 'dormant' },
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     )
@@ -108,7 +105,8 @@ test('dormancy keeps RAM rows, revival serves them, and erasure plants an empty 
   equal((await request('/query?q=.doc')).status, 404)
   equal((await request('/revive', 'POST')).status, 200)
   equal((await (await request('/query?q=.doc')).json())[0].doc.title, 'kept')
-  equal((await request('/', 'DELETE')).status, 200)
+  equal((await request('/', 'DELETE')).ok, true)
+  await settled()
   equal(await (await request('/query?q=.doc')).json(), [])
   equal(
     (await request('/apply', 'POST', [{
@@ -122,7 +120,6 @@ test('dormancy keeps RAM rows, revival serves them, and erasure plants an empty 
 
 test('a store seeded before its seed was kept takes a moved seed', async () => {
   let { env } = platform(SECRET)
-  lifecycleStores(env)
   let app = crypto.randomUUID()
   let store = env.STORE.get(env.STORE.idFromName('unmarked'))
   let request = async (

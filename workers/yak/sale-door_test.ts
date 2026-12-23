@@ -4,8 +4,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { appStore, stamp, storeName } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import {
   ADA,
   ADA_OWNS,
@@ -29,7 +28,6 @@ let ANA = 'a0000000-0000-4000-8000-000000000001'
 let BO = 'b0000000-0000-4000-8000-000000000002'
 let setup = async () => {
   let scenario = platform(SECRET)
-  lifecycleStores(scenario.env)
   let { env } = scenario
   let { space, app } = await seeded(env, 'public', scenario.dir)
   await scenario.dir.apply({

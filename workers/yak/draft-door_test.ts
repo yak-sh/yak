@@ -1,8 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 import {
   ADA,
   ADA_OWNS,
@@ -19,7 +18,6 @@ import { KERNEL, metaOf } from '@yaks/platform/meta'
 
 let setup = async () => {
   let p = platform(SECRET)
-  lifecycleStores(p.env)
   let { space, app } = await seeded(p.env, 'private', p.dir)
   let people = [mint(), mint()]
   await p.dir.apply({

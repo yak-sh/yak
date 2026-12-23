@@ -9,8 +9,7 @@ import { keepDeclaration } from './declaration.ts'
 import { inReach } from './declared.ts'
 import { call, type Ctx } from './tools.ts'
 import { as, SECRET, seeded, visit } from './serving-data-probe.ts'
-import { platform } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform } from './directory-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000002'
 let words = {
@@ -28,7 +27,6 @@ let words = {
 
 let setup = async () => {
   let p = platform(SECRET)
-  lifecycleStores(p.env)
   let { dir, space, app } = await seeded(p.env, 'private', p.dir)
   await dir.apply(
     { entities: [{ entity: { eid: ELI }, person: {} }] },
