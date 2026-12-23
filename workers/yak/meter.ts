@@ -340,9 +340,10 @@ export type Keys = {
  * Costs are supplied by the adapter, never guessed from media JSON. A call
  * `whose` names a visitor for is held to their share as well, and counted
  * among their calls of the day; the person it names is whose work the call's
- * dollars are kept under (model-spend.ts `Paying`). A call that fails once the provider may have
- * worked on it settles at the usage the provider reported, else at what it
- * most likely cost (@yaks/model `likely`), never at the worst case it held. */
+ * dollars are kept under (model-spend.ts `Paying`). A call that fails once the
+ * provider may have worked on it settles at the usage the provider reported.
+ * One nothing measured counts nothing: its hold is released, and what it most
+ * likely cost (@yaks/model `likely`) is kept as an estimate. */
 export let accounted = (
   bind: Host & Partial<Pick<Env, 'STORE'>>,
   spaceOf: (dir: Directory) => Promise<Space | null>,

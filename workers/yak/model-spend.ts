@@ -71,8 +71,8 @@ export type Paying = {
   now?: Date
   /** what the call most likely costs should it end with nothing measured,
    * and the moment past which it can no longer be running: a hold still open
-   * then is released, estimated at `likely` ({@link expired}). Without `until` the hold
-   * is its owner's to settle, however long that takes. */
+   * then is released, estimated at `likely` ({@link expired}). Without
+   * `until` the hold is its owner's to settle, however long that takes. */
   likely?: number
   until?: Date
 }
