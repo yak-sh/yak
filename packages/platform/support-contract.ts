@@ -4,7 +4,6 @@ import { sendable } from '@yaks/mail'
 import { CallError } from '@yaks/tools/errors'
 
 export let CONTRACTS = '/api/support-contracts'
-export let CONTRACT_REQUEST = '/operator/support-contract-request'
 
 export type Terms = {
   annual: number

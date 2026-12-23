@@ -18,8 +18,7 @@ import {
   recentAppCalls,
   recentAppInputs,
 } from '@yaks/platform/operator-replies'
-import { Refused, Stale } from '@yaks/graph/errors'
-import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
+import { Refused } from '@yaks/graph/errors'
 import {
   ASKED as CAME,
   askedOf as cameOf,
@@ -58,8 +57,6 @@ import {
 } from '@yaks/platform/operator-talk'
 import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
 import { refuse } from '@yaks/tools/arguments'
-import { remove } from '@yaks/platform/operator-remove'
-import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { draftEid } from '@yaks/draft'
 import { derivedEid } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
@@ -3075,25 +3072,6 @@ export let operatorRequest = async (
       })
     }
   }
-  if (path == CONTRACT_REQUEST) {
-    if (!access.administrative) return missing()
-    let ask = requestAsk(person, {
-      id: String(args.id),
-      space: String(args.space),
-      name: String(args.name),
-      replyTo: String(args.replyTo),
-      words: String(args.words),
-    })
-    try {
-      await store.g.apply([{
-        ...ask,
-        $was: { decision: { question: null } },
-      }], { trusted: true })
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
-    }
-    return Response.json({ eid: ask.entity.eid })
-  }
   // The conversation open, or with none named the person's own, which
   // `root` names either way, begun or not. With `updates`, the person's
   // Updates beside it: a chat page's two reads in one request.
@@ -3185,50 +3163,6 @@ export let operatorRequest = async (
       ...await news(read.task || undefined),
       activity: await activity,
     })
-  }
-  if (path == '/operator/remove') {
-    // A person removes their own; the platform's admin anyone's.
-    let ids = await addressed(
-      store.g,
-      Array.isArray(args.ids) ? args.ids.map(String) : [],
-    )
-    if (!ids.length) throw refuse('arguments', 'Name what to remove in ids.')
-    let mine = await Promise.all(ids.map(own))
-    if (!access.administrative && mine.some((m) => !m)) {
-      return Response.json({
-        message:
-          'One or more IDs are unavailable in this space. Call operator_read with this space and no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them with operator_read lists its lines. Pass only those IDs as ids.',
-      }, { status: 404 })
-    }
-    return Response.json({ removed: await remove(store, ids) })
-  }
-  // What the Operator asked of people and nobody answered (approvals,
-  // escalations and its decisions): with none named, what the person may
-  // settle (all of it, for the platform's admin); named, each settled with
-  // the note, so it leaves everyone's Updates and nothing it asked runs.
-  if (path == '/operator/settle') {
-    let who = { person, administrative: access.administrative === true }
-    let named = Array.isArray(args.ids) ? args.ids.map(String) : []
-    if (!named.length) {
-      return Response.json({ open: await waitingFor(store.g, who) })
-    }
-    let reason = String(args.note ?? '').trim()
-    if (!reason) {
-      throw refuse(
-        'arguments',
-        'Say in note why each no longer waits, for whoever opens it.',
-      )
-    }
-    let ids = await addressed(store.g, named)
-    let { settled, unknown } = await settle(store.g, ids, reason, who)
-    if (unknown.length) {
-      return Response.json({
-        message: `${
-          unknown.join(', ')
-        } names nothing waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
-      }, { status: 404 })
-    }
-    return Response.json({ settled })
   }
   // A conversation tool that only reads runs here, as the person; one that
   // talks makes the Operator (build.ts).

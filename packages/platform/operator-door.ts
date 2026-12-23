@@ -1,6 +1,7 @@
 /** Whether the Builder can repeat this call if the connection is cut.
- * Opening a conversation can also mark its notices read. A read of a task or conversation (operator_read) writes only
- * the store's legacy moves first, which finish what is left on a repeat.
+ * Opening a conversation can also mark its notices read. A read of a task or
+ * conversation (operator_read) writes only the store's legacy moves first,
+ * which finish what is left on a repeat.
  * Chat and repair requests with an ID keep one request across sends.
  *
  * ```ts
