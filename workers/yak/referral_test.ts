@@ -11,6 +11,7 @@ import {
   referralEid,
 } from '@yaks/platform/referral'
 import { invitation } from './referral.ts'
+import { tallying } from '@yaks/workerd/hops'
 
 let { dir } = rows()
 let person = async (name: string) => {
@@ -69,6 +70,14 @@ test('a code somebody holds is never minted for another person', () => {
 test("two pages minting a person's code at once both answer the one kept", async () => {
   equal(raced[1], raced[0])
   equal((await dir.referralCodes(bo)).code, raced[0])
+})
+
+test('minting ahead counts no write on the page that asked, so its readings stand', async () => {
+  let dee = await person('Dee')
+  let tally = new Map<string, number>()
+  await tallying(tally, () => codeAhead(dir, dee))
+  equal([...tally.keys()].filter((k) => k.startsWith('wrote:')), [])
+  equal((await dir.referralCodes(dee)).code?.length, LENGTH)
 })
 
 test('a code is minted ahead for a person, and for nobody without a row', async () => {

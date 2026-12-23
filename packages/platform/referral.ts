@@ -1,6 +1,7 @@
 /** Personal invites, public share links and sign-up attribution.
  * @module
  */
+import { apart } from '@yaks/workerd/hops'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -178,14 +179,19 @@ let fill = (dir: Writes, person: string, held: Codes) =>
     held.share ?? saveCode(dir, person, 'share', mintShare),
   ])
 
-/** Prepare the codes while a person is elsewhere in their account. */
+/** Prepare the codes while a person is elsewhere in their account. The first
+ * read travels with the page's own; the rest is no part of the page's request,
+ * whose readings a write counted on it would forget (@yaks/workerd/hops
+ * `recall`). */
 export let codeAhead = async (
   dir: CodeDirectory & { hasPerson(person: string): Promise<boolean> },
   person: string,
 ): Promise<void> => {
   let held = await dir.referralCodes(person)
-  if (held.code && held.share || !await dir.hasPerson(person)) return
-  await fill(dir, person, held)
+  if (held.code && held.share) return
+  await apart(async () => {
+    if (await dir.hasPerson(person)) await fill(dir, person, held)
+  })
 }
 
 /** The person's invite and public share links, over the host's own addresses. */
