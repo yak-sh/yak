@@ -585,6 +585,11 @@ retried firing writes nothing more. Each new scheduled digest withdraws older
 pending scheduled deliveries. When the sender returns, only the newest scheduled
 digest can still go out.
 
+On yaks.app the Worker's tracker sends it
+([workers/tracker](../../workers/tracker/README.md)), so its wake and its
+letters are rows in that store, read through its `/query`. A box graph holds
+neither.
+
 `digest(bugs, now, places)` writes the letter's title and Markdown body, and
 `send(graph, now, {to})` reads the bugs and writes the day's letter once. In the
 platform tracker's store the letter also has a section on yaks.app's interaction
