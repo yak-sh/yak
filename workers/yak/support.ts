@@ -72,6 +72,8 @@ export type Standing = {
   version?: number | null
   release: string
   yak?: string
+  /** the tracker fault the thread is about, where a report filed one */
+  fault?: string
   at: string
 }
 
@@ -112,6 +114,7 @@ export type Thread = {
   version: number | null
   release: string | null
   yak: string | null
+  fault?: string
   at: string | null
   completed: { at: string | null; by: string | null } | null
   messages: Message[]
@@ -238,6 +241,7 @@ export let opening = (
       version: where.version ?? null,
       release: where.release,
       ...where.yak ? { yak: where.yak } : {},
+      ...where.fault ? { fault: where.fault } : {},
       at: where.at,
     },
     support: supportOf(said),
@@ -392,6 +396,7 @@ export let threadOf = (
     version: typeof report.version == 'number' ? report.version : null,
     release: str(report.release),
     yak: str(report.yak),
+    ...typeof report.fault == 'string' ? { fault: report.fault } : {},
     at: str(report.at),
     completed: done ? { at: str(done.at), by: ref(done.by) } : null,
     messages: messages.map((m) => {

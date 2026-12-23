@@ -1543,11 +1543,12 @@ export let operatorRoster = async (
 // the platform's tracker (M-37965), where its people fix it, and changes
 // nothing in the app to get around it. A report about a break the tracker
 // already has files under that break's fault, at the time and release where
-// it happened. The Operator's report adds its words to the bug's history,
-// tagged `waiting`, since its person waits on it: heal starts its fixer as
-// realtime work (@yaks/heal `waited`). It also opens a support thread, as
-// feedback does (feedback.ts), or adds to the one it names, so the people
-// who run yaks.app hear it at once and their answer comes back to this
+// it happened. One that adds to an earlier report's thread files under the
+// fault that thread keeps. The Operator's report adds its words to the bug's
+// history, tagged `waiting`, since its person waits on it: heal starts its
+// fixer as realtime work (@yaks/heal `waited`). It also opens a support
+// thread, as feedback does (feedback.ts), or adds to the one it names, so the
+// people who run yaks.app hear it at once and their answer comes back to this
 // conversation (support-reply.ts).
 export let platformBug = (ctx: Ctx, space: Space): Tool => ({
   name: 'platform_bug',
@@ -1594,16 +1595,31 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
         `no error ${word} in ${space.slug}; give an id app_errors lists, or none`,
       )
     }
-    let occurrence = filed(text, {
-      request: 'operator found a platform fault',
-      waiting: 'operator',
-      space: space.slug,
-      ...typeof args.app == 'string' ? { app: args.app } : {},
-      ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
-    }, about ? { fault: about.fault, at: about.at, commit: about.commit } : {})
-    let thread = typeof args.thread == 'string' && args.thread.trim()
-    let told = await import('./feedback.ts').then(({ hostedFeedback }) =>
-      hostedFeedback.run(ctx, {
+    let feedback = await import('./feedback.ts')
+    let thread = typeof args.thread == 'string' ? args.thread.trim() : ''
+    let earlier = thread && !about
+      ? await feedback.threadFault(ctx, thread).catch((error) => {
+        // The report still files, as a bug of its own.
+        caught(error, { request: 'operator support thread' })
+        return undefined
+      })
+      : undefined
+    let occurrence = filed(
+      text,
+      {
+        request: 'operator found a platform fault',
+        waiting: 'operator',
+        space: space.slug,
+        ...typeof args.app == 'string' ? { app: args.app } : {},
+        ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
+      },
+      about
+        ? { fault: about.fault, at: about.at, commit: about.commit }
+        : { fault: earlier },
+    )
+    let told = await feedback.faultFeedback(
+      ctx,
+      {
         // The app goes in the words: a name the directory cannot place
         // would refuse the thread, and the report must reach a person.
         text: `${text}\n\nReported by the Operator with platform_bug${
@@ -1617,7 +1633,8 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
             }`
             : '.'}`,
         ...thread ? { thread } : { space: space.slug },
-      })
+      },
+      occurrence && faultOf(occurrence),
     ).catch((error) => {
       // The tracker has it either way; a thread it could not open is ours.
       if (!refused(error)) caught(error, { request: 'operator support thread' })

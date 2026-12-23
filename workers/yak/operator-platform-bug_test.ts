@@ -135,3 +135,41 @@ test('platform_bug opens a support thread its answer comes back to', async () =>
   let bug = bugEid('', ':app_transfer refused a pro space')
   assertEquals(read.text.includes(`About: ${bug}`), true)
 })
+
+test("a follow-up in a report's thread joins the bug of that report", async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space } = await seeded(env)
+  let ctx = { env, dir, person: ADA }
+  let sent: Bundle[] = []
+  let send = env.ERRORS!.send.bind(env.ERRORS)
+  env.ERRORS = { send: (rows) => (sent.push(...rows), send(rows)) }
+  let report = async (args: Record<string, unknown>) => {
+    sent.length = 0
+    let said = await within(
+      // A binding of its own, so no report waits out another's window.
+      { ...env, ERRORS: { ...env.ERRORS! } },
+      {},
+      () => platformBug(ctx, space).run(args, {} as never),
+      { now: Date.now, after: () => () => {} },
+    )
+    return {
+      row: sent.find((r) => r.error)!,
+      thread: String(said).match(/support thread (\S+)\./)?.[1],
+    }
+  }
+  let first = await report({ text: 'task_list missed an open task' })
+  let text = 'Follow-up: the task reads done now, so it may have been a race.'
+  let next = await report({ text, thread: first.thread })
+  assertEquals(next.thread, first.thread)
+  assertEquals(faultOf(next.row), faultOf(first.row))
+  assertEquals((next.row.error as { message: string }).message, text)
+  let read = await call(ctx, 'feedback', { thread: first.thread })
+  assertEquals(
+    read.text.split(`About: ${bugEid('', faultOf(first.row))}`).length,
+    3,
+  )
+
+  let apart = await report({ text, thread: crypto.randomUUID() })
+  assertEquals((apart.row.error as { fault?: string }).fault, undefined)
+})

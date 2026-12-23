@@ -118,6 +118,7 @@ let support = (
   ctx: Ctx,
   args: Args,
   capture?: () => Capture,
+  fault?: string,
 ): Support<Thread> => {
   let { dir, env, person } = ctx
   let met: Bundle[] | null = null
@@ -212,6 +213,7 @@ let support = (
           version: app?.version ?? null,
           release: VERSION,
           yak,
+          fault,
           at,
         },
         !me ? null : [
@@ -305,6 +307,22 @@ let seen = (met: Bundle[] | null) => {
       lines.join('\n')
     }`
     : ''
+}
+
+/** Feedback about a fault the tracker holds: the thread it opens keeps the
+ * fault, for {@link threadFault} to answer a later report in it. */
+export let faultFeedback = (ctx: Ctx, args: Args, fault?: string) =>
+  submit(support(ctx, args, undefined, fault), args)
+
+/** The tracker fault a thread this caller can read was opened about, if it
+ * keeps one. */
+export let threadFault = async (
+  ctx: Ctx,
+  id: string,
+): Promise<string | undefined> => {
+  let door = support(ctx, {})
+  let thread = await door.read(id)
+  return thread && await door.opens(thread) ? thread.fault : undefined
 }
 
 /** Hosted feedback uses the platform's existing support store and mail. */

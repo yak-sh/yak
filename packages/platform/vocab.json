@@ -1046,6 +1046,11 @@
           "type": "string",
           "description": "the yak CLI release, when feedback was sent from a local stack"
         },
+        "fault": {
+          "$id": "urn:uuid:39fc3c09-a9ab-48d1-95bd-8ae0db5ac57f",
+          "type": "string",
+          "description": "the tracker fault an Operator's platform_bug report opened this support thread about, which its later reports in the thread are filed under, so they join one bug"
+        },
         "at": {
           "$id": "urn:uuid:2956445f-af7a-474a-8873-ebf6ce225796",
           "type": "string",
