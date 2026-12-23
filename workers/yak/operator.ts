@@ -1,3 +1,5 @@
+import { tellingOf } from '@yaks/platform/operator-telling'
+import { naming, proven } from '@yaks/platform/operator-trust'
 import { answeringOf } from '@yaks/platform/operator-answering'
 import {
   type Asker,
@@ -5,14 +7,12 @@ import {
   type Listens,
   usingOf,
 } from '@yaks/platform/operator-listening'
-import { workingRow } from '@yaks/platform/operator-working'
 import {
   actorOf,
   channelAt,
   confirmAt,
   requestAt,
   taskOf,
-  unseated,
   workingOf,
 } from '@yaks/platform/operator-acting'
 import { modelsOf } from '@yaks/platform/operator-models'
@@ -32,14 +32,9 @@ import {
   waitedSince,
 } from './operator-timing.ts'
 import { appRecap } from '@yaks/platform/operator-replies'
-import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
-import { recallParts } from '@yaks/memory/earlier'
-import { type Host, mailFrom, url as hostUrl } from '@yaks/platform/host'
+import { mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { planned, share } from '@yaks/platform/standing'
-import { budget, visiting } from '@yaks/platform/meter'
-import { operatorRefusal } from '@yaks/platform/refusal-loop'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputBody, inputSource, UNASKED } from '@yaks/platform/operator-source'
@@ -53,21 +48,18 @@ import {
   type NamedTool,
   namedTool,
 } from '@yaks/graph'
-import { Refused, SHOW_MISSING } from '@yaks/graph/errors'
+import { SHOW_MISSING } from '@yaks/graph/errors'
 import { lend } from '@yaks/harness'
-import { skillItems, skillRead } from '@yaks/harness/skills'
+import { skillRead } from '@yaks/harness/skills'
 import { readAt, readOpen, readsOf } from '@yaks/harness/worn'
 import {
   type ChildLimits,
   contextManagement,
   contextTools,
   forkProgress,
-  kindOf,
-  meterLine,
   running,
   sessionTools,
   stopFork,
-  textOf,
   type Told,
   type Tool,
   type ToolContext,
@@ -76,7 +68,6 @@ import {
   usingOf as usingIn,
 } from '@yaks/session'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
-import { short } from '@yaks/id'
 import { bugEid, faultOf } from '@yaks/tracker/report'
 import { cameBy } from '@yaks/platform/operator-draw'
 import { fetchable } from './newcomer.ts'
@@ -86,10 +77,9 @@ import {
   ModelError,
   type Price,
   withheld as withheldFrom,
-  type Withholds,
 } from '@yaks/model'
 import { overloaded } from '@yaks/durable-object/resets'
-import { MACHINE, MACHINE_ONLY } from '@yaks/model/machine'
+import { MACHINE } from '@yaks/model/machine'
 import {
   machineFor,
   machinesOf,
@@ -121,7 +111,6 @@ import { friendsOf } from '@yaks/platform/friend-reads'
 import { withSelection } from '@yaks/platform/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'
-import { ORACLE } from '@yaks/topic'
 import {
   administering,
   GENERIC,
@@ -142,7 +131,6 @@ import {
   localReach,
   openOperatorContext,
   operatorContext,
-  type OperatorCtx,
   operatorDirectory,
 } from './operator-context.ts'
 import { seenBy } from '@yaks/platform/operator-access'
@@ -150,7 +138,7 @@ import { NAMING } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
 import type { Reach } from './reach.ts'
-import { described, type Listed as Readable, listed } from './standing.ts'
+import { described, listed } from './standing.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
 import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
@@ -192,12 +180,7 @@ import type { OperatorStore } from '@yaks/platform/operator-store'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
-import {
-  readNoteParts,
-  SIGNUP_READ,
-  warmReads,
-  YAK_SH_READ,
-} from '@yaks/platform/operator-reads'
+import { warmReads } from '@yaks/platform/operator-reads'
 import {
   beginning,
   fromWhom,
@@ -214,7 +197,6 @@ import {
   TAKING,
 } from './operator-channels.ts'
 import {
-  ANSWERING,
   HEARSAY,
   PAGE,
   RELAYED,
@@ -243,7 +225,6 @@ import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
 import { placeSet } from '@yaks/platform/located'
-import { clockItem } from '@yaks/platform/local-time'
 import { nameSet } from '@yaks/platform/named'
 import {
   acquainted,
@@ -302,7 +283,6 @@ import {
   DESIGN_PROVIDER,
   designModelSet,
   helperFamily,
-  longForFork,
   personaFor,
   usingFamily,
 } from '@yaks/platform/operator-model'
@@ -407,21 +387,6 @@ let ON_TASK =
 let ASKING =
   ' Ask the person you work for: the question reaches them in their Updates under Needs you, with a button for each choice, and what they choose comes back to you in your conversation with them. It is shown alone there, read later and apart from this conversation, so its question says in plain words, to them, what it is about and what choosing does. It is also told to them the way they chose to be alerted, so it reaches them away from this conversation; send no notification_send about it. Use it for a choice that is theirs to make (spending money, sending to people, deleting, or between options of an app), not to confirm routine work or to ask which way to build something. A choice can show what it means beside it, by an id in its shows: an image’s attachment id (from image_new, or a file sent in the conversation), a doc’s id for prose, or a draft’s id (from app_files) to show that draft of an app as it stands, each on its own preview, so options can be chosen between; an app’s eid shows their own draft of it.'
 
-// What the Operator is told of the spaces it reaches beyond its own.
-let told = (
-  ctx: OperatorCtx,
-  space: Space,
-) =>
-  ctx.beyond.length
-    ? `${
-      ctx.pa
-        ? `${space.slug} is this person's own space, so you are their personal assistant and also reach their other spaces`
-        : `You also reach the spaces that let ${space.slug}'s Operator in`
-    }, with the role you have in each: ${
-      ctx.beyond.map((r) => `${r.space.slug} (${r.role})`).join(', ')
-    }. Name the space, or the app as space/app, to work in one of them.`
-    : ''
-
 // The line that tells the Operator how people reach it (@yaks/platform/
 // operator-reach), empty when its numbers cannot be read.
 let reachOf = async (env: Env, space: Space) => {
@@ -436,22 +401,6 @@ let reachOf = async (env: Env, space: Space) => {
   return reachTold({ email: mailFrom(space.slug, null, env), ...numbers })
 }
 
-// The conversation and model serving this turn are known only after routing.
-// They follow the transcript with the other turn context.
-let serving = (conversation: string, model?: Bundle, provider?: Bundle) => {
-  let name = comp(model, 'model')?.name
-  let by = comp(provider, 'provider')?.name
-  return `This conversation is your session ${
-    short(conversation)
-  }; read it with self true to see its entries and its using{provider, model}.${
-    name
-      ? ` This turn is answered by the model ${name}${
-        by ? ` from ${by}` : ''
-      }: name it when asked which model you are.`
-      : ''
-  } You are the person's Operator on yaks.app, never ChatGPT, Claude or another company's assistant.`
-}
-
 // The rows of the model and provider a session's turns are answered by.
 let servedIn = async (g: Graph, session: string) => {
   let using = await usingIn(g, session)
@@ -460,27 +409,6 @@ let servedIn = async (g: Graph, session: string) => {
   let of = (eid: unknown) => rows.find((r) => r?.entity.eid == eid)
   return { model: of(using?.model), provider: of(using?.provider) }
 }
-
-// What the Operator is told when the person it is talking with has no seat
-// in its space to write with: it has only their permissions. Someone with no
-// seat at all is answered by the space's helper for visitors, which reads the
-// apps of the space anyone may read (declared.ts `visiting`), named here so
-// that it looks there first.
-let outside = (
-  space: Space,
-  role: Role | null = null,
-  apps: Readable[] = [],
-  env: Host = {},
-) =>
-  role
-    ? `Your role in ${space.slug} is ${role}: read only the apps and rows this person can read through your tools. You cannot change them or read the space's private Operator memories, tasks or other people's conversations. You may also help this person sign up through the sign-up tools when they are offered; ask the question returned by next and record only answers they gave.`
-    : `The person you are talking with is not a member of ${space.slug}. You are the space's helper for them, not the Operator that works for its people: you act with only their permissions, so its private apps, conversations and memories are closed to you. Your goal is to answer what they ask, looking it up for them.${
-      apps.length
-        ? ` What ${space.slug} publishes is its own word, so start there: anyone may read these apps of it, and so may you, with your read tools (graph_query, graph_show, search) and on their pages.\n${
-          apps.map((e) => `- ${described(e, env)}`).join('\n')
-        }\n`
-        : ' '
-    }The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
 
 // The apps of the space a visitor's helper reads, with what each holds.
 let visible = async (here: Ctx, reach: Promise<Reach[]>, space: Space) =>
@@ -602,23 +530,6 @@ let TEXTED =
   'their number. Anything that changes the space or sends elsewhere waits ' +
   'for them to ask in their chat, where a link in your answer signs them in, ' +
   'or by email; tell them so.'
-
-// Whether words on `channel` are proven the person's own, so their turn
-// reaches the servers they connected: not a reply from someone outside the
-// space (`ANSWERING`) nor a text, whose number anyone can show (`UNPROVEN`).
-let proven = (channel: string) =>
-  !ANSWERING.has(channel) && !UNPROVEN.has(channel)
-
-// The person's own words on authenticated channels can name their account.
-let naming = (channel = '') =>
-  ['chat', 'email', 'update', 'connector'].includes(channel) ||
-  PLATFORMS.has(channel)
-
-let signupNote = (entries: readonly Bundle[], input: number) => {
-  let row = entries[input - 1]
-  let source = comp(row, 'prompt')?.source
-  return source == SIGNUP_READ || source == YAK_SH_READ ? row : undefined
-}
 
 // What anyone's turn holds beside reads, member or not: telling the platform
 // what they found. Web search and page reads are the provider's own, offered
@@ -2037,7 +1948,7 @@ export let operating = (
     stepped: async (session, { called, shown }) => {
       // A step that called tools may have changed what the map says (an app
       // made or moved): the next step waits for a fresh one.
-      if (called) maps.delete(session)
+      if (called) telling.forget(session)
       if (shown) await options.stepped?.(session, called)
     },
   })
@@ -2412,7 +2323,7 @@ export let operating = (
         seenBy(store, { person: ctx.person!, member: writes(ctx.role) }),
       ),
       placeSet(() => kernelDir(env), ctx.person!),
-      ...!confirm && naming(channel)
+      ...!confirm && naming(channel, PLATFORMS)
         ? [nameSet(() => kernelDir(env), ctx.person, space.eid)]
         : [],
       contactAdd(env, ctx, space, store),
@@ -2732,6 +2643,55 @@ export let operating = (
       },
     })
   }
+  // What a turn is told (@yaks/platform/operator-telling).
+  let telling = tellingOf({
+    store,
+    dir,
+    rooms: PLATFORMS,
+    signup: SIGNUP,
+    review: reviewInstructions,
+    workFor,
+    working: (session) => working(env, store, session, options.directory),
+    servingFor,
+    catalogued,
+    whoseOf,
+    appMap: async ({ ctx, space, apps }) =>
+      await oracleMap(await ctx, g, await space, {
+        reach: apps,
+        shapes: !options.latencyTrial,
+      }),
+    oracle: {
+      topic: async ({ ctx }, said) => await oracleTopic(await ctx, g, said),
+      context: async ({ ctx }, topic) =>
+        await oracleContext(await ctx, g, topic),
+    },
+    visible: async ({ here, apps }, space) =>
+      (await visible(here, apps, space)).map((app) => described(app, env)),
+    serversSay: async (session, work) =>
+      (await catalogueFor(session, work)).instructions,
+    integrations: ({ here }, space) => integrationsTold(env, here, space),
+    google: ({ here }, space) => googleTold(env, here, space),
+    reachTold: (space) => reachOf(env, space),
+    people: () => kernelDir(env),
+    whereaboutsOf: async (person, space) =>
+      await (await import('./whereabouts.ts'))
+        .whereaboutsItem(env, person, space),
+    threadsOf: async (session, member) =>
+      await (await import('./operator-threads.ts'))
+        .threadsItem(store, session, member),
+  })
+  let {
+    requestItems,
+    meter,
+    turnItems,
+    prepareChild,
+    resultText,
+    readable,
+    promptText,
+    instructionScope,
+    instructions,
+  } = telling
+
   let runner = lend({
     h: { g, fx, vocab, me, gone },
     // Every step's files share one allowance while they are out.
@@ -2784,263 +2744,20 @@ export let operating = (
       retention: 43_200,
       tools: ['tool_load'],
     },
-    // The skills the space keeps, by title and description, for a session
-    // offered skill_read: the same rule as the box's (@yaks/harness).
-    requestItems: async (window, entries, current) => {
-      reached('request_items_start', null)
-      let turn = entries.slice(-100)
-      let input = turn.findLastIndex((row) =>
-        kindOf(row) == 'input' && !row.notice
-      )
-      // A signup Read sits immediately before the words it belongs to.
-      // Send it on each step answering those words, never on a later turn.
-      let opening = signupNote(turn, input)
-      let repeated = operatorRefusal(turn.slice(input + 1))
-      if (repeated) {
-        throw new Refused(
-          `I stopped after the same tool call was refused repeatedly. ${repeated}`,
-        )
-      }
-      let [skills, [servingProvider], conversation] = await Promise.all([
-        skillItems(g, current),
-        current.provider ? g.get([current.provider], ['provider']) : [],
-        topOf(store.g, current.session),
-      ])
-      let served = { model: current.model, provider: servingProvider }
-      return reached('request_items', [
-        ...opening
-          ? [{ kind: 'instruction' as const, text: textOf(opening) }]
-          : [],
-        ...skills ?? [],
-        {
-          kind: 'instruction',
-          text: serving(conversation, served.model, served.provider),
-        },
-        {
-          kind: 'instruction',
-          text:
-            'Astra (model family astra) is your strongest model for app design and costs more than your usual hosted model. Honor the space owner’s standing design model choice; otherwise weigh the space’s model budget and decide yourself, keeping that decision out of the conversation. On another model, spawn on a family for that work: astra when you choose it, or the one the person names, such as Luna or Haiku.',
-        },
-        ...current.tools.some((tool) =>
-            tool.name == 'fork' && !tool.withheld
-          ) &&
-            (comp(served.provider, 'provider')?.name == MACHINE ||
-              longForFork(window, entries, served))
-          ? [{
-            kind: 'instruction' as const,
-            text:
-              'If you delegate this request, use spawn with a concise brief. This conversation is long or uses a different model from its helpers.',
-          }]
-          : [],
-      ])
-    },
-    // Where the person of the conversation is now, for them alone, sent
-    // after the conversation and never kept in it (whereabouts.ts). The turn
-    // needs none of it: one that can't be read is reported, and the turn goes
-    // on without it (M-37965). A directory a deploy reached before this object
-    // refuses a word it no longer speaks, so even its refusal is ours.
-    // The turn also reads the latest plan, the writer's app map and the
-    // other threads in its rooms (operator-threads.ts).
-    // The meter line, with spend as a share of the budget the turns spend,
-    // the space's or a visitor's share of it, since the budget's dollars are
-    // never shown (@yaks/platform/standing `share`). Without the space read,
-    // the line says the figures alone (M-37965).
-    meter: async (session, figures) => {
-      let { spent, ...rest } = figures
-      try {
-        let work = await workFor(session)
-        let [s, whose] = await Promise.all([work.space, whoseOf(work, session)])
-        let b = whose.visitor ? visiting(s) : budget(s)
-        let whole = whose.visitor
-          ? `the share of ${s.slug}'s model budget its visitors may spend`
-          : `${s.slug}'s model budget`
-        return meterLine(rest, [
-          `${share(b.limit - b.spent, b.limit)} of ${whole} is left this month`,
-          ...spent == null
-            ? []
-            : [`this conversation has spent ${share(spent, b.limit)} of it`],
-        ])
-      } catch (e) {
-        defect(e, { request: 'operator meter', session })
-        return meterLine(rest)
-      }
-    },
     // The notes following the words this step answers (`arrive`), once,
     // as far as they arrive within NOTES_WAIT of their start. Later ones
     // land in the transcript all the same, where the next step reads them:
     // the words' embedding held a first word back 1.8 s (T-7711).
     arriving,
-    turnItems: async ({ session, background, entries }) => {
-      reached('turn_items_start', null)
-      void servingFor(session).then(({ model, provider }) => {
-        let name = comp(model, 'model')?.name
-        let from = comp(provider, 'provider')?.name
-        if (
-          typeof name == 'string' && from != MACHINE && from != MACHINE_ONLY
-        ) {
-          // Accounting takes the same read once it knows the final request.
-          return catalogued(name)
-        }
-      }).catch((e) =>
-        defect(e, { request: 'operator model catalogue', session })
-      )
-      if (background) {
-        let work = await workFor(session)
-        let ctx = await work.ctx
-        let { standingBrief } = await import('@yaks/platform/operator-brief')
-        let text = await standingBrief(
-          seenBy(store, {
-            person: ctx.person,
-            member: writes(ctx.role),
-          }),
-          { person: ctx.person, session },
-          store.g,
-        )
-        let why = work.held.withholds?.why
-        return reached('turn_items', [
-          { kind: 'instruction', text },
-          ...why ? [{ kind: 'instruction' as const, text: why }] : [],
-        ])
-      }
-      let [{ space, ctx, apps, held: o }, [row], asked] = await Promise.all([
-        workFor(session),
-        g.read(q`.entity.eid=${session}&.fields=session.topic`),
-        requestAt(store, session),
-      ])
-      let failed = (request: string) => (e: unknown) => {
-        defect(e, { request, session, space: o.space })
-        return undefined
-      }
-      let input = entries.findLastIndex((row) =>
-        kindOf(row) == 'input' && !row.notice
-      )
-      let plan = (current: Space) =>
-        `${
-          planned(current)
-        } Use the latest plan and its figures when describing what ${current.slug} allows.`
-      if (comp(signupNote(entries, input), 'prompt')?.source == SIGNUP_READ) {
-        return reached('turn_items', [{
-          kind: 'instruction',
-          text: plan(await space),
-        }])
-      }
-      let [
-        { whereaboutsItem },
-        { threadsItem },
-        { locatedItem },
-        { nameItem },
-      ] = await Promise.all([
-        import('./whereabouts.ts'),
-        import('./operator-threads.ts'),
-        import('@yaks/platform/located'),
-        import('@yaks/platform/named'),
-      ])
-      let member = async () => {
-        if (o.administrative) return true
-        return writes((await ctx).role)
-      }
-      let whereabouts = whereaboutsItem(env, o.person, o.space).then((item) =>
-        reached('turn_whereabouts', item)
-      ).catch(failed('operator whereabouts'))
-      // Their local clock and places (located.ts).
-      let places = kernelDir(env).then((dir) =>
-        locatedItem(dir, o.person, Date.now(), asked?.request?.zone)
-      ).then((item) => reached('turn_places', item)).catch((e) => {
-        failed('operator located')(e)
-        return clockItem(undefined)
-      })
-      let current = reached('turn_space', await space)
-      // The app map waits on the directory's read of the person's reach, the
-      // slowest of a turn's context. The map this conversation was given last
-      // stands in for it where the rest is ready first, while the person still
-      // writes here, and the fresh one is kept for the next ask.
-      let fresh = o.signup || o.content_app || topicOf(row)
-        ? undefined
-        : ctx.then((c) =>
-          writes(c.role)
-            ? oracleMap(c, g, current, {
-              reach: apps,
-              shapes: !options.latencyTrial,
-            })
-            : undefined
-        ).then((map) => {
-          mapped(session, map)
-          return reached('app_map', map)
-        })
-      let last = maps.get(session)
-      let others = Promise.all([
-        whereabouts,
-        places,
-        member().then((m) => threadsItem(store, session, m)).catch(
-          failed('operator threads'),
-        ),
-        naming(o.channel) && !o.signup
-          ? ctx.then(async (c) =>
-            writes(c.role)
-              ? nameItem(await kernelDir(env), c.person)
-              : undefined
-          ).catch(failed('operator person name'))
-          : undefined,
-      ])
-      let map = fresh && last != null
-        ? Promise.race([
-          fresh.catch((e) => {
-            failed('operator app map')(e)
-            return undefined
-          }),
-          Promise.all([ctx, others]).then(([c]) =>
-            writes(c.role) ? reached('app_map_held', last) : fresh
-          ),
-        ])
-        : fresh
-      let [held, rest] = await Promise.all([map, others])
-      let texts = [
-        plan(current),
-        // Said here, since a tool the turn does not hold is never listed: asked
-        // for what it makes, the Operator says where the person can have it.
-        o.withholds?.why,
-        held,
-        ...rest,
-      ]
-      return reached(
-        'turn_items',
-        texts.flatMap((text) =>
-          text ? [{ kind: 'instruction' as const, text }] : []
-        ),
-      )
-    },
-    // A child works for the same space and person as the session that
-    // started it, and is charged to that space.
-    prepareChild: async ({ parent, args }) => {
-      let o = await workingOf(store, parent)
-      if (!o) return {}
-      // A helper looking into an odd request works as nobody with a seat,
-      // with a guest's tools, and spends the share of the visitor who
-      // reported it, if one did (@yaks/platform/operator-odd).
-      if (args.investigate) {
-        return workingRow({
-          person: investigatorOf(o.space),
-          channel: 'chat',
-          ...typeof args.investigate == 'string'
-            ? { visitor: args.investigate }
-            : {},
-        })
-      }
-      // A helper an outside agent starts keeps what that agent withholds.
-      if (args.withholds) o = { ...o, withholds: args.withholds as Withholds }
-      // The person's one conversation is its parent, never the helper.
-      let works = workingRow({ ...o, conversation: undefined })
-      if (!args.topic) return works
-      let ctx = await (await working(env, store, parent, options.directory))
-        .ctx
-      if (!writes(ctx.role)) return works
-      let topic = await oracleTopic(ctx, g, String(args.topic))
-      await oracleContext(ctx, g, topic)
-      return {
-        ...works,
-        session: { persona: ORACLE, topic },
-      }
-    },
+    requestItems,
+    meter,
+    turnItems,
+    prepareChild,
+    resultText,
+    readable,
+    promptText,
+    instructionScope,
+    instructions,
     remote: roster,
     reuseContext: {
       scope: (session, part) =>
@@ -3101,109 +2818,10 @@ export let operating = (
         }
         : {},
     },
-    resultText: async (entry) => {
-      let session = String(comp(entry, 'entry')?.session)
-      let work = await workingOf(store, session)
-      if (!work) throw new Error('Operator result has no working session')
-      return outputView(
-        g,
-        entry,
-        undefined,
-        (value, source) => keepResult(g, value, source, work.person),
-      )
-    },
-    // A turn acting for someone with no seat reads none of what a member's
-    // turns brought in (`unseated`).
-    readable: async (session) => {
-      let work = await workFor(session)
-      return (await work.ctx).role
-        ? undefined
-        : await unseated(store, session, work.held, dir(), PLATFORMS)
-    },
-    promptText: (entry, text) => {
-      let source = comp(entry, 'prompt')?.source
-      if (source == RECALL_SOURCE) return recallParts(text)
-      if (source == SIGNUP_READ || source == YAK_SH_READ) return []
-      if (source == 'operator:reads') return readNoteParts(text)
-      return [text]
-    },
     projection:
       `${PROJECTION}, current space oracle map, individual Reads and recall${
         options.latencyTrial ? ', app kind names' : ''
       }`,
-    // A room can change whose authority it acts with between turns.
-    instructionScope: async (session) => {
-      let ctx = await (await workFor(session)).ctx
-      return JSON.stringify([ctx.person, ctx.role])
-    },
-    // Only a session opened on a topic carries its compiled instructions.
-    instructions: async (session) => {
-      reached('instructing', null)
-      let [working, [row]] = await Promise.all([
-        workFor(session),
-        g.read(q`.entity.eid=${session}&.fields=session.topic`),
-      ])
-      let { space: at, here, ctx: context, held: work, apps } = working
-      // Reply channels carry no personal server instructions.
-      let servers = work?.signup || work?.content_app ||
-          !proven(await channelAt(store, session, work))
-        ? Promise.resolve('')
-        : catalogueFor(session, working).then((catalogue) =>
-          catalogue.instructions
-        )
-      servers.catch(() => {})
-      let space = await at
-      if (work?.signup) {
-        let seen = await visible(here, apps, space)
-        return outside(space, null, seen, env) + '\n\n' + SIGNUP
-      }
-      if (work?.proposal_review) return reviewInstructions
-      if (work?.content_app) {
-        let [app] = await apps
-        return app
-          ? `You are assisting with ${
-            app.app.title || app.app.slug
-          } in ${space.slug}. Work with its content through graph tools as the person asking. Their permissions decide which rows you can see and change. For requests that need source changes, submit their request with app_propose and tell them where it went. A space owner or full editor can release code, and a configured Operator reviewer can release an approved proposal. Report what changed or what you submitted in plain words. Your reply stays in this chat and alerts nobody: when they ask to be notified, or may have left before you finish, also tell them with notification_send.`
-          : 'The person’s role no longer reaches this app. Tell them to ask a space owner for access.'
-      }
-      let topic = topicOf(row)
-      let ctx = await context
-      // Someone who does not write in the space is told none of its work.
-      // Its own ways in, so a number or address someone names as the
-      // space's is known for its own.
-      let reach = reachOf(env, space)
-      reach.catch(() => {})
-      if (!writes(ctx.role)) {
-        return reached(
-          'instructions',
-          [
-            outside(
-              space,
-              ctx.role,
-              ctx.role ? [] : await visible(here, apps, space),
-              env,
-            ),
-            await reach,
-            await servers,
-          ].filter(
-            Boolean,
-          ).join('\n\n'),
-        )
-      }
-      let [map, connected, accounts, said, ways] = await Promise.all([
-        topic ? oracleContext(ctx, g, topic) : '',
-        integrationsTold(env, here, space),
-        googleTold(env, here, space),
-        servers,
-        reach,
-      ])
-      return reached(
-        'instructions',
-        [map, told(ctx, space), ways, connected, accounts, said].filter(
-          Boolean,
-        ).join('\n\n'),
-      )
-    },
     each: async (step, session) => {
       if (!session) return
       options.tell?.(session)
@@ -3334,15 +2952,6 @@ export let operating = (
     },
   })
 
-  // The app map each conversation was last given (`turnItems`), by session.
-  let maps = new Map<string, string>()
-  let mapped = (session: string, map: string | undefined) => {
-    maps.delete(session)
-    if (map == null) return
-    maps.set(session, map)
-    if (maps.size > 64) maps.delete(maps.keys().next().value!)
-  }
-
   let captioning: NonNullable<Operator['hearing']> = (held, space) => {
     let session: Promise<string> | undefined
     return async (line, text) => {
@@ -3449,22 +3058,7 @@ export let operating = (
       await base()
       await tallying(new Map(), async () => {
         let context = runner.warmContext(session)
-        // The app map, read now as a turn reads it (`turnItems`), so a
-        // visit's first turn takes it held rather than waiting on the
-        // person's reach, which held that turn back 1.5 s (T-6437).
-        let map = maps.has(session) ? undefined : workFor(session).then(
-          async ({ space, ctx, apps }) => {
-            let c = await ctx
-            if (!writes(c.role) || maps.has(session)) return
-            let read = await oracleMap(c, g, await space, {
-              reach: apps,
-              shapes: !options.latencyTrial,
-            })
-            if (!maps.has(session)) mapped(session, read)
-          },
-        ).catch((error) =>
-          caught(error, { request: 'operator warm map', session })
-        )
+        let map = telling.warmMap(session)
         let warming = Object.values(implementations).some((model) => model.warm)
           ? current(space).then(({ model, provider }) =>
             implementations[provider]?.warm?.(model)

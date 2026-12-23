@@ -4,7 +4,7 @@
 // answered them, and what it promised to tell them. Each turn is given a line
 // per other thread in the rooms its conversation was addressed in
 // (`threadsItem`), sent after the conversation and never kept in it, as the
-// whereabouts line is (operator.ts `turnItems`); and every room message read
+// whereabouts line is (@yaks/platform/operator-telling `turnItems`); and every room message read
 // back is marked with the thread it belongs to (operator-rooms.ts `marksOf`), so a turn tells
 // its own thread from another's.
 //

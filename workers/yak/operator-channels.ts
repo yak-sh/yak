@@ -1511,7 +1511,7 @@ let STRANGER =
   ONCE
 // Someone who does not write in the space, writing to its own address or
 // number, answering nothing it sent: the guest helper answers them
-// (operator.ts `outside`).
+// (@yaks/platform/operator-telling `outside`).
 let GUEST =
   "They wrote to the space itself: answer from what the space shows anyone and what your tools find, and say which of the space's people to ask for anything more. " +
   ONCE

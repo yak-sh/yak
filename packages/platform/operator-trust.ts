@@ -35,7 +35,7 @@ export let SUPPORT_CHANNEL: string = 'support'
  * number (inbox.ts `guestMail`, operator-signup.ts `textRoute`); a sign-up by
  * text; and a group text, whose conversation is the guest's who stands for
  * the group. Their conversation has only their permissions (operator.ts
- * `roster`), and the space's guest helper answers it (operator.ts `outside`). */
+ * `roster`), and the space's guest helper answers it (./operator-telling.ts `outside`). */
 export let ANSWERING: Set<string> = new Set([
   'letter',
   'texted',
@@ -152,3 +152,16 @@ export let unverifiedOf = (
       !request.attested && !rooms.has(request.via ?? ''))
     ? request.address
     : undefined
+
+/** Whether words on `channel` are proven the person's own, so their turn
+ * reaches the servers they connected: not a reply from someone outside the
+ * space ({@link ANSWERING}) nor a text, whose number anyone can show
+ * ({@link UNPROVEN}). */
+export let proven = (channel: string): boolean =>
+  !ANSWERING.has(channel) && !UNPROVEN.has(channel)
+
+/** Whether the person's own words on `channel` can name their account: it is
+ * an authenticated one, or one of the chat `rooms`. */
+export let naming = (channel = '', rooms: Rooms): boolean =>
+  ['chat', 'email', 'update', 'connector'].includes(channel) ||
+  rooms.has(channel)
