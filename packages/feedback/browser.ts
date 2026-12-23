@@ -183,10 +183,6 @@ export let bindFeedback = ({
   }
   let send = async (text: string) => {
     if (sending) return
-    if (!text.trim()) {
-      failure = 'Write a message to send.'
-      return draw()
-    }
     pause()
     let before = place()
     sending = true

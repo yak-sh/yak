@@ -879,6 +879,18 @@ test('words typed in the box are its draft, and Enter sends them, the draft kept
   equal(b.field().value, '')
 })
 
+test('a box with nothing written sends nothing, unless it holds files', () => {
+  using b = boxed()
+  b.key('Enter')
+  b.type(' \n')
+  b.key('Enter')
+  equal(b.sent, [])
+  b.type('')
+  b.draw({ attached: true })
+  b.key('Enter')
+  equal(b.sent, [{ entity: { eid: 'said' }, content: { body: '' } }])
+})
+
 test('a draft typed elsewhere shows in the box', () => {
   using b = boxed()
   b.drafts.type('talk', 'From the phone')

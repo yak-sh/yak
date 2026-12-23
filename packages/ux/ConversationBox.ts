@@ -16,7 +16,8 @@ export type BoxProps = {
   session?: string
   /** the bundle the words become */
   words: (text: string) => Bundle
-  /** the words, sent; the draft stays until its owner spends it */
+  /** the words, sent; the draft stays until its owner spends it. Blank words
+   * are sent only with something `attached` */
   onSend: (b: Bundle) => void
   /** Stop, pressed: `{entity: {eid: session}, Stop: {}}` */
   onStop: (b: Bundle) => void
@@ -24,6 +25,8 @@ export type BoxProps = {
   busy?: boolean
   /** a send is under way, so Send waits */
   sending?: boolean
+  /** it holds files to send, which go with or without words */
+  attached?: boolean
   /** what it says under itself */
   said?: ReactNode
   /** a failure beside the composer controls */
@@ -65,6 +68,7 @@ export let Box = (
     onStop,
     busy,
     sending,
+    attached,
     said,
     error,
     onDismissError,
@@ -82,7 +86,10 @@ export let Box = (
   let taking = useTaking(onFiles)
   let drafts = useDrafts(supplied)
   let text = useDraft(place, drafts)
-  let send = () => void (!sending && onSend(words(drafts.text(place))))
+  let send = () => {
+    let text = drafts.text(place)
+    if (!sending && (attached || text.trim())) onSend(words(text))
+  }
   return h(
     Composer.Form,
     {

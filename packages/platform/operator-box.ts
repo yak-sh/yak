@@ -169,6 +169,7 @@ export let Ask = (
       session,
       busy,
       sending,
+      attached: files.length > 0,
       said,
       error,
       onDismissError,

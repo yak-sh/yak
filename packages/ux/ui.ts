@@ -123,7 +123,6 @@ let ConversationSample = (
       words: (body) => ({ entity: { eid: 'sample' }, content: { body } }),
       onSend: (b) => {
         let body = String((b.content as { body: string }).body)
-        if (!body.trim()) return
         setSaid((was) => [...was, h(Transcript.Bubble, {}, body)])
         drafts.spend('guide')
       },
