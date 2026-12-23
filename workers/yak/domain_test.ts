@@ -1195,6 +1195,50 @@ test('a bare name that takes no record keeps its domain waiting until it answers
   assertEquals(await offered(), undefined)
 })
 
+let bareFirst = await paired()
+
+test('a domain whose bare name goes live first keeps its step until www is live too', async () => {
+  let { k, host: www, space, bare, held, look } = bareFirst
+  let step = async () => {
+    let { request, title, state } = await look.step()
+    return { request, title, state }
+  }
+  let before = await step()
+  assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
+  // The bare name's record arrives alone. The read that finds it live holds
+  // both names, and the next has only www waiting.
+  let given = (await domainState(k, bare)).ownership_verification!
+  await dnsTxt(k, given.name, given.value)
+  assertEquals(await step(), before)
+  assertEquals(await step(), before)
+  let stages = (await k.dir.hosts({ eid: space })).map((h) => [h.name, h.stage])
+  assertEquals(Object.fromEntries(stages), {
+    [bare]: 'active',
+    [www]: 'pending',
+  })
+  let { name, value } = await held()
+  await dnsTxt(k, name, value)
+  assertEquals(await step(), { ...before, state: 'done' })
+})
+
+let apart = await watched()
+
+test('a waiting www that opens another place than its live bare name goes by its own name', async () => {
+  let { k, host: www, slug, agent, look } = apart
+  let bare = www.slice('www.'.length)
+  await dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  // The bare name opens the space, and www the app.
+  await agent.tool('domain_attach', { space: slug, hostname: bare })
+  let given = (await domainState(k, bare)).ownership_verification!
+  await dnsTxt(k, given.name, given.value)
+  // The first read finds the bare name live, and the next has only www left.
+  await look.step()
+  assertObjectMatch(await look.step(), {
+    title: `Connect ${www}`,
+    unblocks: ['site'],
+  })
+})
+
 // The directory's own sweeps of the domains (@yaks/domains/sweep), rung as
 // their wakes ring them. Each looks at every domain in the kernel, so these
 // come after the tests that each watch one.

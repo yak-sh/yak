@@ -509,8 +509,8 @@ let comp = <T>(b: Bundle, name: string) => (b[name] ?? {}) as Partial<T>
 
 let body = (b: Bundle) => comp<{ body: string }>(b, 'directions').body
 
-/** How the domain attachments `hostnames` (eids) stand live, by eid; one in
- * the trash or gone left out. */
+/** How the domains of the attachments `hostnames` (eids) stand live, each by
+ * the eid of one of its attachments; one in the trash or gone left out. */
 export type Pointings = (
   hostnames: string[],
 ) => Promise<Map<string, Pointing>>

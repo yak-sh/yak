@@ -305,8 +305,10 @@ let sought = (env: Env, row: Hostname, now: { records: Rec[] } | null) =>
 let domainOf = (name: string) => bareOf(name) ?? name
 
 /** How each of `space`'s domains stands live for its setup step
- * (@yaks/platform/blockers `Pointing`), from its attachments `eids`, by the
- * eid of one of them: a domain's bare name and its `www` are one step. One
+ * (@yaks/platform/blockers `Pointing`), from its attachments `eids`, those not
+ * live yet: a domain's bare name and its `www` are one step. It goes by the
+ * bare name's eid and name while either waits, where both open the same place,
+ * so the bare name turning live first swaps it for no other step. One
  * connected by its nameservers (`zoned`, ./domain-zone.ts `zonedOf`) says the
  * one thing left to do and is asked nothing of Cloudflare's hostnames until
  * its DNS is ours. Any other is advanced by the look, as domain_status does,
@@ -319,16 +321,20 @@ export let pointings = async (
   eids: string[],
   zoned: Map<string, Glanced> = new Map(),
 ): Promise<Map<string, Pointing>> => {
-  let rows = (await dir.hosts(space))
-    .filter((h) => eids.includes(h.eid) && !h.trashed && h.serves)
-  let groups = Map.groupBy(rows, (h) => domainOf(h.name))
+  let rows = (await dir.hosts(space)).filter((h) => !h.trashed && h.serves)
+  let waiting = rows.filter((h) => eids.includes(h.eid))
+  let groups = Map.groupBy(waiting, (h) => domainOf(h.name))
   return new Map(
     (await Promise.all([...groups].map(async ([domain, of]) => {
       let first = of.find((h) => h.name == domain) ?? of[0]
       let glance = zoned.get(domain)
-      // A connected domain is named whole, whichever of its names still waits.
-      let name = glance || of.length > 1 ? domain : first.name
       let serving = of.find((h) => !h.to) ?? first
+      // The bare name, live or waiting, where it opens the same place.
+      let named = rows.find((h) =>
+        h.name == domain && h.serves == serving.serves
+      ) ?? first
+      // A connected domain is named whole, whichever of its names still waits.
+      let name = glance ? domain : named.name
       let base = {
         name,
         ...serving.serves == space.eid ? {} : { app: serving.serves! },
@@ -356,7 +362,7 @@ export let pointings = async (
           ...live ? {} : { directions: nextStep(glance, domain) },
         }
         : { ...base, live, said }
-      return [first.eid, pointing] as const
+      return [named.eid, pointing] as const
     }))).filter((p) => !!p),
   )
 }
