@@ -8,6 +8,7 @@ import {
   type ReadOpts,
 } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
+import { counted, readDeletions } from '@yaks/graph/trash'
 import { unnamed } from '@yaks/id'
 import { messagePlace } from './operator-drafts.ts'
 import { draftEid } from '@yaks/draft'
@@ -310,7 +311,19 @@ let screened = (g: Graph, visibility: ReadOpts['visibility']): Graph => {
     get: (eids, comps, opts) => g.get(eids, comps, narrow(opts)),
     view: (query, opts) => g.view(query, narrow(opts)),
     address: (ids, kind, opts) => g.address(ids, kind, narrow(opts)),
-    apply: async (bundles, opts) => g.apply(await within(bundles), opts),
+    // A delete takes what hangs on a row, whoever's that is: the answer
+    // names what the reader may read of it, and counts the rest. What the
+    // batch names, `within` has already found they read.
+    apply: async (bundles, opts) => {
+      let batch = await within(bundles)
+      let { rows, unread } = await readDeletions(
+        g,
+        await g.apply(batch, opts),
+        narrow(),
+        new Set(batch.map((b) => b.entity.eid)),
+      )
+      return counted(rows, unread)
+    },
   }
   return self
 }

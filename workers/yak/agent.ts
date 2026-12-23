@@ -44,7 +44,7 @@ import { aggregate } from '@yaks/graph/read'
 import { argsOf } from '@yaks/graph/call'
 import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
-import { unlisted } from '@yaks/graph/trash'
+import { counted } from '@yaks/graph/trash'
 import { detached } from '@yaks/graph/storage'
 import { Refused } from '@yaks/graph/errors'
 import { conjoin, parse, stringify, whole } from '@yaks/query'
@@ -1145,10 +1145,7 @@ export let reaching = async (
       {},
       (rows) => unread = rows,
     )
-    let beside = { eid: '$unread' }
-    return unread
-      ? [...out, { entity: beside, content: { body: unlisted(unread) } }]
-      : out
+    return counted(out, unread)
   }
   let self: Graph = {
     vocab,

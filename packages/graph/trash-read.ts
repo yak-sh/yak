@@ -95,16 +95,29 @@ export let unlisted = (rows: number): string =>
     ? '1 more deleted row is not listed: you may not read it.'
     : `${rows} more deleted rows are not listed: you may not read them.`
 
+/** A write's answer with the deleted rows it leaves out said beside it, where
+ * there are any. */
+export let counted = (rows: Bundle[], unread: number): Bundle[] =>
+  unread
+    ? [...rows, {
+      entity: { eid: '$unread' },
+      content: { body: unlisted(unread) },
+    }]
+    : rows
+
 /** A write's answer as this caller may be told it: a deleted row they could
  * not read is left out and counted in `unread`. A row the delete took is read
  * as its newest saved snapshot holds it, a rehearsal's as it still stands, and
- * one there is nothing to judge by counts as unread. */
+ * one there is nothing to judge by counts as unread. `known` names rows the
+ * caller was already found to read, such as those a screened batch names. */
 export let readDeletions = async (
   graph: Graph,
   rows: Bundle[],
   opts?: ReadOpts,
+  known?: Set<Eid>,
 ): Promise<{ rows: Bundle[]; unread: number }> => {
   let gone = rows.filter(dead).map((b) => b.entity.eid)
+    .filter((eid) => !known?.has(eid))
   let scoped = gone.length ? graph.scope(opts) : undefined
   if (!scoped?.visibility?.entity) return { rows, unread: 0 }
   let ids = (found: Bundle[]) => found.map((b) => b.entity.eid)

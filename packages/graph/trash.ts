@@ -248,7 +248,7 @@ export let restoreTrash = async (
   return patches.length ? await graph.apply(patches, apply) : []
 }
 
-export { readDeletions, readTrash, unlisted } from './trash-read.ts'
+export { counted, readDeletions, readTrash, unlisted } from './trash-read.ts'
 
 /** Erase exact entities' saved copies after a person chose permanent purge,
  * or for an intentional security redaction. Ordinary deletion never calls it.
