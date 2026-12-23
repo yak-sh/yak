@@ -1,7 +1,8 @@
 // Compose search with the same reads used to draw the destinations.
 import { searchChoices, searchResponse } from '@yaks/platform/jump'
 import { publicPages } from '@yaks/platform/jump-docs'
-import type { Destination } from '@yaks/ux/jump'
+import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
+import type { Bundle } from '@yaks/graph'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Seat } from './directory.ts'
 import type { Env } from './env.ts'
@@ -10,7 +11,7 @@ import { meta } from './speaks.ts'
 import { connectionResults, directoryResults, picks } from './side.ts'
 import { updatesDesk } from './updates.ts'
 import { updatesAcross } from '@yaks/platform/updates-across'
-import { operatorDoor } from './build-door.ts'
+import { storeQuery } from './build-door.ts'
 import { admin } from './tool.ts'
 import { supportFor } from './support-contracts.ts'
 import { shops } from './payments.ts'
@@ -59,10 +60,15 @@ export let search = async (
         directory: (seats) => directoryResults(env, dir, person, seats),
         support: async (space) => !!await supportFor(env, space, dir),
         connections: (s) => connectionResults(env, dir, person, s),
-        operator: (s, q) =>
-          operatorDoor(env, s.space, seat(s).who, 'search', { q }) as Promise<
-            Destination[]
-          >,
+        operator: async (s, q) =>
+          foundOf(
+            await storeQuery(
+              env,
+              s.space,
+              seat(s).who,
+              operatorSearch({ space: s.space.eid, q }),
+            ) as Bundle[],
+          ),
         updates: (seats, q) =>
           updatesAcross(updatesDesk(env, dir), seats.map(seat), {
             filter: { q },
