@@ -55,6 +55,14 @@ let bookkeeping = new Set([
 let asks = (b: Bundle): boolean =>
   Object.keys(b).some((k) => k[0] == '$' && !bookkeeping.has(k))
 
+// Whether any component of a bundle would leave its stored row as it is.
+let repeats = (b: Bundle, row: Bundle): boolean => {
+  for (let c of Object.keys(b)) {
+    if (!reserved(c) && idle(b[c] as Comp | null, row[c] as Comp)) return true
+  }
+  return false
+}
+
 // What of a bundle changes its stored row, and what would leave it as it is:
 // the bundle without its idle components and those components on their own,
 // or nothing to keep when nothing would change.
@@ -63,9 +71,10 @@ let changes = (
   row: Bundle | undefined,
 ): [Bundle | undefined, Bundle | undefined] => {
   if (dead(b) || b.$prune || b.$touch || !alive(row)) return [b, undefined]
+  // Most patches repeat nothing, and are told so without building a list.
+  if (!repeats(b, row)) return [b, undefined]
   let said = comps(b)
   let still = said.filter(([c, patch]) => idle(patch, row[c] as Comp))
-  if (!still.length) return [b, undefined]
   let moves = (k: 'num' | 'archetype') =>
     b.entity[k] !== undefined && b.entity[k] !== (row.entity[k] ?? null)
   if (
@@ -95,13 +104,7 @@ export let unchanged = (
   }> => {
   let eids = new Set<Eid>()
   let names = new Set<string>()
-  // The entities more than one bundle names: only their rows are ever compared
-  // again, so only theirs need the batch's own patches folded in.
-  let seen = new Set<Eid>()
-  let again = new Set<Eid>()
   for (let b of bundles) {
-    if (seen.has(b.entity.eid)) again.add(b.entity.eid)
-    else seen.add(b.entity.eid)
     if (dead(b) || b.$prune || b.$touch) continue
     for (let c in b) {
       if (reserved(c)) continue
@@ -110,6 +113,9 @@ export let unchanged = (
     }
   }
   if (!eids.size) return { kept: bundles, idle: [] }
+  // Whether each bundle names an entity of its own. No row is then compared
+  // twice, so none needs the batch's own patches folded in.
+  let once = eids.size == bundles.length
   return after(tx.get([...eids], [...names]), (rows) => {
     if (!rows.length) return { kept: bundles, idle: [] }
     // Each row with the batch's earlier patches folded in, so a later patch
@@ -128,7 +134,7 @@ export let unchanged = (
       }
       kept.push(out)
       if (part) parts.push(part)
-      if (!again.has(eid)) continue
+      if (once) continue
       if (dead(out)) held.delete(eid)
       else if (alive(row)) held.set(eid, merged(row, out))
     }
