@@ -7,7 +7,9 @@
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { cleanup, test, until } from '@yaks/testing'
-import { fresh } from './probe.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { fresh, unique } from './probe.ts'
+import { meta } from './speaks.ts'
 import { endpoints } from './endpoints.ts'
 import { CODE_NOTE, codeText, VISITS } from './signin.ts'
 import { NOT_EMAIL } from './identity.ts'
@@ -190,6 +192,48 @@ await toOld('Hi yaks.app, sign me up!', 'in-2')
 let stranger = await k.dir.phoned(STRANGER)
 texts.splice(0)
 
+// A number signing in to an app on its own domain, which mints no space
+// (T-9173). The Operator's welcome follows agreeing to its texts
+// (phone-contact.ts), never a sign-in.
+let SHOPPER = '+12695550171'
+let slug = unique('press'), shop = crypto.randomUUID()
+let place = crypto.randomUUID(), own = `${slug}.example.com`
+await meta(env).apply([
+  { entity: { eid: place }, space: { slug, store: slug } },
+  {
+    entity: { eid: shop },
+    app: { space: place, slug: 'books', access: 'public' },
+    doc: { title: 'Bound Books' },
+  },
+  {
+    entity: { eid: crypto.randomUUID() },
+    hostname: {
+      name: own,
+      serves: shop,
+      stage: 'active',
+      at: new Date().toISOString(),
+    },
+  },
+], KERNEL)
+let back = `https://${own}/checkout`
+browser = ''
+await (await form(
+  '/login',
+  { address: SHOPPER, return: back },
+  '203.0.113.11',
+)).body?.cancel()
+let shopSent = await until(() => texts.find((t) => t.to == SHOPPER))
+let shopCode = /\b(\d{6})\b/.exec(shopSent.text)![1]
+await (await form('/login/code', {
+  address: SHOPPER,
+  code: shopCode,
+  return: back,
+})).body?.cancel()
+await k.settled()
+let shopTexts = texts.splice(0).filter((t) => t.to == SHOPPER)
+let shopper = await k.dir.phoned(SHOPPER)
+let shopperSpaces = await k.dir.seats(shopper!, 'owner')
+
 test('until the platform texts strangers, the card asks for an email and a number is refused', () => {
   assert(offCard.querySelector('input[name="address"][type="email"]'))
   assertEquals(offCard.querySelector('#by-text'), null)
@@ -222,6 +266,14 @@ test('the code lands a new person wearing the number, on their own space, not ye
   assertEquals(known, null, 'no address')
   assertEquals(agreed, null, 'the code card agreed to codes alone')
   assertEquals(spaces.length, 1)
+})
+
+test("a number signing in for an app's return is sent the code and nothing else", () => {
+  assert(shopper, 'the code signed them in')
+  assertEquals(shopTexts.map((t) => t.text), [
+    codeText(shopCode, 'Bound Books'),
+  ])
+  assertEquals(shopperSpaces, [])
 })
 
 test('one visitor gets five texted codes an hour, whichever numbers they type', async () => {
