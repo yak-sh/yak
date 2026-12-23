@@ -4,6 +4,7 @@ import {
   accept,
   balance,
   base64,
+  checkSetup,
   connect,
   DEEPGRAM,
   ELEVENLABS,
@@ -1853,4 +1854,50 @@ test('a stream beside a browser’s own GPT-Live session attaches, hears its ref
   equal(Math.round(spent.dollars * 1e4), 600)
   equal(s.json().at(-1), { type: 'session.close' })
   equal(heard, ['What is this?'])
+})
+
+test('a setup check sends what a call sends and answers what came back', async () => {
+  let s = socket()
+  let time = clock()
+  let checked = checkSetup({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-realtime-2.1-mini',
+    words: ['yaks.app'],
+    open: s.open,
+    time,
+  })
+  s.fire('open')
+  let { session } = s.json()[0]
+  equal(session.audio.input.transcription.keywords, ['yaks.app'])
+  s.fire(
+    'message',
+    JSON.stringify({ type: 'error', error: { message: 'Unknown parameter' } }),
+  )
+  await time.advance(500)
+  let got = await checked
+  equal([got.opened, got.error, got.said.length], [
+    true,
+    'Unknown parameter',
+    1,
+  ])
+})
+
+test('a setup check says why a stream was closed, and names the models it knows', async () => {
+  let s = socket()
+  let checked = checkSetup({
+    provider: DEEPGRAM,
+    key: 'k',
+    model: 'nova-3',
+    open: s.open,
+    time: clock(),
+  })
+  s.fire('close', undefined, 1008)
+  let got = await checked
+  equal([got.opened, got.error], [false, 'the stream closed: 1008'])
+  assertThrows(
+    () => checkSetup({ provider: DEEPGRAM, key: 'k', model: 'nope' }),
+    SpeechError,
+    'flux-general-en',
+  )
 })

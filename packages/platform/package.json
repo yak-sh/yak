@@ -20,6 +20,7 @@
     "./site-assets": "./site-assets.ts",
     "./release-reads": "./release-reads.ts",
     "./directory-route": "./directory-route.ts",
+    "./speech-setup": "./speech-setup.ts",
     "./app-file": "./app-file.ts",
     "./file-redirects": "./file-redirects.ts",
     "./home-router": "./home-router.ts",

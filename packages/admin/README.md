@@ -128,6 +128,16 @@ first, so this graph's row stays the one source.
 calls, who takes a hard request it hands off (`--backend`) and the model that
 says answers aloud (`--speaker`). It needs the platform role.
 
+`yak admin speech-setup <provider> <model>` checks that a speech provider takes
+the session a call sets up: yaks.app opens that model's stream with its own key,
+sends the messages a call sends as it opens, no audio, and prints what was sent
+and what came back (@yaks/speech `checkSetup`). Run it after changing what a
+setup sends. It needs the platform role.
+
+```sh
+yak admin speech-setup openai gpt-realtime-2.1-mini --as admin@bot.yak.sh
+```
+
 ## Selling as the house
 
 `yak admin house <space> [on|off]` reads or sets whether a space sells as the

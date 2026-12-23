@@ -839,6 +839,12 @@ export let speechOf = async (
   }
 }
 
+/** A provider by its name, placed and keyed as yaks.app's calls ask it. */
+export let speechOn = (env: Env) => async (name: string) => {
+  let provider = speechProvider(name)
+  return provider ? speechOf(await keyed(env), provider) : null
+}
+
 // Each provider's balance, read at most once a minute per isolate, and what
 // the newest reading that came back said: whether speech through it was under
 // the floor. A reading older than a minute answers at once while the next is
@@ -1031,6 +1037,9 @@ export let tied = (socket: Socket, tags: Tags): Socket => ({
   addEventListener: (type, f) => socket.addEventListener(type, bound(f, tags)),
 })
 
+// What one of an upgraded stream's events carries.
+type Fired = { data?: unknown; reason?: string }
+
 /**
  * A provider's stream as Workers open one: a fetch with `Upgrade`, which also
  * carries the key as the request's Authorization rather than subprotocols,
@@ -1039,17 +1048,22 @@ export let tied = (socket: Socket, tags: Tags): Socket => ({
  */
 export let upgrading =
   (tags: Tags): Open => (url: string, { authorization }: Keyed) => {
-    let on: Record<string, ((event: { data?: unknown }) => void)[]> = {}
-    let fire = (type: string, event: { data?: unknown } = {}) =>
+    let on: Record<string, ((event: Fired) => void)[]> = {}
+    let fire = (type: string, event: Fired = {}) =>
       on[type]?.forEach((f) => f(event))
     let ws: Upgraded | undefined
     // Closed before it opened: closed as it opens.
     let closed: [number?, string?] | undefined
     fetch(url.replace(/^wss:/, 'https:'), {
       headers: { upgrade: 'websocket', authorization },
-    }).then((res) => {
+    }).then(async (res) => {
       let socket = (res as Response & { webSocket?: Upgraded }).webSocket
-      if (!socket) throw new Error(`the stream answered ${res.status}`)
+      if (!socket) {
+        let said = await res.text().catch(() => '')
+        return fire('error', {
+          reason: `it answered ${res.status} ${said.slice(0, 300)}`.trim(),
+        })
+      }
       socket.accept()
       if (closed) return socket.close(...closed)
       ws = socket

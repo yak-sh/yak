@@ -3688,6 +3688,7 @@
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/secrets@0.2.43",
+            "npm:@yaks/speech@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/sqlite@0.2.43",
             "npm:@yaks/sync@0.2.43",

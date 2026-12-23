@@ -365,6 +365,15 @@ instead, which searches the web itself and calls `tools` through
 `told.call(name, args)`, each answer letting its work go on. It is priced by the
 minute, and its backend by the token.
 
+## Checking a setup
+
+`checkSetup({provider, key, model, words?})` opens `model`'s stream, one of
+`provider.turns` or of its talking models, sends what `turns` or `talk` sends as
+it opens, no audio, and answers `{path, opened, sent, said, ready?, error?}`.
+`said` is what the provider sent back. A setup it refuses, or a stream it
+closes, is `error`. A change to what a setup sends is checked this way against
+the provider itself, since a fake socket takes anything.
+
 ## Phone calls over SIP
 
 A call the provider's own line carries, sent to it over SIP, never passes its

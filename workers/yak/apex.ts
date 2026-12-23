@@ -50,6 +50,7 @@ import {
   PAGE,
   PUBLISHER,
   spaced,
+  SPEECH_SETUP,
   wholed,
 } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
@@ -333,6 +334,17 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == '/api/operator-calls') {
     let { callsDoor } = await import('./speech.ts')
     return callsDoor(req, env)
+  }
+  // What a speech provider answers a session's setup, asked with yaks.app's
+  // own key (@yaks/platform/speech-setup).
+  if (path == SPEECH_SETUP) {
+    let { platformOwner } = await import('./sell.ts')
+    let at = await platformOwner(req, env, 'a speech setup is checked')
+    if (at instanceof Response) return at
+    let { speechOn, upgrading } = await import('./speech.ts')
+    let { speechSetup } = await import('@yaks/platform/speech-setup')
+    let open = upgrading({ request: 'speech setup' })
+    return speechSetup(req, { on: speechOn(env), open })
   }
   // A space's model budget, set by the same owner (budget.ts, T-137556),
   // before the connector for the same reason as the fee's.

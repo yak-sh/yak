@@ -303,6 +303,38 @@ let answering = async (
   }
 }
 
+test('speech-setup posts the provider and model, and prints what came back', async () => {
+  let { host, kept, ask } = await box()
+  try {
+    await kept('own@example.com', 'own-bearer')
+    await answering((url, init) => {
+      equal(new URL(url).pathname, '/api/speech-setup')
+      let form = new URLSearchParams(String(init?.body))
+      return Response.json({
+        model: form.get('model'),
+        path: `/v1/${form.get('provider')}`,
+        opened: true,
+        sent: ['{"type":"session.update"}'],
+        said: ['{"type":"error"}'],
+        error: 'Unknown parameter',
+      })
+    }, async () => {
+      equal(
+        body(
+          await ask('admin_speech_setup', { provider: 'openai', model: 'm' }),
+        ),
+        [
+          'openai m at /v1/openai: refused: Unknown parameter',
+          'sent      {"type":"session.update"}',
+          'answered  {"type":"error"}',
+        ].join('\n'),
+      )
+    })
+  } finally {
+    await host.close()
+  }
+})
+
 test('fee uses computed own account by default and --as selects another bearer', async () => {
   let { host, kept, ask } = await box()
   try {

@@ -816,6 +816,10 @@ export let adminConnectionsPath = (space: string, person: string) =>
 export let adminPath = (path: string): boolean =>
   path == ADMIN || path.startsWith(ADMIN + '/')
 
+/** Where an owner of the platform checks a speech session's setup
+ * (speech-setup.ts). */
+export let SPEECH_SETUP = '/api/speech-setup'
+
 export let BROWSE = '/api/browse'
 export let ADMIN_BROWSE = `${BROWSE}/admin`
 

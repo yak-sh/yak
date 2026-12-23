@@ -391,6 +391,34 @@
         "model"
       ]
     },
+    "admin_speech_setup": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "noun": "admin",
+      "verb": "speech-setup",
+      "title": "Check a speech session's setup against its provider",
+      "description": "Whether a speech provider takes the session a call sets up: yaks.app opens one model's stream with its own key, sends the messages a call sends as it opens, no audio, and this prints what was sent and what came back. The selected account must have the platform role.\n\n  yak admin speech-setup openai gpt-realtime-2.1-mini --as admin@bot.yak.sh\n  yak admin speech-setup openai gpt-live-1.2 --as admin@bot.yak.sh\n  yak admin speech-setup deepgram flux-general-en --as admin@bot.yak.sh",
+      "input": {
+        "provider": {
+          "type": "string",
+          "description": "deepgram, openai, elevenlabs or google"
+        },
+        "model": {
+          "type": "string",
+          "description": "one of the models it streams, such as gpt-transcribe or gpt-realtime-2.1; another name is refused with the list"
+        },
+        "as": {
+          "type": "string",
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        }
+      },
+      "openWorld": true,
+      "positional": [
+        "provider",
+        "model"
+      ]
+    },
     "admin_house": {
       "tool": true,
       "destructive": false,

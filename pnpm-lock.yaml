@@ -491,6 +491,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/speech':
+        specifier: 0.2.43
+        version: link:../speech
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql

@@ -1,5 +1,6 @@
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { NEWS } from '@yaks/platform/platform-news'
+import type { Checked } from '@yaks/speech'
 // yaks.app as a client speaks it: the sign-in card, the connector, an app's
 // two store doors, and the platform's own fee. Everything here is something a
 // person could do in a browser — this file holds no credential of its own and
@@ -40,7 +41,7 @@ import {
 import type { Swept } from '@yaks/platform/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
-import { BROWSE } from '@yaks/platform/routes'
+import { BROWSE, SPEECH_SETUP } from '@yaks/platform/routes'
 import { type PosterPage, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { type IconPage, ICONS } from '@yaks/platform/app-icon'
 import { forwarded } from './forward.ts'
@@ -542,6 +543,16 @@ export let setCalls = (
       ...speaker ? { voice_speaker: speaker } : {},
     }, session),
   )
+
+/** What yaks.app's speech key for `provider` is answered when `model`'s
+ * stream is set up as a call sets it up (@yaks/speech `checkSetup`). Only an
+ * owner of the `yak` space is answered. */
+export let speechSetup = (
+  session: string,
+  provider: string,
+  model: string,
+): Promise<Checked> =>
+  said(posted(apex(SPEECH_SETUP), { provider, model }, session))
 
 /** A space's monthly model and voice budget (workers/yak/budget.ts). */
 export type { SpaceBudget } from '@yaks/platform/budget'

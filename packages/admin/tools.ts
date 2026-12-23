@@ -72,6 +72,7 @@ import {
   setFreeSpaces,
   setHouse,
   setTunnel,
+  speechSetup,
   standing,
   storeApply,
   storeBlob,
@@ -756,6 +757,35 @@ export let runs = (
         }`,
         `its connected agent is told at its next write:\n${now.waiting}`,
       ])]
+    }),
+
+    // What a speech provider answers a session's setup, asked by yaks.app
+    // with its own key. A refusal is the answer, printed like any other.
+    admin_speech_setup: verb(async (call) => {
+      let a = argsOf(call)
+      let provider = word(a, 'provider')
+      let model = word(a, 'model')
+      if (!provider || !model) {
+        throw new CallError('model', 'name a provider and one of its models')
+      }
+      let at = await acting(a)
+      let got = await speechSetup(at.bearer, provider, model)
+      return [said(
+        call,
+        [
+          `${provider} ${got.model} at ${got.path}: ${
+            got.error
+              ? `refused: ${got.error}`
+              : got.ready
+              ? 'the session is set up'
+              : got.opened
+              ? 'the stream opened and refused nothing'
+              : 'no answer'
+          }`,
+          ...got.sent.map((m) => `sent      ${m}`),
+          ...got.said.map((m) => `answered  ${m}`),
+        ].join('\n'),
+      )]
     }),
 
     // How every yaks.app Operator's calls are answered: read it, or set the

@@ -1019,7 +1019,9 @@ export type Socket = {
   close: (code?: number, reason?: string) => void
   addEventListener: (
     type: 'open' | 'message' | 'close' | 'error',
-    listener: (event: { data?: unknown; code?: number }) => void,
+    listener: (
+      event: { data?: unknown; code?: number; reason?: string },
+    ) => void,
   ) => void
 }
 
@@ -1042,7 +1044,8 @@ let stream = (
   url: string,
   opening: string[],
   heard: (data: unknown) => void,
-  lost: (reason: string, clean?: boolean) => void,
+  /** `why` is what the other side gave, where it said */
+  lost: (reason: string, clean?: boolean, why?: string) => void,
 ) => {
   let socket = (o.open ?? browser)(url, {
     authorization: o.provider.authorization(o.key),
@@ -1057,11 +1060,19 @@ let stream = (
     for (let part of waiting.splice(0)) socket.send(part)
   })
   socket.addEventListener('message', (event) => heard(event.data))
-  let dropped = (reason: string) => (event?: { code?: number }) => {
-    if (!closing) lost(reason, event?.code == 1000 || event?.code == 1001)
-    closing = true
-    shut()
-  }
+  let dropped =
+    (reason: string) => (event?: { code?: number; reason?: string }) => {
+      let { code, reason: why } = event ?? {}
+      if (!closing) {
+        lost(
+          reason,
+          code == 1000 || code == 1001,
+          [code, why].filter(Boolean).join(' ') || undefined,
+        )
+      }
+      closing = true
+      shut()
+    }
   socket.addEventListener('close', dropped('the stream closed'))
   socket.addEventListener('error', dropped('the stream failed'))
   let close = (last?: string) => {
@@ -2191,4 +2202,176 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       return spent()
     },
   }
+}
+
+/** What a provider answered a session's setup (`checkSetup`). */
+export type Checked = {
+  model: string
+  /** the path under the provider's `live` the stream opened on */
+  path: string
+  /** whether the stream opened */
+  opened: boolean
+  /** the messages sent as it opened, as a stream or a call sends them */
+  sent: string[]
+  /** what the provider sent back, long strings cut and audio left out */
+  said: string[]
+  /** it said the session is set up (`Cue.ready`) */
+  ready?: true
+  /** what it refused, or how the stream was lost */
+  error?: string
+}
+
+// How long a check waits: for an answer or another one, once a provider has
+// said the session is set up or refused it, and in all.
+let ANSWER_WAIT = 2000, SETTLED = 500, CHECK_WAIT = 10_000
+
+// A provider's message as a check answers it.
+let shortened = (data: unknown): string => {
+  let text = data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+    ? new TextDecoder().decode(data)
+    : String(data)
+  try {
+    return JSON.stringify(
+      JSON.parse(text),
+      (_, v) =>
+        typeof v == 'string' && v.length > 200
+          ? `${v.slice(0, 80)}… (${v.length} characters)`
+          : v,
+    )
+  } catch {
+    return text.slice(0, 200)
+  }
+}
+
+/**
+ * Whether a provider takes a session's setup: opens `model`'s stream, one of
+ * `provider.turns` or of its talking models, sends what `turns` or `talk`
+ * sends as it opens, no audio, and answers what came back. It ends once the
+ * provider goes quiet, closes the stream or takes ten seconds. A provider
+ * that says nothing of a setup it takes answers `opened` with no `error`.
+ *
+ * ```ts
+ * import { checkSetup, DEEPGRAM } from '@yaks/speech'
+ * import { clock, equal } from '@yaks/testing'
+ * let on: Record<string, ((e: { data?: unknown }) => void)[]> = {}
+ * let time = clock()
+ * let checked = checkSetup({
+ *   provider: DEEPGRAM,
+ *   key: 'k',
+ *   model: 'nova-3',
+ *   time,
+ *   open: () => ({
+ *     send: () => {},
+ *     close: () => {},
+ *     addEventListener: (type, f) => void (on[type] ??= []).push(f),
+ *   }),
+ * })
+ * on.open.forEach((f) => f({}))
+ * await time.advance(2000)
+ * let { opened, error } = await checked
+ * equal([opened, error], [true, undefined])
+ * ```
+ */
+export let checkSetup = (
+  o: {
+    provider: Provider
+    key: string
+    model: string
+    /** names its hearing should expect, as a call's */
+    words?: string[]
+    open?: Open
+    time?: Clock
+  },
+): Promise<Checked> => {
+  let { provider, model, key } = o
+  // What a call from a browser streams.
+  let format: Raw = { encoding: 'linear16', rate: 24_000 }
+  let turn = provider.turns.find((t) => t.model == model)
+  let path: string
+  let sent: string[]
+  let read: (
+    data: unknown,
+  ) => { ready?: true; error?: string; audio?: unknown }[]
+  if (turn) {
+    let wired = turn.wire ?? format
+    let reader = turn.reader()
+    path = turn.path(wired, model)
+    sent = turn.opening(wired, model, o.words)
+    read = (data) => [reader(data)]
+  } else {
+    let t = talkerOf(provider, model)
+    if (!t) {
+      let known = [
+        ...provider.turns.map((t) => t.model),
+        ...(provider.talk ?? []).flatMap((t) => t.models),
+      ]
+      throw new SpeechError(
+        `${provider.title} streams no model ${model}: ${known.join(', ')}`,
+        400,
+      )
+    }
+    path = t.path(model)
+    sent = t.opening(setup(t, {
+      model,
+      words: o.words,
+      instructions: 'A check of this session’s setup: nobody is on the call.',
+    }, format))
+    read = (data) => t.read(data, model)
+  }
+  return new Promise((resolve) => {
+    let time = o.time ?? system
+    let said: string[] = []
+    let opened = false, over = false
+    let ready: true | undefined, refused: string | undefined
+    let cancel: (() => void) | undefined
+    let deadline: (() => void) | undefined
+    let done = (lost?: string) => {
+      if (over) return
+      over = true
+      cancel?.()
+      deadline?.()
+      s.close()
+      let error = refused ?? lost
+      resolve({
+        model,
+        path,
+        opened,
+        sent,
+        said,
+        ...ready ? { ready } : {},
+        ...error ? { error } : {},
+      })
+    }
+    let wait = () => {
+      cancel?.()
+      cancel = time.after(ready || refused ? SETTLED : ANSWER_WAIT, done)
+    }
+    let open: Open = (url, keyed) => {
+      let socket = (o.open ?? browser)(url, keyed)
+      socket.addEventListener('open', () => {
+        opened = true
+        wait()
+      })
+      return socket
+    }
+    let s = stream(
+      { provider, key, open },
+      provider.live + path,
+      sent,
+      (data) => {
+        if (over) return
+        let cues = read(data)
+        // A model that speaks at once sends audio for as long as it is open.
+        if (cues.some((c) => c.audio)) return
+        said.push(shortened(data))
+        for (let c of cues) {
+          ready ||= c.ready
+          refused ??= c.error
+        }
+        wait()
+      },
+      (reason, _, why) => done(why ? `${reason}: ${why}` : reason),
+    )
+    deadline = time.after(CHECK_WAIT, done)
+  })
 }
