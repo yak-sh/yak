@@ -434,5 +434,6 @@ test('a listing with no limit answers the newest page and says how many match', 
     `${PAGE} of ${PAGE + 3} tasks`,
   )
   assertEquals((await list({ limit: 1000 })).length, PAGE + 3)
-  assertEquals((await list({ query: '.task .limit=52' })).length, 52)
+  let more = PAGE + 2
+  assertEquals((await list({ query: `.task .limit=${more}` })).length, more)
 })

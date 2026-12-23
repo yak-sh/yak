@@ -82,7 +82,7 @@ export let listing = (query?: unknown, limit?: unknown): Line =>
 
 /** How many tasks a listing that names no limit answers. A task comes whole,
  * so thousands of them take seconds to read and nobody reads them. */
-export let PAGE = 50
+export let PAGE = 20
 
 // What a query says of its own window or shape, which a listing leaves alone.
 let WINDOWED = new Set(['limit', 'count', 'distinct', 'tally'])
