@@ -4,9 +4,15 @@
 // (@yaks/host `over`, `seenBy`). Their reads, their search and every package's
 // runs see only what that person may, so a turn for them reads nothing they
 // could not.
-import type { Graph, NamedTool } from '@yaks/graph'
+import type { Comp, Graph, NamedTool } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
 import type { Host, View } from '@yaks/host'
+import type { Tool } from '@yaks/session'
+import { unreferenced } from '@yaks/tools'
+import { worded } from '@yaks/tools/result'
+import { inputSchemaOf } from '@yaks/tools/schema'
+import type { PlatformOptions } from '@yaks/tracker/platform-tools'
+import type { AdminOptions } from './admin-tools.ts'
 import { type Reader, seenBy } from './operator-access.ts'
 import { memoryAudience } from './operator-memory.ts'
 import type { Store } from './operator-root.ts'
@@ -28,7 +34,12 @@ export const GENERIC = '@yaks/graph'
 
 // Composed for the connector, whose caller is a person: the sessions their
 // machines run and their comments. The Operator starts its own helpers.
-let CONNECTOR = new Set(['@yaks/spawn', '@yaks/kernel'])
+let CONNECTOR = ['@yaks/spawn', '@yaks/kernel']
+
+// Composed for the platform's admin alone (`administering`).
+let ADMIN = ['yak/tracker', 'yak/admin']
+
+let apart = new Set([...CONNECTOR, ...ADMIN])
 
 /**
  * The Operator's own tools for `reader`, made over `seenBy`, with what each
@@ -48,10 +59,59 @@ export let own = (
   return {
     graph,
     tools: made.list().filter((t) =>
-      t.name != 'decision_answer' && !CONNECTOR.has(from(t.name) ?? '')
+      t.name != 'decision_answer' && !apart.has(from(t.name) ?? '')
     ).map((t) =>
       t.name == 'memory_save' ? memoryAudience(t, reader.person) : t
     ),
     from,
   }
+}
+
+/**
+ * What the platform admin's turn reads of the platform beside its own store:
+ * the tools of the packages composed for it, lent the tracker and the whole
+ * directory they read, since an Operator's own is narrowed to its space. The
+ * caller has checked that `reader` is the platform's admin; `own` offers none
+ * of these to anybody.
+ */
+export let administering = (
+  store: Composed,
+  reader: Reader,
+  lent: Required<PlatformOptions & AdminOptions>,
+): Tool[] => {
+  let graph = seenBy(store, reader)
+  let made = store.over({
+    graph,
+    with: {
+      'yak/tracker': { tracker: lent.tracker },
+      'yak/admin': { directory: lent.directory },
+    },
+  })
+  return made.list()
+    .filter((t) => ADMIN.includes(made.describe(t.name)?.provider ?? ''))
+    .map((t) => {
+      // An argument it does not know is passed over, never refused.
+      let { additionalProperties: _, ...parameters } = unreferenced(
+        inputSchemaOf(t),
+      )
+      return {
+        name: t.name,
+        title: t.title,
+        step: t.step,
+        description: t.description,
+        parameters,
+        readOnly: true,
+        run: async (args, context) => {
+          let call = context?.call
+          return worded(
+            await t.run({
+              entity: { eid: '$call' },
+              ...call,
+              call: { ...call?.call as Comp | undefined, args },
+            }, graph),
+            Infinity,
+          )
+        },
+      }
+    })
 }

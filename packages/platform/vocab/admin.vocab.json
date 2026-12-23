@@ -1,0 +1,50 @@
+{
+  "$id": "urn:uuid:338beef6-465a-40e2-aa40-6a2f770d714c",
+  "title": "platform-admin",
+  "$defs": {
+    "admin_budget": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "budget",
+      "title": "Read an AI budget",
+      "step": {
+        "doing": "Reading an AI budget…",
+        "done": "Read an AI budget",
+        "icon": "read"
+      },
+      "description": "Read the Free plan's monthly AI allowance or a space's AI budget, what it spent this month as measured, what open holds draw beside that, what calls nothing measured were estimated at, which counts against nothing, and the building credit it began the month with.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "The space, by its subdomain."
+        },
+        "tier": {
+          "type": "string",
+          "enum": [
+            "free"
+          ],
+          "description": "The Free plan."
+        }
+      },
+      "readOnly": true
+    },
+    "admin_fee": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "fee",
+      "title": "Read yaks.app's fee",
+      "step": {
+        "doing": "Reading yaks.app's fee…",
+        "done": "Read yaks.app's fee"
+      },
+      "description": "Read the platform’s default fee or a space’s effective fee.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "Space slug."
+        }
+      },
+      "readOnly": true
+    }
+  }
+}

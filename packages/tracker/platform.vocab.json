@@ -1,0 +1,88 @@
+{
+  "$id": "urn:uuid:00656f23-b905-4753-b1e1-370bd813767d",
+  "title": "tracker-platform",
+  "$defs": {
+    "admin_errors": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "errors",
+      "title": "Read yaks.app's errors",
+      "step": {
+        "doing": "Reading yaks.app's errors…",
+        "done": "Read yaks.app's errors"
+      },
+      "description": "Every unresolved bug in yaks.app's trackers, the platform's and each space's, newest first: lifetime count, first and last seen, global bug id, the space whose tracker holds it (the scope bug_show takes), who it reached, place and message. Then the time to fix of the bugs resolved in the window (a week without since), and how long the oldest has been open. bug_show reads one in full.",
+      "input": {
+        "since": {
+          "type": "string",
+          "description": "Only bugs last seen in this window, such as 10m, 6h or 7d; every unresolved bug by default."
+        },
+        "resolved": {
+          "type": "boolean",
+          "description": "Also list each bug resolved in the window with its resolver's explanation."
+        }
+      },
+      "readOnly": true
+    },
+    "bug_list": {
+      "tool": true,
+      "noun": "bug",
+      "verb": "list",
+      "title": "List yaks.app's bugs",
+      "step": {
+        "doing": "Listing yaks.app's bugs…",
+        "done": "Listed yaks.app's bugs"
+      },
+      "description": "List bugs in every yaks.app tracker, the platform's and each space's, open by default, as rows; a space tracker's rows name the space in $scope, the scope bug_show takes, and a tracker that could not be read is said in unread. A query narrows them, such as .bug.status=open .order=-bug.hits.",
+      "input": {
+        "query": {
+          "type": "string",
+          "description": "A tracker query."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How many from each tracker; 50 by default."
+        }
+      },
+      "readOnly": true
+    },
+    "bug_show": {
+      "tool": true,
+      "noun": "bug",
+      "verb": "show",
+      "title": "Show a yaks.app bug",
+      "step": {
+        "doing": "Reading a bug…",
+        "done": "Read a bug",
+        "icon": "read"
+      },
+      "description": "Read a bug in yaks.app's tracker, its marks and its newest retained occurrences in full, with the requests they ran during. Answers rows, occurrences (how many it retains) and, where older ones remain, next: pass it as after to read the next page.",
+      "input": {
+        "bug": {
+          "type": "string",
+          "description": "The bug’s global eid, or the hex it starts with (4fde03f7)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How many occurrences, newest first; 5 by default."
+        },
+        "after": {
+          "type": "string",
+          "description": "The next a previous answer named."
+        },
+        "scope": {
+          "type": "string",
+          "description": "The global eid of the space whose tracker holds the bug, as bug_list names it in $scope; the platform's by default."
+        }
+      },
+      "required": [
+        "bug"
+      ],
+      "readOnly": true
+    }
+  }
+}

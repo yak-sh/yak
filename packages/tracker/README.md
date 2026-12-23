@@ -93,36 +93,38 @@ equal((await bugs('open')).length, 1)
 
 ## Exports
 
-| Export         | Owns                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `.`            | Fault keys, grouping patches, regression and retention                                                              |
-| `./vocab`      | Tracker words, RAM computations and SQL-derived expressions                                                         |
-| `./report`     | Capture, transport, `coalesce` and a page's reports                                                                 |
-| `./instrument` | A class whose construction and every method run inside a given reporting boundary                                   |
-| `./page`       | Classic browser capture script and the page's trail of thirty breadcrumbs                                           |
-| `./effects`    | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                                           |
-| `./views`      | Bug pages, list rows, error frames and the Bugs destination                                                         |
-| `./tools`      | `bug_list`, `bug_show`, `bug_resolve`, `bug_archive`, `bug_reopen`, `tracker_turn`, `tracker_retry`, `tracker_drop` |
-| `./bundled`    | A bundle's frames mapped to their sources through the maps its Worker version shipped with                          |
-| `./service`    | Spool record admission and acknowledgement                                                                          |
-| `./remote`     | Signed remote reads, bug marks and durable error delivery                                                           |
-| `./poll`       | A polled watch of the platform tracker's bugs, or a space tracker's, with marks                                     |
-| `./fixtime`    | Time to fix: first seen (or regressed) to resolved                                                                  |
-| `./digest`     | The daily digest of bugs: its letter, its wake and its sending                                                      |
-| `./chart`      | The digest's chart as a PNG, drawn from its address's query string                                                  |
-| `./errors`     | The admin_errors report: unresolved bugs, newest first, and their time to fix                                       |
-| `./met`        | What one person met: the occurrences that reached them, with the trail before each                                  |
-| `./everywhere` | One read of every tracker on yaks.app: the platform's and each space's it lists                                     |
-| `./graph`      | The precondition refusing an unexplained resolution                                                                 |
-| `./intake`     | `ingest`, `intake` and the bounded trace admission                                                                  |
-| `./transport`  | Which failed fetches are a dropped connection                                                                       |
-| `./script`     | The source of `./page`, for a server to weave into a page                                                           |
-| `./file`       | A spool in a directory                                                                                              |
-| `./routes`     | Read-through access to the tracker Worker                                                                           |
-| `./ticket`     | The signed ticket that access carries                                                                               |
-| `./merge`      | Consolidating groups that hold one fault                                                                            |
-| `./brief`      | How a long message, file or commit reads in one line                                                                |
-| `./resolution` | A resolution's explanation: its check and how it reads                                                              |
+| Export                                 | Owns                                                                                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `.`                                    | Fault keys, grouping patches, regression and retention                                                                           |
+| `./vocab`                              | Tracker words, RAM computations and SQL-derived expressions                                                                      |
+| `./report`                             | Capture, transport, `coalesce` and a page's reports                                                                              |
+| `./instrument`                         | A class whose construction and every method run inside a given reporting boundary                                                |
+| `./page`                               | Classic browser capture script and the page's trail of thirty breadcrumbs                                                        |
+| `./effects`                            | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                                                        |
+| `./views`                              | Bug pages, list rows, error frames and the Bugs destination                                                                      |
+| `./tools`                              | `bug_list`, `bug_show`, `bug_resolve`, `bug_archive`, `bug_reopen`, `tracker_turn`, `tracker_retry`, `tracker_drop`              |
+| `./platform-vocab`, `./platform-tools` | The platform admin's reads of every tracker, `admin_errors`, `bug_list` and `bug_show`, for a store whose host lends a `tracker` |
+| `./timings`                            | An Operator turn's timings, or the newest turns', read from the platform tracker                                                 |
+| `./bundled`                            | A bundle's frames mapped to their sources through the maps its Worker version shipped with                                       |
+| `./service`                            | Spool record admission and acknowledgement                                                                                       |
+| `./remote`                             | Signed remote reads, bug marks and durable error delivery                                                                        |
+| `./poll`                               | A polled watch of the platform tracker's bugs, or a space tracker's, with marks                                                  |
+| `./fixtime`                            | Time to fix: first seen (or regressed) to resolved                                                                               |
+| `./digest`                             | The daily digest of bugs: its letter, its wake and its sending                                                                   |
+| `./chart`                              | The digest's chart as a PNG, drawn from its address's query string                                                               |
+| `./errors`                             | The admin_errors report: unresolved bugs, newest first, and their time to fix                                                    |
+| `./met`                                | What one person met: the occurrences that reached them, with the trail before each                                               |
+| `./everywhere`                         | One read of every tracker on yaks.app: the platform's and each space's it lists                                                  |
+| `./graph`                              | The precondition refusing an unexplained resolution                                                                              |
+| `./intake`                             | `ingest`, `intake` and the bounded trace admission                                                                               |
+| `./transport`                          | Which failed fetches are a dropped connection                                                                                    |
+| `./script`                             | The source of `./page`, for a server to weave into a page                                                                        |
+| `./file`                               | A spool in a directory                                                                                                           |
+| `./routes`                             | Read-through access to the tracker Worker                                                                                        |
+| `./ticket`                             | The signed ticket that access carries                                                                                            |
+| `./merge`                              | Consolidating groups that hold one fault                                                                                         |
+| `./brief`                              | How a long message, file or commit reads in one line                                                                             |
+| `./resolution`                         | A resolution's explanation: its check and how it reads                                                                           |
 
 ## Resolving a bug
 

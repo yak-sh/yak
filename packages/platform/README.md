@@ -748,6 +748,9 @@ its callers use. Three documents only point at another package's words:
   every owner is written); and the `yak/operator` graph facet, the rule
   (`owning`) that keeps each owner in the commit that changes what it is read
   from
+- `admin-vocab`, `admin-tools`: the `yak/admin` vocab and tools facets, the
+  platform admin's reads of a space's budget and fee over the `directory` its
+  host lends; `operator-own` `administering` offers them to an admin's turn
 - `operator-root`, `operator-access`, `oracle-move`: where a person's
   conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
   store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or

@@ -394,6 +394,11 @@ export let operatorConfig: Config = {
     // firings it runs (`wake_run`, operator-schedules.ts).
     { use: '@yaks/wake', facets: ['vocab', 'graph'], with: { run: true } },
     { use: '@yaks/topic', facets: ['vocab', 'graph'] },
+    // What the platform's admin reads of the platform: every tracker's bugs,
+    // and any space's budget and fee. Only an admin's turn is offered them,
+    // lent what they read (@yaks/platform/operator-own `administering`).
+    { use: 'yak/tracker', facets: ['vocab', 'tools'] },
+    { use: 'yak/admin', facets: ['vocab', 'tools'] },
     // Bodies kept once by their address, in the store's own file.
     { use: '@yaks/blob', facets: ['vocab', 'graph'] },
   ],
@@ -840,6 +845,10 @@ export let ARRIVAL = 'cloudflare'
  * for what moved there (`facets`), and beside them at local paths what is
  * still the Worker's own. */
 export let domains = beside({
+  'yak/tracker': {
+    vocab: '@yaks/tracker/platform-vocab',
+    tools: '@yaks/tracker/platform-tools',
+  },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/app': { effects: './facets/app-effects.ts' },
   'yak/directory': {

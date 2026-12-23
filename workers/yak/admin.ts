@@ -14,7 +14,8 @@ import {
   slugOf,
 } from '@yaks/platform/admin-directory-view'
 import { operatorTimingView } from '@yaks/platform/operator-timing-view'
-import { operatorTimings } from './operator-admin.ts'
+import { bound as trackerAt } from '@yaks/tracker/remote'
+import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
 import { askOf } from '@yaks/platform/connections-page'
 import { platformSpace, SLUG } from '@yaks/platform/names'
@@ -1582,7 +1583,10 @@ export let answer = async (
       return desk(d, title, rest, empty('That turn is missing.'), null, 404)
     }
     try {
-      let parts = await operatorTimings(env, turn)
+      let parts = await timings(
+        trackerAt(env.TRACKER, env.TRACKER_SECRET),
+        turn,
+      )
       return desk(
         d,
         {

@@ -457,6 +457,8 @@
     "./operator-handoff": "./operator-handoff.ts",
     "./operator-memory": "./operator-memory.ts",
     "./operator-own": "./operator-own.ts",
+    "./admin-vocab": "./admin-vocab.ts",
+    "./admin-tools": "./admin-tools.ts",
     "./operator-docs": "./operator-docs.ts",
     "./operator-notes": "./operator-notes.ts",
     "./operator-source": "./operator-source.ts",

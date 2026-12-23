@@ -22,6 +22,24 @@ export { platform }
 
 export type Remote = { url?: string; secret?: string }
 
+/** A tracker and the transport that reaches it. */
+export type Reached = { remote: Remote; fetch: typeof fetch }
+
+/** The tracker behind a Worker's service binding, asked with `secret`: the
+ * same signed requests, none of which leaves for the network. */
+export let bound = (
+  tracker?: { fetch: (req: Request) => Promise<Response> },
+  secret?: string,
+): Reached => {
+  if (!tracker || !secret) {
+    throw Error('the platform tracker is not bound here')
+  }
+  return {
+    remote: { url: 'https://tracker.internal', secret },
+    fetch: (input, init) => tracker.fetch(new Request(input, init)),
+  }
+}
+
 /** A sink whose delivery is always a promise, so a caller can wait for it and
  * read why it failed. */
 export type Delivery = (rows: Bundle[]) => Promise<void>

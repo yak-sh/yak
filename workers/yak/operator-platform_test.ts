@@ -16,7 +16,7 @@ import { handleChannels, receive } from './operator-channels.ts'
 // resolved, and every read they are asked kept.
 let reads: URL[] = []
 let space = crypto.randomUUID()
-let p = platform('operator-admin', {
+let p = platform('operator-platform', {
   TRACKER_SECRET: 'tracker-secret',
   TRACKER: {
     fetch: (req: globalThis.Request) => {

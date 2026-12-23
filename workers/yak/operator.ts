@@ -142,7 +142,12 @@ import { withSelection } from '@yaks/platform/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'
 import { ORACLE } from '@yaks/topic'
-import { GENERIC, own as ownOf } from '@yaks/platform/operator-own'
+import {
+  administering,
+  GENERIC,
+  own as ownOf,
+} from '@yaks/platform/operator-own'
+import { bound as trackerAt } from '@yaks/tracker/remote'
 import { workNames } from './operator-tasks.ts'
 import { conversationTask } from '@yaks/platform/task-rows'
 import { taskText } from '@yaks/task/text'
@@ -178,7 +183,6 @@ import { ledger } from './ledger.ts'
 import { admin, type Args, type Ctx, inSpace } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { transferEmail } from './app-transfer.ts'
-import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
@@ -3654,7 +3658,12 @@ export let operating = (
       ...member ? [] : [escalate(store, ctx, space, hostUrl(env))],
       ...chat,
       ...api(member),
-      ...platform ? adminTools(env, whole) : [],
+      ...platform
+        ? administering(store, { person: ctx.person!, member }, {
+          tracker: () => trackerAt(env.TRACKER, env.TRACKER_SECRET),
+          directory: whole,
+        })
+        : [],
       ...(options.tools?.(ctx, filesAt) ?? []).filter((t) =>
         member || t.readOnly
       ),
