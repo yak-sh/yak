@@ -27,7 +27,7 @@ import {
   unproofed,
 } from './draw.ts'
 import { providers as openai } from '@yaks/openai/provider'
-import { NANO_BANANA } from '@yaks/vertex-ai'
+import { NANO_BANANA, NANO_BANANA_PIXELS } from '@yaks/vertex-ai'
 import { providers as vertex } from '@yaks/vertex-ai/provider'
 
 let money = (n: number) => '$' + n.toFixed(2)
@@ -136,7 +136,8 @@ export let draw = async (
   let proof = (a.proof === true || quality == 'max') && !mocked
   let refused = proof ? unproofed(past.proofs, named) : undefined
   if (refused) throw new Refused(refused)
-  let how = look(size, proof, quality)
+  let most = model == NANO_BANANA ? NANO_BANANA_PIXELS : undefined
+  let how = look(size, proof, quality, most)
   let refs = await Promise.all(
     ((a.references ?? []) as unknown[]).map((f, i) => reference(String(f), i)),
   )

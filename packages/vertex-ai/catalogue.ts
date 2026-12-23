@@ -3,6 +3,14 @@ import type { Listed } from '@yaks/model'
 export const PROVIDER = 'vertex-ai'
 export const NANO_BANANA = 'gemini-nano-banana-3'
 
+/** The most pixels in a WIDTHxHEIGHT size asked of Nano Banana 3, which Google
+ * gives as a total area of 2048x2048, about 4.2 MP:
+ * https://docs.cloud.google.com/gemini/platform/models/capabilities/gemini-image-generation-limitations
+ * Our own drawings on 2026-12-23 suggest each side is counted rounded up to a
+ * multiple of 32: 2048x2048 and 1792x2336 were drawn, the smaller 1808x2288
+ * refused. */
+export const NANO_BANANA_PIXELS = 2048 * 2048
+
 export const IMAGE_OUTPUT_PRICE = 30
 
 /** Dollars per second of Veo video by resolution, with its audio and silent,

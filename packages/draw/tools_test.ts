@@ -66,19 +66,19 @@ test('a drawing is tiny unless proofed, and says what its session spent', async 
   equal(asked.at(-1)?.input?.quality, 'low')
 })
 
-test('a drawing names a model and a quality, drawn at the full size', async () => {
+test('a drawing names a model and a quality, drawn at the full size its model takes', async () => {
   let { as, asked } = await setup()
-  let said = await as({
-    size: '2400x3040',
-    model: 'gemini-nano-banana-3',
-    quality: 'medium',
-  })
-  equal(said.includes('(gemini-nano-banana-3, 2400x3040, medium)'), true)
-  equal([asked[0].model, asked[0].input], ['gemini-nano-banana-3', {
-    quality: 'medium',
-    size: '2400x3040',
-    output_format: 'png',
-  }])
+  let drawn = async (model: string, size: string) => {
+    let said = await as({ size, model, quality: 'medium', budget: 40 })
+    let { model: sent, input } = asked.at(-1)!
+    equal(said.includes(`(${sent}, ${input?.size}, medium)`), true)
+    return [sent, input?.quality, input?.size]
+  }
+  let [flare, nano] = ['gpt-image-2.6-flare', 'gemini-nano-banana-3']
+  equal(await drawn(flare, '2400x3040'), [flare, 'medium', '2400x3040'])
+  equal(await drawn(nano, '2400x3040'), [nano, 'medium', '1792x2304'])
+  equal(await drawn(nano, '1808x2288'), [nano, 'medium', '1792x2272'])
+  equal(await drawn(nano, '2560x1600'), [nano, 'medium', '2560x1600'])
 })
 
 test('a session is refused past its budget, and another is not', async () => {

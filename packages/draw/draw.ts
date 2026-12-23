@@ -42,6 +42,20 @@ export let atLeast = (w: number, h: number): [number, number] => {
   return [up16(w * g), up16(h * g)]
 }
 
+/// atMost(2400, 3040, 2048 * 2048) -> [1792, 2304]
+/// atMost(1808, 2288, 2048 * 2048) -> [1792, 2272]
+/// atMost(2560, 1600, 2048 * 2048) -> [2560, 1600]
+/** A size shrunk to at most `most` pixels in all, keeping its shape, each side
+ * a multiple of 32. A size within it, counting each side rounded up to a
+ * multiple of 32, stays as it is. */
+export let atMost = (w: number, h: number, most: number): [number, number] => {
+  let up = (n: number) => Math.ceil(n / 32) * 32
+  if (up(w) * up(h) <= most) return [w, h]
+  let k = Math.min(1, Math.sqrt(most / (w * h)))
+  let down = (n: number) => Math.max(32, Math.floor(n * k / 32) * 32)
+  return [down(w), down(h)]
+}
+
 /// tiny('2784x2176') -> '1024x800'
 /// tiny('640x480') -> '944x704'
 /// tiny('512x512') -> '816x816'
@@ -61,14 +75,24 @@ export type Look = { quality: string; size: string }
 /// look('2400x3040', true) -> { quality: 'max', size: '2400x3040' }
 /// look('512x512', true) -> { quality: 'max', size: '816x816' }
 /// look('2400x3040', false, 'medium') -> { quality: 'medium', size: '2400x3040' }
+/// look('2400x3040', true, undefined, 2048 * 2048) -> { quality: 'max', size: '1792x2304' }
 /** A drawing's quality and size: Jeff's "Use tiny images if you want the
  * whole book. Use few images if you want to proof the quality". A proof is
  * drawn at the requested size, grown to the minimum if it falls below it, and
- * so is a drawing that names its quality, to compare one with another. */
-export let look = (size: string, proof: boolean, quality?: string): Look => {
-  if (!proof && !quality) return { quality: 'low', size: tiny(size) }
-  let [w, h] = size.split('x').map(Number)
-  return { quality: quality ?? 'max', size: fmt(...atLeast(w, h)) }
+ * so is a drawing that names its quality, to compare one with another. Either
+ * is shrunk to `most`, the most pixels its model draws, where it has one. */
+export let look = (
+  size: string,
+  proof: boolean,
+  quality?: string,
+  most = Infinity,
+): Look => {
+  let small = !proof && !quality
+  let [w, h] = (small ? tiny(size) : size).split('x').map(Number)
+  return {
+    quality: small ? 'low' : quality ?? 'max',
+    size: fmt(...atMost(...atLeast(w, h), most)),
+  }
 }
 
 /** What a session's drawings so far have spent, and how many were full

@@ -46,7 +46,12 @@ import {
   videoReply,
 } from './video.ts'
 
-export { catalogue, NANO_BANANA, PROVIDER } from './catalogue.ts'
+export {
+  catalogue,
+  NANO_BANANA,
+  NANO_BANANA_PIXELS,
+  PROVIDER,
+} from './catalogue.ts'
 
 export const VERTEX_HOST = 'aiplatform.googleapis.com'
 const MAX_RESPONSE = 64 * 1024 * 1024

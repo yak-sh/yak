@@ -62,7 +62,7 @@
         },
         "size": {
           "type": "string",
-          "description": "WIDTHxHEIGHT the picture is meant for, `2400x3040` (default 1024x1024); drawn at most 1024 px on the long side unless proof"
+          "description": "WIDTHxHEIGHT the picture is meant for, `2400x3040` (default 1024x1024); drawn at most 1024 px on the long side unless proof or `quality`, and shrunk to about 4.2 megapixels (2048x2048) on `gemini-nano-banana-3`; the answer says the size drawn"
         },
         "references": {
           "type": "array",

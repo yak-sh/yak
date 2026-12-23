@@ -9,11 +9,11 @@ A **model** and a **provider** are [@yaks/model's](../model/README.md): this
 package is the provider `vertex-ai`, over the Vertex AI global endpoint. Its
 **key** is a Google Cloud service account's JSON key.
 
-| Export                     | What it offers                                                  |
-| -------------------------- | --------------------------------------------------------------- |
-| `@yaks/vertex-ai`          | `vertex`, `catalogue`, `PROVIDER`, `NANO_BANANA`, `VERTEX_HOST` |
-| `@yaks/vertex-ai/provider` | the plugin facet: `providers`, `native`, `hosts`, `available`   |
-| `@yaks/vertex-ai/auth`     | `authorizing`, `TOKEN_HOST`                                     |
+| Export                     | What it offers                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `@yaks/vertex-ai`          | `vertex`, `catalogue`, `PROVIDER`, `NANO_BANANA`, `NANO_BANANA_PIXELS`, `VERTEX_HOST` |
+| `@yaks/vertex-ai/provider` | the plugin facet: `providers`, `native`, `hosts`, `available`                         |
+| `@yaks/vertex-ai/auth`     | `authorizing`, `TOKEN_HOST`                                                           |
 
 ## Asking a model
 
@@ -91,7 +91,8 @@ its grade: `gemini-4-carbon` (frontier, deep reasoning), `gemini-4-neon`
 
 `gemini-nano-banana-3` makes PNG and JPEG images. A request can include
 reference images, and its `input` accepts `size`, `quality`, `background` and
-`output_format`.
+`output_format`. A `size` in pixels, `1616x2048`, is at most about 4.2
+megapixels in all, 2048x2048 (`NANO_BANANA_PIXELS`).
 
 `veo-3.1-generate-001`, `veo-3.1-fast-generate-001` and the preview
 `veo-3.1-lite-generate-001` make MP4 videos. A request's words since the last
