@@ -3903,6 +3903,7 @@
             "npm:@yaks/id@0.2.43",
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/key@0.2.43",
+            "npm:@yaks/machine@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",

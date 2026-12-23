@@ -1019,6 +1019,9 @@ importers:
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
+      '@yaks/machine':
+        specifier: 0.2.43
+        version: link:../machine
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query

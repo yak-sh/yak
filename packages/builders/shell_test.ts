@@ -1,0 +1,421 @@
+import { test } from '@yaks/testing'
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Clock } from '@yaks/fp'
+import { line } from '@yaks/query'
+import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
+import { type Runner, toolEid } from '@yaks/tools'
+import { Busy, CallError, Interrupted } from '@yaks/tools/errors'
+import { type Lend, SHELL, shellTool } from './shell.ts'
+import { shop } from './testing.ts'
+
+let comp = (b: Bundle, name: string) => b[name] as Comp
+let NL = String.fromCharCode(10)
+
+// Runs every shell call the builders wrote that nothing has run yet.
+let run = async (g: Graph, r: Runner) => {
+  for (let c of await g.read(line`.call.to=${toolEid(SHELL)}&*`)) {
+    if (comp(c, 'execution')?.state != 'done') await r.due(c.entity.eid)
+  }
+}
+
+// A clock whose waits pass at once, so a job's wait costs no real time.
+let virtual = (): Clock => {
+  let at = 0
+  return {
+    now: () => at,
+    after: (ms, callback) => {
+      at += ms
+      callback()
+      return () => {}
+    },
+  }
+}
+
+// What the fake's commands do: the setup's exit code, the job's exit code (null
+// for one the workspace cannot learn), the lines it printed, whether it keeps
+// running, whether reading its tail fails, and the outputs.json it writes for a
+// source. A test may change it between runs.
+type Ran = {
+  setup?: number
+  exit?: number | null
+  tail?: string[]
+  running?: boolean
+  tailFails?: boolean
+  output?: (source: string) => string | undefined
+}
+
+// A workspace in memory. A setup that exits 0 leaves its marker file, as a real
+// one does; a job reads its input.json and writes what `output` says for its
+// source. A start under a receipt names its process, as a real one does.
+let fake = (ran: Ran = {}) => {
+  let files = new Map<string, string>()
+  let starts: { command: string; cwd?: string; call?: string }[] = []
+  let kills: string[] = []
+  let procs = new Map<string, Proc>()
+  let tails = new Map<string, string[]>()
+  let receipts = new Map<string, string>()
+  let ws: Workspace = {
+    start: (command, cwd, call) => {
+      let id = `proc-${starts.length + 1}`
+      starts.push({ command, cwd, call })
+      if (call) receipts.set(call, id)
+      if (!cwd) {
+        // A setup runs in the workspace root; its marker is the command's last
+        // word.
+        let code = ran.setup ?? 0
+        if (code == 0) files.set(command.split(' ').at(-1)!, '')
+        tails.set(id, code == 0 ? [] : ['Could not fetch the toolchain'])
+        procs.set(id, { pid: 1, exit: { code } })
+      } else if (ran.running) {
+        procs.set(id, { pid: 1 })
+      } else {
+        let source = JSON.parse(files.get(`${cwd}/input.json`)!).entities[0]
+        let text = ran.output?.(source)
+        if (text != null && ran.exit === undefined) {
+          files.set(`${cwd}/outputs.json`, text)
+        }
+        tails.set(id, ran.tail ?? [])
+        procs.set(id, {
+          pid: 1,
+          exit: { code: ran.exit === undefined ? 0 : ran.exit },
+        })
+      }
+      return Promise.resolve(id)
+    },
+    receipt: (call) => Promise.resolve(receipts.get(call)),
+    look: (id) => Promise.resolve(procs.get(id) ?? null),
+    tail: (id, n) =>
+      ran.tailFails
+        ? Promise.reject(new Error('The tail was lost'))
+        : Promise.resolve((tails.get(id) ?? []).slice(-n)),
+    kill: (id) => {
+      kills.push(id)
+      return Promise.resolve()
+    },
+    read: (path) => {
+      let text = files.get(path)
+      return text == null
+        ? Promise.reject(new CallError('path', `No file ${path}`))
+        : Promise.resolve(text)
+    },
+    readBytes: (path, max) => {
+      let text = files.get(path)
+      if (text == null) {
+        return Promise.reject(
+          new CallError('path', `File is not a readable regular file: ${path}`),
+        )
+      }
+      let bytes = new TextEncoder().encode(text)
+      return bytes.length > max
+        ? Promise.reject(tooBig(path, bytes.length, max))
+        : Promise.resolve(bytes)
+    },
+    stat: (paths) =>
+      Promise.resolve(
+        paths.map((path): Stat =>
+          files.has(path)
+            ? { kind: 'file', canonical: path }
+            : { kind: 'missing' }
+        ),
+      ),
+    write: (path, content) => {
+      files.set(path, content)
+      return Promise.resolve()
+    },
+  }
+  return { ws, files, starts, kills }
+}
+
+let SOURCE = 'module Main exposing (main)'
+let input = (eid: string, body = SOURCE): Bundle => ({
+  entity: { eid },
+  doc: { title: 'Source', body },
+})
+// What a job writes for one source: one take of its body.
+let answer = (source: string): string =>
+  JSON.stringify({
+    outputs: [{
+      slot: 'js',
+      inputs: [source],
+      components: { doc: { body: `var ${source}` } },
+    }],
+  })
+let job = (over: Record<string, unknown> = {}) => ({
+  command: 'elm make src/Main.elm',
+  setup: 'echo elm',
+  files: { 'src/Main.elm': '$source' },
+  timeout: 60,
+  ...over,
+})
+// The builder that compiles every source, with its shell job.
+let compile = (shell: object): Bundle[] => [{
+  entity: { eid: 'compile' },
+  doc: { title: 'Compile' },
+  builder: {
+    query: '$s .doc.title=Source, doc.body=$source',
+    to: toolEid(SHELL),
+    immediate: true,
+  },
+  shell_job: shell,
+}]
+
+// The workspace a job is lent, for as long as the job runs.
+let lent =
+  (ws: Workspace): Lend =>
+  <T>(_call: Bundle, _graph: Graph, body: (ws: Workspace) => Promise<T>) =>
+    body(ws)
+
+// A shop that lends `lend` to each job, over the sources given, and hears the
+// tool's faults through `report`.
+let lending = async (
+  lend: Lend,
+  { sources = [input('a')], shell = job(), report }: {
+    sources?: Bundle[]
+    shell?: object
+    report?: (err: unknown) => void
+  } = {},
+) => {
+  let made = await shop({}, [], [shellTool(lend, { clock: virtual(), report })])
+  await made.g.apply([...sources, ...compile(shell)])
+  await run(made.g, made.runner)
+  return made
+}
+
+let setUp = async (
+  ran: Ran,
+  sources: Bundle[] = [input('a')],
+  shell: object = job(),
+) => {
+  let w = fake(ran)
+  let made = await lending(lent(w.ws), { sources, shell })
+  return { ...made, ...w }
+}
+
+test('a job runs in its own directory, its setup runs once, and its outputs answer each build', async () => {
+  let { g, failed, files, starts } = await setUp(
+    { output: answer },
+    [input('a'), input('b')],
+  )
+  assertEquals(
+    (await g.read('.built.current=true&*')).map((b) => comp(b, 'doc').body)
+      .toSorted(),
+    ['var a', 'var b'],
+  )
+  // The setup runs in the workspace root, not a job's directory, once for both
+  // builds, as a script that stops at its first failing line.
+  let setups = starts.filter((s) => !s.cwd)
+  assertEquals(setups.length, 1)
+  assertEquals(setups[0].command.split(NL)[0], 'set -e')
+  assertEquals(setups[0].command.split(NL)[1], 'echo elm')
+  let jobs = starts.filter((s) => s.cwd)
+  assertEquals(
+    jobs.map((s) => s.command),
+    ['elm make src/Main.elm', 'elm make src/Main.elm'],
+  )
+  assertEquals(jobs.every((s) => s.cwd?.startsWith('jobs/')), true)
+  assertEquals(
+    [...files.keys()].filter((k) => k.endsWith('/src/Main.elm')).length,
+    2,
+  )
+  assertEquals(failed, [])
+})
+
+test('an input that is unchanged asks nothing, and a changed one asks again', async () => {
+  let { g, runner } = await setUp({ output: answer })
+  let asked = async () =>
+    (await g.read(line`.call.to=${toolEid(SHELL)}&*`)).length
+  assertEquals(await asked(), 1)
+  await g.apply([input('a')])
+  await run(g, runner)
+  assertEquals(await asked(), 1)
+  await g.apply([input('a', 'module Other exposing (..)')])
+  assertEquals(await asked(), 2)
+})
+
+test('a command that exits nonzero fails its build with its cause and last lines', async () => {
+  let { g, failed } = await setUp({
+    exit: 2,
+    tail: ['Error: I cannot find module Main'],
+    output: answer,
+  })
+  let [build] = await g.read('.build&.failed&*')
+  assertEquals(
+    String(comp(build, 'failed').reason),
+    ['The command exited 2', 'Error: I cannot find module Main'].join(NL),
+  )
+  assertEquals((await g.read('.built.current=true&*')).length, 0)
+  assertEquals(failed, [])
+})
+
+test('a job still running at its timeout is killed and fails its build', async () => {
+  let { g, kills } = await setUp(
+    { running: true },
+    [input('a')],
+    job({ timeout: 5 }),
+  )
+  assertEquals(kills.length, 1)
+  let [build] = await g.read('.build&.failed&*')
+  assertStringIncludes(
+    String(comp(build, 'failed').reason),
+    'did not finish within 5 s',
+  )
+})
+
+test('an outputs.json that is missing, not JSON, too big or off the contract fails its build', async () => {
+  let made: Record<string, string | undefined> = {
+    a: undefined,
+    b: 'nope',
+    c: JSON.stringify({ outputs: [{ slot: 'x' }] }),
+    d: 'x'.repeat((1 << 20) + 1),
+  }
+  let { g, failed } = await setUp(
+    { output: (source) => made[source] },
+    Object.keys(made).map((eid) => input(eid)),
+  )
+  let reasons = Object.fromEntries(
+    (await g.read('.build&.failed&*')).map((b): [string, string] => [
+      String(comp(b, 'build').for),
+      String(comp(b, 'failed').reason),
+    ]),
+  )
+  assertStringIncludes(reasons.a, 'wrote no outputs.json')
+  assertStringIncludes(reasons.b, 'is not JSON')
+  assertStringIncludes(
+    reasons.c,
+    'each output needs inputs, components and a unique slot',
+  )
+  assertStringIncludes(reasons.d, `over the ${1 << 20} byte limit`)
+  assertEquals(failed, [])
+})
+
+test('a setup that fails fails its build and is reported, and the next call runs it again', async () => {
+  let reported: unknown[] = []
+  let ran: Ran = { setup: 1, output: answer }
+  let w = fake(ran)
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  let reason = String(comp(build, 'failed').reason)
+  assertStringIncludes(reason, 'Setup: ')
+  assertStringIncludes(reason, 'exited 1')
+  assertStringIncludes(reason, 'Could not fetch the toolchain')
+  assertEquals(reported.length, 1)
+  ran.setup = 0
+  await made.g.apply([input('a', 'module Next exposing (..)')])
+  await run(made.g, made.runner)
+  assertEquals(
+    (await made.g.read('.built.current=true&*')).map((b) =>
+      comp(b, 'doc').body
+    ),
+    ['var a'],
+  )
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a command whose exit code the workspace cannot learn is a fault: reported, and it fails its build', async () => {
+  let reported: unknown[] = []
+  let w = fake({ exit: null, output: answer })
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertStringIncludes(
+    String(comp(build, 'failed').reason),
+    'could not learn the exit code',
+  )
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a workspace the host refuses fails the build with the refusal, and is not reported', async () => {
+  let reported: unknown[] = []
+  let made = await lending(() => {
+    throw new CallError('config', 'No compute seconds are left this month')
+  }, { report: (err) => void reported.push(err) })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(
+    String(comp(build, 'failed').reason),
+    'No compute seconds are left this month',
+  )
+  assertEquals(reported.length, 0)
+  assertEquals(made.failed, [])
+})
+
+test('a defect is reported, and fails its build with its message', async () => {
+  let reported: unknown[] = []
+  let made = await lending(() => {
+    throw new Error('the sandbox crashed')
+  }, { report: (err) => void reported.push(err) })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(String(comp(build, 'failed').reason), 'the sandbox crashed')
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a file naming a variable the query does not bind fails its build as a refusal', async () => {
+  let reported: unknown[] = []
+  let w = fake({ output: answer })
+  let made = await lending(lent(w.ws), {
+    shell: job({ files: { 'src/Main.elm': '$nope' } }),
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertStringIncludes(
+    String(comp(build, 'failed').reason),
+    'has no $nope binding',
+  )
+  assertEquals(reported.length, 0)
+  assertEquals(made.failed, [])
+})
+
+test('a sandbox with no free slot fails its build with that reason, and is reported', async () => {
+  let reported: unknown[] = []
+  let made = await lending(() => {
+    throw new Busy('Every sandbox slot is in use', 1000)
+  }, { report: (err) => void reported.push(err) })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(
+    String(comp(build, 'failed').reason),
+    'Every sandbox slot is in use',
+  )
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a call asked again under the same key finds the process the first one started', async () => {
+  let { g, runner, starts } = await setUp({ output: answer })
+  let [first] = await g.read(line`.call.to=${toolEid(SHELL)}&*`)
+  let asked = comp(first, 'call')
+  await g.apply([{
+    entity: { eid: 'again' },
+    call: { to: toolEid(SHELL), source: asked.source, args: asked.args },
+  }])
+  await runner.due('again')
+  assertEquals((await g.read('.result.call=again&*')).length, 1)
+  assertEquals(starts.filter((s) => s.cwd).length, 1)
+})
+
+test('work cut off while it runs fails no build', async () => {
+  let reported: unknown[] = []
+  let made = await lending(() => {
+    throw new Interrupted('The process restarted')
+  }, { report: (err) => void reported.push(err) })
+  assertEquals((await made.g.read('.build&.failed&*')).length, 0)
+  assertEquals(reported.length, 0)
+  assertEquals(made.failed, [])
+})
+
+test('a tail that cannot be read is reported, and the build still fails with its cause', async () => {
+  let reported: unknown[] = []
+  let w = fake({ exit: 2, tailFails: true, output: answer })
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(String(comp(build, 'failed').reason), 'The command exited 2')
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})

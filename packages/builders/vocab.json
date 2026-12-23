@@ -428,6 +428,52 @@
         "key"
       ]
     },
+    "builder_shell": {
+      "tool": true,
+      "revision": "1",
+      "noun": "builder",
+      "verb": "shell",
+      "title": "Shell job",
+      "description": "Run a builder's shell job in a workspace its host lends: its files go into a job directory, its setup runs once, its command runs there, and the outputs.json it writes answers the build. A failure fails the build with its reason.",
+      "surfaces": [],
+      "input": {
+        "binding": {
+          "type": "object"
+        },
+        "key": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "using": {
+          "type": "object"
+        },
+        "inputs": {
+          "type": "string",
+          "description": "the frozen binding input fingerprint"
+        },
+        "definition": {
+          "type": "string",
+          "description": "the frozen builder definition fingerprint"
+        },
+        "wiring": {
+          "type": "object",
+          "description": "the frozen output recipe"
+        },
+        "sending": {
+          "type": "object"
+        },
+        "shell_job": {
+          "type": "object",
+          "description": "the frozen shell job: its command, setup, files and bounds"
+        }
+      },
+      "required": [
+        "binding",
+        "key"
+      ]
+    },
     "agent_step": {
       "$id": "urn:uuid:695ae92f-ff78-4fcb-8b9c-30df4ca1c3a3",
       "component": true,

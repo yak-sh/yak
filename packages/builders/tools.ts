@@ -21,6 +21,7 @@ import { clock, type Options, reconcile } from './build.ts'
 import { BUILD_OF, buildOf } from './key.ts'
 import { type Desk, modelTool, modelToolEid } from './model.ts'
 import { agentTool, stepRuns } from './agent.ts'
+import { type Lend, shellTool } from './shell.ts'
 import { type Supply, supply } from './supply.ts'
 import { choose } from './choice.ts'
 import { preserve } from './preserve.ts'
@@ -169,17 +170,28 @@ export let build = async (
   })
 }
 
+// A host that lends no workspace fails its shell jobs' builds, and the
+// host's report hears the fault.
+let unlent: Lend = () => {
+  throw new Error('This host lends no workspace for shell jobs')
+}
+
 export let runs = (
-  host: { vocab: Vocab; remote?: Host['remote'] },
+  host: { vocab: Vocab; remote?: Host['remote']; report?: Host['report'] },
   options: Omit<Options, 'vocab'> & {
     desk?: Desk
     modelSelectors?: readonly string[]
     /** what the models a host names make, before a row says */
     modelOutputs?: Record<string, readonly string[]>
+    /** the workspace a shell job's calls run in */
+    lend?: Lend
   } = {},
 ): Runs => ({
   builder_model: modelTool(options.desk).run,
   builder_agent: agentTool().run,
+  builder_shell: shellTool(options.lend ?? unlent, {
+    report: options.report ?? ((err: unknown) => void host.report?.(err)),
+  }).run,
   ...stepRuns(host),
   builder_choose: async (
     call,
