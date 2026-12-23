@@ -78,6 +78,20 @@ export let priorSeed = (
   }
 }
 
+/** A store seeded before it kept its seed is told what that seed was, as the
+ * release before shipped it, so this release's seed is merged with what the
+ * store holds rather than sown as a first one. A store that kept its own
+ * ignores this. */
+export let keepPrior = (
+  read: Read,
+  write: (key: 'seeded' | 'seed:prior', value: string) => unknown,
+  bundles: Bundle[],
+) => {
+  if (priorSeed(read, null).previous) return
+  write('seed:prior', JSON.stringify({ bundles }))
+  write('seeded', 'prior')
+}
+
 type Host = {
   read: Read
   write: Write

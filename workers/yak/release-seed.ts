@@ -8,7 +8,10 @@ import type { App } from '@yaks/platform/directory-types'
 import type { Door } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import type { Reach } from './reach.ts'
-import { type Applying, at, type Sown } from './seed.ts'
+import { type Applying, at, type Sown, type Text } from './seed.ts'
+import type { Objects } from '@yaks/blob'
+import { addressed } from '@yaks/platform/versions'
+import { seedy } from '@yaks/platform/files'
 import { Pending, said } from '@yaks/api/log'
 import type { Left } from '@yaks/platform/reseed'
 import type { Bundle } from '@yaks/graph'
@@ -36,6 +39,21 @@ export let applying = (
     },
     { method: 'POST', body: JSON.stringify(batch) },
     head,
+  )
+
+/** The seed files of a release, as text, read by the names its manifest gives
+ * their bytes. */
+export let seedFiles = (
+  raw: Objects,
+  files: Record<string, string>,
+): Promise<Text[]> =>
+  Promise.all(
+    Object.keys(files).filter(seedy).map(async (path) => ({
+      path,
+      text: new TextDecoder().decode(
+        (await raw.read(addressed(files[path]))) ?? undefined,
+      ),
+    })),
   )
 
 export let seedPath = (file: string, from?: string) =>

@@ -24,12 +24,8 @@ import type { Env } from './env.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { filesAt } from './release.ts'
-import { applying } from './release-seed.ts'
-import { seedy } from '@yaks/platform/files'
-import { addressed } from '@yaks/platform/versions'
+import { applying, seedFiles } from './release-seed.ts'
 import { resampled, type Sample, sampleAt, seedOf } from '@yaks/platform/visits'
-
-let decoder = new TextDecoder()
 
 // A store's answer, or the store's own sentence thrown: every refusal here is
 // of something the app's own deploy already accepted, so it is ours.
@@ -124,14 +120,7 @@ export let sampled = async (
     body: JSON.stringify(declared.tools),
   }, head)
   await (await import('./seed.ts')).sow(
-    await Promise.all(
-      Object.keys(files).filter(seedy).map(async (path) => ({
-        path,
-        text: decoder.decode(
-          (await raw.read(addressed(files[path]))) ?? undefined,
-        ),
-      })),
-    ),
+    await seedFiles(raw, files),
     applying(draft, head, '/seed'),
   )
   // The first request that names the release selects it, seed and all.

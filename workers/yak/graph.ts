@@ -59,6 +59,7 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
+  keepPrior,
   priorSeed,
   redeclared,
   selectDeclaration,
@@ -9260,6 +9261,16 @@ export class Store extends Durable {
         throw new Refused('/seed takes a JSON array of bundles')
       }
       let actor = await this.#auth(request)
+      if (params.has('prior')) {
+        this.#releasing(() =>
+          keepPrior(
+            (key) => this.#get(key as Word),
+            (key, value) => this.#put(key, value),
+            bundles,
+          )
+        )
+        return Response.json({ ok: true })
+      }
       let rollback = Symbol('candidate seed')
       try {
         this.#releasing(() =>

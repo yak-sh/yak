@@ -119,3 +119,56 @@ test('dormancy keeps RAM rows, revival serves them, and erasure plants an empty 
   )
   equal((await (await request('/query?q=.doc')).json())[0].doc.title, 'fresh')
 })
+
+test('a store seeded before its seed was kept takes a moved seed', async () => {
+  let { env } = platform(SECRET)
+  lifecycleStores(env)
+  let app = crypto.randomUUID()
+  let store = env.STORE.get(env.STORE.idFromName('unmarked'))
+  let request = async (
+    path: string,
+    release: string,
+    body?: unknown,
+    base?: string,
+  ) => {
+    let response = await store.fetch(
+      new Request('https://store' + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {
+          'x-yak-app': app,
+          'x-yak-access': 'private',
+          'x-yak-person': ADA,
+          'x-yak-role': 'owner',
+          'x-yak-release': release,
+          ...(base === undefined ? {} : { 'x-yak-base-release': base }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    )
+    equal(response.status, 200)
+    return await response.json()
+  }
+  let [kept, edited] = [crypto.randomUUID(), crypto.randomUUID()]
+  let notes = (first: string, second: string) =>
+    [[kept, first], [edited, second]].map(([eid, text]) => ({
+      entity: { eid },
+      note: { text },
+    }))
+  let words = { $defs: { note: { properties: { text: { type: 'string' } } } } }
+  await request('/vocab', '0')
+  await request('/vocab', '1', words, '0')
+  await request('/apply', '1', notes('Old', 'Mine'))
+  await request('/vocab', '2', words, '1')
+  await request('/seed?prior', '2', notes('Old', 'Old'), '1')
+  await request('/seed', '2', notes('New', 'New'), '1')
+  let rows = await request('/query?q=.note', '2')
+  equal(
+    Object.fromEntries(
+      rows.map((r: { entity: { eid: string }; note: { text: string } }) => [
+        r.entity.eid,
+        r.note.text,
+      ]),
+    ),
+    { [kept]: 'New', [edited]: 'Mine' },
+  )
+})

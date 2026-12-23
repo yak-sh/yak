@@ -406,6 +406,7 @@ import {
   type Lent,
   lentSaid,
   resownSaid,
+  seedFiles,
   seeding,
   seedPath,
   sownSaid,
@@ -1961,12 +1962,15 @@ let published = async (
   // the release wait for all of them (versions.ts `committed`). A push's
   // commit is the push's own, made beside it, and its record its caller's.
   let pinned = files.manifest()
-  if (!target && message == null) {
-    let live = standing.version
+  // What the live release pinned. A push of several commits has made versions
+  // past it, which no store has taken.
+  let liveFiles = async () =>
+    standing.version
       ? (standing.version == head.newest ? head.files : undefined) ??
         await served(r2RawObjects(ctx.env.BLOBS), standing, ctx.env)
       : null
-    message = changeNote(live, pinned)
+  if (!target && message == null) {
+    message = changeNote(await liveFiles(), pinned)
   }
   let committing = deferred
     ? undefined
@@ -2081,12 +2085,14 @@ let published = async (
       }
     }
   }
-  // A store seeded before takes a seed that moved since the newest release:
+  // A store seeded before takes a seed that moved since the live release:
   // what it changed, where nobody has changed that row since (T-6780). Read
   // once here: recording the release below marks `app` seeded.
   let reseeding = !!app.seeded
-  let willSeed = !repair && deferred?.final !== false && keys.some(seedy) &&
-    (!reseeding || seedsMoved(pinned, head.files ?? null).length > 0)
+  let seeds = !repair && deferred?.final !== false && keys.some(seedy)
+  let shipped = seeds && reseeding ? await liveFiles() : null
+  let willSeed = seeds &&
+    (!reseeding || seedsMoved(pinned, shipped).length > 0)
   // The manifest as a value, for its commands (below) and its views.
   let sent = source?.trim() ? read(source, vocabFile) : {}
   // A tool is checked against the names, so the names are all this reads: the
@@ -2270,6 +2276,14 @@ let published = async (
   let seedTook = c.since()
   if (willSeed) {
     let head = await byCaller(ctx, who)
+    // A store seeded before it kept its seed takes the last release's as the
+    // one it holds, so this release still brings its rows up to date (T-9484).
+    if (shipped) {
+      await sow(
+        await seedFiles(blobs, shipped),
+        applying(draft, head, '/seed?prior'),
+      )
+    }
     let heard = (one: Heard) => {
       resown.planted.push(...one.planted ?? [])
       resown.left.push(...one.left ?? [])

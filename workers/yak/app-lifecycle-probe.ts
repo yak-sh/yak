@@ -18,6 +18,7 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
+  keepPrior,
   priorSeed,
   redeclared,
   selectDeclaration,
@@ -471,6 +472,10 @@ export let lifecycleStores = (
             throw new Refused('/seed takes a JSON array of bundles')
           }
           let actor: Actor | null = await wire.authenticate(request)
+          if (new URL(request.url).searchParams.has('prior')) {
+            keepPrior(read, write, bundles)
+            return json({ ok: true })
+          }
           let next = read(`vocab:${release}`)
           if (!next) throw new Refused('candidate vocabulary is not staged')
           let from = new URL(request.url).searchParams.get('from')

@@ -20,17 +20,29 @@ import { unpack } from '../../packages/git/unpack.ts'
 import { line } from '@yaks/query'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
-import { connector, kernel, letters, meta, seed, unique } from './probe.ts'
+import {
+  client,
+  connector,
+  kernel,
+  letters,
+  meta,
+  seed,
+  txt,
+  unique,
+  vocabFile,
+} from './probe.ts'
 import type { Comp } from '@yaks/graph'
 
 let k = await kernel()
 let space = unique('git-push')
 let merged = unique('git-merge')
 let erasing = unique('git-erase')
+let seeded = unique('git-seed')
 let { cookie, eids, email } = await seed(k, [
   { slug: space, apps: ['east', 'west'] },
   { slug: merged, apps: ['north'] },
   { slug: erasing, apps: ['kept', 'gone'] },
+  { slug: seeded, apps: ['shelf'] },
 ])
 let agent = connector(k, cookie)
 let at = (app: string) => ({ space, app })
@@ -92,8 +104,20 @@ let make = () => {
     )
   return {
     objects,
-    app: async (page: string) =>
-      dir({ 'index.html': await add('blob', utf8.encode(page)) }, FILE),
+    app: async (page: string, more: Record<string, string> = {}) =>
+      dir(
+        Object.fromEntries(
+          await Promise.all(
+            Object.entries({ 'index.html': page, ...more }).map(
+              async ([name, text]) => [
+                name,
+                await add('blob', utf8.encode(text)),
+              ],
+            ),
+          ),
+        ),
+        FILE,
+      ),
     root: async (apps: Record<string, string>) =>
       dir({ apps: await dir(apps) }),
     commit: (
@@ -379,7 +403,55 @@ let keptPage = await (await k.at(`${erasing}.yaks.app`, '/kept/')).text()
 let pages = await Promise.all(
   ['east', 'west'].map(async (app) => (await k.at(host, `/${app}/`)).text()),
 )
+// A push of two commits, the seed changed in the first: the release that goes
+// live compares it with the one that was live, not with the commit before.
+let book = crypto.randomUUID()
+let shelved = (title: string) => ({
+  'vocab.json': vocabFile({ shelf_book: { title: txt } }),
+  'seed.json': JSON.stringify([
+    { entity: { eid: book }, shelf_book: { title } },
+  ]),
+})
+let shelf = { space: seeded, app: 'shelf' }
+await agent.tool('app_files', {
+  ...shelf,
+  files: Object.entries({ 'index.html': '<h1>one</h1>', ...shelved('Old') })
+    .map(([path, content]) => ({ path, content })),
+})
+await agent.tool('app_deploy', { ...shelf, message: 'Initial release' })
+await k.settled()
+let shelfWas = await tip(null, MAIN, seeded)
+let two = make()
+let moved = await two.commit(
+  await two.root({
+    shelf: await two.app('<h1>two</h1>', shelved('New')),
+  }),
+  shelfWas,
+)
+let after = await two.commit(
+  await two.root({
+    shelf: await two.app('<h1>three</h1>', shelved('New')),
+  }),
+  moved,
+)
+let shelfPush = await send(
+  null,
+  MAIN,
+  shelfWas,
+  after,
+  two.objects,
+  true,
+  `${seeded}.yaks.app`,
+)
+await k.settled()
+let shelfRows = await client(k, `${seeded}.yaks.app`, 'shelf', cookie)
+  .get('.shelf_book')
 await k.stop()
+
+test('a seed changed before the last pushed commit still reaches the store', () => {
+  assertStringIncludes(shelfPush.text, `ok ${MAIN}`)
+  assertEquals(shelfRows.map((r) => r.shelf_book), [{ title: 'New' }])
+})
 
 test('app push authenticates, protects main and preserves the draft SHA through app_deploy', () => {
   assertEquals(anonymous.status, 401)
