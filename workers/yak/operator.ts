@@ -1,7 +1,3 @@
-import {
-  outcomeTitle,
-  summarizeUpdate,
-} from '@yaks/platform/operator-update-title'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
   calledFor,
@@ -119,7 +115,7 @@ import {
   waitForFunds,
 } from '@yaks/platform/operator-wait'
 import { activitySource } from '@yaks/platform/operator-activity'
-import { EVENT } from '@yaks/platform/operator-event'
+import { EVENT, waits } from '@yaks/platform/operator-event'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -263,7 +259,6 @@ import {
   reportSafety,
 } from './operator-escalate.ts'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
-import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -304,7 +299,6 @@ import { imageNew } from './operator-images.ts'
 import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
-import { notification } from '@yaks/platform/operator-updates'
 import {
   type Lending,
   pickTools,
@@ -366,7 +360,6 @@ export type Options = {
   model?: Model
   providers?: Record<string, Model>
   classifier?: Model
-  updateTitleModel?: Model
   name?: string
   price?: Price
   latencyTrial?: boolean
@@ -2053,15 +2046,6 @@ let taskOf = async (store: Store, session: string) => {
   return String(comp(link, 'edge')?.from ?? '')
 }
 
-// What a person is told of a conversation a fixed yaks.app bug had stopped
-// and that was run again; what came of it is in its chat, and whatever it
-// means them to read it tells them itself (notification_send).
-let RERAN = {
-  subject: 'I started your work again',
-  words:
-    "Something you asked me for stopped because of a problem in yaks.app. That problem is fixed now, so I started again from where it stopped. You don't need to do anything, and you can reply with any question.",
-}
-
 // The way a request is answered: its channel, and whom it reaches by it, the
 // same for every request said in one group text, whoever in it wrote it.
 let routeOf = (request?: Comp) => {
@@ -2080,11 +2064,6 @@ let routeOf = (request?: Comp) => {
 // a step and a hosted model answers instead (`operating`'s `fell`).
 let HOSTED =
   "The person's own machine did not answer this request, so a hosted model is answering instead of their subscription, and the space pays for it. Tell them so in one short sentence in your reply, once. Carry on with what they asked."
-// The channels a person's own words come by from a yaks.app page (the chat,
-// an app's page, their Updates), where they watch the answer arrive while
-// the Operator's page stays open.
-let WATCHED = new Set(['chat', CONTENT_CHAT, 'update'])
-
 // How long after the person's words go in the notes that follow them (the
 // runner's `arriving`) may still hold a step's context back: about as long as
 // the context takes to read. The wait runs from when the notes began, beside
@@ -2118,74 +2097,6 @@ let quoted = (words: string) => {
     cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : SUBJECT,
   )
     .trimEnd() + '…'
-}
-
-/** A turn its people left before it ended: each person whose words from a
- * yaks.app page it answers (`WATCHED`, the inputs it was `given`) and who is
- * not looking at this Operator's page (@yaks/notify/whereabouts, the line
- * each turn is given) is told its answer in their Updates, from their newest
- * words it answered, so it opens there and reaches their phone. Someone
- * looking at the page sees it arrive, and is told nothing more; a page left
- * in a background tab does not keep it from their phone. Their words are told once: a turn that
- * ends again on them (a quick word as it hands work to a helper, then what
- * came of it) says its newer answer in the same notice, unread again and
- * back from dismissal. */
-let leftBy = async (
-  g: Graph,
-  env: Env,
-  requests: Bundle[],
-  given: Bundle[],
-  space: string,
-  session: string,
-  text: string,
-  title: () => Promise<string>,
-): Promise<Bundle[]> => {
-  let inputs = new Map(given.map((b) => [b.entity.eid, b]))
-  // Each person's newest words the turn answers, by person.
-  let said = new Map<string, Bundle>()
-  for (let r of requests) {
-    let asked = comp(r, 'operator_request')
-    let input = inputs.get(inputOf(r.entity.eid))
-    if (asked?.person && input && WATCHED.has(String(asked.channel))) {
-      said.set(String(asked.person), input)
-    }
-  }
-  if (!said.size) return []
-  let { seen } = await import('./whereabouts.ts')
-  let told = await Promise.all([...said].map(async ([person, input]) => {
-    if ((await seen(env, person, space))?.tab == 'here') return []
-    let notice = notification({
-      to: person,
-      subject: await title(),
-      words: text,
-      from: input.entity.eid,
-      replies: input.entity.eid,
-      by: space,
-      via: session,
-      id: `left|${input.entity.eid}|${person}`,
-    })
-    // What they did with it before this newer answer.
-    let [had] = await g.read(
-      q`.subscription.actor=${person}&.subscription.target=${notice.entity.eid}&.fields=entity.eid`,
-    )
-    return [
-      notice,
-      ...had ? [{ entity: had.entity, opened: null, archived: null }] : [],
-    ]
-  }))
-  return told.flat()
-}
-
-// The channels whose run nobody watches as it goes, by what the run was
-// doing, said to its person: none of it reaches them unless the run tells
-// them (notification_send), or could not finish (`stoppedNotice`). A break's
-// fix is not among them: one that could not finish is yaks.app's to fix, and
-// its tracker already has it, so it never reaches the person.
-let UNWATCHED: Record<string, (app: string) => string> = {
-  wake: () => 'doing something you set me to do later',
-  subscription: () => 'looking into a change I watch for you',
-  escalated: () => 'handling a reply someone sent you',
-  decision: () => 'following up on your answer',
 }
 
 /**
@@ -3028,67 +2939,6 @@ export let operating = (
   // channel they came by: a quick word when the conversation forks, and the
   // outcome when the fork comes back. A helper's end is told to the session
   // that started it, not to the person.
-  // The one notice a run nobody watches gets when it could not finish: what
-  // it was doing, that yaks.app stopped it, and that nothing waits on them.
-  let stoppedNotice = async (r: Bundle, space: string, session: string) => {
-    let asked = comp(r, 'operator_request')!
-    let [at, held] = await Promise.all([
-      dir().at(space),
-      asked.app ? dir().appAt(String(asked.app)) : null,
-    ])
-    if (!at) return []
-    let doing = UNWATCHED[String(asked.channel)](
-      held?.app.title || held?.app.slug || 'one of your apps',
-    )
-    return [notification({
-      to: String(asked.person),
-      subject: `I couldn't finish ${doing}`,
-      words:
-        `I was ${doing} when something went wrong on yaks.app's side, so I stopped before finishing. The people who run yaks.app have been told. You don't need to do anything, and you can reply to ask me to try again.`,
-      ...asked.app ? { about: String(asked.app) } : {},
-      by: space,
-      via: session,
-      id: 'stopped|' + r.entity.eid,
-    })]
-  }
-  let titleModel = options.updateTitleModel ??
-    (!options.model && !options.providers && available(DESIGN_PROVIDER)
-      ? implementations[DESIGN_PROVIDER]
-      : undefined)
-  let titleFor = async (session: string, mark: string, text: string) => {
-    let fallback = outcomeTitle(text)
-    if (!titleModel) return fallback
-    try {
-      let using = await usingIn(g, session)
-      if (using?.provider == local || using?.provider == machined) {
-        return fallback
-      }
-      let call = derivedEid(`operator update title|${session}|${mark}|${text}`)
-      let work = await workFor(session)
-      let price = listPrice(classifierName)
-      let ask = options.updateTitleModel ?? accounted(
-        env,
-        () => work.space,
-        titleModel,
-        () => Promise.resolve(price),
-        () => whoseOf(work, session),
-        DESIGN_PROVIDER,
-        evidence,
-      )
-      let saved = await classified(call)
-      return await summarizeUpdate(
-        saved ? () => Promise.resolve(saved.reply) : ask,
-        classifierName,
-        call,
-        text,
-      ) || fallback
-    } catch (error) {
-      if (!(error instanceof BudgetError)) {
-        caught(error, { request: 'operator update title', session })
-      }
-      return fallback
-    }
-  }
   // `carrying`: a reply said while newer words wait, whose turn goes on to
   // them; only the words it answers hear from it now.
   let answered = async (session: string, carrying = false, draft?: Bundle) => {
@@ -3135,7 +2985,6 @@ export let operating = (
           givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
         )
     let text = direct?.mark.stop ? '(listening)' : reply.text
-    let updateText = text
     let threaded = direct &&
       requests.some((r) => comp(r, 'operator_request')?.threaded === true)
     if (direct?.earlier && !threaded && !passes(text) && text.trim()) {
@@ -3252,55 +3101,31 @@ export let operating = (
       !await unfinished(session, reply.fault, 'operator conversation')
     ) return
     if (kept) return
-    // A run nobody watches (a break's fix, a wake-up that fired, a
-    // subscription that saw a change, what another conversation raised)
-    // tells its person what it means them to read itself, with
-    // notification_send; its last words stay in its chat. One that could
-    // not finish is told for it, in plain words, except a break's fix
-    // (`UNWATCHED`).
-    let unwatched = reply.broke && space
+    // A run whose answer alerts nobody (operator-channels.ts `UNTOLD`) and
+    // that could not finish leaves a line in its conversation, which its next
+    // turn reads. A fork's end is told by its receipt.
+    let stopped = reply.broke && space && !receipt
       ? requests.filter((r) =>
-        UNWATCHED[String(comp(r, 'operator_request')?.channel)]
+        UNTOLD.has(String(comp(r, 'operator_request')?.channel))
+      ).slice(-1).map((r) =>
+        waits(
+          derivedEid('operator-stopped|' + mark.entity.eid),
+          session,
+          space,
+          {
+            to: String(comp(r, 'operator_request')!.person),
+            words:
+              'A problem on yaks.app stopped this work before it finished. yaks.app has the report, and the work starts again once the problem is fixed.',
+          },
+        )
       )
       : []
-    let stopped = await Promise.all(
-      unwatched.map((r) => stoppedNotice(r, space!, session)),
-    )
-    // A conversation a yaks.app bug had stopped, taken up again once it was
-    // fixed (operator-rerun.ts): its person is told so once, with what came
-    // of it, about the task or conversation it carried on.
-    let reran = requests.filter((r) =>
-      comp(r, 'operator_request')?.channel == 'fixed'
-    )
-    let continued = !reply.broke && !passes(reply.text) && reply.text.trim() &&
-        space
-      ? requests.find((r) => comp(r, 'operator_request')?.channel == 'decision')
-      : undefined
     let handoffs = space
       ? requests.filter((r) => comp(r, 'operator_request')?.channel == HANDOFF)
-      : []
-    let titled: Promise<string> | undefined
-    let title = () =>
-      titled ??= titleFor(session, (draft ?? mark).entity.eid, updateText)
-    // A turn yaks.app stopped is taken up again once fixed, and its person
-    // told then (`reran`), so neither it nor its rerun is told as left.
-    let left = space && !continued && !reran.length && !reply.fault &&
-        !passes(text) && text.trim()
-      ? await leftBy(
-        g,
-        env,
-        requests,
-        words,
-        space,
-        session,
-        updateText,
-        title,
-      )
       : []
     let recovered = row?.stalled && !reply.broke && !reply.fault &&
       requests.some((r) => comp(r, 'operator_request')?.retry)
     await g.apply([
-      ...left,
       ...recovered ? [{ entity: { eid: session }, stalled: null }] : [],
       ...await Promise.all(handoffs.map(async (r) => {
         let request = comp(r, 'operator_request')!
@@ -3312,30 +3137,7 @@ export let operating = (
           `Replied to ${request.address}'s Operator.\n\n${reply.text}`,
         )
       })),
-      ...continued
-        ? [notification({
-          to: String(comp(continued, 'operator_request')!.person),
-          subject: await title(),
-          replies: inputOf(continued.entity.eid),
-          words: reply.text,
-          by: space,
-          via: session,
-          id: 'decision-follow-up|' + mark.entity.eid,
-        })]
-        : [],
-      ...reran.map((r) => {
-        let asked = comp(r, 'operator_request')!
-        return notification({
-          to: String(asked.person),
-          subject: RERAN.subject,
-          words: RERAN.words,
-          about: task || String(asked.about ?? session),
-          by: space,
-          via: session,
-          id: 'reran|' + r.entity.eid,
-        })
-      }),
-      ...stopped.flat(),
+      ...stopped,
       ...comment
         ? [{
           entity: { eid: comment },

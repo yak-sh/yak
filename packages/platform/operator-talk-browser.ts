@@ -8,9 +8,9 @@
  *
  * A conversation that is a view of its page (./talk-views.ts) is watched
  * only while that view shows: while Updates shows in its place the tab is
- * not on the Operator, which tells a reply in Updates and by push, as it
- * did when Updates was a page of its own. Shown again, the watch opens and
- * is answered whole, so the page reads what came meanwhile.
+ * not on the Operator, whose turn is told so and decides whether to notify
+ * them. Shown again, the watch opens and is answered whole, so the page
+ * reads what came meanwhile.
  *
  * @module
  */

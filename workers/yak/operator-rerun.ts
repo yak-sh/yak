@@ -10,7 +10,8 @@
  * entrypoint ({@link reruns}) to the space's Operator ({@link rerun}).
  * Each stalled conversation resumes once per bug. App repairs stay on their
  * `error` channel with the same app and occurrence. Other conversations use
- * `fixed`, which tells the person in Updates (operator.ts `answered`).
+ * `fixed`, whose turn tells the person how it ended (operator-channels.ts
+ * `FIXED`).
  * The original approval requirements still apply. A conversation keeps its
  * channel and confirmation number (operator.ts `carrying`). When someone
  * else's words steered the stopped turn, the rerun is marked `heard` too

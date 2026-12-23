@@ -1,5 +1,5 @@
 // A conversation a yaks.app bug stopped is taken up again once the bug is
-// fixed, once, and its person is told so with what came of it.
+// fixed, once, and its turn decides what its person hears of it.
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -91,10 +91,9 @@ test('a fixed bug takes the conversation up again, telling the model what went w
   assertStringIncludes(heard.at(-1)!, said.cause)
 })
 
-test('its person is told once, in plain words, that yaks.app failed and it started again; what came of it stays in its chat', () => {
-  assertEquals(told.length, 1)
-  assertStringIncludes(String((told[0].doc as Comp).body), 'started again')
-  assertEquals(JSON.stringify(told).includes('Your app is built.'), false)
+test('its turn is asked to tell the person how it ended, and nothing is posted for it', () => {
+  assertEquals(told, [])
+  assertStringIncludes(heard.at(-1)!, 'tell them with notification_send')
 })
 
 test('the same fix handed back again asks nothing more', async () => {

@@ -1315,6 +1315,27 @@ let inChat = (request: Request) => {
       : '')
 }
 
+// The channels a person's own words come by from a yaks.app page, answered in
+// the chat, which alerts nobody.
+let IN_CHAT = new Set(['chat', 'update', 'decision'])
+let AWAY =
+  'They are not looking at this conversation as this reaches you, and your reply here alerts nobody: when it holds something they would want to hear now, tell them with notification_send. '
+
+// What the Operator reads before words answered in the chat when their writer
+// is not on its page (whereabouts.ts `seen`): nothing for someone never seen
+// on any channel. One that can't be read is reported, and the turn goes on.
+let awayFrom = async (env: Env, space: Space, request: Request) => {
+  if (!IN_CHAT.has(request.channel)) return ''
+  try {
+    let { seen } = await import('./whereabouts.ts')
+    let now = await seen(env, writerOf(request), space.eid)
+    return now && now.tab != 'here' ? AWAY : ''
+  } catch (e) {
+    caught(e, { request: 'operator whereabouts', space: space.slug })
+    return ''
+  }
+}
+
 let BY: Record<
   string,
   (request: Request, id: string, subject?: Bundle) => string
@@ -1459,7 +1480,7 @@ let BY: Record<
     `The person answered your question “${
       part<Comp>(about, 'decision')?.question ??
         part<Comp>(about, 'operator_approval')?.say ?? ''
-    }”. Continue the work that was waiting. For an approval, the outcome below is already recorded: do not repeat the approved action or do anything they declined. Give a short, standalone report in your final reply so it can reach them in Updates. Answer: `,
+    }”. Continue the work that was waiting. For an approval, the outcome below is already recorded: do not repeat the approved action or do anything they declined. Answer: `,
   update: (_, __, about) => {
     let decision = part<Comp>(about, 'decision')
     let asked = decision?.question
@@ -1486,7 +1507,7 @@ let BY: Record<
 // A conversation a yaks.app bug stopped, taken up again once the bug is fixed
 // (operator-rerun.ts), with what went wrong after these words.
 let FIXED =
-  'yaks.app had a problem that stopped this conversation before it finished, and that problem is now fixed. Carry on from where it stopped: check what already happened before you repeat anything, then finish what was asked. They are told in their Updates that it stopped on a yaks.app problem and started again; what you answer stays in this chat, so tell them with notification_send what they should know of how it ended. What went wrong, for you alone: '
+  'yaks.app had a problem that stopped this conversation before it finished, and that problem is now fixed. Carry on from where it stopped: check what already happened before you repeat anything, then finish what was asked. They have been told nothing of it, and what you answer stays in this chat, so tell them with notification_send what they should know of how it ended. What went wrong, for you alone: '
 
 // Someone answering what the Operator sent them for a person is talked with
 // in their own conversation, with only their permissions (D-151808); the
@@ -1603,8 +1624,8 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // The repair report stays in the Operator's task.
     error: () => Promise.resolve({}),
     // A wake-up's stays in its chat: the run tells the person what it means
-    // them to read with notification_send, and one that could not finish is
-    // told for it (operator.ts `stoppedNotice`).
+    // them to read with notification_send, and one that could not finish
+    // leaves a line there for the Operator (operator.ts `answered`).
     tasks: () => Promise.resolve({}),
     wake: () => Promise.resolve({}),
     subscription: () => Promise.resolve({}),
@@ -1916,6 +1937,7 @@ export let UNASKED = new Set([
  * it sends with notification_send, so it holds that tool from its first ask
  * (operator.ts `roster`), as a scheduled helper does. */
 export let UNTOLD = new Set([
+  'decision',
   SUPPORT_CHANNEL,
   'machine',
   'tasks',
@@ -2273,9 +2295,10 @@ export let handleChannels = (
           return files
         }
         let framed = async (request: Request) => {
-          let [marked, [subject]] = await Promise.all([
+          let [marked, [subject], away] = await Promise.all([
             request.group?.length ? heeded(request) : request,
             request.about ? g.get([request.about]) : [],
+            awayFrom(env, space, request),
           ])
           let speaker = await speakerOf(
             env,
@@ -2290,9 +2313,9 @@ export let handleChannels = (
               : undefined,
           )
           intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
-          return { marked, subject, speaker }
+          return { marked, subject, speaker, away }
         }
-        let [files, { marked, subject, speaker }] = await Promise.all([
+        let [files, { marked, subject, speaker, away }] = await Promise.all([
           attachments(request),
           framed(request),
         ])
@@ -2305,7 +2328,7 @@ export let handleChannels = (
           : '') +
           fromWhom(
             speaker,
-            replyContext(row) +
+            replyContext(row) + away +
               (BY[request.channel]?.(request, row.entity.eid, subject) ?? ''),
           )
         let body = String(part<Comp>(row, 'doc')?.body ?? '')

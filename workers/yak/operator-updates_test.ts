@@ -79,11 +79,6 @@ let tooled: string[][] = []
 // Set, the next ask fails as a provider's outage does.
 let failing = false
 let answering: ((req: Request) => Promise<Item[]>) | undefined
-let titleAsked: string[] = []
-let titleFor: Record<string, string> = {
-  'I created the task about the lamps.': 'Lamp report task created',
-  'Here is the picnic plan.': 'Saturday picnic itinerary ready',
-}
 let service = operatorService(
   p.env,
   { person: ada, role: 'owner', space: eid },
@@ -105,16 +100,6 @@ let service = operatorService(
         cost: 0.001,
       }
     }),
-    updateTitleModel: ({ model, items }) => {
-      let item = items[0]
-      let text = item.kind == 'user' ? item.text : ''
-      titleAsked.push(text)
-      return Promise.resolve({
-        id: crypto.randomUUID(),
-        model,
-        items: said(titleFor[text] ?? text),
-      })
-    },
   },
 )
 p.env.BUILDER = service.binding
@@ -194,10 +179,11 @@ test('a generic answer to a question goes on in the conversation', async () => {
   let request = decisionRequestId(question.eid)
   let [kept] = await store.g.get([request])
   assertEquals((kept.operator_request as Comp).about, question.eid)
-  let follow = (await read(ada)).updates.find((u) =>
-    u.words == 'I set up the reminders.'
-  )!
-  assertEquals(follow.from?.chat, rootOf(eid, ada))
+  // Its reply stays in the chat.
+  assertEquals(
+    (await read(ada)).updates.some((u) => u.words == 'I set up the reminders.'),
+    false,
+  )
 })
 
 test('words sent about an update reach the Operator with it', async () => {
@@ -580,23 +566,16 @@ test('Updates hold only what was written to the person: no task state and no run
 })
 
 test('an old notice with only its run opens that run at the entry written last before it', async () => {
-  let follow = (await read(ada)).updates
-    .find((u) => u.words == 'I set up the reminders.')!
-  let [row] = await store.g.get([follow.eid])
+  let root = rootOf(eid, ada)
   let old = crypto.randomUUID()
   await store.g.apply([{
     entity: { eid: old },
     notification: { to: ada },
     doc: { body: 'Recipes prints again.' },
-    $actor: { by: eid, via: follow.from!.chat },
+    $actor: { by: eid, via: root },
   }], { trusted: true })
-  let [kept] = await store.g.get([old])
-  assertEquals(
-    (kept.created as { at: string }).at >= (row.created as { at: string }).at,
-    true,
-  )
   let told = (await read(ada)).updates.find((u) => u.eid == old)!
-  assertEquals(told.from?.chat, follow.from!.chat)
+  assertEquals(told.from?.chat, root)
   assertEquals(typeof told.from?.entry, 'string')
   assertEquals(await lands(told), true)
 })
@@ -903,7 +882,8 @@ test('a space’s Archived page says when its Operator read failed and reports t
   }])
 })
 
-test('a run nobody watches that fails on yaks.app tells its person so, plainly, once', async () => {
+test('a run nobody watches that fails on yaks.app leaves a line in its conversation, and no Update', async () => {
+  let before = (await read(ada)).updates.length
   failing = true
   await receive(
     store,
@@ -911,12 +891,16 @@ test('a run nobody watches that fails on yaks.app tells its person so, plainly, 
     'Send the weekly digest',
   )
   await service.drain()
-  let stopped = (await read(ada)).updates.filter((u) =>
-    u.subject?.includes("couldn't finish")
+  assertEquals((await read(ada)).updates.length, before)
+  let lines = await store.g.read(
+    line`.entry.session=${rootOf(eid, ada)}&.channel.name=event&.notice&*`,
   )
-  assertEquals(stopped.length, 1)
-  assertStringIncludes(stopped[0].words, "on yaks.app's side")
-  assertEquals(await lands(stopped[0]), true)
+  assertEquals(lines.length, 1)
+  let turns = asked.length
+  await receive(store, { space: eid, person: ada, channel: 'chat' }, 'Hello')
+  await service.drain()
+  assertEquals(asked.length, turns + 1)
+  assertStringIncludes(asked.at(-1)!, 'stopped this work before it finished')
 })
 
 test('a generic answer to an approval resumes once, after its approved call', async () => {
@@ -942,97 +926,36 @@ test('a generic answer to an approval resumes once, after its approved call', as
   assertStringIncludes(asked.at(-1)!, 'was carried out with task_new')
   assertEquals(asked.length, before + 1)
   assertEquals((await store.g.read(line`.doc.title=${title} .task`)).length, 1)
-  let updates = await read(ada)
-  let [followUp, ...extra] = updates.updates.filter((u) =>
-    u.words == 'I created the task about the lamps.'
+  assertEquals(
+    (await read(ada)).updates.some((u) =>
+      u.words == 'I created the task about the lamps.'
+    ),
+    false,
   )
-  assertEquals(extra.length, 0)
-  assertEquals(followUp.subject, 'Lamp report task created')
-  assertEquals(followUp.quote, 'Approve')
   await service.drain()
   assertEquals(asked.length, before + 1)
 })
 
-test('a turn the person left before it ended is in their Updates with its answer, and read once they open its chat', async () => {
-  let said_ = (words: string) =>
-    read(ada).then((r) => r.updates.filter((u) => u.words == words))
-  // Still on the page: they watch it arrive, and are told nothing more.
-  script.push(said('The hall is booked.'))
-  await receive(store, { space: eid, person: ada, channel: 'chat' }, 'Book it')
-  await service.drain()
-  assertEquals(await said_('The hall is booked.'), [])
-  // A page left in a background tab is not looking: told, so it reaches
-  // their phone.
-  await where('background')
-  script.push(said('The chairs are ordered.'))
-  await receive(store, { space: eid, person: ada, channel: 'chat' }, 'Chairs')
-  await service.drain()
-  assertEquals((await said_('The chairs are ordered.')).length, 1)
-  await where('away')
-  script.push(said('Here is the picnic plan.'))
-  await receive(
-    store,
-    { space: eid, person: ada, channel: 'chat' },
-    'Plan the picnic for Saturday',
-  )
-  await service.drain()
-  let [left] = await said_('Here is the picnic plan.')
-  assertEquals(left.subject, 'Saturday picnic itinerary ready')
-  assertEquals(left.quote, 'Plan the picnic for Saturday')
-  assertEquals(
-    titleAsked.filter((text) => text == 'Here is the picnic plan.').length,
-    1,
-  )
-  assertEquals(titleAsked.includes('The hall is booked.'), false)
-  assertEquals(left.unread, true)
-  assertEquals(left.from?.chat, rootOf(eid, ada))
-  assertEquals(await lands(left), true)
-  let after = await said_('Here is the picnic plan.')
-  assertEquals(after.map((u) => u.unread), [false])
-  await where('here')
-})
-
-test('a newer answer to the same turn brings its archived Update back unread', async () => {
-  let early = 'I am looking up the train times.'
-  let later = 'The last train leaves at eight.'
-  let archived: string | undefined
-  await where('away')
+test('a chat reply is never an Update, and a turn is told when its person is away', async () => {
+  let AWAY = 'They are not looking at this conversation'
+  let before = (await read(ada)).updates.length
   try {
-    answering = async ({ items }) => {
-      let fork = items.some((i) =>
-        i.kind == 'instruction' &&
-        i.text.includes('You are a fork of this conversation')
+    for (let state of ['here', 'background', 'away'] as const) {
+      await where(state)
+      script.push(said(`Booked while ${state}.`))
+      let request = await receive(
+        store,
+        { space: eid, person: ada, channel: 'chat' },
+        'Book it',
       )
-      if (!fork) {
-        return items.some((i) => i.kind == 'call' && i.name == 'fork')
-          ? said('(listening)')
-          : call('fork', { title: 'Look up the last train' })
-      }
-      if (items.at(-1)?.kind != 'result') {
-        return [
-          ...said(early),
-          ...call('graph_query', { q: '.task', self: true }),
-        ]
-      }
-      archived = (await read(ada)).updates.find((u) => u.words == early)?.eid
-      if (archived) await updating(store, as(ada), { dismiss: archived })
-      return said(later)
+      await service.drain()
+      let [input] = await store.g.get([inputOf(request)])
+      let framing = String((input?.channel as Comp | undefined)?.framing ?? '')
+      assertEquals(framing.includes(AWAY), state != 'here', state)
+      assertEquals(asked.at(-1)!.includes('Book it'), true)
     }
-    await receive(
-      store,
-      { space: eid, person: ada, channel: 'chat' },
-      'When is the last train?',
-    )
-    await service.drain()
-    assertEquals(!!archived, true)
-    let back = (await read(ada)).updates.find((u) => u.eid == archived)
-    assertEquals([back?.words, back?.unread, back?.dismissed], [
-      later,
-      true,
-      false,
-    ])
+    assertEquals((await read(ada)).updates.length, before)
   } finally {
-    answering = undefined
     await where('here')
   }
 })
