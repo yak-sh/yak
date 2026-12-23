@@ -1039,8 +1039,7 @@ let yielded = () => new Promise<void>((turn) => void setImmediate(turn))
 // (`#seeding`): each fits a window's share on its own, and the alarm comes
 // back for the rest.
 let SEEDS = 8
-// The longest a first branch waits on its store's first versions (`#seeded`):
-// a store of tens of thousands of rows, taking pages every PAUSE.
+// The longest a first branch waits on its store's first versions (`#seeded`).
 let SEEDED = 20_000
 
 /// earliest(5, null, 3) -> 3
@@ -5314,13 +5313,15 @@ export class Store extends Durable {
     }
     this.#tell()
     if (!seeding(this.#sql)) return null
+    if (asked) return this.#now()
     return wait && Number.isFinite(wait) ? this.#now() + wait : this.#soon()
   }
 
   // The live rows all taken as their first versions, for a first branch: the
-  // request takes pages itself (`#seeding`), resting between them as the
-  // alarm would, for up to SEEDED. A store whose pages wait longer, on a
-  // window's rows, is left to its alarm, and the branch refused for now.
+  // request takes pages itself (`#seeding`), one pass after another, for up to
+  // SEEDED. Between passes it waits on a timer already due, which lets in the
+  // requests waiting on the object. A store whose pages take longer is left to
+  // its alarm, and the branch refused for now.
   #seeded = async () => {
     let until = this.#now() + SEEDED
     for (let next = await this.#seeding(true); next != null;) {

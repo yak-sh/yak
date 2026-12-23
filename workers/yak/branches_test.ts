@@ -138,6 +138,29 @@ test('a store with more live rows than one pass takes still makes its first bran
   await ctx.settled()
 })
 
+test('a first branch waits on its store’s rows, not on rests between their pages', async () => {
+  let time = clock(Date.now())
+  let ctx = { ...state(), work: { seedRows: 8, seedPages: 1 } }
+  using _ = ctx.storage
+  let store = new Store(ctx, { CLOCK: time })
+  let at = doorOf((r) => store.fetch(r), 'branching/rested')
+  let send = (path: string, body: unknown) =>
+    at(path, { method: 'POST', body: JSON.stringify(body) }, KERNEL)
+  equal((await send('/vocab', {})).status, 200)
+  let rows = Array.from({ length: 200 }, (_, n) => ({
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: `row ${n}` },
+  }))
+  equal((await send('/apply', rows)).status, 200)
+  let settled = false
+  let pending = send('/branches', {}).finally(() => settled = true)
+  // Each step is a turn of the event loop, which a pass sets its timer in.
+  while (!settled) await time.advance(100)
+  let made = await pending
+  equal(made.status, 201, await made.text())
+  await ctx.settled()
+})
+
 test('a first branch takes its store’s first versions whole, and tells no runaway', async () => {
   let time = clock(Date.now())
   let ctx = { ...state(), work: { seedRows: 8, seedPages: 1 } }
