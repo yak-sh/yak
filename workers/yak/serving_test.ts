@@ -15,17 +15,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Frame } from '@yaks/api'
-import type { Wire } from '@yaks/durable-object'
-import { graph } from '@yaks/graph'
-import { choices } from '@yaks/builders'
-import { builderDoc, derived as builderDerived } from '@yaks/builders/vocab'
-import { loadTools } from '@yaks/graph/tools'
-import { runs as builderRuns } from '../../packages/builders/tools.ts'
-import { workshop } from '../../packages/builders/testing.ts'
-import { derived as toolDerived } from '@yaks/tools/vocab'
-import { preparedStore } from '../../packages/sqlite/testing.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
-import { cleanup, clock, test, until } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
 import * as fileDoor from './files.ts'
 import {
@@ -47,7 +37,7 @@ import { WARMING } from '@yaks/platform/app-worker-shim'
 import type { Env } from './env.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { analytics, dataset } from '../../packages/cloudflare/testing.ts'
-import { assets } from '../../packages/workerd/testing.ts'
+import { assets, installPair, made } from '../../packages/workerd/testing.ts'
 import { app as appFixture, declared } from './directory-fixture.ts'
 import { emptied, trash, trashSpace } from './erase.ts'
 import { call, type Ctx, type Listed, wrote } from './tools.ts'
@@ -67,12 +57,9 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform as bindings } from './directory-rows-probe.ts'
+import { platform as bindings } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
-import { stores } from './app-store-probe.ts'
-import { sqliteApp } from './sqlite-app-probe.ts'
-import { appDoc, appVocab } from './vocab.ts'
+import { appDoc } from './vocab.ts'
 import { addressed } from '@yaks/platform/versions'
 import { APP_WARM, appMark, iconAt } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
@@ -89,21 +76,8 @@ import { instrumentEid } from '@yaks/platform/instrument'
 import { IDEMPOTENCY } from '@yaks/api/headers'
 import { within } from '@yaks/workerd/defects'
 
-let platform = (vars: Partial<Env> = {}, physical = false) => {
-  let runtime = bindings(SECRET, { BUILDER: operators, ...vars })
-  let host = lifecycleStores(
-    runtime.env,
-    physical ? (_name, from) => durable(from) : undefined,
-  )
-  return {
-    ...runtime,
-    ...host,
-    settled: async () => {
-      await runtime.settled()
-      await host.settled()
-    },
-  }
-}
+let platform = (vars: Partial<Env> = {}) =>
+  bindings(SECRET, { BUILDER: operators, ...vars })
 
 // The app's own graph, driven the way `@yaks/platform/client.js` drives it.
 let client = (env: Env, cookie?: string) => {
@@ -443,7 +417,30 @@ test('a new release serves its files beside the old cached release', async () =>
   assertEquals(misses, 6)
 })
 
-let positionVocab = appVocab({
+// A page's socket on the app's store, opened as `person` through its door.
+let watching = async (
+  { env, object }: ReturnType<typeof platform>,
+  name: string,
+  cookie: string,
+) => {
+  let undo = installPair()
+  try {
+    let opened = await apps.fetch(
+      visit('/cookbook/api/ws', { headers: { cookie, upgrade: 'websocket' } }),
+      env,
+    )
+    await opened.body?.cancel()
+    assertEquals(opened.status, 101)
+    let ws = made.at(-1)![1]
+    let say = (frame: unknown) =>
+      object(name).webSocketMessage(ws, JSON.stringify(frame))
+    return { ws, say }
+  } finally {
+    undo()
+  }
+}
+
+let positionWords = appDoc({
   $defs: {
     position: {
       component: true,
@@ -457,17 +454,14 @@ let positionVocab = appVocab({
 test('an app worker query can read a connected peer position', async () => {
   await using scenario = platform()
   let { env } = scenario
-  let at = stores(env, positionVocab)
   let { space, app } = await seeded(env, 'public', scenario.dir)
-  let store = at(storeName(space, app))
-  let actor = await store.authenticate(
-    new Request('http://store/ws', {
-      headers: { 'x-yak-person': ADA, 'x-yak-role': 'owner' },
-    }),
-  )
-  await store.subs.relay(() => {}, [
-    { entity: { eid: CAKE }, position: { x: 4, z: 7 } },
-  ], { actor })
+  let worded = await appStore(env.STORE, space, app)('/vocab', {
+    method: 'POST',
+    body: JSON.stringify(positionWords),
+  }, KERNEL)
+  assertEquals(worded.status, 200, await worded.text())
+  let { say } = await watching(scenario, storeName(space, app), await as(ADA))
+  await say({ relay: [{ entity: { eid: CAKE }, position: { x: 4, z: 7 } }] })
   let q = encodeURIComponent(`.entity.eid=${CAKE}&.position`)
   let res = await apps.fetch(
     visit(`/cookbook/api/query?live=1&q=${q}`),
@@ -480,7 +474,6 @@ test('an app worker query can read a connected peer position', async () => {
 test('an app worker can send a stored query as one encoded filter', async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   await seeded(env, 'public', scenario.dir)
   let title = 'Smith & Wren'
   await client(env, await as(ADA)).apply([{
@@ -994,7 +987,6 @@ test('a page view is one data point, and it names no visitor', async () => {
   let seen = dataset()
   await using scenario = platform({ VIEWS: seen })
   let { env, files } = scenario
-  stores(env)
   let { app } = await seeded(env, 'public', scenario.dir)
   files.held.set(
     'ada/cookbook/index.html',
@@ -1121,11 +1113,6 @@ let wireFixture = async () => {
           properties: { text: { type: 'string', search: true } },
         },
       },
-    })
-    stores(env, appVocab(words), {
-      ...sqliteApp(),
-      declaration: words,
-      app: { eid: app.eid, mode: 'public', manifest: words },
     })
     let store = appStore(env.STORE, space, app)
     let declaration = await store('/vocab', {
@@ -1305,7 +1292,7 @@ test('the page wire: apply, query and search round-trip', async () => {
 })
 
 test('a store tells the directory its size within the storage allowance step', async () => {
-  await using scenario = platform({}, true)
+  await using scenario = platform()
   let { env, states } = scenario
   let { dir, space, app } = await seeded(env, 'public', scenario.dir)
   assertEquals(app.meter, null)
@@ -1327,7 +1314,6 @@ test('a store tells the directory its size within the storage allowance step', a
 test('a bulk load is NDJSON in and NDJSON out, refusal and all', async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   await seeded(env, 'public', scenario.dir)
   let cookie = await as(ADA)
   let page = client(env, cookie)
@@ -1385,39 +1371,20 @@ test('a bulk load is NDJSON in and NDJSON out, refusal and all', async () => {
 test('a subscription is that query still answering', async () => {
   await using scenario = platform()
   let { env } = scenario
-  using storage = durable()
-  let pages: Wire[] = []
-  let at = stores(env, undefined, {
-    sockets: {
-      storage,
-      acceptWebSocket: (ws) => void pages.push(ws),
-      getWebSockets: () => pages,
-    },
-  })
-  await seeded(env, 'public', scenario.dir)
-  let name = 'ada/cookbook.aaa111'
-  // The runtime's hibernation interface drives the production socket adapter
-  // over the same graph API the page reads and writes.
-  let sent: Frame[] = []
-  let ws: Wire = {
-    readyState: 1,
-    send: (data: string) => void sent.push(JSON.parse(data)),
-    serializeAttachment: () => {},
-    deserializeAttachment: () => null,
-  }
+  let { space, app } = await seeded(env, 'public', scenario.dir)
   // The page first reaches the app through its query door.
-  let page = client(env, await as(ADA))
+  let cookie = await as(ADA)
+  let page = client(env, cookie)
   let query = '.doc!&.created?&!person'
   let id = '1:.doc'
   let empty = await page.query(query)
   assertEquals(empty, [])
-  pages.push(ws)
-  await at(name).live!.message(
-    ws,
-    JSON.stringify({ subscribe: query, id }),
-  )
-  assertEquals(sent.length, 1)
-  let [opened] = sent
+  let { ws, say } = await watching(scenario, storeName(space, app), cookie)
+  let sent = () => (ws.sent as Frame[]).filter((frame) => frame.id == id)
+  await say({ subscribe: query, id })
+  await until(() => sent().length)
+  assertEquals(sent().length, 1)
+  let [opened] = sent()
   assertEquals(opened.id, id)
   assertEquals(opened.bundles, empty)
   assertEquals(opened.coverage, {})
@@ -1428,8 +1395,9 @@ test('a subscription is that query still answering', async () => {
     entity: { eid: CAKE },
     doc: { title: 'Lemon drizzle' },
   }])
-  assertEquals(sent.length, 2)
-  let [, updated] = sent
+  await until(() => sent().length > 1)
+  assertEquals(sent().length, 2)
+  let [, updated] = sent()
   assertEquals(updated.id, id)
   assertEquals(updated.bundles?.[0].kind, 'doc')
   assertEquals(updated.bundles?.[0].entity.eid, CAKE)
@@ -1438,7 +1406,6 @@ test('a subscription is that query still answering', async () => {
 
 test('an open app takes a write from nobody, and a public one does not', async () => {
   await using open = platform()
-  stores(open.env)
   await seeded(open.env, 'open', open.dir)
   let stranger = client(open.env)
   let wrote = await stranger.apply([
@@ -1452,7 +1419,6 @@ test('an open app takes a write from nobody, and a public one does not', async (
   // The same write on a `public` app is the member guard's no, said in the
   // sentence a page shows its person.
   await using shut = platform()
-  stores(shut.env)
   await seeded(shut.env, 'public', shut.dir)
   let no = await apps.fetch(
     visit('/cookbook/api/apply', {
@@ -1473,7 +1439,6 @@ test('an open app takes a write from nobody, and a public one does not', async (
 test('a break is the platform writing about the app, not in it', async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   let { space, app } = await seeded(env, 'private', scenario.dir)
   for (
     let client of [{}, {
@@ -1522,7 +1487,6 @@ test('a break is the platform writing about the app, not in it', async () => {
 test("a failed command's answer is not a second report of its break", async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   let { space, app } = await seeded(env, 'private', scenario.dir)
   let store = appStore(env.STORE, space, app, env)
   // What @yaks/effects invocation.ts writes when a command fails: the call's
@@ -1567,7 +1531,6 @@ test('a report survives a reset after its Operator accepted the repair', async (
     },
   })
   let { env } = scenario
-  stores(env)
   let { space, app } = await seeded(env, 'private', scenario.dir)
   let key = crypto.randomUUID()
   let reports: import('@yaks/graph').Bundle[] = []
@@ -1609,7 +1572,6 @@ test('a report survives a reset after its Operator accepted the repair', async (
 test('draft edits leave served breaks open until deployment', async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   let { space, app } = await seeded(env, 'public', scenario.dir)
   let who = { person: ADA, role: 'owner' as const }
   // The break the feedback letter was about: a page reporting that the script
@@ -1638,7 +1600,6 @@ test('draft edits leave served breaks open until deployment', async () => {
 test('seen closes a whole deploy at once (T-34338)', async () => {
   await using scenario = platform()
   let { env } = scenario
-  stores(env)
   let { space, app } = await seeded(env, 'public', scenario.dir)
   let who = { person: ADA, role: 'owner' as const }
   for (let n of [1, 2]) {
@@ -1657,7 +1618,7 @@ test('seen closes a whole deploy at once (T-34338)', async () => {
 })
 
 test('DELETE / empties the app store and bears it again', async () => {
-  await using scenario = platform({}, true)
+  await using scenario = platform()
   let { env, object, files } = scenario
   let { space, app } = await seeded(env, 'public', scenario.dir)
   let page = client(env, await as(ADA))
@@ -1715,7 +1676,6 @@ type Handler = (req: Request) => Response | Promise<Response>
 let router = async (worker?: Handler, first?: string[]) => {
   let scenario = platform()
   let { env, files } = scenario
-  stores(env)
   let { dir, space, app } = await seeded(env, 'public', scenario.dir)
   await dir.apply({
     entities: [
@@ -2005,7 +1965,6 @@ test('visitors are served however many request units a month has seen', async ()
 
 test("a stranger's reads are held to a rate per source, a member's are not", async () => {
   await using k = await router()
-  stores(k.env)
   let spent = 0
   k.env.API_RATE = { limit: () => Promise.resolve({ success: ++spent <= 2 }) }
   let from = (cookie?: string) =>
@@ -2768,9 +2727,6 @@ test("env.APP: a stranger's request has the worker send a letter, which the stra
   await k.dir.apply({
     entities: [{ entity: { eid: k.app.eid }, app: { access: 'open' } }],
   }, ADA_OWNS)
-  stores(env, undefined, {
-    app: { eid: k.app.eid, mode: 'open', manifest: {} },
-  })
 
   assertEquals((await k.at('/as-visitor')).status, 403)
   let sent = await k.at('/as-app')
@@ -2900,7 +2856,6 @@ test('a worker storefront can install without opening its private files', async 
 test('a page and an upload are served where the cache hop is refused', async () => {
   await using scenario = platform()
   let { env, files } = scenario
-  stores(env)
   await seeded(env, 'public', scenario.dir)
   files.held.set(
     'ada/cookbook/index.html',
@@ -2940,7 +2895,6 @@ for (let tier of ['free', 'plus'] as const) {
   test(`photo and file uploads enforce space R2 limits from bytes on ${tier}`, async () => {
     await using scenario = platform()
     let { env, files } = scenario
-    stores(env)
     let { dir, space, app } = await seeded(env, 'public', scenario.dir)
     let cookie = await as(ADA)
     env.FILES = {
@@ -3059,18 +3013,6 @@ for (let tier of ['free', 'plus'] as const) {
 
 test('an open visitor cannot choose generated media, and the editor browser can', async () => {
   let p = platform()
-  stores(p.env, workshop(), {
-    graph: (vocab) => {
-      let storage = preparedStore(vocab, {
-        derived: { ...builderDerived(vocab), ...toolDerived(vocab) },
-      })
-      cleanup(() => storage[Symbol.dispose]())
-      return graph({ vocab, storage, plugins: [choices()] })
-    },
-    tools: (vocab) =>
-      loadTools([builderDoc], builderRuns({ vocab }))
-        .filter((tool) => tool.name == 'builder_choose'),
-  })
   let { space, app } = await seeded(p.env, 'open', p.dir)
   let store = appStore(p.env.STORE, space, app, p.env)
   let run = crypto.randomUUID(), call = crypto.randomUUID()

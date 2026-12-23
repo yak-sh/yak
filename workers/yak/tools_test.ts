@@ -31,8 +31,7 @@ import {
 import { patching } from '@yaks/platform/app-patch'
 import { digest } from '@yaks/graph/sha256'
 import { owned } from './directory-fixture.ts'
-import { platform as rows } from './directory-rows-probe.ts'
-import { lifecycleStores } from './app-lifecycle-probe.ts'
+import { platform as rows } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { driver } from '@yaks/durable-object'
 import { durable } from '../../packages/durable-object/testing.ts'
@@ -45,17 +44,10 @@ import { inApp } from './tool.ts'
 import { accept } from './invite.ts'
 import { narrowed } from './grants.ts'
 import type { Address, Binding } from '@yaks/cloudflare-mail'
-import { outgoing } from './post.ts'
 import { letters } from './letters.ts'
 import { invokePackage } from './package-tools.ts'
-import { type Graph, graph, mint } from '@yaks/graph'
-import { loadTools } from '@yaks/graph/tools'
-import { type Effects, effects } from '@yaks/effects'
-import { mailbox, mailDoc } from '@yaks/mail'
-import { runs as mailRuns } from '@yaks/mail/tools'
-import { ram } from '@yaks/ram'
+import { type Graph, mint } from '@yaks/graph'
 import { cleanup } from '@yaks/testing'
-import { stores } from './app-store-probe.ts'
 import { clock } from '@yaks/workerd/timing'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -82,7 +74,7 @@ let measured = async (ctx: Ctx, run: (ctx: Ctx) => Promise<unknown>) => {
 // SQLite and its production driver while leaving Store deployment duties out.
 let platform = (secret: string, vars: Partial<Env> = {}) => {
   let count = () => hop('stmts')
-  let runtime = rows(secret, { BUILDER: operators, ...vars }, {
+  return rows(secret, { BUILDER: operators, ...vars }, {
     copy: copyOf(vars),
     storage: (vocab) => {
       let db = durable(snapshot(vocab))
@@ -92,20 +84,11 @@ let platform = (secret: string, vars: Partial<Env> = {}) => {
       })
     },
   })
-  let host = lifecycleStores(runtime.env, (_name, from) => durable(from), count)
-  return {
-    ...runtime,
-    settled: async () => {
-      await runtime.settled()
-      await host.settled()
-    },
-  }
 }
 
 test('staging tool URLs and app mail use the same configured host', async () => {
   let delivered: { to: string | string[]; from: Address }[] = []
-  let pools = new WeakMap<Graph, Effects>()
-  let { env } = rows('staging-tool-secret', {
+  let p = rows('staging-tool-secret', {
     APEX: 'yaks.fyi',
     MAIL: {
       send: (letter) => {
@@ -114,37 +97,7 @@ test('staging tool URLs and app mail use the same configured host', async () => 
       },
     } satisfies Binding,
   })
-  stores(env, undefined, {
-    declaration: {},
-    graph: (vocab) => {
-      let fx = effects(vocab, {
-        write: (rows) => g.apply(rows, { trusted: true }),
-      })
-      let g = graph({
-        vocab,
-        storage: ram(vocab),
-        plugins: [
-          fx,
-          mailbox({
-            domain: env.APEX,
-            sender: outgoing(env),
-            effects: fx,
-          }),
-        ],
-      })
-      pools.set(g, fx)
-      cleanup(() => fx.stop())
-      return g
-    },
-    settled: async (g) => {
-      let fx = pools.get(g)!
-      await fx.work(g)
-      await fx.idle()
-    },
-    tools: () =>
-      loadTools([mailDoc], mailRuns(null, { domain: env.APEX }))
-        .filter((t) => t.name == 'mail_send'),
-  })
+  let { env } = p
   let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
   let ctx: Ctx = {
     env,
@@ -223,6 +176,7 @@ test('staging tool URLs and app mail use the same configured host', async () => 
   })
   assertEquals(read.status, 200)
   assertEquals((await read.json())[0].mail.from, 'ada.recipes@yaks.fyi')
+  await p.settled()
   assertEquals(delivered, [{
     to: 'ana@books.example',
     from: 'ada.recipes@yaks.fyi',
