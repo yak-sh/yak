@@ -15,6 +15,7 @@ import {
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Withholds } from '@yaks/model'
+import type { Bundle } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
@@ -481,6 +482,46 @@ export let operatorDoor = async (
   if (!response.ok) throw await answered(response)
   return response.json()
 }
+
+// The space's Operator store through its @yaks/api (operator-api.ts), asked as
+// `who`: its answer, or the refusal thrown.
+let storeDoor = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  door: 'query' | 'apply',
+  said: unknown,
+  options?: FetchCall,
+): Promise<unknown> => {
+  let body = JSON.stringify(said)
+  let asking = acting(who).who
+  let response = await builderOf(env, space.eid)(
+    () =>
+      new Request(`https://builder/api/${door}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...seated(space, asking),
+        },
+        body,
+      }),
+    options,
+  )
+  if (!response.ok) throw await answered(response)
+  return response.json()
+}
+
+/** What `q` answers in the space's Operator store, as `who` reads it. */
+export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
+  storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** `bundles` written to the space's Operator store as `who`, as applied. */
+export let storeApply = (
+  env: Env,
+  space: Space,
+  who: Who,
+  bundles: Bundle[],
+) => storeDoor(env, space, who, 'apply', bundles) as Promise<Bundle[]>
 
 /** `space` as its Operator's settings say, read off its persona in its
  * store after writing `set` there, when given (operator-persona.ts

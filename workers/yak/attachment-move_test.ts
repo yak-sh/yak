@@ -1,11 +1,10 @@
 import { equal, test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { asking, operatorMemory } from './operator-testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
 import { attachmentBackfill, ATTACHMENTS } from './attachment-move.ts'
-import { attachmentsSeen } from '@yaks/blob/attachment'
-import { theirFiles } from '@yaks/platform/operator-access'
+import { attachmentsOf } from '@yaks/platform/operator-attachments'
 import { sourceReference } from '@yaks/platform/operator-source'
 
 let p = platform('attachment-move')
@@ -82,9 +81,10 @@ p.env.BLOBS.list = async (opts) => {
 let before = transcriptReads
 let batches = 0
 while (await attachmentBackfill(marked, p.env)) batches++
-let uses = await attachmentsSeen(
-  store.g,
-  await theirFiles(store, { space: space.eid, person }),
+let uses = await attachmentsOf(
+  asking(store, { space: space.eid, person }),
+  person,
+  store.g.vocab,
   '.attachment&*',
 )
 let artifacts = await store.g.read('.artifact&*')

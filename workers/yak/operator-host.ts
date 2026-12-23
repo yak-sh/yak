@@ -56,7 +56,6 @@ import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { draftEid } from '@yaks/draft'
 import { effectInvocation } from '@yaks/effects'
 import { derivedEid } from '@yaks/graph/identity'
-import { signed } from '@yaks/graph/provenance'
 import { sha256, token } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
 import { held as wakesFor } from '@yaks/wake'
@@ -66,11 +65,9 @@ import {
   chatOwner,
   conversant,
   inChat,
-  mayWrite,
   owns,
   placed,
   seenBy,
-  theirFiles,
 } from '@yaks/platform/operator-access'
 import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
 import type { Copy } from './operator-skills.ts'
@@ -86,13 +83,7 @@ import {
 } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { attemptState, seqOf } from '@yaks/session/status'
-import {
-  attachmentId,
-  drawnFiles,
-  type File,
-  moved,
-} from '@yaks/platform/operator-files'
-import { attachmentOf } from '@yaks/blob/attachment'
+import { drawnFiles } from '@yaks/platform/operator-files'
 import { phoneTexts } from '@yaks/platform/phone-move'
 import { channeled } from '@yaks/platform/channel-move'
 import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
@@ -2950,18 +2941,6 @@ export let operatorRequest = async (
       ),
     )
   }
-  // What a person writes here from the connector (attachment-core.ts
-  // `self`): signed as them, and only what is theirs to write, as the page's
-  // door takes it (operator-api.ts).
-  if (path == '/operator/apply') {
-    let bundles = Array.isArray(args.bundles) ? args.bundles as Bundle[] : []
-    if (!bundles.length) {
-      throw refuse('arguments', 'Name the bundles to write.')
-    }
-    let mine = signed(bundles, { by: person })
-    await mayWrite(store, held, mine)
-    return Response.json(await store.g.apply(mine))
-  }
   // Words a channel's door takes in itself go to the Operator (build.ts
   // `#operate`, operator-channels.ts `heardAt`).
   if (
@@ -3119,63 +3098,6 @@ export let operatorRequest = async (
     return row?.operator_request && await own(row.entity.eid)
       ? Response.json((await answering(store, [row]))[0])
       : Response.json({ message: 'That request is missing.' }, { status: 404 })
-  }
-  // A file sent with a request, or brought back by a step of a session the
-  // asker owns (an image the Operator made), to open from the conversation.
-  if (path == '/operator/attachments') {
-    let { attachmentsSeen } = await import('@yaks/blob/attachment')
-    let { conjoin } = await import('@yaks/query/core')
-    let q = conjoin(
-      String(args.q ?? '.attachment&*'),
-      ...(Array.isArray(args.filters) ? args.filters.map(String) : []),
-      ...(typeof args.limit == 'number' ? [`.limit=${args.limit}`] : []),
-    )
-    return Response.json(
-      await attachmentsSeen(
-        store.g,
-        await theirFiles(store, held),
-        q,
-        args.queryCall ? String(args.queryCall) : undefined,
-      ),
-    )
-  }
-  // A file a line's link names: the one at its place among those attached
-  // beside the message (operator-files.ts `filesOf`), or on a line its
-  // store's pass has yet to move, among those the line names itself.
-  if (path == '/operator/attachment') {
-    let id = String(args.id ?? ''), at = Number(args.file)
-    let [row] = await store.g.get([id])
-    let session = comp(row, 'entry')?.session
-    if (held.contentApp && row) {
-      let request = comp(
-        row.operator_request ? row : await chatRequest(store.g, row),
-        'operator_request',
-      )
-      let belongs = request?.channel == CONTENT_CHAT &&
-        request.about == held.contentApp
-      if (!belongs) {
-        return Response.json({ message: 'That attachment is missing.' }, {
-          status: 404,
-        })
-      }
-    }
-    let [use] = await store.g.get([attachmentOf(id, at)], ['attachment'])
-    let named = comp(use, 'attachment')
-    let sent = moved(store) ? undefined : (row?.operator_files ??
-      row?.operator_request) as { files?: File[] } | undefined
-    let old = sent?.files?.[at]
-    let file = named
-      ? {
-        name: String(named.name),
-        mime: String(named.media_type),
-        address: String(named.artifact),
-      }
-      : old && { name: old.name, mime: old.mime, address: attachmentId(old) }
-    return file && row && await own(session ? String(session) : row.entity.eid)
-      ? Response.json(file)
-      : Response.json({ message: 'That attachment is missing.' }, {
-        status: 404,
-      })
   }
   if (path == '/operator/repairs') {
     let { activeRepairs } = await import('@yaks/platform/operator-wait')

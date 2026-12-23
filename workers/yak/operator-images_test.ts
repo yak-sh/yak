@@ -4,7 +4,6 @@
 // drawn under the step that made it.
 import { assertAlmostEquals, assertEquals, assertRejects } from '@std/assert'
 import { mint } from '@yaks/graph'
-import { attachmentsSeen } from '@yaks/blob/attachment'
 import { test } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
 import { parseHTML } from 'linkedom'
@@ -13,8 +12,8 @@ import { FILES } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/platform/meter'
 import { filesOf, keptOf } from '@yaks/platform/operator-files'
 import { imageNew } from './operator-images.ts'
-import { theirFiles } from '@yaks/platform/operator-access'
-import { operatorMemory } from './operator-testing.ts'
+import { attachmentsOf } from '@yaks/platform/operator-attachments'
+import { asking, operatorMemory } from './operator-testing.ts'
 import { rows } from '@yaks/platform/operator-view'
 import { platform } from './testing.ts'
 
@@ -107,9 +106,10 @@ test('an image is asked of the default model and kept in the space’s files', a
 })
 
 test('the image is among the person’s files, made by its call', async () => {
-  let seen = await attachmentsSeen(
-    store.g,
-    await theirFiles(store, { space: eid, person }),
+  let seen = await attachmentsOf(
+    asking(store, { space: eid, person }),
+    person,
+    store.g.vocab,
     '.attachment&*',
   )
   assertEquals(seen.map((b) => b.attachment), [{

@@ -356,7 +356,7 @@ export let operatorApi = (
         let member = !contentApp && (members.get(person) ?? false)
         return {
           person,
-          ...sight(store, { person, member }),
+          ...sight(store, { person, member, contentApp }),
           ...contentApp ? { contentApp } : {},
         }
       },
@@ -370,12 +370,42 @@ export let operatorApi = (
       },
     },
   )
+  // Until a kept store's owners are all written, a file's bytes are hidden
+  // from everyone (owner-move.ts), its own person too. So a query of files
+  // finishes that first, or where the store may write no more for now, is
+  // asked again rather than answered without them.
+  let owned = async (): Promise<Response | undefined> => {
+    let { ownerBackfill } = await import('./owner-move.ts')
+    while (await ownerBackfill(store)) {
+      let wait = store.waiting?.()
+      if (!wait) continue
+      return Response.json({
+        error: 'Unavailable',
+        message: 'Your files here are still being sorted. Ask again soon.',
+      }, {
+        status: 503,
+        headers: { 'retry-after': String(Math.ceil(wait / 1000)) },
+      })
+    }
+  }
+  let query = async (request: Request, who: Asker): Promise<Response> => {
+    let said = request.method == 'POST'
+      ? await request.clone().text()
+      : new URL(request.url).searchParams.get('q') ?? ''
+    let wait = /\b(attachment|artifact)\b/.test(said) && await owned()
+    return wait || await as(who)(request)
+  }
   let as = (who: Asker): Handler =>
     api({
       graph: store.g,
       subs,
       authenticate: () => ({ by: who.person }),
-      read: () => sight(store, { person: who.person, member: !who.contentApp }),
+      read: () =>
+        sight(store, {
+          person: who.person,
+          member: !who.contentApp,
+          contentApp: who.contentApp,
+        }),
       write: async (_request, bundles) => {
         let routed = operatorWrite(bundles)
         let rows = routed?.space == who.space ? routed.bundles : bundles
@@ -399,7 +429,8 @@ export let operatorApi = (
         contentApp: who.contentApp,
       }
       if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
-        return as(who)(new Request(url, request))
+        let asked = new Request(url, request)
+        return url.pathname == '/query' ? query(asked, who) : as(who)(asked)
       }
       if (level === undefined) return live.accept(request, read)
       let held: Seated = { ...read, level, seated: clock.now() }

@@ -775,14 +775,12 @@ test('a space whose budget is spent texts the person that it is, and nothing els
 
 let draftId = draftEid(f.person, 'operator')
 let draft = async (text: string, over = '') => {
-  let { operatorDoor } = await import('./build-door.ts')
-  await operatorDoor(f.env, f.space, f.held, 'apply', {
-    bundles: [{
-      entity: { eid: draftId },
-      draft: { by: f.person, place: 'operator', text },
-      typed: { over },
-    }],
-  })
+  let { storeApply } = await import('./build-door.ts')
+  await storeApply(f.env, f.space, f.held, [{
+    entity: { eid: draftId },
+    draft: { by: f.person, place: 'operator', text },
+    typed: { over },
+  }])
 }
 await draft('Post the meeting')
 await draft('Post the special meeting', 'Post the meeting')

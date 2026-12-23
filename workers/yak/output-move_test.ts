@@ -1,9 +1,9 @@
 import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
-import { attachmentRows, attachmentsSeen } from '@yaks/blob/attachment'
-import { operatorMemory } from './operator-testing.ts'
+import { attachmentRows } from '@yaks/blob/attachment'
+import { asking, operatorMemory } from './operator-testing.ts'
 import { attachedOf, type File } from '@yaks/platform/operator-files'
-import { theirFiles } from '@yaks/platform/operator-access'
+import { attachmentsOf } from '@yaks/platform/operator-attachments'
 import { BATCH, outputBackfill } from './output-move.ts'
 import { OUTPUTS } from './operator-store.ts'
 
@@ -49,10 +49,11 @@ let marked = {
     set: (key: string, value: string) => void receipts.set(key, value),
   },
 }
-let seen = async () =>
-  attachmentsSeen(
-    store.g,
-    await theirFiles(store, { space, person }),
+let seen = () =>
+  attachmentsOf(
+    asking(store, { space, person }),
+    person,
+    store.g.vocab,
     '.attachment&*',
   )
 let batches = 1

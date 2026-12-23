@@ -14,11 +14,12 @@ import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
 import { queryGuided } from '@yaks/mcp/tools'
 import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
-import { operatorDoor } from './build-door.ts'
+import { attachmentsOf } from '@yaks/platform/operator-attachments'
+import { NOT_A_WRITER, storeApply, storeQuery } from './build-door.ts'
 import { writeSpace } from './reach.ts'
 import { addressOf, firstQueryPage, scope } from '@yaks/platform/query-line'
 import { apart, type Ctx, inSpace, SPACE } from './tool.ts'
-import { str } from '@yaks/tools/arguments'
+import { refuse, str } from '@yaks/tools/arguments'
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
 
@@ -210,14 +211,16 @@ let targeted = async (
   })
 }
 
-// What `self` asks the Operator's attachment door: graph_query's own line, or
-// graph_show's ids as the one clause that door narrows by.
-let selfQuery = (name: Scoped, args: Record<string, unknown>) => {
-  if (name == 'graph_query') return { ...args, q: queryHead(args.q) }
-  let { ids } = asked(args)
-  let { ids: _, id: __, ...rest } = args
-  return { ...rest, q: `.entity.eid=${ids.join(',')}&*` }
-}
+// What `self` asks of the caller's attachments, as one query: graph_query's
+// line with its filters and limit, or graph_show's ids.
+let selfQuery = (name: Scoped, args: Record<string, unknown>) =>
+  conjoin(
+    name == 'graph_query'
+      ? queryHead(args.q)
+      : `.entity.eid=${asked(args).ids.join(',')}&*`,
+    ...Array.isArray(args.filters) ? args.filters.map(String) : [],
+    ...typeof args.limit == 'number' ? [`.limit=${args.limit}`] : [],
+  )
 
 let spaceSchema = (
   ctx: Ctx,
@@ -315,23 +318,27 @@ export let attachmentCore = (
         }
         let { space: _, app: __, self: ___, ...args } = said
         let { space, who } = await inSpace(ctx, said)
+        // The store's own door also answers a content panel, for its page.
+        if (!who.person || who.contentApp) throw refuse('access', NOT_A_WRITER)
         if (writes) {
-          let wrote = await operatorDoor(ctx.env, space, who, 'apply', {
-            bundles: args.bundles,
-          }) as Bundle[]
+          if (!Array.isArray(args.bundles) || !args.bundles.length) {
+            throw refuse('arguments', 'Name the bundles to write.')
+          }
+          let wrote = await storeApply(ctx.env, space, who, args.bundles)
           return [{
             entity: { eid: '$applied' },
             content: { body: JSON.stringify(wrote) },
             output: { source: call.entity.eid, value: { bundles: wrote } },
           }]
         }
-        return await operatorDoor(
-          ctx.env,
-          space,
-          who,
-          'attachments',
-          { ...selfQuery(name, args), queryCall: call.entity.eid },
-        ) as Bundle[]
+        let { operatorVocab } = await import('./operator-store.ts')
+        return await attachmentsOf(
+          (q) => storeQuery(ctx.env, space, who, q),
+          who.person,
+          operatorVocab,
+          selfQuery(name, args),
+          call.entity.eid,
+        )
       },
     }
   }).map((tool) =>

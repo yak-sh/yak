@@ -594,6 +594,7 @@
     "./operator-rows": "./operator-rows.ts",
     "./operator-contact-card": "./operator-contact-card.ts",
     "./operator-api-page": "./operator-api-page.ts",
+    "./operator-attachments": "./operator-attachments.ts",
     "./dates": "./dates.ts",
     "./dates-browser": "./dates-browser.ts",
     "./mascot": "./mascot.ts",

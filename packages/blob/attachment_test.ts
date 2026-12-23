@@ -5,7 +5,7 @@ import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { eq } from '@yaks/query/core'
+import { eq, stringify } from '@yaks/query/core'
 import doc from './vocab.json' with { type: 'json' }
 import {
   artifactsOf,
@@ -30,8 +30,11 @@ await g.apply([
   ...attachmentRows(mine, [file('a')]),
   ...attachmentRows(theirs, [file('b')]),
 ], { trusted: true })
-let seen = (q: string, call?: string) =>
-  attachmentsSeen(g, eq('attachment.message', mine), q, call)
+let rows = [
+  ...await g.read(stringify(eq('attachment.message', mine))),
+  ...await g.get([mine, 'a']),
+]
+let seen = (q: string, call?: string) => attachmentsSeen(vocab, rows, q, call)
 
 test('the same bytes sent with two messages keep one artifact and both uses', () => {
   let [first, use] = attachmentRows('first', [file('a')])

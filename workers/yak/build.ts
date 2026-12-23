@@ -773,7 +773,6 @@ export class Builder extends Durable {
       '/operator/receive',
       '/operator/conversation',
       '/operator/retry',
-      '/operator/attachment',
       '/operator/turn-timing',
     ].includes(path)
     if (
@@ -1007,6 +1006,8 @@ export class Builder extends Durable {
         ),
       )
     }
+    // A path this code has no door for, as a kernel on other code may ask.
+    if (path != '/operator/run') return no(404, 'no route')
     // A chat's words are worked by the store's own alarm, which they arm,
     // and its answer read once it ends or the wait does.
     let { chat, settled } = await import('./operator-conversations.ts')

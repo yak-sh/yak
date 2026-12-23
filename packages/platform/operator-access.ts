@@ -151,32 +151,6 @@ export let owned = (store: { g: Graph; marks?: Pick<Meta, 'get'> }) => {
   return true
 }
 
-/** The attachments a person sees of their own in a space: each that came
- * with a request of theirs, an entry of their conversation, the conversation
- * itself, or an item of theirs whose words it took (a letter, a text), kept
- * theirs by its owner (@yaks/blob/attachment `attachmentsSeen`). An owner
- * names only a person, so it is theirs only in the space `store` is. */
-export let theirFiles = async (
-  store: Pick<Store, 'g'>,
-  held: Pick<Held, 'person' | 'space'>,
-) =>
-  or(
-    ...(await spaceOf(store)) == held.space
-      ? [eq('attachment.message.owner.person', held.person)]
-      : [],
-    ...[
-      'operator_request',
-      'entry.session.operator_session',
-      'operator_session',
-    ]
-      .map((path) =>
-        and(
-          eq(`attachment.message.${path}.person`, held.person),
-          eq(`attachment.message.${path}.space`, held.space),
-        )
-      ),
-  )
-
 // Until the alarm quarantines old projections, hide their topics, links and
 // sources through their existing links. Policy relations inspect the underlying
 // graph, so hiding a topic cannot make its source appear unlinked and public.
@@ -202,7 +176,14 @@ let oracles = (person: string, kept: boolean) =>
  * space (`member`, @yaks/member `writes`). */
 /** `actor` is the agent asking for the person where it is not their own
  * hand (the kernel's `Held`): what it writes is stamped as its own. */
-export type Reader = { person: string; member: boolean; actor?: string }
+export type Reader = {
+  person: string
+  member: boolean
+  actor?: string
+  /** the app whose content panel they ask from: of their requests, they read
+   * only those about it */
+  contentApp?: string
+}
 
 /** What `reader` reads the Operator's store with: what is another person's
  * there is out of sight, wherever a read reaches it from. For a member, the
@@ -212,13 +193,21 @@ export type Reader = { person: string; member: boolean; actor?: string }
  * written yet is read by the paths they are named on. */
 export let sight = (
   store: { g: Graph; marks?: Pick<Meta, 'get'> },
-  { person, member }: Reader,
+  { person, member, contentApp }: Reader,
 ): ReadOpts => {
   let kept = owned(store)
   return {
     visibility: {
       entity: and(
         visibleOwner(person, member, kept),
+        ...contentApp
+          ? [
+            or(
+              absent('operator_request'),
+              eq('operator_request.about', contentApp),
+            ),
+          ]
+          : [],
         ...store.marks?.get(ORACLES) == 'done' ? [] : [oracles(person, kept)],
         ...store.marks && store.marks.get(MEMORY_OWNERS) != 'done'
           ? [

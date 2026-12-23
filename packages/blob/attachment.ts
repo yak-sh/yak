@@ -20,8 +20,8 @@
  * ```
  *
  * What a reader is shown of them is {@link attachmentsSeen}: the attachment
- * rows a clause admits and the artifacts they name, and nothing else in the
- * graph, even where a query walks a reference.
+ * and artifact rows its caller read for them, and nothing else, even where a
+ * query walks a reference.
  *
  * @module
  */
@@ -30,17 +30,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import { tier } from '@yaks/graph/tools'
 import { materialized } from '@yaks/match'
 import { ram } from '@yaks/ram'
-import {
-  and,
-  type Clause,
-  eq,
-  fields,
-  list,
-  or,
-  parse,
-  type Pred,
-  present,
-} from '@yaks/query/core'
+import { and, eq, fields, list } from '@yaks/query/core'
+import type { Vocab } from '@yaks/vocab'
 import { mediaTypeOf } from './image.ts'
 
 /** A file as a message carries it: its name, media type and the address its
@@ -158,53 +149,31 @@ export let artifactsOf = async (
   return rows.filter((b) => !!b)
 }
 
-// A clause that names one entity or one artifact, which the read of
-// attachments narrows by before the query is asked of what it found.
-let focusOf = (q: string): Clause | undefined => {
-  let focus = parse(q).clauses.find((clause): clause is Pred =>
-    clause.kind == 'pred' && clause.op == '=' &&
-    ['entity.eid', 'attachment.artifact'].includes(clause.path.join('.')) &&
-    !!clause.value && ['scalar', 'list'].includes(clause.value.kind)
-  )
-  // An id may be the attachment's own, or its bytes' address.
-  return focus?.path.join('.') == 'entity.eid'
-    ? or(focus, { ...focus, path: ['attachment', 'artifact'] })
-    : focus
-}
-
 /**
- * `q` asked as graph_query asks it, of only the attachment rows `admits` lets
- * a reader see and the artifact rows they name: their names, media types and
- * sizes, never the messages they came with or anything else, even where `q`
- * walks a reference. `call` is the query's call, which the answer names.
+ * `q` asked as graph_query asks it, of only the attachments and artifacts
+ * among `rows`, those the caller has found a reader may see: their names, media
+ * types and sizes, never the messages they came with or anything else, even
+ * where `q` walks a reference. `call` is the query's call, which the answer
+ * names.
  */
 export let attachmentsSeen = async (
-  g: Pick<Graph, 'read' | 'get' | 'vocab'>,
-  admits: Clause,
+  vocab: Vocab,
+  rows: Bundle[],
   q: string,
   call: string = crypto.randomUUID(),
 ): Promise<Bundle[]> => {
-  let focus = focusOf(q)
-  let seen = (await g.read(and(
-    present('attachment'),
-    admits,
-    ...focus ? [focus] : [],
-  ))).map((row) => ({ entity: row.entity, attachment: row.attachment }))
-  let addresses = seen.map((row) =>
-    String((row.attachment as { artifact: string }).artifact)
-  )
-  let artifacts = (await g.get([...new Set(addresses)]))
-    .filter((row) => row.artifact)
-    .map((row) => ({ entity: row.entity, artifact: row.artifact }))
-  let { vocab } = g
   let subset = graph({
     vocab,
     storage: ram(vocab, { computed: materialized(vocab) }),
   })
-  await subset.apply([...seen, ...artifacts] as Bundle[], {
-    trusted: true,
-    stamp: false,
-  })
+  let seen = rows.flatMap(({ entity, attachment, artifact }): Bundle[] =>
+    attachment
+      ? [{ entity, attachment }]
+      : artifact
+      ? [{ entity, artifact }]
+      : []
+  )
+  await subset.apply(seen, { trusted: true, stamp: false })
   let query = tier().find((tool) => tool.name == 'graph_query')!
   return await query.run(
     { entity: { eid: call }, call: { args: { q } } },

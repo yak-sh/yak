@@ -5,7 +5,11 @@ import { statusComputed } from '@yaks/session/status'
 import { attemptComputed } from '../../packages/session/attempt.ts'
 import { executionComputed } from '@yaks/tools'
 import { memoryPlan, NUMBERS, operatorVocab } from './operator-store.ts'
-import { type Bound, operatorGraph } from '@yaks/platform/operator-store'
+import {
+  type Bound,
+  operatorGraph,
+  type OperatorStore,
+} from '@yaks/platform/operator-store'
 import type { Listed, Model, Price, Request as Ask } from '@yaks/model'
 import { choosing } from '@yaks/platform/operator-model'
 import { KERNEL } from '@yaks/platform/meta'
@@ -13,7 +17,9 @@ import { meta } from './speaks.ts'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
 import { background, caught, refusing } from '@yaks/workerd/defects'
-import { askedBy, type Held, SEATED } from './build-door.ts'
+import { askedBy, CONTENT_APP, type Held, SEATED } from './build-door.ts'
+import { type Asker, operatorApi } from './operator-api.ts'
+import { state } from './testing.ts'
 import { HEARD } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
@@ -190,6 +196,29 @@ export let unwatched = (req: Request): Response | undefined => {
   if (path == SEATED) return new Response(null, { status: 204 })
 }
 
+let storeApi = (store: OperatorStore) =>
+  operatorApi(store, state(), { seat: () => Promise.resolve('owner') })
+
+/** The store's `/query` as `held` asks it, for what reads through that door
+ * (@yaks/platform/operator-attachments `Ask`). */
+export let asking = (
+  store: OperatorStore,
+  held: Asker,
+) => {
+  let door = storeApi(store)
+  return async (q: string): Promise<unknown> => {
+    let answer = await door.answer(
+      new Request('https://builder/api/query', {
+        method: 'POST',
+        body: JSON.stringify({ q }),
+      }),
+      held,
+    )
+    if (!answer.ok) throw new Error(await answer.text())
+    return answer.json()
+  }
+}
+
 /** The Operator's HTTP and page-frame handlers over a private RAM graph, or
  * over `store`, for what a RAM graph lacks (ranked text search). */
 export let operatorService = (
@@ -209,6 +238,7 @@ export let operatorService = (
     typing: (session, text) => void pending.push(frames.typing(session, text)),
   })
   handleChannels(operator, env)
+  let door = storeApi(store)
   let fetch = async (req: Request) => {
     assertEquals(req.method, 'POST')
     let path = new URL(req.url).pathname
@@ -267,6 +297,13 @@ export let operatorService = (
       )
     }
     assertEquals(req.headers.get('x-yak-person'), held.person)
+    if (path.startsWith('/api/')) {
+      return door.answer(req, {
+        person: held.person,
+        space: held.space,
+        contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+      })
+    }
     try {
       let args = await req.json()
       let asker = { ...held, ...askedBy(req.headers, held.person) }

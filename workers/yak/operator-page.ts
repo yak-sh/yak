@@ -12,6 +12,7 @@ import {
   panelStyles,
   panelView,
 } from '@yaks/platform/operator-panel-view'
+import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
 import { fromOurs } from './page-report.ts'
@@ -57,6 +58,7 @@ import {
   operatorDoor,
   seated,
   settingsAt,
+  storeQuery,
 } from './build-door.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -530,12 +532,13 @@ export let operatorAnswer = async (
     })
   }
   if (q.has('attachment')) {
-    let file = await operatorDoor(env, space, who, 'attachment', {
-      id: q.get('attachment'),
-      file: Number(q.get('file')),
-    }).catch((e) => e?.status == 404 ? null : Promise.reject(e)) as
-      | { name: string; mime: string; address: string }
-      | null
+    let file = who.person && await attachmentAt(
+      (line) => storeQuery(env, space, who, line),
+      who.person,
+      q.get('attachment')!,
+      Number(q.get('file')),
+      !!who.contentApp,
+    )
     if (!file) {
       return new Response('The requested attachment is missing.', {
         status: 404,
@@ -548,8 +551,8 @@ export let operatorAnswer = async (
     // colors of the conversation around them (@yaks/ui `wordsPage`), read
     // whole to be, so only up to `WORDS`; longer ones stream as plain text.
     let key = attachmentKey(space, file.address)
-    let shows = PICTURES.includes(file.mime)
-    let reads = textual(file.mime)
+    let shows = PICTURES.includes(file.media_type)
+    let reads = textual(file.media_type)
     let framing = reads && q.has('shown') &&
       (await env.BLOBS.head(key) ?? { size: Infinity }).size <= WORDS
     let kept = await env.BLOBS.get(key)
@@ -559,7 +562,7 @@ export let operatorAnswer = async (
       {
         headers: {
           'content-type': shows
-            ? file.mime
+            ? file.media_type
             : framing
             ? 'text/html; charset=utf-8'
             : reads

@@ -6,7 +6,8 @@ import { draftEid } from '@yaks/draft'
 import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
-import { operatorMemory, talking } from './operator-testing.ts'
+import { asking, operatorMemory, talking } from './operator-testing.ts'
+import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { operatorFrames, operatorRequest } from './operator-host.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
@@ -173,17 +174,15 @@ test('a derived conversation id does not override its stored owner or space', as
 })
 
 test('a file a step brought back opens only for its session’s owner', async () => {
-  assertEquals((await read(ada, 'attachment', { id: made, file: 0 })).body, {
+  let open = (person: string, file: number) =>
+    attachmentAt(asking(store, { person, space }), person, made, file)
+  assertEquals(await open(ada, 0), {
     name: 'image.png',
-    mime: 'image/png',
+    media_type: 'image/png',
     address: 'c0ffee',
   })
-  for (
-    let [person, args] of [[bea, { id: made, file: 0 }], [ada, {
-      id: made,
-      file: 1,
-    }]] as const
-  ) assertEquals((await read(person, 'attachment', args)).status, 404)
+  assertEquals(await open(bea, 0), undefined)
+  assertEquals(await open(ada, 1), undefined)
 })
 
 test('request and transcript doors hide other people’s requests and tasks', async () => {

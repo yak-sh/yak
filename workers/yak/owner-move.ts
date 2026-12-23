@@ -109,8 +109,9 @@ let hungBackfill = async (store: Kept): Promise<boolean> => {
 // Until an old artifact receives an owner, it is hidden. Select by what's
 // missing rather than a completion mark, so rows written on a rollback are
 // picked up again. The rule computes the audience in the write transaction.
+// It reads before it asks whether the store may write (`landed`), so one owing
+// nothing is done even while it may not.
 let artifactBackfill = async (store: Kept): Promise<boolean> => {
-  if (store.waiting?.()) return true
   let rows = await store.g.read(
     line`.artifact&!owner&.limit=${BATCH}&.fields=entity.eid`,
   )
