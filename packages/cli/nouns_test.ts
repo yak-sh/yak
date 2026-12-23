@@ -46,8 +46,6 @@ let cliFiles = [
   '../workers/yak/tools.ts',
   '../workers/yak/friends.ts',
   '../workers/yak/managed-browser-tools.ts',
-  '../workers/yak/attach-tools.ts',
-  '../workers/yak/merge-tools.ts',
   '../workers/yak/gmail-mailbox.ts',
   '../workers/yak/published.ts',
   '../workers/yak/operator-tools.ts',

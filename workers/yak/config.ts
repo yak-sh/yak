@@ -778,6 +778,7 @@ export let worker = {
 export let connector: Config = {
   plugins: [
     'yak/library',
+    'yak/stores',
     '@yaks/maps',
     'yak/connections',
     'yak/mcp-servers',

@@ -1,0 +1,86 @@
+{
+  "$id": "urn:uuid:11240d0f-63aa-439b-a073-9c3bf3002ad1",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Store tools",
+  "$defs": {
+    "store_attach": {
+      "tool": true,
+      "role": "owner",
+      "destructive": false,
+      "idempotent": true,
+      "title": "Let an app use another app's store",
+      "step": {
+        "doing": "Letting %{app} use another app's data…",
+        "done": "Let %{app} use another app's data"
+      },
+      "description": "Give an app the store of another app in its space, the way connection_attach gives it a connection: an app that shows, edits or runs another app's data (a back office for a shop, a browser for an app's uploads) without copying it. The app reads the store's address by binding (env.NAME in worker.js, from ./api/env in a page) and passes it to store(), as in `store(env.SHOP)`. It reads and writes there as whoever is using it, with their own role in that app, never more. A sandboxed app reaches that one store and nothing else of the space; an app out of the sandbox already reaches its siblings, so attaching only tells it which. Only an owner of the space may do this. detach: true takes the store away, and the app is refused there at its next request. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string",
+          "description": "the slug of the app in the same space whose store it uses"
+        },
+        "binding": {
+          "type": "string",
+          "description": "the name the app reads the store’s address by, env.NAME in worker.js and from ./api/env in a page; omit for the store’s slug in capitals"
+        },
+        "detach": {
+          "type": "boolean",
+          "description": "true takes the store away from the app again"
+        }
+      },
+      "required": [
+        "app",
+        "store"
+      ]
+    },
+    "store_merge": {
+      "tool": true,
+      "role": "owner",
+      "destructive": true,
+      "idempotent": true,
+      "title": "Merge one app's data into another",
+      "step": {
+        "doing": "Merging %{from} into %{into}…",
+        "done": "Merged %{from} into %{into}",
+        "by": {
+          "check": {
+            "true": {
+              "doing": "Checking merging %{from} into %{into}…",
+              "done": "Checked merging %{from} into %{into}"
+            }
+          }
+        }
+      },
+      "description": "Fold one app's rows and uploads into another app of the same space. from is the app they come from, by slug or by its eid from app_list's trash; into is the app that receives them. check: true writes nothing and answers the plan: how many rows move per component, the rows that cannot move and why (a component or property into does not declare, an eid into already holds with other values, an eid into deleted, a letter or text still waiting to be sent), how many uploads and bytes copy, and what stays pointed at the source (monthly gift subscriptions, wakes still due, its mail address, its connections). Without check, each row is written under its own eid with its created and updated stamps, so references, edges and platform-written rows arrive unchanged, and each upload's bytes are copied so every /api/blob address resolves in into. It then reads both stores and answers the counts per component and every source row or upload missing or different in into; none means the source can be retired. It never trashes or changes the source: app_delete is yours to call. Calling again skips what is already there. A row is never overwritten and a wake never moves. Only an owner of the space may do this. To undo: store_restore on into, to the moment the answer names. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "description": "the app whose rows and uploads move: its slug, or its eid from app_list's trash"
+        },
+        "into": {
+          "type": "string",
+          "description": "the slug of the app in the same space that receives them"
+        },
+        "check": {
+          "type": "boolean",
+          "description": "true answers the plan and writes nothing"
+        }
+      },
+      "required": [
+        "from",
+        "into"
+      ]
+    }
+  }
+}

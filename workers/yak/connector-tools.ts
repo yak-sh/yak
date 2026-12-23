@@ -7,7 +7,7 @@ import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
-import type { Reach } from '@yaks/platform/tool-reach'
+import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import { aimed } from '@yaks/platform/aim'
 import type { Reach as Crediting } from '@yaks/platform/credential-tools'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -20,13 +20,22 @@ import {
   validateToolInput,
 } from '@yaks/vocab/tools'
 import { attachmentStream } from './attachments.ts'
+import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
-import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
+import {
+  addingAt,
+  ctxOf,
+  ownConnection,
+  ownersOf,
+  spaceConnections,
+} from './connections.ts'
+import { mailbox } from './directory.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
 import { declarationOf } from './declaration.ts'
 import { load } from './gateway-load.ts'
+import { r2RawObjects } from './lib/objects.ts'
 import { vocabFacets } from './load.ts'
 import { peopleReach } from './people-reach.ts'
 import { workerKey } from './platform-keys.ts'
@@ -40,11 +49,68 @@ import {
   inApp,
   inSpace,
   type Out,
+  retainedApp,
   runOf,
   type Shape,
   type Tool,
 } from './tool.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
+import { appVocab } from './vocab.ts'
+
+// An app the caller was admitted to, as a tool reaches it.
+let appAt = (
+  ctx: Ctx,
+  { space, app, who, store }: Awaited<ReturnType<typeof inApp>>,
+): AppAt & Awaited<ReturnType<Connecting['app']>> => {
+  let door = metaOf(store, vouched(who))
+  // Rows wear the caller's name, which only a write has to read.
+  let graph: typeof door = {
+    ...door,
+    apply: async (bundles, headers, opts) =>
+      await door.apply(
+        bundles,
+        { ...await titling(ctx.dir, who.person), ...headers },
+        opts,
+      ),
+  }
+  return {
+    space,
+    app,
+    who,
+    graph,
+    acting: ctxOf(ctx.env, who),
+    offersService: async () =>
+      Object.values((await declarationOf(ctx.env, space, app)).tools)
+        .some((t) => t.service && t.discoverable !== false),
+    connectService: async (service, operations) =>
+      await (await import('./service-call.ts')).connectService(
+        ctx.env,
+        ctx.dir,
+        { space, app },
+        who,
+        service,
+        operations,
+      ),
+    uploads: async () => {
+      let denied = await belowFloor(ctx.env, space, app, who)
+      if (denied) throw refuse('access', denied.message)
+      let accepts = await acceptsOf(ctx.env, space, app)
+      return (bytes, o) =>
+        uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
+    },
+    store,
+    vocab: async () =>
+      appVocab((await declarationOf(ctx.env, space, app)).vocab),
+    kept: () => ({
+      objects: r2RawObjects(ctx.env.BLOBS),
+      prefix: blobPrefix(space, app),
+    }),
+    outside: async () => ({
+      mail: mailbox(space, app, ctx.env),
+      connections: await spaceConnections(ctx.env, space, app),
+    }),
+  }
+}
 
 type Reaches =
   & Reach
@@ -58,46 +124,9 @@ type Reaches =
 export let reachOf = (ctx: Ctx): Reaches => ({
   ...peopleReach(ctx),
   ...domainReach(ctx),
-  app: async (args, write) => {
-    let { space, app, who, store } = await inApp(ctx, args, write)
-    let door = metaOf(store, vouched(who))
-    // Rows wear the caller's name, which only a write has to read.
-    let graph: typeof door = {
-      ...door,
-      apply: async (bundles, headers, opts) =>
-        await door.apply(
-          bundles,
-          { ...await titling(ctx.dir, who.person), ...headers },
-          opts,
-        ),
-    }
-    return {
-      space,
-      app,
-      who,
-      graph,
-      acting: ctxOf(ctx.env, who),
-      offersService: async () =>
-        Object.values((await declarationOf(ctx.env, space, app)).tools)
-          .some((t) => t.service && t.discoverable !== false),
-      connectService: async (service, operations) =>
-        await (await import('./service-call.ts')).connectService(
-          ctx.env,
-          ctx.dir,
-          { space, app },
-          who,
-          service,
-          operations,
-        ),
-      uploads: async () => {
-        let denied = await belowFloor(ctx.env, space, app, who)
-        if (denied) throw refuse('access', denied.message)
-        let accepts = await acceptsOf(ctx.env, space, app)
-        return (bytes, o) =>
-          uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
-      },
-    }
-  },
+  app: async (args, write) => appAt(ctx, await inApp(ctx, args, write)),
+  retained: async (args) => appAt(ctx, await retainedApp(ctx, args)),
+  appIn: (space, slug) => ctx.dir.app(space, slug),
   space: async (args, write) => {
     let at = await inSpace(ctx, args, write)
     return { ...at, acting: ctxOf(ctx.env, at.who) }
@@ -133,6 +162,11 @@ export let reachOf = (ctx: Ctx): Reaches => ({
       worker: (name) => workerKey(env, name),
     }
   },
+  directoryAs: (who) => ({
+    query: (line, opts) => meta(ctx.env).query(line, opts),
+    apply: (bundles, headers, opts) =>
+      meta(ctx.env).apply(bundles, { ...headers, ...vouched(who) }, opts),
+  }),
   attachment: (space, id, who) => attachmentStream(ctx.env, space, id, who),
 })
 

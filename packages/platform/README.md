@@ -127,11 +127,18 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | `app(…).uploads()`      | how to keep a file among that app's uploads, refused below its upload floor |
 | `space(args, write)`    | the space `space` names, admitted                                           |
 | `directory`             | rows every space shares, written as the platform                            |
+| `retained(args)`        | an app as `app` answers it, one in the trash included                       |
+| `appIn(space, slug)`    | the app a slug names in a space already admitted                            |
+| `directoryAs(who)`      | the directory, written as an admitted caller                                |
 | `attachment(space, id)` | the bytes of a file attached in a conversation there                        |
 
 The app role tools (plugin `yak/app-roles`: `app_roles`, `role_set`,
 `role_remove` and `member_roles`) take `reach.roles` (`RoleReach`), one app's
 roles as its owner reads and changes them.
+
+An app also answers its `store`, `vocab()`, `kept()` (where its uploads' bytes
+are) and `outside()` (its mail address and connections), for a tool that works
+on a whole store. The `yak/stores` plugin's `store_attach` and `store_merge` do.
 
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.

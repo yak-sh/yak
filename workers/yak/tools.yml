@@ -969,56 +969,6 @@ app_upload_link:
     document, set its file reference with graph_apply. If outbound HTTPS is
     unavailable, send the original as an attachment to the app's inbound
     mailbox. See https://yaks.app/docs/files#uploading-through-mcp.
-store_attach:
-  title: Let an app use another app's store
-  step:
-    doing: 'Letting %{app} use another app''s data…'
-    done: 'Let %{app} use another app''s data'
-    icon: edit
-  description: >-
-    Give an app the store of another app in its space, the way
-    connection_attach gives it a connection: an app that shows, edits or runs
-    another app's data (a back office for a shop, a browser for an app's
-    uploads) without copying it. The app reads the store's address by
-    binding (env.NAME in worker.js, from ./api/env in a page) and passes it
-    to store(), as in `store(env.SHOP)`. It reads and writes there as whoever
-    is using it, with their own role in that app, never more. A sandboxed
-    app reaches that one store and nothing else of the space; an app out of
-    the sandbox already reaches its siblings, so attaching only tells it
-    which. Only an owner of the space may do this. detach: true takes the store
-    away, and the app is refused there at its next request. Documentation:
-    https://yaks.app/docs/sharing.
-store_merge:
-  title: Merge one app's data into another
-  step:
-    doing: 'Merging %{from} into %{into}…'
-    done: 'Merged %{from} into %{into}'
-    icon: edit
-    by:
-      check:
-        'true':
-          doing: 'Checking merging %{from} into %{into}…'
-          done: 'Checked merging %{from} into %{into}'
-  description: >-
-    Fold one app's rows and uploads into another app of the same space. from
-    is the app they come from, by slug or by its eid from app_list's trash;
-    into is the app that receives them. check: true writes nothing and
-    answers the plan: how many rows move per component, the rows that cannot
-    move and why (a component or property into does not declare, an eid into
-    already holds with other values, an eid into deleted, a letter or text
-    still waiting to be sent), how many uploads and bytes copy, and what
-    stays pointed at the source (monthly gift subscriptions, wakes still
-    due, its mail address, its connections).
-    Without check, each row is written under its own eid with its created and
-    updated stamps, so references, edges and platform-written rows arrive
-    unchanged, and each upload's bytes are copied so every /api/blob address
-    resolves in into. It then reads both stores and answers the counts per
-    component and every source row or upload missing or different in into;
-    none means the source can be retired. It never trashes or changes the
-    source: app_delete is yours to call. Calling again skips what is already
-    there. A row is never overwritten and a wake never moves. Only an owner
-    of the space may do this. To undo: store_restore on into, to the moment
-    the answer names. Documentation: https://yaks.app/docs/sharing.
 connection_need:
   title: Say an app needs a key or a sign-in
   step:

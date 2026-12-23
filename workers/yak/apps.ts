@@ -1,3 +1,4 @@
+import { meta } from './speaks.ts'
 import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/platform/app-command'
 import { appRoleStanding } from './directory.ts'
@@ -356,7 +357,7 @@ import {
   walled,
 } from '@yaks/platform/installs'
 import { lasting, paged, paging, type Reaches } from './page-token.ts'
-import { opens, reaching } from './attached.ts'
+import { opens, reaching } from '@yaks/platform/attached'
 
 let visitReads = { scope: invocationKey, hold: background }
 
@@ -3488,9 +3489,9 @@ let appAccess = async (
   let appHandle = storeName(space, app)
   let store = appHandle
   // A page token opens its own sandboxed app, and the API of any app its app
-  // is attached to (attached.ts), sandboxed or not. On an app out of the
+  // is attached to (@yaks/platform/attached), sandboxed or not. On an app out of the
   // sandbox, any other token names nothing.
-  let reaches = paper || walls ? reaching(env, app) : undefined
+  let reaches = paper || walls ? reaching(meta(env), app) : undefined
   let opened = paper && env.SESSION_SECRET
     ? await paged(paper.token, env, store, reaches)
     : null

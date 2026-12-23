@@ -2,8 +2,9 @@
 // inside one store: a way to the space or app a call names, admitted as the
 // caller. A plugin's `./tools` takes it as the `reach` option, so the tool
 // never learns how the host finds a store, keeps bytes or checks a seat.
-import type { Comp } from '@yaks/graph'
-import type { Put } from '@yaks/blob'
+import type { Comp, Graph } from '@yaks/graph'
+import type { Door } from '@yaks/durable-object/door'
+import type { Objects, Put } from '@yaks/blob'
 import type { File, UploadName } from '@yaks/blob/upload'
 import type { Who } from './caller.ts'
 import type { App, Space } from './directory-types.ts'
@@ -25,6 +26,14 @@ export type AppAt = {
   graph: Pick<Meta, 'query' | 'apply'>
   /** the app's uploads, refused where the caller is below its floor */
   uploads: () => Promise<Keep>
+  /** the store itself, for a tool that moves it whole as the platform */
+  store: Door
+  /** the words its live release declares, over the platform's */
+  vocab: () => Promise<Graph['vocab']>
+  /** where its uploads' bytes are: every app's objects, and its prefix */
+  kept: () => { objects: Objects; prefix: string }
+  /** what the directory holds for it outside its store */
+  outside: () => Promise<{ mail: string | null; connections: string[] }>
 }
 
 /** One caller's way to what they may use. */
@@ -36,6 +45,12 @@ export type Reach = {
   directory: Pick<Meta, 'query' | 'apply'>
   /** the app `space` and `app` name; `write` asks for a writer's seat */
   app: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** the directory, written as a caller this reach admitted */
+  directoryAs: (who: Who) => Pick<Meta, 'query' | 'apply'>
+  /** an app as {@link Reach.app} answers it, one in the trash included */
+  retained: (args: Comp) => Promise<AppAt>
+  /** the app a slug names in a space already admitted to */
+  appIn: (space: Space, slug: string) => Promise<App | null>
   /** the bytes of an Operator attachment of `who`'s own in this space, refused
    * as missing where they have none by that id */
   attachment: (space: Space, id: string, who: Who) => Promise<

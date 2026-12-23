@@ -1,9 +1,10 @@
-// An app attached to another app's store (store_attach, attached.ts): a
+// An app attached to another app's store (store_attach, @yaks/platform/attached): a
 // sandboxed copy's page token opens that store's data doors as the person who
 // loaded the page, and nothing else of its space, until it is detached.
+import { meta } from './speaks.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { reaching } from './attached.ts'
+import { reaching } from '@yaks/platform/attached'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { connector, fresh, kernel, owned, seed, signIn } from './probe.ts'
@@ -23,7 +24,7 @@ await connector(fixture, cookie).tool('store_attach', {
 test('attachment authorization checks the current space on both ends', async () => {
   let caller = eids['attachment-source/caller']
   let shop = (await fixture.dir.appAt(eids['attachment-source/shop']))!.app
-  let reaches = reaching(env, shop)
+  let reaches = reaching(meta(env), shop)
   assertEquals(await reaches(caller), true)
 
   await stamp(env, {
@@ -35,7 +36,7 @@ test('attachment authorization checks the current space on both ends', async () 
 
   let moved = (await fixture.dir.appAt(shop.eid))!.app
   assertEquals(await reaches(caller), false)
-  assertEquals(await reaching(env, moved)(caller), false)
+  assertEquals(await reaching(meta(env), moved)(caller), false)
 })
 
 test('a sandboxed app reaches the one store it is attached to', async () => {

@@ -374,7 +374,7 @@ test("the platform's receipt leaves from the app's own address", async () => {
   assertEquals(mail.sent[0]?.from, 'ada.cookbook@yaks.app')
 })
 
-// A store merge writes another app's rows as they are (merge-tools.ts): a
+// A store merge writes another app's rows as they are (@yaks/platform/store-merge-tool): a
 // letter that already left keeps the address and connection it left by, and
 // is not sent again.
 test('a letter written as it is keeps its sender and is not sent again', async () => {

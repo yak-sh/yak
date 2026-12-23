@@ -26,6 +26,7 @@
 // a write to the directory nobody waits on (@yaks/egress `defer`), and a link
 // at its monthly cap is refused, saying whose limit it is and where the person
 // calling connects a key of their own.
+import { meta } from './speaks.ts'
 import { appReads } from '@yaks/platform/app-authority'
 import { namesOf, USES } from '@yaks/connections'
 import {
@@ -41,7 +42,7 @@ import {
 import { bodyOf, holding } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
 import { ctxOf } from './connections.ts'
-import { storesOf } from './attached.ts'
+import { storesOf } from '@yaks/platform/attached'
 import { bound, type Env } from './env.ts'
 import type { Answer, Asked } from './apps.ts'
 import { background, caught, defect } from '@yaks/workerd/defects'
@@ -213,7 +214,7 @@ let callerOf = ({ app, who }: Asked): Caller => ({
 // name its code reads it by (one for each field of several, `S3_REGION`),
 // where this visitor may call out through it: a shared one as its link
 // allows, and their own where the app asks each person. Beside them, the
-// address of each store the app is attached to (attached.ts).
+// address of each store the app is attached to (@yaks/platform/attached).
 // A direct link's key is for a worker's code and never a page's. Both doors
 // are the app's to those who may read it, as its store doors are: a private
 // app's link opened to anyone is open to anyone it lets in.
@@ -221,7 +222,11 @@ export let envDoor: Answer = async (asked) => {
   let { env, path, space, app, who, refuse } = asked
   if (path != '/env') return null
   if (!appReads(app.access, who)) return refuse('not_a_reader')
-  let out: Record<string, string> = await storesOf(env, space, app)
+  let out: Record<string, string> = await storesOf(
+    meta(env),
+    app,
+    () => directoryOf(env.STORE).apps(space),
+  )
   for (let r of await usable(ctxOf(env), callerOf(asked))) {
     let u = (r.link[USES] ?? {}) as Comp
     if (u.direct || typeof u.binding != 'string') continue
