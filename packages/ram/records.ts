@@ -66,6 +66,20 @@ let label = (v: Vocab) => ({
   },
 })
 
+// Whether every word is stored under its own label, so a stored record is
+// already its label projection.
+let unnamed = (v: Vocab): boolean =>
+  v.all.every((c) =>
+    v.stored(c) == c && v.props(c).every((p) => v.stored(c, p) == p)
+  )
+
+// Whether a bundle holds only what a record keeps: no removed component, and
+// none of the pipeline's `$` keys.
+let settled = (b: Bundle): boolean => {
+  for (let name in b) if (b[name] == null || name[0] == '$') return false
+  return true
+}
+
 // One stored record beside the label projection last read from it.
 type Held = { row: RecordOf; bundle?: Bundle; era: number }
 
@@ -78,15 +92,19 @@ export let records = (vocab: () => Vocab) => {
   let era = 0
   let current: Vocab | undefined
   let words: ReturnType<typeof label>
+  let plain = false
   let names = () => {
     let next = vocab()
-    if (current !== next) words = label(current = next)
+    if (current !== next) {
+      words = label(current = next)
+      plain = unnamed(next)
+    }
     return words
   }
   let read = (held: Held): Bundle => {
     if (held.bundle && held.era == era) return held.bundle
     let { comp, prop } = names()
-    let bundle = named(held.row, comp, prop) as Bundle
+    let bundle = (plain ? held.row : named(held.row, comp, prop)) as Bundle
     held.bundle = bundle
     held.era = era
     if (bundle !== held.row) recorded.set(bundle, held)
@@ -101,6 +119,11 @@ export let records = (vocab: () => Vocab) => {
       return held && read(held)
     },
     set: (eid: Eid, bundle: Bundle) => {
+      names()
+      if (plain && settled(bundle)) {
+        rows.set(eid, { row: bundle as RecordOf, bundle, era })
+        return bundle
+      }
       let held = recorded.get(bundle)
       if (!held) {
         let { stored } = vocab()

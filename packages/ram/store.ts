@@ -839,12 +839,15 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       let next = was ?? {}
       let kept = cellsOf(name).kept
       for (let p in comp) {
-        if (!kept.has(p)) continue
         let value = comp[p]
+        // The common cell, a scalar repeating what is held, needs no more.
+        if (value != null && was !== undefined && was[p] === value) continue
+        if (!kept.has(p)) continue
         if (
           value == null
             ? !Object.hasOwn(next, p)
-            : Object.hasOwn(next, p) && same(next[p], value)
+            : typeof value == 'object' && Object.hasOwn(next, p) &&
+              same(next[p], value)
         ) continue
         if (next === was) next = { ...was }
         if (value == null) delete next[p]
