@@ -1,3 +1,5 @@
+import type { Numbered } from '@yaks/platform/number-tools'
+import { numberHost } from './number-host.ts'
 import { proposalHost } from './app-proposals.ts'
 import type { Befriending } from '@yaks/platform/friend-tools'
 import { friendHost } from './friends.ts'
@@ -191,6 +193,7 @@ let appAt = (
 type Reaches =
   & Loading
   & Befriending
+  & Numbered
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
   & Reach
@@ -263,6 +266,7 @@ export let reachOf = (
   },
   ...peopleReach(ctx),
   ...domainReach(ctx),
+  numbers: numberHost(ctx),
   friends: {
     ...friendHost(ctx.env),
     who: { ...asCaller(ctx, null), person: ctx.person },

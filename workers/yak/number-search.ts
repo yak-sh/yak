@@ -5,12 +5,8 @@ import type { Offer } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
+import { slowPhone } from '@yaks/platform/number-tools'
 import { noted } from './phone-slow.ts'
-
-/** What a person's call is answered when the phone company is slow: an
- * `Unsent`, which the tool answers as `unavailable` in these words. */
-export let slowPhone = () =>
-  new Unsent('The phone company is slow to answer. Try again in a minute.')
 
 export let searched = async (
   env: Env,

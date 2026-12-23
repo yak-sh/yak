@@ -1,0 +1,334 @@
+{
+  "$id": "urn:uuid:aa9bc258-8c77-4718-9265-6c35f871a842",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Number tools",
+  "$defs": {
+    "number_find": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Find a phone number",
+      "step": {
+        "doing": "Looking for numbers…",
+        "done": "Found numbers",
+        "icon": "search"
+      },
+      "description": "The phone numbers on offer for a space to buy as its own, each with where it is local to and what it costs up front and each month. The monthly price includes $1 over the provider's monthly charge. Local numbers by default: by area code (\"a 269 number\"), by state and city, by digits it contains, or, when no area or state is named, near the person asking (their home, else their work, else where they are now), saying why there. toll_free true finds toll-free numbers. A local number takes calls on a softphone and texts people who know it, for personal use or the space's; a space's own number is how it texts the public as itself, such as a church texting its members. Without one a space texts only its owners, from yaks.app's number. Next: number_buy with the number the person chose.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "toll_free": {
+          "type": "boolean",
+          "description": "true for toll-free numbers; local ones by default"
+        },
+        "area": {
+          "type": "string",
+          "description": "a three-digit area code"
+        },
+        "state": {
+          "type": "string",
+          "description": "a two-letter state, such as MI"
+        },
+        "city": {
+          "type": "string",
+          "description": "a city or town, with its state"
+        },
+        "contains": {
+          "type": "string",
+          "description": "digits the number should contain"
+        },
+        "limit": {
+          "type": "number",
+          "description": "at most this many (5 by default)"
+        }
+      }
+    },
+    "number_buy": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "role": "owner",
+      "title": "Buy a phone number",
+      "step": {
+        "doing": "Buying %{number}…",
+        "done": "Bought %{number}",
+        "icon": "make"
+      },
+      "description": "Buy a number number_find offered, for the space to hold. Its price up front and its first month are spent from the space's monthly budget at once. The monthly price is the provider's monthly charge plus $1 at purchase. Each later month that price is spent on the day of the month it was bought, including while it is in the trash, until an owner confirms returning it to the provider. A local number's calls are spent from the budget too, each by the minute. Only an owner may buy; tell the person both prices before buying. A bought number texts nothing until number_assign puts it on the space or one of its apps. Use a number only for what number_status says it is approved for: calls, texts to people who know it, and texts to many people only once its toll-free verification (number_verify) is approved or its 10DLC campaign is recorded (number_assign campaign).",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "description": "the number, in E.164 form, such as +18335550100"
+        }
+      },
+      "required": [
+        "number"
+      ]
+    },
+    "number_assign": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "role": "owner",
+      "title": "Assign a phone number",
+      "step": {
+        "doing": "Assigning %{number}…",
+        "done": "Assigned %{number}",
+        "icon": "edit"
+      },
+      "description": "Put a number the space holds on the space, so its Operator texts from it and texts to it reach the Operator, or on one of its apps (app), so the app's texts go from it and replies reach the app's store. It moves off wherever it was before. Texts still go only to people who agreed to them. campaign records the 10DLC campaign its texts to many people are registered under, once the carriers approved it. On the space, a text from someone who does not write in it (a viewer, a stranger) is answered by the space's guest helper, with only their permissions, and changes nothing. With a campaign or toll-free verification, a stranger's text signs them up with the Operator instead where the space holds a form; a number approved only for texts to people who know it is a personal line, which signs nobody up. In yaks.app's own space, pool puts the number in the shared pool instead: the apps of every paid space that have no number of their own text from it. Only an owner may assign.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "description": "the number, in E.164 form, such as +18335550100"
+        },
+        "app": {
+          "type": "string"
+        },
+        "campaign": {
+          "type": "string",
+          "description": "the 10DLC campaign id its texts to many people are registered under, once the campaign is approved"
+        },
+        "pool": {
+          "type": "boolean",
+          "description": "true to put it in yaks.app's shared pool, which texts for every paid space's apps that have no number of their own; only in yaks.app's own space"
+        }
+      },
+      "required": [
+        "number"
+      ]
+    },
+    "number_release": {
+      "tool": true,
+      "destructive": true,
+      "role": "owner",
+      "title": "Release a phone number",
+      "step": {
+        "doing": "Releasing %{number}…",
+        "done": "Released %{number}",
+        "icon": "delete"
+      },
+      "description": "Move a number to the space's trash. Texts stop immediately. The provider is asked to shut off calls, with automatic retries if needed. The space keeps paying its monthly price until the provider confirms its return. Restore it on the manage page to bring back its assignment and softphone sign-ins. There is no automatic purge. Calling this again for a trashed number emails an owner a confirmation link valid for one hour. Confirming returns the number to the provider. A returned number may never be bought back. Any owner may release it. It releases only numbers the space bought: a number you connected from your own account is never cancelled by yaks.app. Disconnecting that account on the connections page is how yaks.app stops using it, which puts its texts back where they went before and changes nothing else about it.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "description": "the number, in E.164 form, such as +18335550100"
+        }
+      },
+      "required": [
+        "number"
+      ]
+    },
+    "number_verify": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "role": "owner",
+      "title": "Verify a toll-free number",
+      "step": {
+        "doing": "Filing the verification for %{number}…",
+        "done": "Filed the verification for %{number}",
+        "icon": "send"
+      },
+      "description": "File the toll-free verification carriers require before a toll-free number texts: the organization's legal name, address, kind (a church is non_profit, a township government) and EIN, a contact, what the texts are for (use_case, in the provider's list: \"Religious Services\", \"Public Works\", \"Events & Planning\" and so on), a sample text, the monthly volume, and how people agree to be texted with a picture of it. Ask the person for each; never invent them. yaks.app files as the reseller. Carriers review it over days; number_status reads where it stands, and a verification waiting on the sender says what they ask. Only the space owner may file.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "description": "the number, in E.164 form, such as +18335550100"
+        },
+        "business": {
+          "type": "object",
+          "description": "the organization that sends, as it is registered",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "the legal name"
+            },
+            "dba": {
+              "type": "string",
+              "description": "the name people know it by, where it differs"
+            },
+            "website": {
+              "type": "string",
+              "description": "its website"
+            },
+            "street": {
+              "type": "string",
+              "description": "street address"
+            },
+            "street2": {
+              "type": "string",
+              "description": "suite or unit"
+            },
+            "city": {
+              "type": "string",
+              "description": "city"
+            },
+            "state": {
+              "type": "string",
+              "description": "two-letter state"
+            },
+            "zip": {
+              "type": "string",
+              "description": "ZIP code"
+            },
+            "entity": {
+              "type": "string",
+              "enum": [
+                "sole_proprietor",
+                "private_profit",
+                "public_profit",
+                "non_profit",
+                "government"
+              ],
+              "description": "what kind of organization: a church is non_profit, a township government"
+            },
+            "ein": {
+              "type": "string",
+              "description": "its EIN"
+            }
+          },
+          "required": [
+            "name",
+            "website",
+            "street",
+            "city",
+            "state",
+            "zip",
+            "entity"
+          ]
+        },
+        "contact": {
+          "type": "object",
+          "description": "the person carriers ask about it",
+          "properties": {
+            "first": {
+              "type": "string",
+              "description": "first name"
+            },
+            "last": {
+              "type": "string",
+              "description": "last name"
+            },
+            "email": {
+              "type": "string",
+              "description": "email"
+            },
+            "phone": {
+              "type": "string",
+              "description": "phone, in E.164 form"
+            }
+          },
+          "required": [
+            "first",
+            "last",
+            "email",
+            "phone"
+          ]
+        },
+        "use_case": {
+          "type": "string",
+          "description": "what the texts are for, in the provider's list, such as \"Religious Services\", \"Public Works\" or \"Events & Planning\""
+        },
+        "summary": {
+          "type": "string",
+          "description": "what the texts are, in a sentence or two"
+        },
+        "sample": {
+          "type": "string",
+          "description": "a text exactly as it will be sent, with its STOP line"
+        },
+        "volume": {
+          "type": "string",
+          "description": "texts per month: 10, 100, 1,000, 10,000 or 100,000"
+        },
+        "opt_in": {
+          "type": "string",
+          "description": "how people agree to be texted, in words"
+        },
+        "opt_in_images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "URLs of pictures of where people agree"
+        },
+        "confirmation": {
+          "type": "string",
+          "description": "the text sent when someone opts in"
+        },
+        "help": {
+          "type": "string",
+          "description": "the answer to HELP"
+        },
+        "keywords": {
+          "type": "string",
+          "description": "the words that opt someone in, such as \"START, JOIN\""
+        },
+        "privacy": {
+          "type": "string",
+          "description": "the privacy policy URL"
+        },
+        "terms": {
+          "type": "string",
+          "description": "the terms URL"
+        },
+        "more": {
+          "type": "string",
+          "description": "anything else the reviewer should know"
+        }
+      },
+      "required": [
+        "number",
+        "business",
+        "contact",
+        "use_case",
+        "summary",
+        "sample",
+        "volume",
+        "opt_in",
+        "opt_in_images"
+      ]
+    },
+    "number_status": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Check phone numbers",
+      "step": {
+        "doing": "Checking your phone numbers…",
+        "done": "Checked your phone numbers",
+        "icon": "look"
+      },
+      "description": "Leave number out to list the numbers the space holds. Set number only to a number from that list, not an outside number or one on offer from number_find. Shows where each texts from (the space, an app, or nowhere yet), the price set at purchase, where its toll-free verification stands, read from the provider now, and what it is approved for: calls, texts to people who know it, and texts to many people. A trashed number shows which call directions the provider has shut off. With a number and login true, an owner gets a signed-in page to reveal their own softphone (SIP) username and password.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "description": "an E.164 number held by this space; omit to list the numbers it holds"
+        },
+        "login": {
+          "type": "boolean",
+          "description": "with number, the sign-in a softphone uses to call and take calls on it; for owners of the space"
+        }
+      }
+    }
+  }
+}

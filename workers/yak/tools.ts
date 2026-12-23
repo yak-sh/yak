@@ -7,7 +7,6 @@ import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
-import { numberTools } from './numbers.ts'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
 // brings graph_apply, graph_query, graph_show, graph_schema and search over
@@ -319,7 +318,6 @@ export let TOOLS: Tool[] = [
   ...OURS.map(worded),
   ...operatorTools.map(worded),
   ...connectorTools,
-  ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({
   ...tool,
   run: async (ctx, args) => {

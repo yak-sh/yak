@@ -152,7 +152,7 @@ import {
   went,
 } from './erase.ts'
 import { type Kind, ticketed as confirmed } from './confirm.ts'
-import { heldNumber, trashedNumber } from './numbers.ts'
+import { heldNumber, trashedNumber } from './number-trash.ts'
 import { trashedTunnel } from './tunnel-trash.ts'
 import { retiredStorage } from './durable-retirement.ts'
 import { ledger, revoke as revokeGrants } from './grants.ts'

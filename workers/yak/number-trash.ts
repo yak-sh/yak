@@ -16,7 +16,7 @@ import {
 } from './number-release.ts'
 import { syncVoice, voiceOf } from './number-voice.ts'
 import { perUnit } from '@yaks/platform/price'
-import { dollars } from './numbers.ts'
+import { dollars } from '@yaks/platform/price'
 import type { Who } from './session.ts'
 
 /** Keep its assignment for an exact restore; phone boundaries read the mark,

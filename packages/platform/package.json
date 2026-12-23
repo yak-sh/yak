@@ -508,6 +508,8 @@
     "./budget-door": "./budget-door.ts",
     "./payment-doors": "./payment-doors.ts",
     "./newcomer-builds": "./newcomer-builds.ts",
+    "./number-tools": "./number-tools.ts",
+    "./number-tools-vocab": "./number-tools-vocab.ts",
     "./numbers": "./numbers.ts",
     "./standing": "./standing.ts",
     "./work-standing": "./work-standing.ts",
