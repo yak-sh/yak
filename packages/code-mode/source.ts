@@ -25,8 +25,10 @@ export let TOO = {
   calls: (n: number) =>
     `execution allows ${n} tool calls, and this would be call ${n + 1}; ` +
     `the ${n} before it ran, so don't repeat them. Batch instead of calling ` +
-    'once per row: one graph_apply({bundles: [...]}) writes every row, and ' +
-    'one graph_query reads many. Continue the rest in another code_mode call',
+    'once per row or file: one graph_apply({bundles: [...]}) writes every ' +
+    'row, one graph_query reads many, and one app_files call writes files: ' +
+    '[{path, content}, …] or reads paths: [...]. Continue the rest in another ' +
+    'code_mode call',
   system: 'result exceeds the 32 MiB system safety limit; this is likely an ' +
     'accidental result, so narrow the query or calculation',
 }

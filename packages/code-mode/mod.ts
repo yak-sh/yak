@@ -623,9 +623,11 @@ export let definition = (
     ' calls the same scoped tools, returning MCP content and structuredContent. Check isError before using a result. The answer is your return value plus a receipt per call; each receipt id names its call, not a kept result. Large return values and tool results are kept in the graph; the answer gives their id, size, shape and preview, and await results.read(id) loads one. ' +
     `${(opts.limits ?? LIMITS).wallMs / 1000}s wall, ${
       (opts.limits ?? LIMITS).cpuMs
-    }ms CPU, 128MiB isolate, ${
-      (opts.limits ?? LIMITS).calls
-    } calls, 64KiB script and tool arguments. ` +
+    }ms CPU, 128MiB isolate, ${(opts.limits ?? LIMITS).calls} tool calls a run${
+      opts.files
+        ? ' (each fs call under /apps is one; app_files takes many files in one)'
+        : ''
+    }, 64KiB script and tool arguments. ` +
     'Started writes may complete after a script fails or times out; pending receipts mean the outcome is still unknown.',
 })
 
