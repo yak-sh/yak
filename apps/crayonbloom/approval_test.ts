@@ -21,7 +21,8 @@ import { browser } from '@yaks/push/testing'
 import { root } from '@yaks/store/request'
 import { endpoints } from '../../workers/yak/endpoints.ts'
 import { SPACE } from '../../workers/yak/build-door.ts'
-import type { Update } from '@yaks/platform/operator-updates'
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { actedOf, updateAct } from '@yaks/platform/updates-act'
 import { answer, approval, approved, ask } from './approval.ts'
 import { APPROVE, CHANGE } from './approve.ts'
 import { store as storeOf } from '@yaks/store'
@@ -51,20 +52,22 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
   await p.dir.apply({
     entities: [alertsRow(ADA, 'push'), pushRow(ADA, phone.subscription)],
   }, ADA_OWNS)
-  let updates = async (args = {}) => {
+  let operator = async (door: string, said: unknown): Promise<Bundle[]> => {
     let response = await p.builder(space.eid).fetch(
-      new Request('https://builder/operator/updates', {
+      new Request(`https://builder/api/${door}`, {
         method: 'POST',
         headers: { ...ADA_OWNS, [SPACE]: space.eid },
-        body: JSON.stringify(args),
+        body: JSON.stringify(said),
       }),
     )
     let body = await response.text()
     assertEquals(response.status, 200, body)
-    return 'choose' in args
-      ? []
-      : (JSON.parse(body).updates as Update[]).filter((u) => u.needs)
+    return JSON.parse(body)
   }
+  let updates = async () =>
+    updatesFound(
+      await operator('query', { q: updatesRead({ space: space.eid }) }),
+    )!.updates!.filter((u) => u.needs)
   let asked: string[] = []
   env.DISPATCH = {
     get: () => ({
@@ -162,7 +165,10 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
   await assertRejects(() => answer(db, again.b, APPROVE, a.decision))
   await p.settled()
   let [next] = await updates()
-  await updates({ choose: next.eid, choice: APPROVE })
+  let acted = await operator('apply', [
+    updateAct({ update: next.eid, act: 'choose', choice: APPROVE }),
+  ])
+  assertEquals(actedOf(acted).refused, undefined)
   await p.settled()
   assertEquals(await approved(db, await current()), true)
   equal(asked, [first, second])

@@ -5,6 +5,7 @@ import { registerHooks } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { durable } from '../packages/durable-object/testing.ts'
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 
 type Chunk = { file: string; bytes: number }
 
@@ -19,7 +20,7 @@ let measure = async (output: string) => {
   })
   using storage = durable()
   let space = crypto.randomUUID()
-  let request = new Request('https://builder/operator/updates', {
+  let request = new Request('https://builder/api/query', {
     method: 'POST',
     headers: {
       'x-yak-person': crypto.randomUUID(),
@@ -31,7 +32,7 @@ let measure = async (output: string) => {
         operator: 'Operator',
       })),
     },
-    body: '{}',
+    body: JSON.stringify({ q: updatesRead({ space }) }),
   })
   let start = performance.now()
   try {
@@ -39,7 +40,7 @@ let measure = async (output: string) => {
     let state = { storage, id: { name: space }, getWebSockets: () => [] }
     let response: Response = await new Builder(state, {}).fetch(request)
     let answer = await response.json()
-    if (!response.ok || !Array.isArray(answer.updates)) {
+    if (!response.ok || !updatesFound(answer)?.updates) {
       throw new Error(`Builder Updates read failed (${response.status})`)
     }
     return { files: [...files], readMs: Math.round(performance.now() - start) }
