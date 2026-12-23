@@ -13,7 +13,8 @@
       "title": "Let an app use an existing connection",
       "step": {
         "doing": "Letting %{app} use a connection…",
-        "done": "Let %{app} use a connection"
+        "done": "Let %{app} use a connection",
+        "icon": "edit"
       },
       "description": "Give an app access to one connected connection its space already owns. A connection the space holds is the space's to use: look with store_connection_list before asking the person for a new key, and attach it. Only an owner of the space may do this. The app receives a sentinel rather than the credential, and reads it by binding (the name its code reads, env.NAME in worker.js and from ./api/env in a page): the one given, else any it already asked for, else the service's name in capitals. Attaching a connection the app already uses, with a new binding, renames it. It reaches the running app at once. A link with no visitor setting follows the integration's default. Google Maps, Mapbox, AccuWeather, OpenWeatherMap and WeatherAPI default to visitor access. Set anyone to true to allow visitors where the integration permits it, or false to restrict access to app members. Say in why what the app needs it for, in the person's terms (\"to save your reading plan to a sheet\"): where the person is asked to approve, that is how the question ends. An app answering another app's service operation already calls out through its own connections for every caller, and needs neither. Find the connection id with store_connection_list. No key or token passes through this tool or its answer. Documentation: https://yaks.app/docs/code.",
       "input": {
@@ -53,7 +54,8 @@
       "title": "Lend a connection to installed copies",
       "step": {
         "doing": "Sharing a connection with copies of %{app}…",
-        "done": "Shared a connection with copies of %{app}"
+        "done": "Shared a connection with copies of %{app}",
+        "icon": "edit"
       },
       "description": "Lend a shared connection this app uses to copies installed from it. Only an owner of the app’s space may lend its own connection. Each copy gets a sentinel and a cap of calls per month, never the key or the source app's data. A new cap also changes copies already borrowing it. cap: null stops lending and gives every copy borrowing through this app a connection needing its own key. A copy may replace a borrowed connection with its own using connection_attach. A direct key, a connection each person connects, and a borrowed connection cannot be lent. Documentation: https://yaks.app/docs/sharing.",
       "input": {
@@ -93,7 +95,8 @@
       "title": "Set a worker secret",
       "step": {
         "doing": "Saving a secret key for %{app}…",
-        "done": "Saved a secret key for %{app}"
+        "done": "Saved a secret key for %{app}",
+        "icon": "edit"
       },
       "description": "Give the app's worker a key it reads as env.NAME. The value becomes a connection the app uses directly (connection_list shows it), kept in the vault, and no tool reads it back. Setting a name again replaces its value and keeps the previous one in private vault trash. Its owner can restore it on their Connections page, or erase that saved version through the confirmation page. New work uses connection_need, where the person pastes the key on their connections page rather than in this chat. Returns the name and a confirmation, never the value. Documentation: https://yaks.app/docs/code.",
       "input": {
@@ -125,7 +128,8 @@
       "title": "List worker secrets",
       "step": {
         "doing": "Checking the secret keys of %{app}…",
-        "done": "Checked the secret keys of %{app}"
+        "done": "Checked the secret keys of %{app}",
+        "icon": "list"
       },
       "description": "The names the app's worker reads as env.NAME from a connected key. Values are never returned, by this tool or any other. connection_list says the same with each connection's service and how it stands. Documentation: https://yaks.app/docs/code.",
       "input": {
@@ -147,7 +151,8 @@
       "title": "Remove a worker secret",
       "step": {
         "doing": "Removing a secret key from %{app}…",
-        "done": "Removed a secret key from %{app}"
+        "done": "Removed a secret key from %{app}",
+        "icon": "delete"
       },
       "description": "Stop the app's worker reading env.NAME. Only the app's use of the key goes: the key itself stays the space's connection (connection_list shows it), connection_attach hands it back, and only the person forgets it, on their connections page. Pass the name, not its value. Returns a removal confirmation. Documentation: https://yaks.app/docs/code.",
       "input": {
@@ -174,7 +179,8 @@
       "title": "Read Google Search numbers",
       "step": {
         "doing": "Reading your Google Search numbers…",
-        "done": "Read your Google Search numbers"
+        "done": "Read your Google Search numbers",
+        "icon": "read"
       },
       "description": "How a site does in Google Search, from the person's own Google Search Console: the clicks, impressions, click-through rate and average position of each page, each query, or each page and query, over the last days. Leave site out for the properties their Google account holds. When Search Console is not connected, the answer gives the link where they connect it.",
       "input": {
@@ -214,7 +220,8 @@
       "title": "Ask Google whether a page is indexed",
       "step": {
         "doing": "Asking Google about the page…",
-        "done": "Asked Google about the page"
+        "done": "Asked Google about the page",
+        "icon": "read"
       },
       "description": "Whether Google has indexed one page, from the person's own Google Search Console URL Inspection: Google's verdict and coverage state, when it last crawled the page, its robots.txt and indexing state, and the canonical Google chose beside the one the page declares. It only reads; it never asks Google to index anything.",
       "input": {
@@ -242,7 +249,8 @@
       "title": "Submit a sitemap to Google",
       "step": {
         "doing": "Submitting the sitemap…",
-        "done": "Submitted the sitemap"
+        "done": "Submitted the sitemap",
+        "icon": "send"
       },
       "description": "Submit a sitemap for a site in the person's own Google Search Console, so Google reads its pages, and say how Google last read it. Leave sitemap out for every sitemap Google has for the site, with when it was read and its errors.",
       "input": {
@@ -270,7 +278,8 @@
       "title": "Connect selected app service operations",
       "step": {
         "doing": "Connecting an app's service…",
-        "done": "Connected an app's service"
+        "done": "Connected an app's service",
+        "icon": "make"
       },
       "description": "Connect an app to selected operations of a published app service, as the signed-in person. This grants those operations only, never merchant store membership. Pass an empty operations list to revoke the connection. Purchases still require checkout or the payer's explicit purchase authority.",
       "input": {
@@ -305,7 +314,8 @@
       "title": "Publish an app service",
       "step": {
         "doing": "Listing the service of %{app} in the directory…",
-        "done": "Listed the service of %{app} in the directory"
+        "done": "Listed the service of %{app} in the directory",
+        "icon": "deploy"
       },
       "description": "Publish the app's service commands in the integration directory. A declared command opts in with service: {pricing: \"its pricing terms\"}. The listing exposes its description, input schema, revision and permission floor from the current app release. Only an owner publishes it. listed: false withdraws discovery and preserves customer orders and connections.",
       "input": {
@@ -344,7 +354,8 @@
       "title": "Describe or list a custom integration",
       "step": {
         "doing": "Describing a service you added…",
-        "done": "Described a service you added"
+        "done": "Described a service you added",
+        "icon": "edit"
       },
       "description": "Change what a custom integration this space made says about itself: its title, a one-line tagline, its https site, and instructions, markdown for a person and the agent helping them on how to get its key (where to sign up, which page issues the key, what to paste). Only an owner of the space may do this, and only for an integration this space made with store_connection_need; a built one is the platform's. An empty value clears it. Where its key may be sent is named with store_connection_need, and is fixed once a key is saved. The instructions show beside every connection needing that key, on each space's connections page and on the page where a person connects their own, and in store_connection_need and store_connection_list answers. listed: true puts it in the integration directory at https://yaks.app/integrations, apart from any app, where anyone may find it and add it to a space of theirs with their own key; listed: false takes it out. Nobody reviews a listing. browser enrolls the service's website sign-in for the space's hosted browser, for an integration whose fields are username and password: its pages, login form, code step and signed-in page, as data; browser_start then signs in with the saved connection. Documentation: https://yaks.app/docs/code.",
       "input": {
@@ -394,7 +405,8 @@
       "title": "Search the integration directory",
       "step": {
         "doing": "Looking for a service to connect…",
-        "done": "Looked for a service to connect"
+        "done": "Looked for a service to connect",
+        "icon": "search"
       },
       "description": "Find an outside service a yaks app can call, in the integration directory at https://yaks.app/integrations: every service in the host catalog, and every one a space added and listed. Pass the words the person used, or none for all. Search includes service descriptions, integration access and limits, categories and docs. Each result includes those descriptions, homepage and documentation links, how it connects and whether its catalog entry is unchecked. It also says the hosts its key is only ever sent to, how to get the key (written for the person and for you, to walk them through it) or that they sign in instead, and how to add it: store_connection_need with its name in a space of theirs, or the connections page the result links. It works signed out too: the directory is public. Documentation: https://yaks.app/docs/code.",
       "security": [

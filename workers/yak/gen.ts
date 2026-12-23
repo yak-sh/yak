@@ -166,13 +166,15 @@ let names = (v: unknown, where: string): string[] => {
 }
 
 // A tool's `step`: how a call reads while it runs (doing) and once it
-// answered (done), and under `by`, by argument then its value ('' when left
-// out), the same two for each thing the arguments choose.
+// answered (done), the word for what it did (icon), and under `by`, by argument
+// then its value ('' when left out), the same for each thing the arguments
+// choose.
 let pair = (v: unknown, where: string) => {
   let one = v as Record<string, unknown> | null
   return {
     doing: said(one?.doing, `${where}.doing`),
     done: said(one?.done, `${where}.done`),
+    ...one?.icon ? { icon: said(one.icon, `${where}.icon`) } : {},
   }
 }
 let stepped = (v: unknown, where: string) => {

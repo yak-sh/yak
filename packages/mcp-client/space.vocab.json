@@ -14,6 +14,7 @@
       "step": {
         "doing": "Connecting %{name}…",
         "done": "Connected %{name}",
+        "icon": "make",
         "by": {
           "name": {
             "": {
@@ -113,7 +114,8 @@
       "title": "Remove an MCP server",
       "step": {
         "doing": "Disconnecting a service…",
-        "done": "Disconnected a service"
+        "done": "Disconnected a service",
+        "icon": "delete"
       },
       "description": "Put one of your MCP servers in the trash, with its commands and the lists it shows your Operator. Its credential is kept, and the connections page brings it all back.",
       "input": {
