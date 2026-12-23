@@ -95,7 +95,9 @@ export let givenOf = (
     return at('key')
       ? { key: at('key') }
       : `Enter the ${
-        fields[0].label == 'Key' ? 'API key' : fields[0].label.toLowerCase()
+        fields[0].label == 'Key' || fields[0].label == 'API key'
+          ? 'API key'
+          : fields[0].label.toLowerCase()
       }.`
   }
   let said = Object.fromEntries(

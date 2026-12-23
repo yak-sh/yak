@@ -73,7 +73,7 @@ let drawn = {
 // it says.
 let how = (card: Element) => {
   let fold = [...card.querySelectorAll('details.More')].find((d) =>
-    d.querySelector('summary')?.textContent == 'How to get an API key'
+    d.querySelector('summary')?.textContent == 'How to get the API key'
   )
   return fold && {
     open: fold.hasAttribute('open'),
@@ -476,9 +476,8 @@ test('connections: the key instructions and fields are visible before app access
   let needed = await card('unheld')
   let fields = fold(needed, 'Enter your API key')
   assert(fields.hasAttribute('open'))
-  assertStringIncludes(
-    fields.textContent!,
-    'Copy an API key from your Weather account.',
+  assert(
+    !fields.textContent!.includes('Copy an API key from your Weather account.'),
   )
   assertEquals(
     fields.querySelector('[name=key]')?.getAttribute('type'),

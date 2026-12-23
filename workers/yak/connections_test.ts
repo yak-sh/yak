@@ -1776,7 +1776,7 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
       }, s.p.env)
       let { document } = parseHTML(await res.text())
       let fold = [...document.querySelectorAll('details')].find((d) =>
-        d.querySelector('summary')?.textContent == 'How to get an API key'
+        d.querySelector('summary')?.textContent == 'How to get the API key'
       )!
       return fold.querySelector('.More_Body')!
     }
