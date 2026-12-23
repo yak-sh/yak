@@ -127,21 +127,27 @@ export async function measure(
     await Deno.mkdir(`${dir}/empty-transcripts`)
     await Deno.writeTextFile(configPath, JSON.stringify(config))
     host = await compose(read(configPath), ['graph', 'web'])
+    let task = (eid: string, title: string) => ({
+      entity: { eid },
+      task: {},
+      doc: {
+        title,
+        body: 'A task whose read and edit cross the real command boundary.',
+      },
+    })
     await host.graph.apply([
       {
         entity: { eid: PERSON },
         person: {},
         doc: { title: 'Benchmark person' },
       },
-      ...Array.from({ length: TASKS }, (_, i) => ({
-        entity: { eid: i == 0 ? TARGET : crypto.randomUUID() },
-        task: {},
-        doc: {
-          title: i == 0 ? 'Person benchmark target' : `Benchmark task ${i}`,
-          body: 'A task whose read and edit cross the real command boundary.',
-        },
-      })),
+      ...Array.from(
+        { length: TASKS - 1 },
+        (_, i) => task(crypto.randomUUID(), `Benchmark task ${i + 1}`),
+      ),
     ])
+    // Written last: `task list` answers the newest page, which must hold it.
+    await host.graph.apply([task(TARGET, 'Person benchmark target')])
     // Enough old turns to catch whole-transcript scanning, followed by a real
     // completed reply and pending matching prompt as Claude writes them.
     let old = JSON.stringify({
