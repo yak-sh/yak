@@ -349,6 +349,7 @@
     "./limit-notices": "./limit-notices.ts",
     "./meter": "./meter.ts",
     "./counted-spend": "./counted-spend.ts",
+    "./metered": "./metered.ts",
     "./model-accounting": "./model-accounting.ts",
     "./model-spend": "./model-spend.ts",
     "./model-tokens": "./model-tokens.ts",

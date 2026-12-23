@@ -2,44 +2,27 @@
 // against its allowances (@yaks/platform/meter) where they happen.
 import type { Host } from '@yaks/platform/host'
 import { type Sender, Undeliverable } from '@yaks/mail'
-import { type Listed, ModelError, type Native, type Price } from '@yaks/model'
+import { ModelError, type Native } from '@yaks/model'
 import type { Namespace } from '@yaks/durable-object/door'
-import { type Directory, directoryOf } from './directory.ts'
+import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { heldBy, mailedTo, outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
-import { reserved, tabbed } from './model-spend.ts'
-import { counted } from './meter.ts'
-import { refusedSpend } from '@yaks/platform/standing'
+import { ledger } from './model-spend.ts'
+import { tabbed } from '@yaks/platform/model-spend'
+import { charging as charge, metered as meter } from '@yaks/platform/metered'
 
-/**
- * A letter counted against `space`: the month's allowance read before it
- * goes, the count written after it went.
- *
- * It wraps the transport rather than sitting in the effect, so the two rules
- * ride the one seam @yaks/mail already has: over the allowance the letter is
- * `Undeliverable`, which the sending effect comes to rest on as
- * `bounced{reason}` naming the ceiling, with nothing failed; and a transport
- * that refused for its own reasons never reaches the count.
- */
 export let charging = (
   bind: Partial<Env> & { STORE: Namespace },
   space: Space,
   sender: Sender,
-): Sender => ({
-  send: async (m) => {
-    let no = refusedSpend(space, 'emails', bind)
-    if (no) throw new Undeliverable(no)
-    let receipt = await sender.send(m)
-    await counted({ STORE: bind.STORE }, space)
-    // A Plus plan space's first letter sets its subdomain up for mail.
+): Sender =>
+  charge(bind, (batch) => stamp(bind, batch), space, sender, async () => {
     let { usedMail } = await import('./space-mail.ts')
-    if (!m.connection) await usedMail(bind, space)
-    return receipt
-  },
-})
+    return usedMail(bind, space)
+  })
 
 /**
  * A letter counted against the space whose mailbox an app store sends from
@@ -134,79 +117,34 @@ export let operatorPost = (
   },
 })
 
-// ---- the models (D-40545) ---------------------------------------------------
-//
-// A model call is counted where it happens, like a letter and for the same
-// reason: nothing in the analytics knows which space asked. The budget is
-// read before the call and the call weighed after it, by its model's price in
-// the catalogue (models.ts). Each call reserves its bounded maximum first.
-
-/**
- * The door an app reaches its models' own API through: the own door of the
- * first provider config.ts `answering` names whose door answers the model
- * asked for (providers.ts `native`), OpenAI's for the chat models apps
- * already name and Workers AI's binding for the rest: `./api/ai/run`,
- * documents and embeddings are lent it. A call that could not be counted, with
- * no namespace to count it in or no space to count it against, is refused
- * before anything is spent, since nothing reaches a provider unmetered.
- *
- * Each call holds what its provider quotes against the space's budget
- * (model-spend.ts) and settles at its cost. Over the budget it throws a
- * `ModelError` coded `limit` carrying the ceiling's sentence, which a
- * transcript comes to rest on (@yaks/session `LIMIT`) and the direct door
- * answers 429 with. What the provider says is the platform's to hear (the
- * account's own credit spent, a model it prices nothing for) is reported.
- * A `visitor`'s calls, named by who they are, are held to their share of
- * the budget and to the calls one visitor may ask for in a day as well.
- * Calls that cost a sliver of a cent, such as {@link embeddings}', `hold` on
- * the space's tab (model-spend.ts `tabbed`) instead.
- */
 export let metered = (
   bind: Partial<Env> & { STORE?: Namespace } & Host,
   spaceOf: (dir: Directory) => Promise<Space | null>,
-  rows?: {
-    price(name: string): Promise<Price | undefined>
-    answered(provider: string, name: string, info: Listed): Promise<void>
-  },
+  rows?: Parameters<typeof meter>[4],
   visitor?: string,
-  hold: typeof reserved = reserved,
-): Native => ({
-  run: async (model, input, options) => {
-    let ns = bind.STORE
-    let dir = ns ? directoryOf(ns) : null
-    let space = dir ? await spaceOf(dir) : null
-    let provider = ''
-    let { native, platform } = await import('./providers.ts')
-    let door = ns && space
-      ? native(bind, platform(bind as Env), {
-        hold: (quote) =>
-          hold({ STORE: ns }, space, quote, undefined, {
-            visitor,
-            source: provider,
-            now: bind.CLOCK && new Date(bind.CLOCK.now()),
-          }),
-        answered: (name, info) =>
-          rows?.answered(provider, name, info) ?? Promise.resolve(),
-        report: (e, model) =>
-          e instanceof ModelError && e.code == 'model'
-            ? defect(e, { request: 'model price', model }, {
-              fault: `model-price:${model}`,
-            })
-            : defect(e, { request: `model ${model}`, space: space.slug }),
-      }, model)
-      : undefined
-    if (!door) {
-      throw new ModelError(
-        'unbound',
-        'No model can be asked here: nothing binds this store to a provider ' +
-          'and to the space that pays for it',
-        false,
-      )
-    }
-    provider = door.provider
-    return await door.run(model, input, options)
-  },
-})
+  hold?: Parameters<typeof meter>[6],
+): Native =>
+  meter(
+    async () => {
+      let STORE = bind.STORE
+      let space = STORE ? await spaceOf(directoryOf(STORE)) : null
+      return STORE && space ? { space, ledger: ledger({ STORE }) } : undefined
+    },
+    async (spending, model) => {
+      let { native, platform } = await import('./providers.ts')
+      return native(bind, platform(bind as Env), spending, model)
+    },
+    () => bind.CLOCK && new Date(bind.CLOCK.now()),
+    (e, model, space) =>
+      e instanceof ModelError && e.code == 'model'
+        ? defect(e, { request: 'model price', model }, {
+          fault: `model-price:${model}`,
+        })
+        : defect(e, { request: `model ${model}`, space: space.slug }),
+    rows,
+    visitor,
+    hold,
+  )
 
 /** The {@link metered} door a store's embedder is lent: each vector costs
  * about a ten-millionth of a dollar, so its spend runs up the space's tab
