@@ -128,7 +128,7 @@ let summary = async (
   ctx: Ctx,
   words: string,
 ): Promise<string | undefined> => {
-  let { dir, person } = ctx
+  let { person } = ctx
   try {
     let env = await keyed(ctx.env)
     // The cheap model of the first provider yaks.app holds a key for.
@@ -138,7 +138,9 @@ let summary = async (
     if (!cheap) throw new Error('no model provider holds a key')
     let ask = accounted(
       env,
-      () => dir.platform(),
+      // The whole directory: an Operator's own is narrowed to its space, where
+      // yaks.app's is not found.
+      (whole) => whole.platform(),
       served(env, () => platform(env), operatorProviders)[cheap.provider],
       () => Promise.resolve(listPrice(cheap.model)),
       () => Promise.resolve({ visitor: person, person }),
