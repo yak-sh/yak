@@ -1175,6 +1175,20 @@ export class Builder extends Durable {
         } catch (e) {
           caught(e, { request: 'operator summaries' })
         }
+        // What its sessions work with, in the words any session shares. The
+        // attachment pass reads the files old rows list, so it goes first.
+        try {
+          let [{ sessionBackfill }, { ATTACHMENTS }] = await Promise.all([
+            import('@yaks/platform/operator-session-move'),
+            import('./attachment-move.ts'),
+          ])
+          while (
+            store.marks?.get(ATTACHMENTS) == 'done' && !store.waiting?.() &&
+            await sessionBackfill(store)
+          );
+        } catch (e) {
+          caught(e, { request: 'operator sessions' })
+        }
         // A commit here wakes those waiting on this store's commits, and
         // stirs the subscriptions over it, one stir at a time: one under way
         // already looks after the commit.
@@ -1516,6 +1530,18 @@ export class Builder extends Durable {
               '@yaks/platform/operator-summary-move'
             )
             return backfill(summaryBackfill(store))
+          },
+          // What its sessions work with, in the words any session shares
+          // (operator-session-move.ts), after the attachment pass.
+          sessions: async () => {
+            let [{ sessionBackfill, SESSIONS }, { ATTACHMENTS }] = await Promise
+              .all([
+                import('@yaks/platform/operator-session-move'),
+                import('./attachment-move.ts'),
+              ])
+            if (store.marks?.get(SESSIONS) == 'done') return null
+            if (store.marks?.get(ATTACHMENTS) != 'done') return waiting()
+            return backfill(sessionBackfill(store))
           },
           // What a conversation raised, in @yaks/session's `escalation`
           // (operator-escalation-move.ts).

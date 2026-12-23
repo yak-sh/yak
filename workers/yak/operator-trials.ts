@@ -25,6 +25,7 @@
 // (skill-page.ts), so whoever brings a round's cases hears that before it
 // runs: the answers of `trial_plan` and of `trial_cap`'s quote carry it,
 // naming the page where the skill has one (`publicity`).
+import { workingAt } from '@yaks/platform/operator-working'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Model, Price } from '@yaks/model'
@@ -192,8 +193,8 @@ let ended = async (
   conversing: Conversing,
 ) => {
   let via = comp(round, 'capped').via
-  let [from] = via ? await store.g.get([String(via)], ['operator_session']) : []
-  let { space, person } = comp(from, 'operator_session')
+  let person = via && (await workingAt(store.g, String(via)))?.person
+  let space = person && await spaceOf(store)
   if (!space || !person) return
   let { session, fresh } = await conversing(String(space), String(person))
   await store.g.apply([

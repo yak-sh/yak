@@ -1,3 +1,4 @@
+import { SESSIONS } from '@yaks/platform/operator-session-move'
 import type { Clock } from '@yaks/fp'
 import type { Stmt } from '@yaks/sql'
 // The space's private work stays beside its builder, put back apart from any
@@ -265,6 +266,7 @@ export let operatorStore = async (
           [CHANNELS]: 'done',
           [ESCALATIONS]: 'done',
           [SUMMARIES]: 'done',
+          [SESSIONS]: 'done',
           [FILES]: 'done',
           [INTAKE]: 'done',
           [TOLD]: 'done',

@@ -74,7 +74,7 @@ let toOwn = async (
     [{
       entity: { eid: session },
       completed: null,
-      ...withholds ? { operator_session: { withholds } } : {},
+      ...withholds ? { withholds } : {},
     }],
     { trusted: true },
   )

@@ -72,11 +72,14 @@ let conversations = (g: Graph) => {
       if (!read.has(eid)) {
         read.set(
           eid,
-          Promise.resolve(g.get([eid], ['operator_session', 'spawned'])),
+          Promise.resolve(
+            g.get([eid], ['works_for', 'operator_session', 'spawned']),
+          ),
         )
       }
       let [row] = await read.get(eid)!
-      let person = ref(row, 'operator_session', 'person')
+      let person = ref(row, 'works_for', 'person') ??
+        ref(row, 'operator_session', 'person')
       if (person) return person
       eid = ref(row, 'spawned', 'parent')
     }

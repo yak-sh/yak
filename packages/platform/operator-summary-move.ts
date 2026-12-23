@@ -40,7 +40,12 @@ export let worksFor = async (
   let seen = new Set<string>()
   for (let at: string | undefined = session; at && !seen.has(at);) {
     seen.add(at)
-    let [row]: Bundle[] = await g.get([at], ['operator_session', 'spawned'])
+    let [row]: Bundle[] = await g.get([at], [
+      'works_for',
+      'operator_session',
+      'spawned',
+    ])
+    if (row?.works_for) return ref(row, 'works_for', 'person')
     if (row?.operator_session) return ref(row, 'operator_session', 'person')
     at = ref(row, 'spawned', 'parent')
   }

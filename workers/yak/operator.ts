@@ -1,3 +1,8 @@
+import {
+  type Working as Works,
+  workingAt,
+  workingRow,
+} from '@yaks/platform/operator-working'
 import { worksFor } from '@yaks/platform/operator-summary-move'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
@@ -263,7 +268,12 @@ import {
 import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
-import { payerOf, rootAt, spaceOf } from '@yaks/platform/operator-root'
+import {
+  payerOf,
+  rootAt,
+  spacedAt,
+  spaceOf,
+} from '@yaks/platform/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -1728,27 +1738,10 @@ export let chainOf = (
   return all.filter((c, i) => all.findIndex((d) => key(d) == key(c)) == i)
 }
 
-// What an Operator session works with, kept on it (`operator_session`) so
-// every step, in whichever wake of the object, reads it again: the space, and
-// the person whose reach it has.
-type Working = {
-  space: string
-  person: string
-  administrative?: boolean
-  signup?: string
-  channel?: string
-  record_app?: string
-  content_app?: string
-  proposal_review?: string
-  withholds?: Withholds
-  conversation?: boolean
-  // The number the links its privileged acts wait on are texted to
-  // (operator-channels.ts `confirmOf`).
-  confirm?: string
-  files?: File[]
-  // For an investigation, the visitor who reported what it looks into.
-  visitor?: string
-}
+// What an Operator session works with (@yaks/platform/operator-working), read
+// again by every step, in whichever wake of the object: the person whose reach
+// it has, and the space its store is.
+type Working = Works & { space: string; person: string }
 // How far a turn's channel holds back its tools: read-only, then each
 // privileged act waiting for a tap, then none.
 let strictness = (channel = '') =>
@@ -1757,9 +1750,13 @@ let strictness = (channel = '') =>
     : RELAYED.has(channel)
     ? 1
     : 0
-let workingOf = async ({ g }: Store, session: string) => {
-  let [row] = await g.get([session], ['operator_session'])
-  return comp(row, 'operator_session') as Working | undefined
+let workingOf = async (
+  store: Store,
+  session: string,
+): Promise<Working | undefined> => {
+  let o = await workingAt(store.g, session)
+  let space = o && await spaceOf(store)
+  return o?.person && space ? { ...o, person: o.person, space } : undefined
 }
 // Pre-change sessions keep the source on their request rather than the session.
 let channelAt = async (store: Store, session: string, work?: Working) =>
@@ -1956,7 +1953,6 @@ let working = async (
     apps,
     channel,
     platform,
-    files: o.files ?? [],
     held,
   }
 }
@@ -2292,6 +2288,7 @@ export let operating = (
   // Which machine a step reaches and whom one serves, on this space's store.
   let machines = machinesOf({
     g,
+    own: () => spaceOf(store),
     dir,
     admin: (person) => admin({ dir: dir(), person }),
     reach: reachMachine,
@@ -3049,7 +3046,7 @@ export let operating = (
         q`.entity.eid=${session}&.fields=spawned.parent,spawned.request,fork.from,fork.request,session.topic,occurrence`,
       ),
     ])
-    let { space: at, here, ctx: context, apps, files, held: work } = working
+    let { space: at, here, ctx: context, apps, held: work } = working
     // The person's servers need only them and the space's eid, so they are
     // asked beside the reach and the space.
     let [channel, confirm] = await Promise.all([
@@ -3096,10 +3093,8 @@ export let operating = (
     let fork = comp(row, 'fork')
     let request = (fork?.request ?? fork?.from ??
       comp(row, 'spawned')?.request) as string | undefined
-    let filesAt = files.length
-      ? async (call: ToolContext) =>
-        (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
-      : undefined
+    let filesAt = async (call: ToolContext) =>
+      (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
     reached('working', space)
     // Only a writer's authenticated channels can reach personal accounts.
     let accounts = googleTools(env, here, space)
@@ -3868,27 +3863,26 @@ export let operating = (
       // with a guest's tools, and spends the share of the visitor who
       // reported it, if one did (@yaks/platform/operator-odd).
       if (args.investigate) {
-        return {
-          operator_session: {
-            space: o.space,
-            person: investigatorOf(o.space),
-            channel: 'chat',
-            ...typeof args.investigate == 'string'
-              ? { visitor: args.investigate }
-              : {},
-          },
-        }
+        return workingRow({
+          person: investigatorOf(o.space),
+          channel: 'chat',
+          ...typeof args.investigate == 'string'
+            ? { visitor: args.investigate }
+            : {},
+        })
       }
       // A helper an outside agent starts keeps what that agent withholds.
       if (args.withholds) o = { ...o, withholds: args.withholds as Withholds }
-      if (!args.topic) return { operator_session: o }
+      // The person's one conversation is its parent, never the helper.
+      let works = workingRow({ ...o, conversation: undefined })
+      if (!args.topic) return works
       let ctx = await (await working(env, store, parent, options.directory))
         .ctx
-      if (!writes(ctx.role)) return { operator_session: o }
+      if (!writes(ctx.role)) return works
       let topic = await oracleTopic(ctx, g, String(args.topic))
       await oracleContext(ctx, g, topic)
       return {
-        operator_session: o,
+        ...works,
         session: { persona: ORACLE, topic },
       }
     },
@@ -4185,8 +4179,8 @@ export let operating = (
     },
   })
 
-  // Whoever carries a session on, the newest words' reach applies, and the
-  // files it was given stay with it. A person's one conversation says so.
+  // Whoever carries a session on, the newest words' reach applies. A person's
+  // one conversation says so.
   let carrying = async (
     session: string,
     held: Asker,
@@ -4195,13 +4189,7 @@ export let operating = (
     conversation = false,
   ) => {
     let was = await workingOf(store, session)
-    // The words read from a file stay on its attachment.
-    let files = [
-      ...new Map(
-        [...was?.files ?? [], ...o.files ?? []]
-          .map(({ text: _, ...f }) => [f.key, f]),
-      ).values(),
-    ]
+    spacedAt(store, space.eid)
     // A fixed bug's words carry on the stopped ones (operator-rerun.ts), so
     // the session keeps how those came and the number their taps go to.
     let came = o.channel == 'fixed' && was ? was : o
@@ -4224,21 +4212,22 @@ export let operating = (
     return {
       entity: { eid: session },
       completed: null,
-      operator_session: {
-        space: space.eid,
+      ...workingRow({
+        // One its store has yet to move keeps what it was begun with.
+        ...was,
         person: held.person,
-        channel: came.channel ?? null,
-        confirm: came.confirm ?? null,
-        ...o.signup ? { signup: o.signup } : {},
-        administrative: held.administrative ?? null,
-        withholds: (came == was ? was.withholds : held.withholds ??
-          (joins ? was!.withholds : undefined)) ?? null,
+        channel: came.channel,
+        confirm: came.confirm,
+        administrative: held.administrative,
+        withholds: came == was
+          ? was.withholds
+          : held.withholds ?? (joins ? was!.withholds : undefined),
         ...conversation ? { conversation } : {},
+        ...o.signup ? { signup: o.signup } : {},
         ...o.recordApp ? { record_app: o.recordApp } : {},
         ...o.contentApp ? { content_app: o.contentApp } : {},
         ...o.proposalReview ? { proposal_review: o.proposalReview } : {},
-        ...files.length ? { files } : {},
-      },
+      }),
     }
   }
   // What the person said before on the subject of the words they now give
@@ -4948,7 +4937,7 @@ export let operating = (
             files: files.map(attachedOf),
           },
           beside: [
-            await carrying(words.session, held, space, { files }),
+            await carrying(words.session, held, space, {}),
             ...changes,
             ...await before(words.session, words.body, held, space, share),
             ...changes.length

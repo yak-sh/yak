@@ -1,3 +1,4 @@
+import { cameThrough } from './operator-working.ts'
 import { line } from '@yaks/query'
 import {
   type Bundle,
@@ -33,6 +34,8 @@ type Owner = Pick<Held, 'person' | 'space'> & { channel?: string }
 const OWNING = [
   'spawned',
   'entry',
+  'works_for',
+  'session_authority',
   'operator_session',
   'operator_request',
   'operator_watch',
@@ -79,6 +82,11 @@ export let ownerOf = async (
     (row.result as { call?: string } | undefined)?.call ??
     (row.output as { source?: string } | undefined)?.source
   if (source) return ownerOf(store, source, seen)
+  let works = (row.works_for as { person?: string } | undefined)?.person
+  if (works) {
+    let space = await spaceOf(store)
+    if (space) return { person: works, space, channel: cameThrough(row) }
+  }
   let owner = (row.operator_session ?? row.operator_request) as
     | Owner
     | undefined
@@ -413,7 +421,7 @@ export let conversant = (
   // Whose a conversation is, as its session keeps it (operator.ts
   // `carrying`): an outside agent's words in it are the agent's own.
   theirs: (person) =>
-    line`.operator_session.person=${person} .operator_session.space=${held.space}`,
+    line`(.works_for.person=${person}|.operator_session.person=${person})`,
   // The project is the space, whether or not its row is kept here yet.
   project: async (g) =>
     (await g.get([held.space]))[0] ?? {

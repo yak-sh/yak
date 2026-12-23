@@ -17,6 +17,7 @@
  * else's words steered the stopped turn, the rerun is marked `heard` too
  * (operator-approvals.ts `steering`).
  */
+import { workingAt } from '@yaks/platform/operator-working'
 import { line as q } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -54,14 +55,14 @@ export let rerun = async (
     // conversation where each came by a channel that keeps none
     // (operator-channels.ts `TAKING`), and the task it works on, where it has
     // one.
-    let [[had], newest, [held], [link], lines] = await Promise.all([
+    let [[had], newest, held, [link], lines] = await Promise.all([
       store.g.get([id]),
       lastAsked(store.g, top),
-      store.g.get([top], ['operator_session']),
+      workingAt(store.g, top),
       store.g.read(q`.contains .edge.to=${top}`),
       transcript(store.g, session),
     ])
-    let asked = (newest?.asked ?? held?.operator_session) as
+    let asked = (newest?.asked ?? held) as
       | Request
       | undefined
     let task = comp(link, 'edge')?.from

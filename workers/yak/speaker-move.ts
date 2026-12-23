@@ -11,6 +11,7 @@
 // is corrected only where it still names the conversation's person, so a
 // second run writes nothing, and `stamp: false` keeps each row's place in
 // what it was ordered by.
+import { workingFrom, WORKS } from '@yaks/platform/operator-working'
 import { line, sub } from '@yaks/query'
 import { type Bundle, type Comp, type Graph, token } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -59,9 +60,9 @@ export let speakerBackfill = async (
     ...new Set(said.map((b) => String(comp(b, 'entry')?.session ?? ''))),
   ].filter(Boolean)
   let held = new Map(
-    (await g.get(sessions, ['operator_session'])).map((b) => [
+    (await g.get(sessions, WORKS)).map((b) => [
       b.entity.eid,
-      String(comp(b, 'operator_session')?.person ?? ''),
+      workingFrom(b)?.person ?? '',
     ]),
   )
   let writes: Bundle[] = []

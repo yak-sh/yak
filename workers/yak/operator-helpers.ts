@@ -6,6 +6,7 @@
 // one). Either way it is a child session of the chat, so its report reaches
 // the chat as every helper's does (@yaks/session `deliverChild`). On a
 // machine nothing here runs it (@yaks/platform/operator-machine-helper).
+import { workingAt } from '@yaks/platform/operator-working'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -76,11 +77,11 @@ export let spawnHelper = async (
   )
   let brief = typeof args.brief == 'string' ? args.brief : ''
   if (!brief.trim()) throw refuse('arguments', 'Give the helper a brief.')
-  let [scope] = await store.g.get([parent], ['operator_session'])
+  let scope = await workingAt(store.g, parent)
   // The same person may have used the admin door earlier; a connector
   // helper must not borrow that authority from an older chat.
   if (
-    (scope?.operator_session as Comp | undefined)?.administrative &&
+    scope?.administrative &&
     !held.administrative
   ) {
     throw refuse('access', 'Start a chat with your current permissions first.')
@@ -120,7 +121,7 @@ export let spawnHelper = async (
         report,
         space: space.eid,
         parent,
-        scope: scope?.operator_session as Comp | undefined,
+        scope,
       })
       return await started(
         store,

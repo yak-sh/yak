@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { cameThrough } from './operator-working.ts'
 import { type Built, line, sub } from '@yaks/query'
 import { and, eq, every, list, or, present, stringify } from '@yaks/query/core'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
@@ -369,7 +370,12 @@ let placesOf = async (
     ...new Set(rows.flatMap((b) => [fromOf(b), viaOf(b)]).filter(Boolean)),
   ]
   let bySource = new Map(
-    (await store.g.get(sources, ['entry', 'result', 'operator_session']))
+    (await store.g.get(sources, [
+      'entry',
+      'result',
+      'session_authority',
+      'operator_session',
+    ]))
       .filter(Boolean).map((b) => [b.entity.eid, b]),
   )
   let beside = (b: Bundle | undefined) => {
@@ -404,7 +410,7 @@ let placesOf = async (
   }
   return Promise.all(rows.map(async (b) => {
     let via = viaOf(b), at = atOf(b)
-    if (comp(bySource.get(via), 'operator_session')?.channel == 'error') return
+    if (cameThrough(bySource.get(via)) == 'error') return
     let source = await placed(store, bySource.get(fromOf(b)))
     if (source) return source
     if (via) {

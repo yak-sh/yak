@@ -3,6 +3,7 @@
 // on the brief as the Operator in the person's conversation, the machine's
 // word about that run's task is the helper's report in its chat, and
 // operator_stop on the helper stops the run there.
+import { workingFrom } from '@yaks/platform/operator-working'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
@@ -158,7 +159,7 @@ test('a helper on the machine is one spawn asked of it as the Operator, in the c
   assertEquals((row.operator_machine as Comp).names, 'T-9 S-9')
   assertEquals((row.operator_machine as Comp).machine, 'jeffs-laptop')
   assertEquals((row.operator_machine as Comp).model, 'opus')
-  assertEquals((row.operator_session as Comp).person, jeff)
+  assertEquals(workingFrom(row)?.person, jeff)
   assertEquals(row.dispatch, undefined)
   assertEquals(modelAsked, 0)
 })

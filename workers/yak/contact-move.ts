@@ -1,5 +1,6 @@
 // Old contact requests kept a second code digest. Give its directory proof
 // the contact's scope before removing that copy; retries preserve the request.
+import { spaceOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -16,8 +17,7 @@ let moved = async (
 ) => {
   let c = row.operator_contact as Comp
   if (!c?.code) return
-  let [session] = await store.g.get([String(c.session)])
-  let space = (session?.operator_session as Comp | undefined)?.space
+  let space = await spaceOf(store)
   if (!space) throw new Error('A pending contact has no conversation space')
   let directory = meta(env)
   let proofs = await directory.query(

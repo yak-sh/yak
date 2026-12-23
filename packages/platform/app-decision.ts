@@ -1,3 +1,4 @@
+import { workingAt } from './operator-working.ts'
 import { same } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -34,12 +35,11 @@ export let appDecision = (asking: AppAsking): Bundle => ({
  * workflow the Operator set up asks the person it set it up for. */
 export let askAppDecision = async (g: Graph, asking: AppAsking) => {
   let [to] = await g.get([asking.to], ['person'])
-  let [via] = !to?.person && asking.via
-    ? await g.get([asking.via], ['operator_session'])
-    : []
-  let person = (via?.operator_session as Comp | undefined)?.person
+  let person = !to?.person && asking.via
+    ? (await workingAt(g, asking.via))?.person
+    : undefined
   await g.apply([
-    appDecision({ ...asking, to: person ? String(person) : asking.to }),
+    appDecision({ ...asking, to: person ?? asking.to }),
   ], { trusted: true })
 }
 

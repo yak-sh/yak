@@ -1,5 +1,7 @@
 // The Operator's scheduled inputs kept before they carried system
 // attribution. Move them in alarm batches, keeping their text and order.
+import { workingFrom, WORKS } from './operator-working.ts'
+import { spaceOf } from './operator-root.ts'
 import { type Bundle, type Comp, token } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { type Store } from './operator-root.ts'
@@ -25,15 +27,14 @@ export let scheduleBackfill = async (
     ...new Set(rows.map((b) => String(comp(b, 'entry')!.session))),
   ]
   let scope = new Map(
-    (await g.get(sessions, ['operator_session'])).map((b) => [
+    (await g.get(sessions, WORKS)).map((b) => [
       b.entity.eid,
-      comp(b, 'operator_session'),
+      workingFrom(b)?.person,
     ]),
   )
+  let space = await spaceOf(store)
   let patches = rows.flatMap((b) => {
-    let owner = scope.get(String(comp(b, 'entry')!.session))
-    let person = owner?.person
-    let space = owner?.space
+    let person = scope.get(String(comp(b, 'entry')!.session))
     let patch: Bundle = { entity: b.entity }
     if (!b.system) patch.system = {}
     if (person && space && comp(b, 'created')?.by == person) {

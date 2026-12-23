@@ -1,3 +1,4 @@
+import { workingFrom } from '@yaks/platform/operator-working'
 import { WARMING } from '@yaks/platform/app-worker-shim'
 import { line } from '@yaks/query'
 import { cleanup, equal, ok, test } from '@yaks/testing'
@@ -337,10 +338,7 @@ test('each occurrence has a visible private run and a separate checking helper',
     runs.every((run) => (run.occurrence as Comp).wake == schedule.entity.eid),
   )
   ok(
-    runs.every((run) =>
-      (run.operator_session as Comp).person == person &&
-      (run.operator_session as Comp).space == spaceId
-    ),
+    runs.every((run) => workingFrom(run)?.person == person),
   )
   ok(runs.every((run) => run.entity.eid != root))
   equal(checked.length, 2)

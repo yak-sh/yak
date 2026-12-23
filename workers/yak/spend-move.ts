@@ -4,6 +4,7 @@
 // person its conversation works for. Once, from the Builder's alarm beside
 // the store's other passes, over the days the trend still holds and that no
 // spend has named a person on yet, so no day is counted twice.
+import { workingFrom } from '@yaks/platform/operator-working'
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -78,10 +79,12 @@ let personOf = async (g: Graph, space: string, session: string) => {
     hops++
   ) {
     let [held] = await g.read(
-      line`.entity.eid=${eid}&.fields=operator_session.person,session.source`,
+      line`.entity.eid=${eid}&.fields=works_for.person,operator_session.person,session.source`,
     )
-    let person = comp(held, 'operator_session')?.person
-    if (typeof person == 'string') {
+    let person = workingFrom(held)?.person
+    // A summary names its person too; its conversation says if it is one of
+    // an investigation's.
+    if (person && !comp(held, 'session')?.source) {
       return person == investigatorOf(space) ? undefined : person
     }
     let source = comp(held, 'session')?.source

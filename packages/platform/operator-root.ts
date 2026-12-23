@@ -1,6 +1,7 @@
 // Where a person's talk with a space's Operator is: what a chat page reads
 // first, apart from the channels that take in what they send
 // (operator-channels.ts).
+import { workingAt, workingFrom, WORKS } from './operator-working.ts'
 import type { Withholds } from '@yaks/model'
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
@@ -31,10 +32,7 @@ export let withholdsIn = async (
   g: Pick<Graph, 'get'>,
   session?: string,
 ): Promise<{ withholds?: Withholds }> => {
-  let [row] = session ? await g.get([session], ['operator_session']) : []
-  let withholds = (row?.operator_session as
-    | { withholds?: Withholds }
-    | undefined)?.withholds
+  let withholds = session && (await workingAt(g, session))?.withholds
   return withholds ? { withholds } : {}
 }
 
@@ -44,12 +42,9 @@ export let whoseOf = async (
   store: Pick<Store, 'g'>,
   context?: ToolContext,
 ) => {
-  let [row] = context ? await store.g.get([context.session]) : []
-  let o = row?.operator_session as
-    | { person: string; administrative?: boolean }
-    | undefined
-  if (!o) throw new Error('Operator session names no person')
-  return o
+  let o = context && await workingAt(store.g, context.session)
+  if (!o?.person) throw new Error('Operator session names no person')
+  return { ...o, person: o.person }
 }
 
 /** Where the file keeps the space it is the Operator's store for, as the
@@ -95,22 +90,26 @@ export let spaceOf = (
 }
 
 /** The person's one conversation in `store`: the one said to be theirs
- * (`operator_session.conversation`), as a conversation handed to them is
+ * (`main_conversation`), as a conversation handed to them is
  * (operator-channels.ts `handOver`), else the one `rootOf` begins for them. */
 export let rootAt = async (store: Store, space: string, person: string) => {
   let mine = rootOf(space, person)
   if (!person) return mine
-  let [own] = await store.g.get([mine], ['operator_session', 'spawned'])
-  let session = own?.operator_session as
-    | { person?: string; conversation?: boolean }
-    | undefined
+  let [own] = await store.g.get([mine], [...WORKS, 'spawned'])
+  let session = workingFrom(own)
   if (session?.person == person && session.conversation && !own.spawned) {
     return mine
   }
-  let [held] = await store.g.read(
-    line`.operator_session.person=${person}&.operator_session.conversation=true&!spawned&.fields=entity.eid`,
-  )
-  return held?.entity.eid ?? mine
+  // Asked in each form apart: one line taking either reads every session.
+  let [[held], [old]] = await Promise.all([
+    store.g.read(
+      line`.works_for.person=${person}&.main_conversation&!spawned&.fields=entity.eid`,
+    ),
+    store.g.read(
+      line`.operator_session.person=${person}&.operator_session.conversation=true&!spawned&.fields=entity.eid`,
+    ),
+  ])
+  return (held ?? old)?.entity.eid ?? mine
 }
 
 /** What the helper `session` was asked, in a line: the first sentence it
@@ -185,16 +184,14 @@ export let writerOf = async (
   )
 }
 
-/** The session an ask is charged for, and its space: its own, or for an
- * exchange a session has on its own behalf (a compaction's summary, whose
- * session is sourced by a call from an entry of the one it compacts), that
- * session. `asking` is the session the ask is an entry of. */
-export let payerOf = async (
-  { g }: Pick<Store, 'g'>,
+/** The session an ask is charged for: its own, or for an exchange a session
+ * has on its own behalf (a compaction's summary, whose session is sourced by a
+ * call from an entry of the one it compacts), that session. `asking` is the
+ * session the ask is an entry of. */
+export let payingOf = async (
+  g: Pick<Graph, 'get' | 'read'>,
   ask?: string,
-): Promise<
-  { asking?: string; paying?: { space: string; session: string } }
-> => {
+): Promise<{ asking?: string; session?: string }> => {
   let asking: string | undefined
   for (let eid = ask, hops = 0; eid && hops < 4; hops++) {
     let [row] = await g.get([eid], ['entry'])
@@ -202,13 +199,26 @@ export let payerOf = async (
     if (typeof session != 'string') break
     asking ??= session
     let [held] = await g.read(
-      line`.entity.eid=${session}&.fields=operator_session.space,session.source`,
+      line`.entity.eid=${session}&.fields=works_for.person,operator_session.person,session.source`,
     )
-    let o = part(held, 'operator_session') as { space: string } | undefined
-    if (o) return { asking, paying: { space: o.space, session } }
+    // A summary names its person as its conversation does, so its source is
+    // followed before it is taken for a conversation.
     let source = part(held, 'session')?.source
+    if (!source && workingFrom(held)) return { asking, session }
     let [call] = source ? await g.get([String(source)], ['call']) : []
     eid = part(call, 'call')?.source as string | undefined
   }
   return { asking }
+}
+
+/** The session an ask is charged for ({@link payingOf}), and its space. */
+export let payerOf = async (
+  store: Pick<Store, 'g' | 'marks'>,
+  ask?: string,
+): Promise<
+  { asking?: string; paying?: { space: string; session: string } }
+> => {
+  let { asking, session } = await payingOf(store.g, ask)
+  let space = session && await spaceOf(store)
+  return session && space ? { asking, paying: { space, session } } : { asking }
 }

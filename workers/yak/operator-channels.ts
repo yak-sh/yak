@@ -1417,7 +1417,7 @@ export let handOver = async (
 ) => {
   let root = rootOf(space, from)
   let moved = handover(await store.g.read(naming(from)), from, to).map((b) =>
-    b.entity.eid == root && b.operator_session
+    b.entity.eid != root ? b : b.operator_session
       ? {
         ...b,
         operator_session: {
@@ -1425,6 +1425,8 @@ export let handOver = async (
           conversation: true,
         },
       }
+      : b.works_for
+      ? { ...b, main_conversation: {} }
       : b
   )
   if (moved.length) await store.g.apply(moved, { trusted: true })

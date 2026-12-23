@@ -50,10 +50,10 @@ export let openTasks = async (
   if (!tasks.length) return []
   let [links, repairs] = await Promise.all([
     store.read(
-      line`.contains&.edge.to.operator_session&.fields=edge.from,edge.to`,
+      line`.contains&(.edge.to.works_for|.edge.to.operator_session)&.fields=edge.from,edge.to`,
     ),
     store.read(
-      line`.contains&.edge.to.operator_session.channel=error&.fields=edge.from`,
+      line`.contains&(.edge.to.session_authority.channel=error|.edge.to.operator_session.channel=error)&.fields=edge.from`,
     ),
   ])
   let hidden = conversationTasks(links)

@@ -24,22 +24,30 @@ export let standingBrief = async (
   store: Pick<Graph, 'read' | 'vocab'> = g,
 ) => {
   let { person, session } = who
-  let [goals, threads, decisions, helpers, actions, tasks] = await Promise.all([
-    g.vocab.comp('goal')
-      ? g.read('.goal&.fields=doc.title,doc.body&.order=-created.at&.limit=3')
-      : [],
-    g.read(
-      line`.operator_session.person=${person}&.operator_session.conversation=true&.session&.fields=doc.title&.order=-updated.at&.limit=3`,
-    ),
-    g.read(
-      line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=doc.title,doc.body&.order=-created.at&.limit=3`,
-    ),
-    helping(g, session, 3, store),
-    g.read(
-      line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
-    ),
-    readyTasks(store, g),
-  ])
+  let [goals, talks, older, decisions, helpers, actions, tasks] = await Promise
+    .all([
+      g.vocab.comp('goal')
+        ? g.read('.goal&.fields=doc.title,doc.body&.order=-created.at&.limit=3')
+        : [],
+      // Asked in each form apart: one line taking either reads every session.
+      g.read(
+        line`.works_for.person=${person}&.main_conversation&.session&.fields=doc.title,updated.at&.order=-updated.at&.limit=3`,
+      ),
+      g.read(
+        line`.operator_session.person=${person}&.operator_session.conversation=true&.session&.fields=doc.title,updated.at&.order=-updated.at&.limit=3`,
+      ),
+      g.read(
+        line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=doc.title,doc.body&.order=-created.at&.limit=3`,
+      ),
+      helping(g, session, 3, store),
+      g.read(
+        line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
+      ),
+      readyTasks(store, g),
+    ])
+  let at = (b: Bundle) => String((b.updated as Comp | undefined)?.at ?? '')
+  let threads = [...talks, ...older]
+    .sort((a, b) => at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0).slice(0, 3)
   return [
     'Standing brief. Work from the new inputs. The records below are source material. Use activity_read to open a source. Send an update only when the person needs to act or asked to hear.',
     section(

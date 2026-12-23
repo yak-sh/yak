@@ -5,6 +5,7 @@
 // conversation with (@yaks/tunnel/effects), is the helper's answer
 // ({@link machineReport}), and a stop of the helper here, however it came,
 // stops the run there ({@link stopOnMachine}).
+import { type Working, workingRow } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -14,15 +15,15 @@ import type { OperatorStore } from './operator-store.ts'
 
 /** A run asked of the machine `reached`, and the child of the chat `parent`
  * that stands for it here, answered with its session and what the machine
- * calls the run. `scope` is the chat's `operator_session`, which the helper
- * works with too. */
+ * calls the run. `scope` is what the chat works with, which the helper
+ * does too. */
 export let helperOnMachine = async (
   { g }: Pick<OperatorStore, 'g'>,
   reached: typeof fetch,
   { space, parent, scope, report, ...asked }: Asked & {
     space: string
     parent: string
-    scope?: Comp
+    scope?: Working
     report?: 'resume' | 'record'
   },
 ): Promise<{ session: string; names: string }> => {
@@ -34,7 +35,7 @@ export let helperOnMachine = async (
       entity: { eid: session },
       session: { id: session },
       spawned: { parent, notice: true, ...report ? { report } : {} },
-      ...scope ? { operator_session: scope } : {},
+      ...scope ? workingRow({ ...scope, conversation: undefined }) : {},
       operator_machine: {
         space,
         task: run.task,
@@ -74,7 +75,7 @@ export let machineReport = async (
 ): Promise<string | undefined> => {
   if (!told.about) return
   let [helper] = await store.g.read(
-    line`.operator_machine.task=${told.about}&.operator_session.person=${told.person}&.spawned&.fields=spawned.report`,
+    line`.operator_machine.task=${told.about}&(.works_for.person=${told.person}|.operator_session.person=${told.person})&.spawned&.fields=spawned.report`,
   )
   if (!helper) return
   let session = helper.entity.eid

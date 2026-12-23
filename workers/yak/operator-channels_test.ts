@@ -1,3 +1,4 @@
+import { spacedAt } from '@yaks/platform/operator-root'
 import { askOperator } from './operator-testing.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { retried } from '@yaks/platform/operator-retried'
@@ -256,6 +257,7 @@ await f.store.g.apply([{
   effect: { attempts: 1, state: 'pending' },
 }], { trusted: true })
 let reopened = operatorMemory(f.raw)
+spacedAt(reopened, f.space.eid)
 handleChannels(operatorOf(reopened, f.env, model, f.dir), f.env)
 await drain(reopened)
 let recovered = await answerOf(reopened, pending)

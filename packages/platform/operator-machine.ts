@@ -7,6 +7,7 @@
 // is @yaks/model/machine's; the tunnel itself is @yaks/tunnel's. The host
 // lends what only it has: its directory, the call through a tunnel, the
 // hosted model, and the accounting each leg is asked through.
+import { workingAt } from './operator-working.ts'
 import { type Comp, type Graph, identityEid, mint } from '@yaks/graph'
 import { type Model, ModelError, type Request, windows } from '@yaks/model'
 import {
@@ -27,7 +28,7 @@ import { reached } from '@yaks/workerd/hops'
 import type { Seat } from './directory-decisions.ts'
 import type { Role, Space } from './directory-types.ts'
 import { personaFor } from './operator-model.ts'
-import { payerOf } from './operator-root.ts'
+import { payingOf } from './operator-root.ts'
 import { cameBy, UNASKED } from './operator-source.ts'
 
 type Tunneled = Pick<Space, 'eid' | 'tunnel' | 'tunnelTrashed'>
@@ -134,6 +135,7 @@ export type At = (session?: string, only?: boolean) => Reached
  *       get: () =>
  *         Promise.resolve([{ using: { provider: identityEid('provider', [provider]) } }]),
  *     } as never,
+ *     own: () => 'a',
  *     dir: () => ({ seat: () => Promise.resolve({ role: 'owner' }) }) as never,
  *     admin: () => Promise.resolve(admin),
  *     reach: () => Promise.resolve(on ? fetch : null),
@@ -147,8 +149,10 @@ export type At = (session?: string, only?: boolean) => Reached
  * equal(await first(false, false)(space, 'ada', true)(), undefined)
  * ```
  */
-export let machinesOf = ({ g, dir, admin, reach, mine }: {
+export let machinesOf = ({ g, own, dir, admin, reach, mine }: {
   g: Graph
+  /** the space the store `g` is */
+  own: () => string | undefined | Promise<string | undefined>
   dir: () => {
     at: (space: string) => Promise<Space | null>
     seats: (person: string, role: 'owner') => Promise<Seat[]>
@@ -179,13 +183,11 @@ export let machinesOf = ({ g, dir, admin, reach, mine }: {
     // is asked, so a session is never answered by a machine its person has no
     // claim to.
     at: async (session, only = false) => {
-      let [row] = session ? await g.get([session], ['operator_session']) : []
-      let o = comp(row, 'operator_session') as
-        | { space: string; person: string }
-        | undefined
-      let space = o ? await dir().at(o.space) : undefined
-      if (!session || !o || !space || space.trashed) return null
-      return (only ? local : reach)(space, o.person, () => topOf(g, session))
+      let person = session && (await workingAt(g, session))?.person
+      let at = person && await own()
+      let space = at ? await dir().at(at) : undefined
+      if (!session || !person || !space || space.trashed) return null
+      return (only ? local : reach)(space, person, () => topOf(g, session))
     },
     serves: (space, person) => async (from) =>
       !!await (from == MACHINE_ONLY ? local : reach)(space, person),
@@ -237,7 +239,7 @@ export let machineSteps = (
   let sized = lends.map(({ model, context }) => ({ name: model, context }))
   let step = (only: boolean): Model => async (req) => {
     let session = only
-      ? (await payerOf({ g }, req.call)).paying?.session
+      ? (await payingOf(g, req.call)).session
       : await sessionOf(g, req.call)
     let fetch = reached('machine', await at(session, only))
     if (!fetch) {

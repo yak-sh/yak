@@ -1,3 +1,4 @@
+import { workingFrom } from '@yaks/platform/operator-working'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -106,8 +107,8 @@ test('helper_spawn returns a queued child of the caller chat; its passive report
   assertEquals((pending.spawned as Comp).parent, parent)
   assertEquals((pending.spawned as Comp).notice, true)
   assertEquals((pending.doc as Comp).title, 'Tuesday schedule check')
-  assertEquals((finished.operator_session as Comp).person, person)
-  assertEquals((finished.operator_session as Comp).administrative, undefined)
+  assertEquals(workingFrom(finished)?.person, person)
+  assertEquals(workingFrom(finished)?.administrative, undefined)
   assertEquals(reports.length, 1)
   assertEquals((reports[0].notice as Comp).child, helper)
   assertStringIncludes(

@@ -1010,6 +1010,13 @@
         }
       }
     },
+    "main_conversation": {
+      "$id": "urn:uuid:3033f53b-ff61-45df-adcd-8415e24eef8f",
+      "component": true,
+      "type": "object",
+      "description": "on a session: the one conversation its person (`works_for`) has with the agent here, which every channel's words go to. Never on a helper of it.",
+      "properties": {}
+    },
     "spawned": {
       "$id": "urn:uuid:891fbbf5-3815-4389-bcf7-3304126ed537",
       "component": true,

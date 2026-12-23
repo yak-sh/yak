@@ -33,7 +33,7 @@ let work = parse(
 // among them: what was said is searched as `messages`. These are the two
 // ways a conversation has an owner.
 let conversations = parse(
-  '(.operator_session|.spawned)&.doc.title&.fields=doc.title',
+  '(.works_for|.operator_session|.spawned)&.doc.title&.fields=doc.title',
 )
 let messages = parse(
   line`.entry&.content&${sub(MESSAGES)}&${

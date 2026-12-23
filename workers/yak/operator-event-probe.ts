@@ -41,7 +41,8 @@ export let begun = (k: At, space: string, person: string) =>
     bundles: [{
       entity: { eid: rootOf(space, person) },
       session: {},
-      operator_session: { space, person, conversation: true },
+      works_for: { person },
+      main_conversation: {},
     }],
   })
 

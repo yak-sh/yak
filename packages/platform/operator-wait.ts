@@ -70,7 +70,7 @@ export let resumeWaiting = async (
   { person, except }: { person?: string; except?: string } = {},
 ) => {
   let scope = person
-    ? line`&.entry.session.operator_session.person=${person}`
+    ? line`&(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})`
     : line``
   let rows = await g.read(
     line`.ask&.provisional.resume_on=${on}${sub(scope)}&.fields=entry.session`,

@@ -486,11 +486,11 @@ await receive(replyStore, {
 }, 'reply isolation')
 await drain(replyStore)
 let restricted = replySeen.splice(0)
-let sessions = await replyStore.g.read('.operator_session')
+let sessions = await replyStore.g.read('.works_for')
 await replyStore.g.apply(
   sessions.map((row) => ({
     entity: row.entity,
-    operator_session: { channel: null },
+    session_authority: { channel: null },
   })),
   { trusted: true },
 )

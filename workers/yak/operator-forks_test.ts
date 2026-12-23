@@ -1,3 +1,4 @@
+import { workingFrom } from '@yaks/platform/operator-working'
 import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -128,8 +129,8 @@ let adminAsk = asked.at(-1)!
 test('an outside chat inherits the main context and continues privately with caller permissions', () => {
   assertEquals((chat.spawned as Comp).parent, main.session)
   assertEquals((chat.spawned as Comp).quiet, CHAT_QUIET)
-  assertEquals((chat.operator_session as Comp).person, person)
-  assertEquals((chat.operator_session as Comp).administrative, undefined)
+  assertEquals(workingFrom(chat)?.person, person)
+  assertEquals(workingFrom(chat)?.administrative, undefined)
   assertStringIncludes(JSON.stringify(firstAsk.items), 'blue notebook')
   assertStringIncludes(JSON.stringify(continued.items), 'Check my notes.')
   // Signed in as the person, its words are theirs, with their role.

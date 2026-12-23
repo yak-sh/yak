@@ -73,7 +73,7 @@ let messages = async (g: Graph, eids: string[]): Promise<Bundle[]> => {
     if (!bare.length) continue
     links.push(
       ...await g.read(
-        line`.contains&.edge.to=${bare}&.edge.from.operator_session&.fields=edge.from,edge.to`,
+        line`.contains&.edge.to=${bare}&(.edge.from.works_for|.edge.from.operator_session)&.fields=edge.from,edge.to`,
       ),
     )
   }

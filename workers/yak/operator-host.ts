@@ -1,4 +1,5 @@
 import type { Inspected, Inspecting } from '@yaks/platform/operator-inspect'
+import { workingFrom, WORKS } from '@yaks/platform/operator-working'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
@@ -172,9 +173,9 @@ let personOf = async (store: Store, entries: Bundle[], named: Named) => {
   let sessions = await store.g.get(
     [...new Set(entries.map((b) => String(comp(b, 'entry')?.session ?? '')))]
       .filter(Boolean),
-    ['operator_session'],
+    WORKS,
   )
-  let person = sessions.map((b) => comp(b, 'operator_session')?.person)
+  let person = sessions.map((b) => workingFrom(b)?.person)
     .find(Boolean)
   return person ? await named(String(person)) : null
 }
@@ -962,11 +963,13 @@ let conversationsOf = async (
       ? [{ root, title: CONVERSATION }]
       : []
   }
-  let held = (await store.g.read('.operator_session ?spawned')).filter((b) =>
-    !b.spawned && (comp(b, 'operator_session')!.conversation ||
-      b.entity.eid ==
-        rootOf(space, String(comp(b, 'operator_session')!.person)))
-  )
+  let held = (await store.g.read(
+    '(.works_for|.operator_session) ?works_for ?operator_session ?main_conversation ?spawned',
+  )).filter((b) => {
+    let o = workingFrom(b)
+    return !b.spawned &&
+      (o?.conversation || b.entity.eid == rootOf(space, String(o?.person)))
+  })
   return await Promise.all(held.map(async (b) => ({
     root: b.entity.eid,
     title: await whose(b, everyone),
@@ -975,7 +978,7 @@ let conversationsOf = async (
 
 // What the admin calls a person's conversation: whose it is.
 let sessionName = (session: Bundle, named: Named) =>
-  named(String(comp(session, 'operator_session')?.person ?? ''))
+  named(workingFrom(session)?.person ?? '')
 
 let whose = async (session: Bundle, named: Named) =>
   `Conversation with ${await sessionName(session, named) ?? 'someone'}`
@@ -1251,7 +1254,7 @@ export let openedOf = async (
   let read = async (id: string) => {
     if (brief) {
       let [session] = await store.g.read(
-        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,operator_session.record_app,operator_session.content_app,doc.title,created.at,stalled.fault`,
+        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,works_for.person,conversation_scope.record_app,conversation_scope.content_app,operator_session.person,operator_session.record_app,operator_session.content_app,doc.title,created.at,stalled.fault`,
       )
       if (session) return { ...session, session: session.session ?? {} }
     }
@@ -1399,13 +1402,13 @@ let arriving = async (
   entries: Bundle[],
   root?: string,
 ): Promise<{ lines: Bundle[]; waiting: Bundle[] }> => {
-  let own = comp(row, 'operator_session')
+  let own = workingFrom(row)
   let person = String(own?.person ?? '')
   let record = !!(own?.record_app || own?.content_app)
   if (
     !person ||
     !record && row.entity.eid != (root ??
-          await rootAt(store, String(own?.space ?? ''), person))
+          await rootAt(store, await spaceOf(store) ?? '', person))
   ) return NOTHING
   let drawn = new Set(entries.map((b) => b.entity.eid))
   let since = String(comp(entries[0], 'created')?.at ?? '')
@@ -1607,7 +1610,7 @@ let conversationPicture = async (
     let row = found.session
     let eid = row.entity.eid
     let helper = !!row.spawned
-    let session = comp(row, 'operator_session')
+    let session = workingFrom(row)
     let record = !!(session?.record_app || session?.content_app)
     let { entries, more, ...began } = await historyOf(
       store,
@@ -1886,7 +1889,7 @@ export let frameOf = async (
   paint: Paint = paintHere,
 ) => {
   let [row] = await store.g.read(
-    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request,stalled.fault`,
+    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,works_for.person,operator_session.person,fork.request,stalled.fault`,
   )
   if (!row) return null
   // Every session is read from its own newest lines, and those past the
@@ -1937,7 +1940,7 @@ export let frameOf = async (
         ...await roomsBy(store, changed),
         ...await askedOf(store, withHelpers(entries, helpers)),
         files: await drawnFiles(store, changed),
-        ...(threaded || comp(row, 'operator_session')?.person) &&
+        ...(threaded || workingFrom(row)?.person) &&
             changed.some((b) =>
               b.intake || b.operator_call || b.call || b.output && !b.reasoning
             )
@@ -2859,14 +2862,12 @@ export type Sent = {
 let recordOf = async (store: Store, held: Held, open: string) => {
   let own = (id: string) => owns(store, id, held)
   if (!await own(open)) return
-  let [thread] = await store.g.get([open], ['operator_session', ...CAME])
-  let origin = comp(thread, 'operator_session')?.record_app
-    ? open
-    : cameOf(thread)?.resume
+  let [thread] = await store.g.get([open], [...WORKS, ...CAME])
+  let origin = workingFrom(thread)?.record_app ? open : cameOf(thread)?.resume
   if (typeof origin != 'string') return
-  let [session] = await store.g.get([origin], ['operator_session'])
+  let [session] = await store.g.get([origin], WORKS)
   return !session ||
-      comp(session, 'operator_session')?.record_app && await own(origin)
+      workingFrom(session)?.record_app && await own(origin)
     ? origin
     : undefined
 }
@@ -3335,7 +3336,9 @@ let operatorListing = async (store: Store, held: OperatorReader) => {
   }
   let [tasks, conversations, set] = await Promise.all([
     mine(q`.task ?doc .order=-created.at .limit=20`),
-    mine(q`.operator_session ?session ?updated .order=-updated.at .limit=20`),
+    mine(
+      q`(.works_for|.operator_session) !session.source ?works_for ?operator_session ?session ?updated .order=-updated.at .limit=20`,
+    ),
     wakesFor(store.g, held.person),
   ])
   return {

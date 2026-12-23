@@ -1,3 +1,4 @@
+import { spacedAt } from '@yaks/platform/operator-root'
 import { askOperator } from './operator-testing.ts'
 import { line as ql } from '@yaks/query'
 import { test, until } from '@yaks/testing'
@@ -641,6 +642,7 @@ let cut = await askOperator(dying, roundsHeld, roundsSpace, {
 void drain(resetting)
 await until(() => shown.length)
 let incarnation = operatorMemory(resetting.storage)
+spacedAt(incarnation, roundsSpace.eid)
 operate(
   incarnation,
   roundsPlatform,
@@ -701,6 +703,7 @@ void drain(acknowledged)
 let originalAsk = await generation.promise
 await seenPart.promise
 let afterReset = operatorMemory(acknowledged.storage)
+spacedAt(afterReset, roundsSpace.eid)
 operate(afterReset, roundsPlatform, resumeOptions)
 await drain(afterReset)
 let recoveredTurn = await afterReset.g.read(
@@ -756,6 +759,7 @@ let cutOff = async (finished: boolean) => {
   void drain(hung)
   await until(() => hanging)
   let reborn = operatorMemory(hung.storage)
+  spacedAt(reborn, roundsSpace.eid)
   if (finished) {
     let runs = await reborn.g.read('.effect.handler=session_tool')
     await reborn.g.apply(

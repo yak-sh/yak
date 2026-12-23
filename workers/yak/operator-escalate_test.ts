@@ -1,3 +1,4 @@
+import { workingFrom } from '@yaks/platform/operator-working'
 import { line as q } from '@yaks/query'
 import { markOf } from '@yaks/mail/sent'
 import { derivedEid } from '@yaks/graph/identity'
@@ -733,8 +734,7 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
   await service.drain()
   let [helper] = await store.g.get([investigating])
   equal((helper.spawned as { parent: string }).parent, mine)
-  equal(helper.operator_session, {
-    space: eid,
+  equal(workingFrom(helper), {
     person: investigatorOf(eid),
     channel: 'chat',
     visitor: writer,

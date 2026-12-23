@@ -22,6 +22,7 @@
 //     session answers or closes it, Shep hears it.
 //
 // A thread said signed out has nobody to carry it to.
+import { workingAt } from '@yaks/platform/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
 import { forApp, notice } from '@yaks/feedback/routing'
@@ -250,9 +251,7 @@ let deliver = async (env: Env, space: string, c: Carried) => {
 // The conversation a session of the person's works for, or null where it is
 // no Operator session here, or somebody else's.
 let conversation = async (store: Store, session: string, person: string) => {
-  let [row] = await store.g.get([session], ['operator_session'])
-  let o = row?.operator_session as Comp | undefined
-  if (!o || o.person != person) return null
+  if ((await workingAt(store.g, session))?.person != person) return null
   return await topOf(store.g, session)
 }
 

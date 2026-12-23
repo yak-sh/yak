@@ -1,6 +1,7 @@
 // Operator attachments kept before their graph rows: add their metadata in
 // bounded alarm batches. Bytes stay where they are, and a retry finds the
 // same entities. This is additive, so old code keeps reading the file lists.
+import { spaceOf } from '@yaks/platform/operator-root'
 import { line, sub } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -49,11 +50,9 @@ export let attachmentBackfill = async (
   if (store.waiting?.()) return true
   let pass: Pass = saved ? JSON.parse(saved) : {}
   if (!pass.space) {
-    let [source] = await store.g.read(
-      '(.operator_request.space|.operator_session.space)&.limit=1',
-    )
+    let [source] = await store.g.read('.operator_request.space&.limit=1')
     let eid = (source?.operator_request as Comp | undefined)?.space ??
-      (source?.operator_session as Comp | undefined)?.space
+      await spaceOf(store)
     if (eid) {
       pass.space = await directoryOf(env.STORE).at(String(eid)) ?? undefined
     }

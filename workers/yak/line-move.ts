@@ -1,6 +1,7 @@
 // Upgrade customer callbacks kept before their tickets named the receiving
 // number. One connection per alarm pass, through the same reconciliation as
 // a line-setting write; a failed provider call leaves its cursor unchanged.
+import { spaceOf } from '@yaks/platform/operator-root'
 import { line, sub } from '@yaks/query'
 import type { Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -16,12 +17,9 @@ type Store = {
 }
 
 // Old connections used connection.account in every writer's Operator before
-// explicit operator_line settings existed. The store's sessions name its space.
-let legacy = async (g: Graph, env: Env, cursor: string) => {
-  let [session] = await g.read(
-    '.operator_session&.limit=1&.fields=operator_session.space',
-  )
-  let space = (session?.operator_session as Comp | undefined)?.space
+// explicit operator_line settings existed.
+let legacy = async (store: Store, env: Env, cursor: string) => {
+  let space = await spaceOf(store)
   if (!space) return []
   let dir = meta(env)
   let writers = await dir.query(
@@ -50,7 +48,7 @@ export let lineBackfill = async (store: Store, env: Env): Promise<boolean> => {
       sub(cursor ? line`&.operator_line.connection>${cursor}` : line``)
     }&.order=operator_line.connection&.limit=1&.fields=operator_line.connection`,
   )
-  let old = await legacy(g, env, cursor ?? '')
+  let old = await legacy(store, env, cursor ?? '')
   let next = [
     ...rows.map((b) =>
       String((b.operator_line as Comp | undefined)?.connection ?? '')

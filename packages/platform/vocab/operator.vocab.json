@@ -889,6 +889,74 @@
         }
       }
     },
+    "session_authority": {
+      "$id": "urn:uuid:5f469def-9d71-46ac-a9b4-5f9d68579905",
+      "component": true,
+      "type": "object",
+      "description": "On a session: what the newest words it works on may do, by how they came. Rewritten as words arrive, and inherited by helpers.",
+      "properties": {
+        "channel": {
+          "$id": "urn:uuid:01bd4d0b-43ff-4ab2-9f27-1eafd8870e0d",
+          "type": "string",
+          "description": "the channel the words came by; reply channels carry no personal remote tools"
+        },
+        "confirm": {
+          "$id": "urn:uuid:bb77c476-76c2-4d89-b2bb-579633c29ee8",
+          "type": "string",
+          "description": "the number the words came from, where it is all that says who sent them (an SMS, an unverified call): privileged acts wait for a tap on a link texted to it"
+        },
+        "administrative": {
+          "$id": "urn:uuid:93f354fb-2941-4b28-a770-00ae9a4951ad",
+          "type": "boolean",
+          "description": "given by the platform's admin, acting as an owner of the space"
+        }
+      }
+    },
+    "conversation_scope": {
+      "$id": "urn:uuid:d280525b-49d8-4aa4-9f7e-b52032989723",
+      "component": true,
+      "type": "object",
+      "description": "On a session: the one thing its conversation is confined to, set when it begins and inherited by helpers.",
+      "properties": {
+        "signup": {
+          "$id": "urn:uuid:7e11273c-8173-4fe0-b7be-21b63970579e",
+          "type": "string",
+          "description": "the reply phone of a form conversation, whose tools are only sign-up operations"
+        },
+        "record_app": {
+          "$id": "urn:uuid:8f1aa9b3-ea92-4381-af04-37e403e24815",
+          "type": "string",
+          "description": "the slug of the app whose item it is about: turns the app starts use only that app's graph"
+        },
+        "content_app": {
+          "$id": "urn:uuid:13f509ec-f318-4e2e-890d-9894246460aa",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the app whose data it may edit as the person"
+        },
+        "proposal_review": {
+          "$id": "urn:uuid:8c338d6a-3015-41fe-b2d1-08732b35a431",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the pending app proposal it may review"
+        }
+      }
+    },
+    "investigation_share": {
+      "$id": "urn:uuid:3bb318d0-a9fb-4aed-b712-b89020cb0d48",
+      "component": true,
+      "type": "object",
+      "description": "On a session looking into an odd request: whose share of the space's budget it spends (./operator-odd.ts).",
+      "properties": {
+        "visitor": {
+          "$id": "urn:uuid:d3fec320-50ea-4db8-a49a-af183bc10d9e",
+          "type": "string",
+          "description": "the visitor who reported it, who holds no seat"
+        }
+      }
+    },
     "operator_session": {
       "$id": "urn:uuid:bab36758-4e26-4ce1-a718-c5e8561c7214",
       "component": true,

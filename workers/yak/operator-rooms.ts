@@ -8,6 +8,7 @@
 // is theirs. A room the space hears in full (`chat_hears`) needs neither:
 // all of it is already in its conversation.
 
+import { workingFrom, WORKS } from '@yaks/platform/operator-working'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
@@ -163,14 +164,14 @@ export let takenBy = async (g: Graph, eids: string[]) => {
       }),
     ),
   ]
-  let rows = await rowsAt(g, sessions, ['operator_session'])
+  let rows = await rowsAt(g, sessions, WORKS)
   let person = new Map(
     sessions.map((
       s,
       i,
     ) => [
       s,
-      String(comp(rows[i], 'operator_session').person ?? ''),
+      workingFrom(rows[i])?.person ?? '',
     ]),
   )
   return new Map(eids.flatMap((eid, i) => {

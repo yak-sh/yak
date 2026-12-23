@@ -646,6 +646,8 @@
     "./token": "./token.ts",
     "./operator-escalation-move": "./operator-escalation-move.ts",
     "./operator-summary-move": "./operator-summary-move.ts",
+    "./operator-working": "./operator-working.ts",
+    "./operator-session-move": "./operator-session-move.ts",
     "./operator-odd": "./operator-odd.ts",
     "./operator-root": "./operator-root.ts",
     "./operator-route": "./operator-route.ts",

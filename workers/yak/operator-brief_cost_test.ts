@@ -18,7 +18,7 @@ let sqlite = storage(driver, operatorVocab, {
 })
 sqlite.install()
 let store = operatorMemory(sqlite)
-let space = id(), person = id()
+let person = id()
 
 // A conversation that started `n` helpers which answered, and one before
 // them still working.
@@ -60,7 +60,8 @@ let talk = async (n: number) => {
     {
       entity: { eid: conversation },
       session: {},
-      operator_session: { space, person, conversation: true },
+      works_for: { person },
+      main_conversation: {},
     },
     ...helper('Still working', false),
   ], { trusted: true })

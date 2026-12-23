@@ -212,7 +212,7 @@ test("a member's text to the space's number is theirs to their own Operator, wit
   ok(offered(2).includes('unrelated'))
   ok(!tools(2).some((t) => t.startsWith('signup_')))
   equal(asked(member).length, 1)
-  ok((await store.g.get([rootOf(spaceId, member)]))[0]?.operator_session)
+  ok((await store.g.get([rootOf(spaceId, member)]))[0]?.works_for)
   equal(memberTexts, ['+12695550100: Which form would you like?'])
 })
 
@@ -367,7 +367,7 @@ test("a viewer's text reads only their reach and offers sign-up without writer t
   }
   equal(registrations[0].person, viewer)
   equal(registrations[0].phone, '+12695550144')
-  ok(viewerRoot?.operator_session)
+  ok(viewerRoot?.works_for)
   equal(
     viewerText,
     '+12695550144: Sunday service is at ten. You can sign up for Sunday school.',

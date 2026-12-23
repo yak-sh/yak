@@ -1,5 +1,6 @@
 // A conversation a yaks.app bug stopped is taken up again once the bug is
 // fixed, once, and its turn decides what its person hears of it.
+import { workingFrom } from '@yaks/platform/operator-working'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -144,8 +145,8 @@ test('a fixed app record turn resumes its own thread and answers the saved reque
     store.g.get([thread]),
   ])
   assertEquals((request[0].operator_arrival as Comp).session, thread)
-  assertEquals((session[0].operator_session as Comp).record_app, app)
-  assertEquals((session[0].operator_session as Comp).channel, 'page')
+  assertEquals(workingFrom(session[0])?.record_app, app)
+  assertEquals(workingFrom(session[0])?.channel, 'page')
   assertStringIncludes(heard.at(-1)!, words)
   let status = (await recordStatuses(store.g, [thread])).get(thread)
   assertEquals([status?.request, status?.state, status?.summary], [

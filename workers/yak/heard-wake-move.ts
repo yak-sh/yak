@@ -8,6 +8,7 @@
 // read is marked too: a tap the person didn't need costs less than an act a
 // stranger scheduled. The pass runs once a store from the Builder's alarm,
 // beside the store's other passes, and says what it checked and marked.
+import { cameThrough } from '@yaks/platform/operator-working'
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -71,8 +72,11 @@ let channelOf = async (g: Graph, session: string, lines: Bundle[]) => {
   let words = lines.findLast(given)
   let name = comp(words, 'channel')?.name
   if (name) return String(name)
-  let [row] = await g.get([session], ['operator_session'])
-  return String(comp(row, 'operator_session')?.channel ?? '')
+  let [row] = await g.get([session], [
+    'session_authority',
+    'operator_session',
+  ])
+  return cameThrough(row) ?? ''
 }
 
 /** Each `wake_set` call kept in the store, by the short id of the wake its

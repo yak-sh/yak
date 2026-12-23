@@ -17,6 +17,8 @@
 // this store hearing its own (`ownCommits`), so it looks a beat later and
 // rests until the next. The tools are the Operator's published ones; their
 // names and schemas are kept (M-37853).
+import { workingFrom, workingRow } from '@yaks/platform/operator-working'
+import { spaceOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
 import { short } from '@yaks/id'
@@ -495,7 +497,7 @@ let failed = async (
   error: string,
   give: Give,
 ) => {
-  let ask = row.operator_session as Ask
+  let ask = workingFrom(row) as Ask
   let wake = (row.occurrence as { wake: string }).wake
   let id = derivedEid(`operator-work-failed|${row.entity.eid}`)
   if ((await store.g.get([inputOf(id)], ['entry']))[0]?.entry) return
@@ -504,7 +506,7 @@ let failed = async (
     request: 'operator scheduled work',
     schedule: wake,
     run: row.entity.eid,
-    space: ask.space,
+    space: await spaceOf(store),
   })
   await give(
     { person: ask.person, channel: 'wake', about: wake },
@@ -621,7 +623,7 @@ export let fired = async (
     },
     with: {
       session: {},
-      operator_session: ask,
+      ...workingRow(ask),
       doc: { title: `Scheduled work: ${at}` },
     },
     by: space,

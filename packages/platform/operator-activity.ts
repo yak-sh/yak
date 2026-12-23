@@ -390,10 +390,10 @@ export let operatorActivity = async (
         line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=doc.title,wake,watch.query,watch.record_only,call.args`,
       ),
       g.read(
-        line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
+        line`.occurrence&.session_authority.channel!=error&.operator_session.channel!=error&(.operator_watch.person=${person}|.works_for.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
       ),
       g.read(
-        line`.delivery&.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
+        line`.delivery&(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})&.entry.session.session_authority.channel!=error&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
       ),
       g.read(
         line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
@@ -402,12 +402,12 @@ export let operatorActivity = async (
         line`.operator_item.person=${person}&.operator_arrival.channel=texted,fixed&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
       ),
       g.read(
-        line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
+        line`(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})&.entry.session.session_authority.channel!=error&.entry.session.operator_session.channel!=error&!entry.session.session.source&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
       ),
       g.read(
         line`.channel.name=${
           Object.keys(GIVEN)
-        }&(.system|.channel.name=letter)&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
+        }&(.system|.channel.name=letter)&!notice&(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
       ),
     ])
   let requests = newestFirst(asked, texted).slice(0, 12)
