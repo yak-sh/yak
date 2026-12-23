@@ -13,20 +13,31 @@ let time = (s: unknown) => Date.parse(String(s))
 let claude = identityEid('provider', ['claude'])
 const NEAR = 90
 
-// Only a drop into a new window while the old one was still open is evidence
-// of a manual reset. A normal rollover or a correction in the same window
-// is not. Ignore small changes in the reported boundary.
+// A press drops the week's use while its window is still open: into a new
+// window, or to near zero inside the same one, its boundary unmoved. A normal
+// rollover comes after the window closed, and a correction in the same window
+// is a few points. Ignore small changes in the reported boundary.
+const DROP = 50
 let pressed = async (g: Graph, limit: Eid, week: Reading) => {
   let edge = new Date(time(week.resets) - 60 * 60_000).toISOString()
-  let [row] = await g.read(
-    line`.rate_reading.limit=${limit} .rate_reading.resets<${edge}
-      .rate_reading.at<${week
-      .at!} .order=-rate_reading.at .limit=1 .fields=rate_reading`,
+  let [moved, fell] = await Promise.all(
+    [
+      line`.rate_reading.resets<${edge}`,
+      line`.rate_reading.used>${week.used + DROP}`,
+    ].map(async (where) => {
+      let [row] = await g.read(
+        line`.rate_reading.limit=${limit} ${where}
+          .rate_reading.at<${week.at!}
+          .order=-rate_reading.at .limit=1 .fields=rate_reading`,
+      )
+      let prior = comp(row, 'rate_reading')
+      return time(week.at) < time(prior.resets) &&
+          Number(prior.used) > week.used
+        ? time(prior.at)
+        : undefined
+    }),
   )
-  let prior = comp(row, 'rate_reading')
-  return time(week.at) < time(prior.resets) && Number(prior.used) > week.used
-    ? time(prior.at)
-    : undefined
+  return fell ?? moved
 }
 
 let knock = async (

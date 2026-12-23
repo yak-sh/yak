@@ -67,6 +67,7 @@ let fixture = async () => {
 }
 let manual = await fixture()
 let natural = await fixture()
+let kept = await fixture()
 
 test('the operator is knocked once and an early weekly reset spends just one held reset', async () => {
   await manual.meter(before, 94, end)
@@ -83,4 +84,14 @@ test('natural weekly rollover does not spend a held reset', async () => {
   equal(await natural.knocks(), [])
   await natural.meter('2026-12-24T05:01:00Z', 1, '2026-12-31T05:00:00Z')
   equal(await natural.usedAt(), undefined)
+})
+
+test('a press that keeps the window’s end spends a held reset, a correction does not', async () => {
+  await kept.meter(before, 97, end)
+  await kept.meter('2026-12-22T12:30:00Z', 90, end)
+  equal(await kept.usedAt(), undefined)
+  await kept.meter(after, 0, end)
+  equal(await kept.usedAt(), after)
+  await kept.meter('2026-12-22T13:10:00Z', 1, end)
+  equal(await kept.usedAt('backup'), undefined)
 })
