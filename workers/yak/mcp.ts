@@ -672,8 +672,8 @@ let hears = (ctx: Ctx, rpc: Rpc) => {
     ).group,
     space: (args) => actsIn(ctx, args),
     keep: async ({ space, role }, { agent, conversation, words }) => {
-      let { operatorDoor } = await import('./build-door.ts')
-      return await operatorDoor(
+      let { storeSaid } = await import('./build-door.ts')
+      return await storeSaid(
         ctx.env,
         space,
         {
@@ -681,7 +681,6 @@ let hears = (ctx: Ctx, rpc: Rpc) => {
           role,
           ...who?.agent ? { agent: who.agent } : {},
         },
-        'said',
         { agent, conversation, words },
       )
     },
