@@ -57,7 +57,11 @@ import {
   spaceConnections,
 } from './connections.ts'
 import { addingAt, pageOf } from '@yaks/platform/connection-reads'
-import { mailbox, stamp, url as appUrl } from './directory.ts'
+import { mailbox, stamp, stamping, url as appUrl } from './directory.ts'
+import { ownerLetter } from './gallery.ts'
+import { demonstrate } from './gallery-demo.ts'
+import { letterRows } from './mail.ts'
+import * as skills from './shared-skill.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
 import { declarationOf } from './declaration.ts'
@@ -312,6 +316,7 @@ let outOf = (answer: Bundle[], space: Out['space']): Out => {
 
 let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   person: ctx.person,
+  instrument: ctx.who?.instrument,
   site: ctx.env,
   directory: ctx.dir,
   operatorRecovery: (space) => operatorRecovery(ctx.env, space),
@@ -338,6 +343,28 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
     words: async ({ space, app }) =>
       unwritten(await vocabAt(ctx.env, space, app)),
     icon: ({ space, app }) => installWarning(ctx.env, space, app),
+  },
+  gallery: {
+    stamp: stamping(ctx.env),
+    letter: async (space, app, owner, code) => {
+      let letter = await ownerLetter(ctx.env, space, app, owner, code)
+      return (at) => letterRows(letter, ctx.env, at)
+    },
+    demonstrate: async (space, app) =>
+      await demonstrate(
+        ctx,
+        space,
+        app,
+        (await import('./tools.ts')).call,
+      ),
+    skills: {
+      unpublished: (args) => skills.unpublished(ctx, args),
+      decided: (args, actor) => skills.decided(ctx, args, actor),
+      codeReviewed: (args, actor) => skills.codeReviewed(ctx, args, actor),
+      reading: (name) => skills.reading(ctx, name),
+      closest: (name) => skills.closest(ctx, name),
+      listing: (words) => skills.listing(ctx, words),
+    },
   },
   // tools.ts loads this file, so what it still holds is asked for here.
   releases: {

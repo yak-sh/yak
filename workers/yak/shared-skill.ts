@@ -24,7 +24,13 @@ import { score } from '@yaks/names'
 // a link to its source and holds none of its text. Either is reviewed before
 // it is listed.
 import type { Actor } from '@yaks/graph'
-import { NO_UPTAKE, type SkillOffer, stamp, type Uptake } from './directory.ts'
+import {
+  NO_UPTAKE,
+  type SkillOffer,
+  stamp,
+  stamping,
+  type Uptake,
+} from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   credit,
@@ -36,15 +42,14 @@ import {
 import { type Host, replyTo } from '@yaks/platform/host'
 import {
   ask,
-  door,
   expecting,
   judge,
+  ours,
   pending,
   review,
-  ticket,
   type Verdict,
-} from './gallery.ts'
-import { ours } from './gallery-demo.ts'
+} from '@yaks/platform/gallery-review'
+import { door, ticket } from './gallery.ts'
 import { mail } from './mail.ts'
 import { SLUG } from '@yaks/platform/names'
 import { reputation, reputed, standing } from './gallery-row.ts'
@@ -448,7 +453,7 @@ let askReview = async (ctx: Ctx, space: Space, skill: SkillOffer) => {
     ? await ownerLetter(ctx.env, { space, skill: pending(skill, now), owner })
     : skillReviewLetter({ space, skill, owner })
   await mail(ctx.env)(letter)
-  await ask(ctx.env, skill, now)
+  await ask(stamping(ctx.env), skill, now)
 }
 
 /** `app_publish(skill: …)`. */
@@ -612,7 +617,7 @@ export let decided = async (
   }
   expecting(skill, args.submission)
   await judge(
-    ctx.env,
+    stamping(ctx.env),
     skill,
     approve,
     actor,
@@ -656,7 +661,7 @@ export let codeReviewed = async (
   let code: Verdict = { verdict, findings: text(args.findings, 'findings') }
   let owner = at.space.title || at.space.slug
   await mail(ctx.env)(await ownerLetter(ctx.env, { ...at, owner }, code))
-  await review(ctx.env, at.skill, code, actor, null)
+  await review(stamping(ctx.env), at.skill, code, actor, null)
   return {
     text: `${name}: code review recorded (${code.verdict}); its review ` +
       "request went to yaks.app's owner",

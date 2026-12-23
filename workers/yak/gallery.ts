@@ -54,20 +54,24 @@
 // `offers()` (directory.ts) screens a trashed app and a trashed space out. So a
 // trashed app leaves the gallery the moment it is thrown away, and a restored
 // one is back where it was without asking anybody twice.
-import { short } from '@yaks/id'
 import { r2Objects } from './lib/objects.ts'
 import { mediaTypeOf, type Objects } from '@yaks/blob'
 import { blobPrefix } from './blob-key.ts'
 import { opened, seal } from '@yaks/platform/token'
-import { type Directory, type Shared, stamp, url } from './directory.ts'
+import { type Directory, type Shared, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { reputationOf, type Standing, standing } from './gallery-row.ts'
+import { reputationOf } from './gallery-row.ts'
+import {
+  standing,
+  type Submission,
+  submission,
+  type Verdict,
+} from '@yaks/platform/gallery-review'
 import { configOf, keyed, prefixOf } from './files.ts'
 import { rootOf } from '@yaks/platform/files'
-import { type Letter, letterRows } from './mail.ts'
+import { type Letter } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
-import { type Actor, type Bundle, token } from '@yaks/graph'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { asset } from './sheets.ts'
 import {
@@ -111,7 +115,6 @@ import { PICTURES } from '@yaks/platform/routes'
 import { DEMOED } from '@yaks/platform/home/demos'
 import type { Args, Ctx, Out } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
-import { Stale } from '@yaks/graph/errors'
 
 // Where the gallery lives, and where a letter's links land. What the page says
 // about itself — its title and its line — is seo.ts's, beside the same two
@@ -149,29 +152,6 @@ export type Ticket = {
   /** the published version that submission asked about */
   version?: number
 }
-
-/** One submission as a decision is bound to it: the entity, the ask's own
- * time, and the published version on review. */
-export type Submission = { eid: string; asked: string; version: number }
-
-/** The submission waiting on `shared`, or null when nothing waits. */
-export let submission = (
-  shared: Pick<Shared, 'eid' | 'gallery' | 'published'>,
-): Submission | null =>
-  standing(shared) == 'asked'
-    ? {
-      eid: shared.eid,
-      asked: shared.gallery!.askedAt,
-      version: shared.published?.version ?? 0,
-    }
-    : null
-
-/** `shared` as the ask written at `at` will leave it: what a letter sent
- * with that ask signs its tickets for, since it is written before the ask. */
-export let pending = <T extends Shared>(shared: T, at: Date): T => ({
-  ...shared,
-  gallery: { askedAt: at.toISOString(), listedAt: '' },
-})
 
 export let ticket = (shared: Shared, list: boolean, secret: string) => {
   let at = submission(shared)
@@ -239,28 +219,6 @@ export let bound = (
   return Date.parse(publishedAt) > held.signed + SKEW ? 'changed' : 'current'
 }
 
-/** Why a decision bound to `expect` cannot be made on `shared` as it reads
- * now, or null when it can: the same entity, still waiting on that very
- * submission, at that version. */
-export let unlike = (
-  shared: Pick<Shared, 'eid' | 'gallery' | 'published'>,
-  expect: Submission,
-): string | null => {
-  let now = submission(shared)
-  if (shared.eid != expect.eid && short(shared.eid) != expect.eid) {
-    return 'it is not the one submitted'
-  }
-  if (!now) return 'that submission is no longer waiting for review'
-  if (now.asked != expect.asked) {
-    return 'that submission was replaced by a newer one'
-  }
-  if (now.version != expect.version) {
-    return `it changed to version ${now.version} since version ` +
-      `${expect.version} was shown`
-  }
-  return null
-}
-
 /** What became of an ask no longer waiting, as a review link answers a press
  * on it: listed, declined, or withdrawn by its owner. Null while it waits. */
 export let settled = (
@@ -293,17 +251,6 @@ export let settled = (
 // The door the letter points at, with the ticket in hand.
 export let door = (token: string, env: Host = {}) =>
   `${siteUrl(env, REVIEW)}?t=${encodeURIComponent(token)}`
-
-// ---- what is on the row ------------------------------------------------
-
-// The one sentence every door says about where an app stands, so the tool
-// answer, the space page and the review door never tell three stories.
-export let saying = (at: Standing, env: Host = {}) =>
-  at == 'listed'
-    ? `listed in the gallery — ${siteUrl(env, PATH)}`
-    : at == 'asked'
-    ? 'awaiting gallery review'
-    : 'not in the gallery'
 
 // ---- the listing -------------------------------------------------------
 
@@ -684,8 +631,6 @@ These links work until the request is answered.`,
 
 // What an agent says of an app's code (gallery_code_review): approve or
 // reject, and what it found. The platform's owner reads it beside the app.
-export type Verdict = { verdict: 'approve' | 'reject'; findings: string }
-
 // The letter asking for a code review (`CODE_REVIEW`). It names the release
 // that would be copied, where the files are read, and the one command that
 // records the review and sends the owner's letter.
@@ -808,237 +753,27 @@ let done = (env: Host, title: string, lead: string, status = 200) =>
     { status },
   )
 
-// ---- the stamps --------------------------------------------------------
-//
-// Both words are server-owned (vocab.ts), so both go through the kernel's own
-// door (directory.ts `stamp`) rather than a person's write — a listing is the
-// platform's word about what is shared, never its own about itself.
-
-let asking = (shared: Shared, at: string): Bundle => ({
-  entity: { eid: shared.eid },
-  gallery: {
-    asked_at: at,
-    asked_version: shared.published?.version || null,
-    listed_at: null,
-    reviewed_at: null,
-    decision: null,
-    by: null,
-    via: null,
-    reason: null,
-  },
-  code_review: null,
-})
-
-export let ask = (env: Env, shared: Shared, now = new Date()) =>
-  stamp(env, { entities: [asking(shared, now.toISOString())] })
-
-/** One directory transaction records the ask and queues its letter. The
- * first caller to mark the app owns the letter, even across Worker retries. */
-export let submit = (env: Env, app: App, letter: Letter, now = new Date()) => {
-  let at = now.toISOString()
-  return stamp(env, {
-    entities: [{
-      ...asking(app, at),
-      $was: {
-        gallery: {
-          listed_at: null,
-          asked_at: token(app.gallery?.askedAt || null),
-        },
-        published: { version: token(app.published?.version ?? null) },
-      },
-    }, ...letterRows(letter, env, at)],
-  })
-}
-
-/** The decision every door writes: the review link, gallery_review, and an
- * ask that skips review. A decline clears the pending ask while retaining who
- * decided and why. It holds only while the row is as it was read: the same
- * ask, listing and version (`$was`), so of two decisions made on one read,
- * one is written and the other is refused as stale. */
-export let decision = (
-  shared: Shared,
-  approve: boolean,
-  actor: Actor,
-  reason = '',
-  now = new Date(),
-): Bundle => ({
-  entity: { eid: shared.eid },
-  gallery: {
-    asked_at: approve ? shared.gallery?.askedAt || now.toISOString() : null,
-    listed_at: approve ? now.toISOString() : null,
-    reviewed_at: now.toISOString(),
-    decision: approve ? 'approved' : 'declined',
-    by: actor.by ?? null,
-    via: actor.via ?? null,
-    reason,
-  },
-  $was: {
-    gallery: {
-      asked_at: token(shared.gallery?.askedAt || null),
-      listed_at: token(shared.gallery?.listedAt || null),
-    },
-    // Version 0 is how a row with no version reads back: nothing to hold.
-    ...shared.published?.version
-      ? { published: { version: token(shared.published.version) } }
-      : {},
-  },
-})
-
-export let decide = (
+// The platform owner's review letter (gallery.ts `letter`), with its two
+// signed answers, and the code review that preceded it when there was one.
+export let ownerLetter = async (
   env: Env,
-  shared: Shared,
-  approve: boolean,
-  actor: Actor,
-  reason = '',
-) =>
-  stamp(env, { entities: [decision(shared, approve, actor, reason)] }, {
-    actor,
-  })
-
-/** What gallery_review's `submission` argument binds a decision to, checked
- * against `shared` as it reads now: refused as a conflict when that
- * submission is no longer the one waiting (`unlike`). Unsaid, nothing is
- * bound and the explicit admin decision stands on the row as read. */
-export let expecting = (shared: Shared, raw: unknown): void => {
-  if (raw == null) return
-  let s = raw as Partial<Submission>
-  if (
-    typeof raw != 'object' || typeof s.eid != 'string' ||
-    typeof s.asked != 'string' || typeof s.version != 'number'
-  ) {
-    throw new CallError(
-      'arguments',
-      'submission is { eid, asked, version }, as the review link binds it',
-    )
-  }
-  let why = unlike(shared, s as Submission)
-  if (why) throw new CallError('conflict', `${why}. Nothing was changed.`)
-}
-
-/** `decide`, with a row that moved under it refused as a conflict: the
- * decision another door made first stands, and this one writes nothing. */
-export let judge = async (
-  env: Env,
-  shared: Shared,
-  approve: boolean,
-  actor: Actor,
-  reason = '',
+  space: Space,
+  app: App,
+  owner: string,
+  code?: Verdict,
 ) => {
-  try {
-    await decide(env, shared, approve, actor, reason)
-  } catch (e) {
-    if (!(e instanceof Stale)) throw e
-    throw new CallError(
-      'conflict',
-      'it was decided or changed while this decision was being made. ' +
-        'Nothing was changed; read it again.',
-    )
-  }
+  let secret = env.SESSION_SECRET
+  if (!secret) throw new Error('the platform cannot sign a gallery link here')
+  return letter({
+    title: app.title,
+    about: app.published?.about ?? '',
+    url: url(space, app, env),
+    owner,
+    yes: door(await ticket(app, true, secret), env),
+    no: door(await ticket(app, false, secret), env),
+    ...(code ? { code } : {}),
+  }, env)
 }
-
-/** The word off the row entirely: un-asked and un-listed at once, which is
- * what withdrawing means (`gallery: false`, app_unpublish). */
-export let drop = (env: Env, shared: Shared) =>
-  stamp(env, {
-    entities: [{
-      entity: { eid: shared.eid },
-      gallery: null,
-      code_review: null,
-    }],
-  })
-
-/** An agent's code review of the release asked about: on the shared row,
- * where a new ask or a withdrawal clears it with the ask, and on the release
- * itself (its `deploy` row), where it stays. A release that passed is one
- * another space's copy may run unsandboxed (@yaks/platform/installs
- * `vetted`, T-1857). */
-export let reviewed = (
-  shared: Shared,
-  code: Verdict,
-  actor: Actor,
-  release: string | null,
-  now = new Date(),
-): Bundle[] => {
-  let review = {
-    verdict: code.verdict,
-    findings: code.findings,
-    at: now.toISOString(),
-    by: actor.by ?? null,
-    via: actor.via ?? null,
-  }
-  return [
-    {
-      entity: { eid: shared.eid },
-      code_review: { ...review, version: shared.published?.version ?? 0 },
-    },
-    ...release ? [{ entity: { eid: release }, code_review: review }] : [],
-  ]
-}
-
-/** Store the verdict and queue the owner's letter together, only while this
- * submission still waits. A retry sees the existing verdict instead of mailing twice. */
-export let review = async (
-  env: Env,
-  shared: Shared,
-  code: Verdict,
-  actor: Actor,
-  release: string | null,
-  letter?: Letter,
-) => {
-  if (!letter) {
-    await stamp(env, { entities: reviewed(shared, code, actor, release) }, {
-      actor,
-    })
-    return
-  }
-  let [onOffer, ...onRelease] = reviewed(shared, code, actor, release)
-  try {
-    await stamp(env, {
-      entities: [
-        {
-          ...onOffer,
-          $was: {
-            gallery: {
-              asked_at: token(shared.gallery?.askedAt || null),
-              listed_at: null,
-            },
-            published: { version: token(shared.published?.version ?? null) },
-            code_review: { version: token(shared.gallery?.version ?? null) },
-          },
-        },
-        ...onRelease,
-        ...letterRows(letter, env),
-      ],
-    }, { actor })
-  } catch (e) {
-    if (!(e instanceof Stale)) throw e
-    throw new CallError(
-      'conflict',
-      'The gallery submission changed or was already reviewed. Nothing was changed.',
-    )
-  }
-}
-
-/** The platform's featured mark on something shared or on a space, or the
- * mark taken off (`gallery_feature`, T-160642). */
-export let featuring = (
-  eid: string,
-  on: boolean,
-  actor: Actor,
-  now = new Date(),
-): Bundle => ({
-  entity: { eid },
-  featured: on
-    ? {
-      at: now.toISOString(),
-      by: actor.by ?? null,
-      via: actor.via ?? null,
-    }
-    : null,
-})
-
-export let feature = (env: Env, eid: string, on: boolean, actor: Actor) =>
-  stamp(env, { entities: [featuring(eid, on, actor)] }, { actor })
 
 // ---- the doors ---------------------------------------------------------
 

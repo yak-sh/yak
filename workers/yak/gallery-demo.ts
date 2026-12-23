@@ -1,16 +1,9 @@
-import { type Directory } from './directory.ts'
+import { ours } from '@yaks/platform/gallery-review'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Args, Ctx, Out } from './tool.ts'
 
 import { DEMO } from '@yaks/platform/gallery-listings'
 export { DEMO }
-
-export let ours = async (dir: Directory, space: Space) => {
-  let meta = await dir.platform()
-  if (!meta) return false
-  let staff = new Set(await dir.owners(meta))
-  return (await dir.owners(space)).some((person) => staff.has(person))
-}
 
 export let copyOf = (apps: App[], source: App) =>
   apps.find((app) => !app.trashed && app.installed?.of == source.eid)

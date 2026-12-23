@@ -11,12 +11,12 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Directory } from './directory.ts'
 import type { App, Gallery, Space } from '@yaks/platform/directory-types'
+import { decision, submission, unlike } from '@yaks/platform/gallery-review'
 import {
   bound,
   card,
   CODE_REVIEW,
   codeReviewLetter,
-  decision,
   door,
   examples,
   found,
@@ -37,10 +37,8 @@ import {
   shotAt,
   showcase,
   type Shown,
-  submission,
   ticket,
   ticketed,
-  unlike,
 } from './gallery.ts'
 import { said } from '@yaks/platform/gallery-listings'
 import { token } from '@yaks/graph'

@@ -2,13 +2,14 @@
 // shows of the gallery, apart from gallery.ts so a page that only serves a
 // space never compiles the gallery's pages and letters (T-148886). Where its
 // own page is, is @yaks/platform/routes `pageAt`.
-import type { Shared } from './directory.ts'
 import { type Reputation, reputed } from '@yaks/platform/gallery-reputation'
 export {
   type Reputation,
   reputation,
   reputed,
 } from '@yaks/platform/gallery-reputation'
+import { type Standing, standing } from '@yaks/platform/gallery-review'
+export { type Standing, standing }
 import { createElement as h } from 'react'
 
 /** What yaks.app says of something shared, as a card or a page shows it:
@@ -29,11 +30,6 @@ export let reputationOf = (r: Reputation, first: string[] = []) =>
       )
     ),
   )
-
-export type Standing = 'listed' | 'asked' | 'no'
-
-export let standing = (shared: Pick<Shared, 'gallery'>): Standing =>
-  shared.gallery?.listedAt ? 'listed' : shared.gallery?.askedAt ? 'asked' : 'no'
 
 // The word the space page's pill wears, which is the same three states said
 // short enough to sit beside an app's name.

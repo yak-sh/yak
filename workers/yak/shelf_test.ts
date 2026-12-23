@@ -1,7 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { rows } from './directory-rows-probe.ts'
-import { listable } from './shelf.ts'
+import { listable } from '@yaks/platform/shelf'
 
 let { graph, dir } = rows()
 let seeded = await graph.apply([

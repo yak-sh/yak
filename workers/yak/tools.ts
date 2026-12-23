@@ -13,9 +13,8 @@ import {
   slug,
   titled,
 } from '@yaks/platform/address-arguments'
-import { offerRefusal } from '@yaks/platform/offer'
 import { an } from '@yaks/member/seats'
-import { appRoleRows } from './directory.ts'
+import { appRoleRows, stamping } from './directory.ts'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
@@ -176,7 +175,6 @@ import {
   mailbox,
   META,
   MODES,
-  NO_UPTAKE,
   ranked,
   RESERVED,
   url,
@@ -205,7 +203,7 @@ import {
   vetted,
 } from '@yaks/platform/installs'
 import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
-import { DEMO, demonstrate, ours } from './gallery-demo.ts'
+import { DEMO, demonstrate } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
@@ -216,30 +214,28 @@ import { metaOf } from '@yaks/platform/meta'
 // module's own body runs.
 import { tooLong } from './standing.ts'
 import { trash } from './erase.ts'
-import { listable } from './shelf.ts'
 import { meta } from './speaks.ts'
 import { subdomainBox } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
-import { integrationEid } from '@yaks/connections'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
 import {
-  codeReviewLetter,
-  door as galleryDoor,
   drop as unGallery,
   expecting,
-  feature,
   judge,
-  letter as galleryLetter,
+  ours,
   pending,
-  pictureOf,
-  review as reviewCode,
   saying,
   submission as gallerySubmission,
   submit as submitGallery,
-  ticket as ticketFor,
-  type Verdict,
+} from '@yaks/platform/gallery-review'
+import { decider as decides } from '@yaks/platform/gallery-tools'
+import {
+  codeReviewLetter,
+  ownerLetter as reviewLetter,
+  pictureOf,
 } from './gallery.ts'
+import { letterRows } from './mail.ts'
 import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
@@ -850,7 +846,7 @@ let toGallery = async (
   }
   if (skip) {
     await demonstrate(ctx, space, app, call)
-    await judge(ctx.env, app, true, skip, 'listed without review')
+    await judge(stamping(ctx.env), app, true, skip, 'listed without review')
     return saying('listed', ctx.env)
   }
   let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
@@ -858,7 +854,7 @@ let toGallery = async (
     Math.max(Date.now(), Date.parse(app.gallery?.askedAt || '') + 1 || 0),
   )
   let asking = ownedHere
-    ? await reviewLetter(ctx, space, pending(app, now), owner)
+    ? await reviewLetter(ctx.env, space, pending(app, now), owner)
     : codeReviewLetter({
       title: app.title,
       about: app.published.about,
@@ -870,7 +866,12 @@ let toGallery = async (
       submission: gallerySubmission(pending(app, now))!,
     })
   try {
-    await submitGallery(ctx.env, app, asking, now)
+    await submitGallery(
+      stamping(ctx.env),
+      app,
+      (at) => letterRows(asking, ctx.env, at),
+      now,
+    )
   } catch (e) {
     if (
       e instanceof Stale && e.comp == 'gallery' && typeof e.current == 'string'
@@ -887,88 +888,11 @@ let toGallery = async (
   return saying('asked', ctx.env)
 }
 
-// The platform owner's review letter (gallery.ts `letter`), with its two
-// signed answers, and the code review that preceded it when there was one.
-let reviewLetter = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  owner: string,
-  code?: Verdict,
-) => {
-  let secret = ctx.env.SESSION_SECRET
-  if (!secret) throw new Error('the platform cannot sign a gallery link here')
-  return galleryLetter({
-    title: app.title,
-    about: app.published?.about ?? '',
-    url: url(space, app, ctx.env),
-    owner,
-    yes: galleryDoor(await ticketFor(app, true, secret), ctx.env),
-    no: galleryDoor(await ticketFor(app, false, secret), ctx.env),
-    ...(code ? { code } : {}),
-  }, ctx.env)
-}
-
-// Who a gallery decision is recorded as (gallery.ts `decision`). The admin's
-// credential acts for whoever asked an agent to use it: `by` names that actor,
-// the platform's owner by his address when he asked for this exact act, else
-// the agent's project, and `via` the session. Unsaid, the caller and its
-// credential.
-// What `app_rate` names (T-160643): a published app or skill by its
-// published name, or an integration in the directory, with the spaces that
-// installed it and its reputation as it reads now.
-let ratable = async (ctx: Ctx, args: Args) => {
-  if (args.integration != null) {
-    let name = text(args.integration, 'integration')
-    let i = (await ctx.dir.integrations()).find((i) => i.name == name)
-    if (!i) {
-      throw refuse('missing', `${name} is not in the integration directory`)
-    }
-    return {
-      name,
-      eid: integrationEid(name),
-      installers: () => ctx.dir.integrationInstallers([i]),
-      reputation: async () => ({
-        reviewed: null,
-        ...(await ctx.dir.integrationUptakes([i])).get(name) ?? NO_UPTAKE,
-        featured: !!i.featured,
-      }),
-    }
-  }
-  let name = slug(args.name, 'name')
-  let app = await ctx.dir.offered(name)
-  let skill = app ? null : await ctx.dir.skillOffered({ name })
-  let at = app?.app.published
-    ? { shared: app.app, eid: app.app.eid, maker: app.space }
-    : skill
-    ? { shared: skill.skill, eid: skill.skill.eid, maker: skill.space }
-    : null
-  if (!at) {
-    throw refuse(
-      'missing',
-      `nothing is published as ${name} — app_published lists what is on offer`,
-    )
-  }
-  let { shared: what, eid, maker } = at
-  return {
-    name,
-    eid,
-    installers: () => ctx.dir.installers([{ of: eid, maker: maker.eid }]),
-    reputation: async () =>
-      reputation(what, await ctx.dir.uptake(eid, maker.eid), maker),
-  }
-}
-
-let decider = async (ctx: Ctx, args: Args): Promise<Actor> => {
-  let by = args.by == null ? ctx.person : text(args.by, 'by')
-  if (by.includes('@')) {
-    let person = await ctx.dir.personAt(by.toLowerCase())
-    if (!person) throw refuse('missing', `nobody on yaks.app is ${by}`)
-    by = person
-  }
-  let via = args.via == null ? ctx.who?.instrument : text(args.via, 'via')
-  return { by, ...(via ? { via } : {}) }
-}
+let decider = (ctx: Ctx, args: Args): Promise<Actor> =>
+  decides(
+    { directory: ctx.dir, person: ctx.person, instrument: ctx.who?.instrument },
+    args,
+  )
 
 // `review: false` beside `gallery: true`: the ask lists the app at once, with
 // no letter. Only the platform admin may, and an agent holding that credential
@@ -4308,8 +4232,6 @@ export type Listed = {
   machine?: true
 }
 
-let STARS = { type: 'integer', minimum: 1, maximum: 5 }
-
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
 // The Worker capabilities for app operations that still depend on its host.
@@ -5921,7 +5843,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       if (show) {
         shown = await toGallery(ctx, space, now, skip)
       } else if (show == false && onGallery(now) != 'no') {
-        await unGallery(ctx.env, now)
+        await unGallery(stamping(ctx.env), now)
         shown = saying('no', ctx.env)
       }
       return {
@@ -6466,104 +6388,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       }
     },
   },
-  app_unpublish: {
-    run: async (ctx, args) => {
-      if (args.skill != null) return await shared.unpublished(ctx, args)
-      let { space, app, who } = await ownsApp(ctx, args)
-      if (!app.published) {
-        throw refuse('conflict', `${space.slug}/${app.slug} is not published`)
-      }
-      // Withdraw the listing and its sample with the offer itself. The
-      // sample store can be emptied independently after the commit.
-      let was = onGallery(app)
-      await ctx.dir.stamp({
-        entities: [{
-          entity: { eid: app.eid },
-          published: null,
-          ...sampleOrder(null),
-          gallery: null,
-          code_review: null,
-        }],
-      }, vouched(who))
-      return {
-        text: `${app.published.name} is no longer offered — whoever ` +
-          'installed it keeps their copy, data and all' +
-          (was == 'listed'
-            ? ', and it is off the gallery. Putting it back is app_publish ' +
-              'again with gallery: true, which asks yaks.app once more'
-            : was == 'asked'
-            ? ', and the gallery ask is withdrawn'
-            : ''),
-        space,
-      }
-    },
-  },
-  app_published: {
-    run: async (ctx, args) => {
-      if (args.name != null) {
-        let name = text(args.name, 'name')
-        let one = await shared.reading(ctx, name)
-        if (!one) {
-          let names = await shared.closest(ctx, name)
-          let detail = names.length
-            ? 'Closest skills: ' + names.map((name) =>
-              `app_published ${JSON.stringify({ name })}`
-            ).join(', ') + '.'
-            : 'List published offers with app_published {}.'
-          throw new CallError(
-            'missing',
-            'No skill has that published name.',
-            `${JSON.stringify(name)}. ${detail}`,
-          )
-        }
-        // A published skill's instructions are its maker's words (T-1883).
-        return { text: one, heard: true }
-      }
-      // One offer per app: an owner's own re-offered copy stands for the
-      // offer it came from (shelf.ts).
-      let offers = await listable(
-        await ctx.dir.offers(),
-        (s) => ctx.dir.owners(s),
-      )
-      // What yaks.app says of each, as its page and the gallery say it.
-      let uptakes = await ctx.dir.uptakes(
-        offers.map(({ space, app }) => ({ of: app.eid, maker: space.eid })),
-      )
-      let line = ({ space, app }: (typeof offers)[number]) =>
-        `- ${app.published!.name} v${app.published!.version} — ` +
-        `${app.title}${
-          app.published!.about ? `: ${app.published!.about}` : ''
-        } (from ${space.slug}/${app.slug}, installs as ${app.slug}, ` +
-        `published ${app.published!.at.slice(0, 10)}; ${
-          app.published!.price ? `${priceTag(app.published!.price)}; ` : ''
-        }${
-          reputed(
-            reputation(app, uptakes.get(app.eid) ?? NO_UPTAKE, space),
-          ).join('; ')
-        })`
-      // Every word said, anywhere in the line the reader is about to see:
-      // the gallery is a list of a few dozen sentences, so the search is the
-      // sentences themselves rather than an index to keep in step with them.
-      let words = typeof args.words == 'string'
-        ? args.words.toLowerCase().split(/\s+/).filter(Boolean)
-        : []
-      let found = offers.map((o) => ({ o, said: line(o).toLowerCase() }))
-        .filter(({ said }) => words.every((w) => said.includes(w)))
-        .map(({ o }) => line(o))
-        .concat(await shared.listing(ctx, words))
-      return {
-        text: found.length
-          ? found.join('\n')
-          : words.length
-          ? `nothing published says ${words.join(' ')} — ` +
-            'app_published with no words lists every offer'
-          : 'nothing is published yet',
-        // Each listing's name, title and about are its maker's words, from
-        // any space (T-1883).
-        ...found.length ? { heard: true } : {},
-      }
-    },
-  },
   app_install: {
     run: async (ctx, args) => {
       let name = slug(args.name, 'name')
@@ -7001,176 +6825,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
           } — everything it had saved is still there` + asked.said + out.said +
           (waits ? `. ${waits}` : ''),
         space,
-      }
-    },
-  },
-  gallery_review: {
-    run: async (ctx, args) => {
-      if (args.skill != null) {
-        return await shared.decided(ctx, args, await decider(ctx, args))
-      }
-      if (!await admin(ctx)) {
-        throw refuse('access', 'gallery review is the platform admin’s act')
-      }
-      let name = text(args.app, 'app')
-      let at = (await ctx.dir.offers()).find(({ space, app }) =>
-        `${space.slug}/${app.slug}` == name
-      )
-      if (!at) throw refuse('missing', await offerRefusal(ctx.dir, name))
-      if (!at.app.gallery?.askedAt && !at.app.gallery?.reviewedAt) {
-        throw refuse('conflict', `${name} has no gallery submission`)
-      }
-      let approve = args.decision == 'approve'
-      if (!approve && args.decision != 'decline') {
-        throw refuse('arguments', 'decision is approve or decline')
-      }
-      expecting(at.app, args.submission)
-      if (approve) await demonstrate(ctx, at.space, at.app, call)
-      await judge(
-        ctx.env,
-        at.app,
-        approve,
-        await decider(ctx, args),
-        typeof args.reason == 'string' ? args.reason : '',
-      )
-      return {
-        text: `${name}: ${
-          approve
-            ? saying('listed', ctx.env)
-            : 'declined; the app stays published'
-        }`,
-      }
-    },
-  },
-  gallery_feature: {
-    run: async (ctx, args) => {
-      if (!await admin(ctx)) {
-        throw refuse('access', 'featuring is the platform admin’s act')
-      }
-      let on = flag(args.featured, 'featured')
-      let named = (['app', 'skill', 'integration', 'space'] as const)
-        .filter((k) => args[k] != null)
-      if (named.length != 1) {
-        throw refuse(
-          'arguments',
-          'name one of app, skill, integration or space to feature',
-        )
-      }
-      let what = named[0]
-      let name = text(args[what], what)
-      let eid = what == 'app'
-        ? (await ctx.dir.offers()).find(({ space, app }) =>
-          `${space.slug}/${app.slug}` == name
-        )?.app.eid
-        : what == 'skill'
-        ? (await ctx.dir.skillOffered({ name }))?.skill.eid
-        : what == 'integration'
-        ? (await ctx.dir.integrations()).some((i) => i.name == name)
-          ? integrationEid(name)
-          : undefined
-        : (await ctx.dir.space(name))?.eid
-      if (!eid) {
-        throw refuse(
-          'missing',
-          what == 'space'
-            ? `no space is called ${name}`
-            : what == 'integration'
-            ? `${name} is not in the integration directory`
-            : what == 'app'
-            ? await offerRefusal(ctx.dir, name)
-            : `${name} is not on offer`,
-        )
-      }
-      await feature(ctx.env, eid, on, await decider(ctx, args))
-      return {
-        text: `the ${what} ${name} ${
-          on ? 'is featured' : 'is no longer featured'
-        } on yaks.app`,
-      }
-    },
-  },
-  app_rate: {
-    run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
-      let stars = Number(args.stars)
-      if (!integerIn(stars, STARS)) {
-        throw refuse(
-          'arguments',
-          `stars is a whole number from ${STARS.minimum} to ${STARS.maximum}`,
-        )
-      }
-      let why = args.why == null ? undefined : text(args.why, 'why')
-      if ((args.name == null) == (args.integration == null)) {
-        throw refuse('arguments', 'name one of name or integration to rate')
-      }
-      let rated = await ratable(ctx, args)
-      await ctx.dir.rate(rated.eid, space.eid, stars, why, vouched(who))
-      let installed = (await rated.installers()).get(rated.eid)?.has(space.eid)
-      return {
-        text: `rated ${rated.name} ${stars} of 5 for ${space.slug}` +
-          (installed
-            ? ''
-            : `; kept, and counted once ${space.slug} installs it`) +
-          `. What yaks.app says of it: ${
-            reputed(await rated.reputation()).join('; ')
-          }`,
-        space,
-      }
-    },
-  },
-  gallery_code_review: {
-    run: async (ctx, args) => {
-      if (args.skill != null) {
-        return await shared.codeReviewed(ctx, args, await decider(ctx, args))
-      }
-      if (!await admin(ctx)) {
-        throw refuse('access', 'a gallery code review is the platform admin’s')
-      }
-      let name = text(args.app, 'app')
-      let at = (await ctx.dir.offers()).find(({ space, app }) =>
-        `${space.slug}/${app.slug}` == name
-      )
-      if (!at) throw refuse('missing', await offerRefusal(ctx.dir, name))
-      if (onGallery(at.app) != 'asked') {
-        throw refuse('conflict', `${name} is not waiting for gallery review`)
-      }
-      if (await ours(ctx.dir, at.space)) {
-        throw refuse(
-          'conflict',
-          `${name} is one of ours, so its review went to yaks.app's owner ` +
-            'with no code review',
-        )
-      }
-      expecting(at.app, args.submission)
-      if (
-        at.app.gallery?.version === at.app.published?.version &&
-        at.app.gallery?.version != null
-      ) {
-        return {
-          text: `${name}: code review already recorded for this release`,
-        }
-      }
-      let verdict = args.verdict
-      if (verdict !== 'approve' && verdict !== 'reject') {
-        throw refuse('arguments', 'verdict is approve or reject')
-      }
-      let code: Verdict = {
-        verdict,
-        findings: text(args.findings, 'findings'),
-      }
-      let owner = at.space.title || at.space.slug
-      let release = await ctx.dir.deployAt(at.app, at.app.published!.version)
-      await reviewCode(
-        ctx.env,
-        at.app,
-        code,
-        await decider(ctx, args),
-        release?.eid ?? null,
-        await reviewLetter(ctx, at.space, at.app, owner, code),
-      )
-      return {
-        text: `${name}: code review recorded (${code.verdict}); its review ` +
-          "request went to yaks.app's owner",
       }
     },
   },
