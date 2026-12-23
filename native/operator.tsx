@@ -224,28 +224,17 @@ let Drawing = (
     {
       as: 'main',
       onClick: async (e: Event) => {
-        let button = (e.target as Element).closest?.(
-          '[data-archive-entries], [data-intake-retry]',
-        )
+        let button = (e.target as Element).closest?.('[data-intake-retry]')
         if (!button) return
         let request = button.getAttribute('data-intake-retry')
         try {
-          let r = await fetch(`${at}?${request ? 'retry' : 'archive'}=1`, {
+          let r = await fetch(`${at}?retry=1`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(
-              request ? { request } : {
-                ids: button.getAttribute('data-archive-entries')!.split(','),
-                restore: button.getAttribute('data-restore') == 'true',
-              },
-            ),
+            body: JSON.stringify({ request }),
           })
           if (!r.ok) {
-            throw new Error(
-              request
-                ? 'Message saved. Retry not confirmed. Try again.'
-                : 'These entries could not be changed. Try again.',
-            )
+            throw new Error('Message saved. Retry not confirmed. Try again.')
           }
           reread()
         } catch (e) {
