@@ -49,9 +49,58 @@ export let declined = (nav: {
   globalPrivacyControl?: boolean
 }): boolean => nav.doNotTrack == '1' || nav.globalPrivacyControl == true
 
-/** Whether a page at `path` is one a site never records. */
+/** Whether a path matches a skipped prefix. `*` matches one path segment. */
 export let skipped = (path: string, skip: string[] = []): boolean =>
-  skip.some((p) => path == p || path.startsWith(p.endsWith('/') ? p : p + '/'))
+  skip.some((prefix) => {
+    let parts = path.split('/')
+    return prefix.replace(/\/$/, '').split('/').every((part, i) =>
+      part == '*' ? !!parts[i] : part == parts[i]
+    )
+  })
+
+let META = 4
+let CREDENTIAL =
+  /[?&#](?:t|token|code|link|access_token|id_token|refresh_token|otp)=/i
+
+let withoutQuery = (url: string): string => url.split(/[?#]/, 1)[0]
+
+// The recorder's location has no reason to carry queries or fragments.
+// Other strings may carry URL attributes (including inside a snapshot or
+// CSS). Drop the whole string when it carries a credential parameter rather
+// than risk keeping the tail of a compound attribute (e.g. srcset).
+let carriesCredential = (value: string): boolean => {
+  try {
+    if (CREDENTIAL.test(decodeURIComponent(value).replaceAll('&amp;', '&'))) {
+      return true
+    }
+  } catch { /* a literal percent need not make a string a URL */ }
+  return CREDENTIAL.test(value.replaceAll('&amp;', '&'))
+}
+
+let stripLinks = (root: object): void => {
+  let pending = [root as Record<string, unknown>]
+  while (pending.length) {
+    let at = pending.pop()!
+    for (let [key, value] of Object.entries(at)) {
+      if (typeof value == 'string' && carriesCredential(value)) at[key] = ''
+      else if (value && typeof value == 'object') {
+        pending.push(value as Record<string, unknown>)
+      }
+    }
+  }
+}
+
+/** Keep only the location's path and remove credential URLs from event data. */
+export let withoutCredentials = <E extends { timestamp: number }>(
+  event: E,
+): E => {
+  let meta = event as E & { type?: number; data?: { href?: unknown } }
+  if (meta.type == META && typeof meta.data?.href == 'string') {
+    meta.data.href = withoutQuery(meta.data.href)
+  }
+  stripLinks(meta)
+  return event
+}
 
 // The attributes that carry words or addresses: hidden outside `show`, as its
 // text is. An input's `value` is hidden everywhere, and so is a long `data-`

@@ -18,7 +18,7 @@ import { eidOf } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
 import { replayDoc } from './vocab.ts'
 import type { Spot, View } from './heat.ts'
-import { skipped } from './privacy.ts'
+import { skipped, withoutCredentials } from './privacy.ts'
 
 /** How long a page view's rows and events are kept. */
 export let KEEP_DAYS = 90
@@ -105,7 +105,22 @@ export let admit = (raw: unknown, skip: string[] = []): Chunk | string => {
     !Array.isArray(c.events) ||
     !c.events.every((e) => whole(e?.timestamp, 1e13))
   ) return 'events is not a list of events'
-  return c as Chunk
+  let chunk = c as Chunk
+  let { session, view, seq, path, at, width, height, page, depth, clicks } =
+    chunk
+  return {
+    session,
+    view,
+    seq,
+    path,
+    at,
+    width,
+    height,
+    page,
+    depth,
+    clicks: clicks.map(({ n, x, y }) => ({ n, x, y })),
+    events: chunk.events.map(withoutCredentials),
+  }
 }
 
 let viewOf = eidOf(replayDoc, 'replay')
@@ -198,7 +213,7 @@ export type Rows = {
 export type Keeping = { rows: Rows; objects: Pick<Objects, 'put'> }
 
 /**
- * Keep one chunk: its bytes (gzip, as they came) under `keyOf`, then its
+ * Keep one chunk: its cleaned bytes (gzip) under `keyOf`, then its
  * rows. The bytes go first, so a row never names a chunk that is not there.
  */
 export let keep = async (
@@ -244,7 +259,8 @@ export let answer = async (
   }
   let chunk = admit(raw, skip)
   if (typeof chunk == 'string') return refused(400, chunk)
-  await keep(at, chunk, gzipped ? sent : await gzip(sent))
+  let clean = new TextEncoder().encode(JSON.stringify(chunk))
+  await keep(at, chunk, await gzip(clean))
   return new Response(null, { status: 204 })
 }
 
@@ -342,7 +358,8 @@ export let eventsOf = async (
     let json = bytes && await gunzip(bytes)
     if (!json) return []
     try {
-      return (JSON.parse(new TextDecoder().decode(json)) as Chunk).events ?? []
+      return (JSON.parse(new TextDecoder().decode(json)) as Chunk).events
+        ?.map(withoutCredentials) ?? []
     } catch {
       return []
     }

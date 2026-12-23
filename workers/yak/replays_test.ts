@@ -26,20 +26,20 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
       'data-yak-replay',
     )!,
   )
-  equal(gate.skip, ['/admin'])
+  ok(gate.skip.includes('/login'))
   equal(gate.block, '[data-conversation]')
   ok(document.querySelector('[data-site-home]')?.matches(gate.show))
 
   let session = crypto.randomUUID(), view = crypto.randomUUID()
   let at = Date.now()
-  let post = async (headers: Record<string, string>) =>
+  let post = async (headers: Record<string, string>, path = '/pricing') =>
     (await k.at(k.host, gate.to, {
       method: 'POST',
       body: await gzipped({
         session,
         view,
         seq: 0,
-        path: '/pricing',
+        path,
         at,
         width: 1280,
         height: 800,
@@ -47,8 +47,27 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
         depth: 0.5,
         clicks: [{ n: 0, x: 640, y: 300 }],
         events: [
-          { type: 4, timestamp: at, data: { width: 1280, height: 800 } },
-          { type: 2, timestamp: at + 1, data: {} },
+          {
+            type: 4,
+            timestamp: at,
+            data: {
+              href:
+                'https://example.test/pricing?token=synthetic-replay-marker#code=synthetic-replay-marker',
+              width: 1280,
+              height: 800,
+            },
+          },
+          {
+            type: 2,
+            timestamp: at + 1,
+            data: {
+              node: {
+                attributes: {
+                  href: '/login/link?t=synthetic-replay-marker',
+                },
+              },
+            },
+          },
         ],
       }),
       headers: { 'content-type': 'application/gzip', ...headers },
@@ -67,6 +86,9 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
   let read = (path: string) =>
     k.at(k.host, path, { headers: { cookie: k.owner.cookie } })
   let events = `/admin/replays/events?session=${session}`
+  let same = { 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' }
+  equal(await post(same, '/login/link'), 400)
+  equal(await post(same, '/space/example/confirm/erase/example'), 400)
   equal(await (await read(events)).json(), [])
   equal(
     await post({ 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' }),
@@ -83,7 +105,10 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
     events,
   )
   ok(played.document.querySelector('script[src*="_replay-view"]'))
-  equal((await (await read(events)).json()).length, 2)
+  let stored = await (await read(events)).json()
+  equal(stored.length, 2)
+  equal(stored[0].data.href, 'https://example.test/pricing')
+  ok(!JSON.stringify(stored).includes('synthetic-replay-marker'))
   let mapped = parseHTML(
     await (await read('/admin/replays/heatmap?path=%2Fpricing&on=desktop'))
       .text(),

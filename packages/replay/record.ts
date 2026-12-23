@@ -19,6 +19,7 @@ import {
   scrub,
   shows,
   skipped,
+  withoutCredentials,
 } from './privacy.ts'
 import type { Chunk, Click } from './mod.ts'
 
@@ -95,7 +96,9 @@ export let record = (r: Recording): void => {
   begin()
   let stop = rrweb({
     emit: (e: eventWithTime) =>
-      void events.push(scrub(e as eventWithTime & Recorded, shownAt)),
+      void events.push(
+        withoutCredentials(scrub(e as eventWithTime & Recorded, shownAt)),
+      ),
     maskAllInputs: true,
     maskTextSelector: '*',
     maskTextFn: masking(r.show),

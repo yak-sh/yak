@@ -82,7 +82,14 @@ export let interaction = (env: Host, names = NAMES, base?: string) =>
 export let REPLAY = {
   show: '[data-site-home], [data-replay-show]',
   block: '[data-conversation]',
-  skip: ['/admin'],
+  skip: [
+    '/admin',
+    '/login',
+    '/invite',
+    '/oauth',
+    '/space/*/confirm',
+    '/space/*/delete',
+  ],
 }
 
 /** The share of tabs recorded. Every one, while there are this few. */
