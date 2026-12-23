@@ -28,6 +28,11 @@ import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { opensItem, openTasks } from '@yaks/platform/operator-tasks'
 import { taskWord } from '@yaks/platform/task-rows'
+import type {
+  TaskAdded,
+  TaskAdding,
+  TaskDetail,
+} from '@yaks/platform/operator-tasks-page'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -195,6 +200,20 @@ let addFromPage = async (store: OperatorStore, who: Held, given: unknown) => {
   )
   return { request, task }
 }
+
+/** The Tasks page's part of the store's door (operator-api.ts `Asker`). */
+export let pageTasks = (
+  store: OperatorStore,
+  who: Held,
+  armed: () => Promise<void> | undefined,
+) => ({
+  read: (item?: string) =>
+    tasksFromPage(store, who, { item }, armed) as Promise<
+      Bundle[] | TaskDetail | null
+    >,
+  add: (add: TaskAdding) =>
+    tasksFromPage(store, who, { add }, armed) as Promise<TaskAdded>,
+})
 
 export let tasksFromPage = async (
   store: OperatorStore,

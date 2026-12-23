@@ -7,6 +7,13 @@ import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
 import { operatorJoin } from '@yaks/platform/operator-join'
 import { operatorSend } from '@yaks/platform/operator-send'
+import {
+  addedOf,
+  detailOf,
+  operatorTasks,
+  taskAdd,
+  tasksOf,
+} from '@yaks/platform/operator-tasks-page'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
 import { running } from '@yaks/durable-object/object'
@@ -1689,4 +1696,42 @@ test('what a person brings as they come to a space is taken from the kernel alon
     begun.push((await storeJoin(o.env, o.space, o.held, stepped)).begun)
   }
   assertEquals(begun, [true, false])
+})
+
+test('a viewer reads the Tasks page and adds a task once through the store, and writes nothing beside it', async () => {
+  let o = await seeded()
+  o.bound()
+  let viewer = { person: ADA, role: 'viewer' as const }
+  let add = taskAdd({ id: crypto.randomUUID(), title: 'Print the bulletin' })
+  let write = async () =>
+    addedOf(await storeApply(o.env, o.space, viewer, [add]))
+  let added = await write()
+  assertEquals(await write(), added)
+  let ask = async (item?: string, space = o.space.eid) =>
+    await storeQuery(
+      o.env,
+      o.space,
+      viewer,
+      operatorTasks({ space, item }),
+    ) as Bundle[]
+  assertEquals(
+    tasksOf(await ask()).map((b) => b.entity.eid),
+    [added.task],
+  )
+  let detail = detailOf(await ask(added.task))
+  assertEquals(detail?.row.entity.eid, added.task)
+  assertEquals(detail?.conversation?.request, added.request)
+  assertEquals(detailOf(await ask(crypto.randomUUID())), null)
+  assertEquals(await ask(undefined, crypto.randomUUID()), [])
+  let other = taskAdd({ id: crypto.randomUUID(), title: 'Hidden' })
+  for (
+    let bundles of [
+      [other, { entity: { eid: added.task }, doc: { title: 'Changed' } }],
+      [{ ...other, doc: { title: 'Changed' } }],
+    ]
+  ) {
+    await assertRejects(() => storeApply(o.env, o.space, viewer, bundles))
+  }
+  await assertRejects(() => storeQuery(o.env, o.space, viewer, '.task'))
+  assertEquals(tasksOf(await ask()).length, 1)
 })

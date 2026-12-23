@@ -36,6 +36,15 @@ import {
   type Joining,
 } from '@yaks/platform/operator-join'
 import { searchAsked, searchRow } from '@yaks/platform/operator-search'
+import {
+  addAsked,
+  addedRow,
+  type TaskAdded,
+  type TaskAdding,
+  type TaskDetail,
+  tasksAsked,
+  tasksRow,
+} from '@yaks/platform/operator-tasks-page'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
@@ -128,6 +137,11 @@ export type Asker = {
   conversation?: (asked: Reading) => Promise<Response>
   /** a site search of the space's work as they may open it (build.ts) */
   search?: (q: string) => Promise<Destination[]>
+  /** the Tasks page as they may open it, and a task added there (build.ts) */
+  tasks?: {
+    read: (item?: string) => Promise<Bundle[] | TaskDetail | null>
+    add: (adding: TaskAdding) => Promise<TaskAdded>
+  }
   /** what they bring as they come to the space, on the kernel's own write
    * alone (build.ts `KEPT`) */
   join?: (joining: Joining) => Promise<Joined>
@@ -199,16 +213,18 @@ let bundlesIn = (body: string): Bundle[] => {
   }
 }
 
-/** Whether a `/api/query` asks a site search and nothing else, all a viewer of
- * the space may ask here. */
-export let searching = async (request: Request): Promise<boolean> => {
+/** Whether a request is one a viewer of the space may make here: a site
+ * search, the Tasks page, or a task added on it, and nothing else. */
+export let viewing = async (request: Request): Promise<boolean> => {
   let url = new URL(request.url)
+  if (url.pathname == '/api/apply') {
+    return !!addAsked(bundlesIn(await request.clone().text()))
+  }
   if (url.pathname != '/api/query') return false
-  return !!searchAsked(
-    request.method == 'POST'
-      ? lineIn(await request.clone().text())
-      : url.searchParams.get('q') ?? '',
-  )
+  let line = request.method == 'POST'
+    ? lineIn(await request.clone().text())
+    : url.searchParams.get('q') ?? ''
+  return !!(searchAsked(line) || tasksAsked(line))
 }
 
 /** @yaks/api over `store`, its sockets among the object's (`ctx`). */
@@ -557,6 +573,14 @@ export let operatorApi = (
             : [],
         )
       }
+      let tasks = tasksAsked(line)
+      if (tasks) {
+        return Response.json(
+          who.tasks && tasks.space == who.space
+            ? [tasksRow(tasks, await who.tasks.read(tasks.item))]
+            : [],
+        )
+      }
       let read = cardsSpace(line) != undefined
         ? cardsRead
         : fixesSpace(line) != undefined
@@ -616,6 +640,12 @@ export let operatorApi = (
         : missing('That conversation is missing.')
     }
     if (who.contentApp) return as(who)(request)
+    let adding = who.tasks && addAsked(bundles)
+    if (adding) {
+      return Response.json([
+        addedRow(adding.id, await who.tasks!.add(adding)),
+      ])
+    }
     let joining = who.join && joinAsked(bundles)
     if (joining) {
       let joined = await who.join!(joining)
