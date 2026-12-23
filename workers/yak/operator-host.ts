@@ -2970,10 +2970,6 @@ export let operatorRequest = async (
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
-  if (path == '/operator/tasks') {
-    let { tasksFromPage } = await import('./operator-tasks.ts')
-    return Response.json(await tasksFromPage(store, held, args, armed))
-  }
   if (path == '/operator/work') {
     // Keep this listing read-only: the gateway can repeat it if its answer
     // is lost. It does not need either of the legacy transcript migrations.

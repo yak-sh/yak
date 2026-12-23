@@ -770,7 +770,6 @@ export class Builder extends Durable {
     if (!space) return no(404, 'that space is gone')
     let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
-    let tasks = path == '/operator/tasks'
     let { CONTENT_APP, KEPT } = await import('./build-door.ts')
     let contentApp = request.headers.get(CONTENT_APP) ?? undefined
     let inContentPanel = API.test(path) || [
@@ -779,7 +778,7 @@ export class Builder extends Durable {
     ].includes(path)
     if (
       contentApp ? !inContentPanel : !writes(role) && !(role == 'viewer' &&
-        (tasks || await (await import('./operator-api.ts')).viewing(request)))
+        await (await import('./operator-api.ts')).viewing(request))
     ) {
       return no(403, NOT_A_WRITER)
     }
