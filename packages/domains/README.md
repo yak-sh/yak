@@ -224,8 +224,9 @@ equal(relative('ada.com', 'ada.com'), '@')
   @yaks/cloudflare/hostnames is a provider.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
-- `apex(host)` says whether a name is a bare name, where DNS allows no CNAME.
-  `domain_attach` offers `domain_connect` there.
+- `apex(host)` says whether a name is a bare name. `domain_attach` and
+  `domain_status` list no record for one: it connects by its nameservers
+  (`domain_connect`).
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.

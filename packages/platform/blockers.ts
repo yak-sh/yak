@@ -17,9 +17,9 @@
  * - a `hostname` serving the space or one of its apps whose stage is not
  *   `active`, read live (`Pointing`), a domain's bare name and `www` one step
  *   where they open one place: where it stands in one plain line, and the way
- *   to the Operator's conversation, which connects it. While a bare name sent
- *   to its `www` name waits, its step says the line its Domains row says
- *   (./domain-settings.ts `onward`). One connected by its nameservers says the
+ *   to the Operator's conversation, which connects it. While a bare name waits,
+ *   its step says the line its Domains row says (./domain-settings.ts
+ *   `unswitched`). One connected by its nameservers says the
  *   one thing left to do, the switch. A name bought here, or under one, is no
  *   step, since the platform holds its DNS, nor is a name on the platform's
  *   own zone.

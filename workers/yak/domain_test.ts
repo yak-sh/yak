@@ -18,7 +18,7 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
-import { onward } from '@yaks/platform/domain-settings'
+import { onward, unswitched } from '@yaks/platform/domain-settings'
 import { blockersSteps } from '@yaks/platform/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
@@ -458,8 +458,8 @@ test(
   async () => {
     let k = await kernel()
     let jeff12 = unique('jeff12')
-    let ourbookclub104 = unique('ourbookclub104') + '.com'
-    let herbusiness104 = unique('herbusiness104') + '.com'
+    let ourbookclub104 = `www.${unique('ourbookclub104')}.com`
+    let herbusiness104 = `www.${unique('herbusiness104')}.com`
     try {
       let { cookie, eids } = await seed(k, [{
         slug: jeff12,
@@ -828,8 +828,9 @@ let watched = async () => {
   }
 }
 
-// The line the setup card and the `name` row of Domains each draw. Neither
-// uses a word only DNS does, and the card gives no reasons.
+// The line the setup card and the `name` row of Domains each draw for a bare
+// name. Neither gives a record to add or uses a word only DNS does, and the
+// card gives no reasons.
 let drawn = async (
   look: Awaited<ReturnType<typeof watched>>['look'],
   name: string,
@@ -838,27 +839,17 @@ let drawn = async (
   let card = parseHTML(`<html><body>${html}</body></html>`).document.body
   let row = await look.row(name)
   assertEquals(card.querySelector('.Reason'), null)
-  let lines = [
+  assertEquals(row.querySelector('[data-domain-self]'), null)
+  let words = card.textContent! + row.textContent
+  assert(
+    !/DNS|ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/
+      .test(words),
+    words,
+  )
+  return [
     card.querySelector('.Setup_Directions')!.textContent,
     row.querySelector('[data-domain-standing]')!.textContent,
   ]
-  let words = () => card.textContent! + row.textContent
-  // A record's type, name and value are what a person types at their own DNS
-  // provider: data, not a line.
-  for (let key of row.querySelectorAll('[data-domain-records] dt')) {
-    if (['Type', 'Name', 'Value'].includes(key.textContent!)) {
-      key.nextElementSibling!.remove()
-    }
-  }
-  assert(
-    !/ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/i
-      .test(words()),
-    words(),
-  )
-  // Only that escape hatch names DNS.
-  row.querySelector('[data-domain-self]')?.remove()
-  assert(!/DNS/.test(words()), words())
-  return lines
 }
 
 let inUse = await watched()
@@ -1179,7 +1170,7 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
   let { k, bare, answers, held, look } = unanswered
   let before = await look.step()
   assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
-  let line = onward(`www.${bare}`)
+  let line = unswitched(`www.${bare}`)
   assertEquals(await drawn(look, bare), [line, line])
   // The www name's record has arrived, so the next look finds it live, on the
   // same read that cannot learn who keeps the bare name's DNS.

@@ -22,6 +22,7 @@ import {
 } from './probe.ts'
 import { stamp } from './directory.ts'
 import { door, ticket, trashSpace } from './erase.ts'
+import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
 
@@ -40,6 +41,8 @@ let pages = async () => ({
     .filter((b) => b.of == 'domain'),
 })
 await onPlus(k, eids[slug])
+// The space holds a preview rebuilt from the domain's present site.
+await previewed(env, (await k.dir.space(slug))!, `https://www.${domain}/`)
 await dnsNs(k, domain, 'dns1.registrar-servers.com.')
 await dnsMx(k, domain, '10 mx.fastmail.com.')
 let agent = connector(k, cookie)
@@ -58,6 +61,7 @@ await zoneState(k, domain, { status: 'active' })
 await dnsNs(k, domain, 'ada.ns.cloudflare.com.')
 let live = await agent.tool('domain_status', { space: slug, hostname: domain })
 let written = (await zoneRecords(k)).filter((r) => r.includes(domain))
+let preview = (await k.dir.space(slug))!.preview
 let after = await pages()
 
 // A second domain nobody switches, found by the sweep past its 25 days.
@@ -184,6 +188,10 @@ test('once live, the domain is one done step and its rows ask for nothing', () =
     after.domains.map((d) => [d.name, d.stage, d.records]),
     [[domain, 'active', undefined]],
   )
+})
+
+test('connecting the domain of a previewed site lifts the preview', () => {
+  equal(preview, null)
 })
 
 test('a setup put away leaves no zone and no hostname waiting', () => {

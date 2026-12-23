@@ -149,6 +149,7 @@ let opened = (
     gated: () => null,
     reachable: () => {},
     forwardsOnly: () => Promise.resolve(false),
+    bought: () => Promise.resolve(false),
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),
@@ -332,6 +333,53 @@ test('a provider that fails is heard by the tracker in its words, and by the cal
   assert(!said.includes('token refused'), said)
 })
 
+// What no answer about a bare name says: a record to add, or a word for one.
+let RECORD = /\b(CNAME|TXT|MX|apex|flatten\w*|ALIAS|ANAME)\b|_dmarc/i
+
+test('a bare name is asked for no record, only the nameserver switch', async () => {
+  let { p, app } = opened([])
+  let mx = { type: 'MX', name: 'mail.example.com', value: 'mx.example.net' }
+  let waiting = () => Promise.resolve({ records: [mx] })
+  let t = tools(
+    { ...p, mail: { ...p.mail, setUp: waiting, read: waiting } },
+    app,
+  )
+  let said = [
+    await t.domain_attach({ hostname: 'example.com' }),
+    await t.domain_attach({ hostname: 'example.com' }),
+    await t.domain_status({}),
+  ]
+  for (let { text } of said) {
+    assert(!RECORD.test(text), text)
+    assert(text.includes('It is not live yet.'), text)
+    assert(text.includes("domain_connect(hostname: 'example.com')"), text)
+  }
+})
+
+test('a bare name sent on is told only of the nameserver switch', async () => {
+  let bare = 'lovedfirst.org', www = 'www.lovedfirst.org'
+  let at = { serves: 'space', stage: 'pending', mail: null }
+  let { p } = opened([
+    { ...at, eid: 'w', name: www, to: null },
+    { ...at, eid: 'b', name: bare, to: www },
+  ])
+  let { text } = await tools({
+    ...p,
+    forwardsOnly: ({ to }) => Promise.resolve(to == www),
+  }).domain_status({ hostname: bare })
+  assert(!RECORD.test(text), text)
+  assert(!text.includes('domain_attach'), text)
+  assert(text.includes(`domain_connect(hostname: '${bare}')`), text)
+})
+
+test('a bare name bought here is told of nothing to change', async () => {
+  let row = { eid: 'b', name: 'example.com', serves: 'space', stage: 'pending' }
+  let { p } = opened([{ ...row, to: null, mail: null }])
+  let bought = () => Promise.resolve(true)
+  let { text } = await tools({ ...p, bought }).domain_status({})
+  assert(!/nameservers|domain_connect/.test(text), text)
+})
+
 test('a trashed bare name that only forwards comes back with its mail and no custom hostname', async () => {
   let at = { serves: 'space', stage: 'pending', mail: null, to: null }
   let bare = 'lovedfirst.org', www = 'www.lovedfirst.org'
@@ -359,8 +407,8 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
   }).domain_attach({ hostname: bare, to: www })
   equal(provisioned, [])
   equal(wrote.flat().map((b) => b.trashed), [null])
-  assert(text.includes(`MX  mail.${bare}`), text)
-  assert(!text.includes('CNAME'), text)
+  assert(text.includes(`Mail is at mail.${bare}`), text)
+  assert(!RECORD.test(text), text)
   assert(!/redirect|forward/i.test(text), text)
   assert(text.includes('still shows its current site'), text)
 })

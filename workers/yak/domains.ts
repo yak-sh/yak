@@ -60,12 +60,11 @@ import { ceilings, CURRENCY } from '@yaks/platform/plans'
 import { domainsFull } from '@yaks/platform/standing'
 import { sentence } from './html.ts'
 import {
-  bareHint,
   domainDetails,
   listings,
-  onward,
   pointed,
   renewal,
+  unswitched,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
 import { running } from '@yaks/platform/running'
@@ -364,15 +363,15 @@ export let pointings = async (
       let live = !shut.length
       // Where the step's own name already opens, what is left is named.
       let waits = glance || shut.includes(name) ? undefined : shut[0]
-      // While a bare name sent on is not serving, the step says what its
-      // Domains row says.
-      let sent = of.findIndex((h) => h.name == domain && h.to)
+      // While a bare name is not serving, the step says what its Domains row
+      // says.
+      let own = of.find((h) => h.name == domain && apex(h.name))
       let said = live
         ? 'Live.'
         : waits
         ? `${waits} is not live yet.`
-        : sent >= 0 && stood[sent]?.stage != 'active'
-        ? onward(of[sent].to!, { forwards: stood[sent]?.forwards })
+        : own && shut.includes(domain)
+        ? unswitched(own.to)
         : 'Not live yet.'
       let pointing: Pointing = glance
         ? {
@@ -674,7 +673,8 @@ export let included = (space: Space) =>
 // Where a domain's setup stands, as its row on the Domains page says it:
 // whether it serves, and until it does, the records to add where its DNS is
 // managed, each marked once it has arrived; its mail's too, until every one
-// has. What domain_status reads out to an agent, as fields. Reading it is a
+// has. A bare name has no record, only the line of the one thing its owner
+// does. The rest is what domain_status reads out, as fields. Reading it is a
 // look that advances it (`refresh`), so the page asks for its domains again
 // while one waits. One stuck on our side is still setting up to the people it
 // belongs to: the tracker has why.
@@ -682,6 +682,7 @@ let statusOf = async (
   env: Env,
   host: Hostname,
   glance?: Glanced,
+  bought = false,
 ): Promise<Partial<Domain>> => {
   if (host.trashed) return {}
   // One connected by its nameservers asks for no record, and nothing of
@@ -693,20 +694,26 @@ let statusOf = async (
       ? { stage: 'active' }
       : { stage: 'pending', status: glance.said }
   }
+  // Read for a bare name too, which lists none of these records: the read is
+  // what asks its mail provider to check them.
   let [now, mail] = await Promise.all([
     standing(env, host),
     host.mail ? readMail(env, host.mail) : null,
   ])
   let live = (now?.stage ?? host.stage) == 'active'
-  let web = live || now?.forwards
-    ? []
-    : sought(env, host, now).map(({ found, now, ...r }) => ({
-      ...r,
-      arrived: !!found,
-      purpose: lineOf(hostApex(env), host.name, r, now),
-      // The bare name's own record is shown only in the advanced records view.
-      ...(apex(host.name) && r.name == host.name ? { bare: true } : {}),
-    }))
+  // A bare name is asked for no record: its owner changes its nameservers,
+  // which sets up its site and its mail. One bought here is ours to finish.
+  if (apex(host.name)) {
+    return live ? { stage: 'active' } : {
+      stage: 'pending',
+      ...bought || !host.serves ? {} : { status: unswitched(host.to) },
+    }
+  }
+  let web = live ? [] : sought(env, host, now).map(({ found, now, ...r }) => ({
+    ...r,
+    arrived: !!found,
+    purpose: lineOf(hostApex(env), host.name, r, now),
+  }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({
       ...r,
@@ -719,15 +726,9 @@ let statusOf = async (
     : null
   return {
     stage: live ? 'active' : 'pending',
-    // A name that takes no record redirects nobody, whatever its row is set to.
-    ...now?.forwards ? { status: onward(host.to!, { forwards: true }) } : {},
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
-    ...now?.forwards || live
-      ? {}
-      : !now || now.held
+    ...!live && (!now || now.held)
       ? { hint: leaveBe(hostApex(env), host.name) }
-      : apex(host.name)
-      ? { hint: bareHint(host.name) }
       : {},
     ...unmailed ? { mail: unmailed } : {},
   }
@@ -755,7 +756,9 @@ let asDomain = async (
     )
   if (!host && !purchase?.registered) return view()
   let [how, when] = await Promise.all([
-    host ? statusOf(env, host, glance) : {} as Partial<Domain>,
+    host
+      ? statusOf(env, host, glance, !!purchase && !purchase.refused)
+      : {} as Partial<Domain>,
     purchase?.registered
       ? renewalOf(env, purchase, terms)
       : { renewal: 'Renewal managed by your registrar.' },

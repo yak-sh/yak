@@ -3,7 +3,8 @@
 // domain_status, domain_detach, domain_search) and what they say.
 // domain_connect prepares a domain for its nameservers to be switched to the
 // host's (`./zone`), after which the host writes every record itself;
-// domain_attach leaves the DNS with the person, who adds each record. Which place a domain
+// domain_attach leaves the DNS with the person, who adds each record of a name
+// below a domain; a bare name is given none. Which place a domain
 // serves is a `hostname` row the host keeps; the custom hostname that serves
 // it, its mail and its registry are reached through `Opened`, which the host
 // fills for one call (yaks.app fills it in workers/yak tools.ts), so nothing
@@ -39,9 +40,9 @@ export let HOST =
 // `herbusiness.co.uk` three labels and still an apex.
 let SECOND = /^(?:co|com|net|org|edu|gov|ac|or|ne|nom|sch|ltd|plc|firm|gen)$/
 
-/** Whether `host` looks like a domain's apex, the bare name with nothing in
- * front: the one place DNS forbids a CNAME, and the step where a person gives
- * up. A hint, and said as one wherever it is printed. */
+/** Whether `host` looks like a bare name, a domain with nothing in front of
+ * it. Such a name is asked for no record: it connects by its nameservers. A
+ * guess from its labels. */
 export let apex = (host: string): boolean => {
   let l = host.split('.')
   return l.length == 2 ||
@@ -57,13 +58,14 @@ export let bareOf = (host: string): string | null =>
 // writes to an address there.
 let takesMail = (host: string) => !host.startsWith('www.')
 
-// What domain_attach says of a bare name, where many DNS providers take no
-// record: the way to it is the nameserver switch.
+// A bare name is asked for no record, since not every DNS provider takes one
+// there: its owner makes one change at its registrar, which gives the host its
+// DNS.
 let bareWay = (name: string) =>
-  `${name} has no www in front, and many DNS providers take no record there. ` +
-  `The sure way is domain_connect(hostname: '${name}'): they change only its ` +
-  'nameservers, where they bought it, and add no records. Adding records by ' +
-  'hand is only for keeping its DNS where it is.'
+  `They add no records for ${name}: they change only its nameservers, where ` +
+  'they bought it, and that sets up its web address and mail. ' +
+  `domain_connect(hostname: '${name}') gives the two to set, and keeps any ` +
+  'email it has working.'
 
 let refuse = (code: string, message: string) => new CallError(code, message)
 
@@ -239,6 +241,9 @@ export type Opened<
   forwardsOnly: (
     row: Pick<Attached, 'name' | 'to' | 'stage' | 'verification'>,
   ) => Promise<boolean>
+  /** whether `name` was bought through the host, which holds its DNS: there is
+   * nothing for its owner to change */
+  bought: (name: string) => Promise<boolean>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */
@@ -371,19 +376,26 @@ let mailboxes = (
 // What an attach that is not serving yet says of the owners' step
 // (@yaks/platform/blockers).
 let STEPPED = (host: string) =>
-  (apex(host)
-    ? 'Where its DNS provider is known to take a record at the domain name, the'
-    : 'The') +
-  ` space's owners also have connecting ${host} as a step in Finish setting ` +
-  'up on yaks.app, which leads to the Operator and checks itself off once the ' +
-  'domain is live.'
+  `The space's owners also have connecting ${host} as a step in Finish ` +
+  'setting up on yaks.app, which leads to the Operator and checks itself off ' +
+  'once the domain is live.'
+
+// `serving` for a bare name: while it is not live it says that first, and where
+// it goes only if it sends its visitors on.
+let bareServing = (
+  host: string,
+  app: Named | null,
+  to: string | null,
+  live: boolean,
+) =>
+  live ? serving(host, app, to, live) : 'It is not live yet.' +
+    (to ? ` ${serving(host, app, to, live)}` : '')
 
 // A bare name that takes no record: nothing is set up for its web address, so
 // no request to it reaches the platform.
 let unpointed = (bare: string, to: string) =>
-  `${bare} still shows its current site, and there is nothing to add for its ` +
-  `web address. It goes to https://${to}/ only once its nameservers change ` +
-  `(domain_connect).`
+  `${bare} still shows its current site. It goes to https://${to}/ only once ` +
+  'its nameservers change.'
 
 let noMail = (host: string) =>
   `No mail is set up at ${host}: a www name takes none.`
@@ -597,8 +609,8 @@ export let domainTools = <
               ? `${domain} cannot be connected this way right now: too many ` +
                 'domains here are still waiting for their nameservers to ' +
                 `change. That has been reported, and nothing about ${domain} ` +
-                'has changed. domain_attach still serves a domain whose owner ' +
-                'adds its records.'
+                `has changed. domain_attach still serves ${www} for an owner ` +
+                'who adds its records.'
               : `${domain} could not be prepared right now. Try again in a ` +
                 'few minutes.',
           )
@@ -712,32 +724,37 @@ export let domainTools = <
         let mine = rows.find((h) =>
           h.name == name && (!h.serves || h.serves == aim || h.trashed)
         )
-        // What attaching a name that takes no record says: its mail, whose
-        // records are all it asks for.
-        let sent = async (to: string, mail: MailDomain | null) => {
-          let m = mail ? await p.mail.setUp(mail) : null
+        // What attaching a bare name says: what it opens and, while it or its
+        // mail waits, the one thing its owner does. It lists no record, and one
+        // bought here waits on nothing of theirs.
+        let bare = async (
+          stands: string,
+          live: boolean,
+          mail: MailDomain | null,
+          m: Mail | null,
+        ) => {
+          let ours = await p.bought(name)
           return {
             text: [
-              `${name} is attached to ${place(space, app)}. ${
-                unpointed(name, to)
-              }`,
-              mail
-                ? `${mailAt(name, mail.name)} ${
-                  mailboxes(mail.name, space, app, await p.apps())
-                }`
-                : noMail(name),
-              ...mail && m
-                ? m.records.length
-                  ? [
-                    `Its mail records, where ${name}'s DNS is managed:`,
-                    m.records.map(recordLine).join('\n'),
-                    dmarc(mail.name),
-                  ]
-                  : [unready(name, mail.name, m)]
+              `${name} is attached to ${place(space, app)}. ${stands}`,
+              ...mail
+                ? [
+                  `${mailAt(name, mail.name)} ${
+                    mailboxes(mail.name, space, app, await p.apps())
+                  }`,
+                ]
                 : [],
+              ...ours || (live && (!m || ready(m))) ? [] : [bareWay(name)],
+              ...ours || live ? [] : [STEPPED(name)],
             ].join('\n\n'),
             space,
           }
+        }
+        // One that only forwards: its mail is set up at the provider, its
+        // records to be written once its DNS is the host's.
+        let sent = async (to: string, mail: MailDomain | null) => {
+          if (mail) await p.mail.setUp(mail)
+          return await bare(unpointed(name, to), false, mail, null)
         }
         // A domain attached before it took mail is given mail now, and one
         // whose mail could not be set up then is set up now.
@@ -779,6 +796,10 @@ export let domainTools = <
           let m = mail ? await p.mail.setUp(mail) : null
           let row = custom && (await p.hosts()).find((h) => h.eid == mine.eid)
           let now = row ? await p.refresh(row, custom) : null
+          if (apex(name)) {
+            let stands = bareServing(name, app, to, !stepped)
+            return await bare(stands, !stepped, mail, m)
+          }
           let recs = [
             ...now?.records ?? [],
             ...m?.records ?? [],
@@ -795,8 +816,7 @@ export let domainTools = <
                   : noMail(name)
               }\n\n` +
               (recs.length
-                ? (custom && apex(name) ? `${bareWay(name)}\n\n` : '') +
-                  `Its records, where ${name}'s DNS is managed:\n\n` +
+                ? `Its records, where ${name}'s DNS is managed:\n\n` +
                   recs.map(recordLine).join('\n') +
                   (now?.read ? `\n\n${now.read}` : '') +
                   (mail && m?.records.length ? `\n\n${dmarc(mail.name)}` : '')
@@ -859,6 +879,10 @@ export let domainTools = <
         }
         // Mail in the same list as the web, so the person adds them at once.
         let m = mail ? await p.mail.setUp(mail) : null
+        if (apex(name)) {
+          let live = stage == 'active'
+          return await bare(bareServing(name, app, to, live), live, mail, m)
+        }
         let mailed = mail && m
           ? `${mailAt(name, mail.name)} ${
             m.records.length
@@ -874,7 +898,6 @@ export let domainTools = <
             `${name} is attached to ${place(space, app)}. ${
               serving(name, app, to, stage == 'active')
             }\n\n` +
-            (apex(name) ? `${bareWay(name)}\n\n` : '') +
             (listed.length
               ? `Set these records where ${name}'s DNS is managed:\n\n` +
                 listed.map(recordLine).join('\n')
@@ -905,14 +928,15 @@ export let domainTools = <
         if (want && !rows.length) {
           throw refuse(
             'missing',
-            `${space.slug} has no domain ${want} — domain_attach it, or ` +
+            `${space.slug} has no domain ${want} — ` +
+              `${apex(want) ? 'domain_connect' : 'domain_attach'} it, or ` +
               'domain_status with no hostname for the ones it has',
           )
         }
         if (!rows.length) {
           return {
             text: `${space.slug} has no custom domain. It answers at ` +
-              `https://${p.spaceHost}/; domain_attach puts the space, ` +
+              `https://${p.spaceHost}/; domain_connect puts the space, ` +
               'or one of its apps, on a domain the person owns.',
             space,
           }
@@ -925,20 +949,35 @@ export let domainTools = <
           name: string,
           mail: MailDomain | null,
           app: A | null,
+          ours = false,
         ) => {
           if (!mail && !takesMail(name)) return `· ${noMail(name)}`
           if (!mail) {
-            return `… mail: none yet — domain_attach(hostname: '${name}') ` +
-              'again gives it mail'
+            return apex(name) && !ours
+              ? '… mail: none yet — it comes with the nameserver change'
+              : `… mail: none yet — domain_attach(hostname: '${name}') again ` +
+                'gives it mail'
           }
           let m = await p.mail.read(mail)
           let them = mailboxes(mail.name, space, app, apps)
+          // A bare name's mail records are written once its DNS is the
+          // host's, so none is listed, nor a policy record for its owner.
+          let policy = apex(name) ? '' : `\n${dmarc(mail.name)}`
           if (ready(m)) {
             return `✓ mail: ${
               m.records.length
                 ? `every record at ${mail.name} has arrived`
                 : `${mail.name} sends through this platform's own account`
-            }. ${them}\n${dmarc(mail.name)}`
+            }. ${them}${policy}`
+          }
+          if (apex(name)) {
+            return m.absent
+              ? `✗ mail: not set up at ${mail.name}. domain_attach(hostname: ` +
+                `'${name}') again sets it up.`
+              : ours
+              ? `… mail at ${mail.name} is still being set up. ${them}`
+              : `… mail at ${mail.name} is not set up yet: it comes with the ` +
+                `nameserver change. ${them}`
           }
           if (!m.records.length) {
             return `${m.absent ? '✗' : '…'} mail: ${
@@ -948,7 +987,7 @@ export let domainTools = <
           let arrived = m.records.filter((r) => r.arrived).length
           return `… mail: ${arrived} of ${m.records.length} records at ` +
             `${mail.name} have arrived. ${them}\n` +
-            m.records.map(arrival).join('\n') + `\n${dmarc(mail.name)}`
+            m.records.map(arrival).join('\n') + policy
         }
         let lines = []
         // The domains of this space whose DNS is ours are read as one, the
@@ -977,7 +1016,7 @@ export let domainTools = <
                   : `${domain} → ${place(space, app)}. Its status is ` +
                     'unavailable right now. Try again in a few minutes.',
                 ...switched && row.name == domain
-                  ? [await mailStatus(domain, row.mail, app)]
+                  ? [await mailStatus(domain, row.mail, app, true)]
                   : [],
               ].join('\n'),
             )
@@ -1013,6 +1052,7 @@ export let domainTools = <
                 `${row.name} → ${place(space, app)}. ${
                   unpointed(row.name, row.to)
                 }`,
+                bareWay(row.name),
                 await mailStatus(row.name, row.mail, app),
               ].join('\n'),
             )
@@ -1021,17 +1061,27 @@ export let domainTools = <
           let now = await p.custom(row.name).then((k) => p.refresh(row, k))
             .catch(failing(p, 'domain_status'))
           let live = (now ?? row).stage == 'active'
+          // A bare name is asked for no record, so none is listed for one, and
+          // one bought here waits on nothing of its owner.
+          let bare = apex(row.name)
+          let ours = bare && await p.bought(row.name)
           lines.push(
             [
               `${row.name} → ${place(space, app)}${live ? ' — live.' : '.'} ` +
-              serving(row.name, app, row.to, live),
-              now
-                ? now.read ?? 'It was detached while it was being checked.'
-                : 'Its status is unavailable right now. Try again in a few ' +
+              (bare ? bareServing : serving)(row.name, app, row.to, live),
+              ...!now
+                ? [
+                  'Its status is unavailable right now. Try again in a few ' +
                   'minutes.',
-              ...now && !live && apex(row.name) ? [bareWay(row.name)] : [],
-              ...now && !live ? now.records.map(recordLine) : [],
-              await mailStatus(row.name, row.mail, app),
+                ]
+                : now.read == null
+                ? ['It was detached while it was being checked.']
+                : bare
+                ? []
+                : [now.read],
+              ...bare && !live && !ours ? [bareWay(row.name)] : [],
+              ...now && !bare && !live ? now.records.map(recordLine) : [],
+              await mailStatus(row.name, row.mail, app, ours),
             ].join('\n'),
           )
         }

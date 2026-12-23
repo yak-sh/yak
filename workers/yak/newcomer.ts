@@ -117,7 +117,7 @@ export let REBUILDING =
 1. Reply at once in one line that you are reading their site, and fork to read it and build.
 2. Read the address with web_fetch before you write a line of the app. When that page lacks when they meet or what is coming up, read one or two more pages of the same site that it links to (its events or calendar page, its visit or contact page). Read nothing but their own site, and don't search the web.
 3. Make one app: a website for them, holding what their site says. Its name; where it is and how to reach it; when it meets (a church's service times, an office's hours); and what is on this week or coming up. Every fact on it is one you read on their site just now, in their words: nothing from what you remember of them or of places like theirs, and never an invented name, time, date or event. What the site did not say, leave out. You read their words, not their pictures, so link none of its images.
-4. What you build is a private preview: only they can open it, signed in, and every page of it says it was made on yaks.app and is not that site's own. To publish it, they verify the site's domain on the space (domain_attach, then domain_status). Their preview stays in their space while they are away. They can add an email to sign in on another device.
+4. What you build is a private preview: only they can open it, signed in, and every page of it says it was made on yaks.app and is not that site's own. To publish it, they verify the site's domain on the space (domain_connect, or domain_attach for a name below a domain, then domain_status). Their preview stays in their space while they are away. They can add an email to sign in on another device.
 5. Deploy as soon as the home page holds those things, so it is live fast, and check and tidy it after. Then tell them in two or three lines where to open it, what you carried over and what their site did not say, and ask what they would like changed.
 
 Build nothing when the page can't be read (it does not load, it refuses to be fetched, or it is empty without its scripts), or when it is not the site of the kind of organization they said (a church, when they said their church's). Say which in one plain sentence, in their words and not a tool's (“I couldn't open that address”, not that a fetch was refused), without blaming them, and ask them to say in their own words what they need, in the box under the chat. Their present site is only read: nothing you do changes it, and say so if they ask.`
@@ -134,10 +134,10 @@ Build nothing when the page can't be read (it does not load, it refuses to be fe
  *   served      each of its pages says on it that it is a preview made on
  *               yaks.app and not the site's own (apps.ts `previewLine`), and
  *               asks not to be indexed
- *   claimed     a domain of that site (`claims`) verified on the space by
- *               domain_attach and domain_status takes the mark off the space
- *               and its apps (`unveiled`, called by domains.ts `refresh`),
- *               and app_set may then publish it
+ *   claimed     a domain of that site (`claims`) verified on the space, by
+ *               its nameservers or by record, takes the mark off the space and
+ *               its apps (`unveiled`, called by domain-zone.ts `attachOwned`
+ *               and domains.ts `refresh`), and app_set may then publish it
  *
  * The site a space's new apps preview at `now`, or null.
  *
@@ -201,8 +201,8 @@ export let previewed = (
 /**
  * Whether verifying `host` on a space shows the person holds `site`: it is
  * the site's own host, or a name under it, `www.` aside. Verifying needs a
- * DNS record at that name (domains.ts `ownership`), which only whoever holds
- * the site's domain can add.
+ * record at that name (domains.ts `ownership`) or the domain's nameservers,
+ * which only whoever holds the site's domain can change.
  *
  * ```ts
  * import { assert } from '@std/assert'
@@ -223,9 +223,10 @@ export let claims = (site: string, host: string) => {
 /** What app_set answers asked to open a preview to more than its space. */
 export let HELD = (site: string) =>
   `This app is a preview of ${site}, rebuilt from its address, and stays ` +
-  'private until they show that site is theirs: attach its domain to this ' +
-  'space (domain_attach, then domain_status until it is verified), which ' +
-  'lifts the preview. Until then only the people of this space open it.'
+  'private until they show that site is theirs: connect its domain to this ' +
+  'space (domain_connect, or domain_attach for a name below a domain, then ' +
+  'domain_status until it is verified), which lifts the preview. Until then ' +
+  'only the people of this space open it.'
 
 /**
  * What verifying `row`'s hostname lifts: the space it serves (or whose app
@@ -235,17 +236,18 @@ export let HELD = (site: string) =>
 export let unveiled = async (
   env: Env,
   row: { name: string; serves: string | null },
+  read: (q: ReturnType<typeof line>) => Promise<Bundle[]> = (q) =>
+    meta(env).query(q),
 ): Promise<Bundle[]> => {
   if (!row.serves) return []
-  let store = meta(env)
-  let [served] = await store.query(line`.entity.eid=${row.serves}&?space&?app`)
+  let [served] = await read(line`.entity.eid=${row.serves}&?space&?app`)
   let space = served?.app
     ? idOf((served.app as Comp).space as string)
     : served?.space
     ? row.serves
     : null
   if (!space) return []
-  let rows = await store.query(
+  let rows = await read(
     line`(.entity.eid=${space}&.preview)|(.app.space=${space}&.preview)`,
   )
   return rows

@@ -296,29 +296,28 @@ test('a domain keeps the app it opens chosen as the page draws again', () => {
 })
 
 let pending = domain({
-  name: 'oak.test',
+  name: 'shop.oak.test',
   stage: 'pending',
   records: [
     {
       type: 'CNAME',
-      name: 'oak.test',
+      name: 'shop.oak.test',
       value: 'origin.saas.yaks.app',
-      bare: true,
+      arrived: true,
     },
     {
       type: 'TXT',
-      name: '_cf.oak.test',
+      name: '_cf.shop.oak.test',
       value: 'token',
       arrived: true,
-      purpose: 'Lets yaks.app confirm that you control oak.test.',
+      purpose: 'Lets yaks.app confirm that you control shop.oak.test.',
     },
     {
       type: 'MX',
-      name: 'mail.oak.test',
+      name: 'mail.shop.oak.test',
       value: 'mx.test',
       priority: 10,
       mail: true,
-      purpose: 'Brings mail sent to mail.oak.test to yaks.app.',
     },
   ],
 })
@@ -343,26 +342,20 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
     ['Not live yet.', 'Continue with the Operator', '/ada/operator'],
   )
   equal(/Ownership ·|DNS ·|Certificate ·/.test(row.textContent!), false)
-  let records = root.querySelector('[data-domain-records]')!
-  equal(
-    [...records.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
-    ['_cf.oak.test', 'token'],
-  )
-  let mail = root.querySelectorAll('[data-domain-records]')[1]
-  equal(
-    [...mail.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
-    ['mail.oak.test', 'mx.test'],
-  )
+  let [records, mail] = root.querySelectorAll('[data-domain-records]')
+  let copied = (all: Element) =>
+    [...all.querySelectorAll('.Copy_Text')].map((n) => n.textContent)
+  equal(copied(records), [
+    'shop.oak.test',
+    'origin.saas.yaks.app',
+    '_cf.shop.oak.test',
+    'token',
+  ])
+  equal(copied(mail), ['mail.shop.oak.test', 'mx.test'])
   equal(mail.textContent!.includes('MX · priority 10'), true)
   equal(
-    mail.textContent!.includes(
-      'ForBrings mail sent to mail.oak.test to yaks.app.',
-    ),
-    true,
-  )
-  equal(
     records.textContent!.includes(
-      'ForLets yaks.app confirm that you control oak.test.',
+      'ForLets yaks.app confirm that you control shop.oak.test.',
     ),
     true,
   )
@@ -374,36 +367,6 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
   )
   equal(records.textContent!.includes('Found'), true)
   equal(records.textContent!.includes('Not found yet'), false)
-  // The bare name's own record is in the advanced view, and nowhere else.
-  let advanced = fold.querySelector('[data-domain-advanced]')!
-  equal(root.querySelectorAll('[data-domain-advanced]').length, 1)
-  equal(
-    [...advanced.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
-    ['oak.test', 'origin.saas.yaks.app'],
-  )
-  equal(advanced.textContent!.includes('Not found yet'), true)
-})
-
-test('a www name keeps its record in the default flow, with no advanced records', () => {
-  let www = domain({
-    name: 'www.oak.test',
-    stage: 'pending',
-    records: [{
-      type: 'CNAME',
-      name: 'www.oak.test',
-      value: 'origin.saas.yaks.app',
-    }],
-  })
-  let { root } = bound({ on: 'domains', rows: held({ domains: [www] }) })
-  let row = root.querySelector('[data-owned-domain]')!
-  equal(
-    [...row.querySelector('[data-domain-records]')!.querySelectorAll(
-      '.Copy_Text',
-    )]
-      .map((n) => n.textContent),
-    ['www.oak.test', 'origin.saas.yaks.app'],
-  )
-  equal(root.querySelectorAll('[data-domain-advanced]').length, 0)
 })
 
 test('a domain connected by its nameservers is one plain line and the way to the Operator, with no record', () => {

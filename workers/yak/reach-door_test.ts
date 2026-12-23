@@ -6,7 +6,7 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { onward } from '@yaks/platform/domain-settings'
+import { onward, unswitched } from '@yaks/platform/domain-settings'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import {
   UPDATE_WAITING,
@@ -459,7 +459,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   let oak = await seed(k, [{ slug, apps: ['recipes'] }])
   let space = oak.eids[slug]
   let recipes = oak.eids[`${slug}/recipes`]
-  let host = `${unique('oakmeadow')}.com`
+  let host = `shop.${unique('oakmeadow')}.com`
   let act = (word: string, fields: Record<string, string>) =>
     wrote(oak, [{
       entity: { eid: crypto.randomUUID() },
@@ -510,6 +510,13 @@ test('a tab attaches a domain its person already owns, lists the records to add,
     ) ?? [],
     [],
   )
+  // A bare name is asked for no record: the page says the one thing its owner
+  // does.
+  let bare = `${unique('oakfield')}.com`
+  let plain = await act('attachDomain', { name: bare })
+  equal(plain.body[0].attachDomain.said, `${bare} is attached. ${unswitched()}`)
+  let shown = domainsOf(plain.body).find((d) => d.name == bare)!
+  equal([shown.status, shown.records], [unswitched(), undefined])
 })
 
 test('a removed domain leaves the domains for the trash, and Restore brings it back with its destination', async () => {

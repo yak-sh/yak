@@ -26,6 +26,7 @@ import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, hostsAt, stamp } from './directory.ts'
 import { meta } from './speaks.ts'
+import { unveiled } from './newcomer.ts'
 import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
 import {
   byTxt,
@@ -41,7 +42,8 @@ type Graph = SettlePorts['graph']
 
 export let NEEDS_ZONES =
   'Connecting a domain by its nameservers is not available on this platform ' +
-  'yet. domain_attach still serves a domain whose owner adds its records.'
+  'yet. domain_attach still serves a name below a domain, such as its www, ' +
+  'for an owner who adds its records.'
 
 /** The platform's zones, or ones whose every call refuses, saying which
  * credential is missing. */
@@ -134,7 +136,14 @@ export let attachOwned =
     }
     let custom = await customOf(env, name) ?? await provision(env, name)
     let verification = custom.ownership_verification ?? {}
-    await graph.apply([{
+    // Holding its DNS shows the domain is theirs, as a record does, so a
+    // preview rebuilt from its site lifts in the same write.
+    let lifted = await unveiled(
+      env,
+      { name, serves: serves ?? null },
+      graph.read,
+    )
+    await graph.apply([...lifted, {
       entity: { eid },
       hostname: { verification, at },
       verified: { at },

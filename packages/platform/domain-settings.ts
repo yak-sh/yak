@@ -83,9 +83,9 @@ export let listings = <H extends Hostname, O extends Order>(
 
 /** The line a name set to send its visitors on to `to` says, on its Domains
  * row and, while it waits, in its setup step. It sends them only once it is
- * live. One that takes no record where its DNS is managed (`forwards`,
- * @yaks/domains/setup `onlyForwards`) has no request reach us, so nothing
- * sends its visitors anywhere until its nameservers change. */
+ * live. One no record points here (`forwards`: a bare name, which is asked for
+ * none) has no request reach us, so nothing sends its visitors anywhere until
+ * its nameservers change. */
 export let onward = (
   to: string,
   { live, forwards }: { live?: boolean; forwards?: boolean } = {},
@@ -97,11 +97,14 @@ export let onward = (
     ? `Sends visitors to ${to}.`
     : `Not live yet. Once it is, it sends visitors to ${to}.`
 
-/** What a row says at a bare name still waiting on its record, where many DNS
- * providers take none: the sure way is the nameserver switch. */
-export let bareHint = (name: string): string =>
-  `To use ${name} itself, without www, ask the Operator to connect it. You ` +
-  'change only its nameservers, where you bought it.'
+/** The line of a bare name that is not live yet, on its Domains row and in its
+ * setup step. No record is asked of its owner, so it names the one thing they
+ * do. One sent on to `to` shows what it showed before until then. */
+export let unswitched = (to?: string | null): string =>
+  to
+    ? onward(to, { forwards: true })
+    : 'Not live yet. Ask the Operator to connect it: you change only its ' +
+      'nameservers, where you bought it.'
 
 /** A row of the Domains page as the directory holds it. A name set to send
  * its visitors on says it does only once it is live.

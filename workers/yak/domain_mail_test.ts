@@ -12,7 +12,6 @@ import {
   connector,
   dnsMx,
   domainDropped,
-  domainState,
   fresh,
   type Kernel,
   kernel,
@@ -50,20 +49,16 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     // No MX: mail is at the domain, and its records follow the web's.
     let said = await attach(bare)
     assertStringIncludes(said, `Mail is at ${bare}.`)
-    assertStringIncludes(said, `  CNAME  ${bare}  →`)
-    assertStringIncludes(
-      said,
-      `  MX  ${bare}  →  receive.forge.rmta.net  (priority 10)`,
-    )
+    // A bare name is asked for no record.
+    assert(!said.includes('→'), said)
     assertStringIncludes(said, `recipes@${bare}`)
     assertStringIncludes(said, `such as clerk@${bare}`)
-    assertStringIncludes(said, `TXT _dmarc.${bare} → v=DMARC1; p=none`)
     assertEquals(held(), [bare])
 
     // Status reads each record's arrival from the provider.
     assertStringIncludes(
       await status(bare),
-      `… mail: 0 of 5 records at ${bare} have arrived.`,
+      `… mail at ${bare} is not set up yet`,
     )
     api.arrive(bare)
     assertStringIncludes(
@@ -75,11 +70,22 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     await dnsMx(k, taken, '10 mx.elsewhere.example.')
     let beside = await attach(taken, 'recipes')
     assertStringIncludes(beside, `Mail is at mail.${taken}`)
-    assertStringIncludes(beside, `  MX  mail.${taken}  →`)
     assertStringIncludes(beside, `Every address at mail.${taken} reaches`)
 
-    // Below an apex the CNAME leaves no room for an MX.
-    assertStringIncludes(await attach(below), `Mail is at mail.${below}`)
+    // Below a bare name the CNAME leaves no room for an MX, and its owner adds
+    // the web's records and the mail's.
+    let under = await attach(below)
+    assertStringIncludes(under, `Mail is at mail.${below}`)
+    assertStringIncludes(under, `  CNAME  ${below}  →`)
+    assertStringIncludes(
+      under,
+      `  MX  mail.${below}  →  receive.forge.rmta.net  (priority 10)`,
+    )
+    assertStringIncludes(under, `TXT _dmarc.mail.${below} → v=DMARC1; p=none`)
+    assertStringIncludes(
+      await status(below),
+      `… mail: 0 of 5 records at mail.${below} have arrived.`,
+    )
 
     // A www name takes none.
     assertStringIncludes(await attach(www), `No mail is set up at ${www}`)
@@ -104,11 +110,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     assert(!await attached(k, bare))
     let repaired = await status(bare)
     assert(await attached(k, bare))
-    assertStringIncludes(repaired, `  CNAME  ${bare}  →`)
-    assertStringIncludes(
-      repaired,
-      (await domainState(k, bare)).ownership_verification!.value,
-    )
+    assert(!repaired.includes('→  origin'), repaired)
     assertEquals(
       (await k.dir.hosts(space)).find((h) => h.name == bare)!.eid,
       original.eid,

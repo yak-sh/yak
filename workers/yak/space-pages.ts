@@ -52,7 +52,8 @@ import { vouched, type Who } from './session.ts'
 import { personRows } from './side.ts'
 import { admin } from './tool.ts'
 import { TOOLS } from './tools.ts'
-import { hostname } from '@yaks/domains/attach'
+import { apex, hostname } from '@yaks/domains/attach'
+import { unswitched } from '@yaks/platform/domain-settings'
 import { zonedOf } from './domain-zone.ts'
 
 // The space `eid` and its owner `person`, when they own it or are the
@@ -473,18 +474,21 @@ export let spaceApply = async (
         hostname: host,
         ...app ? { app: app.slug } : {},
       }) as { text: string }
-      let held = await dir.hosts(space)
       // One refused can be held already, forwarding or serving nothing.
-      if (
-        !held.some((h) => h.name == host && h.serves && !h.to && !h.trashed)
-      ) {
-        throw new CallError('not_included', sentence(out.text))
-      }
+      let row = (await dir.hosts(space)).find((h) =>
+        h.name == host && h.serves && !h.to && !h.trashed
+      )
+      if (!row) throw new CallError('not_included', sentence(out.text))
       moved.add('domains')
+      // A bare name is asked for no record.
       done(
         b,
         'attachDomain',
-        `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`,
+        !apex(host)
+          ? `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`
+          : row.stage == 'active'
+          ? `${host} is attached.`
+          : `${host} is attached. ${unswitched()}`,
       )
     } else if (b.checkDomain) {
       // Answering the space's domains advances each one not live yet.

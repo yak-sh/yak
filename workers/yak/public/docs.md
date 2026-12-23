@@ -509,11 +509,12 @@ A space, or one app of it, can also answer at a domain the person already owns,
 with the `.yaks.app` address still working. `domain_connect` prepares the domain
 and gives two nameservers; the person replaces the domain's nameservers with
 them at their registrar, and yaks.app writes every record. `domain_status` says
-where the switch stands and when the domain is live. For a person who asks to
-keep managing their own DNS, `domain_attach` gives the records to set instead:
-an ownership TXT record and the site record pointing at `origin.saas.yaks.app`.
-A name that already shows a site keeps its record until `domain_status` lists
-the site record. Custom domains need a paid plan.
+where the switch stands and when the domain is live. For a name below a domain
+whose DNS the person keeps managing, `domain_attach` gives the records to set
+instead: an ownership TXT record and the site record pointing at
+`origin.saas.yaks.app`. A bare domain is given no record to add. A name that
+already shows a site keeps its record until `domain_status` lists the site
+record. Custom domains need a paid plan.
 
 Deeper: <https://yaks.app/docs/domains.md> — walking a person through the
 nameserver change, DNSSEC, keeping their email working, following up, and the

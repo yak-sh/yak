@@ -238,8 +238,8 @@ notice. Call guide with page files for the rules and a custom-notice example
 
 Some things are the person's to do, and a tool returns what they need for
 it rather than doing it: space_delete emails the requesting owner a confirmation link,
-space_sell returns the payment provider's onboarding link, domain_attach returns the DNS
-record to add at their registrar, app_set and space_set return the new
+space_sell returns the payment provider's onboarding link, domain_connect returns the two
+nameservers to set at their registrar, app_set and space_set return the new
 address, grant returns the one line to paste. Hand those over as they come
 back. Every app_delete goes to retained trash. Only an owner
 can confirm permanent erasure from trash. Forgetting an old address, submitting an app to

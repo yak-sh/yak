@@ -4991,6 +4991,9 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       gated: (held) => domainsFull(space, held, env),
       reachable: () => reachable(env),
       forwardsOnly: (row) => forwardsOnly(env, row),
+      bought: async (name) =>
+        (await ctx.dir.domainOrders(space))
+          .some((o) => o.order.name == name && !o.refused),
       custom: (host) => customOf(env, host),
       provision: (host) => provision(env, host),
       challenge: (custom) => custom.ownership_verification ?? {},
