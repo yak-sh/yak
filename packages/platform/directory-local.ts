@@ -1,7 +1,7 @@
 // Use the directory's typed reads on a graph in this process, without a
 // service binding or a serving copy. The caller owns and closes the graph.
-import { ask } from '@yaks/api'
-import { type Bundle, type Graph, signed } from '@yaks/graph'
+import { answers, type Bundle, type Graph, reduced, signed } from '@yaks/graph'
+import { batch } from '@yaks/query'
 import { directoryRows } from './directory.ts'
 import type { Row } from './directory-row.ts'
 
@@ -11,17 +11,22 @@ export let localDirectory = (
 ): ReturnType<typeof directoryRows> => {
   // The local graph reads committed rows directly. There are no fenced copies
   // or published serving revisions to authorize against on this transport.
-  let query = async (q: string) => {
-    let url = new URL('http://directory/query')
-    url.searchParams.set('q', q)
-    return (await ask(graph, new Request(url))).json()
-  }
-  let rows = (found: Row[]) =>
-    found.map((row) => ({ ...row, policy: { revision: 0 } }))
+  let rows = (found: Bundle[]) =>
+    found.map((row) => ({ ...row as Row, policy: { revision: 0 } }))
   return directoryRows({
-    query: async (q) => rows(await query(q) as Row[]),
-    batch: async (q) => (await query(q) as Row[][]).map(rows),
-    count: async (q) => (await query(q) as { count: number }).count,
+    query: async (q) => rows(await graph.read(q)),
+    batch: async (q) =>
+      (await answers(graph, batch(q))).map((answer) => {
+        if (!Array.isArray(answer)) {
+          throw new Error('A directory batch must select rows')
+        }
+        return rows(answer)
+      }),
+    count: async (q) => {
+      let [asked] = batch(q)
+      return (reduced('count', await graph.rows(asked)) as { count: number })
+        .count
+    },
     apply: async (bundles, headers): Promise<Bundle[]> =>
       await graph.apply(
         signed(bundles, {
