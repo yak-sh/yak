@@ -194,13 +194,15 @@ export let Work = (
 export let Helping = ({ work, now }: { work: HelperLine; now?: number }) =>
   h(Card, null, h(Rows, null, h(Work, { work, now, report: work.report })))
 
-/** How many dots the summary draws before it says how many more. */
-export let DOTS = 4
+/** How many marks fit over the button that wears the summary, clear of the
+ * button beside it: this many dots, or one fewer and how many more. */
+export let DOTS = 3
 
 /**
- * The summary's dots, the turn under way first and then each helper, as
- * the `Dot` tones and shapes that say how each stands, those past `DOTS`
- * counted in `more`; and what it says to a screen reader.
+ * The summary's dots, the turn under way first, then the running helpers,
+ * then the rest, as the `Dot` tones that say how each stands. Past `DOTS`,
+ * the count of those left out (`more`) takes the last dot's place. And what
+ * it says to a screen reader.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -217,10 +219,18 @@ export let DOTS = 4
  *       .map(helper),
  *   }),
  *   {
- *     dots: ['active', 'active', 'caution', 'positive'],
- *     more: 2,
+ *     dots: ['active', 'active'],
+ *     more: 4,
  *     label: 'Working; helpers: 1 running, 2 done, 1 failed, 1 waiting',
  *   },
+ * )
+ * equal(
+ *   glanceOf({
+ *     turn: null,
+ *     helpers: (['waiting', 'waiting', 'running'] as const)
+ *       .map(helper),
+ *   }).dots,
+ *   ['active', 'caution', 'caution'],
  * )
  * ```
  */
@@ -228,16 +238,19 @@ export let glanceOf = ({ turn, helpers, self }: Aside) => {
   let dots = [
     ...turn ? [tone('running')] : [],
     ...self ? [tone(self.standing)] : [],
-    ...ordered(helpers, Infinity).map((x) => tone(x.standing)),
+    ...ordered(helpers, Infinity).toSorted((a, b) =>
+      Number(b.standing == 'running') - Number(a.standing == 'running')
+    ).map((x) => tone(x.standing)),
   ]
+  let drawn = dots.length > DOTS ? DOTS - 1 : dots.length
   let counts = new Map<Standing, number>()
   for (let x of helpers) {
     counts.set(x.standing, (counts.get(x.standing) ?? 0) + 1)
   }
   let counted = [...counts].map(([standing, n]) => `${n} ${standing}`)
   return {
-    dots: dots.slice(0, DOTS),
-    more: Math.max(0, dots.length - DOTS),
+    dots: dots.slice(0, drawn),
+    more: dots.length - drawn,
     label: [
       self ? word(self.standing) : turn ? 'Working' : 'Nothing running',
       ...counted.length ? [`helpers: ${counted.join(', ')}`] : [],

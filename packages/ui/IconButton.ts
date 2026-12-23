@@ -17,6 +17,7 @@ import shut from 'lucide/dist/esm/icons/panel-right-close.mjs'
 // @ts-types="./lucide.d.ts"
 import unshut from 'lucide/dist/esm/icons/panel-right-open.mjs'
 import { Badge } from './Badge.ts'
+import { Dot } from './Dot.ts'
 
 let Label = el('span', 'IconButton_Label')
 let Mark = el('span', 'IconButton_Mark')
@@ -99,6 +100,16 @@ export let specimens = (): Specimen[] => [
       closed: unshut,
       mark: h(Badge, null, '2'),
       label: 'Show the panel',
+      'aria-expanded': 'false',
+    }),
+  ],
+  [
+    "A panel's toggle, closed, with a dot for work under way in the panel",
+    h(IconButton, {
+      of: shut,
+      closed: unshut,
+      mark: h(Dot, { mod: 'active' }),
+      label: 'Show the panel, 1 running',
       'aria-expanded': 'false',
     }),
   ],

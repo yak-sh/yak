@@ -796,19 +796,30 @@
     display: none;
   }
   /* The summary the bar's button to the aside wears: a dot for the turn and
-     each helper, and how many more. */
+     each helper, and how many more, on a slip of its own over the button's
+     outline, narrow enough to stay off the button beside it and short enough
+     to stay off the icon under it. */
   .Talk_Glance {
     display: inline-flex;
     align-items: center;
-    gap: .3rem;
+    gap: .125rem;
+    box-sizing: border-box;
+    height: .75rem;
+    padding: .125rem;
+    border-radius: 99px;
+    background: var(--card);
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   .Talk_Glance:empty {
     display: none;
   }
   .Talk_Glance .Dot {
-    width: .55rem;
-    height: .55rem;
+    width: .5rem;
+    height: .5rem;
+  }
+  .Talk_Glance .Popover_Count {
+    font-size: .6875rem;
   }
   /* The bar's button to the app, named for it: a button is one line tall,
      so a long name is cut short rather than wrapped out of it on a phone. */

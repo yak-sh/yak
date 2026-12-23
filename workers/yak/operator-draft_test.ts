@@ -1735,8 +1735,8 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
 
 // On a phone, or wherever the aside is put away, the bar's button to it
 // wears a summary: a dot for the turn and each helper, how many more past
-// four, drawn again as each lands, and it opens the aside as a layer.
-test('the bar’s button to the aside shows a dot for each, “+N” past four, and opens it', async () => {
+// three, drawn again as each lands, and it opens the aside as a layer.
+test('the bar’s button to the aside shows a dot for each, the running first, “+N” past three, and opens it', async () => {
   let store = await operatorStore(p.states.get(`builder ${eid}`)!.storage)
   let { g } = store
   let { session } = await openedOf(store, park)
@@ -1800,10 +1800,14 @@ test('the bar’s button to the aside shows a dot for each, “+N” past four, 
   page.leave()
   assertEquals(first.hidden, false)
   assertEquals(first.opens, '#aside')
-  assertEquals(first.dots.length, 4, 'four dots, then how many more')
+  assertEquals(
+    first.dots,
+    Array(2).fill('Dot Dot-active'),
+    'two dots, the running first, then how many more',
+  )
   assertEquals(listed >= helpers.length, true, 'each helper')
   assertEquals(turns, 0, 'the turn is said once, under the lines')
-  assertEquals(first.more, `+${1 + listed - 4}`, 'a dot for the turn too')
+  assertEquals(first.more, `+${1 + listed - 2}`, 'a dot for the turn too')
   assertEquals(label, 'Open the conversation panel')
   assertStringIncludes(description!, '2 failed')
 })

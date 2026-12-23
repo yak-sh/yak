@@ -35,7 +35,8 @@
    while it is open, `closed` while it is closed. It is never lit for being
    open, as a menu's trigger is. Closed, it wears what the region holds as a
    mark over its corner, as the side-car's yak wears its badge: the button
-   stays the square every icon button is. */
+   stays the square every icon button is, and its outline, drawn after its
+   contents, passes behind the mark. */
 .IconButton_Closed,
 .IconButton[aria-expanded='false'] > .Icon:has(~ .IconButton_Closed),
 .IconButton[aria-expanded='true'] > .IconButton_Mark {
@@ -46,6 +47,7 @@
 }
 .IconButton_Mark {
   position: absolute;
+  z-index: 1;
   top: -4px;
   right: -4px;
   display: inline-flex;
