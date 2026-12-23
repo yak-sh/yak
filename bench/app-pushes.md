@@ -157,6 +157,22 @@ took 23.9 s. The streamed response opened at 48.0 s during compilation. A
 follow-up edit went live in 47.1 s, including 37.1 s of compilation and 1.5 s of
 draft work.
 
+## CrayonBloom, an app whose worker answers its pages, 2026-12-23 (T-153426)
+
+`APPS=crayonbloom RUNS=3`, a copy in the checks space, one ship and the median
+of three edits. Before is kernel 294f8114; after has ecdd27608, which asks for
+the server's modules at once and reads no text the release before kept:
+
+|        | ship → live | edit → live | edit's `released` | edit's `modules` | edit's `server` |
+| ------ | ----------: | ----------: | ----------------: | ---------------: | --------------: |
+| before |      14.8 s |       7.7 s |             4.4 s |            1.1 s |           1.0 s |
+| after  |      13.5 s |       5.1 s |             2.8 s |            0.5 s |          0.14 s |
+
+The compiler's container took 0.24 s of the first ship and no part of an edit.
+What is left of an edit's release is mostly `worker_upload` (1.2 s), `snapshot`
+(0.8 s) and `worker_start` (0.5 s). A ship has no release before it to take
+modules from: `modules` was 3.3 s and `server` 2.5 s.
+
 ## Compiling file by file, on this machine
 
 `deno run -A bin/app-modules-time.ts` bundles a page's entry with native esbuild
