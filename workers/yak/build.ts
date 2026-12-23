@@ -49,6 +49,7 @@ import {
 } from '@yaks/platform/operator-browser'
 import { offered } from '@yaks/extension/wire'
 import { managePath } from '@yaks/platform/routes'
+import type { Reading } from '@yaks/platform/operator-reading'
 import type { Handoff } from '@yaks/platform/operator-handoff'
 import { HEARD, WAKE, WARM } from '@yaks/platform/door'
 import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
@@ -789,8 +790,65 @@ export class Builder extends Durable {
       let { recordStatuses } = await import('@yaks/platform/operator-record')
       return Response.json([...await recordStatuses(read.store.g, threads)])
     }
+    let held = {
+      person,
+      role,
+      space: spaceId,
+      administrative: access.administrative,
+      called: space.operator,
+      contentApp,
+      ...askedBy(request.headers, person),
+    }
+    let conversation = async (args: Record<string, unknown>) => {
+      let [{ operatorRequest }, { paintWith }] = await Promise.all([
+        import('./operator-host.ts'),
+        import('@yaks/platform/operator-render'),
+      ])
+      try {
+        // The same read asked again while it runs (the front resends a
+        // read slow to answer) shares the one under way (bug b61fedd7).
+        let key = JSON.stringify([held, args])
+        // It runs to its answer whoever leaves, holding its allowance until
+        // then: a read freed when its caller left went on drawing beside the
+        // resend that replaced it.
+        return await this.#drawing(key, () =>
+          this.#reads(async () => {
+            let answer = await operatorRequest(
+              read,
+              held,
+              '/operator/conversation',
+              args,
+              () => this.#arming,
+              threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+              paintWith(this.#env.ASSETS),
+            )
+            if (!answer) throw new Error('No conversation response')
+            return answer
+          }, { admission: 'page' }), request.signal)
+      } catch (e) {
+        if (!(e instanceof QueryPage)) throw e
+        return no(
+          400,
+          'This conversation view is too large to read at once. Reopen it from its newest messages without loading earlier history.',
+        )
+      }
+    }
     if (API.test(new URL(request.url).pathname)) {
-      let asker = { person, space: spaceId, contentApp }
+      let asker = {
+        person,
+        space: spaceId,
+        contentApp,
+        conversation: async ({ space: _, ...asked }: Reading) => {
+          let { mentionsOf } = await import('./operator-lists.ts')
+          let mentions = await mentionsOf(this.#env, person, spaceId)
+          return conversation({
+            ...asked,
+            at: managePath('operator', space.slug),
+            ...asked.line ? {} : { data: true },
+            ...mentions ? { mentions } : {},
+          })
+        },
+      }
       return await read.door.answer(
         request,
         asker,
@@ -866,21 +924,8 @@ export class Builder extends Durable {
       }
       return Response.json({})
     }
+    if (path == '/operator/conversation') return await conversation(args)
     let { operatorRequest } = await import('./operator-host.ts')
-    let paint = path == '/operator/conversation'
-      ? (await import('@yaks/platform/operator-render')).paintWith(
-        this.#env.ASSETS,
-      )
-      : undefined
-    let held = {
-      person,
-      role,
-      space: spaceId,
-      administrative: access.administrative,
-      called: space.operator,
-      contentApp,
-      ...askedBy(request.headers, person),
-    }
     let operate = () =>
       operatorRequest(
         read,
@@ -889,30 +934,7 @@ export class Builder extends Durable {
         args,
         () => this.#arming,
         threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
-        paint,
       )
-    if (path == '/operator/conversation') {
-      try {
-        // The same read asked again while it runs (the front resends a
-        // read slow to answer) shares the one under way (bug b61fedd7).
-        let key = JSON.stringify([held, args])
-        // It runs to its answer whoever leaves, holding its allowance until
-        // then: a read freed when its caller left went on drawing beside the
-        // resend that replaced it.
-        return await this.#drawing(key, () =>
-          this.#reads(async () => {
-            let answer = await operate()
-            if (!answer) throw new Error('No conversation response')
-            return answer
-          }, { admission: 'page' }), request.signal)
-      } catch (e) {
-        if (!(e instanceof QueryPage)) throw e
-        return no(
-          400,
-          'This conversation view is too large to read at once. Reopen it from its newest messages without loading earlier history.',
-        )
-      }
-    }
     let response = await operate()
     if (response) {
       if (path == '/operator/receive' && response.status == 202) {

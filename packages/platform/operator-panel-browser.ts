@@ -1,4 +1,11 @@
 /** The app panel's shared conversation, composer and live subscription. @module */
+import type { TalkRead } from './operator-conversation.ts'
+import {
+  operatorReading,
+  type Read,
+  type Reading,
+  readingOf,
+} from './operator-reading.ts'
 import { type Client, shared } from '@yaks/client'
 import type { Filed } from '@yaks/session/conversation'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -83,7 +90,7 @@ type Talk = {
   latestReply: () => string | undefined
   heard: (step: ReplyStep) => void
   hearing: (heard: Hearing[]) => void
-  read: (html: string) => string[]
+  read: (said: TalkRead) => string[]
   typed: (text: string, mark?: ChatMark, shown?: () => void) => void
   sent: (
     request: string,
@@ -139,7 +146,10 @@ export type PanelParts = {
     graph: (words: VocabDoc[], person: string) => Client
     pane: () => HTMLElement
     /** the conversation's lines before the sequence `before`, as HTML */
-    older: (before: string, signal: AbortSignal) => Promise<string>
+    older: (
+      before: string,
+      signal: AbortSignal,
+    ) => Promise<TalkRead | undefined>
     onError: (e: Error) => void
     /** a fold's line, with the outside chat it opens, read in the earlier
      * lines it came in (`before`) */
@@ -299,29 +309,35 @@ export let mountPanel = (
     dates(doc)
   }
   let standing = panel.standing, changed: string[] = []
-  // The conversation read with `query`, or what failed, with its status and
+  // What the store answers one read of the conversation
+  // (./operator-reading.ts), or what failed, with its status and
   // what the server said, for the tracker.
   let talked = async (
-    query: Record<string, string>,
+    asked: Omit<Reading, 'space'>,
     what: string,
     reading?: AbortSignal,
-  ) => {
+  ): Promise<Read> => {
+    let q = operatorReading({ space, ...asked })
     let response = await sendTo(
-      at + '?' + new URLSearchParams({ talk: '1', ...query }),
+      `${at}/query?${new URLSearchParams({ q })}`,
       reading
         ? { signal: AbortSignal.any([signal.signal, reading]) }
         : undefined,
     )
-    if (response.ok) return await response.json()
+    if (response.ok) {
+      let got = readingOf(await response.json())
+      if (got) return got
+      throw new Error(`${what} could not be read: the conversation is missing`)
+    }
     let said = await response.text().catch(() => '')
     throw new Error(
       `${what} could not be read: ${response.status} ${said.slice(0, 500)}`,
     )
   }
-  let range = (before?: string): Record<string, string> => {
-    if (before) return { before }
+  let range = (before?: string) => {
+    if (before) return { before: Number(before) }
     let from = talk.from()
-    return from == null ? {} : { from }
+    return from == null ? {} : { from: Number(from) }
   }
   let unfold = async (
     { line, chat, before }: { line: string; chat?: string; before?: string },
@@ -331,7 +347,7 @@ export let mountPanel = (
       { line, ...chat ? { chat } : {}, ...range(before) },
       'This reply',
       opening,
-    )).lines
+    )).lines ?? null
   let reading: Promise<void> | undefined, again = false
   let read = async () => {
     if (reading) return void (again = true)
@@ -340,11 +356,11 @@ export let mountPanel = (
         again = false
         changed = []
         let got = await talked(
-          { data: '1', ...range() },
+          range(),
           'The Operator chat',
         )
-        standing = got.standing
-        if (got.read || got.html) talk.read(got.read ?? got.html)
+        standing = got.standing ?? ''
+        if (got.read) talk.read(got.read)
         problem.hidden = true
         newest()
       } while (again || changed.some((at) => !covers(standing, at)))
@@ -368,14 +384,12 @@ export let mountPanel = (
     pane: () => pane,
     unfold,
     onError: disconnected,
-    older: async (before, reading) => {
-      let got = await talked(
-        { data: '1', before },
+    older: async (before, reading) =>
+      (await talked(
+        range(before),
         'Earlier lines of the Operator chat',
         reading,
-      )
-      return got.read ?? got.html
-    },
+      )).read,
     threaded: { root, app },
   })
   // The message being sent: its form, and the page it carries once read.

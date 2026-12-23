@@ -1604,9 +1604,9 @@ KB (125 KB gzipped) against 190 KB (72 KB), and the store's words beside it,
 the server drew.
 
 A page reads its conversation again, and its earlier lines, as data
-(`?talk=…&data=1`, @yaks/platform/operator-view `talkRead`): each line with the
-entries it is drawn from. A line that draws what a model was sent, its
-instructions and tools, comes as drawn with its fold closed, and opening the
+(@yaks/platform/operator-reading, asked of the Operator store's `/query`): each
+line with the entries it is drawn from. A line that draws what a model was sent,
+its instructions and tools, comes as drawn with its fold closed, and opening the
 fold fetches them. On a copy of the `checks` store on 2026-12-23, the data of
 its 12 longest conversations without those two was 41–57% of their HTML (84–105%
 gzipped); with them it was up to 3.4 times the HTML, and 9 times gzipped.

@@ -35,6 +35,12 @@ import {
   settingsRow,
   settingsSpace,
 } from '@yaks/platform/operator-settings'
+import {
+  type Read,
+  type Reading,
+  readingAsked,
+  readingRow,
+} from '@yaks/platform/operator-reading'
 import { talkAsked } from '@yaks/platform/operator-talk'
 import {
   type Matches,
@@ -75,7 +81,14 @@ type Seated = ReadOpts & { seated?: number; contentApp?: string }
 
 /** Who a request is from, as the kernel said: a person who writes in a
  * space (build.ts `#operate`). */
-export type Asker = { person: string; space: string; contentApp?: string }
+export type Asker = {
+  person: string
+  space: string
+  contentApp?: string
+  /** a conversation read as they read it (build.ts), which shares and bounds
+   * such reads; none are answered without */
+  conversation?: (asked: Reading) => Promise<Response>
+}
 
 /** What the door asks of the object it stands in. */
 export type Seating = {
@@ -422,12 +435,28 @@ export let operatorApi = (
       })
     }
   }
+  let conversed = async (asked: Reading, who: Asker): Promise<Response> => {
+    if (asked.space != who.space || !who.conversation) return Response.json([])
+    let answer = await who.conversation(asked)
+    // One that is missing, or not theirs, is no row, as any query's is: a 404
+    // from here says the object has no such door (operator-page.ts
+    // `storeAnswer`).
+    if (answer.status == 404) return Response.json([])
+    if (!answer.ok) return answer
+    let { title, task, standing, read, aside, lines } = await answer
+      .json() as Read
+    return Response.json([
+      readingRow(asked, { title, task, standing, read, aside, lines }),
+    ])
+  }
   let query = async (request: Request, who: Asker): Promise<Response> => {
     let said = request.method == 'POST'
       ? await request.clone().text()
       : new URL(request.url).searchParams.get('q') ?? ''
+    let line = request.method == 'POST' ? lineIn(said) : said
+    let reading = readingAsked(line)
+    if (reading) return conversed(reading, who)
     if (!who.contentApp) {
-      let line = request.method == 'POST' ? lineIn(said) : said
       let read = cardsSpace(line) != undefined
         ? cardsRead
         : fixesSpace(line) != undefined

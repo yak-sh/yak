@@ -1222,7 +1222,7 @@ test('retry takes up a saved request once, without a new message', () => {
   equal(p.retries, ['original'])
 })
 
-// The same read answered as data (`?talk=…&data=1`), as it crosses the wire.
+// The same read answered as data (`operatorReading`), as it crosses the wire.
 let data = (
   entries: Bundle[],
   seen: Seen = {},

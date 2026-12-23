@@ -130,10 +130,10 @@ export type Talking = ReturnType<typeof mountTalk>
  * page graph (@yaks/platform/page-graph), drawn for `person` and grown with
  * the store's `words` (`_words.js`, yaks.app's assets.ts): a step's frame (`heard`), a
  * reply's words as written so far (`typed`), a whole read (`read`, the
- * `?talk=…&data=1` answer) and
+ * `operatorReading` answer) and
  * Stop pressed (`stopped`).
  * `newest` takes them back; `older` reads the lines before the sequence
- * `before` (the `?talk=…&before=` answer) when the conversation wants
+ * `before` when the conversation wants
  * lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
  * the server drew it opens at once, and `unfold` fetches that line's entries
@@ -163,7 +163,10 @@ export let mountTalk = (
     mentions?: string
     pane?: () => HTMLElement | null
     query?: Parameters<typeof searchConversation>[1]
-    older?: (before: string, signal: AbortSignal) => Promise<string | TalkRead>
+    older?: (
+      before: string,
+      signal: AbortSignal,
+    ) => Promise<string | TalkRead | undefined>
     unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
     retry?: (request: string) => Promise<void>
     onError?: (error: Error) => void
@@ -200,8 +203,8 @@ export let mountTalk = (
   let drawn = drawnAt(box)
   // The conversation an answer holds: as data, or as the HTML a server on
   // other code still draws.
-  let parse = (said: string | TalkRead): TalkRead | null => {
-    if (typeof said != 'string') return said
+  let parse = (said?: string | TalkRead): TalkRead | null => {
+    if (typeof said != 'string') return said ?? null
     let made = box.ownerDocument.createElement('template')
     made.innerHTML = said
     let read = parsed(made.content)

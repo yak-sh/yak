@@ -13,7 +13,6 @@ import {
   panelView,
 } from '@yaks/platform/operator-panel-view'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
-import type { TalkRead } from '@yaks/platform/operator-conversation'
 import { browserPart } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
 import { fromOurs } from './page-report.ts'
@@ -500,6 +499,7 @@ export let operatorAnswer = async (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
             [...q.keys()].every((key) =>
+              // `data` is a panel's opened before its reads went to the store.
               ['talk', 'data', 'line', 'chat', 'from', 'before', 'take']
                 .includes(key)
             ) ||
@@ -1003,7 +1003,6 @@ export let operatorAnswer = async (
     let open = panel ? '' : q.get('talk')!
     let talked = await conversationOf(env, space, who, at, open, {
       lines: q.has('lines'),
-      data: q.has('data'),
       ...appChat ? { app: appChat } : {},
       ...sequences(q),
     })
@@ -1029,7 +1028,6 @@ export let operatorAnswer = async (
         }
         : {},
       html: talked.html,
-      ...talked.read ? { read: talked.read } : {},
       ...talked.lines ? { lines: talked.lines, now: talked.now } : {},
       standing: talked.standing,
       ...talked.aside ? { aside: talked.aside } : {},
@@ -1140,9 +1138,8 @@ export let storeAnswer = async (
  * taken it. `everyone` reads any person's, for the platform's admin, each
  * titled by whose it is, `opens` is where its helpers' conversations open,
  * by their id (the chat app's unless the admin's), `lines` answers its lines
- * as data, `data` the whole of it as its page holds it
- * (@yaks/platform/operator-view `talkRead`), and `updates` the person's
- * Updates beside it, in the same request. `from` keeps entries past the initial page's oldest sequence,
+ * as data, and `updates` the person's Updates beside it, in the same
+ * request. `from` keeps entries past the initial page's oldest sequence,
  * `before` reads the entries before that sequence instead, the earlier lines
  * a page asks for, and `take` is how many entries it reads. An id in
  * its words opens where the reader's own server says (`mentions`, read from
@@ -1157,7 +1154,6 @@ export let conversationOf = async (
     everyone = false,
     opens,
     lines: drawing = false,
-    data = false,
     updates = false,
     activity = false,
     from,
@@ -1169,7 +1165,6 @@ export let conversationOf = async (
     everyone?: boolean
     opens?: string
     lines?: boolean
-    data?: boolean
     updates?: boolean
     activity?: boolean
     from?: number
@@ -1210,7 +1205,6 @@ export let conversationOf = async (
     title,
     html,
     lines = null,
-    read: again,
     now = '',
     waiting = [],
     standing,
@@ -1230,7 +1224,6 @@ export let conversationOf = async (
       ...everyone ? { everyone } : {},
       ...opens ? { opens } : {},
       ...drawing ? { lines: true } : {},
-      ...data ? { data: true } : {},
       ...updates ? { updates: true, updateCounts: true } : {},
       ...activity ? { activity: true } : {},
       ...from != null ? { from } : {},
@@ -1249,7 +1242,6 @@ export let conversationOf = async (
     title: string
     html: string
     lines?: Lines | null
-    read?: TalkRead
     now?: string
     waiting: Bundle[]
     standing: string
@@ -1266,7 +1258,6 @@ export let conversationOf = async (
     begun,
     title,
     html: html + conversation(waiting),
-    read: again,
     lines,
     now,
     standing,
@@ -3219,7 +3210,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorScreen, ordered, pageDrafts, pageGo, pageTalk, readConversation, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorScreen, ordered, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3411,11 +3402,16 @@ let form = document.querySelector('#ask')
 // A read of the conversation that fails is reported and tried again until it
 // reads (@yaks/ux/refresh): what the person sees stands meanwhile.
 let refresh = refreshing(() => read(), { signal })
-// The conversation read at \`query\`, or what failed, with its status and
-// what the server said, for the tracker.
-let talked = (query, what, reading = signal) => readConversation(
-  '${at}?talk=' + query + appQuery(), what, reading, { timeout: WAIT },
-)
+// What the store answers one read of the conversation
+// (@yaks/platform/operator-reading), or what failed, with its status and what
+// the server said, for the tracker.
+let talked = async (asked, what, reading = signal) => {
+  let got = readingOf(await readConversation(
+    '${at}/query?q=' + encodeURIComponent(operatorReading({ space: '${space.eid}', ...asked, app: selectedApp?.slug })), what, reading, { timeout: WAIT },
+  ))
+  if (!got) throw new Error(what + ' could not be read: the conversation is missing')
+  return got
+}
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
@@ -3430,7 +3426,7 @@ let talk = mountTalk({
     await read()
     poll()
   },
-  older: (before, reading) => talked(encodeURIComponent(talk.task()) + '&data=1&before=' + encodeURIComponent(before), 'Earlier lines of the conversation', AbortSignal.any([signal, reading])).then((got) => got.read ?? got.html),
+  older: (before, reading) => talked({ open: talk.task(), before }, 'Earlier lines of the conversation', AbortSignal.any([signal, reading])).then((got) => got.read),
   threaded: { ...${
     script({
       root,
@@ -3443,8 +3439,8 @@ let talk = mountTalk({
   // from where the page's reads start.
   unfold: async ({ line, chat, before }, reading) => {
     let start = selectedApp ? null : talk.from()
-    let where = before != null ? '&before=' + encodeURIComponent(before) : start == null ? '' : '&from=' + encodeURIComponent(start)
-    return (await talked(encodeURIComponent(talk.task()) + '&line=' + encodeURIComponent(line) + (chat ? '&chat=' + encodeURIComponent(chat) : '') + where, 'A fold of line ' + line, AbortSignal.any([signal, reading]))).lines
+    let where = before != null ? { before } : { from: start }
+    return (await talked({ open: talk.task(), line, chat, ...where }, 'A fold of line ' + line, AbortSignal.any([signal, reading]))).lines
   },
 })
 mount?.remove()
@@ -3745,11 +3741,11 @@ let left = async (ids) => {
 // stands, \`at\`).
 let reads = rereading(async () => {
   let from = selectedApp ? null : talk.from()
-  let got = await talked(encodeURIComponent(open) + '&data=1' + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
+  let got = await talked({ open, from }, 'The conversation read again')
   if (signal.aborted) return
   standing = got.standing
-  if (got.read || got.html) {
-    let missing = talk.read(got.read ?? got.html)
+  if (got.read) {
+    let missing = talk.read(got.read)
     redrawn()
     if (missing.length && !reads.behind(got)) await left(missing)
     if (signal.aborted) return

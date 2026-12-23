@@ -1,6 +1,43 @@
 {
   "$id": "urn:uuid:191c9963-c7a0-4b05-b7f5-19ac61da9b06",
   "$defs": {
+    "operatorReading": {
+      "$id": "urn:uuid:b4bad1bd-2abb-4a76-941a-33ecd5495cfa",
+      "component": true,
+      "type": "object",
+      "description": "One read of a person's Operator conversation, as its page draws it: the conversation, its earlier lines, or one line.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:3f7cdcbe-5047-45d8-b085-c3693c62fd13",
+          "type": "string"
+        },
+        "title": {
+          "$id": "urn:uuid:ce225689-bd66-4e1c-bdd0-cfebcb8132b7",
+          "type": "string"
+        },
+        "task": {
+          "$id": "urn:uuid:eaa38a94-e617-4953-8172-7c9dc4107af7",
+          "type": "string"
+        },
+        "standing": {
+          "$id": "urn:uuid:ced6d810-3958-4f2a-bcb9-65ae36b7bdf1",
+          "type": "string"
+        },
+        "read": {
+          "$id": "urn:uuid:6af996ec-ebc4-4dfc-9c57-299e1bf1398e",
+          "type": "object"
+        },
+        "aside": {
+          "$id": "urn:uuid:0b1bdd11-aaee-48fb-aae9-4e37f83c2d32",
+          "type": "object"
+        },
+        "lines": {
+          "$id": "urn:uuid:400c83d0-50d0-461e-85ef-44fa0140cfba",
+          "type": "object"
+        }
+      },
+      "required": ["space"]
+    },
     "operatorHearing": {
       "$id": "urn:uuid:6047d208-e7f8-43f4-9018-8c7667603222",
       "component": true,

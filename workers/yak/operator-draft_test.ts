@@ -4,6 +4,11 @@
 // app beside the chat, drawn again as the Operator works on it, which a
 // page opens as their Operator starts making it.
 
+import {
+  operatorReading,
+  readingAsked,
+  readingOf,
+} from '@yaks/platform/operator-reading'
 import { cleanup, test, tick, until } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -74,6 +79,10 @@ let TALK = '.operatorTalk.space='
 // What the kernel answers the page at its address: the tab's page graph's
 // door (reach-door.ts), a door of its store (operator-api.ts), or the
 // Operator's own.
+// Whether `url` is a page's read of its conversation again.
+let rereads = (url: string) =>
+  !!readingAsked(new URL(url, base).searchParams.get('q') ?? '')
+
 let serve = async (url: string | URL, init?: RequestInit, as: Who = who) => {
   let req = new Request(new URL(url, base), init)
   let { pathname } = new URL(req.url)
@@ -399,13 +408,15 @@ let load = async (
   let fetch = async (input: string | URL | Request, init?: RequestInit) => {
     let url = input instanceof Request ? input.url : String(input)
     if (input instanceof Request) init ??= input
-    let door = /\/(operator|reach)\/(ws|query|apply)$/.exec(
-      new URL(url, base).pathname,
-    )
+    let door = rereads(url)
+      ? null
+      : /\/(operator|reach)\/(ws|query|apply)$/.exec(
+        new URL(url, base).pathname,
+      )
     if (door?.[2] == 'ws') probes++
-    if (url.includes('?talk=')) reads.push(url)
+    if (rereads(url)) reads.push(url)
     if (door && down) throw new TypeError('Network unreachable')
-    if (url.includes('?talk=') && slow) {
+    if (rereads(url) && slow) {
       let answer = await serve(url, init, as)
       talks++
       await slow
@@ -422,8 +433,8 @@ let load = async (
     if (refused && init?.method == 'POST' && new URL(url, base).href == base) {
       return new Response('Bad Gateway', { status: 502 })
     }
-    if (/\/query/.test(url)) asked++
-    if (url.includes('?talk=')) talks++
+    if (/\/query/.test(url) && !rereads(url)) asked++
+    if (rereads(url)) talks++
     if (network == 'deploying' && !init?.method && !failed.has(url)) {
       failed.add(url)
       return new Response('Bad Gateway', { status: 502 })
@@ -434,7 +445,7 @@ let load = async (
       delayDraft.sent = answer.clone()
     }
     if (left) return new Promise<Response>(() => {})
-    return url.includes('?talk=') ? conversation(answer) : answer
+    return rereads(url) ? conversation(answer) : answer
   }
   // linkedom keeps no focus or selection: the box records being given it.
   let say = document.querySelector('#ask [name=say]') as HTMLTextAreaElement
@@ -1422,7 +1433,10 @@ test('archive and restore while disconnected refresh the conversation once on re
       assertEquals(page.talks(), 1)
       // read from where the page began (operator-host_test.ts)
       assertEquals(
-        new URL(page.reads[0], base).searchParams.get('from'),
+        String(
+          readingAsked(new URL(page.reads[0], base).searchParams.get('q')!)
+            ?.from,
+        ),
         page.document.querySelector('[data-task]')!.getAttribute('data-from'),
       )
       assertEquals(restores(), archived)
@@ -1945,4 +1959,17 @@ test('a line’s menu copies its words and link, and attaches a separate editabl
   assertEquals(sent.doc.body, 'Keep this draft')
   assertEquals(sent.operator_reply, { to: id, quote: edited })
   reloaded.leave()
+})
+
+test("the store's /query answers a conversation as its page reads it, and one that is missing with no row", async () => {
+  let ask = async (open: string) => {
+    let q = encodeURIComponent(operatorReading({ space: space.eid, open }))
+    let answer = await serve(`${base}/query?q=${q}`)
+    return [answer.status, await answer.json()] as const
+  }
+  let [status, rows] = await ask(park)
+  let got = readingOf(rows)
+  assertEquals(status, 200)
+  assertEquals(!!got?.title && !!got.read?.lines.length, true)
+  assertEquals(await ask(crypto.randomUUID()), [200, []])
 })
