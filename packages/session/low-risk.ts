@@ -34,7 +34,7 @@ export let cheaply = async (
   let arm = arms.find((a) => a.model == mark.model)
   if (!arm) {
     let had = new Map<string, number>()
-    for (let b of await g.read(line`.low_risk&.fields=low_risk.model`)) {
+    for (let b of await g.read(line`.low_risk.model&.fields=low_risk.model`)) {
       let model = String((b.low_risk as Comp).model ?? '')
       had.set(model, (had.get(model) ?? 0) + 1)
     }

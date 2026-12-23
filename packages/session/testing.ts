@@ -175,7 +175,8 @@ let queryOf = (query: Query): And => {
 export let transcriptGraph = (vocab: Vocab): Graph => {
   let storage = ram(vocab, { computed: statusComputed })
   let g = graph({ storage, vocab })
-  g.read = (query, opts) => storage.read(queryOf(query), opts)
+  let read = g.read
+  g.read = (query, opts) => read(queryOf(query), opts)
   g.get = storage.get
   g.rows = (query, opts) => storage.rows(queryOf(query), opts)
   let sequences = new Map<string, number>()
