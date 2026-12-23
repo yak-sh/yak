@@ -1,10 +1,11 @@
 // A release made again as itself by the toolkit serving it now (toolkit.ts),
-// in the directory's alarm, where a compile and a release have the time they
-// take. A page's own request ends some 30 s after it is answered, which they
-// outlast, leaving the release's fence behind. So a page served from a release
-// whose toolkit has moved on asks for its remake (apps.ts `refresh`): a wake
-// row of the directory's, one per release, named for it, which the remake
-// sweep does when its alarm fires it (jobs.ts `remake`).
+// in the kernel, asked by the directory's alarm (jobs.ts `inKernel`), which
+// holds the call for the time a compile and a release take. A page's own
+// request ends some 30 s after it is answered, which they outlast, leaving the
+// release's fence behind. So a page served from a release whose toolkit has
+// moved on asks for its remake (apps.ts `refresh`): a wake row of the
+// directory's, one per release, named for it, which the remake sweep does when
+// its alarm fires it (jobs.ts `remake`).
 //
 // Its compile is yaks.app's to pay for, never the space's (esbuild.ts
 // `Payer`): the person did not ask for it and gains only our fix. A deploy
@@ -14,11 +15,12 @@
 // Anything else is a failure of ours, which the sweep reports (wake.ts
 // `reporting`).
 //
-// A deploy restarts the directory, and the remake under way in its alarm dies
+// A deploy restarts the directory or the kernel, and the remake under way dies
 // holding the release's fence, which would hold the person's edits and the
 // remake's own next run until it is five minutes old (versions.ts `waiting`).
 // So a run draws its fence and keeps it on the row before taking it, and the
-// run the restart fires again (wake.ts `resumed`) lifts exactly that one.
+// next run (wake.ts `resumed`, `reporting`) lifts exactly that one. A run
+// still going after its caller died commits nothing: its fence is gone.
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'

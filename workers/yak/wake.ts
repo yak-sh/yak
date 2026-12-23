@@ -145,6 +145,12 @@ export let backoff = (lasted: number): number =>
 let again = (row: Fired) =>
   paused(row) ? {} : { wake: { at: new Date().toISOString() } }
 
+/** Whether a job's failure is a service that could not answer for now, which
+ * its next run asks again, rather than a fault to report at once. */
+export let waits = (error: unknown): boolean =>
+  error instanceof Unavailable || error instanceof BucketUnavailable ||
+  unheard(error)
+
 /** Run a platform job with its row marked begun until it ends, and keep a
  * failure in the directory's exception log; one Cloudflare could not answer
  * only once no run has finished for {@link STUCK}. The run is handed `spent`,
@@ -174,10 +180,7 @@ export let reporting = async (
     more = await run(() => now() - Date.parse(began) >= STEP) === MORE
     finished = !more
   } catch (error) {
-    if (
-      !(error instanceof Unavailable) &&
-      !(error instanceof BucketUnavailable) && !unheard(error)
-    ) {
+    if (!waits(error)) {
       await report(job, error)
       throw error
     }

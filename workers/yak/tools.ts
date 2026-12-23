@@ -3336,7 +3336,7 @@ export let recompileRelease = async (
     await unfenced(ctx.dir, current, left, who)
   }
   // A remake's page was served by a kernel whose toolkit had moved on; the
-  // directory whose alarm runs this can still be on the deploy before,
+  // kernel the directory's alarm asks can still be the deploy before,
   // with that deploy's catalog. A remake there compiled the old source again
   // and recorded it, so every later page asked again (T-2720). It waits for a
   // page served once the toolkit here is the new one.

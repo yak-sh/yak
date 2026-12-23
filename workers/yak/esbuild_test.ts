@@ -68,6 +68,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { ask, remade, type Remake } from './remake.ts'
 import { backoff, reporting } from './wake.ts'
+import { jobs as platformJobs, worked } from './jobs.ts'
 import { drawn, fenced, unfenced } from './versions.ts'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -626,6 +627,62 @@ test('a stopped compiler leaves the remake queued with the live release and draf
     )
   } finally {
     restore()
+  }
+})
+
+// The directory's isolate serves every directory request, so its remake
+// compiles in the kernel, whose failures come back to the row's retries.
+test('the directory asks the kernel for a remake, and again when it could not answer', async () => {
+  let stopped = false
+  await using s = await scenario((ask) =>
+    stopped ? new Response('stopped', { status: 503 }) : compiles(ask)
+  )
+  await s.write({
+    'index.html': PAGE,
+    'main.ts': 'let n: number = 1',
+    'package.json': '{"dependencies":{"@yaks/client":"platform"}}',
+  })
+  await s.tool('app_deploy')
+  let live = await s.release()
+  let space = (await s.dir.space('ada'))!
+  let app = (await s.dir.app(space, 'cookbook'))!
+  let graph = meta(s.env)
+  let rows = () => graph.query('.release_remake&?wake&?sweep')
+  type Site = NonNullable<Env['SITE']>
+  // The directory's own bindings, which reach no compiler.
+  let run = async (job: Site['job']) => {
+    let [row] = await rows()
+    await platformJobs.remake({
+      ...s.env,
+      ESBUILD: undefined,
+      SITE: { fetch: () => Promise.reject(Error('unused')), job },
+    }, row as Parameters<typeof platformJobs.remake>[1])
+  }
+  let kernel: Site['job'] = async (name, asked) =>
+    structuredClone(await worked(s.env, name, structuredClone(asked)))
+  let waiting = async () => {
+    let [row] = await rows()
+    assert((row.wake as { at?: string }).at)
+    assertEquals(await s.release(), live)
+  }
+  let back = later(s)
+  try {
+    await ask(s.env, { app: app.eid, source: app.source! })
+    await run(() =>
+      Promise.reject(
+        TypeError('The RPC receiver does not implement the method "job".'),
+      )
+    )
+    await waiting()
+    stopped = true
+    await run(kernel)
+    await waiting()
+    stopped = false
+    await run(kernel)
+    assert(await s.release() != live)
+    assertEquals(await rows(), [])
+  } finally {
+    back()
   }
 })
 

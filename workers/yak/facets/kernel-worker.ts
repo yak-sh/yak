@@ -25,6 +25,8 @@ import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '../arrival.ts'
 import type { builds } from '../builds.ts'
+import type { Compiles } from '../jobs.ts'
+import type { Remake } from '../remake.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
 
@@ -330,7 +332,7 @@ export let classes: Record<string, Deferred> = {
   // so a purge with no cache to reach is a refusal to hear about.
   Site: entered(
     WorkerEntrypoint,
-    ['fetch', 'purge', 'refresh', 'pack'],
+    ['fetch', 'purge', 'refresh', 'pack', 'job'],
     async (ctx: { cache?: EntryCache }, env) => ({
       fetch: async (req: Request) =>
         (await import('../site.ts')).fetch(req, env),
@@ -344,6 +346,10 @@ export let classes: Record<string, Deferred> = {
       // where the compiler is bound.
       pack: async (roots: string[], assets: Assets) =>
         (await import('../esbuild.ts')).packed(env, roots, assets),
+      // A platform job that compiles, asked by the directory's alarm, whose
+      // isolate every directory request shares.
+      job: async (name: Compiles, asked?: Remake) =>
+        (await import('../jobs.ts')).worked(env, name, asked),
     }),
   ),
   // The use receipt for a page yak-front answered from the edge. The wake

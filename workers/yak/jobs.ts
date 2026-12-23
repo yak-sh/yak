@@ -3,9 +3,18 @@
 // for one by name (@yaks/platform/lent `job`), and the directory's Store lends
 // them with its bindings (graph.ts `Stored`). Each job is imported when it
 // first runs, so composing a store never loads one.
+//
+// A job that compiles runs in the kernel (`compiles`), asked over the SITE
+// binding: a compile holds the compiler's whole catalog and a release's files,
+// and in the directory's own isolate that ran it out of memory, resetting every
+// request the directory was answering (bug 5151ee22). The directory keeps the
+// job's row, its retries and its report, and its alarm holds the call open, so
+// the compile still has an alarm's time.
 import type { Bound } from '@yaks/graph'
+import { evicted } from '@yaks/durable-object/resets'
+import { Unsent } from '@yaks/host/senders'
 import type { Env } from './env.ts'
-import { reporting } from './wake.ts'
+import { reporting, waits } from './wake.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { idOf } from './directory.ts'
@@ -38,6 +47,66 @@ export let gitSweep = async (
     if (kept) console.log(`yak-git: ${kept} commit manifests kept`)
   }
   return spent()
+}
+
+// The jobs that compile, by name, each given what its row asks for.
+let compiles = {
+  toolkit: async (env: Env) => {
+    let { compiling } = await import('./esbuild.ts')
+    let { keptToolkit } = await import('@yaks/platform/hashed')
+    let { appStarter } = await import('@yaks/platform/app-starter')
+    await keptToolkit(compiling(env), appStarter('')['package.json'])
+  },
+  remake: async (env: Env, asked?: Remake) => {
+    let { remade } = await import('./remake.ts')
+    await remade(env, asked!)
+  },
+}
+
+/** The name of a job that compiles. */
+export type Compiles = keyof typeof compiles
+
+/** How a job the kernel ran ended: with nothing, or with the failure that
+ * ended it. An error crossing an RPC loses its name, which says whether the
+ * job is tried again (wake.ts `waits`), so it is answered as data. */
+export type Ended = {
+  error?: { name: string; message: string; stack?: string }
+}
+
+/** Run a compiling job here, in the kernel, for the directory that asked. Its
+ * failure is the directory's to report, so it is answered and not thrown. */
+export let worked = async (
+  env: Env,
+  name: Compiles,
+  asked?: Remake,
+): Promise<Ended> => {
+  try {
+    await compiles[name](env, asked)
+    return {}
+  } catch (e) {
+    let { name, message, stack } = e instanceof Error ? e : Error(String(e))
+    return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
+  }
+}
+
+// Ask the kernel for a compiling job, or run it here where no kernel is bound
+// (a test). A deploy that replaces the kernel cuts the call off, and a kernel
+// from before this door has no such method, since the Store's Worker goes live
+// first: both are `Unsent`, and the job's next run asks again.
+let inKernel = async (env: Env, name: Compiles, asked?: Remake) => {
+  if (!env.SITE?.job) return await compiles[name](env, asked)
+  let ended: Ended
+  try {
+    ended = await env.SITE.job(name, asked)
+  } catch (e) {
+    if (evicted(e) || /does not implement the method/.test(String(e))) {
+      throw new Unsent(`the kernel did not run ${name}: ${e}`)
+    }
+    throw e
+  }
+  if (ended.error) {
+    throw Object.assign(new Error(ended.error.message), ended.error)
+  }
 }
 
 export let jobs: Record<string, Job> = {
@@ -134,17 +203,11 @@ export let jobs: Record<string, Job> = {
   // The toolkit pass, fired at each release (facets/directory-effects.ts
   // `sweep_install`): the toolkit packages the kit starter names, and theirs,
   // compiled and kept before an app's deploy waits on them.
-  toolkit: (env, row) =>
-    reporting(env, row, async () => {
-      let { compiling } = await import('./esbuild.ts')
-      let { keptToolkit } = await import('@yaks/platform/hashed')
-      let { appStarter } = await import('@yaks/platform/app-starter')
-      await keptToolkit(compiling(env), appStarter('')['package.json'])
-    }),
+  toolkit: (env, row) => reporting(env, row, () => inKernel(env, 'toolkit')),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>
-    reporting(env, row, async () => {
-      let { remade } = await import('./remake.ts')
-      await remade(env, row.release_remake as Remake)
+    reporting(env, row, () => {
+      let { app, source, fence } = row.release_remake as Remake
+      return inKernel(env, 'remake', { app, source, fence })
     }),
 }
