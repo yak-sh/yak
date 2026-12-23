@@ -5,6 +5,7 @@ import { from, type Test } from './suite.ts'
 
 test('files load and execute in order, retaining reports without fixture bodies', async () => {
   let events: string[] = []
+  let output: string[] = []
   let declared = (file: string, name: string, fail = false): Test => ({
     file,
     name,
@@ -22,7 +23,7 @@ test('files load and execute in order, retaining reports without fixture bodies'
         ? [declared(path, 'passed'), declared(path, 'failed', true)]
         : [declared(path, 'continued')],
     )
-  })
+  }, { output: (text) => output.push(text) })
   equal(events, [
     'load first.ts',
     'passed',
@@ -31,6 +32,7 @@ test('files load and execute in order, retaining reports without fixture bodies'
     'continued',
   ])
   equal(result.outcomes.map((o) => o.ok), [true, false, true])
+  ok(output.join('').includes('failed ... FAILED'))
   equal(result.outcomes.map((o) => o.test.file), [
     'first.ts',
     'first.ts',
@@ -47,12 +49,13 @@ test('a full runtime loads no more files and leaves them for another', async () 
   let result = await drive(['a.ts', 'b.ts', 'c.ts'], (path) => {
     loaded.push(path)
     return Promise.resolve([])
-  }, { full: () => loaded.length == 2 })
+  }, { full: () => loaded.length == 2, output: () => {} })
   equal([loaded, result.rest], [['a.ts', 'b.ts'], ['c.ts']])
 })
 
 test('a file ends once its tests have run, before the next loads, and a failed end is its own', async () => {
   let events: string[] = []
+  let output: string[] = []
   let result = await drive(['a.ts', 'b.ts'], (path) => {
     from(path)
     events.push(`load ${path}`)
@@ -70,7 +73,7 @@ test('a file ends once its tests have run, before the next loads, and a failed e
         })
       },
     }])
-  })
+  }, { output: (text) => output.push(text) })
   equal(events, [
     'load a.ts',
     'a.ts test',
@@ -85,21 +88,24 @@ test('a file ends once its tests have run, before the next loads, and a failed e
     result.outcomes.map((o) => [o.test.name, o.ok]),
     [['a.ts test', true], ['b.ts test', true], ['b.ts ends', false]],
   )
+  ok(output.join('').includes('b.ts ends ... FAILED'))
 })
 
 test('what a file put off to a later task is done before the next loads', async () => {
   let events: string[] = []
+  let output: string[] = []
   await drive(['a.ts', 'b.ts'], (path) => {
     from(path)
     events.push(`load ${path}`)
     afterAll(() => void setTimeout(() => events.push(`${path} later`)))
     return Promise.resolve([])
-  })
+  }, { output: (text) => output.push(text) })
   equal(events, ['load a.ts', 'a.ts later', 'load b.ts', 'b.ts later'])
 })
 
 test("what a file kept outlives it until the runtime releases it, and a failed release is that file's", async () => {
   let events: string[] = []
+  let output: string[] = []
   await drive(['a.ts', 'b.ts'], (path) => {
     from(path)
     events.push(`load ${path}`)
@@ -108,9 +114,9 @@ test("what a file kept outlives it until the runtime releases it, and a failed r
       if (path == 'b.ts') throw new Error('would not close')
     })
     return Promise.resolve([])
-  })
+  }, { output: (text) => output.push(text) })
   events.push('ran')
-  let released = await release(1_000)
+  let released = await release(1_000, false, (text) => output.push(text))
   equal(events, [
     'load a.ts',
     'load b.ts',
@@ -119,5 +125,6 @@ test("what a file kept outlives it until the runtime releases it, and a failed r
     'a.ts released',
   ])
   equal(released.map((o) => [o.test.name, o.ok]), [['b.ts releases', false]])
-  equal(await release(1_000), [])
+  ok(output.join('').includes('b.ts releases ... FAILED'))
+  equal(await release(1_000, false, (text) => output.push(text)), [])
 })

@@ -1,6 +1,6 @@
 // Drive declared files through the executor. Loading and dependency observation
 // belong to the caller; the executor owns assertions, timing and failures.
-import { apart, end, file, type Outcome } from './run.ts'
+import { apart, end, file, type Outcome, type Print, print } from './run.ts'
 import type { Test } from './suite.ts'
 import { tick } from './wait.ts'
 
@@ -9,7 +9,8 @@ import { tick } from './wait.ts'
  * `apart`). Says what loading took in all and each file's load, and what
  * each file took whole.
  * Once `full` says the runtime holds all it should, after a file, the files
- * not yet loaded are left in `rest` for another runtime. */
+ * not yet loaded are left in `rest` for another runtime.
+ * What it reports goes to `output`, the runtime's stdout unless given. */
 export let drive = async (
   paths: string[],
   load: (path: string) => Promise<Test[]>,
@@ -17,6 +18,12 @@ export let drive = async (
     timeout = 50_000,
     verbose = false,
     full = (): boolean | Promise<boolean> => false,
+    output = print,
+  }: {
+    timeout?: number
+    verbose?: boolean
+    full?: () => boolean | Promise<boolean>
+    output?: Print
   } = {},
 ) => {
   let outcomes: Outcome[] = []
@@ -27,15 +34,15 @@ export let drive = async (
     if (i && await full()) {
       return { outcomes, loading, loads, took, rest: paths.slice(i) }
     }
-    console.log(`loading ${path}`)
+    output(`loading ${path}\n`)
     apart()
     let begun = performance.now()
     let tests = await load(path)
     let loaded = performance.now() - begun
     loading += loaded
     loads[path] = loaded
-    outcomes.push(...await file(path, tests, timeout, loaded, verbose))
-    outcomes.push(...await end(path, timeout, verbose))
+    outcomes.push(...await file(path, tests, timeout, loaded, verbose, output))
+    outcomes.push(...await end(path, timeout, verbose, output))
     // What the file put off to a later task, such as giving back the window a
     // closed view was lent (@yaks/react/draw), is done before the next loads.
     await tick()

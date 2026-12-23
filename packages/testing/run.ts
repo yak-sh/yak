@@ -206,7 +206,11 @@ export let one = async (
 export let at = (path: string) => path.startsWith('/') ? path : `./${path}`
 
 let bytes = new TextEncoder()
-let say = (text: string) => {
+/** Where a run's report goes, a piece at a time. */
+export type Print = (text: string) => void
+
+/** Prints a report to the runtime's stdout. */
+export let print: Print = (text) => {
   let b = bytes.encode(text)
   while (b.length) b = b.subarray(system.stdout.writeSync(b))
 }
@@ -242,15 +246,16 @@ export let file = async (
   timeout: number,
   loaded = 0,
   verbose = false,
+  output: Print = print,
 ): Promise<Outcome[]> => {
   if (!tests.length) return []
-  say(paint(90, `${running(tests.length, path, loaded)}\n`))
+  output(paint(90, `${running(tests.length, path, loaded)}\n`))
   let out: Outcome[] = []
   for (let t of tests) {
-    say(`${t.name} ... `)
+    output(`${t.name} ... `)
     let o = await one(t, timeout)
-    say(how(o))
-    if (!o.ok) say(`${told(o, verbose)}\n`)
+    output(how(o))
+    if (!o.ok) output(`${told(o, verbose)}\n`)
     out.push(o)
   }
   return out
@@ -262,14 +267,15 @@ export let end = async (
   path: string,
   timeout: number,
   verbose = false,
+  output: Print = print,
 ): Promise<Outcome[]> => {
   let body = left()
   if (!body) return []
   let name = `${path} ends`
-  say(`settling ${name}\n`)
+  output(`settling ${name}\n`)
   let o = await one({ name, body, tags: [], skip: false, file: path }, timeout)
   if (o.ok) return []
-  say(`${name} ... ${how(o)}${told(o, verbose)}\n`)
+  output(`${name} ... ${how(o)}${told(o, verbose)}\n`)
   return [o]
 }
 
@@ -279,17 +285,18 @@ export let end = async (
 export let release = async (
   timeout: number,
   verbose = false,
+  output: Print = print,
 ): Promise<Outcome[]> => {
   let asked = unkept()
   if (!asked) return []
   let name = `${asked.file} releases`
-  say(`settling ${name}\n`)
+  output(`settling ${name}\n`)
   let o = await one(
     { name, body: asked.body, tags: [], skip: false, file: asked.file },
     timeout,
   )
   if (o.ok) return []
-  say(`${name} ... ${how(o)}${told(o, verbose)}\n`)
+  output(`${name} ... ${how(o)}${told(o, verbose)}\n`)
   return [o]
 }
 
@@ -413,5 +420,5 @@ export let summary = (
       paint(90, `planned in ${took(planned)}, loaded in ${took(loading)}`)
     }\n`
   }
-  say(text)
+  print(text)
 }
