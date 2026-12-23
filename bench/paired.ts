@@ -565,6 +565,26 @@ export let linkDependencies = async (root: string, target: string) => {
   }
 }
 
+/** Give the archive at `target` the installed modules of `root`, with each
+ * `@yaks` package the archive's own: a revision asking for a module its
+ * package does not export finds nothing, never the driver checkout's copy. */
+export let linkModules = async (root: string, target: string) => {
+  let to = `${target}/node_modules`
+  await Deno.mkdir(`${to}/@yaks`, { recursive: true })
+  for (let { name } of await listed(`${root}/node_modules`)) {
+    if (name != '@yaks') {
+      await Deno.symlink(`${root}/node_modules/${name}`, `${to}/${name}`)
+    }
+  }
+  for (let entry of await listed(`${target}/packages`)) {
+    if (!entry.isDirectory) continue
+    await Deno.symlink(
+      `${target}/packages/${entry.name}`,
+      `${to}/@yaks/${entry.name}`,
+    )
+  }
+}
+
 let manifests = async (root: string): Promise<Record<string, string>> => {
   let exports: Record<string, string> = {}
   for (let parent of ['packages', 'workers']) {
@@ -768,12 +788,7 @@ let collectAt = async (
         `${target}/deno.json`,
         JSON.stringify(configured(config, driverConfig, modules, carried)),
       )
-      // Local exports above pin product imports to this archive; the shared
-      // node_modules also holds workspace symlinks into the driver's checkout.
-      await Deno.symlink(`${root}/node_modules`, `${target}/node_modules`)
-        .catch((e) => {
-          if (!(e instanceof Deno.errors.AlreadyExists)) throw e
-        })
+      await linkModules(root, target)
       await linkDependencies(root, target)
       // Generators enumerate tracked sources. A private index makes this
       // archive self-contained without a managed worktree or a live checkout.

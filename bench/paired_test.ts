@@ -7,6 +7,7 @@ import {
   compare,
   type Judgement,
   linkDependencies,
+  linkModules,
   staged,
   STAGES,
   WORST,
@@ -384,6 +385,26 @@ test("a copy gets each package's own dependencies, never a workspace one", async
       Deno.readDir(`${dir}/copy/packages/git/node_modules`),
     )
     equal(linked.map((e) => e.name), ['jsonc-parser'])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+// A module an older package does not export must be missing there: resolved to
+// today's copy, it would run today's product inside the older one.
+test("a copy's @yaks modules are its own packages, the rest the installed ones", async () => {
+  let dir = await Deno.realPath(await Deno.makeTempDir())
+  try {
+    let root = `${dir}/root`, copy = `${dir}/copy`
+    await Deno.mkdir(`${root}/node_modules/zod`, { recursive: true })
+    await Deno.mkdir(`${root}/node_modules/@yaks/memory`, { recursive: true })
+    await Deno.mkdir(`${root}/node_modules/@yaks/later`)
+    await Deno.mkdir(`${copy}/packages/memory`, { recursive: true })
+    await linkModules(root, copy)
+    let real = (name: string) => Deno.realPath(`${copy}/node_modules/${name}`)
+    equal(await real('zod'), `${root}/node_modules/zod`)
+    equal(await real('@yaks/memory'), `${copy}/packages/memory`)
+    await throws(() => real('@yaks/later'))
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
