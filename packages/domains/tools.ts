@@ -360,9 +360,13 @@ export let runs = <
     if (!apex(domain)) {
       throw refuse(
         'arguments',
-        `${typed} is a name below a domain. domain_connect takes the ` +
-          'whole domain, herbusiness.com; domain_attach puts one name ' +
-          'below a domain here and leaves the rest of its DNS alone',
+        refusalWords(
+          `${typed} is a name below a domain. `,
+          commandRef('domain_connect'),
+          ' takes the whole domain, herbusiness.com; ',
+          commandRef('domain_attach'),
+          ' puts one name below a domain here and leaves the rest of its DNS alone',
+        ),
       )
     }
     let rows = await p.hosts()
@@ -400,11 +404,14 @@ export let runs = <
       throw refuse(
         'unavailable',
         e instanceof Full
-          ? `${domain} cannot be connected this way right now: too many ` +
-            'domains here are still waiting for their nameservers to ' +
-            `change. That has been reported, and nothing about ${domain} ` +
-            `has changed. domain_attach still serves ${www} for an owner ` +
-            'who adds its records.'
+          ? refusalWords(
+            `${domain} cannot be connected this way right now: too many `,
+            'domains here are still waiting for their nameservers to ',
+            `change. That has been reported, and nothing about ${domain} `,
+            'has changed. ',
+            commandRef('domain_attach'),
+            ` still serves ${www} for an owner who adds its records.`,
+          )
           : `${domain} could not be prepared right now. Try again in a ` +
             'few minutes.',
       )
@@ -485,8 +492,11 @@ export let runs = <
       if (!sibling || sibling.trashed || sibling.serves != aim) {
         throw refuse(
           'arguments',
-          `${to} is not a domain of ${place(space, app)} — domain_attach ` +
-            'it there first, then this one with to',
+          refusalWords(
+            `${to} is not a domain of ${place(space, app)} — use `,
+            commandRef('domain_attach'),
+            ' there first, then this one with to',
+          ),
         )
       }
       if (sibling.to) {
@@ -929,8 +939,11 @@ export let runs = <
     if (!row) {
       throw refuse(
         'missing',
-        `${space.slug} has no domain ${name} — domain_status says which ` +
-          'domains it has',
+        refusalWords(
+          `${space.slug} has no domain ${name} — `,
+          commandRef('domain_status'),
+          ' says which domains it has',
+        ),
       )
     }
     if (args.purge === true) {
