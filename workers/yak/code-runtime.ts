@@ -85,6 +85,9 @@ export type Repls = (repl: string) => {
 }
 
 type Bridge = Parameters<Evaluate>[1]
+/** What of the bridge a script's Worker is handed: all but `prepare`, which
+ * times the host's own work before the script runs. */
+type Lent = Omit<Bridge, 'prepare'>
 
 export type Hosting = {
   lend?: Lend
@@ -112,7 +115,7 @@ let KEPT = '; the REPL keeps what its earlier cells kept'
 
 export let evaluator = (
   loader: Loader,
-  target: (bridge: Bridge) => Bridge,
+  target: (bridge: Bridge) => Lent,
   { lend = {}, permit, browse, repls, pause = jittered() }: Hosting = {},
 ): CodeEvaluate =>
 async (modules, bridge, signal, running = {}) => {
