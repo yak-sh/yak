@@ -15,6 +15,7 @@
     "./keywords": "./keywords.ts",
     "./anatomy": "./anatomy.ts",
     "./lending": "./lending.ts",
+    "./loans": "./loans.ts",
     "./payments": "./payments.ts"
   },
   "runs": {

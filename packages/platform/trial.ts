@@ -119,7 +119,7 @@ export let inTrial = (t: Trial | null | undefined, now: number): boolean =>
 /** The day the trial gives the Plus plan through, as of `now`: its end,
  * or for a paused one, its days left counted from now. None once ended.
  * It is the free time a subscription bought now starts after
- * (workers/yak billing.ts `freeThrough`). */
+ * (./billing.ts `freeThrough`). */
 export let freeUntil = (
   t: Trial | null | undefined,
   now: number,

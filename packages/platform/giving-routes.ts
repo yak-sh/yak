@@ -1,4 +1,5 @@
 // Hosted giving pages and the seller's donation settings.
+import { donationAccount, fundPayment } from './payments.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Stack } from '@yaks/ui/parts'
 import { mode, reads } from '@yaks/member'
@@ -46,7 +47,7 @@ let givingTerms = async (
     mode: shops.mode(),
     connected: async (test: boolean) => {
       if (!test && refusedSell(space, env)) return null
-      let account = await env.donationAccount(space, test)
+      let account = await donationAccount(env, space, test)
       return account && {
         embedded: account.shops.embedded?.on() ?? false,
         shared: !!account.designation,
@@ -108,7 +109,7 @@ export let showGiving = async (
       ...await givingTerms(at),
       ...givingSource(at),
       payment: async (fund: Fund) => {
-        let { test, account } = await at.env.fundPayment(at.space, fund)
+        let { test, account } = await fundPayment(at.env, at.space, fund)
         return {
           test,
           account: account &&

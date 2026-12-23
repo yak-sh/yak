@@ -405,7 +405,7 @@ export let STEPS = [
   { name: 'paid', say: 'Plans bought', of: 'checkout' },
   // A trial's clock stopping while its owners were away, starting again when
   // they came back, ending, and its space subscribing (D-476, trial.ts and
-  // billing.ts `granted`). Where each trial stands now is admin_funnel's
+  // plan-billing.ts `granted`). Where each trial stands now is admin_funnel's
   // trials line, read from the rows (@yaks/platform/trial `tally`).
   { name: 'trial_paused', say: 'Trials paused while their owners were away' },
   { name: 'trial_resumed', say: 'Paused trials whose owners came back' },

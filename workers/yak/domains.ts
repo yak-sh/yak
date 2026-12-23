@@ -56,8 +56,8 @@ import type {
   DomainApp,
   DomainOffer,
 } from '@yaks/platform/domain-pages'
-import { ceilings, CURRENCY } from '@yaks/platform/plans'
-import { domainsFull } from '@yaks/platform/standing'
+import { CURRENCY } from '@yaks/platform/plans'
+import { domainsFull, domainsIncluded } from '@yaks/platform/standing'
 import { sentence } from './html.ts'
 import {
   domainDetails,
@@ -71,8 +71,9 @@ import { background, caught } from '@yaks/workerd/defects'
 import { running } from '@yaks/platform/running'
 import { within } from '@yaks/fp'
 import { afresh, type Recall } from '@yaks/api/recall'
-import { plans } from './payments.ts'
-import { choiceOf } from './domain-renewal.ts'
+import { creditingAt, plans } from './payments.ts'
+import { choiceOf } from '@yaks/platform/domain-renewal'
+import type { Renewing } from '@yaks/platform/billing-host'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
@@ -565,6 +566,15 @@ export let renewalPrice = (env: Env, name: string) => {
   return renewalQuote(r, name)
 }
 
+/** What renewing a domain takes of this Worker. */
+export let renewingAt = (env: Env): Renewing => ({
+  ...creditingAt(env),
+  registration: (name) => registrationOf(env, name),
+  renewalPrice: (name) => renewalPrice(env, name),
+  recordEvent: async (space, telling) =>
+    (await import('./build-door.ts')).recordEvent(env, space, telling),
+})
+
 export let registryOf = (env: Env): Registry => {
   let r = registrar(env)
   if (r) return registry(r)
@@ -689,10 +699,6 @@ let renewalOf = async (
   }
 }
 
-/** Whether a space's plan includes custom domains at all. */
-export let included = (space: Space) =>
-  ceilings(space.tier, space)?.domains !== 0
-
 // Where a domain's setup stands, as its row on the Domains page says it:
 // whether it serves, and until it does, the records to add where its DNS is
 // managed (@yaks/domains/setup `toAdd`), each marked once it has arrived; its
@@ -790,7 +796,7 @@ let asDomain = async (
       purchase,
       space.eid,
       apps,
-      included(space),
+      domainsIncluded(space),
       next,
     )
   if (!host && !purchase?.registered) return view()
@@ -835,7 +841,7 @@ export let ownedDomains = async (
     dir.hosts(walkTo(space.slug, space.eid)),
     dir.domainOrders(space),
   ])
-  let terms = await choiceOf(env, space, orders)
+  let terms = await choiceOf(creditingAt(env), space, orders)
   return await Promise.all(
     listings(hosts, orders)
       // A connected domain is one row: its `www` says nothing its bare name
@@ -868,7 +874,7 @@ export let billedDomains = async (
   at: Parameters<Directory['domainOrders']>[0] = space,
 ): Promise<Domain[]> => {
   let orders = await dir.domainOrders(at)
-  let terms = await choiceOf(env, space, orders)
+  let terms = await choiceOf(creditingAt(env), space, orders)
   return await Promise.all(
     orders.filter((r) => r.registered).map(async (r) => ({
       name: r.order.name,
@@ -921,7 +927,7 @@ export let pointDomain = async (
   }
   let orders = await dir.domainOrders(space)
   let purchase = orders.find((r) => r.order.name == name && r.registered)
-  let terms = await choiceOf(env, space, orders)
+  let terms = await choiceOf(creditingAt(env), space, orders)
   return {
     domain: await asDomain(
       env,

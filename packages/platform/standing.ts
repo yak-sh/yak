@@ -511,7 +511,7 @@ export let gauged = (
 // line rather than a preference (C-33033 on D-32751): an agent surface may
 // explain that a feature needs a plan and may link to a page describing the
 // plans; it may not hand back anything that starts a purchase. Paying is the
-// signed-in web page's door (billing.ts).
+// signed-in web page's door (plan-billing.ts).
 export let atCeiling = (
   space: Metered,
   what: 'apps' | 'connections' | Spend,
@@ -732,6 +732,11 @@ export let domainsFull = (
       } attached. Detach one to attach another. What each plan includes is ` +
       `in its settings: ${settings}. No domain or DNS changes have been made.`
 }
+
+/** Whether a space's plan includes custom domains at all. */
+export let domainsIncluded = (
+  space: Pick<Metered, 'slug' | 'tier' | 'store'>,
+): boolean => ceilings(space.tier, space)?.domains !== 0
 
 /** What refuses one more app in a space holding `apps`, or null when its
  * plan has room: an app in the trash is one its person is done with, so it

@@ -114,7 +114,8 @@ export type Space = Metered & {
   faceRecognition?: { by: string; at: string; terms: string }
   sender?: import('@yaks/phone').Transport
   // The `plan` row its `tier` is read from, whole, for the one caller that
-  // needs every property of it (billing.ts). Null where none was ever written.
+  // needs every property of it (plan-billing.ts). Null where none was ever
+  // written.
   plan: Plan | null
   domainChoice?: string | null
   domainCreditUsed?: UsedCredit | null

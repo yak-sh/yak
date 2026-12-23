@@ -1078,11 +1078,13 @@ module that draws them and a `-browser` module that runs it in the browser.
   `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
   `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
   `version-view`.
-- Selling, billing and giving: `payment-rows`, `payment-view`,
-  `payment-browser`, `embedded-payment`, `plan-details`, `plan-invoice`,
-  `plan-given`, `plan-payment`, `trial`, `comp`, `fee`, `sales`, `sale-routes`,
-  `sale-recovery`, `donation-loans`, `fundraising`, `fundraising-orders`,
-  `giving`, `giving-view`, `giving-pages`, `giving-browser`.
+- Selling, billing and giving: `payments`, `billing`, `billing-host`,
+  `plan-billing`, `domain-billing`, `domain-renewal`, `payment-doors`,
+  `payment-rows`, `payment-view`, `payment-browser`, `embedded-payment`,
+  `plan-details`, `plan-invoice`, `plan-given`, `plan-payment`, `trial`, `comp`,
+  `fee`, `sales`, `sale-routes`, `sale-recovery`, `donation-loans`,
+  `fundraising`, `fundraising-orders`, `giving`, `giving-view`, `giving-pages`,
+  `giving-browser`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
   `profile-view`, `profile-browser`, `account-view`, `customer-view`,
   `shared-view`, `shared-browser`, `friends-view`, `friends-browser`, `agents`,
@@ -1416,8 +1418,14 @@ its estimate does not count against the budget. A recovered result uses the same
 receipt as the original call.
 
 `@yaks/platform/billing` derives plan entitlement and billing terms from
-provider subscriptions. `@yaks/platform/payment-doors` dispatches verified
-webhooks to the host's billing and selling handlers.
+provider subscriptions. `@yaks/platform/plan-billing` opens a plan's checkout,
+portal and invoice, applies what a subscription changing does to the plan, and
+bills use past it. `@yaks/platform/domain-billing` sells and renews domains.
+Both take a `Billing` host (`@yaks/platform/billing-host`): the payment
+provider's plans, the directory, the registrar and the signed-in buyer.
+`@yaks/platform/payments` chooses the account a gift goes to, keeps live and
+test money apart, and opens a sale's checkout. `@yaks/platform/payment-doors`
+verifies webhooks through the provider and applies them to billing and selling.
 `@yaks/platform/budget-door` reads and updates the space budget using the host's
 identity check and directory.
 

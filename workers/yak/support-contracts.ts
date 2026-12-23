@@ -22,7 +22,8 @@ import { CallError } from '@yaks/tools/errors'
 import { admin } from './tool.ts'
 import { ADMIN } from '@yaks/platform/bots'
 import { adminWho } from './asking.ts'
-import { badTo, DUE, invoicePlan } from './billing.ts'
+import { badTo, DUE } from '@yaks/platform/billing'
+import { invoicePlan } from './billing.ts'
 import { operatorDoor } from './build-door.ts'
 import {
   type Directory,

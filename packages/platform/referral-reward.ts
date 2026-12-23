@@ -8,7 +8,7 @@
 // The month goes through the billing the space already has. A space the
 // payment provider bills, on a subscription paid as it should be, has its
 // next charge moved a month later (payments.ts, `postpone`), so the webhook
-// writes its plan as it writes every change (billing.ts). Any other space is
+// writes its plan as it writes every change (plan-billing.ts). Any other space is
 // given the Plus plan free through a day (`comped{until}`), which
 // @yaks/platform/plans `tierOf` reads as the Plus plan and checkout carries
 // into a subscription as its trial. A subscription is made only through the

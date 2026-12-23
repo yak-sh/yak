@@ -33,12 +33,12 @@ import {
   prepareRenewal,
   renewalFailed,
   renewalRecovered,
-} from '../domain-renewal.ts'
+} from '@yaks/platform/domain-renewal'
 import { inStore } from './directory-effects.ts'
 import type { Directory, Host } from '../directory.ts'
 import type { Options } from './store.ts'
 import type { Env } from '../env.ts'
-import { look, registrationOf, registryOf } from '../domains.ts'
+import { look, registrationOf, registryOf, renewingAt } from '../domains.ts'
 import { attachOwned, zonePorts } from '../domain-zone.ts'
 import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
@@ -46,7 +46,7 @@ import { owe } from '../mail.ts'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import { written } from '@yaks/cloudflare/zones'
 import { caught, defect } from '@yaks/workerd/defects'
-import { plans } from '../payments.ts'
+import { creditingAt, plans } from '../payments.ts'
 
 type Graph = Ports['graph']
 
@@ -65,7 +65,7 @@ let paying =
     let orders = await dir.domainOrders(space)
     let purchase = orders.find((r) => r.eid == eid)
     if (!purchase?.registered) return false
-    let terms = await choiceOf(env, space, orders)
+    let terms = await choiceOf(creditingAt(env), space, orders)
     let status = await registrationOf(env, order.name)
     let expires = status?.expires_at ?? purchase.registered.expires
     return optedIn(
@@ -124,7 +124,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     let errors: unknown[] = []
     for (let order of space.trashed ? [] : orders) {
       try {
-        await prepareRenewal(env, dir, space, order, now)
+        await prepareRenewal(renewingAt(env), dir, space, order, now)
       } catch (error) {
         failed.add(order.eid)
         errors.push(error)
@@ -140,7 +140,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     for (let order of space.trashed ? [] : orders) {
       try {
         if (failed.has(order.eid)) {
-          await renewalFailed(env, dir, space, order, now)
+          await renewalFailed(renewingAt(env), dir, space, order, now)
           // One throw stops the rest, so only a whole pass clears a domain.
         } else if (!errors.length) await renewalRecovered(dir, order)
       } catch (error) {

@@ -24,14 +24,14 @@ type Space = {
   trashed?: unknown
 }
 
-type Directory = {
+export type DonationDirectory = {
   at: (eid: string) => Promise<Space | null>
   space: (slug: string) => Promise<Space | null>
   role: (space: Space, person: string) => Promise<string | null>
   read: (query: Line) => Promise<Bundle[]>
   stamp: (
     patch: { entities: Bundle[] },
-    headers: Record<string, string>,
+    headers?: Record<string, string>,
   ) => Promise<Bundle[]>
 }
 
@@ -57,7 +57,7 @@ let loanEid = (borrower: string) => derivedEid(`donation-loan|${borrower}`)
 
 let loanOf = (row?: Bundle) => row?.donation_loan as Loan | undefined
 
-let incoming = async (dir: Directory, borrower: string) =>
+let incoming = async (dir: DonationDirectory, borrower: string) =>
   loanOf(
     (await dir.read(line`.entity.eid=${loanEid(borrower)}&.donation_loan`))[0],
   )
@@ -80,7 +80,11 @@ export let donationSeller = (
     : null
 }
 
-let borrowedFrom = async (dir: Directory, borrower: Space, via: string) => {
+let borrowedFrom = async (
+  dir: DonationDirectory,
+  borrower: Space,
+  via: string,
+) => {
   let loan = await incoming(dir, borrower.eid)
   if (!loan) return null
   let lender = await dir.at(loan.lender)
@@ -95,7 +99,7 @@ let borrowedFrom = async (dir: Directory, borrower: Space, via: string) => {
 }
 
 export let borrowedDonation = async (
-  dir: Directory,
+  dir: DonationDirectory,
   borrower: Space,
   via: string,
 ) => {
@@ -104,12 +108,12 @@ export let borrowedDonation = async (
   return found?.ready ? found : null
 }
 
-let outgoing = (dir: Directory, space: Space) =>
+let outgoing = (dir: DonationDirectory, space: Space) =>
   dir.read(line`.donation_loan.lender=${space.eid}&.donation_loan`)
 
 /** Spaces with a grant on this connected account. */
 export let donationBorrowers = async (
-  dir: Directory,
+  dir: DonationDirectory,
   lender: Space,
   account: string,
 ) => {
@@ -121,7 +125,7 @@ export let donationBorrowers = async (
 }
 
 export let donationsOf = async (
-  dir: Directory,
+  dir: DonationDirectory,
   space: Space,
   via: string,
   reach?: () => Promise<SpaceChoice[]>,
@@ -167,7 +171,7 @@ export let donationsOf = async (
 
 /** Grant or withdraw a loan as the lending space's owner, against the grant read. */
 export let changeDonationLoan = async (
-  dir: Directory,
+  dir: DonationDirectory,
   lender: Space,
   owner: string,
   via: string,

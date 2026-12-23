@@ -359,7 +359,7 @@ let drawnBefore = (space: Metered, now: Date) =>
 
 /** The starter that leaves `dollars` more of it than {@link starterOf} does
  * now: a grant on top of what is left, never swallowed by what was drawn
- * before it (workers/yak billing.ts `granted`).
+ * before it (./plan-billing.ts `granted`).
  *
  * ```ts
  * import { meterOf, starterOf, topUp } from '@yaks/platform/meter'
@@ -492,7 +492,7 @@ export let likely = (space: Metered, now: Date = new Date()): number => {
 
 /**
  * The cents of use past the plan drawn and not yet billed: what the provider
- * is told of next (workers/yak billing.ts `bill`). A fraction of a cent waits
+ * is told of next (./plan-billing.ts `bill`). A fraction of a cent waits
  * for the next.
  *
  * ```ts

@@ -155,7 +155,7 @@ test(
       // the second of these was written before the cancellation: a system that
       // applied events as transitions would put this space back on Plus. The
       // cancellation is the same subscription Stripe never moves out of
-      // `canceled` (billing.ts rule 1), carrying when it ended.
+      // `canceled` (@yaks/platform/plan-billing rule 1), carrying when it ended.
       let endedAt = now + 30
       let ended = { ...sub, status: 'canceled', ended_at: endedAt }
       let deleted = 'customer.subscription.deleted'

@@ -1,4 +1,5 @@
-// Directory and provider bindings for the annual renewal of a registered domain.
+// The annual renewal of a registered domain: what its space owes past its
+// plan's credit, what its owners are told, and the receipt a payment leaves.
 import {
   chosen,
   covered,
@@ -8,32 +9,31 @@ import {
   RENEWAL_WINDOW,
   stuck,
 } from '@yaks/domains'
-import { domainCredit, planTier } from '@yaks/platform/plans'
-import { amount, perUnit } from '@yaks/platform/price'
-import { managePath } from '@yaks/platform/routes'
+import { domainCredit, planTier } from './plans.ts'
+import { amount, perUnit } from './price.ts'
+import { managePath } from './routes.ts'
 import { day } from '@yaks/ui/relative'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import { token } from '@yaks/graph/sha256'
 import { derivedEid } from '@yaks/graph/identity'
-import { type Directory } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import { registrationOf, renewalPrice } from './domains.ts'
-import { plans } from './payments.ts'
-import type { Env } from './env.ts'
-import { vouched, type Who } from './session.ts'
+import type {
+  BillingDirectory as Directory,
+  Crediting,
+  DomainPurchase as Purchase,
+  Renewing,
+} from './billing-host.ts'
+import type { Role, Space } from './directory-types.ts'
 
-type Purchase = Awaited<ReturnType<Directory['domainOrders']>>[number]
-
-export let creditOf = async (env: Env, { plan }: Space) => {
-  let tier = planTier(plan, env.CLOCK?.now() ?? Date.now())
+export let creditOf = async (host: Crediting, { plan }: Space) => {
+  let tier = planTier(plan, host.CLOCK?.now() ?? Date.now())
   let monthly = domainCredit(tier, 'month')
   let yearly = domainCredit(tier, 'year')
   if (monthly == yearly) return monthly
   if (plan?.per) return domainCredit(tier, plan.per)
   if (!plan?.subscription) return 0
-  let provider = await plans(env)
+  let provider = await host.plans()
   if (!provider.on()) return 0
   let subscription = await provider.subscription(plan.subscription)
   if (!subscription?.per) {
@@ -43,12 +43,12 @@ export let creditOf = async (env: Env, { plan }: Space) => {
 }
 
 export let choiceOf = async (
-  env: Env,
+  host: Crediting,
   space: Space,
   orders: Purchase[],
 ) => {
   let choice = chosen(orders, space.domainChoice)
-  let credit = choice ? await creditOf(env, space) : 0
+  let credit = choice ? await creditOf(host, space) : 0
   return {
     choice,
     credit,
@@ -60,10 +60,11 @@ export let choiceOf = async (
 export let chooseDomain = async (
   dir: Directory,
   space: Space,
-  who: Who,
+  role: Role | null,
   name: string,
+  headers: Record<string, string>,
 ) => {
-  if (who.role != 'owner') {
+  if (role != 'owner') {
     throw new CallError(
       'access',
       'Only a space owner can choose its included domain.',
@@ -86,14 +87,14 @@ export let chooseDomain = async (
       entity: { eid: space.eid },
       domain_choice: { order: order.eid },
     }],
-  }, vouched(who))
+  }, headers)
 }
 
 // Tell the owners' Operators of a renewal, once for each `key`: a line that
 // waits, or, where the domain lapses unless someone acts (`needs`), a turn
 // that decides whether its owner hears of it.
 let tell = async (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   purchase: Pick<Purchase, 'eid'> & { order: { name: string } },
@@ -101,13 +102,10 @@ let tell = async (
   words: string,
   needs?: true,
 ) => {
-  let [owners, { recordEvent }] = await Promise.all([
-    dir.owners(space),
-    import('./build-door.ts'),
-  ])
+  let owners = await dir.owners(space)
   let path = managePath('domains', space.slug) + '#' + purchase.order.name
   await Promise.all(owners.map((to) =>
-    recordEvent(env, space.eid, {
+    host.recordEvent(space.eid, {
       to,
       words: `${words} [Manage domain](${path})`,
       id: `domain-renewal|${key}|${purchase.eid}`,
@@ -133,7 +131,7 @@ let mark = async (
 /** A domain's renewal work threw: its owners hear of it once it lasts
  * (`stuck`), and never of a passing error. */
 export let renewalFailed = async (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   purchase: Purchase,
@@ -144,7 +142,7 @@ export let renewalFailed = async (
   let next = stuck(purchase.failing, expires, now)
   if (next.tell) {
     await tell(
-      env,
+      host,
       dir,
       space,
       purchase,
@@ -169,7 +167,7 @@ export let renewalRecovered = async (dir: Directory, purchase: Purchase) => {
 
 /** Tell the owners who paid that a renewal payment went back. */
 export let renewalRefunded = async (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   eid: string,
@@ -178,7 +176,7 @@ export let renewalRefunded = async (
   let name = await dir.domainName(eid)
   if (!name) return
   await tell(
-    env,
+    host,
     dir,
     space,
     { eid, order: { name } },
@@ -201,7 +199,7 @@ export let refuseRenewal = (dir: Directory, checkout: string) =>
 /** Give an existing monthly subscriber one last covered renewal. The receipt
  * stays with the original owner even if the domain moves. */
 let grandfather = async (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   purchase: Purchase,
@@ -211,7 +209,7 @@ let grandfather = async (
   if (
     purchase.order.renewalTerms || purchase.courtesy || !on ||
     !space.plan || !domainCredit(planTier(space.plan), 'year') ||
-    domainCredit(planTier(space.plan), 'month') || await creditOf(env, space)
+    domainCredit(planTier(space.plan), 'month') || await creditOf(host, space)
   ) return purchase
   let courtesy = { expires, space: space.eid }
   await mark(dir, purchase, 'domain_courtesy', courtesy)
@@ -219,14 +217,14 @@ let grandfather = async (
 }
 
 let courtesyNotice = (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   purchase: Purchase,
   expires: string,
 ) =>
   tell(
-    env,
+    host,
     dir,
     space,
     purchase,
@@ -241,13 +239,13 @@ let courtesyNotice = (
   )
 
 export let prepareRenewal = async (
-  env: Env,
+  host: Renewing,
   dir: Directory,
   space: Space,
   purchase: Purchase,
   now: number,
 ) => {
-  let current = await registrationOf(env, purchase.order.name)
+  let current = await host.registration(purchase.order.name)
   let expires = current?.expires_at ?? purchase.registered?.expires
   if (!expires || Date.parse(expires) <= now) return
   // Kept current, so a renewal the registrar can't be asked about still knows
@@ -257,7 +255,7 @@ export let prepareRenewal = async (
     purchase = { ...purchase, registered: { ...purchase.registered, expires } }
   }
   purchase = await grandfather(
-    env,
+    host,
     dir,
     space,
     purchase,
@@ -265,11 +263,11 @@ export let prepareRenewal = async (
     !!current?.auto_renew,
   )
   if (covered(purchase, expires)) {
-    await courtesyNotice(env, dir, space, purchase, expires)
+    await courtesyNotice(host, dir, space, purchase, expires)
   }
   if (Date.parse(expires) - now > RENEWAL_WINDOW) return
   if (purchase.renewal?.expires != expires) {
-    let cents = await renewalPrice(env, purchase.order.name)
+    let cents = await host.renewalPrice(purchase.order.name)
     await dir.stamp({
       entities: [{
         entity: { eid: purchase.eid },
@@ -287,7 +285,7 @@ export let prepareRenewal = async (
     })
     purchase = { ...purchase, renewal: { expires, cents } }
   }
-  let terms = await choiceOf(env, space, await dir.domainOrders(space))
+  let terms = await choiceOf(host, space, await dir.domainOrders(space))
   let price = purchase.renewal!.cents
   let credit = terms.for(purchase, expires)
   let due = remaining(purchase, price, credit, expires)
@@ -300,7 +298,7 @@ export let prepareRenewal = async (
   }
   if (due > 0) {
     await tell(
-      env,
+      host,
       dir,
       space,
       purchase,

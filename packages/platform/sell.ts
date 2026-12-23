@@ -1,8 +1,8 @@
 // Selling through yaks.app (T-34523): a space connects an account of its own
 // at the payment provider config.ts `payments` names, and its apps take money
 // on it, with the platform taking a fee on the way past. The provider's wire
-// is its own (payments.ts `shops`, @yaks/host/payments `Shops`); what is
-// decided here is the platform's: who may sell, the fee, the cart priced
+// is its own (@yaks/host/payments `Shops`); what is decided here is the
+// platform's: who may sell, the fee, the cart priced
 // against the app's own rows, and the order written into the app's store with
 // the buyer's receipt.
 //
@@ -28,14 +28,14 @@
 // no account, so its tags say which space it was, and only a space marked as
 // the house is believed.
 //
-// This is a different relationship from billing.ts, which is the platform's own
-// plan: there the provider sells to us and we are the customer. Nothing crosses
+// This is a different relationship from plan-billing.ts, which is the
+// platform's own plan: there the provider sells to us and we are the customer. Nothing crosses
 // between them: what the provider hears about a seller's account reaches
 // `apply` here, and only what it hears about our own subscriptions reaches
-// billing.ts (payment-doors.ts).
+// plan-billing.ts (payment-doors.ts).
 //
-// Nothing here may fail quietly, the same rule billing.ts keeps: a break is an
-// exception entity in the meta store, and a refusal is a sentence the person
+// Nothing here may fail quietly, the same rule plan-billing.ts keeps: a break
+// is an exception entity in the meta store, and a refusal is a sentence the person
 // reads.
 import type { Actor, Bundle } from '@yaks/graph'
 import type { Clock } from '@yaks/fp'
@@ -50,7 +50,6 @@ import type {
   Line,
   Paid,
   Payment,
-  Payments,
   Sale,
   Seller as Shop,
   Settled,
@@ -89,6 +88,15 @@ import {
 } from './service-quotes.ts'
 import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from './fee.ts'
+import {
+  donationAccount,
+  type DonationTarget,
+  fundPayment,
+  openCheckout,
+  type Paying,
+  type PaymentDirectory,
+  sellerWallets,
+} from './payments.ts'
 import { priced, type Product, syncTerm } from './sales.ts'
 import { boughtCopy, paidTwice, type Purchases, renew } from './purchases.ts'
 import * as news from './owner-news.ts'
@@ -109,22 +117,20 @@ type SellerWho = {
   actor?: string
   via?: string
 }
-type Directory = Purchases & {
-  at: (eid: string) => Promise<Space | null>
-  space: (slug: string) => Promise<Space | null>
-  platform: () => Promise<Space | null>
-  seller: (via: string, account: string) => Promise<Space | null>
-  role: (space: Space, person: string) => Promise<Role | null>
-  owners: (space: Space) => Promise<string[]>
-  app: (space: Space, slug: string) => Promise<App | null>
-  appId: (name: string, space?: Space) => Promise<App | null>
-  appAt: (eid: string) => Promise<{ space: Space; app: App } | null>
-}
-type Target = { shops: Shops; account: string; designation?: string }
-type Checkout = { url: string; checkout?: never } | {
-  checkout: Awaited<ReturnType<NonNullable<Shops['embedded']>['checkout']>>
-  url?: never
-}
+type Directory =
+  & Purchases
+  & Pick<PaymentDirectory, 'hosts' | 'read' | 'stamp'>
+  & {
+    at: (eid: string) => Promise<Space | null>
+    space: (slug: string) => Promise<Space | null>
+    platform: () => Promise<Space | null>
+    seller: (via: string, account: string) => Promise<Space | null>
+    role: (space: Pick<Space, 'eid'>, person: string) => Promise<Role | null>
+    owners: (space: Space) => Promise<string[]>
+    app: (space: Space, slug: string) => Promise<App | null>
+    appId: (name: string, space?: Space) => Promise<App | null>
+    appAt: (eid: string) => Promise<{ space: Space; app: App } | null>
+  }
 type Order = {
   session: string
   intent: string
@@ -138,32 +144,15 @@ type Order = {
   payer?: string
 }
 /** Host capabilities used by seller and checkout operations. */
-export type Selling = Host & {
+export type Selling = Omit<Paying, 'directory'> & {
   SESSION_SECRET?: string
-  STRIPE_SANDBOX_ACCOUNT?: string
   CLOCK?: Pick<Clock, 'now'>
-  via: string
   directory: () => Directory
   store: (space: Space, app: App) => Meta
   stamp: (
     patch: { entities: Bundle[] },
     opts?: { actor?: Actor },
   ) => Promise<Bundle[]>
-  payments: () => Promise<Payments>
-  sandboxPayments: () => Promise<Payments>
-  donationAccount: (space: Space, test: boolean) => Promise<Target | null>
-  fundPayment: (
-    space: Space,
-    fund: Fund,
-  ) => Promise<{ test: boolean; account: Target | null }>
-  openCheckout: (
-    shops: Shops,
-    account: string,
-    sale: Sale,
-    inline: boolean,
-    domain: string,
-  ) => Promise<Checkout>
-  sellerWallets: (space: Space) => Promise<void>
   hold: (kind: string, state: string, value: unknown) => Promise<void>
   take: <T>(kind: string, state: string | null) => Promise<T | null>
   whoIs: (
@@ -246,7 +235,7 @@ export let backTo = (space: Space, env: Host = {}): string =>
 // ---- what the platform writes down about a seller ---------------------------
 
 /** The `seller` row a provider's word on an account makes, naming the
- * provider (payments.ts `via`). Every writer here ends at this, an account
+ * provider (`Selling.via`). Every writer here ends at this, an account
  * just opened or an event about one, so there is one derivation of the row
  * and no state machine. */
 export let sellerOf = (shop: Shop, via: string): Seller => ({ via, ...shop })
@@ -456,7 +445,7 @@ export let callback: Door<Selling> = async ({ env, req, path, space }) => {
     if (no) return told(`${name} was not connected: ${no}.`)
     let seller = sellerOf(shop, env.via)
     await wrote(env, at, seller)
-    await env.sellerWallets({ ...at, seller })
+    await sellerWallets(env, { ...at, seller })
     return told(
       shop.ready
         ? `Your ${name} account is connected.`
@@ -560,7 +549,7 @@ export let backAt = (root: string, asked: unknown): string => {
 }
 
 /**
- * The checkout a cart makes, on the seller's account (payments.ts `shops`):
+ * The checkout a cart makes, on the seller's account (@yaks/host/payments `Shops`):
  * its lines in dollars, the platform's rate, which the provider takes of the
  * payment, and the buyer sent back inside the app either way.
  *
@@ -772,7 +761,7 @@ export let buying = async (
         source: at.source,
         arrived: at.arrived,
       })
-    let checkout = await env.openCheckout(
+    let checkout = await openCheckout(
       lent,
       // The seller's account, which makes it their charge rather than ours;
       // the house's is the platform's own, ''.
@@ -1036,7 +1025,7 @@ export let apply = async (env: Selling, heard: Shopped): Promise<string> => {
     if (!Object.keys(env.moved(space.seller, next)).length) return 'unchanged'
     await wrote(env, space, next)
     if (!space.seller?.ready && next.ready) {
-      await env.sellerWallets({ ...space, seller: next })
+      await sellerWallets(env, { ...space, seller: next })
     }
     return `${space.slug} ${next.ready ? 'can' : 'cannot'} sell`
   }
@@ -1259,7 +1248,7 @@ export let sandboxGift = async (
   heard: Shopped,
 ): Promise<string> => {
   let account = heard.account
-  if (!account || account != env.STRIPE_SANDBOX_ACCOUNT) {
+  if (!account || account != env.sandboxAccount) {
     return 'not a test gift'
   }
   let sale = heard.about == 'sale' ? heard.sale : undefined
@@ -1578,7 +1567,7 @@ export let giving = async (
   body: unknown,
 ): Promise<Response> => {
   let made: Sale
-  let target: Target
+  let target: DonationTarget
   try {
     let app = await inApp(env, at.space, at.app)
     if (!app) throw refuse('missing', 'app not found')
@@ -1589,7 +1578,7 @@ export let giving = async (
       : []
     if (!row?.fund) throw refuse('missing', `no fund ${id || '?'} in this app`)
     let fund = fundOf(row as Parameters<typeof fundOf>[0])
-    let { test, account: connection } = await env.fundPayment(at.space, fund)
+    let { test, account: connection } = await fundPayment(env, at.space, fund)
     if (typeof asked.test == 'boolean' && asked.test != test) {
       return json(
         409,
@@ -1687,7 +1676,7 @@ export let giving = async (
   }
   try {
     return Response.json(
-      await env.openCheckout(
+      await openCheckout(
         target.shops,
         target.account,
         made,
@@ -1729,10 +1718,10 @@ export let giftStatus = async (
   let [row] = await asApp(env, space, app).query(line`.entity.eid=${id}&.fund`)
   if (!row) return missing()
   let fund = fundOf(row as Parameters<typeof fundOf>[0])
-  let { test, account: target } = await env.fundPayment(space, fund)
+  let { test, account: target } = await fundPayment(env, space, fund)
   let sale = target && await target.shops.paid(target.account, checkout)
   if (!sale && fund.autoLive && !test) {
-    let sandbox = await env.donationAccount(space, true)
+    let sandbox = await donationAccount(env, space, true)
     sale = sandbox && await sandbox.shops.paid(sandbox.account, checkout)
   }
   if (
@@ -1777,7 +1766,7 @@ export let fundraising = async (
       space: at.space.eid,
       designation: at.space.title || at.space.slug,
       target: async (test) => {
-        let target = await env.donationAccount(at.space, test)
+        let target = await donationAccount(env, at.space, test)
         if (target && target.shops.mode() != 'test') {
           let upgrade = refusedSell(at.space, env)
           if (upgrade) throw refuse('forbidden', upgrade)
@@ -1798,7 +1787,7 @@ export let fundraising = async (
       },
       back: (success) => backAt(at.root, success),
       checkout: async (target, sale) => {
-        let answer = await env.openCheckout(
+        let answer = await openCheckout(
           target.shops,
           target.account,
           sale,

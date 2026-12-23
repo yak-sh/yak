@@ -21,15 +21,8 @@ import {
 } from '@yaks/platform/payment-rows'
 import { CallError } from '@yaks/tools/errors'
 import { type Donations, donationsOf } from '@yaks/platform/donation-loans'
-import {
-  billedTo,
-  checkout,
-  invoice,
-  planCard,
-  portal,
-  setCap,
-  setFilesExtra,
-} from './billing.ts'
+import { billedTo, planCard } from '@yaks/platform/billing'
+import { checkout, invoice, portal, setCap, setFilesExtra } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
 import { reachableSpaces } from './friend-reads.ts'

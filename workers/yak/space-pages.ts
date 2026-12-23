@@ -34,11 +34,11 @@ import { offerDomain } from './app-transfer.ts'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Host, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { chooseDomain } from './domain-renewal.ts'
+import { domainsIncluded } from '@yaks/platform/standing'
+import { chooseDomain } from '@yaks/platform/domain-renewal'
 import {
   domainOffers,
   domainSuggestions,
-  included,
   keptSuggestions,
   ownedDomains,
   pointDomain,
@@ -113,7 +113,7 @@ let pageRows = async (
       badge: !space.badgeHidden,
       faceRecognition: await accepted(dir, space),
       paying: paid(space.tier),
-      included: included(space),
+      included: domainsIncluded(space),
       logo: logoPath(space),
     })]
   }
@@ -500,7 +500,7 @@ export let spaceApply = async (
       continue
     } else if (b.chooseDomain) {
       let { name } = b.chooseDomain as { name: string }
-      await chooseDomain(dir, space, as, name).catch(refused)
+      await chooseDomain(dir, space, as.role, name, vouched(as)).catch(refused)
       moved.add('domains')
       done(b, 'chooseDomain', 'Included domain saved.')
     } else if (b.offerDomain) {

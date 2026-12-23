@@ -5,7 +5,9 @@
 // routes mail or takes money itself asks for, such as a Worker naming its
 // providers in config. One party per name: a letter or a vector made through a name two
 // parties answer to would depend on order.
+import { type Kept, sharing } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
+import type { Config } from './config.ts'
 import type { Embedding, Host } from './mod.ts'
 import type {
   Arrival,
@@ -74,4 +76,58 @@ export let lending = <K extends keyof Lends>(
     }
   }
   return by.size ? all : lent
+}
+
+/** Borrows what a config's providers lend of one kind (./loans.ts `loans`,
+ * bound to a host's loader and environment). */
+export type Borrow = <K extends keyof Lends>(
+  env: object,
+  kind: K,
+  config: Config,
+) => Promise<Readonly<Record<string, Lends[K]>>>
+
+/**
+ * The provider a config chooses of one kind (`via`), or another it names. A
+ * config's providers are borrowed once per environment; their options read the
+ * environment at each use, so a key set later is used by the next call. Two
+ * configs, such as live and sandbox payments, never share a loan. `share`
+ * keeps each environment's loans, for a host whose requests may not await
+ * each other's reads.
+ *
+ * ```ts
+ * import { type Borrow, lent } from '@yaks/host/lending'
+ * import { equal } from '@yaks/testing'
+ *
+ * let borrowed = 0
+ * let borrow = (() => {
+ *   borrowed++
+ *   return Promise.resolve({ card: { name: 'Card' } })
+ * }) as unknown as Borrow
+ * let payments = lent('payments', { via: 'card', plugins: [] }, borrow)
+ * let env = {}
+ * equal((await payments(env)).name, 'Card')
+ * equal((await payments(env)).name, 'Card')
+ * equal(borrowed, 1)
+ * let refused = await payments(env, 'cash').catch((e) => e.message)
+ * equal(refused, 'no payments are lent as cash')
+ * ```
+ */
+export let lent = <K extends keyof Lends>(
+  kind: K,
+  config: Config & { via: string },
+  borrow: Borrow,
+  share: <T>(
+    kept: Kept<object, T>,
+    env: object,
+    read: () => Promise<T>,
+  ) => Promise<T> = sharing,
+): (env: object, via?: string) => Promise<Lends[K]> => {
+  let held = new WeakMap<object, Readonly<Record<string, Lends[K]>>>()
+  return async (env, via = config.via) => {
+    let all = await share(held, env, () => borrow(env, kind, config))
+    if (!Object.hasOwn(all, via)) {
+      throw new Error(`no ${kind} are lent as ${via}`)
+    }
+    return all[via]
+  }
 }

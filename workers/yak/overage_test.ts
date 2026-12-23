@@ -15,7 +15,8 @@ import {
   overageLeft,
   overageOf,
 } from '@yaks/platform/meter'
-import { badCap, bill, planCard } from './billing.ts'
+import { badCap, planCard } from '@yaks/platform/billing'
+import { bill } from './billing.ts'
 import { capNotice } from './usage.ts'
 import { reserved } from './model-spend.ts'
 import { plans } from './payments.ts'

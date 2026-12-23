@@ -657,7 +657,7 @@ directory's mail effects read the keys through its in-process graph door.
 | `CF_REGISTRAR_TOKEN`                                             | domains               | API token on `CF_ACCOUNT`, **Account · Registrar · Edit; Zone · Zone · Edit; Zone · DNS · Edit** on all zones of the account; the account needs a default payment method, which Cloudflare charges at cost                                                                                                                                     | `domain_search` and buying a domain refuse, saying so; paid orders wait until it is set                                              |
 | `REALTIME_APP`, `REALTIME_TOKEN`, `TURN_KEY`, `TURN_TOKEN`       | voice                 | the platform's one Cloudflare Realtime SFU app id and secret, and its one TURN key id and token (1Password, "yaks.app Realtime …")                                                                                                                                                                                                             | every app's `./api/rtc/` answers 503 `voice_off`                                                                                     |
 | `STRIPE_KEY`                                                     | billing               | restricted Stripe API key with every permission packages/stripe/README.md "Key permissions" lists (Invoices Read included: a subscription is read with its latest invoice); config.ts `payments` hands it to @yaks/stripe as its `key`                                                                                                         | billing doors say the paid tier is not switched on                                                                                   |
-| `STRIPE_WEBHOOK_SECRET`                                          | billing               | `whsec_…` of the **Your account** destination (see the billing section); billing.ts verifies `POST /stripe/webhook` with it                                                                                                                                                                                                                    | events go unread and are filed where the owner sees them                                                                             |
+| `STRIPE_WEBHOOK_SECRET`                                          | billing               | `whsec_…` of the **Your account** destination (see the billing section); @yaks/stripe verifies `POST /stripe/webhook` with it                                                                                                                                                                                                                  | events go unread and are filed where the owner sees them                                                                             |
 | `STRIPE_CLIENT_ID`                                               | selling               | a `[vars]` line, not a secret: the platform's Connect OAuth `client_id` (`ca_…`, live or sandbox to match `STRIPE_KEY`); config.ts `payments` hands it to @yaks/stripe as its `client`, and a seller connects an account they already have through it                                                                                          | the Selling page offers only a new account                                                                                           |
 | `STRIPE_CONNECT_WEBHOOK_SECRET`                                  | selling               | `whsec_…` of the **Connected accounts** destination (see the Connect section); sell.ts verifies `POST /stripe/connect` with it                                                                                                                                                                                                                 | `POST /stripe/connect` answers 503; selling otherwise works                                                                          |
 | `PHONE_SENDER`                                                   | texts                 | a `[vars]` line in wrangler.toml, not a secret: the phone and `number` every platform text goes from, and the only number a text signs up at, e.g. `{ via = "telnyx", number = "+18557292688" }`, and `retiring` numbers it sent from before, which still answer replies and STOP; a space's `sender{via}` beside `phone{number}` overrides it | nothing texts or calls                                                                                                               |
@@ -712,7 +712,7 @@ already hold them (staging: the `[env.staging]` copies, `yak-*-staging` names).
 
 | step                           | where                                                                                                                                                                                                                                                                                                                                                                | without it                                                       |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Managed Payments               | Stripe is the merchant of record for the paid tier (billing.ts); enable it on the account                                                                                                                                                                                                                                                                            | tax and invoicing fall to us                                     |
+| Managed Payments               | Stripe is the merchant of record for the paid tier (@yaks/platform/plan-billing); enable it on the account                                                                                                                                                                                                                                                           | tax and invoicing fall to us                                     |
 | Plus plan product              | Product catalog: $12 monthly and $120 yearly prices, tax-inclusive, `STRIPE_PRICE{,_YEAR}`; a price it replaces stays active, in `STRIPE_PRICE_KEPT`                                                                                                                                                                                                                 | checkout has nothing to sell                                     |
 | Pro plan product               | Product catalog: $49 monthly and $490 yearly prices, `STRIPE_PRICE_PRO{,_YEAR}`                                                                                                                                                                                                                                                                                      | the Pro plan is not offered                                      |
 | Use past the plan              | Billing → Meters: a meter summing `value` by `stripe_customer_id`, its event name `STRIPE_METER`; then a product with a monthly metered price on it at 1.25 cents a unit (@yaks/platform/plans `PAST_RATE`), `STRIPE_PRICE_PAST{,_YEAR}`. The account's API version is 2025-06-30.basil or later, which the flexible billing mode a yearly plan's metered line needs | use past a plan cannot be billed                                 |
@@ -1142,15 +1142,16 @@ receipt.
 
 ## STRIPE_WEBHOOK_SECRET — the billing door's events
 
-billing.ts is the platform's own plan: Stripe sells to us, and tells us at
-`POST /stripe/webhook`. @yaks/stripe serves that door (its `webhook` door, lent
-through config.ts `payments`, which names this secret beside the key and price
-ids above, and served by payment-doors.ts): it verifies each event and reads six
-v1 events and nothing else, and passes the house's sales, refunds and disputes
-to sell.ts (below). Use past a plan is a metered line on the plan's own
-subscription (billing.ts `setCap`), told to Stripe hourly as Billing Meter
-events (billing.ts `bill`), so it needs no event of its own. The dashboard steps
-are the Connect ones below with these differences:
+@yaks/platform/plan-billing is the platform's own plan: Stripe sells to us, and
+tells us at `POST /stripe/webhook`. @yaks/stripe serves that door (its `webhook`
+door, lent through config.ts `payments`, which names this secret beside the key
+and price ids above, and served by @yaks/platform/payment-doors): it verifies
+each event and reads six v1 events and nothing else, and passes the house's
+sales, refunds and disputes to sell.ts (below). Use past a plan is a metered
+line on the plan's own subscription (@yaks/platform/plan-billing `setCap`), told
+to Stripe hourly as Billing Meter events (@yaks/platform/plan-billing `bill`),
+so it needs no event of its own. The dashboard steps are the Connect ones below
+with these differences:
 
 | step | where                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1162,12 +1163,12 @@ are the Connect ones below with these differences:
 ## A plan paid by invoice
 
 An organization that pays by check or bank transfer asks for the yearly Pro plan
-by invoice from the plan card on its Billing page (billing.ts `invoice`). Stripe
-emails each invoice to the address given, due 60 days after it is sent; the
-first goes out within the hour, and each renewal's the day the year turns. The
-plan starts when the first invoice is paid, not when it is asked for. A
-renewal's plan holds while its invoice is not yet due, and stops once it is past
-due, whatever the Dashboard's setting for unpaid invoices (@yaks/stripe
+by invoice from the plan card on its Billing page (@yaks/platform/plan-billing
+`invoice`). Stripe emails each invoice to the address given, due 60 days after
+it is sent; the first goes out within the hour, and each renewal's the day the
+year turns. The plan starts when the first invoice is paid, not when it is asked
+for. A renewal's plan holds while its invoice is not yet due, and stops once it
+is past due, whatever the Dashboard's setting for unpaid invoices (@yaks/stripe
 `statusOf`). These subscriptions are made outside Checkout, so Managed Payments
 does not cover them: the account is the seller, and Managed Payments collects no
 tax on them.
@@ -1264,11 +1265,11 @@ account does those steps in its dashboard, as
 ## STRIPE_CONNECT_WEBHOOK_SECRET — the selling door's own secret
 
 Selling (sell.ts) is a **second** Stripe relationship, not an extension of the
-first. billing.ts is the platform's own plan, where Stripe sells to us; this is
-Connect, where a space's own Stripe account sells to its customers and we take a
-fee on the way past. Stripe delivers **connected-account** events to their own
-endpoint with their own signing secret, so there are two `whsec_…` and neither
-verifies the other's events.
+first. @yaks/platform/plan-billing is the platform's own plan, where Stripe
+sells to us; this is Connect, where a space's own Stripe account sells to its
+customers and we take a fee on the way past. Stripe delivers
+**connected-account** events to their own endpoint with their own signing
+secret, so there are two `whsec_…` and neither verifies the other's events.
 
 The platform API key is the **same** one — a direct charge is our key acting on
 the merchant's account through a `Stripe-Account` header. For app subscriptions,

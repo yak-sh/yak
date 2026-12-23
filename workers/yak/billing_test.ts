@@ -19,7 +19,7 @@ import {
   planOf,
   stale,
   wanted,
-} from './billing.ts'
+} from '@yaks/platform/billing'
 import { plans } from './payments.ts'
 import type { Plan } from '@yaks/platform/directory-types'
 import { tierOf } from '@yaks/platform/plans'

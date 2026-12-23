@@ -9,15 +9,7 @@ import { recordEvent } from './build-door.ts'
 import { appStore, directory, fetch, stamp, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { heard } from './owner-news.ts'
-import {
-  donationAccount,
-  fundPayment,
-  openCheckout,
-  payments,
-  sandboxPayments,
-  sellerWallets,
-  via,
-} from './payments.ts'
+import { payingAt, via } from './payments.ts'
 import { whoIs } from './session.ts'
 
 let directoryOf = (env: Env) => directory(bound(env.DIRECTORY, fetch, env))
@@ -34,21 +26,12 @@ export let sellingAt = (
 ): sell.Selling & {
   store: (space: Space, app: App) => ReturnType<typeof storeOfSale>
 } => ({
-  APEX: env.APEX,
-  LOCAL_DEV: env.LOCAL_DEV,
+  ...payingAt(env),
   CLOCK: env.CLOCK,
   SESSION_SECRET: env.SESSION_SECRET,
-  STRIPE_SANDBOX_ACCOUNT: env.STRIPE_SANDBOX_ACCOUNT,
-  via,
   directory: () => directoryOf(env),
   store: (space, app) => storeOfSale(env, space, app),
   stamp: (patch, options) => stamp(env, patch, options),
-  payments: () => payments(env),
-  sandboxPayments: () => sandboxPayments(env),
-  donationAccount: (space, test) => donationAccount(env, space, test),
-  fundPayment: (space, fund) => fundPayment(env, space, fund),
-  openCheckout,
-  sellerWallets: (space) => sellerWallets(env, directoryOf(env), space),
   hold: (kind, state, value) => hold(env, kind, state, value),
   take: (kind, state) => take(env, kind, state),
   whoIs: (req, role, space) => whoIs(req, env, role, space),

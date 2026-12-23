@@ -379,7 +379,7 @@ import {
   via as paymentProvider,
 } from './payments.ts'
 import { donationsOf } from '@yaks/platform/donation-loans'
-import { billedTo } from './billing.ts'
+import { billedTo } from '@yaks/platform/billing'
 import { PRICE, pricing, refusedPrice } from '@yaks/platform/pricing'
 import { owing, Unbought } from '@yaks/platform/purchases'
 import { amount, INTERVALS, perUnit, priceTag } from '@yaks/platform/price'

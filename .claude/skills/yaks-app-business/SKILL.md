@@ -105,7 +105,7 @@ It's the space that's upgraded, not a person, and what one space uses never
 counts against another. Jeff, 2026-11-04: "we gotta re-organize _billing_. it is
 now space-specific. so we should do that throughout the website and the internal
 portal." Billing is keyed on the space: each space has its own Stripe customer
-and at most one subscription (billing.ts `payerFor`), it's paid for, changed and
+and at most one subscription (@yaks/platform/plan-billing `payerFor`), it's paid for, changed and
 cancelled from that space's plan settings, and only its owner may pay. A
 person's first space is free, and every other space they own is on a paid plan:
 Jeff decided one free space on T-131887 ("and yes, one included space."), and
@@ -203,8 +203,8 @@ mode, and nothing is bought ahead: auto-reloaded credit would charge a saved
 card with nobody at the page, which Managed Payments does not allow. Only a
 subscription that is paid up spends past its budget, so a comp, a trial or a
 late invoice has no room past it, and what is owed for use already served is
-never more than one month's cap (@yaks/platform/meter `overageOf`, billing.ts
-`setCap` and `bill`).
+never more than one month's cap (@yaks/platform/meter `overageOf`,
+@yaks/platform/plan-billing `setCap` and `bill`).
 
 **More photos and files** (T-7060): a space on the Plus plan or the Pro plan
 may hold photos and files past its plan's allowance once its owner chooses how
@@ -233,15 +233,15 @@ expires. Signing up gives $20 to a person's first space (plans.ts `STARTER`).
 A first paid subscription to the Plus plan adds $100 to the space it pays for
 (`SUBSCRIBED`). The Pro plan adds $200 the first time a space takes it
 (`PRO_GRANT`), paid or comped. Billing records each grant once and adds it to
-any credit the space still has (billing.ts `granted`). Sharing is said as reward.ts
+any credit the space still has (@yaks/platform/plan-billing `granted`). Sharing is said as reward.ts
 grants it: each friend who signs up through a person's own invite and builds
 their first app gives that person's space one more free month of the Plus plan;
 a seat in a space earns nothing.
 
 Jeff expects the organizations to have "plenty of work for us aside from the
 platform at $490/yr". That work has no price yet and nothing bills it: a space
-pays for its plan and its use past the plan, and that is all billing.ts
-charges. How it
+pays for its plan and its use past the plan, and that is all
+@yaks/platform/plan-billing charges. How it
 is charged is his to decide (T-157491, with the choices compared in D-448).
 
 Copy is written for a stranger. "Each space is free or on a paid plan" passes;
@@ -316,10 +316,9 @@ Jeff's: a reading writes nothing in Meta.
   `plan{tier, customer, subscription, status, until, ending, at}` on the space
   (packages/platform/vocab.json), and its use past the plan is
   `overage{cap, spent, billed}` beside it. Checkout, the billing portal and
-  what a subscription changing does to the plan are in workers/yak/billing.ts;
-  the provider's webhook doors are @yaks/stripe's, served by
-  workers/yak/payment-doors.ts. Both are older code moving to @yaks/platform
-  and @yaks/stripe (T-163670), where new billing code goes. How metering and
+  what a subscription changing does to the plan are in
+  @yaks/platform/plan-billing; the provider's webhook doors are @yaks/stripe's,
+  served by @yaks/platform/payment-doors. workers/yak only binds them. How metering and
   refusals work is `yaks-app`.
 - **The site.** The files named here are where today's pages are; a new page
   is a component in the package that owns what it shows (`ui-building`,

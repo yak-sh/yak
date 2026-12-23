@@ -1,24 +1,20 @@
 // Dispatch verified payment webhooks at `/<via>/<door>`. The provider verifies
-// the request and returns a platform event; the host supplies the consumers.
+// the request and returns a platform event, which is applied here to a plan, a
+// domain or a sale.
 // Keep the configured provider paths so existing deliveries do not need to
 // be registered again. The host must allow server-to-server requests without
 // an Origin header and return a failure after verification if handling fails.
-import type { Bought, Changed, Heard, Payments } from '@yaks/host/payments'
+import type { Heard } from '@yaks/host/payments'
+import { defect } from '@yaks/workerd/defects'
+import type { DomainBilling } from './billing-host.ts'
+import { domainBought, renewalBought } from './domain-billing.ts'
+import { apply as subscribed, namedPayer } from './plan-billing.ts'
+import { apply as shopped, sandboxGift, type Selling } from './sell.ts'
 
-type ShopEvent = Exclude<Heard, Bought | Changed>
-
-/** Payment lending and the verified-event consumers for one deployment. */
+/** Payment lending and what the platform's billing and selling take. */
 export type PaymentHost = {
-  via: string
-  primary: () => Promise<Payments>
-  sandbox: () => Promise<Payments>
-  namedPayer: (heard: Changed | Bought) => Promise<unknown>
-  subscribed: (heard: Changed) => Promise<string>
-  renewalBought: (heard: Bought) => Promise<string>
-  domainBought: (heard: Bought) => Promise<string>
-  shopped: (heard: ShopEvent) => Promise<string>
-  sandboxGift: (heard: Extract<Heard, { account: unknown }>) => Promise<string>
-  defect: (error: Error, at: { request: string }) => void
+  billing: DomainBilling
+  selling: Selling
 }
 
 // The doors are on the open internet, so what they file has a ceiling: per
@@ -45,21 +41,21 @@ let json = (status: number, code: string, message: string) =>
 /** What one verified event did, which is what its door says back: the
  * provider ignores the body, and a person reading the logs does not. */
 export let applied = async (
-  host: PaymentHost,
+  { billing, selling }: PaymentHost,
   heard: Heard,
 ): Promise<string> => {
   if (heard.about == 'subscription' || heard.about == 'purchase') {
-    await host.namedPayer(heard)
+    await namedPayer(billing, heard)
   }
   return heard.about == 'subscription'
-    ? host.subscribed(heard)
+    ? subscribed(billing, heard)
     : heard.about == 'purchase'
     ? heard.tags.renewal
-      ? host.renewalBought(heard)
+      ? renewalBought(billing, heard)
       : heard.tags.domain
-      ? host.domainBought(heard)
+      ? domainBought(billing, heard)
       : 'nothing to do'
-    : host.shopped(heard)
+    : shopped(selling, heard)
 }
 
 /**
@@ -73,11 +69,12 @@ export let paymentDoor = async (
   host: PaymentHost,
 ): Promise<Response | null> => {
   let path = new URL(req.url).pathname
-  let prefix = `/${host.via}/`
+  let prefix = `/${host.selling.via}/`
   let name = path.slice(prefix.length)
   if (!path.startsWith(prefix) || name.includes('/')) return null
   let test = name == 'connect-test'
-  let { doors } = await (test ? host.sandbox() : host.primary())
+  let { doors } =
+    await (test ? host.selling.sandboxPayments() : host.selling.payments())
   let door = test ? 'connect' : name
   if (!Object.hasOwn(doors, door)) return null
   if (req.method != 'POST') {
@@ -87,7 +84,7 @@ export let paymentDoor = async (
   let said = await doors[door](req)
   if (!said) {
     if (!hushed(`${name} unset`)) {
-      host.defect(
+      defect(
         new Error(
           `${path} has no secret to verify with — an event went unread`,
         ),
@@ -98,7 +95,7 @@ export let paymentDoor = async (
   }
   if ('refused' in said) {
     if (said.ours && !hushed(`${name} ${said.refused}`)) {
-      host.defect(new Error(said.refused), { request: where })
+      defect(new Error(said.refused), { request: where })
     }
     return json(400, 'bad_signature', said.refused)
   }
@@ -107,7 +104,9 @@ export let paymentDoor = async (
   // want for a store that was busy or a call to the provider that timed out.
   let heard = said.heard
   let did = test
-    ? 'account' in heard ? await host.sandboxGift(heard) : 'not a test gift'
+    ? 'account' in heard
+      ? await sandboxGift(host.selling, heard)
+      : 'not a test gift'
     : await applied(host, heard)
   return Response.json({ received: true, did })
 }
