@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:fea551fc-ed67-457f-8a90-2dbda48fe650",
   "nouns": {
-    "spend": "Token spend, and where the model tokens went."
+    "spend": "Spend is the model tokens used, and where they went."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

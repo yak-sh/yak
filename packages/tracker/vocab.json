@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:fb059283-e594-4313-9607-ddd3a2917b7c",
   "nouns": {
-    "bug": "Bugs the platform tracker has recorded, and their status.",
-    "tracker": "The platform tracker's background runs, and their timings."
+    "bug": "Bugs the platform tracker records, and the state of each.",
+    "tracker": "The platform tracker runs background work and times each run."
   },
   "title": "tracker",
   "$defs": {

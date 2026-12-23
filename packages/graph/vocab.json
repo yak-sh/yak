@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:0f442fa3-a2bb-450b-84b9-ab56aaabc147",
   "nouns": {
-    "graph": "The entities in a graph, and its trash."
+    "graph": "The graph holds the entities of a place, and its trash."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

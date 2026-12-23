@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:67c4b537-be1d-400e-bc0f-9ba3f59477fd",
   "nouns": {
-    "vector": "The embedding vectors stored with the graph's entities."
+    "vector": "A vector is an embedding stored with a graph entity."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

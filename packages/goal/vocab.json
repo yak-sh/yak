@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:7e3a63c3-8684-4371-95cb-4426ac1d1d8d",
   "nouns": {
-    "goal": "The purposes the work serves, which tasks satisfy."
+    "goal": "A goal is a purpose the work serves, and tasks satisfy it."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

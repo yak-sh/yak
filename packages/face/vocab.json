@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:f4ee0edd-b151-4d8e-85bb-65094c519b67",
   "nouns": {
-    "face": "Faces found in photos, and who each one is."
+    "face": "A face is a face found in a photo, and who it shows."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:2385f33f-db14-4861-a5db-ec3406078f8b",
   "nouns": {
-    "board": "The saved views of the graph, each one a query.",
-    "project": "The groups the graph's records belong to."
+    "board": "A board is a saved view of the graph, defined by its query.",
+    "project": "A project is the group that a graph record belongs to."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

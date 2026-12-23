@@ -1,9 +1,9 @@
 {
   "$id": "urn:uuid:52aeacd1-1165-45d2-aff2-6b8d9836f695",
   "nouns": {
-    "claim": "Claims on an entity, so one session works it at a time.",
-    "hooks": "The lifecycle hooks that each session runs.",
-    "session": "Agent sessions that work in this graph."
+    "claim": "A claim is the lock that lets one session work an entity.",
+    "hooks": "Hooks are the lifecycle steps each session runs.",
+    "session": "A session is an agent working in this graph."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

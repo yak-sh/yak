@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:a7a33d26-7181-4318-a9c5-db771bcc8c65",
   "nouns": {
-    "inbox": "The conversations and updates addressed to a person."
+    "inbox": "An inbox holds the conversations and updates for a person."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

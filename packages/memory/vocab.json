@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:aa721a7a-c4e7-4d01-b855-daa8dce36db8",
   "nouns": {
-    "memory": "What agents remember, and where each memory came from."
+    "memory": "A memory is what an agent remembers, and where it came from."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

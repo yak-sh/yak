@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:76f26eaf-3e3e-4bdc-b84c-f3aa1729ff76",
   "nouns": {
-    "connection": "Connections to outside services that apps and spaces use.",
-    "secret": "Keys kept in this box's vault, or for one app on the host."
+    "connection": "A connection is access to an outside service that apps use.",
+    "secret": "A secret is a key kept in this box's vault or for one app."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

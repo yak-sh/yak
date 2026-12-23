@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:f144dc01-40ae-4520-a926-0211ac38d229",
   "nouns": {
-    "effect": "Effects that run after a write, and whether they ran."
+    "effect": "An effect runs after a write, and its run is recorded."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

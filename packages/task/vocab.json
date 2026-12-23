@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:5a9bfb85-c15f-4167-9de5-ffc8ef86a06c",
   "nouns": {
-    "decision": "Questions put to the owner, and the decisions made on them.",
-    "task": "The work the graph tracks, one thing per task."
+    "decision": "A decision is a question put to the owner, and its answer.",
+    "task": "A task is one piece of work the graph tracks."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

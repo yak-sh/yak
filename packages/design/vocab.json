@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:68b721f5-b82c-4693-89e8-a0fc0b6aa772",
   "nouns": {
-    "design": "Proposals for how the system should change."
+    "design": "A design proposes how the system should change."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

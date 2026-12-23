@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:2ace10d9-9ade-461c-9827-dec055543084",
   "nouns": {
-    "topic": "The named subjects a session reads for context."
+    "topic": "A topic is a named subject a session reads for context."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

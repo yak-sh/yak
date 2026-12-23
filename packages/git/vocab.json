@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:f8bd3b74-70ec-4310-81f3-9fd01190455d",
   "nouns": {
-    "cites": "The citations a document makes to its sources."
+    "cites": "A citation links a document's claim to the source it points at."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
