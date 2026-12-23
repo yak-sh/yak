@@ -47,8 +47,8 @@
 // several as one, the way a sub-project's agents hear every common persona
 // above them, and {@link beside} leaves out what another file already says.
 
-import { and, eq, type Input, list, present, walk } from '@yaks/query'
-import { after, each, isPromise } from '@yaks/fp'
+import { and, eq, type Input, list, present } from '@yaks/query'
+import { after, each, groupBy, isPromise } from '@yaks/fp'
 import type { Bundle, Eid, Storage } from '@yaks/graph'
 import { EDGE, linkable } from '@yaks/edge'
 import { DOC } from '@yaks/doc'
@@ -140,6 +140,17 @@ let numbered = (a: Bundle, b: Bundle): number =>
   Number(a.entity.num ?? Infinity) - Number(b.entity.num ?? Infinity) ||
   eidOf(a).localeCompare(eidOf(b))
 
+// A project and every one filed under it, at any depth, out of the projects
+// that are filed under another. Read from the projects rather than by a walk
+// of `filed.project`: only a project is filed under, and a walk also passes
+// every task filed along the way, thousands to a handful of projects.
+let beneath = (home: Eid, filed: Bundle[]): Set<Eid> => {
+  let subs = groupBy(filed, (b) => str(b, 'filed', 'project'))
+  let out = new Set([home])
+  for (let at of out) for (let b of subs.get(at) ?? []) out.add(eidOf(b))
+  return out
+}
+
 // The open goals of the projects `persona` runs: its home and every project
 // filed under it, unless its home contains it as the persona every agent
 // there hears. A goal put away (`archived`) or proposed and not approved is
@@ -161,12 +172,15 @@ let goalsOf = (
       ),
     )
     : []
-  let under = vocab.comp('filed')
-    ? storage.read(and(present('project'), walk('filed.project', '->', home)))
+  let filed = vocab.comp('filed')
+    ? storage.read(and(present('project'), present('filed')))
     : []
-  return after(both(common, under), ([held, subs]) => {
+  return after(both(common, filed), ([held, subs]) => {
     if (held.length) return []
-    let runs = new Set([home, ...subs.filter((b) => !b.archived).map(eidOf)])
+    let runs = beneath(home, subs)
+    for (let b of subs) {
+      if (b.archived && eidOf(b) != home) runs.delete(eidOf(b))
+    }
     return after(
       storage.read(and(present(GOAL))),
       (goals) =>

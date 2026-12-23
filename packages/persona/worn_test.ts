@@ -277,6 +277,23 @@ test('a persona running a project carries the open goals of it, its sub-projects
   assertEquals(ids(now(aims(), 'n1')!.goals), ['g1', 'g2', 'g3'])
 })
 
+test('sub-projects are run at any depth, less an archived one', () => {
+  let g = aims(
+    { entity: { eid: 's2' }, project: {}, filed: { project: 's1' } },
+    {
+      entity: { eid: 's3' },
+      project: {},
+      filed: { project: 'p1' },
+      archived: {},
+    },
+    { entity: { eid: 's4' }, project: {}, filed: { project: 'p2' } },
+    aim('g7', { scope: 's2' }),
+    aim('g8', { scope: 's3' }),
+    aim('g9', { scope: 's4' }),
+  )
+  assertEquals(ids(now(g, 'n1')!.goals), ['g1', 'g2', 'g3', 'g7'])
+})
+
 test("the project's common persona carries no goals, and neither does a homeless one", () => {
   let g = aims(voiced('n3', 'base', 'nowhere'))
   assertEquals(ids(now(g, 'n2')!.goals), [])
