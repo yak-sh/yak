@@ -60,3 +60,13 @@ test('a friend request is answered while it needs the person', () => {
   equal(labels(update({ friend, needs: false })), ['Copy link'])
   equal(drawn(update({ friend })).querySelector('input[name=snooze]'), null)
 })
+
+test('a card draws fresh action ids unless its host gives them', () => {
+  let idOf = (mint?: () => string) => {
+    let html = renderToStaticMarkup(card({ ...at, mint }, update({}), []))
+    return parseHTML(`<html><body>${html}</body></html>`).document
+      .querySelector('[data-inbox-card]')?.getAttribute('data-inbox-card')
+  }
+  equal(idOf() != idOf(), true)
+  equal(idOf(() => 'guide-notice'), 'guide-notice')
+})
