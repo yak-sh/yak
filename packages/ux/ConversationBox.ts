@@ -25,7 +25,9 @@ export type BoxProps = {
   busy?: boolean
   /** a send is under way, so Send waits */
   sending?: boolean
-  /** it holds files to send, which go with or without words */
+  /** it holds files to send, which go with or without words; unsaid, a box
+   * that takes files (`onFiles`) may hold some, so its owner hears a blank
+   * send */
   attached?: boolean
   /** what it says under itself */
   said?: ReactNode
@@ -68,7 +70,6 @@ export let Box = (
     onStop,
     busy,
     sending,
-    attached,
     said,
     error,
     onDismissError,
@@ -80,6 +81,7 @@ export let Box = (
     beside,
     children,
     onFiles,
+    attached = Boolean(onFiles),
     ...rest
   }: BoxProps,
 ): JSX.Element => {

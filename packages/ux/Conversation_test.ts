@@ -886,9 +886,17 @@ test('a box with nothing written sends nothing, unless it holds files', () => {
   b.key('Enter')
   equal(b.sent, [])
   b.type('')
+  b.draw({ onFiles: () => {}, attached: false })
+  b.key('Enter')
+  equal(b.sent, [])
+  let blank = { entity: { eid: 'said' }, content: { body: '' } }
   b.draw({ attached: true })
   b.key('Enter')
-  equal(b.sent, [{ entity: { eid: 'said' }, content: { body: '' } }])
+  equal(b.sent, [blank])
+  // its owner takes files and has not said whether it holds any
+  b.draw({ onFiles: () => {} })
+  b.key('Enter')
+  equal(b.sent, [blank, blank])
 })
 
 test('a draft typed elsewhere shows in the box', () => {
