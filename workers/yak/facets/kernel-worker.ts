@@ -58,22 +58,7 @@ let withGitPacks = (env: Env): Env => ({
 // What each deferred object answers: its class's own methods, every one of
 // which the tracker wraps (defects-runtime.ts `instrument`, @yaks/tracker/instrument). index_test.ts
 // holds each list to its class.
-export let WIRE = [
-  'log',
-  'warm',
-  'cool',
-  'drop',
-  'crossed',
-  'roster',
-  'said',
-  'replies',
-  'owe',
-  'listed',
-  'keep',
-  'attach',
-  'tell',
-  ...DURABLE,
-] as const
+export let WIRE = ['roster', ...DURABLE] as const
 export let PUBLIC_DIRECTORY = [
   'valid',
   'current',
