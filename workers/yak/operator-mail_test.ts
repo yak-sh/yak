@@ -240,19 +240,10 @@ test("a reply to the letter is answered in its writer's own conversation and in 
     ),
     [],
   )
-  assertEquals(
-    notices.filter((b) => JSON.stringify(b).includes('replied to the letter')),
-    [],
-  )
-  assert(
-    letters.some((l) =>
-      l.to == 'jeff@example.com' &&
-      l.subject == 'On it: writing to Dr Alvarez'
-    ),
-  )
-  // The letter, its reply and answer, and Jeff's alert for the
-  // completed turn he left in chat.
-  assertEquals(meter, 4)
+  // Nor of the Operator's own answer in chat.
+  assertEquals(notices, [])
+  // The letter, its reply and its answer.
+  assertEquals(meter, 3)
 })
 
 test('a letter answering the reply threads on it and keeps its subject', () => {

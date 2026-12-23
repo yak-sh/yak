@@ -775,12 +775,8 @@ test("a text back is answered in its writer's own conversation, with only their 
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
   assertEquals(root.html.includes('Thank you; I will tell Jeff.'), false)
   let words = 'Tuesday at 3 works for us.'
-  // The answer to the words Jeff left the chat after, once, and no Update of
-  // the reply.
-  assertEquals(updates.map((u) => [u.subject, u.words]), [[
-    'Texted Dr Alvarez about Tuesday at 3',
-    'Texted Dr Alvarez about Tuesday at 3.',
-  ]])
+  // Neither the reply nor the Operator's own answer in chat is an Update.
+  assertEquals(updates, [])
   assertEquals(
     letters.filter((l) => l.text?.includes(words)),
     [],

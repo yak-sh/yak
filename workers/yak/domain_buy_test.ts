@@ -537,7 +537,10 @@ test('a renewal left to pay asks its owner’s Operator for a turn once, and a c
   let due = await events(k, space)
   equal(due.asks.length, 1)
   ok(due.asks[0].includes(`Renewal for ${name} is due by`), due.asks[0])
-  equal([due.lines, due.updates], [[], []])
+  // No model answers here, so the turn also leaves a line that it stopped:
+  // only the renewal's own lines are counted.
+  let renewals = (lines: string[]) => lines.filter((l) => l.includes(name))
+  equal([renewals(due.lines), due.updates], [[], []])
 
   // Covered by the platform: nothing to pay, so nothing starts a turn. Any
   // change of plan reconciles the space's renewals again.
@@ -555,7 +558,8 @@ test('a renewal left to pay asks its owner’s Operator for a turn once, and a c
   await k.settled()
   let covered = await events(k, space)
   equal(covered.asks, due.asks)
-  equal(covered.lines.length, 1)
-  ok(covered.lines[0].includes('is still covered'), covered.lines[0])
+  let [line, ...more] = renewals(covered.lines)
+  equal(more, [])
+  ok(line?.includes('is still covered'), line)
   equal(covered.updates, [])
 })
