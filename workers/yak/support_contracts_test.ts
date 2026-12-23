@@ -145,10 +145,8 @@ test('support billing uses the space plan, and members ask Jeff privately', asyn
     })
     let html = await page.text()
     assertEquals(page.status, 200)
-    assertEquals(
-      /hops;dur=(\d+)/.exec(page.headers.get('server-timing') ?? '')?.[1],
-      '1',
-    )
+    let timing = page.headers.get('server-timing') ?? ''
+    assertEquals(/\bhops;dur=(\d+)/.exec(timing)?.[1], '1', timing)
     return html
   }
   let denied = await post(guest.cookie, terms)
@@ -179,7 +177,16 @@ test('support billing uses the space plan, and members ask Jeff privately', asyn
   let privatePage = await read(guest.cookie, billing)
   assertEquals(privatePage.includes('mailto:jeff@example.com'), false)
   let beforePaint = payerReads
+  // Exercise the first paint with neither invite code prepared. The page
+  // reads in one trip even when both codes must be minted in the background.
+  await k.settled()
+  await k.dir.stamp({
+    entities: [{ entity: { eid: checks.person }, referral_code: null }],
+  })
   let page = await readBilling(checks.cookie, space.slug)
+  await k.settled()
+  let codes = await k.dir.referralCodes(checks.person)
+  assertEquals([!!codes.code, !!codes.share], [true, true])
   assertEquals(payerReads, beforePaint)
   let payer = await k.at(
     k.host,
