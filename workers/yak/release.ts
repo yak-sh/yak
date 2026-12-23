@@ -4,6 +4,7 @@
 import {
   gathered,
   type Objects,
+  openedOf,
   prefixed,
   type Put,
   readOnce,
@@ -19,7 +20,7 @@ import {
   PACKAGES,
   plainAssets,
 } from '@yaks/platform/fingerprint'
-import { type Hashed, ownAddresses } from '@yaks/platform/hashed'
+import { type Hashed, ownAddress } from '@yaks/platform/hashed'
 import { rootOf, script, type Serving, serving } from '@yaks/platform/files'
 import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from '@yaks/workerd/hops'
@@ -265,8 +266,9 @@ export let departed = async (
 ) => {
   if (!previous || !release(previous + '/')) return
   let prior = await assetsIn(raw, previous)
+  // A script's module is loaded by its own name (`moduleHref`), never here.
   let gone = Object.entries(prior).filter(([path, asset]) =>
-    assets[path]?.sha != asset.sha
+    !asset.module && assets[path]?.sha != asset.sha
   )
   await lanes(16)(
     gone,
@@ -314,10 +316,11 @@ let withAssets = async (
   hashed?: Hashed,
 ) => {
   let prior = previous ? assetsOf(previous) : {}
-  // Every file the release before named is stored, as is what it served.
+  // Every file the release before named is stored, as is what it served, but
+  // for what a script's own address serves (`ownFile`).
   let pinned = new Set([
     ...Object.values(previous ?? {}).map(({ sha }) => sha),
-    ...Object.values(prior).map(({ sha }) => sha),
+    ...Object.values(prior).flatMap(({ sha, module }) => module ? [] : [sha]),
   ])
   let scans = new Map<string, Promise<number | null>>()
   let read = async (sha: string) => {
@@ -331,19 +334,13 @@ let withAssets = async (
     if (!pinned.has(sha)) await raw.put(addressed(sha), bytes)
     return sha
   }
-  // A release of modules serves each script's own address as what it runs
-  // (@yaks/platform/hashed `ownAddresses`), in the compiled page script's
-  // place: never its source, nor a bundle an older release compiled, which
-  // its files carry on until replaced.
+  // A release of modules serves each script's own address as what it runs,
+  // which `releaseFiles` makes from the index (`ownFile`): never a bundle an
+  // older release compiled, which its files carry on until replaced.
   if (hashed) {
     for (let path of Object.keys(files)) {
       if (builtScript(path)) delete files[path]
     }
-    await Promise.all(
-      Object.entries(ownAddresses(hashed)).map(async ([path, text]) => {
-        files[BUILT + path] = await write(text)
-      }),
-    )
   }
   let assets = await fingerprints(
     files,
@@ -400,6 +397,13 @@ let withAssets = async (
         path.startsWith('__packages/') && Object.hasOwn(files, BUILT + path)
       ? path.startsWith('__packages/') ? BUILT + path : path
       : `${folder}/${path}`.slice(1)
+    // A module's bytes at its own address are what its index makes of it, so
+    // they name it to a cache or a worker handing them on.
+    if (asset.module) {
+      asset.sha = asset.original = await digest(
+        new TextEncoder().encode(ownAddress(key, asset.module, hashed)),
+      )
+    }
     index[key].asset = { ...asset, path }
   }
   return { index, scans }
@@ -410,6 +414,21 @@ export let filesAt = async (raw: Objects, source: string): Promise<Files> => {
   let files = await filesIn(raw, source)
   if (!files) throw new Error(`release ${source} has no index`)
   return files
+}
+
+// What a release of modules serves at a script's own address, in the compiled
+// page script's place: a file its index makes, that no object holds.
+let ownFile = (files: Index, path: string): Named | null => {
+  if (!path.startsWith(BUILT)) return null
+  let source = path.slice(BUILT.length)
+  let asset = Object.hasOwn(files, source) ? files[source].asset : undefined
+  return asset?.module
+    ? {
+      key: '',
+      sha: asset.original,
+      text: ownAddress(source, asset.module, files[IMPORTS]?.asset),
+    }
+    : null
 }
 
 // The bucket's keys, with a key under a release read through that release's
@@ -430,7 +449,8 @@ export let releaseFiles = (
     if (!prefix) return { key }
     let files = await index(prefix)
     let path = key.slice(prefix.length)
-    return files && Object.hasOwn(files, path) ? files[path] : null
+    if (!files) return null
+    return Object.hasOwn(files, path) ? files[path] : ownFile(files, path)
   }
   let versioned = <T extends { version: string }>(file: Named, found: T) =>
     file.sha ? { ...found, version: file.sha.slice(0, 24) } : found
@@ -451,8 +471,10 @@ export let releaseFiles = (
     },
     open: async (key) => {
       let file = await named(key)
-      let object = file && await blobs.open(file.key)
-      return object && versioned(file!, object)
+      if (!file) return null
+      let bytes = carried(file)
+      let object = bytes ? openedOf(bytes) : await blobs.open(file.key)
+      return object && versioned(file, object)
     },
     get: async (key) => {
       let bytes = await read(key)

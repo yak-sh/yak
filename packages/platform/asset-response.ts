@@ -37,6 +37,9 @@ export let otherThanAsset = async (
       ? null
       : new Response(held, page)
   }
+  // What a module's own address serves is a line, never past HEAD, and no
+  // object holds it to compare (./hashed.ts `ownAddress`).
+  if (asset.module) return new Response(held.stream, page)
   let original = await open()
   if (!original) throw new Error(`Missing release file ${asset.original}`)
   let rest = held.size != null && held.size != original.size

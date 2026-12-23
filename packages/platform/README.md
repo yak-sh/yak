@@ -663,7 +663,7 @@ its callers use. Three documents only point at another package's words:
   (`Hashed`), with each module worker its scripts start linked
   (`Hashed.linking`, @yaks/esbuild/link), `serverModules`, a server source's
   modules for a Worker's upload, `hashedAssets`, the same as a page's map reads
-  it, and `ownAddresses`, what each script's address with no `?v=` loads;
+  it, and `ownAddress`, what a script's address with no `?v=` loads;
   `packFor(modules, roots, assets)` packs a page's modules, its own and the
   package modules its map names, after its release is live (@yaks/esbuild/pack),
   kept under `packKey` and read with `keptPack` (`./packs`, with `pagePacks`, a

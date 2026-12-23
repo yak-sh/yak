@@ -813,49 +813,46 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
   return assets
 }
 
-/** What each script's own address (`/main.ts`, with no `?v=`) loads in a
- * release of modules, by its path from the app's root: its module at `?v=`,
- * whose imports the page's map resolves, or for a module worker, which no
- * map reaches, its linked module. A host keeps each in its compiled page
- * script's place (@yaks/platform/versions `BUILT`), so no address serves a
- * script's source, or a bundle an older release compiled, as it runs.
+/** What the own address (`/main.ts`, with no `?v=`) of the script at `path`
+ * from the app's root loads in a release of modules: `module`, its compiled
+ * module at `?v=`, whose imports the page's map resolves, or for a module
+ * worker, which no map reaches, its linked module. `held` is what the release
+ * keeps at `IMPORTS`. All of it is in the release's index, so a host makes
+ * this text as it is asked for and stores none: an object a script held a
+ * deploy of 335 scripts past its deadline (bug a3aabb6b).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let [a, b, c] = ['a', 'b', 'c'].map((x) => x.repeat(64))
+ * let held = {
+ *   batches: { [a]: c },
+ *   linking: { workers: { 'w/grow.ts': c }, starts: {}, specs: {}, linked: {} },
+ * }
  * assertEquals(
- *   ownAddresses({
- *     modules: { 'main.ts': a, 'w/grow.ts': b },
- *     batches: { [a]: c },
- *     linking: { workers: { 'w/grow.ts': c }, starts: {}, specs: {}, linked: {} },
- *     imports: {}, subpaths: [], basis: '', graph: {},
- *   }),
- *   {
- *     'main.ts': `export * from "./main.js?v=${a}&in=${c}"\n`,
- *     'w/grow.ts': `import "./grow.ts?v=${c}"\n`,
- *   },
+ *   ownAddress('main.ts', a, held),
+ *   `export * from "./main.js?v=${a}&in=${c}"\n`,
+ * )
+ * assertEquals(
+ *   ownAddress('w/grow.ts', b, held),
+ *   `import "./grow.ts?v=${c}"\n`,
  * )
  * ```
  */
-export let ownAddresses = (hashed: Hashed): Record<string, string> => {
-  let beside = (path: string) => `./${path.split('/').pop()}`
-  return {
-    ...Object.fromEntries(
-      Object.entries(hashed.modules).map(([path, name]) => [
-        path,
-        `export * from ${
-          JSON.stringify(moduleHref(beside(path), heldIn(hashed.batches, name)))
-        }\n`,
-      ]),
-    ),
-    ...Object.fromEntries(
-      Object.entries(hashed.linking?.workers ?? {}).map(([path, name]) => [
-        path,
-        // As linked modules name each other (@yaks/esbuild/link).
-        `import ${JSON.stringify(beside(path) + moduleQuery({ name }))}\n`,
-      ]),
-    ),
-  }
+export let ownAddress = (
+  path: string,
+  module: string,
+  { batches, linking }: Pick<Hashed, 'batches' | 'linking'> = {},
+): string => {
+  let beside = `./${path.split('/').pop()}`
+  let workers = linking?.workers ?? {}
+  // As linked modules name each other (@yaks/esbuild/link).
+  return Object.hasOwn(workers, path)
+    ? `import ${
+      JSON.stringify(beside + moduleQuery({ name: workers[path] }))
+    }\n`
+    : `export * from ${
+      JSON.stringify(moduleHref(beside, heldIn(batches, module)))
+    }\n`
 }
 
 /** A stage of work as a host's clock times it: its name, the work, and

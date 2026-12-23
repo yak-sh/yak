@@ -111,7 +111,9 @@ let namedAsset = async (
     if (!path || files.inside(path)) return null
     let index = await site.host.releaseAssets(app.source)
     let asset = index[path.slice(1)]
-    return asset?.sha == fingerprint.sha ? site.asset(req, asset) : null
+    return asset?.sha == fingerprint.sha && !asset.module
+      ? site.asset(req, asset)
+      : null
   }
   let versioned = assetPath(part)
   if (!versioned || versioned.release != releaseId(app.source)) return null

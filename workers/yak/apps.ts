@@ -1641,7 +1641,8 @@ let appDoor = async (
         await releaseAssets(env, source),
         fingerprint.path,
       )
-      return asset?.sha == sha ? asset : null
+      // A module loads by its own name; no object holds its own address's.
+      return asset?.sha == sha && !asset.module ? asset : null
     }
     let current = await inRelease(app.source)
     // A route this isolate remembered (@yaks/platform/route-memory) can name

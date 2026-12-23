@@ -1,7 +1,7 @@
 // A release names the shas its files are, and still serves a whole app once
 // the keys it was made from are gone.
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import {
   assetsIn,
@@ -19,6 +19,7 @@ import { holding } from './written.ts'
 import type { Directory } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { addressed, BUILT } from '@yaks/platform/versions'
+import { IMPORTS } from '@yaks/platform/fingerprint'
 import { META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
 import { within } from '@yaks/workerd/defects'
@@ -267,6 +268,69 @@ test('a release keeps a pointer only for the assets leaving the release before i
   // Put back, the first release leaves the changed image behind it.
   await release('three', images, 'two')
   assertEquals(pointers().length, 2)
+})
+
+// Each script's own address is made from the index. An object for each was 335
+// puts at once behind a Worker's six connections, 21 s of a deploy that then
+// ran past its deadline (bug a3aabb6b).
+test('a release of modules writes nothing per script, and serves each at its own address', async () => {
+  let { files, held } = memory()
+  let root = 'alice/.releases/app/'
+  let sha = (letter: string) => letter.repeat(64)
+  let release = async (name: string, module: string, previous?: string) => {
+    let made: Record<string, string> = {}
+    for (let i = 0; i < 40; i++) {
+      let body = bytes(`let n: number = ${i} // ${name}`)
+      made[`lib/${i}.ts`] = await digest(body)
+      await files.put(addressed(made[`lib/${i}.ts`]), body)
+    }
+    let had = new Set(held.keys())
+    let { files: named, index } = await staged(files, made, root + name)
+      .finish({}, previous && root + previous, undefined, {
+        modules: Object.fromEntries(
+          Object.keys(made).map((path) => [path, module]),
+        ),
+        imports: {},
+        subpaths: [],
+        basis: '',
+        graph: {},
+        batches: { [module]: sha('b') },
+        linking: {
+          workers: { 'lib/1.ts': sha('c') },
+          starts: {},
+          specs: {},
+          linked: {},
+        },
+      })
+    // Every sha the release names is stored: a rollback checks each.
+    for (let one of Object.values(index!)) assert(held.has(one.key))
+    assertEquals(Object.keys(named).length, 40)
+    return [...held.keys()].filter((key) => !had.has(key))
+  }
+  // The import map's file and the index, however many scripts, and after
+  // another release, a pointer to the import map that one leaves behind.
+  assertEquals((await release('one', sha('a'))).length, 2)
+  let second = await release('two', sha('d'), 'one')
+  assertEquals(second.length, 3)
+  assertEquals(
+    second.filter((key) => key.startsWith(`${root}.assets/`))
+      .map((key) => key.split('/').slice(5).join('/')),
+    [IMPORTS],
+  )
+  let served = releaseFiles(files)
+  let at = `${root}two/${BUILT}lib/`
+  let own = `export * from "./0.js?v=${sha('d')}&in=${sha('b')}"\n`
+  assertEquals(text(await served.read(at + '0.ts')), own)
+  assertEquals(
+    text(await served.read(at + '1.ts')),
+    `import "./1.ts?v=${sha('c')}"\n`,
+  )
+  let version = (await digest(bytes(own))).slice(0, 24)
+  assertEquals((await served.load(at + '0.ts'))?.version, version)
+  let opened = await served.open(at + '0.ts')
+  assertEquals([opened?.size, opened?.version], [own.length, version])
+  assertEquals(await served.has(at + '0.ts'), true)
+  assertEquals(await served.read(at + 'none.ts'), null)
 })
 
 // An idle app's first view comes to an isolate holding no index of its
