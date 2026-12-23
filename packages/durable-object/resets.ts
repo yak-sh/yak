@@ -280,18 +280,26 @@ export let STALLED = 'Durable Object reset because its start stalled'
  */
 export let stalled = (e: unknown): boolean => says(e, [STALLED])
 
+/** How long each named call may take, in ms. `body` bounds the calls made on
+ * what it answers, such as reading a stored object's bytes. */
+export type Waits = Record<
+  string,
+  number | { answer: number; body: Record<string, number> }
+>
+
 /**
- * Every method of `target` named in `waits`, in ms, answers within its wait or
- * the object is reset: `lapse` hears the call and its first argument, and the
- * call fails with `STALLED`. A hedged sibling call for the same key (`loadObject`
- * asks again beside a read still unanswered) that answers after this call began
- * means its caller already has the answer, so the stray call is left pending and
- * no reset follows. A method with no wait, and a value that is not a function,
- * pass through unchanged.
+ * Every method of `target` named in `waits` answers within its wait or the
+ * object is reset: `lapse` hears the call and its first argument, and the call
+ * fails with `STALLED`. A bucket can answer a read and never send its bytes, so
+ * the calls on an answer are bounded too, under the key that was read. A hedged
+ * sibling call for the same key (`loadObject` asks again beside a read still
+ * unanswered) that answers after this call began means its caller already has
+ * the answer, so the stray call is left pending and no reset follows. A method
+ * with no wait, and a value that is not a function, pass through unchanged.
  */
 export let fenced = <T extends object>(
   target: T,
-  waits: Record<string, number>,
+  waits: Waits,
   clock: Clock,
   lapse: (call: string, key: unknown) => void,
 ): T => {
@@ -303,42 +311,58 @@ export let fenced = <T extends object>(
     }
     answered.set(key, now)
   }
-  return new Proxy(target, {
-    get(binding, name) {
-      let value: unknown = Reflect.get(binding, name, binding)
-      if (typeof value != 'function') return value
-      let call = value as (...args: unknown[]) => unknown
-      let wait = typeof name == 'string' && Object.hasOwn(waits, name)
-        ? waits[name]
-        : undefined
-      if (wait == null) return call.bind(binding)
-      return (...args: unknown[]) => {
-        // Only a call keyed by a string, a read's key, has hedged siblings. A
-        // queue send's rows never do, so one send's answer excuses no other.
-        let keyed = typeof args[0] == 'string'
-        let key = `${String(name)} ${String(args[0])}`
-        let started = clock.now()
-        return new Promise((ok, fail) => {
-          let cancel = clock.after(wait, () => {
-            if (keyed && (answered.get(key) ?? -Infinity) > started) return
-            lapse(String(name), args[0])
-            fail(new Error(STALLED))
+  // `read` is the call whose answer `target` is, and the key it was asked for.
+  let fence = <T extends object>(
+    target: T,
+    waits: Waits,
+    read?: { call: string; key: unknown },
+  ): T =>
+    new Proxy(target, {
+      get(binding, name) {
+        let value: unknown = Reflect.get(binding, name, binding)
+        if (typeof value != 'function') return value
+        let method = value as (...args: unknown[]) => unknown
+        let wait = typeof name == 'string' && Object.hasOwn(waits, name)
+          ? waits[name]
+          : undefined
+        if (wait == null) return method.bind(binding)
+        let { answer, body } = typeof wait == 'number'
+          ? { answer: wait, body: undefined }
+          : wait
+        let call = read ? `${read.call} ${String(name)}` : String(name)
+        return (...args: unknown[]) => {
+          // Only a call keyed by a string, a read's key, has hedged siblings. A
+          // queue send's rows never do, so one send's answer excuses no other.
+          let of = read ? read.key : args[0]
+          let keyed = typeof of == 'string'
+          let key = `${call} ${String(of)}`
+          let started = clock.now()
+          return new Promise((ok, fail) => {
+            let cancel = clock.after(answer, () => {
+              if (keyed && (answered.get(key) ?? -Infinity) > started) return
+              lapse(call, of)
+              fail(new Error(STALLED))
+            })
+            new Promise((held) => held(method.apply(binding, args))).then(
+              (value) => {
+                cancel()
+                if (keyed) note(key)
+                ok(
+                  body && value && typeof value == 'object'
+                    ? fence(value, body, { call, key: of })
+                    : value,
+                )
+              },
+              (error) => {
+                cancel()
+                fail(error)
+              },
+            )
           })
-          new Promise((held) => held(call.apply(binding, args))).then(
-            (value) => {
-              cancel()
-              if (keyed) note(key)
-              ok(value)
-            },
-            (error) => {
-              cancel()
-              fail(error)
-            },
-          )
-        })
-      }
-    },
-  })
+        }
+      },
+    })
+  return fence(target, waits)
 }
 
 /**
@@ -541,7 +565,7 @@ export let retried = async <T>(
  */
 export let fencedBindings = <B extends object>(
   bindings: B,
-  waits: Record<string, Record<string, number>>,
+  waits: Record<string, Waits>,
   clock: Clock,
   lapse: (binding: string) => (call: string, key: unknown) => void,
 ): B => {

@@ -129,3 +129,39 @@ test('a binding swapped in after the bindings were fenced is fenced too', async 
   equal(await answer, STALLED)
   equal(lapsed, [['BLOBS', 'get', 'k']])
 })
+
+let bodies = (...answers: (() => Promise<string>)[]) => {
+  let time = clock(1_000), lapses: unknown[][] = []
+  let bucket = fenced(
+    {
+      get: (_key: string) =>
+        Promise.resolve({ size: 3, text: answers.shift()! }),
+    },
+    { get: { answer: 100, body: { text: 100 } } },
+    time,
+    (...lapse) => lapses.push(lapse),
+  )
+  return { time, lapses, bucket }
+}
+let hangs = () => new Promise<string>(() => {})
+
+test('a read that answers but never sends its bytes fails with STALLED', async () => {
+  let { time, lapses, bucket } = bodies(hangs)
+  let object = await bucket.get('a')
+  equal(object.size, 3)
+  let bytes = object.text().catch((e) => e.message)
+  await time.advance(99)
+  equal(lapses, [])
+  await time.advance(1)
+  equal(lapses, [['get text', 'a']])
+  equal(await bytes, STALLED)
+})
+
+test('bytes a second read of the key delivered excuse the first', async () => {
+  let { time, lapses, bucket } = bodies(hangs, () => Promise.resolve('abc'))
+  void (await bucket.get('a')).text()
+  await time.advance(50)
+  equal(await (await bucket.get('a')).text(), 'abc')
+  await time.advance(100)
+  equal(lapses, [])
+})

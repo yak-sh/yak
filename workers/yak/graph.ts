@@ -692,7 +692,12 @@ let REWIND_WAIT = 5_000
 // second (@yaks/blob `HEDGE`) and a caller waits 10 s in all. Writes to the
 // bucket are not fenced: a restart can cut a write in flight, and the write
 // path does not yet say how to resume one.
-let BUCKET_WAITS = { get: 10_000, head: 10_000, list: 10_000 }
+let BODY_WAITS = { arrayBuffer: 10_000, text: 10_000, json: 10_000 }
+let BUCKET_WAITS = {
+  get: { answer: 10_000, body: BODY_WAITS },
+  head: 10_000,
+  list: 10_000,
+}
 let QUEUE_WAITS = { send: 10_000 }
 let BUSY = 10_000
 
