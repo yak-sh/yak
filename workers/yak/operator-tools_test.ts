@@ -1,4 +1,5 @@
 // Both connector names enter the same Operator door with the caller's seat.
+import { calledRow, callingAsked } from '@yaks/platform/operator-calling'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { CallError } from '@yaks/tools/errors'
@@ -15,7 +16,7 @@ let { env } = platform('operator-tools', {
     get: () => ({
       fetch: (request: Request) => {
         requests.push(request)
-        return Promise.resolve(Response.json(answer))
+        return Promise.resolve(Response.json([calledRow('c', answer)]))
       },
     }),
   },
@@ -39,8 +40,10 @@ for (let name of ['operator_chat', 'operator_run']) {
     }
     let out = await call(ctx, name, args)
     let request = requests.at(-1)!
-    assertEquals(new URL(request.url).pathname, '/operator/run')
-    assertEquals(await request.json(), args)
+    assertEquals(new URL(request.url).pathname, '/api/apply')
+    let { space: _, ...sent } = args
+    let { to, args: heard } = callingAsked(await request.json())!
+    assertEquals([to, heard], ['operator_chat', sent])
     assertEquals(request.headers.get('x-yak-person'), ctx.person)
     assertEquals(request.headers.get('x-yak-role'), 'owner')
     assertEquals(request.headers.get('x-space-eid'), space)
@@ -69,12 +72,9 @@ test('a conversation tool forwards its words to the space it names as the projec
   let args = { session: 'session', text: 'More.', request: 'r1' }
   await call(ctx, 'conversation_send', { project: 'operator-tools', ...args })
   let request = requests.at(-1)!
-  assertEquals(new URL(request.url).pathname, '/operator/talk')
-  assertEquals(await request.json(), {
-    space: 'operator-tools',
-    tool: 'conversation_send',
-    args,
-  })
+  assertEquals(new URL(request.url).pathname, '/api/apply')
+  let { to, args: heard } = callingAsked(await request.json())!
+  assertEquals([to, heard], ['conversation_send', args])
   assertEquals(request.headers.get('x-space-eid'), space)
 })
 

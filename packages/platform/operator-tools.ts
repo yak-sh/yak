@@ -24,8 +24,8 @@ export type Operating = {
   space: (args: Comp, write: boolean) => Promise<{ space: Space; who: Who }>
   /** false where a reply is answered, which may start nothing */
   remote?: boolean
-  /** one request of the space's Operator, by the name of its door */
-  ask: (space: Space, who: Who, door: string, args: Comp) => Promise<unknown>
+  /** the tool `to` called in the space's Operator: its value */
+  call: (space: Space, who: Who, to: string, args: Comp) => Promise<unknown>
   /** rows written to the space's Operator store, as applied */
   apply: (space: Space, who: Who, rows: Bundle[]) => Promise<Bundle[]>
   /** the newest work there, or the one task or conversation named; a refusal
@@ -63,10 +63,8 @@ type Said = { space: Space; text: string; value: Record<string, unknown> }
 let ask = async (
   host: Operating,
   args: Comp,
-  path: string,
-  write = path != '/operator/read',
-  door = (space: Space, who: Who): Promise<unknown> =>
-    host.ask(space, who, path.slice('/operator/'.length), args),
+  write: boolean,
+  door: (space: Space, who: Who) => Promise<unknown>,
 ): Promise<Said> => {
   if (write && host.remote === false) {
     throw refuse(
@@ -100,9 +98,6 @@ let ask = async (
     }
     throw status < 500 ? rejected(status, message) : error
   }) as Record<string, unknown>
-  if (path == '/operator/run' || path == '/operator/talk') {
-    host.link?.(space.eid, value.task ?? value.session)
-  }
   // A request's answer is words, said once beside the rest of its value; a
   // conversation's read is its value alone.
   let { text, ...rest } = value
@@ -138,16 +133,20 @@ let elsewhere = async (
   return found[0]
 }
 
-/** A tool on the space's tasks and goals, run in its Operator's store
- * , answering the bundles it applied there. */
+/** A tool on the space's tasks and goals, run in its Operator's store,
+ * answering the bundles it applied there. */
 export let working = async (
   host: Operating,
   name: string,
   { space, ...args }: Comp,
   write: boolean,
 ): Promise<Bundle[]> =>
-  (await ask(host, { space, tool: name, args }, '/operator/tool', write))
-    .value as unknown as Bundle[]
+  (await ask(
+    host,
+    { space },
+    write,
+    (at, who) => host.call(at, who, name, args),
+  )).value as unknown as Bundle[]
 
 let conversationSpaces = async (host: Operating) =>
   (await host.directory.seats(host.person))
@@ -179,20 +178,26 @@ export let runs = (
     host.reported?.(space)
     return saying(text, value)
   }
-  let asks = (path: string) => (call: Bundle) =>
-    told(ask(host, argsOf(call), path))
+  let calling = (to: string, { space, ...args }: Comp, write: boolean) =>
+    ask(host, { space }, write, (at, who) => host.call(at, who, to, args))
+  // Shown in the caller's own conversation as what this call opened.
+  let linked = async (asking: Promise<Said>) => {
+    let said = await asking
+    host.link?.(said.space.eid, said.value.task ?? said.value.session)
+    return said
+  }
+  let chat = (call: Bundle) =>
+    told(linked(calling('operator_chat', argsOf(call), true)))
   // A conversation tool of @yaks/harness's, run in the space's Operator store
   // as the person.
   let conversing = (tool: string, write: boolean) => async (call: Bundle) => {
     let { project, ...args } = argsOf(call)
     let space = await conversationProject(host, project)
-    return await told(
-      ask(host, { space, tool, args }, '/operator/talk', write),
-    )
+    return await told(linked(calling(tool, { ...args, space }, write)))
   }
   return {
-    operator_chat: asks('/operator/run'),
-    operator_run: asks('/operator/run'),
+    operator_chat: chat,
+    operator_run: chat,
     // The spaces the person may talk in: each where their seat writes.
     conversation_projects: async () =>
       saying('', {
@@ -206,7 +211,7 @@ export let runs = (
     conversation_send: conversing('conversation_send', true),
     conversation_read: conversing('conversation_read', false),
     conversation_recent: conversing('conversation_recent', false),
-    helper_spawn: asks('/operator/helper'),
+    helper_spawn: (call) => told(calling('helper_spawn', argsOf(call), true)),
     operator_read: async (call) => {
       let args = argsOf(call)
       if (args.since != null && args.before != null) {
@@ -234,7 +239,6 @@ export let runs = (
         ask(
           host,
           args,
-          '/operator/read',
           false,
           (space, who) => host.read(space, who, asked),
         ),
@@ -243,7 +247,7 @@ export let runs = (
     operator_remove: (call) => {
       let args = argsOf(call)
       return told(
-        ask(host, args, '/operator/remove', true, async (space, who) => {
+        ask(host, args, true, async (space, who) => {
           let ids = named(args.ids)
           if (!ids.length) {
             throw refuse('arguments', 'Name what to remove in ids.')
@@ -255,7 +259,7 @@ export let runs = (
     operator_settle: (call) => {
       let args = argsOf(call)
       return told(
-        ask(host, args, '/operator/settle', true, async (space, who) => {
+        ask(host, args, true, async (space, who) => {
           let ids = named(args.ids)
           if (!ids.length) return { open: await host.open(space, who) }
           let reason = String(args.note ?? '').trim()
@@ -272,7 +276,7 @@ export let runs = (
     operator_stop: (call) => {
       let args = argsOf(call)
       return told(
-        ask(host, args, '/operator/stop', true, async (space, who) => {
+        ask(host, args, true, async (space, who) => {
           let task = String(args.task ?? '')
           let [row] = await host.apply(space, who, [operatorStop(task)])
           return { task, session: row.entity.eid, stopped: !!row.stop }
@@ -282,7 +286,7 @@ export let runs = (
     operator_retry: (call) => {
       let args = argsOf(call)
       return told(
-        ask(host, args, '/operator/retry', true, async (space, who) =>
+        ask(host, args, true, async (space, who) =>
           retryOf(
             await host.apply(space, who, [
               operatorRetry(String(args.request ?? '')),

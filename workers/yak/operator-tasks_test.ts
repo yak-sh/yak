@@ -1,5 +1,6 @@
 // A space's tasks and goals, kept in its Operator's store: made, listed and
 // finished there by the shared tools, which the connector lists and sends on.
+import { calledRow, callingAsked } from '@yaks/platform/operator-calling'
 import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
@@ -438,7 +439,9 @@ let { env } = platform('operator-tasks', {
     get: () => ({
       fetch: (request: Request) => {
         requests.push(request)
-        return Promise.resolve(Response.json([{ entity: { eid: 'made' } }]))
+        return Promise.resolve(
+          Response.json([calledRow('c', [{ entity: { eid: 'made' } }])]),
+        )
       },
     }),
   },
@@ -470,12 +473,9 @@ test("the connector sends a call to the space's Operator, as the caller", async 
     ...args,
   })
   let request = requests.at(-1)!
-  equal(new URL(request.url).pathname, '/operator/tool')
-  equal(await request.json(), {
-    space: 'operator-tasks',
-    tool: 'task_new',
-    args,
-  })
+  equal(new URL(request.url).pathname, '/api/apply')
+  let { to, args: heard } = callingAsked(await request.json())!
+  equal([to, heard], ['task_new', args])
   equal(request.headers.get('x-yak-person'), person)
   equal(request.headers.get('x-space-eid'), space)
   equal(out, [{ entity: { eid: 'made' } }])

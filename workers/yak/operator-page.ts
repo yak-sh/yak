@@ -64,10 +64,10 @@ import { reached } from '@yaks/workerd/hops'
 import {
   builderOf,
   carried,
-  operatorDoor,
   seated,
   settingsAt,
   storeApply,
+  storeCall,
   storeQuery,
   storeReading,
   storeSend,
@@ -889,16 +889,19 @@ export let operatorAnswer = async (
       }
       try {
         return Response.json(
-          await operatorDoor(env, space, who, 'talk', {
-            tool: session ? 'conversation_send' : 'conversation_start',
-            args: {
+          await storeCall(
+            env,
+            space,
+            who,
+            session ? 'conversation_send' : 'conversation_start',
+            {
               provider: 'machine',
               model: String(form.get('model') ?? ''),
               request,
               ...session ? { session, text: say } : { prompt: say },
             },
-            kept: files,
-          }),
+            files.map(attachedOf),
+          ),
         )
       } catch (e) {
         if (!(e instanceof CallError)) throw e

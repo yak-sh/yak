@@ -3,8 +3,8 @@
 import type { Bundle } from '@yaks/graph'
 import { type Operating, working } from '@yaks/platform/operator-tools'
 import {
-  operatorDoor,
   storeApply,
+  storeCall,
   storeHistory,
   storeOpen,
   storeRemove,
@@ -25,8 +25,7 @@ export let operatorsHost = (
     },
     space: (args, write) => inSpace(ctx, args, write, true),
     remote: ctx.remote,
-    ask: (space, who, door, args) =>
-      operatorDoor(ctx.env, space, who, door, args),
+    call: (space, who, to, args) => storeCall(ctx.env, space, who, to, args),
     apply: (space, who, rows) => storeApply(ctx.env, space, who, rows),
     read: (space, who, asked) => storeHistory(ctx.env, space, who, asked),
     remove: (space, who, ids) => storeRemove(ctx.env, space, who, ids),
