@@ -26,6 +26,10 @@ export type Own = {
 /** The generic tier's provider, beside the packages' own. */
 export const GENERIC = '@yaks/graph'
 
+// Composed for the connector, whose caller is a person: the sessions their
+// machines run and their comments. The Operator starts its own helpers.
+let CONNECTOR = new Set(['@yaks/spawn', '@yaks/kernel'])
+
 /**
  * The Operator's own tools for `reader`, made over `seenBy`, with what each
  * package is lent over that (`with`, by package: who answers a trial's
@@ -40,11 +44,14 @@ export let own = (
 ): Own => {
   let graph = seenBy(store, reader)
   let made = store.over({ graph, search: textSearch(graph), ...lent })
+  let from = (tool: string) => made.describe(tool)?.provider
   return {
     graph,
-    tools: made.list().filter((t) => t.name != 'decision_answer').map((t) =>
+    tools: made.list().filter((t) =>
+      t.name != 'decision_answer' && !CONNECTOR.has(from(t.name) ?? '')
+    ).map((t) =>
       t.name == 'memory_save' ? memoryAudience(t, reader.person) : t
     ),
-    from: (tool) => made.describe(tool)?.provider,
+    from,
   }
 }

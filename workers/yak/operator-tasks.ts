@@ -12,9 +12,8 @@
 // takes it, runs it and hands it back (@yaks/spawn/machines). These are the
 // person's own, called through the connector; the Operator holds none of
 // them.
-import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
-import { loadTools } from '@yaks/graph/tools'
-import type { Meta } from '@yaks/sqlite'
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Composed } from '@yaks/platform/operator-own'
 import { invoke } from '@yaks/tools'
 import { type Reader, seenBy } from '@yaks/platform/operator-access'
 import { caught } from '@yaks/workerd/defects'
@@ -22,13 +21,9 @@ import { refuse } from '@yaks/tools/arguments'
 import { toolsIn } from '@yaks/vocab/tools'
 import { taskDoc } from '@yaks/task/vocab'
 import { taskText } from '@yaks/task/text'
-import { runs as taskRuns } from '@yaks/task/tools'
 import { goalDoc } from '@yaks/goal/vocab'
-import { runs as goalRuns } from '@yaks/goal/tools'
 import { spawnDoc } from '@yaks/spawn/vocab'
-import { runs as spawnRuns } from '@yaks/spawn/tools'
 import { kernelDoc } from '@yaks/kernel/vocab'
-import { runs as commentRuns } from '@yaks/kernel/tools'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { opensItem, openTasks } from '@yaks/platform/operator-tasks'
@@ -60,15 +55,6 @@ let unlisted = new Set([
   'session_wait',
 ])
 
-// Every work tool the connector runs in the Operator's store: its tasks and
-// goals, and the sessions and comments on them.
-let all = (): NamedTool[] => [
-  ...loadTools([taskDoc], taskRuns()),
-  ...loadTools([goalDoc], goalRuns()),
-  ...loadTools([spawnDoc], spawnRuns()),
-  ...loadTools([kernelDoc], commentRuns()),
-]
-
 /** The declarations the connector lists, and runs in the Operator's store. */
 export let shared = () =>
   toolsIn(workDocs).filter((d) => !unlisted.has(d.name!))
@@ -80,25 +66,25 @@ export let workNames: Set<string> = new Set(
 
 /**
  * One of the shared work tools, called through the connector by `reader`:
- * run in the Operator's store as they read it, its answer applied there, and
- * the applied bundles returned.
+ * the store's composed tool (@yaks/host `over`), run as they read the store,
+ * its answer applied there, and the applied bundles returned.
  */
 export let working = async (
-  store: { g: Graph; marks?: Pick<Meta, 'get'> },
+  store: Composed,
   reader: Reader,
   name: string,
   args: unknown,
 ): Promise<Bundle[]> => {
-  let tool = shared().some((d) => d.name == name)
-    ? all().find((t) => t.name == name)
-    : undefined
-  if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   let self = seenBy(store, reader)
   // Registration tools scope their own reads and writes to the caller's
   // machine. They also need its old identity when it has been retired.
   let graph = name == 'machine_register' || name == 'machine_remove'
     ? store.g
     : self
+  let tool = shared().some((d) => d.name == name)
+    ? store.over({ graph }).list().find((t) => t.name == name)
+    : undefined
+  if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   // An agent asking for the person writes as itself (M-31958).
   let actor = { by: reader.actor ?? reader.person }
   let out = await invoke(

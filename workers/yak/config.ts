@@ -18,7 +18,9 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/platform/operator-machine'
 import { memoryDoc } from '@yaks/memory/vocab'
+import { spawnDoc } from '@yaks/spawn/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { toolsIn } from '@yaks/vocab/tools'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
 export let directoryConfig: Config = {
@@ -287,7 +289,7 @@ export let gitConfig: Config = {
 export let operatorConfig: Config = {
   plugins: [
     { use: '@yaks/api', facets: ['graph'] },
-    { use: '@yaks/kernel', facets: ['vocab'] },
+    { use: '@yaks/kernel', facets: ['vocab', 'tools'] },
     provenance,
     { use: '@yaks/doc', facets: ['vocab'] },
     // Its tasks and the questions it asks, and the space's goals and the work
@@ -307,6 +309,14 @@ export let operatorConfig: Config = {
       words: ['machine', 'machine_browser'],
     },
     { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
+    // The tools those sessions are asked for and run by, called through the
+    // connector (operator-tasks.ts). Its effects start a run on the host's own
+    // machine, which this store has none of.
+    {
+      use: '@yaks/spawn',
+      facets: ['vocab', 'tools'],
+      words: toolsIn([spawnDoc]).map((d) => d.name!),
+    },
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).
