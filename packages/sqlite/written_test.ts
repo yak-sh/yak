@@ -1,6 +1,6 @@
 // What memory keeps of a file when another connection commits: the entities
 // that connection wrote are read again, and nothing else.
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { col, eq, select, sub, table, val } from '@yaks/sql'
@@ -187,4 +187,64 @@ test('a read too large for what memory keeps is read again', () => {
 
 test('memory given more keeps a larger read', () => {
   equal(twice(256 << 10), 1)
+})
+
+// A store on a file, the kinds of statement its connection has said, and
+// another connection to the same file.
+let doored = () => {
+  let path = `${Deno.makeTempDirSync()}/graph.db`
+  let a = open(path), b = open(path), said: string[] = []
+  let query = a.query
+  a.query = (s) => (said.push(s.t), query(s))
+  let store = storage(a, vocab)
+  store.install()
+  store.raise()
+  store.tx((tx) =>
+    tx.patch([
+      { entity: { eid: 'hero' }, player: { active: true }, position: { x: 0 } },
+    ])
+  )
+  let look = (eids: string[], comps?: string[]) => {
+    said.length = 0
+    let found = (store.get(eids, comps) as Bundle[])
+      .map((b) => [b.entity.eid, b.player, b.position])
+    return { found, began: said.includes('begin') }
+  }
+  look(['hero', 'nobody'])
+  look(['hero', 'nobody'])
+  return { a, b, store, look }
+}
+
+let held = doored(), moved = doored(), inside = doored()
+
+test('a lookup memory holds opens no transaction', () => {
+  equal(held.look(['hero', 'nobody']), {
+    found: [['hero', { active: true }, { x: 0 }]],
+    began: false,
+  })
+  equal(held.look(['hero'], ['position']), {
+    found: [['hero', undefined, { x: 0 }]],
+    began: false,
+  })
+})
+
+test('a held lookup sees what another connection committed', () => {
+  moved.b.query(set('position', 'hero', { x: 5 }))
+  equal(moved.look(['hero']), {
+    found: [['hero', { active: true }, { x: 5 }]],
+    began: true,
+  })
+  equal(moved.look(['hero']).began, false)
+})
+
+test('a held lookup sees an open write, and forgets it on rollback', async () => {
+  let { store, look } = inside, seen: unknown
+  await throws(() =>
+    store.tx((tx) => {
+      tx.patch([{ entity: { eid: 'hero' }, position: { x: 9 } }])
+      seen = look(['hero']).found
+      throw new Error('undone')
+    }), 'undone')
+  equal(seen, [['hero', { active: true }, { x: 9 }]])
+  equal(look(['hero']).found, [['hero', { active: true }, { x: 0 }]])
 })

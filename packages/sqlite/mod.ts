@@ -974,6 +974,13 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       )
     return eligible ? reused(eids, comps, effective, run, pending) : run()
   }
+  // A get memory can answer alone opens no transaction on a file: a snapshot
+  // around it would hold nothing but the look at whether anything moved.
+  let recalled = (eids: string[], comps: string[] | undefined, o: Opts) => {
+    // Memory never holds a virtual id (`kept`), so only a scope is looked for.
+    if (!driver.file || !known(o) || base.visibility || o.visibility) return
+    return memo.recall(eids, comps)
+  }
   let fetched = (
     o: Opts = {},
     fetch = cached,
@@ -1723,9 +1730,10 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       ensure()
       return metered(
         () =>
-          mending(() =>
-            unit(driver, () => viewed(eids, comps, asking(o) ?? {}), 'read')
-          ),
+          recalled(eids, comps, asking(o) ?? {}) ??
+            mending(() =>
+              unit(driver, () => viewed(eids, comps, asking(o) ?? {}), 'read')
+            ),
         { what: gotten(eids) },
       )
     },

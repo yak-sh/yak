@@ -112,6 +112,11 @@ export type Memo = {
     comps?: string[],
     refresh?: boolean,
   ) => Bundle[]
+  /** These entities where memory alone can answer, outside any transaction:
+   * every one held, nothing in them read again on a hit, and nothing moved
+   * since memory last looked. Anything else is `undefined`, and is the
+   * caller's to read through `get` in a snapshot. */
+  recall: (eids: string[], comps?: string[]) => Bundle[] | undefined
   /** A completed get with SQL-state-only policies. Its caller keys every
    * effective read input and keeps authorization/masks inside `run`. */
   view: (key: () => string, run: () => Bundle[], comps?: string[]) => Bundle[]
@@ -1484,6 +1489,25 @@ export let memoized = (
     get: (get, eids, comps, refresh = true) => {
       sync()
       return getting(get, eids, comps, refresh)
+    },
+    recall: (eids, comps) => {
+      if (c.depth || c.blind) return
+      let wanted = comps && new Set(comps)
+      if (comps?.some((name) => dynamic.has(name))) return
+      for (let eid of eids) {
+        if (!holds(eid, wanted)) return
+        let b = k.held.get(eid)
+        if (!wanted && b && Object.keys(b).some((n) => dynamic.has(n))) return
+      }
+      // Asked last, since it reads the file. Catching up with what moved
+      // reads the log too, which takes a snapshot (`follow`).
+      if (revision(driver, 'outside') != c.seen) return
+      return eids.flatMap((eid) => {
+        let b = k.held.get(eid)!
+        k.held.delete(eid)
+        k.held.set(eid, b)
+        return b ? [copy(b, wanted, [])] : []
+      })
     },
     view: viewed,
     writes,
