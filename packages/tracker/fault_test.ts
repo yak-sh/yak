@@ -7,6 +7,11 @@ import type { Bundle } from '@yaks/graph'
 
 let failures = [
   [
+    "Unsupported image_size '2400x3040': over 4.2 MP, e.g. 2048x2048.",
+    "Unsupported image_size '1808x2288': over 4.2 MP, e.g. 2048x2048.",
+    "unsupported image_size '#x#': over # mp, e.g. #x#.",
+  ],
+  [
     'Durable Object on an older deploy refused a caller on a newer one: ' +
     'unknown prop: .opening (closest declared: .pending)',
     'Durable Object on an older deploy refused a caller on a newer one: ' +

@@ -51,6 +51,8 @@ export let normalize = (text: string): string =>
     .replace(/\/[^\s:]+/g, '#') // absolute paths
     .replace(/:\d+(:\d+)?/g, '#') // :line:col
     .replace(/\b0x[0-9a-f]+\b/g, '#') // explicit hex numbers
+    // a size: the number rule below leaves the one after the `x`
+    .replace(/(?<![a-z0-9])\d+x\d+/g, '#x#')
     .replace(/\b[0-9a-f]{6,}\b/g, '#') // hex blobs, short hashes
     .replace(
       /(?<![a-z0-9])[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?/g,
