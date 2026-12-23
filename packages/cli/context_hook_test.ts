@@ -72,9 +72,10 @@ let timedOut = await (async () => {
     else Deno.env.set(key, prior)
   }
 })()
-let [report] = [...Deno.readDirSync(spool)].flatMap(({ name }) =>
+// The CLI can also spool a slow-command report on a busy runner.
+let report = [...Deno.readDirSync(spool)].flatMap(({ name }) =>
   JSON.parse(Deno.readTextFileSync(`${spool}/${name}`))
-)
+).find((row) => row.error?.tags?.step == 'prompt recall transport')
 
 test('a local context hook succeeds without an openable graph', () => {
   equal(prompt.code, 0)
@@ -96,11 +97,10 @@ test('a timed out prompt transport reports to the spool and keeps local timing',
     true,
   )
   equal(
-    report.exception.value,
+    report?.exception.value,
     'The prompt recall hook timed out before it received an HTTP answer',
   )
-  equal(report.error.tags.step, 'prompt recall transport')
-  equal(report.error.tags.curl_exit, '28')
+  equal(report?.error.tags.curl_exit, '28')
 })
 test('an empty local context hook never opens the configured graph', () => {
   equal(empty, { code: 0, said: [], errors: [] })
