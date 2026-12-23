@@ -281,10 +281,14 @@ export let STALLED = 'Durable Object reset because its start stalled'
 export let stalled = (e: unknown): boolean => says(e, [STALLED])
 
 /** How long each named call may take, in ms. `body` bounds the calls made on
- * what it answers, such as reading a stored object's bytes. */
+ * what it answers, such as reading a stored object's bytes, told the answer so
+ * a large object can be given longer than a small one. */
 export type Waits = Record<
   string,
-  number | { answer: number; body: Record<string, number> }
+  number | {
+    answer: number
+    body: (answer: { size?: number }) => Record<string, number>
+  }
 >
 
 /**
@@ -349,7 +353,7 @@ export let fenced = <T extends object>(
                 if (keyed) note(key)
                 ok(
                   body && value && typeof value == 'object'
-                    ? fence(value, body, { call, key: of })
+                    ? fence(value, body(value), { call, key: of })
                     : value,
                 )
               },

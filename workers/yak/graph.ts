@@ -692,9 +692,14 @@ let REWIND_WAIT = 5_000
 // second (@yaks/blob `HEDGE`) and a caller waits 10 s in all. Writes to the
 // bucket are not fenced: a restart can cut a write in flight, and the write
 // path does not yet say how to resume one.
-let BODY_WAITS = { arrayBuffer: 10_000, text: 10_000, json: 10_000 }
+// A body has the same wait, and the time its bytes take at 1 MB a second, so a
+// large file still arriving is not taken for a hang.
+let bodyWaits = ({ size = 0 }: { size?: number }) => {
+  let ms = 10_000 + size / 1_000
+  return { arrayBuffer: ms, text: ms, json: ms }
+}
 let BUCKET_WAITS = {
-  get: { answer: 10_000, body: BODY_WAITS },
+  get: { answer: 10_000, body: bodyWaits },
   head: 10_000,
   list: 10_000,
 }

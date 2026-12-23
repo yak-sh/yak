@@ -137,7 +137,7 @@ let bodies = (...answers: (() => Promise<string>)[]) => {
       get: (_key: string) =>
         Promise.resolve({ size: 3, text: answers.shift()! }),
     },
-    { get: { answer: 100, body: { text: 100 } } },
+    { get: { answer: 100, body: ({ size = 0 }) => ({ text: 100 * size }) } },
     time,
     (...lapse) => lapses.push(lapse),
   )
@@ -150,7 +150,7 @@ test('a read that answers but never sends its bytes fails with STALLED', async (
   let object = await bucket.get('a')
   equal(object.size, 3)
   let bytes = object.text().catch((e) => e.message)
-  await time.advance(99)
+  await time.advance(299)
   equal(lapses, [])
   await time.advance(1)
   equal(lapses, [['get text', 'a']])
@@ -162,6 +162,6 @@ test('bytes a second read of the key delivered excuse the first', async () => {
   void (await bucket.get('a')).text()
   await time.advance(50)
   equal(await (await bucket.get('a')).text(), 'abc')
-  await time.advance(100)
+  await time.advance(300)
   equal(lapses, [])
 })
