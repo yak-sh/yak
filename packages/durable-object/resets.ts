@@ -281,6 +281,67 @@ export let STALLED = 'Durable Object reset because its start stalled'
 export let stalled = (e: unknown): boolean => says(e, [STALLED])
 
 /**
+ * Every method of `target` named in `waits`, in ms, answers within its wait or
+ * the object is reset: `lapse` hears the call and its first argument, and the
+ * call fails with `STALLED`. A hedged sibling call for the same key (`loadObject`
+ * asks again beside a read still unanswered) that answers after this call began
+ * means its caller already has the answer, so the stray call is left pending and
+ * no reset follows. A method with no wait, and a value that is not a function,
+ * pass through unchanged.
+ */
+export let fenced = <T extends object>(
+  target: T,
+  waits: Record<string, number>,
+  clock: Clock,
+  lapse: (call: string, key: unknown) => void,
+): T => {
+  let answered = new Map<string, number>()
+  let note = (key: string) => {
+    let now = clock.now()
+    if (answered.size >= 256) {
+      for (let [k, at] of answered) if (now - at > 60_000) answered.delete(k)
+    }
+    answered.set(key, now)
+  }
+  return new Proxy(target, {
+    get(binding, name) {
+      let value: unknown = Reflect.get(binding, name, binding)
+      if (typeof value != 'function') return value
+      let call = value as (...args: unknown[]) => unknown
+      let wait = typeof name == 'string' && Object.hasOwn(waits, name)
+        ? waits[name]
+        : undefined
+      if (wait == null) return call.bind(binding)
+      return (...args: unknown[]) => {
+        // Only a call keyed by a string, a read's key, has hedged siblings. A
+        // queue send's rows never do, so one send's answer excuses no other.
+        let keyed = typeof args[0] == 'string'
+        let key = `${String(name)} ${String(args[0])}`
+        let started = clock.now()
+        return new Promise((ok, fail) => {
+          let cancel = clock.after(wait, () => {
+            if (keyed && (answered.get(key) ?? -Infinity) > started) return
+            lapse(String(name), args[0])
+            fail(new Error(STALLED))
+          })
+          new Promise((held) => held(call.apply(binding, args))).then(
+            (value) => {
+              cancel()
+              if (keyed) note(key)
+              ok(value)
+            },
+            (error) => {
+              cancel()
+              fail(error)
+            },
+          )
+        })
+      }
+    },
+  })
+}
+
+/**
  * The object's SQLite refused a statement for memory. The engine also says
  * this when a statement's program passes its step limit, which no wait cures,
  * so it is reported and never sent again.
@@ -471,4 +532,33 @@ export let retried = async <T>(
       await wait(pause)
     }
   }
+}
+
+/**
+ * `bindings` with each binding named in `waits` fenced as `fenced` fences it,
+ * read live: a binding set on `bindings` after this call is fenced when it is
+ * read, so nothing is copied and a swapped-in binding is not missed.
+ */
+export let fencedBindings = <B extends object>(
+  bindings: B,
+  waits: Record<string, Record<string, number>>,
+  clock: Clock,
+  lapse: (binding: string) => (call: string, key: unknown) => void,
+): B => {
+  let made = new WeakMap<object, object>()
+  return new Proxy(bindings, {
+    get(target, name) {
+      let value: unknown = Reflect.get(target, name, target)
+      if (
+        typeof name != 'string' || !Object.hasOwn(waits, name) ||
+        value == null || typeof value != 'object'
+      ) return value
+      let live = made.get(value)
+      if (live == null) {
+        live = fenced(value, waits[name], clock, lapse(name))
+        made.set(value, live)
+      }
+      return live
+    },
+  })
 }

@@ -280,7 +280,7 @@ import {
   sockets,
   type Wire,
 } from '@yaks/durable-object'
-import { STALLED, unserved } from '@yaks/durable-object/resets'
+import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
 import type { Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -687,6 +687,13 @@ let CONFIRM_WAIT = 'apply_confirm_wait'
 // restarts (`#readRewind`). A healthy read takes under a second, and is asked
 // again after one (@yaks/blob `HEDGE`); a caller's read waits 10 s in all.
 let REWIND_WAIT = 5_000
+// How long a bucket read or queue send may take before the object restarts
+// instead of holding its callers (`fenced`). A read is asked again after a
+// second (@yaks/blob `HEDGE`) and a caller waits 10 s in all. Writes to the
+// bucket are not fenced: a restart can cut a write in flight, and the write
+// path does not yet say how to resume one.
+let BUCKET_WAITS = { get: 10_000, head: 10_000, list: 10_000 }
+let QUEUE_WAITS = { send: 10_000 }
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -1550,6 +1557,22 @@ export class Store extends Durable {
     this.#time = time
     this.#born = this.#now()
     this.#ctx = ctx
+    // Every bucket and queue call the Store makes, its traces, eid filter,
+    // uploads and mover included, answers within its wait or the object
+    // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is fenced.
+    let lapse = (binding: string) => (call: string, key: unknown) => {
+      console.warn(
+        'yak store stalled',
+        JSON.stringify({ store: this.#name(), binding, call, key }),
+      )
+      this.#ctx.abort?.(STALLED)
+    }
+    bind = fencedBindings(
+      bind,
+      { BLOBS: BUCKET_WAITS, ERRORS: QUEUE_WAITS },
+      clockOf(time),
+      lapse,
+    )
     this.#bind = bind
     this.#rules = rules
     this.#traces = requestTraces({
