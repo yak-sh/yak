@@ -1,8 +1,7 @@
 import type { Pressing } from '@yaks/platform/operator-press'
 import type { Sending } from '@yaks/platform/operator-send'
 import type { Confirming } from '@yaks/platform/operator-consent'
-import { browserPart, browserParts } from '@yaks/platform/operator-timing'
-import { recording, recordTurn } from './operator-timing.ts'
+import { recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
 // eid, holding the Operator's store (operator-store.ts) and running its work
 // (operator.ts), with the pages watching it on WebSockets. The class keeps
@@ -77,7 +76,6 @@ import {
   WALKTHROUGH,
 } from './build-door.ts'
 import { keyed, keysOn } from './platform-keys.ts'
-import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
 
 /**
  * The slice of a `DurableObjectState` this object needs: its SQLite, and its
@@ -777,7 +775,6 @@ export class Builder extends Durable {
     let inContentPanel = API.test(path) || [
       '/operator/receive',
       '/operator/conversation',
-      '/operator/turn-timing',
     ].includes(path)
     if (
       contentApp
@@ -959,21 +956,6 @@ export class Builder extends Durable {
           String(args.q ?? ''),
         ),
       )
-    }
-    if (path == '/operator/turn-timing') {
-      let part = browserPart(args)
-      if (part && recording(this.#env)) {
-        let [row] = await read.store.g.get([part.turn], ASKED)
-        let saved = askedOf(row)
-        if (saved?.person == person && saved.channel == 'chat') {
-          recordTurn(
-            this.#env,
-            { turn: part.turn, space: spaceId },
-            ...browserParts(part),
-          )
-        }
-      }
-      return Response.json({})
     }
     if (path == '/operator/conversation') return await conversation(args)
     let { operatorRequest } = await import('./operator-host.ts')

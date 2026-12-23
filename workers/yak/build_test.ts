@@ -1509,3 +1509,34 @@ test('words sent with a file are taken in once from the kernel, and never from a
   )
   assertEquals(none?.operator_arrival, undefined)
 })
+
+test("a page's turn timing is recorded for its person's own words alone", async () => {
+  let o = await seeded()
+  o.bound()
+  let rows: unknown[] = []
+  Object.assign(o.env, {
+    ERRORS: {
+      send: (sent: unknown[]) => Promise.resolve(void rows.push(...sent)),
+    },
+  })
+  let turn = crypto.randomUUID()
+  await storeSend(o.env, o.space, o.held, {
+    id: turn,
+    say: 'How long?',
+    request: { channel: 'chat' },
+  })
+  let timed = async (turn: string) => {
+    rows.length = 0
+    let answer = await manage(
+      new Request('https://yaks.app/manage/ada/operator?turn-timing=1', {
+        method: 'POST',
+        headers: { cookie: await as(ADA), origin: 'https://yaks.app' },
+        body: JSON.stringify({ turn, ms: 40, at: Date.now(), name: 'reply' }),
+      }),
+      o.env,
+    )
+    return [answer.status, JSON.stringify(rows).includes('first word')]
+  }
+  assertEquals(await timed(turn), [204, true])
+  assertEquals(await timed(crypto.randomUUID()), [204, false])
+})

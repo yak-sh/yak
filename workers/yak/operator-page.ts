@@ -21,10 +21,10 @@ import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
-import { browserPart } from '@yaks/platform/operator-timing'
+import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
 import { fromOurs } from './page-report.ts'
-import { recordTurn } from './operator-timing.ts'
+import { recording, recordTurn } from './operator-timing.ts'
 import type { Progress } from '@yaks/effects/progress'
 import {
   chatApp,
@@ -263,7 +263,8 @@ import {
   type Page as UpdatesPage,
   updatesPage as updatesColumn,
 } from '@yaks/dashboard/updates-page'
-import { askedOf } from '@yaks/platform/operator-arrival'
+import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
+import { and, eq, stringify, want } from '@yaks/query/core'
 
 // What this page draws, as markup: the edge where its parts become text.
 let html = (node: Node) => renderToString(h(Fragment, null, node))
@@ -502,7 +503,22 @@ export let operatorAnswer = async (
     } catch {
       return empty
     }
-    if (part) await operatorDoor(env, space, who, 'turn-timing', part)
+    if (!part || !recording(env)) return empty
+    // Only of the person's own words in their chat.
+    let [row] = await storeQuery(
+      env,
+      space,
+      who,
+      stringify(and(eq('entity.eid', part.turn), ...ASKED.map((c) => want(c)))),
+    ) as Bundle[]
+    let asked = askedOf(row)
+    if (asked?.person == who.person && asked?.channel == 'chat') {
+      recordTurn(
+        env,
+        { turn: part.turn, space: space.eid },
+        ...browserParts(part),
+      )
+    }
     return empty
   }
   // A panel reads its conversation and attachments, sends, and calls by
