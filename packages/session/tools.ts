@@ -61,6 +61,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { and, every, line as query, present, whole } from '@yaks/query'
 import type { Finding } from '@yaks/tools'
+import { fault } from '@yaks/api/refuse'
 import { checked } from '@yaks/tools/check'
 import { valued } from '@yaks/tools/value'
 import type { Vocab } from '@yaks/vocab'
@@ -358,7 +359,15 @@ export let runs = (
       )
     }
     await listen(graph, who(call), session, {
-      out: (line) => console.log(line),
+      // Not console.log, which says nothing when the reader is gone: the line
+      // would be marked heard by nobody.
+      out: (line) => {
+        let left = new TextEncoder().encode(line + '\n')
+        while (left.length) {
+          left = left.subarray(systemProcess.stdout.writeSync(left))
+        }
+      },
+      fault: (error) => fault(error, 'session listen', { session }),
       every: 1000 * (Number(args.every) || 2),
       once: args.once == true,
       quiet: args.quiet == null ? QUIET : 1000 * (Number(args.quiet) || 0),

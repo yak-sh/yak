@@ -1040,7 +1040,10 @@ export let running = (
       ? { session_woken: (e: Event) => knock(g, e.entity.eid) }
       : {},
     ...declared(g, 'session_help')
-      ? { session_help: (e: Event) => help(g, e.entity.eid) }
+      ? {
+        session_help: (e: Event, _tx, _write, attempt) =>
+          help(g, e.entity.eid, { later: attempt?.defer }),
+      }
       : {},
     ...declared(g, 'spend_check')
       ? {

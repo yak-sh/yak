@@ -626,6 +626,23 @@ let addresses = async (
     ))).map((b) => b.entity.eid)
     : []
 
+// The unsaid comments a person wrote are few, so they are sought first and
+// only those tested for where they are filed. Asked in one statement, SQLite
+// walked every record filed under the projects: 0.8 s of each listener's pass.
+let filedComments = async (
+  graph: Pick<Graph, 'vocab' | 'read'>,
+  projects: Eid[],
+): Promise<Bundle[]> => {
+  let unsaid = eids(await graph.read(unsaidComments(graph.vocab)))
+  return unsaid.length
+    ? await graph.read(and(
+      eq('entity.eid', value(unsaid)),
+      ...commented(projects).clauses,
+      every(),
+    ))
+    : []
+}
+
 /** What is held for these projects, unsaid: every knock at one, each letter
  * that answers no letter or one no session wrote, and replies to letters or
  * comments on records created by another session that is over. */
@@ -640,7 +657,7 @@ export let held = async (
     : []
   let filed =
     graph.vocab.comp('comment') && graph.vocab.prop('filed', 'project')
-      ? await graph.read(and(...commented(projects).clauses, every()))
+      ? await filedComments(graph, projects)
       : []
   // A comment a session at work takes up is never the project's.
   let working = await taken(graph, eids(filed))
@@ -732,7 +749,8 @@ export let said = (
 
 /** What {@link listen} needs besides the tool's own context. */
 export type Ear = {
-  /** where each line goes; the command line prints it */
+  /** where each line goes; the command line prints it. One that throws ends
+   * the listening with the line unmarked, so the next listener says it */
   out: (line: string) => void
   /** how long to wait between reads, in milliseconds, or what to wait for */
   every: number | (() => Promise<void>)
@@ -752,6 +770,40 @@ export type Ear = {
   /** whether another listener's process is over, so the session is free
    * (@yaks/process `gone`) */
   gone?: (holder: Eid) => boolean | Promise<boolean>
+  /** told once when knocks at the session have waited {@link OVERDUE} unsaid
+   * while this listened; the command line reports it to the tracker */
+  fault?: (error: Error) => void
+}
+
+/** How long a knock at a session may stand unsaid, by its listener or a helper
+ * (./help.ts: half an hour behind one at work, half an hour's wait for room),
+ * before it is a fault, in milliseconds. */
+export let OVERDUE = 90 * 60_000
+
+// How often a listener looks for overdue knocks.
+let LOOK = 5 * 60_000
+
+// The knocks at a session nobody has said since `before`, a helper's to take
+// among them. A session's knock at itself is never said to it, and one paused
+// for its plan hears nothing until the reset.
+let overdue = async (
+  graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
+  session: Eid,
+  before: number,
+): Promise<Bundle[]> => {
+  if (!graph.vocab.comp('knock')) return []
+  let rows = await graph.read(and(
+    present('knock'),
+    eq('knock.target', session),
+    absent(NOTIFIED),
+    fields('created.at', 'created.by', 'created.via'),
+  ))
+  let late = rows.filter((b) =>
+    author(b) != session && Date.parse(str(comp(b, 'created').at)) < before
+  )
+  return late.length && !(await planWaits(graph, [session])).has(session)
+    ? late
+    : []
 }
 
 // How long a listener's lease stands unrenewed. One whose process is gone is
@@ -870,6 +922,15 @@ let routed = async (
   }
 }
 
+let unsaidComments = (vocab: Vocab): And =>
+  and(
+    present('comment'),
+    absent(NOTIFIED),
+    ...vocab.comp('person') ? [present('created.by.person')] : [],
+    absent('created.via.session'),
+    fields('comment.target'),
+  )
+
 /** Unread human comments, their targets' creators and the sessions holding
  * those targets, through the caller's scope: every one, or those among `ids`.
  * A person's are sought from the few people's own writes, so the read grows
@@ -880,13 +941,7 @@ export let comments = (
 ): Promise<Routes> =>
   routed(
     graph,
-    and(
-      present('comment'),
-      absent(NOTIFIED),
-      ...graph.vocab.comp('person') ? [present('created.by.person')] : [],
-      absent('created.via.session'),
-      fields('comment.target'),
-    ),
+    unsaidComments(graph.vocab),
     'comment',
     'target',
     ids,
@@ -1241,6 +1296,7 @@ let attend = async (
   let now = ear.now ?? Date.now, quiet = ear.quiet ?? 0
   let tops = await operated(graph, session)
   let began: number | undefined, last = 0
+  let looked = now(), told = false
   while (!ear.stop?.aborted) {
     // An operator's listening holds its projects' operator lock.
     let start = tops.length
@@ -1255,6 +1311,19 @@ let attend = async (
       first = false
       prior = revision
       await hear(graph, actor, session, (line) => (lines++, ear.out(line)))
+    }
+    if (ear.fault && !told && now() - looked >= LOOK) {
+      looked = now()
+      let late = await overdue(graph, session, looked - OVERDUE)
+      if (late.length) {
+        told = true
+        ear.fault(
+          new Error(
+            'Knocks at a session went unsaid while its listener ran: ' +
+              late.map((b) => b.entity.eid).join(', ') + ` at ${session}`,
+          ),
+        )
+      }
     }
     if (lines) {
       last = now()

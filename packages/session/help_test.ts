@@ -30,7 +30,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
-import { help, LIMIT, QUIET } from './help.ts'
+import { help, LIMIT, QUIET, ROOM } from './help.ts'
 import { hear } from './listen.ts'
 import { reported, targets, watch } from './watch.ts'
 import { runs } from './tools.ts'
@@ -552,10 +552,10 @@ test('a helper that ended badly gives back what it took, each with its task', as
 let asked = (o: Awaited<ReturnType<typeof office>>, session: string) =>
   o.write([{ entity: { eid: `ask ${session}` }, entry: { session }, ask: {} }])
 
-test('a helper waiting for an account with room keeps what it took, however long it waits', async () => {
+test('a helper waiting for an account with room keeps what it took', async () => {
   let o = await office()
   await o.knock('bug a')
-  o.later(LIMIT + 1)
+  o.later(ROOM - 60_000)
   await o.knock('bug b')
   equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
     [['bug a'], false],
@@ -590,12 +590,42 @@ test('a helper waiting between turns for an account with room keeps what it took
   let o = await office()
   await o.knock('bug a')
   await answered(o, (await o.helpers())[0].eid)
-  o.later(LIMIT + 1)
+  o.later(ROOM - 60_000)
   await o.knock('bug b')
   equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
     [['bug a'], false],
   ])
   equal(await o.heard(), [])
+})
+
+test('a helper no plan has room for gives its operator what it took and what waits behind it, with no further knock', async () => {
+  let o = await office()
+  await o.knock('bug a', {}, 'operator')
+  await o.knock('bug b', {}, 'operator')
+  let waits: number[] = []
+  let look = (ahead: number) =>
+    help(o.g, 'k1', {
+      now: () => Date.now() + ahead,
+      later: (ms) => Promise.resolve(void waits.push(ms)),
+    })
+  await look(0)
+  equal([waits, await o.heard()], [[QUIET], []])
+  await look(ROOM + 1)
+  await o.fx()
+  equal(waits, [QUIET])
+  equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
+    [['bug a'], true],
+  ])
+  equal(
+    (await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#'))
+      .sort(),
+    [
+      'bug a',
+      'bug b',
+      'helper # waited 30 min for a plan with room and was stopped, and ' +
+      'gave back 1 item: #',
+    ],
+  )
 })
 
 test('a wait for room between turns is no part of a helper’s limit', async () => {

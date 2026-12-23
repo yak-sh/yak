@@ -2111,14 +2111,18 @@ say), and one the next routine item asks to stop before starting another,
 because its transcript gained no entry for 5 minutes (`QUIET`) or it had worked
 for 30 (`LIMIT`). A helper owed a turn that has not begun is waiting for an
 account with room: it keeps what it took, and the wait counts toward neither.
-The stop is an entry on a native helper's transcript, so it takes no further
-turn. Each item it took loses `routine` and `notified`, so the operator's
-session hears it whole, as it would with no helper, and one more hand-up says
-why, with the helper's last words or its refusal and the items it gave back,
-each with the task it concerns (`K-4 (T-9)`). A run that has said its last words
-can linger for good on a background command it started, and everything behind it
-would wait. A helper's own ending knocks nobody (`reported`), and a run it
-started that ends after it knocks the operator, where it is routine again.
+After 30 minutes of one wait (`ROOM`) it is stopped, and what it took and what
+queued behind it go to the operator. A routine item's own `session_help` run
+stays owed until its helper is over, looking again every 5 minutes, so a helper
+that waits or hangs is ended with no further knock. The stop is an entry on a
+native helper's transcript, so it takes no further turn. Each item it took loses
+`routine` and `notified`, so the operator's session hears it whole, as it would
+with no helper, and one more hand-up says why, with the helper's last words or
+its refusal and the items it gave back, each with the task it concerns
+(`K-4 (T-9)`). A run that has said its last words can linger for good on a
+background command it started, and everything behind it would wait. A helper's
+own ending knocks nobody (`reported`), and a run it started that ends after it
+knocks the operator, where it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
 helper exits, each task it took an exited run's report or a mark for reaches the
@@ -3016,7 +3020,10 @@ A session has one listener. While `yak session listen` runs it holds a lease on
 its session, so a second one for the same session, from a fork say, is told the
 holder's pid, process and start time and exits without taking anything. The
 lease is released when the listener ends, and one whose process is gone is taken
-at once.
+at once. A line that cannot be written, because its reader is gone, ends the
+listener with the item unmarked, so the next one says it. A knock at the session
+that nobody has said for 90 minutes (`OVERDUE`) while a listener ran, one left
+for a helper included, is reported once to the tracker.
 
 An operator session's `yak session listen` holds its projects' operator lock,
 `operating{session, until}` on the project (./operating.ts), renewing it while

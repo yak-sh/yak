@@ -24,7 +24,11 @@
 // A helper that does not finish gives back what it took: one that ended
 // badly (refused before its first turn, say), and one the next routine item
 // stops because it said nothing for {@link QUIET} or was still going after
-// {@link LIMIT}. A run that has said its last words can linger for good on a
+// {@link LIMIT}. So does one that waited {@link ROOM} for a plan with room, and
+// what queued behind it goes back too, since a new helper would wait on the
+// same plans. An item's own run of `session_help` stays owed, looking again
+// every {@link QUIET}, until its helper is over, so none of this needs another
+// knock to arrive. A run that has said its last words can linger for good on a
 // background command it started, and everything behind it would wait. Each
 // item it took loses `routine` and `notified`, so the operator's session hears
 // it whole, as it would with no helper, and one hand-up says why.
@@ -68,8 +72,19 @@ export let LIMIT = 30 * 60_000
  * the next routine item stops it and starts another (ms). */
 export let QUIET = 5 * 60_000
 
-/** What a test holds still: the clock, {@link LIMIT} and {@link QUIET}. */
-export type Opts = { now?: () => number; limit?: number; quiet?: number }
+/** How long a helper may wait for an account with room before what it took,
+ * and what waits behind it, goes back to the operator (ms). */
+export let ROOM = 30 * 60_000
+
+/** What a test holds still, the clock, {@link LIMIT} and {@link QUIET}, and
+ * how the caller's run asks to look again after a delay (@yaks/effects
+ * `Attempt.defer`). */
+export type Opts = {
+  now?: () => number
+  limit?: number
+  quiet?: number
+  later?: (ms: number, why: string) => Promise<void>
+}
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -255,10 +270,17 @@ let worked = async (
   )
 }
 
+// Give what waits for a project's helper to its operator.
+let release = (g: G, items: Bundle[]) =>
+  g.apply(
+    items.map((b) => ({ entity: { eid: b.entity.eid }, [ROUTINE]: null })),
+    { trusted: true },
+  )
+
 // Whether a helper is at work for the project. One owed a turn nothing has
 // begun, its first or any after, waits for an account with room (./react.ts
-// `ROOM_WAIT`) and keeps what it took, however long that is. One that said
-// nothing for `quiet`, or has worked past the limit, is asked
+// `ROOM_WAIT`) and keeps what it took for up to `ROOM`. One that waited that
+// long, said nothing for `quiet`, or has worked past the limit, is asked
 // to stop and handed up with its last words, and does not count: what waits
 // behind it would otherwise wait for good.
 let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
@@ -269,19 +291,25 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
   let min = (ms: number) => Math.round(ms / 60_000)
   let busy = false
   for (let b of await going(g, project)) {
-    if (!b.process && comp(b, SESSION).status == 'pending') {
-      busy = true
-      continue
-    }
-    let ms = await worked(g, b.entity.eid, now)
-    let last = ms == null ? undefined : await newest(g, b.entity.eid)
+    let waits = !b.process && comp(b, SESSION).status == 'pending'
+    let ms = waits ? undefined : await worked(g, b.entity.eid, now)
+    let last = waits || ms != null ? await newest(g, b.entity.eid) : undefined
     let over = ms != null && ms >= limit
-    if (ms == null || !over && since(last) < quiet) {
+    if (
+      waits
+        ? !(since(last) >= ROOM)
+        : ms == null || !over && since(last) < quiet
+    ) {
       busy = true
       continue
     }
     // Given back first: its ending then has nothing of theirs to tell.
     let gave = await giveBack(g, b.entity.eid)
+    // Nothing is left to start another on, and it would wait on the same plans.
+    if (waits) {
+      await release(g, await waiting(g, project))
+      busy = true
+    }
     // The mark stops a process; the entry stops a native transcript, whose
     // next step would otherwise go on with the items given back.
     await g.apply([
@@ -298,7 +326,9 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
       b,
       'overdue',
       `helper ${human(g.vocab)(b)} ` +
-        (over
+        (waits
+          ? `waited ${min(ROOM)} min for a plan with room`
+          : over
           ? `was still going after ${min(limit)} min`
           : `said nothing for ${min(quiet)} min`) +
         ` and was stopped, and ${gave}` +
@@ -343,10 +373,7 @@ export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
     ? { provider, ...model ? { model } : {} }
     : undefined
   if (!selection) {
-    await g.apply(
-      knocks.map((b) => ({ entity: { eid: b.entity.eid }, [ROUTINE]: null })),
-      { trusted: true },
-    )
+    await release(g, knocks)
     return
   }
   if (await atWork(g, project, o)) return
@@ -504,6 +531,23 @@ let verdicts = async (g: G, helper: Bundle): Promise<void> => {
   }
 }
 
+// Whether a routine item still waits for a helper, or for the one that took it
+// to be over.
+let unhandled = async (g: G, eid: Eid): Promise<boolean> => {
+  let [item] = await g.get([eid], [ROUTINE, 'notified'])
+  if (!item?.[ROUTINE]) return false
+  let via = str(comp(item, 'notified').via)
+  if (!item.notified) return true
+  let [helper] = via
+    ? await g.get(
+      [via],
+      [HELPING, SESSION, 'exit', 'stop'].filter((name) => !!g.vocab.comp(name)),
+    )
+    : []
+  return !!helper?.[HELPING] && !helper.exit && !helper.stop &&
+    comp(helper, SESSION).ended != true
+}
+
 /** The code behind `session_help`, for the entity a commit moved: a routine
  * knock, a helper that exited or whose native transcript ended (./run.ts
  * tells that), or a project whose `helper` went. */
@@ -529,5 +573,10 @@ export let help = async (g: G, eid: Eid, o: Opts = {}): Promise<void> => {
   }
   let project = str(comp(row, ROUTINE).project) ||
     str(comp(row, HELPING).project) || (row.project ? eid : '')
-  if (project) await take(g, project, o)
+  if (!project) return
+  if (row[ROUTINE]) await atWork(g, project, o)
+  await take(g, project, o)
+  if (row[ROUTINE] && o.later && await unhandled(g, eid)) {
+    await o.later(o.quiet ?? QUIET, 'A helper has not finished with this')
+  }
 }

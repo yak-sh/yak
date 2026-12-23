@@ -1951,7 +1951,7 @@
         "helper"
       ],
       "target": ".routine|.helping|.project",
-      "description": "start a project's helper when a routine knock waits and none is at work: one session wearing the project's `helper{persona}`, whose first input is every routine knock waiting, each marked notified in the same write, and whose `using` asks for its run the way session spawn does. A helper's `exit` asks again for what came while it ran; one that ended badly, or that said nothing for five minutes or is still going after half an hour and is stopped, gives back every item it took, each said whole to the operator's session, and a hand-up says why. Removing `helper` from a project gives its waiting knocks back to the operator"
+      "description": "start a project's helper when a routine knock waits and none is at work: one session wearing the project's `helper{persona}`, whose first input is every routine knock waiting, each marked notified in the same write, and whose `using` asks for its run the way session spawn does. A helper's `exit` asks again for what came while it ran; one that ended badly, or that said nothing for five minutes, is still going after half an hour or waited half an hour for a plan with room and is stopped, gives back every item it took, each said whole to the operator's session, and a hand-up says why. Removing `helper` from a project gives its waiting knocks back to the operator"
     },
     "native": {
       "$id": "urn:uuid:389f8e34-8213-42b3-ad8d-7287faff06fa",

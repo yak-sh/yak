@@ -24,6 +24,7 @@ import {
   heirs,
   listen,
   operatorOf,
+  OVERDUE,
   pending,
   said,
 } from './listen.ts'
@@ -997,3 +998,45 @@ await take(killed, 'session listen me', { holder: 'first' })
 await knock(killed)
 test('a session whose listener is gone is taken at once', async () =>
   equal((await once(killed, 'second', (h) => h == 'first')).length, 1))
+
+let unread = await attended()
+await knock(unread)
+test('a line whose reader is gone is not marked, and the next listener says it', async () => {
+  let failed = ''
+  await listen(unread, null, 'me', {
+    holder: 'first',
+    out: () => {
+      throw new Error('Broken pipe')
+    },
+    every: 1,
+  }).catch((e) => failed = e.message)
+  equal([failed, (await once(unread, 'second')).length], ['Broken pipe', 1])
+})
+
+let behind = await attended()
+await behind.apply([
+  { entity: { eid: 'p' }, project: {} },
+  {
+    entity: { eid: 'stuck' },
+    knock: { target: 'me' },
+    routine: { project: 'p' },
+  },
+], { trusted: true })
+test('a knock left unsaid while a listener runs is one fault', async () => {
+  let faults: string[] = [], at = Date.now(), passes = 0
+  let stop = new AbortController(), seen: number[] = []
+  await listen(behind, null, 'me', {
+    out: () => {},
+    now: () => at,
+    fault: (e) => faults.push(e.message),
+    every: () => {
+      seen.push(faults.length)
+      at += OVERDUE / 2 + 1
+      if (++passes == 5) stop.abort()
+      return Promise.resolve()
+    },
+    stop: stop.signal,
+  })
+  equal(seen, [0, 0, 1, 1, 1])
+  equal(faults[0].includes('stuck'), true)
+})
