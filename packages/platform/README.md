@@ -803,9 +803,11 @@ its callers use. Three documents only point at another package's words:
   object, resent across a reset; `vocab` is what the store speaks, handed by its
   host (the directory's is composed from the Worker's config), which a refusal
   an older store gave mid-deploy is checked against
-- `meta`: a store in the graph's own wire: `metaOf(door)` its `query`, `apply`
-  and trash; `meta(env, vocab?)` the directory's, batched per invocation;
-  `KERNEL`, `answered` and `written`
+- `meta`: `metaOf(door)` adapts one store's HTTP endpoints to `query`, `apply`
+  and trash operations. `meta(env, vocab?)` adapts the directory store and
+  coalesces reads. This is the transport for one store;
+  [`@yaks/reach`](../reach/README.md) composes reads and writes across stores
+  and takes each member's transport as input.
 - `directory-types`: a space and an app as the directory reads them: `Space`,
   `App`, `AppInfo`, `Role`, `Reach`, `Plan`, `Seller`, `Offer`, `Pin`,
   `Gallery`, `Preview`, `Trashed`, `Sowed`, `MailDomain`, `Panes`, `Access`; a
