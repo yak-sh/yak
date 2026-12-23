@@ -10,7 +10,9 @@
     "./*.css": "./*.css",
     "./ui": "./ui.ts",
     "./updates-view": "./updates-view.ts",
-    "./views": "./views.ts"
+    "./views": "./views.ts",
+    "./updates-browser": "./updates-browser.ts",
+    "./updates-list-browser": "./updates-list-browser.ts"
   },
   "runs": {
     "./places": [
@@ -33,13 +35,21 @@
     ],
     "./views": [
       "browser"
+    ],
+    "./updates-browser": [
+      "browser"
+    ],
+    "./updates-list-browser": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
   "description": "The signed-in app around a person's work: the places an app offers in its sidebar, and the Updates that wait on them.",
   "dependencies": {
+    "@yaks/client": "0.2.43",
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/inbox": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",
