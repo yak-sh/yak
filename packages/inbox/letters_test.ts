@@ -39,6 +39,7 @@ let inbox = {
 let domain = 'books.example'
 let readings = [reading(inbox)!]
 let config = { plugins: [{ use: '@yaks/inbox', with: inbox }] }
+let load = <M>() => Promise.resolve({ reading } as M)
 let options = {
   domain,
   sender: { via: 'stash' as const },
@@ -394,7 +395,7 @@ test('the inbox reader queues a letter, transports via stash, and accepts a veri
         text: '2\n\nOn Friday Agent wrote:\n> Which route?',
       }),
     })
-  let door = routes({ graph: g, config }, options)[0]
+  let door = routes({ graph: g, config, load }, options)[0]
   assertEquals((await door.handle(request())).status, 200)
   let [answered] = await g.get(['ask'])
   assertEquals(comp(answered, 'decided').choice, 'Bus')
@@ -549,7 +550,7 @@ let freshLetter = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 let postFresh = (g: ReturnType<typeof graph>, extra = {}) =>
-  routes({ graph: g, config }, options)[0].handle(
+  routes({ graph: g, config, load }, options)[0].handle(
     new Request('http://box/mail/inbound', {
       method: 'POST',
       headers: EDGE,

@@ -1,11 +1,12 @@
 // Tracker records are ordinary graph bundles; the helpers read that boundary.
 
+import type { Crumb, Level } from '@yaks/host/report'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 
 /** The part of a graph the tracker's handlers read and write through: a
  * bug's grouping, its frames and its letters. */
 export type Desk = Pick<Graph, 'vocab' | 'get' | 'read' | 'apply'>
-export type Level = 'fatal' | 'error' | 'warning'
+export type { Crumb, Level }
 /** A mark a fixer or a resolution puts on a bug. */
 export type Mark = 'taken' | 'resolved' | 'archived' | 'fix_attempt'
 export type Frame = {
@@ -20,7 +21,6 @@ export type Frame = {
    * occurrence's commit (./bundled.ts) */
   source?: string
 }
-export type Crumb = { at: string; category: string; message: string }
 export let comp = (row: Bundle | undefined, name: string): Comp =>
   row?.[name] && typeof row[name] == 'object' ? row[name] as Comp : {}
 export let str = (value: unknown): string => value == null ? '' : String(value)

@@ -454,6 +454,8 @@ export let assemble = (
       let makeRunner: (() => Runner) | undefined
       let toolPart = part
       let host: Host = {
+        load: <M>(plugin: string, name: string) =>
+          load(plugin, name as FacetName) as Promise<M | null>,
         ...lent,
         defer: (release) => void releases.push(release),
         config,

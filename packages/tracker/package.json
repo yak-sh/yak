@@ -85,7 +85,8 @@
     "@yaks/vocab": "0.2.43",
     "@yaks/wake": "0.2.43",
     "lucide": "1.31.0",
-    "preact": "10.29.7"
+    "preact": "10.29.7",
+    "@yaks/host": "0.2.43"
   },
   "devDependencies": {
     "@yaks/doc": "0.2.43",

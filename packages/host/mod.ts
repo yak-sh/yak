@@ -35,7 +35,7 @@ import type { TextTail } from '@yaks/file'
 import type { Effects } from '@yaks/effects'
 import type { Sources, Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
-import type { Context } from '@yaks/tracker/report'
+import type { Context } from './report.ts'
 import type { Config, Options, Plug } from './config.ts'
 import type { Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
@@ -122,6 +122,10 @@ export interface Host {
   /** Plugins for lazy factories, with the same options as assembled facets.
    * The raw configuration above keeps its references. */
   configuredPlugins?: () => readonly Plug[]
+  /** One subpath of a plugin, or null where it exports none: how a plugin
+   * reads what others offer it (@yaks/mail's `./mail`), found where this host
+   * finds its facets. */
+  load?: <M>(plugin: string, name: string) => Promise<M | null>
   /** the roles this process serves over the graph (the roles selected by composition): the
    * facets it imported, and so what else is wired in below */
   roles: readonly Role[]

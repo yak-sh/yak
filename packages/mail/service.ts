@@ -11,7 +11,7 @@
 // until shutdown, like a configured poll between passes.
 
 import type { Graph } from '@yaks/graph'
-import type { Config } from '@yaks/host'
+import type { Host as Lent } from '@yaks/host'
 import { sleep } from '@yaks/effects'
 import type { Options, Pull } from './options.ts'
 import { type Down, type Edge, edge, pull, type Report } from './pull.ts'
@@ -20,7 +20,11 @@ import { readings } from './readings.ts'
 /** How long a pull waits for the next one, unless the config says. */
 export let EVERY = 10_000
 
-type Host = { graph: Graph; config?: Config; report?: Report; log?: Report }
+type Host =
+  & { graph: Graph; report?: Report; log?: Report }
+  & Partial<
+    Pick<Lent, 'config' | 'load'>
+  >
 
 /** Pull from one edge, then again every `pull.every`, until the signal aborts.
  * An already-aborted signal is one pull, so a tray it cannot take is said at
@@ -39,7 +43,7 @@ let polling = async (
     ...(options.triage ? { triage: options.triage } : {}),
     publicAddresses: options.publicAddresses,
     ...(signal.aborted ? {} : { down: new Map() as Down }),
-    readings: await readings(host.config?.plugins),
+    readings: await readings(host),
   }
   let since: number | undefined
   for (;;) {

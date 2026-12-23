@@ -16,7 +16,8 @@
     "./anatomy": "./anatomy.ts",
     "./lending": "./lending.ts",
     "./loans": "./loans.ts",
-    "./payments": "./payments.ts"
+    "./payments": "./payments.ts",
+    "./report": "./report.ts"
   },
   "runs": {
     "./assembly": [
@@ -46,7 +47,6 @@
     "@yaks/secrets": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/tools": "0.2.43",
-    "@yaks/tracker": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },

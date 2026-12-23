@@ -3251,9 +3251,6 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
-      '@yaks/tracker':
-        specifier: 0.2.43
-        version: link:../tracker
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -3756,9 +3753,6 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
-      '@yaks/cli':
-        specifier: 0.2.43
-        version: link:../cli
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -6817,6 +6811,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id

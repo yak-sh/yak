@@ -24,7 +24,7 @@
 
 import type { Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import type { Config } from '@yaks/host'
+import type { Host } from '@yaks/host'
 import { json, refuse, type Route, Unauthorized } from '@yaks/api'
 import { arrived } from './arrive.ts'
 import type { Head } from './inbound.ts'
@@ -84,7 +84,7 @@ let said = (body: unknown): Posted => {
 
 /** `POST /mail/inbound` — one letter, as it arrived. */
 export let routes = (
-  host: { graph: Graph; config?: Config },
+  host: { graph: Graph } & Partial<Pick<Host, 'config' | 'load'>>,
   options: Options = {},
 ): Route[] => {
   let { path = PATH, secret } = options.door ?? {}
@@ -107,7 +107,7 @@ export let routes = (
           domain: options.domain,
           triage: options.triage,
           publicAddresses: options.publicAddresses,
-          readings: await (read ??= readings(host.config?.plugins)),
+          readings: await (read ??= readings(host)),
         })
         let bundles = await receive({ from, to, headers: head(headers) }, {
           text,

@@ -1,15 +1,17 @@
 // Reporting hands scrubbed bundles to a generic sink. Neither capture nor a
 // failed sink can change the caller's result; fallback never calls the reporter.
 
-import type { Actor, Bundle } from '@yaks/graph'
+import type { Bundle } from '@yaks/graph'
 import { status, unheard } from '@yaks/graph/errors'
 import { minted } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
-import { comp, type Crumb, type Level, str } from './model.ts'
+import type { Context, Sink } from '@yaks/host/report'
+import { comp, type Crumb, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
 import { iosFetchLost } from './transport.ts'
 export { bugEid, faultOf, normalize } from './fault.ts'
 export type { Crumb } from './model.ts'
+export type { Context, Sink }
 
 let PAGE_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 let PAGE_REQUEST = new RegExp(`^${PAGE_ID}$`)
@@ -26,43 +28,6 @@ export let pageAttempt = (
       ...retry && PAGE_RETRY.test(retry) ? { page_retry: retry } : {},
     }
     : undefined
-
-export type Sink = (rows: Bundle[]) => void | Promise<void>
-export type Context = {
-  sink: Sink
-  actor?: Actor
-  eid?: string
-  at?: string
-  /** start of the observation window when a failure was measured over time */
-  windowStart?: string
-  level?: Level
-  /** The bug this files under; defaults to the error's explicit `fault`,
-   * its direct cause's `fault`, or a key from kind, message and top frame. */
-  fault?: string
-  commit?: string
-  version?: number
-  environment?: 'production' | 'staging'
-  tags?: Record<string, unknown>
-  during?: {
-    entity?: string
-    kind?: string
-    app?: string
-    space?: string
-    session?: string
-    process?: string
-    request?: string
-  }
-  mechanism?:
-    | 'catch'
-    | 'wrapper'
-    | 'onerror'
-    | 'onunhandledrejection'
-    | 'console'
-    | 'loading'
-  breadcrumbs?: Crumb[]
-  request?: Bundle
-  fallback?: Sink
-}
 
 // The header an agent's call names its session in (@yaks/api `VIA`): the
 // fleet's own sessions send it, so a failure one of them caused says so.

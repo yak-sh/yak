@@ -11,8 +11,8 @@
 // the configured packages for theirs, so a config that names none records
 // letters and nothing else.
 
-import { subpath } from '@yaks/cli/facets'
-import { given, type Plug, used } from '@yaks/host/config'
+import type { Host } from '@yaks/host'
+import { given, used } from '@yaks/host/config'
 import type { Reading } from './arrive.ts'
 
 /** A package's `./mail` facet: how it reads an arrival, given its options. */
@@ -20,13 +20,14 @@ export type MailFacet = {
   reading?: (options: Record<string, unknown>) => Reading | undefined
 }
 
-/** Every configured package's reading, in the order the config names them. */
-export let readings = async (plugins: readonly Plug[] = []): Promise<
-  Reading[]
-> => {
+/** Every configured package's reading, in the order the config names them,
+ * each `./mail` found by the host's own loader. */
+export let readings = async (
+  { config, load }: Partial<Pick<Host, 'config' | 'load'>>,
+): Promise<Reading[]> => {
   let out: Reading[] = []
-  for (let plug of plugins) {
-    let facet = await subpath<MailFacet>(used(plug), 'mail')
+  for (let plug of config?.plugins ?? []) {
+    let facet = await load<MailFacet>?.(used(plug), 'mail')
     let read = facet?.reading?.(given(plug))
     if (read) out.push(read)
   }

@@ -818,6 +818,9 @@ let composed = async (
       },
       host: {
         appRunner: opts.appRunner,
+        // Past the declared facets, which name only what a role imports.
+        load: <M>(plugin: string, name: string) =>
+          load(plugin, name as keyof Facets) as Promise<M | null>,
         fetch: freshFetch(),
         notice: (call) =>
           remoteKnocks(
