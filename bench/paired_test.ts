@@ -409,3 +409,11 @@ test("a copy's @yaks modules are its own packages, the rest the installed ones",
     await Deno.remove(dir, { recursive: true })
   }
 })
+
+test('a comparison that judged no bench is inconclusive, never same', () => {
+  let empty = { ...run([10, 11, 10]), benches: [] }
+  equal(
+    compare({ before: empty, current: empty, after: empty }).verdict,
+    'inconclusive',
+  )
+})

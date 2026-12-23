@@ -336,7 +336,7 @@ export let compare = ({ before, current, after }: Pair): Evidence => {
   return {
     verdict: slower.length
       ? 'slower'
-      : judged.every((b) => b.measured)
+      : judged.length && judged.every((b) => b.measured)
       ? 'same'
       : 'inconclusive',
     slower,
