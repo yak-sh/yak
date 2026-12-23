@@ -771,7 +771,7 @@ export class Builder extends Durable {
     if (!space) return no(404, 'that space is gone')
     let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
-    let tasks = path == '/operator/tasks' || path == '/operator/search'
+    let tasks = path == '/operator/tasks'
     let { CONTENT_APP, KEPT } = await import('./build-door.ts')
     let contentApp = request.headers.get(CONTENT_APP) ?? undefined
     let inContentPanel = API.test(path) || [
@@ -988,17 +988,6 @@ export class Builder extends Durable {
       )
     }
     let args = await request.json() as Record<string, unknown>
-    if (path == '/operator/search') {
-      let { operatorJump } = await import('@yaks/platform/operator-jump')
-      return Response.json(
-        await operatorJump(
-          read.store,
-          space,
-          { person, role },
-          String(args.q ?? ''),
-        ),
-      )
-    }
     if (path == '/operator/conversation') return await conversation(args)
     let { operatorRequest } = await import('./operator-host.ts')
     let operate = () =>

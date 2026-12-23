@@ -12,7 +12,7 @@
  * ```
  */
 export let operatorCall = (path: string, args: unknown) => {
-  if (path == 'work' || path == 'repairs' || path == 'search') {
+  if (path == 'work' || path == 'repairs') {
     return { readOnly: true }
   }
   // The person's words an outside assistant passed on are kept once by
