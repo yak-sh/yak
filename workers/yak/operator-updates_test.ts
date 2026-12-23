@@ -4,7 +4,7 @@
 import { clock as testClock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
-import { decisionRequestId } from '@yaks/platform/operator-decisions'
+import { decisionWords } from '@yaks/platform/operator-decisions'
 import { breakTask } from '@yaks/platform/task-rows'
 import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -177,9 +177,9 @@ test('a generic answer to a question goes on in the conversation', async () => {
     asked.at(-1)!,
     'The person answered your question “Text reminders for Book club?”',
   )
-  let request = decisionRequestId(question.eid)
-  let [kept] = await store.g.get([request])
-  assertEquals((kept.operator_request as Comp).about, question.eid)
+  let request = decisionWords(question.eid)
+  let [kept] = await store.g.get([inputOf(request)])
+  assertEquals((kept.intake as Comp).item, question.eid)
   // Its reply stays in the chat.
   assertEquals(
     (await read(ada)).updates.some((u) => u.words == 'I set up the reminders.'),
@@ -921,7 +921,7 @@ test('a generic answer to an approval resumes once, after its approved call', as
   script.push(said('I created the task about the lamps.'))
   await decide(approval.eid, 'Approve')
   await service.drain()
-  let request = decisionRequestId(approval.eid)
+  let request = decisionWords(approval.eid)
   let [input] = await store.g.get([inputOf(request)])
   assertEquals((input?.entry as Comp | undefined)?.session, rootOf(eid, ada))
   assertStringIncludes(asked.at(-1)!, 'was carried out with task_new')

@@ -23,6 +23,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
 import { line as q } from '@yaks/query'
 import { type Tool, type ToolContext, topOf } from '@yaks/session'
+import type { Give } from '@yaks/platform/operator-given'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Request } from './operator-channels.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -56,7 +57,7 @@ import {
   type Recipient,
   takenOf,
 } from '@yaks/session/escalate'
-import { inputOf } from '@yaks/session/intake'
+import { inputOf, itemAt } from '@yaks/session/intake'
 import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
 
 type Store = OperatorStore
@@ -201,22 +202,27 @@ let copyNamed = async (store: Store, id: string) => {
 
 /** The request a session's conversation is answering: the one its newest words
  * came in, whose page it may ask and whose escalation an approval it asks is
- * part of. Words that came since by a channel that keeps no request
- * (operator-channels.ts `hear`) answer none, though an older request is here. */
+ * part of. Words about their copy of an escalation answer that; words that came
+ * by any other channel that keeps no request (operator-channels.ts `hear`)
+ * answer none, though an older request is here. */
 export let answeringAt = async (
   store: Store,
   session: string,
-): Promise<Request | undefined> => {
-  let [input] = await store.g.read(
-    q`.entry.session=${await topOf(
-      store.g,
-      session,
-    )} .intake !notice .order=-entry.seq .limit=1 .fields=intake.item`,
-  )
-  let item = part<Comp | undefined>(input, 'intake')?.item
-  if (typeof item != 'string') return
-  let [row] = await store.g.get([item], ['operator_request'])
-  return part<Request | undefined>(row, 'operator_request')
+): Promise<
+  Pick<Request, 'channel' | 'person'> & Partial<Request> | undefined
+> => {
+  let item = await itemAt(store.g, await topOf(store.g, session))
+  if (!item) return
+  let [row] = await store.g.get([item], [
+    'operator_request',
+    'escalation',
+    'filed',
+  ])
+  let raised = escalationOf(row)?.raised
+  return part<Request | undefined>(row, 'operator_request') ??
+    (raised
+      ? { channel: 'escalated', person: raisedWith(row), raised }
+      : undefined)
 }
 
 // What this host lends @yaks/session's escalation: each person's conversation
@@ -368,6 +374,7 @@ export let taken = async (
   store: Store,
   dir: Pick<Directory, 'known'>,
   eid: string,
+  give: Give,
 ) => {
   await escalationsMoved(store)
   let [row] = await store.g.get([eid], ['filed'])
@@ -375,22 +382,16 @@ export let taken = async (
   let up = await answered(store.g, hosting(store, dir, space), eid)
   if (!up) return
   let { from, raised, about, address } = up.escalation
-  let { receive } = await import('./operator-channels.ts')
-  await receive(
-    store,
-    {
-      space,
-      person: up.person,
-      channel: 'escalated',
-      from,
-      raised,
-      ...about ? { about } : {},
-      ...address ? { address } : {},
-      ...up.answer ? { answer: up.answer } : {},
-    },
-    up.say,
-    { id: up.item },
-  )
+  let telling = {
+    person: up.person,
+    channel: 'escalated',
+    from,
+    raised,
+    ...about ? { about } : {},
+    ...address ? { address } : {},
+    ...up.answer ? { answer: up.answer } : {},
+  }
+  await give(telling, up.say, { entity: { eid: up.item } })
 }
 
 /**

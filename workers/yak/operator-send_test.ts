@@ -62,6 +62,7 @@ await store.g.apply([
   },
 ], { trusted: true })
 
+let given: unknown[] = []
 let MEMBER: Reach = { handoff: false, member: true }
 let send = (
   person: string,
@@ -70,7 +71,10 @@ let send = (
   reach = MEMBER,
 ) =>
   Promise.resolve(
-    sessionSend(env, store, space, person, reach).run(
+    sessionSend(env, store, space, person, reach, (telling) => {
+      given.push(telling)
+      return Promise.resolve(true)
+    }).run(
       { say: 'The explainer has a new owner.', ...args },
       {
         session: from,
@@ -79,7 +83,6 @@ let send = (
       },
     ),
   )
-let requests = () => store.g.read(line`.operator_request.channel=thread&*`)
 
 test("a note to one of the person's own sessions is its next words, from the sender", async () => {
   assertEquals(
@@ -122,9 +125,7 @@ test('parent from a session with no parent asks for an explicit id', async () =>
 
 test("a member's note wakes another person's conversation as their thread's words", async () => {
   await send(ada, helper, { session: bos })
-  let [asked] = await requests()
-  assertEquals(asked.operator_request, {
-    space: space.eid,
+  assertEquals(given[0], {
     person: bo,
     channel: 'thread',
     about: bos,

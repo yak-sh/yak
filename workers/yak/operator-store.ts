@@ -23,8 +23,7 @@ import { channeled, CHANNELS } from '@yaks/platform/channel-move'
 import { ESCALATIONS } from '@yaks/platform/operator-escalation-move'
 import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
-import { deliverWatches, watchRecords } from '@yaks/platform/operator-watches'
-import { spaceOf } from '@yaks/platform/operator-root'
+import { watchRecords } from '@yaks/platform/operator-watches'
 import { ORACLES, PROJECTS } from '@yaks/platform/oracle-move'
 import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
@@ -391,7 +390,6 @@ export let drain = async (
   for (let { wake, error } of refused) {
     caught(error, { request: 'operator wake', wake: wake.entity.eid })
   }
-  await around('watches', () => deliverWatches(g, () => spaceOf({ g, marks })))
   let run = await around('steps', () => working({ g, fx }, until))
   let chats = await around(
     'children',

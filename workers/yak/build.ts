@@ -1371,10 +1371,14 @@ export class Builder extends Durable {
             return backfill(ownerBackfill(store))
           },
           tasks: async () => {
-            let { reviewTasks } = await import('@yaks/platform/operator-tasks')
+            let [{ reviewTasks }, { giving }] = await Promise.all([
+              import('@yaks/platform/operator-tasks'),
+              import('./operator-channels.ts'),
+            ])
             return reviewTasks(
               store,
               (eid) => dirPart.directoryOf(this.#env.STORE).asked({ eid }),
+              giving(operator, this.#env),
             )
           },
           taskText: async () => {

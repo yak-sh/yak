@@ -7,7 +7,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Attached, attachmentRows } from '@yaks/blob/attachment'
-import { and, eq, fields, present } from '@yaks/query'
+import { and, eq, fields, line as q, present } from '@yaks/query'
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 
@@ -100,6 +100,20 @@ export let take = async (
     throw error
   }
   return { input, fresh: true }
+}
+
+/** The item the newest words given a session named: what they came in, or what
+ * the host's own words are about. None where the newest named none, though
+ * older words did. */
+export let itemAt = async (
+  g: Pick<Graph, 'read'>,
+  session: Eid,
+): Promise<Eid | undefined> => {
+  let [input] = await g.read(
+    q`.entry.session=${session} .intake !notice .order=-entry.seq .limit=1 .fields=intake.item`,
+  )
+  let item = input && comp(input, 'intake').item
+  return typeof item == 'string' ? item : undefined
 }
 
 /** The session a task's next words go to: the newest it holds

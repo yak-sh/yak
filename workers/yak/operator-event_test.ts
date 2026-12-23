@@ -11,7 +11,9 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
-import { handleChannels, receive, told } from './operator-channels.ts'
+import { giving, handleChannels, receive, told } from './operator-channels.ts'
+import { seenBy } from '@yaks/platform/operator-access'
+import { inputOf } from '@yaks/session/intake'
 
 let p = platform('operator-event')
 let [ada, bo, cy, space] = [0, 1, 2, 3].map(() => crypto.randomUUID())
@@ -112,4 +114,57 @@ test('an event that may need its person starts one turn, which holds the way to 
   ok(read.includes('Decide whether they need to know'))
   ok(ask.tools?.some((t) => t.name == 'notification_send'))
   equal(await updates(), had)
+})
+
+test("the platform's own words are given once, to their person alone, and keep no request", async () => {
+  let give = giving(operator, p.env)
+  let before = asks.length
+  for (let channel of ['tasks', 'machine', 'platform', 'thread', 'wake']) {
+    let eid = crypto.randomUUID()
+    let words = `Words on ${channel}.`
+    for (let _ of [1, 2]) {
+      equal(
+        await give({ person: ada, channel }, words, { entity: { eid } }),
+        true,
+      )
+    }
+    await drain(store)
+    let rows = [eid, inputOf(eid)]
+    let [line, ...more] = await store.g.get(rows)
+    equal([(line.content as Comp).body, more], [words, []])
+    equal((line.entry as Comp).session, rootOf(space, ada))
+    let sees = (person: string) =>
+      seenBy(store, { person, member: true }).get(rows)
+    equal([(await sees(ada)).length, (await sees(bo)).length], [1, 0])
+  }
+  equal(asks.length, before + 5)
+  let kept = await store.g.read('.operator_request&.fields=operator_request')
+  equal(
+    kept.map((r) => (r.operator_request as Comp).channel)
+      .filter((c) => c != 'chat'),
+    [],
+  )
+})
+
+test('words for someone no longer in the space are given to nobody', async () => {
+  let gone = crypto.randomUUID(), eid = crypto.randomUUID()
+  let give = giving(operator, p.env)
+  let telling = { person: gone, channel: 'wake' }
+  equal(await give(telling, 'Look again.', { entity: { eid } }), false)
+  equal(await store.g.get([inputOf(eid), rootOf(space, gone)]), [])
+})
+
+test('an event kept for its person is read by nobody else', async () => {
+  await told(
+    store,
+    p.env,
+    space,
+    { to: ada, words: 'Only for Ada.', id: 'private', needs: true },
+    () => Promise.resolve(operator),
+  )
+  let sees = async (person: string) =>
+    (await seenBy(store, { person, member: true }).read('.operator_event&*'))
+      .some((b) => JSON.stringify(b.doc).includes('Only for Ada.'))
+  equal([await sees(ada), await sees(bo)], [true, false])
+  await drain(store)
 })

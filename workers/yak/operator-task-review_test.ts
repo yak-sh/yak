@@ -12,7 +12,8 @@ import {
   operatorService,
   promptOf,
 } from './operator-testing.ts'
-import { answering } from './operator-host.ts'
+import { giving } from './operator-channels.ts'
+import { answerFor } from '@yaks/session/answer'
 import { tasksFromPage, working } from './operator-tasks.ts'
 
 let { env } = platform('operator-task-review')
@@ -51,9 +52,19 @@ replies.push(
   call('tool_load', { names: ['task_update'] }),
   call('task_update', { task: id, status: 'cancelled', reason }),
 )
+// The space this store is, as its first session names it.
+await store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  session: {},
+  operator_session: { person, space },
+}], { trusted: true })
 let review = { g: store.g, marks: new Map<string, string>() }
 spacedAt(review, space)
-await reviewTasks(review, (eid) => dir.asked({ eid }))
+await reviewTasks(
+  review,
+  (eid) => dir.asked({ eid }),
+  giving(service.operator, env),
+)
 await service.drain()
 
 test('the background review sees the open task and its source', () => {
@@ -69,14 +80,17 @@ test('the Operator can cancel stale work with a reason during review', async () 
   })
 })
 
-let reviews = await store.g.read('.operator_request.channel=tasks')
-let [answer] = await answering(store, reviews)
+let reviews = await store.g.read('.channel.name=tasks&.intake&*')
+let answer = await answerFor(
+  store.g,
+  (reviews[0].entry as { session: string }).session,
+  reviews[0].entity.eid,
+)
 let notices = await store.g.read('(.mail | .text | .notification)')
 
-test('a task review keeps its report with the request without messaging the person', () => {
+test('a task review keeps its report in the conversation without messaging the person', () => {
   equal(reviews.length, 1)
-  match(answer, { operator_answer: { text: report } })
-  ok(answer.delivered)
+  equal(answer?.text, report)
   equal(notices, [])
 })
 
@@ -88,12 +102,18 @@ inbox.g.use(ownCommits((changes) => {
   due = tasksChanged(state, changes, at) ?? due
 }))
 let check = (now: number) =>
-  reviewTasks(state, () => Promise.resolve(person), now)
-let requests = () => inbox.g.read('.operator_request.channel=tasks&.fields=doc')
+  reviewTasks(
+    state,
+    () => Promise.resolve(person),
+    (_, words) => Promise.resolve(!!asks.push(words)),
+    now,
+  )
+let asks: string[] = []
+let requests = () => [...asks]
 let pass = async () => {
   at = due
   await check(at)
-  return await requests()
+  return requests()
 }
 let write = (tool: string, args: object) =>
   working(inbox, { person, member: true }, tool, args)

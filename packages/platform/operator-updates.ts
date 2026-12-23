@@ -437,7 +437,12 @@ let quotesOf = async (
   )
   let requests = uniqueIds([...inputs.values()])
   if (!requests.length) return []
-  let held = (await store.g.get(requests, ['operator_request', 'doc'])).flatMap(
+  let items = await store.g.get(requests, [
+    'operator_request',
+    'doc',
+    'decided',
+  ])
+  let held = items.flatMap(
     (b) => {
       let asked = comp(b, 'operator_request')
       return asked?.person == person && asked.space == space
@@ -465,6 +470,13 @@ let quotesOf = async (
       : comp(b, 'doc')?.body
     return [b.entity.eid, typeof text == 'string' ? replyPreview(text) : '']
   }))
+  // Words given for an answered decision name the decision itself.
+  for (let b of items) {
+    let decided = comp(b, 'decided')
+    if (decided?.by == person && typeof decided.choice == 'string') {
+      previews.set(b.entity.eid, replyPreview(decided.choice))
+    }
+  }
   return targets.map((id) => previews.get(String(inputs.get(String(id)))))
 }
 

@@ -6,7 +6,7 @@ import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { fire, receive } from './operator-channels.ts'
+import { fire, giving, receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { drain } from './operator-store.ts'
 import { present } from './whereabouts.ts'
@@ -99,7 +99,7 @@ let inTen = Date.parse(wake.at) - Date.now()
 
 // Ten minutes on: the row is due, and the store's alarm drains it.
 let next = await drain(store)
-let early = (await store.g.read('.operator_request.channel=wake')).length
+let early = (await store.g.read('.channel.name=wake&.intake&*')).length
 await store.g.apply([{
   entity: set.entity,
   wake: { at: new Date().toISOString() },
@@ -107,13 +107,18 @@ await store.g.apply([{
   trusted: true,
 })
 await service.drain()
-let [request] = await store.g.read('.operator_request.channel=wake')
+let [request] = await store.g.read('.channel.name=wake&.intake&*')
 let [told] = await store.g.read(line`.notification.to=${person}&*`)
 let [fired] = await store.g.get([set.entity.eid])
 // A second driver, or a replay, gives the same firing again to no effect.
-await fire(store, eid, fired, 'wake', (fired.fired as { at: string }).at)
+await fire(
+  giving(service.operator, env),
+  fired,
+  'wake',
+  (fired.fired as { at: string }).at,
+)
 await service.drain()
-let again = (await store.g.read('.operator_request.channel=wake')).length
+let again = (await store.g.read('.channel.name=wake&.intake&*')).length
 
 await ask('Check my mail every morning')
 await ask('What wake-ups do I have?')
@@ -136,10 +141,11 @@ test('wake_set keeps a one-shot in ten minutes, as the person, and the alarm com
 })
 
 test("a firing is the wake-up's words in the person's conversation, and it tells them in their Updates", () => {
-  let asking = request.operator_request as Record<string, unknown>
-  assertEquals(asking.person, person)
-  assertEquals(asking.about, set.entity.eid)
-  assertEquals(asking.session, rootOf(eid, person))
+  assertEquals((request.intake as { item: string }).item, set.entity.eid)
+  assertEquals(
+    (request.entry as { session: string }).session,
+    rootOf(eid, person),
+  )
   let framed = asked.find((r) =>
     JSON.stringify(r.items).includes(
       `Your wake-up ${short(set.entity.eid)} fired`,

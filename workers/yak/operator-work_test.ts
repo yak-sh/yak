@@ -143,7 +143,7 @@ let broken = await setting({
 })
 let brokenRun = await ring(broken)
 let recoveries = await store.g.read(
-  line`.operator_request.about=${broken.entity.eid} .operator_request.channel=wake&*`,
+  line`.intake.item=${broken.entity.eid} .channel.name=wake&*`,
 )
 
 let privateIds = [
@@ -220,7 +220,12 @@ let counting = (owner = crypto.randomUUID()) => () =>
       },
     }],
   }))
+let startupRecovery: string[] = []
 let capabilities = {
+  give: (_: unknown, words: string) => {
+    startupRecovery.push(words)
+    return Promise.resolve(true)
+  },
   runner: counting(),
   helper: (_: string, __: unknown, brief: string) => {
     outcomes.push(brief)
@@ -244,9 +249,6 @@ await within(
 let [startupRun] = await store.g.get([
   occurrenceOf(cannotStart.entity.eid, at),
 ])
-let startupRecovery = await store.g.read(
-  line`.operator_request.about=${cannotStart.entity.eid}&*`,
-)
 
 let told = async (run: Bundle) =>
   (await store.g.read(line`.notification.about=${run.entity.eid}`)).length

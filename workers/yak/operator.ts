@@ -226,6 +226,7 @@ import {
   beginning,
   confirmOf,
   fromWhom,
+  giving,
   HEARSAY,
   keepFile,
   madeFiles,
@@ -257,6 +258,7 @@ import {
   type FileSource,
   keptOf,
 } from '@yaks/platform/operator-files'
+import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
 import { payerOf, rootAt, spaceOf } from '@yaks/platform/operator-root'
@@ -2765,7 +2767,7 @@ export let operating = (
       ? { text: textOf(draft), given: [draft], mark: draft }
       : await answerOf(g, session, NAMING, carrying)
     if (row?.occurrence) {
-      await workFinished(store, row, reply.text, reply.fault)
+      await workFinished(store, row, reply.text, give, reply.fault)
       return
     }
     // A fork or helper that could not finish reaches the tracker as it ends;
@@ -3077,7 +3079,8 @@ export let operating = (
     // A subscription's firing may end that subscription, and no other
     // (operator-schedules.ts `subscriptionTools`).
     let firing = channel == 'subscription'
-      ? (await requestAt(store, session))?.request?.about
+      ? (await answeringAt(store, session))?.about ??
+        await itemAt(g, await topOf(g, session))
       : undefined
     if (rollbackApp) ctx = { ...ctx, rollbackApp }
     // The platform admin's sessions also read the platform: who they are is
@@ -3408,7 +3411,7 @@ export let operating = (
       sessionSend(env, store, space, ctx.person!, {
         handoff: handing,
         member,
-      }),
+      }, give),
       ...member ? [stopFork(g, space.eid)] : [],
       ...handing
         ? [
@@ -3449,6 +3452,9 @@ export let operating = (
   // (@yaks/tools `whose`), rather than left `running` with nobody to finish it.
   let me = mint()
   let gone = (holder: string) => holder != me
+  // The platform's own words for a person, given their conversation.
+  let give: ReturnType<typeof giving> = (...said) =>
+    giving({ store, listening }, env)(...said)
   // What a wake set for a person asks when it fires (operator-schedules.ts
   // `fired`): its call through a runner over the person's tools as they
   // stand now, with this object's claims, and a helper in its occurrence.
@@ -3456,6 +3462,7 @@ export let operating = (
     let space = await spaceOf(store)
     if (!space) throw new Error('This Operator store holds no space')
     await fired(store, space, row, at, {
+      give,
       runner: async (occurrence, ask) => {
         let offered = offerable(await roster(occurrence))
         return toolRunner(recorded(g, occurrence, ask.space), {

@@ -51,7 +51,7 @@ export let begun = (k: At, space: string, person: string) =>
 export let events = async (k: At, space: string, person?: string) => {
   let [lines, asks, updates] = await Promise.all([
     graphed(k, space, { q: '.entry&.channel.name=event&.notice&*' }),
-    graphed(k, space, { q: '.operator_request.channel=event&*' }),
+    graphed(k, space, { q: '.operator_event&*' }),
     graphed(k, space, { q: '.notification&*' }),
   ])
   let root = person && rootOf(space, person)
@@ -59,7 +59,7 @@ export let events = async (k: At, space: string, person?: string) => {
     lines: lines.filter((b) => !root || (b.entry as Comp).session == root)
       .map((b) => String((b.content as Comp).body)),
     asks: asks.filter((b) =>
-      !person || (b.operator_request as Comp).person == person
+      !person || (b.operator_event as Comp).person == person
     ).map((b) => String((b.doc as Comp).body)),
     updates,
   }

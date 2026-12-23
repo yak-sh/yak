@@ -68,7 +68,6 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { decisionRequest } from '@yaks/platform/operator-decisions'
 import { caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
@@ -1066,11 +1065,10 @@ export let approvals = (
       }
       let by = who && who != a.person ? await named(who) : undefined
       let body = outcome(a, came, where, by)
-      if (space) {
-        await store.g.apply([decisionRequest(eid, space, a.person, body)], {
-          trusted: true,
-        })
-      }
+      await store.g.apply([{
+        entity: { eid },
+        operator_approval: { outcome: body },
+      }], { trusted: true })
       return came
     } catch (error) {
       if (

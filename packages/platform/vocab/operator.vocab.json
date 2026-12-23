@@ -133,6 +133,11 @@
           "type": "string",
           "index": true,
           "description": "The escalation (operator_request.raised) the turn that asked it was answering. Where the guest who raised it links their chat account to a member whose role allows it, it is theirs: this approval and its approval_ask decisions are cancelled{}, and its approvers told (yaks.app's operator-escalate.ts `linkedTo`)."
+        },
+        "outcome": {
+          "$id": "urn:uuid:89e97fe2-39d6-4dad-ad2d-9963fa70d6cb",
+          "type": "string",
+          "description": "What came of it once answered, in the words the Operator reads before it goes on (operator-approvals.ts `outcome`)."
         }
       }
     },
@@ -297,13 +302,53 @@
     "operator_joined": {
       "$id": "urn:uuid:46f790c3-7de0-4630-a613-95339459d9a0",
       "component": true,
-      "description": "An event whose words are in a gathering request's (operator-event.ts), so that told again it is not added twice.",
+      "description": "Retired: an event whose words are in a gathering request's, from before events kept their own rows (operator_event).",
       "properties": {
         "request": {
           "$id": "urn:uuid:49f0e5e3-31a7-43a4-9087-a8a49ac6e4bd",
           "type": "string",
           "ref": "entity",
           "death": "keep"
+        }
+      }
+    },
+    "operator_event": {
+      "$id": "urn:uuid:faade42b-8da4-4125-a794-ae2c39a7a674",
+      "component": true,
+      "description": "Something that happened in the space and may need this person, with its words as its doc. Given to their conversation as a turn that decides whether they hear of it (operator-event.ts `tellEvent`).",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:0ea8e5d5-80cb-46b4-a8df-e0ad3587d5a9",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "index": true
+        },
+        "about": {
+          "$id": "urn:uuid:28256e93-bd4b-432c-a1be-8590b8c2eca0",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "What it is about, such as a letter or an app."
+        },
+        "gather": {
+          "$id": "urn:uuid:3699074b-77e2-4b91-ab18-07c7f65ab6c7",
+          "type": "string",
+          "index": true,
+          "description": "What kind of news it is: events of one kind that wait together share a turn."
+        },
+        "after": {
+          "$id": "urn:uuid:e095691d-9617-46ec-bae5-391dee99eb75",
+          "type": "string",
+          "format": "date-time",
+          "description": "When it may be given, while it waits for others of its kind."
+        },
+        "input": {
+          "$id": "urn:uuid:8d0f4a43-d421-45bd-b494-5fe6c2fa15ce",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "The input that gave it to their conversation."
         }
       }
     },
@@ -315,7 +360,7 @@
         "gather": {
           "$id": "urn:uuid:d680e83c-5249-4b4e-aab4-16fdd9ff5382",
           "type": "string",
-          "description": "What kind of news this request gathers: events of one kind share its turn.",
+          "description": "Retired with after: what kind of news the request gathered, now operator_event.gather.",
           "index": true
         },
         "after": {
@@ -824,9 +869,15 @@
           "items": {
             "type": "object",
             "properties": {
-              "text": { "type": "string" },
-              "start": { "type": "integer" },
-              "end": { "type": "integer" }
+              "text": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "end": {
+                "type": "integer"
+              }
             }
           },
           "description": "The pieces the line's words came in, each as the talking model sent it, never merged: its text and, where the model says, where it falls on the call's timeline in milliseconds from the stream's start (@yaks/speech `Fragment`). The line's speaker is `said`; a later display regroups captions from these."
@@ -1421,6 +1472,31 @@
       ],
       "tries": 3,
       "description": "An approval answered as a decision, from the person's Updates or an alert: Approve carries out its act and anything else declines it, as its card or link would (operator-approvals.ts `approvals`)."
+    },
+    "operator_approval_outcome": {
+      "effect": true,
+      "changed": [
+        "operator_approval.outcome"
+      ],
+      "tries": 5,
+      "description": "Give the conversation that asked an approval what came of it."
+    },
+    "operator_event_tell": {
+      "effect": true,
+      "created": [
+        "operator_event"
+      ],
+      "tries": 5,
+      "description": "Give an event that may need its person to their conversation, with the others of its kind that wait (operator-event.ts `tellEvent`)."
+    },
+    "operator_watch_tell": {
+      "effect": true,
+      "target": ".operator_watch !completed",
+      "created": [
+        "operator_watch"
+      ],
+      "tries": 5,
+      "description": "Give the conversation a watch firing is for what changed, with the other firings that wait for it (operator-watches.ts `tellWatch`)."
     }
   }
 }

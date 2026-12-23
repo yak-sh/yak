@@ -6,8 +6,8 @@
 //   conversations): the note is its next words, from the session that sent
 //   them;
 // - another person's conversation in this space, such as their thread in a
-//   room (operator-threads.ts): a request on the `thread` channel, which
-//   wakes it with the note as the sender's thread's words, never its
+//   room (operator-threads.ts): words on the `thread` channel, which
+//   wake it with the note as the sender's thread's words, never its
 //   person's (operator-channels.ts `BY`); its turn holds what a turn on
 //   words from outside does, reads and telling its person, so a note carries
 //   no authority over their tools;
@@ -28,7 +28,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { ownerOf } from '@yaks/platform/operator-access'
 import { withholdsIn } from '@yaks/platform/operator-root'
-import { receive, THREAD } from './operator-channels.ts'
+import { type giving, THREAD } from './operator-channels.ts'
 import { handOff } from './operator-handoff.ts'
 import { threadsOf } from './operator-threads.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -91,6 +91,7 @@ let toThread = async (
   context: ToolContext,
   to: { session: string; person: string },
   say: string,
+  give: ReturnType<typeof giving>,
 ) => {
   let dir = directoryOf(env.STORE)
   let own = await topOf(store.g, context.session)
@@ -102,10 +103,8 @@ let toThread = async (
     threadsOf(store, to.session, false),
   ])
   let named = rooms.flatMap((r) => r.threads).find((t) => t.session == own)
-  await receive(
-    store,
+  let given = await give(
     {
-      space: space.eid,
       person: to.person,
       channel: THREAD,
       about: to.session,
@@ -115,10 +114,13 @@ let toThread = async (
     },
     say,
     {
-      id: derivedEid(`session-send|${context.call.entity.eid}`),
+      entity: { eid: derivedEid(`session-send|${context.call.entity.eid}`) },
       ...await withholdsIn(store.g, context.session),
     },
   )
+  if (!given) {
+    throw refuse('access', 'Whose thread that is has left this space.')
+  }
   return { session: to.session, status: 'queued' }
 }
 
@@ -129,6 +131,7 @@ export let sessionSend = (
   space: Space,
   person: string,
   reach: Reach,
+  give: ReturnType<typeof giving>,
 ): Tool => ({
   name: 'session_send',
   title: 'Send a note to another session',
@@ -212,10 +215,19 @@ export let sessionSend = (
         throw refuse('access', `No session ${id} you may wake.`)
       }
       return answer(
-        await toThread(env, store, space, person, context, {
-          session: top,
-          person: owner.person,
-        }, text),
+        await toThread(
+          env,
+          store,
+          space,
+          person,
+          context,
+          {
+            session: top,
+            person: owner.person,
+          },
+          text,
+          give,
+        ),
       )
     }
     let [sent]: Bundle[] = reach.handoff

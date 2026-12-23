@@ -471,21 +471,46 @@ export let answerOf = async (
   return { ...reply, mark: turn?.mark, given: turn?.given ?? [] }
 }
 
+// How many lines past an input one read takes, looking for its answer.
+let PAGE = 200
+
 /** The first completed reply whose ask read `input`. An ask can finish while
  * newer words wait, and a retry can arrive after later turns have answered.
- * Intermediate prose beside a tool call belongs to the unfinished turn. */
+ * Intermediate prose beside a tool call belongs to the unfinished turn. It
+ * reads on only until it finds the reply, however long the session went on. */
 export let answerFor = async (
-  g: Graph,
+  g: Pick<Graph, 'get' | 'read'>,
   session: Eid,
   input: Eid,
 ): Promise<(Reply & { failed?: true }) | undefined> => {
   let [given] = await g.get([input], ['entry'])
   if (!given || comp(given, 'entry')?.session != session) return
   let seq = seqOf(given)
-  let rows = await g.read(
-    line`.entry.session=${session} .entry.seq>${seq} (.ask|.output|.call) !notice .order=entry.seq ?entry ?ask ?attempt ?interrupted ?output ?call ?reasoning ?exception ?refusal ?content`,
-  )
+  let rows: Bundle[] = []
+  for (let from = seq;;) {
+    let page = await g.read(
+      line`.entry.session=${session} .entry.seq>${from} (.ask|.output|.call) !notice .order=entry.seq .limit=${PAGE} ?entry ?ask ?attempt ?interrupted ?output ?call ?reasoning ?exception ?refusal ?content`,
+    )
+    rows.push(...page)
+    let more = page.length == PAGE
+    let found = await replyAmong(g, rows, session, seq, more)
+    if (found || !more) return found
+    from = seqOf(page.at(-1)!)
+  }
+}
+
+// The reply to the input at `seq` among the lines after it; with `more` of
+// them unread, the newest ask's are not all here yet.
+let replyAmong = async (
+  g: Pick<Graph, 'get'>,
+  rows: Bundle[],
+  session: Eid,
+  seq: number,
+  more: boolean,
+): Promise<(Reply & { failed?: true }) | undefined> => {
+  let newest = more ? rows.findLast((b) => b.ask) : undefined
   let asks = rows.filter((b) =>
+    b != newest &&
     b.ask && b.attempt && attemptState(b) == 'completed' &&
     typeof comp(b, 'ask')?.through == 'string'
   )

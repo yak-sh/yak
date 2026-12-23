@@ -95,7 +95,14 @@ export {
 export { handed } from './help.ts'
 export { type Opening, start, type Starting, starting } from './start.ts'
 export { type Beside, RECALL, recall, type Recalling } from './recall.ts'
-export { inputOf, type Intake, intake, take, taskSession } from './intake.ts'
+export {
+  inputOf,
+  type Intake,
+  intake,
+  itemAt,
+  take,
+  taskSession,
+} from './intake.ts'
 export { admitNext } from './admission.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'

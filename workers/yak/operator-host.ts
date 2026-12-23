@@ -2949,9 +2949,9 @@ export let operatorRequest = async (
   // `#operate`, operator-channels.ts `heardAt`).
   if (
     path == '/operator/receive' &&
-    !(await channels()).TAKING.has(
+    (held.contentApp || !(await channels()).TAKING.has(
       String((args.request as Request | undefined)?.channel),
-    )
+    ))
   ) {
     let intake = {
       ...args.request as Request,
@@ -3000,40 +3000,11 @@ export let operatorRequest = async (
     }
     let [old] = options?.id ? await store.g.get([options.id]) : []
     if (old && !await own(old.entity.eid)) return missing()
-    let ready = async () => {
-      if (intake.channel != 'machine' || old) return
-      let { resumeWaiting } = await import('@yaks/platform/operator-wait')
-      await resumeWaiting(store.g, 'machine', { person }).catch((error) =>
-        caught(error, { request: 'operator machine readiness', space: spaceId })
-      )
-    }
-    // A machine's word about the task a helper runs as there is that
-    // helper's report, and no request (@yaks/platform/operator-machine-helper).
-    if (intake.channel == 'machine' && intake.about && options?.id) {
-      let { machineReport } = await import(
-        '@yaks/platform/operator-machine-helper'
-      )
-      let helper = await machineReport(store, {
-        person,
-        about: String(intake.about),
-        text: String(args.say ?? ''),
-        key: options.id,
-        outcome: typeof args.machineOutcome == 'string'
-          ? args.machineOutcome
-          : undefined,
-      })
-      if (helper) {
-        await ready()
-        await armed()
-        return Response.json({ request: helper })
-      }
-    }
     let { receive } = await channels()
     let id = await elapsed(
       'operator_intake_wait',
       () => receive(store, intake, String(args.say ?? ''), options),
     )
-    await ready()
     await elapsed('operator_arm_wait', async () => await armed())
     return Response.json({
       request: id,

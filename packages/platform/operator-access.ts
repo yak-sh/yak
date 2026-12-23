@@ -35,6 +35,7 @@ const OWNING = [
   'operator_session',
   'operator_request',
   'operator_watch',
+  'operator_event',
   'wake',
   'call',
   'result',
@@ -81,7 +82,8 @@ export let ownerOf = async (
   if (owner?.person && owner.space) return owner
   // A wake is the person's it is set for, in the store's one space.
   let set = (row.wake as { for?: string } | undefined)?.for ??
-    (row.operator_watch as { person?: string } | undefined)?.person
+    (row.operator_watch as { person?: string } | undefined)?.person ??
+    (row.operator_event as { person?: string } | undefined)?.person
   let space = set && await spaceOf(store)
   if (set && space) return { person: set, space }
   // An item is the person's whose session took its words: the input its id
@@ -91,11 +93,13 @@ export let ownerOf = async (
     return ownerOf(store, input.entity.eid, seen)
   }
   // A task is its sessions' owner's, and a deleted wake-up or subscription
-  // the owner's of the requests it fired, when they all agree.
+  // the owner's of what it fired, when they all agree.
   let by = row.task
     ? await sessionsIn(store, open)
     : row.tombstone
-    ? await store.g.read(line`.operator_request.about=${open}`)
+    ? await store.g.read(
+      line`(.operator_request.about=${open}|.intake.item=${open})`,
+    )
     : []
   let owners = await Promise.all(
     by.map((b) => ownerOf(store, b.entity.eid, new Set(seen))),

@@ -1155,11 +1155,11 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-notes`, `operator-words`, `operator-source`, `operator-start`,
   `operator-brief`, `operator-handoff`, `operator-memory`, `operator-replies`,
   `operator-safety`, `operator-odd`, `operator-route`, `operator-sent`,
-  `operator-settle`, `operator-wait`, `operator-watches`, `operator-tasks`,
-  `operator-task-text`, `operator-update-title`, `operator-file-marks`,
-  `operator-machine`, `operator-machine-helper`, `operator-decisions`,
-  `operator-alerts`, `operator-push`, `operator-schedule-move`,
-  `operator-escalation-move`, `build-queue`.
+  `operator-settle`, `operator-wait`, `operator-watches`, `operator-given`,
+  `operator-tasks`, `operator-task-text`, `operator-update-title`,
+  `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
+  `operator-decisions`, `operator-alerts`, `operator-push`,
+  `operator-schedule-move`, `operator-escalation-move`, `build-queue`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
   `person-said`, `visitor-chat`, `visitor-stream`.

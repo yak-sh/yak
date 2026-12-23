@@ -254,8 +254,7 @@ await updating(store, held, {
   choice: ESCALATION.take,
 })
 await service.drain()
-let [raised] = await store.g.read('.operator_request.channel=escalated&*')
-let request = raised.operator_request as Record<string, unknown>
+let [raised] = await store.g.read('.channel.name=escalated&.intake&*')
 let entries = (session: string) =>
   store.g.read(q`.entry.session=${session}&.order=entry.seq&*`)
 let noteOf = async () =>
@@ -283,23 +282,17 @@ test('what is raised waits in the Updates of who may answer it, and starts no tu
   equal(raisedAsks.length > 0, true)
 })
 
-test("the writer's conversation raises what needs the person with the person's own conversation, as a request of the Operator's own words", async () => {
+test("the writer's conversation raises what needs the person with the person's own conversation, as the Operator's own words", () => {
   assert(writer && writer != person)
-  assertEquals(request.person, person)
-  assertEquals(request.from, theirs)
-  assertEquals(request.about, reached)
-  assertEquals(request.session, mine)
+  assertEquals((raised.intake as { item: string }).item, copy.entity.eid)
+  assertEquals((raised.entry as { session: string }).session, mine)
+  let { from, about } = copy.escalation as Record<string, unknown>
+  assertEquals([from, about], [theirs, reached])
   assertEquals(
-    raised.doc,
-    {
-      title: 'Dr Alvarez proposes Tuesday at 3 for the checkup.',
-      body: 'Dr Alvarez proposes Tuesday at 3 for the checkup.',
-    },
+    (raised.content as { body: string }).body,
+    'Dr Alvarez proposes Tuesday at 3 for the checkup.',
   )
-  let [line] = await store.g.get([
-    derivedEid('operator-input|' + raised.entity.eid),
-  ])
-  assert(line.system, 'drawn as the Operator’s own words, not the person’s')
+  assert(raised.system, 'drawn as the Operator’s own words, not the person’s')
 })
 
 test("each side's words name where they came from", async () => {
@@ -393,7 +386,7 @@ test('a conversation raises only on a reply of its own, and answers only what wa
   await assertRejects(
     async () =>
       await escalationAnswer(store, ctx, space).run(
-        { escalation: raised.entity.eid, say: 'Anything' },
+        { escalation: copy.entity.eid, say: 'Anything' },
         as(theirs),
       ),
     Error,
@@ -1014,7 +1007,7 @@ test("the platform's admin settles an escalation nobody took up with a note, clo
   equal(await listed(admin), false)
 })
 
-test('a turn answers the request its newest words came in, and none where they kept none', async () => {
+test('a turn answers what its newest words came in or are about, and nothing where they named none', async () => {
   let session = crypto.randomUUID(), item = crypto.randomUUID()
   let raised = crypto.randomUUID()
   await store.g.apply([
@@ -1054,6 +1047,21 @@ test('a turn answers the request its newest words came in, and none where they k
     { trusted: true },
   )
   equal(await answeringAt(store, session), undefined)
+  await store.g.apply(
+    intake({
+      session,
+      id: crypto.randomUUID(),
+      item: copy.entity.eid,
+      by: eid,
+      body: 'She asks for Friday.',
+      channel: { name: 'escalated' },
+    }),
+    { trusted: true },
+  )
+  equal(
+    (await answeringAt(store, session))?.raised,
+    (copy.escalation as { raised: string }).raised,
+  )
 })
 
 test("what was raised in the Operator's old word moves whole to @yaks/session's, once", async () => {

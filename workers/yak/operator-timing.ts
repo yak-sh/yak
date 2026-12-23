@@ -5,6 +5,7 @@ import {
   turnRows,
 } from '@yaks/platform/operator-timing'
 import { minted } from '@yaks/graph/identity'
+import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
 import { background, caught } from '@yaks/workerd/defects'
@@ -173,7 +174,11 @@ export let partOf = (
   space?: string,
   session?: string,
 ): Turn | undefined => {
-  let turn = (row?.intake as Comp | undefined)?.item ?? row?.entity.eid
+  // An item that did not name its input is only what the words are about.
+  let item = (row?.intake as Comp | undefined)?.item
+  let turn = typeof item == 'string' && inputOf(item) == row!.entity.eid
+    ? item
+    : row?.entity.eid
   return typeof turn == 'string' && minted(turn)
     ? { turn, space, session }
     : undefined

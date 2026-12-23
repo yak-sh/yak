@@ -12,6 +12,7 @@
     "./conversation": "./conversation.ts",
     "./scrub": "./scrub.ts",
     "./intake": "./intake.ts",
+    "./answer": "./answer.ts",
     "./escalate": "./escalate.ts",
     "./service": "./service.ts",
     "./routes": "./routes.ts",

@@ -2,8 +2,8 @@
 // (operator_remove): the row, and everything that exists only because of it.
 // A task takes its comments, the sessions it contains and their lines; a
 // conversation its own lines (a fork's, not those it inherits); a wake-up or
-// subscription the requests it fired; a request what it told them in their
-// Updates and the line its words were taken in as; a line the person's words
+// subscription the requests and lines it fired; a request what it told them in
+// their Updates; an item the line its words were taken in as; a line the words
 // it took in, which would otherwise be drawn again as words arriving.
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
@@ -31,7 +31,10 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
       ...await g.read(line`.context_output.source=${eid}`),
       ...links,
       ...row?.session ? await g.read(line`.entry.session=${eid}`) : [],
-      ...row?.operator_request ? await g.read(line`.intake.item=${eid}`) : [],
+      // A line is no item, but an approval is one its outcome names.
+      ...row?.entry && !row.decision
+        ? []
+        : await g.read(line`.intake.item=${eid}`),
     ].map((b) => b.entity.eid)
     let item = (row?.intake as { item?: string } | undefined)?.item
     let [words] = item ? await g.get([item], ['operator_request']) : []

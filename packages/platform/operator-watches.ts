@@ -1,15 +1,7 @@
-import {
-  type Bundle,
-  composed,
-  derivedEid,
-  type Graph,
-  type Plugin,
-} from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
-import { inputOf } from '@yaks/session'
+import { type Bundle, composed, type Graph, type Plugin } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { type Occurrence, occurrenceOf, type Wake, watchOf } from '@yaks/wake'
+import { type Give, together } from './operator-given.ts'
 
 type Watch = { person: string; target?: string; input?: string }
 type Firing = Bundle & {
@@ -80,13 +72,9 @@ export let watchRecords = (
   }]
 }
 
-/** Each conversation and authority gets its own digest. */
-export let watchBatches = (events: Firing[]) =>
-  Map.groupBy(
-    events,
-    ({ operator_watch: w, heard }) =>
-      JSON.stringify([w.person, w.target ?? '', !!heard]),
-  )
+// Each conversation and authority gets its own digest.
+let batchOf = ({ operator_watch: w, heard }: Firing) =>
+  JSON.stringify([w.person, w.target ?? '', !!heard])
 
 let digestLine = (event: Firing) => {
   let text = `${event.doc.title} ${event.doc.body}`.replace(/\s+/g, ' ').trim()
@@ -94,60 +82,37 @@ let digestLine = (event: Firing) => {
   return `- ${summary} [Watch firing](#${event.entity.eid})`
 }
 
-let batch = (space: string, events: Firing[]): Bundle[] => {
-  let first = events[0]
-  let id = derivedEid(
-    'operator-watch-batch|' + events.map((e) => e.entity.eid).join('|'),
-  )
-  return [
-    {
-      entity: { eid: id },
-      operator_request: {
-        space,
-        person: first.operator_watch.person,
-        channel: 'subscription',
-        about: first.occurrence.wake,
-        ...first.operator_watch.target
-          ? { resume: first.operator_watch.target }
-          : {},
-      },
-      doc: { title: WATCHED, body: events.map(digestLine).join('\n') },
-      ...first.heard ? { heard: {} } : {},
-    },
-    ...events.map((event) => ({
-      entity: event.entity,
-      operator_watch: { input: inputOf(id) },
-      $was: { operator_watch: { input: token(undefined) } },
-    })),
-  ]
-}
-
-/** Commit each request with the links from all its firings. A competing
- * drain that won the same events settles them for both callers. */
-export let deliverWatches = async (
-  g: Pick<Graph, 'read' | 'apply'>,
-  space: () => string | undefined | Promise<string | undefined>,
+/** Give the conversation a firing is for its words, with every other firing
+ * that waits for the same one (the `operator_watch_tell` effect). */
+export let tellWatch = async (
+  g: Pick<Graph, 'read' | 'get'>,
+  eid: string,
+  give: Give,
 ) => {
-  let pending = (await g.read(
-    '.operator_watch&!operator_watch.input&!completed&.order=entity.eid&*',
-  )) as Firing[]
-  if (!pending.length) return
-  let id = await space()
-  if (!id) throw new Error('This Operator store holds no space')
-  for (let events of watchBatches(pending).values()) {
-    while (events.length) {
-      try {
-        await g.apply(batch(id, events), { trusted: true })
-        break
-      } catch (error) {
-        if (!(error instanceof Stale) || error.comp != 'operator_watch') {
-          throw error
-        }
-        let ids = events.map((event) => event.entity.eid)
-        events = (await g.read(
-          line`.entity.eid=${ids}&.operator_watch&!operator_watch.input&!completed&.order=entity.eid&*`,
-        )) as Firing[]
-      }
-    }
-  }
+  let [row] = await g.get([eid]) as Firing[]
+  if (!row?.operator_watch || !row.occurrence) return
+  let { person } = row.operator_watch
+  let mine = batchOf(row)
+  await together(
+    'operator_watch',
+    'operator-watch-batch',
+    async () =>
+      (await g.read(
+        line`.operator_watch.person=${person}&!operator_watch.input&!completed&.order=entity.eid&*`,
+      ) as Firing[]).filter((b) => batchOf(b) == mine),
+    ([first, ...more], id, links) =>
+      give(
+        {
+          person,
+          channel: 'subscription',
+          about: first.occurrence.wake,
+          ...first.operator_watch.target
+            ? { resume: first.operator_watch.target }
+            : {},
+        },
+        [first, ...more].map(digestLine).join('\n'),
+        { entity: { eid: id }, ...first.heard ? { heard: {} } : {} },
+        links,
+      ),
+  )
 }

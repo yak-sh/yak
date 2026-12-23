@@ -4,6 +4,7 @@ import { line } from '@yaks/query'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy } from './operator-access.ts'
 import { spaceOf, type Store } from './operator-root.ts'
+import type { Give } from './operator-given.ts'
 import { conversationTask, taskPart } from './task-rows.ts'
 
 export let conversationTasks = (links: Bundle[]) =>
@@ -128,6 +129,7 @@ let instruction =
 export let reviewTasks = async (
   store: Store,
   owner: (space: string) => Promise<string | undefined>,
+  give: Give,
   now = Date.now(),
 ): Promise<number | null> => {
   let { g, marks } = store
@@ -148,7 +150,7 @@ export let reviewTasks = async (
     let visible = await reader.get(fresh, ['task', 'blocked', 'decision'])
     let work = visible.filter(ready).map((b) => b.entity.eid).sort()
     if (marks.get(NEXT) != next) return Number(marks.get(NEXT))
-    if (work.length) await requestReview(g, space, person, next, work)
+    if (work.length) await askReview(give, space, person, next, work)
   }
   if (marks.get(NEXT) == next) {
     marks.set(SEEN, JSON.stringify(ids))
@@ -157,24 +159,21 @@ export let reviewTasks = async (
   return null
 }
 
-let requestReview = async (
-  g: Graph,
+let askReview = (
+  give: Give,
   space: string,
   person: string,
   next: string | undefined,
   ids: string[],
-) => {
-  let eid = derivedEid(
-    JSON.stringify(['operator-tasks', space, person, next, ids]),
-  )
-  if ((await g.get([eid], ['operator_request'])).length) return
-  await g.apply([{
-    entity: { eid },
-    operator_request: { person, space, channel: 'tasks' },
-    doc: {
-      title: 'Review open tasks',
-      body: [instruction, ...ids.map((id) => `[Task](#${id})`)].join('\n'),
+) =>
+  give(
+    { person, channel: 'tasks' },
+    [instruction, ...ids.map((id) => `[Task](#${id})`)].join('\n'),
+    {
+      entity: {
+        eid: derivedEid(
+          JSON.stringify(['operator-tasks', space, person, next, ids]),
+        ),
+      },
     },
-    $actor: { by: space },
-  }], { trusted: true })
-}
+  )

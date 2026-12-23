@@ -4,11 +4,12 @@ import { compares, line, parse } from '@yaks/query'
 import { type Occurrence, type Wake, type Watch, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
+import { answerFor } from '@yaks/session/answer'
 import { passes, worded as spoken } from '@yaks/session/turn'
 import { summary } from './dashboard.ts'
 import type { Standing } from './work-standing.ts'
 import { WATCHED } from './operator-watches.ts'
-import { scheduledText } from './operator-source.ts'
+import { cameBy, scheduledText } from './operator-source.ts'
 
 /** The full record behind a source link in a standing brief or watch input. */
 export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
@@ -314,13 +315,63 @@ let reports = (
   })
 }
 
+// What the platform gave a person's conversation, by the channel it came on,
+// and what each is called where its words are not.
+let GIVEN: Record<string, string | undefined> = {
+  wake: scheduledText('wake'),
+  subscription: scheduledText('subscription'),
+  decision: 'Answer to your question',
+  tasks: 'Review open tasks',
+  machine: undefined,
+}
+
+// Work the platform started in the person's conversation, with its answer.
+// Older words came in a request, which lists them itself.
+let started = async (
+  g: Pick<Graph, 'read' | 'get'>,
+  rows: Bundle[],
+): Promise<ActivityItem[]> => {
+  let items = rows.flatMap((b) => text(comp(b, 'intake').item) ?? [])
+  let requests = new Set(
+    (items.length ? await g.get(items, ['operator_request']) : [])
+      .filter((b) => b.operator_request).map((b) => b.entity.eid),
+  )
+  let mine = rows.filter((b) => !requests.has(String(comp(b, 'intake').item)))
+  let found = await Promise.all(mine.map(async (row) => {
+    let session = String(comp(row, 'entry').session)
+    let answer = await answerFor(g, session, row.entity.eid)
+    if (answer && passes(answer.text)) return []
+    let status = answer
+      ? undefined
+      : comp((await g.get([session], ['session']))[0] ?? row, 'session').status
+    let standing: Standing = answer?.failed
+      ? 'failed'
+      : answer
+      ? 'done'
+      : status == 'pending' || status == 'running'
+      ? 'running'
+      : 'failed'
+    let detail = standing == 'done' ? answer!.text : undefined
+    let title = GIVEN[cameBy(row).name ?? ''] ??
+      text(comp(row, 'content').body)?.split('\n')[0].slice(0, 160)
+    return [item(row, {
+      ...told(title, 'A request', detail),
+      at: text(comp(row, 'created').at),
+      standing,
+      detail,
+      open: session,
+    })]
+  }))
+  return found.flat()
+}
+
 /** The Operator's work as the person who owns it reads it. Each item opens
  * its outcome or keeps the text of its own receipt. */
 export let operatorActivity = async (
   g: Pick<Graph, 'read' | 'get'>,
   person: string,
 ): Promise<Activity> => {
-  let [watches, runs, deliveries, requests, waits] = await Promise.all([
+  let [watches, runs, deliveries, requests, waits, given] = await Promise.all([
     g.read(
       line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=doc.title,wake,watch.query,watch.record_only,call.args`,
     ),
@@ -335,6 +386,11 @@ export let operatorActivity = async (
     ),
     g.read(
       line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
+    ),
+    g.read(
+      line`.channel.name=${
+        Object.keys(GIVEN)
+      }&.system&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
     ),
   ])
   let ids = requests.map((b) => b.entity.eid)
@@ -388,6 +444,7 @@ export let operatorActivity = async (
       )
     ).filter((row) => row != undefined),
     ...reports(deliveries, helper, reply),
+    ...await started(g, given),
     ...requests.flatMap((row) => {
       let answer = answered.get(row.entity.eid)
       let failed = row.failed || answer?.failed

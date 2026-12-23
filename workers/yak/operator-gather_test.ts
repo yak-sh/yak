@@ -1,4 +1,4 @@
-// A burst of news gathers into one request, so it costs one turn.
+// A burst of news is given together, so it costs one turn.
 import { equal, ok, test } from '@yaks/testing'
 import { system } from '@yaks/fp'
 import { GATHER } from '@yaks/platform/operator-event'
@@ -48,13 +48,19 @@ let service = operatorService(
   }),
   operatorMemory(undefined, { clock: time }),
 )
+// The space this store is, as its first session names it.
+await service.store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  session: {},
+  operator_session: { person, space },
+}], { trusted: true })
 let note = (words: string) =>
   told(
     service.store,
     p.env,
     space,
     { id: words, to: person, words, needs: true, gather: 'feedback' },
-    // What may need the person starts a request, never a line in a
+    // What may need the person is kept as an event, never a line in a
     // conversation begun here.
     () => Promise.reject(new Error('no conversation begins here')),
   )

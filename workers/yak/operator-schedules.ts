@@ -4,7 +4,7 @@
 // it fires, and only they list and cancel it. The store's alarm fires them
 // (operator-store.ts `drain`). What a firing asks is @yaks/wake's `wake_run`,
 // run here: the wake's note reaches the conversation that set
-// it (`wake.target`, operator-channels.ts `operator_receive`), a call
+// it (`wake.target`, operator-channels.ts `hear`), a call
 // runs with no model turn (@yaks/wake/run), and a brief starts a fresh helper
 // given the call's outcome. A wake set in a turn someone else's words may
 // have steered (operator-approvals.ts `steering`) is `heard`, and so is what
@@ -38,7 +38,9 @@ import {
 import { run } from '@yaks/wake/run'
 import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
-import { type Ask, fire, receive } from './operator-channels.ts'
+import { type Ask, fire } from './operator-channels.ts'
+import type { Give } from '@yaks/platform/operator-given'
+import { inputOf } from '@yaks/session/intake'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { whoseOf, withholdsIn } from '@yaks/platform/operator-root'
 import type { Withholds } from '@yaks/model'
@@ -491,11 +493,12 @@ let failed = async (
   row: Bundle,
   text: string,
   error: string,
+  give: Give,
 ) => {
   let ask = row.operator_session as Ask
   let wake = (row.occurrence as { wake: string }).wake
   let id = derivedEid(`operator-work-failed|${row.entity.eid}`)
-  if ((await store.g.get([id]))[0]) return
+  if ((await store.g.get([inputOf(id)], ['entry']))[0]?.entry) return
   let [set] = await store.g.get([wake])
   defect(new Error(`Scheduled Operator work failed: ${error}`), {
     request: 'operator scheduled work',
@@ -503,16 +506,14 @@ let failed = async (
     run: row.entity.eid,
     space: ask.space,
   })
-  await receive(
-    store,
-    {
-      space: ask.space,
-      person: ask.person,
-      channel: 'wake',
-      about: wake,
-    },
+  await give(
+    { person: ask.person, channel: 'wake', about: wake },
     `Scheduled work ${row.entity.eid} failed. Find the cause and recover it.\n\n${text}`,
-    { id, heard: !!set?.heard, withholds: ask.withholds },
+    {
+      entity: { eid: id },
+      ...set?.heard ? { heard: {} } : {},
+      ...ask.withholds ? { withholds: ask.withholds } : {},
+    },
   )
 }
 
@@ -524,13 +525,14 @@ export let finished = async (
   store: OperatorStore,
   row: Bundle,
   text: string,
+  give: Give,
   error?: string,
 ) => {
   let { g } = store
   let [current] = await g.get([row.entity.eid])
   if (!current?.occurrence || current.completed || current.failed) return
   error ??= (current.occurrence as { error?: string }).error
-  if (error) await failed(store, current, text, error)
+  if (error) await failed(store, current, text, error, give)
   await g.apply([
     {
       entity: row.entity,
@@ -557,6 +559,8 @@ export type Capabilities = {
     brief: string,
     heard: boolean,
   ) => Promise<void>
+  /** gives the person's conversation the wake's words */
+  give: Give
 }
 
 /** What an occurrence of a `heard` wake reads first, so its call, a script
@@ -605,7 +609,8 @@ export let fired = async (
         JSON.stringify(watch.args ?? {})
       } answers differently now.\n${watch.changes ?? ''}`
       : watch?.changes ?? ''
-    await fire(store, space, row, watch ? 'subscription' : 'wake', at, changes)
+    let channel = watch ? 'subscription' : 'wake'
+    await fire(capabilities.give, row, channel, at, changes)
     return
   }
   let heard = !!row.heard
@@ -626,9 +631,9 @@ export let fired = async (
   let outcome = row.call
     ? `Call outcome${error ? ' (failed)' : ''}:\n${text}`
     : ''
-  await fire(store, space, row, 'wake', at, outcome)
+  await fire(capabilities.give, row, 'wake', at, outcome)
   let [current] = await store.g.get([occurrence])
-  if (error) await failed(store, current, text, error)
+  if (error) await failed(store, current, text, error, capabilities.give)
   if (wake.brief) {
     let brief = `${wake.brief}\n\nScheduled occurrence: ${at}`
     try {
@@ -644,5 +649,5 @@ export let fired = async (
       text = `The scheduled helper could not start: ${error}`
     }
   }
-  await finished(store, current, text, error)
+  await finished(store, current, text, capabilities.give, error)
 }

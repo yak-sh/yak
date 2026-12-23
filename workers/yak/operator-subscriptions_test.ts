@@ -17,7 +17,6 @@ import { ownCommits, watchRecords } from '@yaks/platform/operator-watches'
 import { SOON, tick, wakeOf } from '@yaks/wake'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorStore } from './operator-store.ts'
-import { inputOf } from '@yaks/session'
 import { operatorContext } from './operator.ts'
 import { seatsAs } from './people.ts'
 import { present } from './whereabouts.ts'
@@ -178,7 +177,7 @@ let ask = async (say: string) => {
   await receive(store, { space: eid, person, channel: 'chat' }, say)
   await service.drain()
 }
-let fired = () => store.g.read('.operator_request.channel=subscription&*')
+let fired = () => store.g.read('.channel.name=subscription&.intake&*')
 // An app told the Operator of a commit (build.ts `HEARD`), a beat ago, so
 // the store's alarm comes to each subscription over the space now.
 let look = async () => {
@@ -197,8 +196,7 @@ let hearing = await meeting('Budget hearing: Monday at 6')
 await meeting('Road millage: Thursday at 8', road)
 await look()
 let [request] = await fired()
-let [firingInput] = await store.g.get([inputOf(request.entity.eid)])
-let firedSession = (request.operator_request as { session: string }).session
+let firedSession = (request.entry as { session: string }).session
 let wakeResults = await store.g.read(
   line`.entry.session=${firedSession}&.result&*`,
 )
@@ -241,7 +239,7 @@ let firedFor = async (sub: { entity: { eid: string } }) => {
   let inputs = new Set(
     events.map((e) => (e.operator_watch as { input: string }).input),
   )
-  return (await fired()).filter((r) => inputs.has(inputOf(r.entity.eid)))
+  return (await fired()).filter((r) => inputs.has(r.entity.eid))
 }
 await ask('Watch the meetings graph_query answers')
 let [byQuery] = await store.g.read('.watch.tool=graph_query&*')
@@ -306,11 +304,9 @@ test('subscription_set reads the query as the person, and what it answers now is
 })
 
 test("a change in the query's rows is one turn with what changed, which tells them in their Updates", () => {
-  let asking = request.operator_request as Record<string, unknown>
-  assertEquals(asking.person, person)
-  assertEquals(asking.about, sub.entity.eid)
-  assertEquals((firingInput.created as { by: string }).by, eid)
-  assertEquals(firingInput.system, {})
+  assertEquals((request.intake as { item: string }).item, sub.entity.eid)
+  assertEquals((request.created as { by: string }).by, eid)
+  assertEquals(request.system, {})
   let said = JSON.stringify(request)
   assertStringIncludes(said, 'What changed (1 new, 1 changed)')
   assertStringIncludes(said, 'Budget hearing')
@@ -497,13 +493,15 @@ test('a burst shares one input across action watches and leaves record-only acti
   await look()
   assertEquals((await fired()).length, before + 1)
   let digest = (await firedFor(byQuery)).find((r) =>
-    JSON.stringify(r.doc).includes('Transit board')
+    JSON.stringify(r.content).includes('Transit board')
   )!
-  let input = inputOf(digest.entity.eid)
+  let input = digest.entity.eid
   let sources = await store.g.read(line`.operator_watch.input=${input}&*`)
   assertEquals(sources.length, 2)
   assertEquals(
-    sources.every((row) => JSON.stringify(digest.doc).includes(row.entity.eid)),
+    sources.every((row) =>
+      JSON.stringify(digest.content).includes(row.entity.eid)
+    ),
     true,
   )
   let [saved] = await store.g.read(
