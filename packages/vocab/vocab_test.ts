@@ -852,6 +852,20 @@ test('a word has one home across documents', () => {
   )
 })
 
+test('one namespace saying a word again under its identity says one word', () => {
+  let $id = `urn:uuid:${crypto.randomUUID()}`
+  let room = { $id, component: true, type: 'object' } as const
+  let stored = {
+    $id: 'urn:uuid:146f1fca-6f6a-45d3-8eec-450799f772c7',
+    label: '@a/game',
+    $defs: { room: { ...room, description: 'as stored' } },
+  }
+  let imported = { $id: stored.$id, $defs: { room } }
+  let v = loadVocab([stored, imported])
+  assertEquals(v.all, ['room'])
+  assertEquals(v.comp('room')?.description, 'as stored')
+})
+
 // The spine's case: a plugin keeps a property beside every entity without
 // declaring a second `entity`.
 let spine: VocabDoc = {

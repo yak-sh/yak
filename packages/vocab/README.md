@@ -489,9 +489,11 @@ equal(v.word(id), { comp: 'book' })
 Two namespaces may declare one label. Each is then a word of its own, held under
 its full label, the namespace's label, a colon and the word
 (`yourname/trip:cost`), or under its identity where its namespace has no label.
-A label one namespace declares twice, or that words with no identity share, is
-refused, as are two properties of one label on one component. A word with no
-`$id` is held under its label.
+A word one namespace declares again under the same identity is one word, and the
+first declaration is kept: a page may read a package's words from its store and
+import the package too. Otherwise a label one namespace declares twice, or that
+words with no identity share, is refused, as are two properties of one label on
+one component. A word with no `$id` is held under its label.
 
 ### Reading in a namespace
 

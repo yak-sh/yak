@@ -37,6 +37,7 @@ import {
   idOf,
   namespaceOf,
   namespaces,
+  restates,
 } from './namespace.ts'
 import { Ambiguous, Unknown } from './names.ts'
 import { type Named, type Reader, reading } from './reading.ts'
@@ -1414,7 +1415,10 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
         continue
       }
       let ns = namespaceOf(doc, schema.label ?? doc.label)
-      declared.set(name, [...declared.get(name) ?? [], { schema, ns }])
+      let had = declared.get(name) ?? []
+      // The first declaration read is the one kept.
+      if (had.some((d) => restates(d, { schema, ns }))) continue
+      declared.set(name, [...had, { schema, ns }])
     }
   }
   let defs: Record<string, PropSchema> = {}

@@ -126,6 +126,14 @@ export let fullLabel = (
   id?: string,
 ): string | undefined => ns?.label ? `${ns.label}:${label}` : id
 
+// Whether `b` is `a` said again: one identity, from one namespace. That is one
+// word, as where a page reads a package's words from its store and from the
+// package it imports, which releases already published do.
+export let restates = (a: Declared, b: Declared): boolean => {
+  let id = idOf(a.schema.$id)
+  return !!id && id == idOf(b.schema.$id) && same(a.ns, b.ns)
+}
+
 // The names the declarations of one label are held under. One declaration is
 // held under its label. Several are several words when each has an identity of
 // its own and comes from a namespace of its own, and each is held under its
