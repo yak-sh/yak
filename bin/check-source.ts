@@ -79,16 +79,23 @@ export let check = async (
   roots: string[],
   late: Promise<unknown> = new Promise(() => {}),
 ): Promise<Checked> => {
+  let over = false
+  let out = late.then(() => {
+    over = true
+  })
   try {
     let opened = api.updateSnapshot({ openProjects: [config] })
     opened.catch(() => {})
-    let snapshot = await Promise.race([opened, late.then(() => undefined)])
+    let snapshot = await Promise.race([opened, out])
     if (!snapshot) return { found: [], left: roots }
     let project = snapshot.getProject(config)
     if (!project) throw new Error(`Cannot open native type project ${config}`)
     return await diagnostics(project.program, roots, late)
   } finally {
-    await api.close()
+    // A busy compiler answers a close only once its work is done.
+    let closed = api.close()
+    if (over) closed.catch(() => {})
+    else await closed
   }
 }
 
@@ -134,4 +141,6 @@ if (import.meta.main) {
     console.log(found.map((d) => format(d)).join('\n'))
     Deno.exitCode = 1
   }
+  // Out of time, the compiler is still at work: its caller ends it.
+  if (left.length) Deno.exit()
 }

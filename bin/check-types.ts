@@ -556,7 +556,6 @@ let execute = async (
   command: string,
   args: string[],
   env?: Record<string, string>,
-  abort?: AbortSignal,
 ) => {
   let { success, stdout, stderr, signal } = await new Deno.Command(
     command,
@@ -564,12 +563,11 @@ let execute = async (
       args,
       env,
       cwd: CHECKOUT,
-      signal: abort,
       stdout: 'piped',
       stderr: 'piped',
     },
   ).output()
-  if (signal && !abort?.aborted) {
+  if (signal) {
     throw new Error(`${command} ${args.join(' ')} stopped by ${signal}`)
   }
   let text = new TextDecoder()
@@ -617,27 +615,59 @@ let compile = compiler(async (args, env) => {
 
 // The API host inherits the same Go budget as the command-line compiler.
 // It asks the native program for diagnostics only in the selected sources.
-// It stops itself at `until`; one still opening its project then is ended.
-let source = (args: string[], until?: number) =>
-  compiler(
-    (args, env) =>
-      execute(
-        Deno.execPath(),
-        [
-          'run',
-          '--no-lock',
-          '-A',
-          `${CHECKOUT}/bin/check-source.ts`,
-          ...until == undefined ? [] : [`--until=${until}`],
-          ...args,
-        ],
-        env,
-        until == undefined
-          ? undefined
-          : AbortSignal.timeout(Math.max(0, until + 500 - Date.now())),
-      ),
-    Deno.env.toObject(),
-  )(args)
+let source = (args: string[], until?: number) => {
+  let host = [
+    'run',
+    '--no-lock',
+    '-A',
+    `${CHECKOUT}/bin/check-source.ts`,
+    ...until == undefined ? [] : [`--until=${until}`],
+  ]
+  let env = Deno.env.toObject()
+  return until == undefined
+    ? compiler((args, env) => output([...host, ...args], env), env)(args)
+    // A check with a deadline is short, and takes more of the computer for it.
+    : compiler(
+      (args, env) => bounded([...host, ...args], env, until),
+      { GOMAXPROCS: '4', ...env },
+    )(args)
+}
+
+/** Runs `deno` until shortly past `until`, in a process group of its own that
+ * ends when it does: a busy compiler outlives the host that started it, and
+ * holds its output open. */
+let bounded = async (
+  args: string[],
+  env: Record<string, string>,
+  until: number,
+) => {
+  let child = new Deno.Command(Deno.execPath(), {
+    args,
+    env,
+    cwd: CHECKOUT,
+    detached: true,
+    stdin: 'null',
+    stdout: 'piped',
+    stderr: 'piped',
+  }).spawn()
+  let end = () => {
+    try {
+      Deno.kill(-child.pid, 'SIGKILL')
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e
+    }
+  }
+  let timer = setTimeout(end, Math.max(0, until + 500 - Date.now()))
+  let said = Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ])
+  let { success } = await child.status
+  clearTimeout(timer)
+  end()
+  let [out, err] = await said
+  return { success, out, err }
+}
 
 /** Writes each example of `roots` beside its page, and names them. */
 let examples = async (roots: string[]) =>
@@ -919,7 +949,11 @@ let program = async (
     if (!tsc.success && !tsc.out && late) unchecked = new Set(left)
     if (unchecked.size) {
       console.error(
-        `types: ${unchecked.size} of ${left.length} modules out of time, left to CI`,
+        `types: out of time for ${
+          unchecked.size > 3
+            ? `${unchecked.size} of ${left.length} modules`
+            : [...unchecked].join(', ')
+        }, left to CI`,
       )
     } else if (!tsc.success && !/error TS/.test(tsc.out)) {
       console.error(tsc.out, tsc.err)
@@ -1029,7 +1063,18 @@ export let types = async (
     until != undefined,
   )
   if (left) console.error(`types: ${left} farther modules left to CI`)
-  return await check(roots, hosted, run, survey, false, preact, until)
+  if (until == undefined) {
+    return await check(roots, hosted, run, survey, false, preact)
+  }
+  // The changed modules are a program of their own: their importers bring in
+  // many times as much to parse, and would spend the time before either is
+  // checked.
+  let own = roots.filter((r) => changed.includes(r))
+  let rest = roots.filter((r) => !changed.includes(r))
+  return await check(own, hosted, run, survey, false, [], until) &&
+    (Date.now() < until
+      ? await check(rest, [], run, survey, false, [], until)
+      : (console.error(`types: ${rest.length} importers left to CI`), true))
 }
 
 if (import.meta.main) {

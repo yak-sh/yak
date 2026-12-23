@@ -355,6 +355,18 @@ export let stalled = (
     wall - progress.wall >= Math.max(60_000, 2 * limit)
 }
 
+/// hung({ phase: 'testing', at: 5_000 }, 6_200) -> true
+/// hung({ phase: 'testing', at: 5_000 }, 5_300) -> false
+/// hung({ phase: 'loading', at: 5_000 }, 9_000) -> false
+/** Whether what a run's deadline ended was a test that would not end, by the
+ * runtime's own time: that is a failure to report. A file still loading, or a
+ * test just begun, is work left to CI. */
+export let hung = (
+  { phase, at }: Pick<Progress, 'phase' | 'at'>,
+  now: number,
+  limit = 1_000,
+) => phase == 'testing' && now - at >= limit
+
 /** Each chunk `stream` says, kept in `into` as it passes. */
 export async function* kept(
   stream: AsyncIterable<Uint8Array>,
@@ -843,8 +855,9 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let say = (i: number, status?: Deno.CommandStatus, reportedPart = false) => {
     if (progress[i].done) return
     progress[i].done = true
-    // One the deadline ended has only what failed before it to say.
-    if (late && !progress[i].failed.length) return
+    // One the deadline ended has only its failures to say, a test that would
+    // not end among them.
+    if (late && !progress[i].failed.length && !stopped.has(i)) return
     let ok = status?.success ?? false
     // A runtime that died (out of memory, say) never listed its failures.
     let [out, err] = recent(i)
@@ -857,7 +870,10 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       report(Deno.stderr, bytes(heard[i].err))
     } else if (!ok && !reportedPart) red(out, err, why)
     if (cut) {
-      let said = named(progress[i], ending && i != stuck)
+      let said = named(
+        progress[i],
+        ending && i != stuck && !stopped.has(i),
+      )
       report(Deno.stdout, new TextEncoder().encode(said))
     }
     if (!ok) failed.push(why)
@@ -878,6 +894,8 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let parent = Deno.ppid
   let ending = false
   let late = false
+  // The platforms the deadline ended on a test that would not end.
+  let stopped = new Set<number>()
   // The platform that stalled, when that is why the run is ending.
   let stuck: number | undefined
   // Ends the run: every platform ends, then each says what it said, so the
@@ -889,7 +907,12 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     if (why) {
       console.error(why)
       failed.push(why)
-    } else late = true
+    } else {
+      late = true
+      for (let [i, p] of progress.entries()) {
+        if (!p.done && hung(p, p.now())) stopped.add(i)
+      }
+    }
     // runTestCommands starts this coordinator as a session leader. End its
     // whole process group, including test-spawned descendants, but this
     // process, which hears its own signal as nothing. A direct `--bulk`
@@ -901,7 +924,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     setTimeout(() => {
       for (let i of runs.keys()) say(i)
       finish()
-    }, GRACE)
+    }, late ? GRACE / 4 : GRACE)
   }
   let watch = setInterval(() => {
     if (Deno.ppid != parent) {
@@ -932,7 +955,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     }
   }, pulse)
   if (until < Infinity) {
-    setTimeout(end, Math.max(0, until + END_MS - OWN_MS - Date.now()))
+    setTimeout(() => end(), Math.max(0, until + END_MS - OWN_MS - Date.now()))
   }
   let run = async (i: number) => {
     let { platform, name, files } = runs[i]
