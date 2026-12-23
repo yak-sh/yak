@@ -78,10 +78,11 @@ it in one process (no server; `end-to-end-checks` has the doors), compare counts
 before and after, and run it again to show the second run changes nothing. A
 script that parses sqlite3's output names its mode (`-list`, `-json`): a
 ~/.sqliterc can set `.mode box`, and its borders then read as data, eids
-included. A copy is as big as the live file (`ls -lh ~/.yak/yak.db`) and sits on
-the disk the live graph writes to. Copies left behind have filled that disk: one
-in the checkout's `.scratch/` goes with the checkout once its session ends, and
-one anywhere else is removed once the proof is done.
+included. A copy is as big as the live file (`ls -lLh ~/.yak/yak.db`), and
+`bin/copy-db` stops before it starts where the disk has too little room. Then
+name a path on a disk that has it (`df -h`). Copies left behind have filled that
+disk: one in the checkout's `.scratch/` goes with the checkout once its session
+ends, and one anywhere else is removed once the proof is done.
 
 `bin/backup` puts a snapshot of the box's databases in R2 every night and keeps
 the newest seven; `bin/backup restore <new dir>` brings the newest back (the

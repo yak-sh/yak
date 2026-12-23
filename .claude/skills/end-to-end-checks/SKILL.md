@@ -67,14 +67,16 @@ in your process.
   browser's own App through it, so a key press and the screen after it are
   checked the same way.
 - **Data shaped like the owner's.** Read entities from the live graph
-  (`graph_show`, `graph_query`) and apply them to your in-memory graph. When
-  the behavior depends on the whole graph, run `bin/copy-db .scratch/copy.db`
-  in the background. Copies share the SATA budget, and each live copy holds
-  a read transaction while new writes accumulate in the WAL. Reuse the same
-  baseline for comparisons on identical data. Name the working copy as a
-  scratch config's `db`. The first writer that opens it applies the schema
-  your code expects. `cp` can capture inconsistent pages of a live file, and
-  a bare `sqlite3 .backup` restarts when another connection commits.
+  (`graph_show`, `graph_query`) and apply them to your in-memory graph. When the
+  behavior depends on the whole graph, run `bin/copy-db .scratch/copy.db` in the
+  background, or name a path on a disk with room when it says the checkout's has
+  too little, and remove that copy when you are done. Copies share the SATA
+  budget, and each live copy holds a read transaction while new writes
+  accumulate in the WAL. Reuse the same baseline for comparisons on identical
+  data. Name the working copy as a scratch config's `db`. The first writer that
+  opens it applies the schema your code expects. `cp` can capture inconsistent
+  pages of a live file, and a bare `sqlite3 .backup` restarts when another
+  connection commits.
 - **Timing a read.** A measurement never changes the box for everyone else: no
   dropping the page cache (`/proc/sys/vm/drop_caches`), no sysctl or kernel
   setting, no heavy load aimed at the live servers. This container shares its
