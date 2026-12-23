@@ -83,10 +83,11 @@ export type Timed = {
    * effects before it runs), `calls` (the time at least one nested call
    * was running), `hear` (asking `Options.hears` of the nested answers, given
    * one), `prepare` (the host's work before the script runs, through the
-   * bridge's `prepare`), `settle` (waiting for nested calls the script left
+   * bridge's `prepare`), `read` (a kept result the script reads back, from
+   * the store), `settle` (waiting for nested calls the script left
    * running when it returned), and the rest of its run, the script's own
    * code: `command`, or `browser` for a script given `browser`, which drives
-   * the pages it opens. `reach`, `ready`, `calls`, `hear` and `settle` are
+   * the pages it opens. `reach`, `ready`, `calls`, `hear`, `read` and `settle` are
    * each the span their parallel parts cover. */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
@@ -216,6 +217,9 @@ export let execute = async (
   let preparing = spanning()
   // The wait after the script returns, for nested calls it left running.
   let settling = spanning()
+  // A kept result the script reads back: the store's read is the platform's
+  // time, not the script's command.
+  let reading = spanning()
   let hears = async (tool: Tool, answer: Bundle[], args: unknown) => {
     if (!opts.hears) return false
     hearing.enter()
@@ -288,7 +292,13 @@ export let execute = async (
         throw new CallError('args', 'results.read takes a result id')
       }
       if (!kept) throw new CallError('result', 'kept results are unavailable')
-      let value = await kept.read(id)
+      let value: unknown
+      reading.enter()
+      try {
+        value = await kept.read(id)
+      } finally {
+        reading.leave()
+      }
       if (bytes(value) > LIMITS.systemBytes) {
         throw new CallError('limit', TOO.system)
       }
@@ -507,11 +517,13 @@ export let execute = async (
     if (opts.hears) opts.timed?.stage('hear', hearing.total())
     opts.timed?.stage('prepare', preparing.total())
     opts.timed?.stage('settle', settling.total())
+    opts.timed?.stage('read', reading.total())
     if (evaluating != null) {
       // The script's own code: its run, beside the nested calls it waited on
       // and the host's work before it.
       let ran = (evaluated || now()) - evaluating -
-        (evaluated ? beside : bridged.total()) - preparing.total()
+        (evaluated ? beside : bridged.total()) - preparing.total() -
+        reading.total()
       opts.timed?.stage(browses ? 'browser' : 'command', Math.max(0, ran))
     }
   }

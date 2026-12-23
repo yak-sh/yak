@@ -149,6 +149,7 @@ test('an execution says where its time went: its stages, and each nested call', 
     'calls',
     'prepare',
     'settle',
+    'read',
     'command',
   ])
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
@@ -1126,4 +1127,31 @@ test("a code_mode execution's stages add up to its own time: a prepare, the scri
       stages.command + stages.settle,
     at,
   )
+})
+
+test("a kept result a script reads back is its read stage, not the script's command", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  let out = await execute(
+    'return 1',
+    one.catalog,
+    one.run,
+    one.asked,
+    async (_modules, bridge) => {
+      let value = await bridge.read('r1')
+      return JSON.stringify({ value })
+    },
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      kept: {
+        keep: () => Promise.resolve(null),
+        read: () => (at += 500, Promise.resolve({ n: 1 })),
+      },
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(out.error, undefined)
+  equal(stages.read, 500)
+  equal(stages.command, 0)
 })
