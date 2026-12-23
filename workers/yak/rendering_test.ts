@@ -9,8 +9,9 @@ import type { Clock } from '@yaks/fp'
 import {
   allowed,
   answer,
-  BROWSE_REPLY,
+  BROWSE_MOST,
   type Browser,
+  browseReply,
   BrowserTimeout,
   type BrowserTiming,
   type Browsing,
@@ -1791,7 +1792,7 @@ test('a named screenshot that stalls reports the failed operation', async () => 
     Error,
     'taking step 1 (taking a screenshot) timed out',
   )
-  await time.advance(MOST)
+  await time.advance(BROWSE_MOST)
   await failed
   assertEquals(p.released, ['session'])
 })
@@ -1902,7 +1903,8 @@ for (
     let time = clock()
     let waiting: AbortSignal | undefined
     // The page's setup uses all but the last second of the visit's own time.
-    p.p.setViewport = () => time.advance(allowed({ steps }) - 1_000)
+    p.p.setViewport = () =>
+      time.advance(allowed({ audit: false, steps }) - 1_000)
     p.p.waitForSelector = (_, options) => {
       waiting = options.signal
       return time.advance(options.timeout).then(() => null)
@@ -2059,6 +2061,7 @@ test('the kernel bounds even a browser binding that never replies', async () => 
       return new Promise(() => {})
     },
   }
+  let reply = browseReply({ view })
   let running = seen({ BROWSER, CLOCK: time }, {
     url: 'https://x.invalid/',
     view,
@@ -2072,11 +2075,11 @@ test('the kernel bounds even a browser binding that never replies', async () => 
     Error,
     'Waiting for the browser service to answer timed out',
   )
-  await time.advance(BROWSE_REPLY)
+  await time.advance(reply)
   await failed
   assertEquals([signal?.aborted, charged, time.pending()], [
     true,
-    BROWSE_REPLY,
+    reply,
     0,
   ])
 })

@@ -4,10 +4,10 @@ import { cleanup, clock, equal, match, test } from '@yaks/testing'
 import {
   allowed,
   answer,
+  BROWSE_MOST,
   type BrowseFrame,
   type BrowseVisit,
   type Browsing,
-  MOST,
   type PageRequest,
   type Visit,
 } from '@yaks/platform/browser-visit'
@@ -60,7 +60,7 @@ let browsing: Browsing = {
             }
             let el = await controls.waitForSelector(selector, options)
             return el && selector == '#stalled'
-              ? { ...el, tap: () => time.advance(MOST) }
+              ? { ...el, tap: () => time.advance(BROWSE_MOST) }
               : el
           },
           on: (event, hear) => {
@@ -705,8 +705,10 @@ test('a missing visible element is a refusal naming the step and selector', asyn
 })
 
 // How long a visit of two shots and a tap that never ends takes to time out.
-let stalledAfter =
-  allowed({ steps: [{ shot: '' }, { shot: '' }, { tap: '' }] }) / 1000
+let stalledAfter = allowed({
+  audit: false,
+  steps: [{ shot: '' }, { shot: '' }, { tap: '' }],
+}) / 1000
 
 test('a stalled action reports its page, caller and step without preview credentials', async () => {
   let url = `https://${k.host}/app/~preview-code/?slow=private-value#private`

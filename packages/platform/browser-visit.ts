@@ -857,8 +857,9 @@ export let waiting = (
 
 /** How long a visit's load, steps and screenshots may take, its planned
  * waits aside: each step its own time, so a long walk through a page is not
- * cut short partway. The browse door refuses a visit past
- * {@link BROWSE_MOST}; an app_preview takes six steps at most.
+ * cut short partway, and a look (no audit) its longer load. The browse door
+ * refuses a visit past {@link BROWSE_MOST}; an app_preview takes six steps at
+ * most.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -867,14 +868,17 @@ export let waiting = (
  * assertEquals(allowed({ steps: taps }), RENDER + 30 * STEP)
  * ```
  */
-export let allowed = ({ steps = [] }: Pick<Visit, 'steps'>): number =>
-  RENDER + steps.length * STEP +
-  steps.filter((s) => 'open' in s).length * LOAD
+export let allowed = (
+  { steps = [], audit }: Pick<Visit, 'steps' | 'audit'>,
+): number =>
+  RENDER + loadTime({ audit }) - LOAD + steps.length * STEP +
+  steps.filter((s) => 'open' in s).length * loadTime({ audit })
 
 /** How long the kernel waits for yak-browser to answer a browse visit: the
  * browser's opening, the visit's work and waits, and the reply's way back. */
 export let browseReply = (visit: Pick<Visit, 'view' | 'steps'>): number =>
-  BROWSE_REPLY + waitRoom(visit) + Math.max(0, allowed(visit) - MOST)
+  BROWSE_REPLY + waitRoom(visit) +
+  Math.max(0, allowed({ ...visit, audit: false }) - MOST)
 
 /** The time a visit's planned waits get of their own, after the page loads
  * and between its steps, beside the time {@link allowed} its work. */
@@ -899,6 +903,11 @@ let REGISTERED = 2_000
 // How long a step waits for the element it names to appear.
 export let FIND = 5_000
 let LOAD = 10_000
+// A look (no audit) waits longer: a 3D game that draws while it starts draws
+// on the CPU there, and Mossvale's startup took 18 s.
+let LOOK_LOAD = 45_000
+let loadTime = ({ audit }: Pick<Visit, 'audit'>) =>
+  audit === false ? LOOK_LOAD : LOAD
 
 let waitExpired = (summary: string, detail?: string) =>
   new CallError('browser_wait_expired', summary, detail)
@@ -1784,19 +1793,23 @@ let loaded = async (
       openingDocument = true
       try {
         status = await navigation.go(() =>
-          page.goto(url, { waitUntil: 'domcontentloaded', timeout: LOAD })
+          page.goto(url, {
+            waitUntil: 'domcontentloaded',
+            timeout: loadTime({ audit }),
+          })
         )
       } catch (e) {
         if (closed(e)) throw e
         if (
           e instanceof Error &&
-          e.message === `Navigation timeout of ${LOAD} ms exceeded`
+          e.message ===
+            `Navigation timeout of ${loadTime({ audit })} ms exceeded`
         ) {
           let response = navigation.status()
           if (audit === false || response == null) {
             throw new NavigationTimeout(
               `The main document did not reach DOMContentLoaded within ${
-                LOAD / 1000
+                loadTime({ audit }) / 1000
               } seconds.`,
               { cause: e },
             )
@@ -1901,7 +1914,7 @@ let loaded = async (
             status = await navigation.go(() =>
               page.goto(address, {
                 waitUntil: 'domcontentloaded',
-                timeout: LOAD,
+                timeout: loadTime({ audit }),
               })
             )
           } catch (e) {
