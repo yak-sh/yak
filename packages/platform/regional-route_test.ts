@@ -6,7 +6,7 @@ import {
   type RegionalJournal,
   regionalLook,
 } from './regional-route.ts'
-import { REGIONAL_LEASE_MS } from './regional-serving-copy.ts'
+import { REGIONAL_LEASE_MS } from '@yaks/durable-object/regional-serving-copy'
 
 test('an empty regional copy may be filled but an unreachable copy is left alone', async () => {
   let time = clock()

@@ -1,9 +1,9 @@
 import { equal, ok, test } from '@yaks/testing'
 import { appStore, directoryOf } from './directory.ts'
-import { type ServingCopyDoor } from './directory-copy.ts'
+import { type ServingCopyDoor } from '@yaks/platform/directory-copy'
 import { collected } from './erase.ts'
 import { declared } from './testing.ts'
-import { ServingCopy } from '@yaks/platform/serving-copy'
+import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 
 let copy = new ServingCopy({

@@ -17,7 +17,7 @@ import {
   servingDirectory,
   signedDirectory,
   STALL,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import { GRANT } from '@yaks/platform/routes'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -31,7 +31,7 @@ import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
-} from '@yaks/platform/serving-copy'
+} from '@yaks/durable-object/serving-copy'
 import { ADA_OWNS, seeded, visit } from './serving-probe.ts'
 import { preparedPlatform } from './testing.ts'
 import { type Wait, watching } from '@yaks/workerd/waits'

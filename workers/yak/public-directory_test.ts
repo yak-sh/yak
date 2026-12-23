@@ -3,9 +3,9 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { PublicDirectoryStore } from './public-directory.ts'
-import { LEASE } from '@yaks/platform/serving-copy'
-import { REGIONAL_LEASE_MS } from '@yaks/platform/regional-serving-copy'
+import { PublicDirectoryStore } from '@yaks/durable-object/public-directory'
+import { LEASE } from '@yaks/durable-object/serving-copy'
+import { REGIONAL_LEASE_MS } from '@yaks/durable-object/regional-serving-copy'
 
 test('a copy keeps its ceiling past its instance', async () => {
   let storage = durable()
@@ -21,7 +21,7 @@ test('a regional route and its invalidation survive eviction', async () => {
   let time = clock()
   let storage = durable()
   let ctx = { storage, acceptWebSocket() {}, getWebSockets: () => [] }
-  let made = () => new PublicDirectoryStore(ctx, { CLOCK: time })
+  let made = () => new PublicDirectoryStore(ctx, { clock: time })
   let lease = { epoch: 0, revision: 1, until: time.now() + REGIONAL_LEASE_MS }
   assertEquals(await made().regionalPublish(lease, 'page', 'public'), true)
   await time.advance(22_000)

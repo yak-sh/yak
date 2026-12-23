@@ -39,7 +39,7 @@ import {
   RAISING,
   type ServingCopyDoor,
   signedDirectory,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
 import { shapeOf, Store } from './graph.ts'
@@ -50,7 +50,7 @@ import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
-} from '@yaks/platform/serving-copy'
+} from '@yaks/durable-object/serving-copy'
 import { db, keep, slot, state } from './testing.ts'
 import { mint, spend } from './signin.ts'
 import { metaKeywords } from './vocab.ts'

@@ -41,7 +41,7 @@ import {
   READS,
   readsAnswer,
   servingDirectory,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import { appVocab, platformVocab } from './vocab.ts'
 import { oneContract } from '@yaks/platform/support-contract-service'
 import { appStore, releaseOf, walkTo } from './directory.ts'

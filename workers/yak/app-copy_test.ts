@@ -4,7 +4,7 @@ import { ACROSS, objectOf } from '@yaks/platform/door'
 import {
   ServingCopy,
   ServingCopyUnavailable,
-} from '@yaks/platform/serving-copy'
+} from '@yaks/durable-object/serving-copy'
 import { within } from '@yaks/workerd/defects'
 import { declared, ownedBy } from './directory-fixture.ts'
 import {
@@ -13,7 +13,7 @@ import {
   fetch as directoryFetch,
   storeName,
 } from './directory.ts'
-import type { ServingCopyDoor } from './directory-copy.ts'
+import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
 import { preparedPlatform } from './testing.ts'
 
 let rpc =

@@ -1,21 +1,22 @@
+import type { RegionalAnswer } from './regional-door.ts'
 // The public directory's serving copy (index.ts `PublicDirectory`), one
 // object beside the directory that holds what it last published.
-import { Durable, type State } from '@yaks/durable-object/object'
-import { driver } from '@yaks/durable-object/sql'
+import { Durable, type State } from './object.ts'
+import { driver } from './sql.ts'
 import { single } from '@yaks/sqlite/beside'
-import { caught } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
+import type { Spec } from './object.ts'
+import type { Clock } from '@yaks/fp'
 import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
   type Standing,
-} from '@yaks/platform/serving-copy'
+} from './serving-copy.ts'
 import {
   type RegionalLease,
   RegionalServingCopy,
-} from '@yaks/platform/regional-serving-copy'
-import { regionalStorage } from '@yaks/platform/regional-route-storage'
+} from './regional-serving-copy.ts'
+import { regionalStorage } from './regional-route-storage.ts'
 
 // What a cold or fenced copy answers a read: nothing, for the directory to.
 let unavailable = <T>(read: () => T): T | null => {
@@ -30,13 +31,16 @@ let unavailable = <T>(read: () => T): T | null => {
 // Independent of yak/platform: only a missed directory deadline reads here.
 // An object that holds no graph: each RPC method is an entry of its own, over
 // the copy in its memory, whose ceiling is its one row of SQL.
+export type PublicDirectoryOptions = { clock?: Clock; report?: Spec['report'] }
+
 export class PublicDirectoryStore extends Durable {
   #made?: ServingCopy
   #regional?: RegionalServingCopy
-  constructor(ctx: State, private readonly env: Pick<Env, 'CLOCK'>) {
-    super(ctx, {
-      report: (e, entry) => caught(e, { request: `public directory ${entry}` }),
-    })
+  constructor(
+    ctx: State,
+    private readonly options: PublicDirectoryOptions = {},
+  ) {
+    super(ctx, { report: options.report ?? (() => {}) })
   }
   // The copy, made at the first entry that reaches it: its ceiling read, its
   // table made once an instance.
@@ -47,7 +51,7 @@ export class PublicDirectoryStore extends Durable {
     // The one row the copy keeps: its ceiling.
     let row = single(driver(this.ctx.storage), 'copy')
     return new ServingCopy({
-      clock: this.env.CLOCK,
+      clock: this.options.clock,
       persistence: {
         read: () => {
           row.raise()
@@ -67,40 +71,40 @@ export class PublicDirectoryStore extends Durable {
   #at<T>(entry: string, work: (copy: ServingCopy) => T): Promise<T> {
     return this.enter(entry, () => work(this.#copy))
   }
-  valid(revision: number) {
+  valid(revision: number): Promise<boolean> {
     return this.#at('valid', (c) => c.valid(revision))
   }
-  current(revision: number) {
+  current(revision: number): Promise<boolean> {
     return this.#at('current', (c) => c.current(revision))
   }
-  publish(revision: number, key: string, body: string) {
+  publish(revision: number, key: string, body: string): Promise<boolean> {
     return this.#at('publish', (c) => c.publish(revision, key, body))
   }
-  publishes(answers: [number, string, string][]) {
+  publishes(answers: [number, string, string][]): Promise<boolean[]> {
     return this.#at('publishes', (c) => c.publishes(answers))
   }
-  read(key: string) {
+  read(key: string): Promise<{ revision: number; body: string } | null> {
     return this.#at('read', (c) => unavailable(() => c.read(key)))
   }
-  begin(committed?: number, standing?: Standing) {
+  begin(committed?: number, standing?: Standing): Promise<number> {
     return this.#at('begin', (c) => c.begin(committed, standing))
   }
-  revision() {
+  revision(): Promise<number> {
     return this.#at('revision', (c) => c.revision)
   }
-  finish(revision: number) {
+  finish(revision: number): Promise<boolean> {
     return this.#at('finish', (c) => c.finish(revision))
   }
-  settle(revision: number, committed: number) {
+  settle(revision: number, committed: number): Promise<boolean> {
     return this.#at('settle', (c) => c.settle(revision, committed))
   }
-  put(revision: number, key: string, body: string) {
+  put(revision: number, key: string, body: string): Promise<boolean> {
     return this.#at('put', (c) => c.put(revision, key, body))
   }
-  kept(key: string) {
+  kept(key: string): Promise<{ revision: number; body: string } | null> {
     return this.#at('kept', (c) => c.kept(key))
   }
-  get(key: string) {
+  get(key: string): Promise<string | null> {
     return this.#at('get', (c) => unavailable(() => c.get(key)))
   }
 
@@ -110,22 +114,26 @@ export class PublicDirectoryStore extends Durable {
         query: driver(this.ctx.storage).query,
         tx: (work) => this.ctx.storage.transactionSync(work),
       }),
-      clock: this.env.CLOCK,
+      clock: this.options.clock,
     })
   }
-  regionalRead(key: string) {
+  regionalRead(key: string): Promise<RegionalAnswer | null> {
     return this.enter(
       'regionalRead',
       () => unavailable(() => this.#routes.read(key)),
     )
   }
-  regionalPublish(lease: RegionalLease, key: string, body: string) {
+  regionalPublish(
+    lease: RegionalLease,
+    key: string,
+    body: string,
+  ): Promise<boolean> {
     return this.enter(
       'regionalPublish',
       () => this.#routes.publish(lease, key, body),
     )
   }
-  regionalInvalidate(epoch: number) {
+  regionalInvalidate(epoch: number): Promise<void> {
     return this.enter(
       'regionalInvalidate',
       () => this.#routes.invalidate(epoch),

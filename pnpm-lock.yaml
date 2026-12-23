@@ -2064,6 +2064,9 @@ importers:
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -2092,9 +2095,6 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
-      '@yaks/query':
-        specifier: 0.2.43
-        version: link:../query
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram

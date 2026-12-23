@@ -9,7 +9,7 @@ import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
-} from './serving-copy.ts'
+} from '@yaks/durable-object/serving-copy'
 
 function fixture(initial?: ServingCopyState, maxAnswers?: number) {
   let snapshot = initial && JSON.stringify(initial)

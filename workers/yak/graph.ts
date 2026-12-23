@@ -1,3 +1,5 @@
+import { readBatch } from '@yaks/api/read-batches'
+import { reset } from '@yaks/durable-object/door'
 import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { TRASH_DOORS, trashDoor } from './graph-trash.ts'
@@ -32,12 +34,11 @@ import {
   MEND_PATH,
   RAISING,
   READS,
-  readsAnswer,
   regionalOf,
   type ServingCopyDoor,
   servingDirectory,
   Unfenced,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import {
   RegionalAuthority,
   type RegionalJournal,
@@ -521,7 +522,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/platform/running'
-import { type Relocating, relocation } from './relocate.ts'
+import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { answered, KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
@@ -6651,6 +6652,7 @@ export class Store extends Durable {
   // The object's move to a new address (relocate.ts). Answers before anything
   // boots, so an object being copied out or into runs nothing of a store's.
   #relocation = relocation({
+    slots: KV,
     storage: () => this.#ctx.storage as unknown as Relocating,
     object: (name) => placed(this.#bind.STORE!, name),
     beforeHold: (store) => this.#forgetAppCopy(store),
@@ -8685,31 +8687,9 @@ export class Store extends Durable {
       return await this.#asked(request)
     }
     if (path == READS && this.#get('name') == PLATFORM_STORE) {
-      return await this.#reads(request)
+      return await readBatch(request, this.#asked, reset)
     }
     return await this.#route(request)
-  }
-
-  // The directory's reads a request asked together, in one trip (directory-copy.ts
-  // `gathered`): each line answered as `/query` answers it, a refusal or a
-  // failure staying that line's own, but a reset failing the trip.
-  async #reads(request: Request): Promise<Response> {
-    let url = new URL(request.url)
-    let answers: Response[] = []
-    for (let q of url.searchParams.getAll('q')) {
-      let line = new URL('/query', url)
-      line.searchParams.set('q', q)
-      answers.push(
-        await this.#asked(new Request(line, { headers: request.headers })),
-      )
-    }
-    let response = await readsAnswer(answers)
-    let revision = Math.max(
-      0,
-      ...answers.map((answer) => Number(answer.headers.get(EPOCH))),
-    )
-    response.headers.set(EPOCH, String(revision))
-    return response
   }
 
   // `/query`, watched as @yaks/api watches its own doors (`served`): a

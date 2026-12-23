@@ -7,7 +7,12 @@ import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { COPY, LEAVE, type Relocating, relocation } from './relocate.ts'
+import {
+  COPY,
+  LEAVE,
+  type Relocating,
+  relocation,
+} from '@yaks/durable-object/relocate'
 import { platform as probe, seeded as ada } from './serving-probe.ts'
 import { platform, slot } from './testing.ts'
 
@@ -143,6 +148,7 @@ test('the way back returns requests to the old object', async () => {
 test('a restart at the new object is sent again, body and all', async () => {
   let sent: string[] = []
   let answer = relocation({
+    slots: 'yak_kv',
     storage: () =>
       ({
         get: (key: string) =>
@@ -179,6 +185,7 @@ test('a restart at the new object is sent again, body and all', async () => {
 test('a mark read that failed holds no later request', async () => {
   let reads = 0
   let answer = relocation({
+    slots: 'yak_kv',
     storage: () =>
       ({
         get: () =>

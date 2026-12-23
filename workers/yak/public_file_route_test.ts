@@ -9,8 +9,8 @@ import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
-} from '@yaks/platform/serving-copy'
-import type { ServingCopyDoor } from './directory-copy.ts'
+} from '@yaks/durable-object/serving-copy'
+import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
 import * as dirPart from './directory.ts'
 import { edged } from './apps.ts'
 import type { Env } from './env.ts'

@@ -28,7 +28,7 @@ import { driver } from '@yaks/durable-object/sql'
 import { tables } from '@yaks/sqlite/physical'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
-import { EPOCH, STALL } from './directory-copy.ts'
+import { EPOCH, STALL } from '@yaks/platform/directory-copy'
 import type { Env } from './env.ts'
 import {
   ai,

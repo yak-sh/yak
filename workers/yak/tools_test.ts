@@ -62,8 +62,8 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { stages } from '../../bin/app-deploy-time.ts'
 import { running } from './agent.ts'
-import { copyOf, type ServingCopyDoor } from './directory-copy.ts'
-import { ServingCopy } from '@yaks/platform/serving-copy'
+import { copyOf, type ServingCopyDoor } from '@yaks/platform/directory-copy'
+import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import { within } from '@yaks/workerd/defects'
 
 // Every app app_list answered as data, across its spaces.

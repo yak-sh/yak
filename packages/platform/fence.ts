@@ -144,22 +144,12 @@ export let fences = (vocab: Vocab): Fences => {
   }
 }
 
-type FencePhase = 'queued' | 'copy begin' | 'regional fence' | 'write'
-type FenceStage = {
-  phase: FencePhase
-  at: number
-  end?: number
-  revision?: number
-}
-
-export type FenceActivity = {
-  turn: number
-  entry: string
-  write: string
-  stages: FenceStage[]
-  step: (phase: FencePhase, revision?: number) => void
-  end: () => void
-}
+import type {
+  FenceActivity,
+  FencePhase,
+} from '@yaks/durable-object/directory-copy'
+export type { FenceActivity } from '@yaks/durable-object/directory-copy'
+type FenceStage = FenceActivity['stages'][number]
 
 let turn = 0
 

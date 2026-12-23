@@ -3,6 +3,14 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./directory-copy": "./directory-copy.ts",
+    "./public-directory": "./public-directory.ts",
+    "./regional-door": "./regional-door.ts",
+    "./regional-route-storage": "./regional-route-storage.ts",
+    "./regional-serving-copy": "./regional-serving-copy.ts",
+    "./relocate": "./relocate.ts",
+    "./relocate-paths": "./relocate-paths.ts",
+    "./serving-copy": "./serving-copy.ts",
     ".": "./mod.ts",
     "./sql": "./sql.ts",
     "./store": "./store.ts",
@@ -27,6 +35,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/kernel": "0.2.43",
     "@yaks/provenance": "0.2.43",
+    "@yaks/query": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/sqlite": "0.2.43",
@@ -38,7 +47,6 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/query": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43"
   }

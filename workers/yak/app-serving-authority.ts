@@ -5,7 +5,7 @@ import { line, sub } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Level, type Mode, mode } from '@yaks/member'
-import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
+import { EPOCH, FENCE_WAIT } from '@yaks/platform/directory-copy'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
 import {

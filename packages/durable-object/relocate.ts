@@ -44,26 +44,27 @@ import {
   type Cell,
   type Chunk,
   chunks,
-  clearStorage,
   type Copied,
   copied,
-  type driver,
-  type DurableStorage,
   ending,
   first,
-  freely,
   overwritten,
   page,
   type Plan,
   plan,
   raised,
   reread,
-  retried,
   stale,
   tallied,
-} from '@yaks/durable-object'
+} from './copy.ts'
+import {
+  clearStorage,
+  type driver,
+  type DurableStorage,
+  freely,
+} from './sql.ts'
+import { retried } from './resets.ts'
 import { keyed } from '@yaks/sqlite/beside'
-import { KV } from './store-schema.ts'
 
 import { ARRIVE, COPY, LEAVE, WHERE } from './relocate-paths.ts'
 export { ARRIVE, COPY, LEAVE, WHERE }
@@ -93,9 +94,9 @@ let SEND = 1024 * 1024
 
 // Whether this object already answers to its own name: a store that has served
 // holds that word, and copying over one would lose everything it has.
-let serving = (sql: ReturnType<typeof driver>) => {
+let serving = (sql: ReturnType<typeof driver>, slots: string) => {
   try {
-    return keyed(sql, KV).get('name') != null
+    return keyed(sql, slots).get('name') != null
   } catch {
     return false
   }
@@ -103,19 +104,27 @@ let serving = (sql: ReturnType<typeof driver>) => {
 
 // The far end of a copy: its own name, and the word that it holds a copy of
 // `from`, as the store keeps its words (graph.ts `KV`).
-let named = (sql: ReturnType<typeof driver>, name: string, from: string) =>
-  keyed(sql, KV).setAll([['name', name], ['copied', from]])
+let named = (
+  sql: ReturnType<typeof driver>,
+  name: string,
+  from: string,
+  slots: string,
+) => keyed(sql, slots).setAll([['name', name], ['copied', from]])
 
 // What the far end says to each step. `written` is how many rows it wrote for
 // the step as the runtime counts (and bills) them, indexes included.
 type Arrived = { written: number; tallies?: Record<string, Copied> }
-let arrive = async (storage: Relocating, told: Told): Promise<Response> => {
+let arrive = async (
+  storage: Relocating,
+  told: Told,
+  slots: string,
+): Promise<Response> => {
   let written = 0
   let measure = (_: unknown, w?: number) => written += w ?? 0
   let sql = freely(storage, undefined, measure)
   let refused = (error: string) => Response.json({ error }, { status: 409 })
   if (told.op == 'begin') {
-    if (serving(sql) && !await storage.get('arriving')) {
+    if (serving(sql, slots) && !await storage.get('arriving')) {
       return refused('this object serves already')
     }
     await clearStorage(storage)
@@ -148,7 +157,7 @@ let arrive = async (storage: Relocating, told: Told): Promise<Response> => {
       overwritten(sql, told.plan, told.chunk, told.rows)
       return Response.json({ written })
     case 'seal':
-      if (told.as) named(sql, told.as, told.from ?? '')
+      if (told.as) named(sql, told.as, told.from ?? '', slots)
       await storage.put('arriving', false)
       if (!told.as) await storage.setAlarm(Date.now() + SOON)
       return Response.json({ written })
@@ -193,14 +202,20 @@ let snapshot = (sql: ReturnType<typeof driver>) => {
 
 /** Each request an object is sent, answered by the move when it is the move's,
  * or handed to where the object now stands. Null is an object serving as ever. */
-export let relocation = (o: {
+export type RelocationOptions = {
+  /** Table holding the destination Store’s name and copy origin. */
+  slots: string
   storage: () => Relocating
   object: (name: string) => { fetch(req: Request): Promise<Response> }
   leave: () => Promise<void>
   beforeHold?: (name: string) => Promise<void>
   resume: () => void
   report: (e: unknown, store: string) => void
-}) => {
+}
+
+export let relocation = (
+  o: RelocationOptions,
+): (request: Request) => Promise<Response | null> => {
   let moved: string | null = null
   let looked: Promise<void> | null = null
   let copying: Promise<Response> | null = null
@@ -382,7 +397,7 @@ export let relocation = (o: {
     let path = new URL(request.url).pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
     if (kernel && path == ARRIVE) {
-      return arrive(o.storage(), await request.json())
+      return arrive(o.storage(), await request.json(), o.slots)
     }
     if (kernel && path == WHERE) return standing()
     let store = request.headers.get('x-store') ?? ''

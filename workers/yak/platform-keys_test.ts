@@ -21,7 +21,7 @@ import {
   seeding,
   stamp,
 } from './directory.ts'
-import { FENCE_WAIT } from './directory-copy.ts'
+import { FENCE_WAIT } from '@yaks/platform/directory-copy'
 import { servingCopy } from './serving-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'

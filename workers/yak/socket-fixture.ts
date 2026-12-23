@@ -1,7 +1,7 @@
 // Directory responses for a Store fixture whose sockets refresh standing.
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Level } from '@yaks/member'
-import { EPOCH, READS, readsAnswer } from './directory-copy.ts'
+import { EPOCH, READS, readsAnswer } from '@yaks/platform/directory-copy'
 import { useUntil } from './used.ts'
 
 let SPACE = 'e0000000-0000-4000-8000-000000000005'

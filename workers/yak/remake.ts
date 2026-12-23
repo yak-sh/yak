@@ -24,7 +24,7 @@
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
-import { copyOf } from './directory-copy.ts'
+import { copyOf } from '@yaks/platform/directory-copy'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'

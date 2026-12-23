@@ -7,7 +7,11 @@ import { edged, fetch as appFetch } from './apps.ts'
 import { within as tracked } from '@yaks/workerd/defects'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
-import { EPOCH, type ServingCopyDoor, STALL } from './directory-copy.ts'
+import {
+  EPOCH,
+  type ServingCopyDoor,
+  STALL,
+} from '@yaks/platform/directory-copy'
 import type { Env } from './env.ts'
 import { bucket } from './testing.ts'
 import { pageAt, SEEN } from '@yaks/platform/kept'
@@ -16,12 +20,12 @@ import { fetch as siteFetch } from './site.ts'
 import { asked } from './kept-page.ts'
 import { wrap } from './kernel.ts'
 import { EDGE_REGION } from '@yaks/platform/regional-route'
-import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/platform/regional-serving-copy'
+import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/durable-object/regional-serving-copy'
 import {
   PAUSED,
   ServingCopy,
   type ServingCopyState,
-} from '@yaks/platform/serving-copy'
+} from '@yaks/durable-object/serving-copy'
 import { ADA_OWNS, platform, seeded, visit } from './serving-probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import { encode, META } from '@yaks/platform/release-index'

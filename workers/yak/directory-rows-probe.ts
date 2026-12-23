@@ -40,7 +40,7 @@ import {
   fenceTurns,
   READS,
   type ServingCopyDoor,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import type { Env, Vars } from './env.ts'
 import { vouchOf } from '@yaks/platform/app-authority'
 import {

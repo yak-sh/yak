@@ -23,7 +23,7 @@ import {
   copyOf,
   possiblePerson,
   regionalOf,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import type { Region } from '@yaks/platform/regional-route'
 import { APP } from './link-preview.ts'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first

@@ -53,7 +53,7 @@ import {
 } from './directory.ts'
 import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
-import { copyOf } from './directory-copy.ts'
+import { copyOf } from '@yaks/platform/directory-copy'
 import {
   background,
   caught,

@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./read-batches": "./read-batches.ts",
     "./headers": "./headers.ts",
     "./body": "./body.ts",
     ".": "./mod.ts",

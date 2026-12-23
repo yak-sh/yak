@@ -9,12 +9,12 @@ import {
   EPOCH,
   type ServingCopyDoor,
   signedDirectory,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import type { Env } from './env.ts'
 import {
   ServingCopy,
   ServingCopyUnavailable,
-} from '@yaks/platform/serving-copy'
+} from '@yaks/durable-object/serving-copy'
 import { vouched } from './session.ts'
 import { type Ctx, inApp, reacquire, renew, type Tool } from './tool.ts'
 

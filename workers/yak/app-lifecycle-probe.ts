@@ -1,6 +1,6 @@
 import { kvStorage } from './binding-probe.ts'
 import { servingAuthority } from './app-serving-authority.ts'
-import { copyOf, servingDirectory } from './directory-copy.ts'
+import { copyOf, servingDirectory } from '@yaks/platform/directory-copy'
 import { fetch as directoryFetch, inTrash } from './directory.ts'
 import { BRANCH } from '@yaks/platform/door'
 import type { Driver } from '@yaks/sql'

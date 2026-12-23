@@ -5,7 +5,7 @@ import { identityEid, minted as isEid } from '@yaks/graph/identity'
 import { type Refusal } from '@yaks/tools'
 import { digest } from '@yaks/graph/sha256'
 import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
-import { copyOf } from './directory-copy.ts'
+import { copyOf } from '@yaks/platform/directory-copy'
 // The connector (D-32318 §The agent door): `POST /mcp` at the apex, an MCP
 // server over Streamable HTTP — one JSON-RPC request in, one JSON reply out,
 // no session held — so a restart strands nobody and a Worker isolate holds

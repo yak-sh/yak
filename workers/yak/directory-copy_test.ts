@@ -16,9 +16,9 @@ import {
   readsAnswer,
   type ServingCopyDoor,
   STALL,
-} from './directory-copy.ts'
+} from '@yaks/platform/directory-copy'
 import { within } from '@yaks/workerd/defects'
-import { PAUSED, RETIRED, ServingCopy } from '@yaks/platform/serving-copy'
+import { PAUSED, RETIRED, ServingCopy } from '@yaks/durable-object/serving-copy'
 import { directory } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { tallying } from '@yaks/workerd/hops'

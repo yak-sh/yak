@@ -1,9 +1,12 @@
 // The production store requires the directory revision on every app request.
 import { cleanup, equal, test } from '@yaks/testing'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
-import { copyOf, type ServingCopyDoor } from './directory-copy.ts'
+import { copyOf, type ServingCopyDoor } from '@yaks/platform/directory-copy'
 import { handler } from './kernel.ts'
-import { ServingCopy, type ServingCopyState } from '@yaks/platform/serving-copy'
+import {
+  ServingCopy,
+  type ServingCopyState,
+} from '@yaks/durable-object/serving-copy'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
 import { platform } from './directory-rows-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'

@@ -76,7 +76,7 @@ import { counted } from './meter.ts'
 import { usedMail } from './space-mail.ts'
 import { ARRIVAL } from './config.ts'
 import { lent } from './lent.ts'
-import { copyOf } from './directory-copy.ts'
+import { copyOf } from '@yaks/platform/directory-copy'
 import { mail as post } from './mail.ts'
 import { keepMail } from './mail-source.ts'
 

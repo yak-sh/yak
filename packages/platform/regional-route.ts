@@ -1,3 +1,7 @@
+import {
+  PAGE_ROUTE,
+  type RegionalAnswer,
+} from '@yaks/durable-object/regional-door'
 import { type Clock, system, within } from '@yaks/fp'
 import {
   fenceRegionalCopies,
@@ -5,11 +9,11 @@ import {
   regionalAnswerFits,
   type RegionalLease,
   regionalLeaseCurrent,
-} from './regional-serving-copy.ts'
+} from '@yaks/durable-object/regional-serving-copy'
 
 /** Private headers between the gateway, Site and the directory. */
 export let EDGE_REGION = 'x-yak-edge-region'
-export let PAGE_ROUTE = 'x-yak-page-route'
+export { PAGE_ROUTE }
 
 export type Region = 'weur' | 'apac' | 'oc'
 export let regionOf = (value: unknown): Region | undefined =>
@@ -31,18 +35,10 @@ export let edgeRegion = (request: Request): Region | undefined => {
 export let regionalSpace = (spaces: string | undefined, space: string) =>
   spaces === undefined || spaces.split(',').some((s) => s.trim() === space)
 
-export type RegionalAnswer = Pick<RegionalLease, 'revision' | 'until'> & {
-  body: string
-}
-export type RegionalDoor = {
-  regionalRead(key: string): Promise<RegionalAnswer | null>
-  regionalPublish(
-    lease: RegionalLease,
-    key: string,
-    body: string,
-  ): Promise<boolean>
-  regionalInvalidate(epoch: number): Promise<void>
-}
+export type {
+  RegionalAnswer,
+  RegionalDoor,
+} from '@yaks/durable-object/regional-door'
 
 /** Give the nearby copy a short head start. A missed deadline sends the
  * caller on to the authority and leaves the copy's lease alone. */

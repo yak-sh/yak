@@ -6,8 +6,8 @@ import {
   type RegionalCopyChange,
   type RegionalCopySnapshot,
   RegionalServingCopy,
-} from './regional-serving-copy.ts'
-import { ServingCopyUnavailable } from './serving-copy.ts'
+} from '@yaks/durable-object/regional-serving-copy'
+import { ServingCopyUnavailable } from '@yaks/durable-object/serving-copy'
 
 let fixture = (now: () => number, maxAnswers?: number) => {
   let saved: RegionalCopySnapshot | undefined

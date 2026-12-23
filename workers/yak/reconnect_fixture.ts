@@ -3,7 +3,7 @@ import { Store } from './graph.ts'
 import type { State } from './graph.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { useUntil } from './used.ts'
-import { EPOCH } from './directory-copy.ts'
+import { EPOCH } from '@yaks/platform/directory-copy'
 
 let INCARNATIONS = 2
 

@@ -32,7 +32,7 @@ import {
 } from '@yaks/platform/routes'
 import * as dirPart from './directory.ts'
 import { type Directory, directory } from './directory.ts'
-import { copyOf } from './directory-copy.ts'
+import { copyOf } from '@yaks/platform/directory-copy'
 import { bound, type Env } from './env.ts'
 import { sessionAt } from './session.ts'
 import { HOST_COOKIE, sessionCookie } from './browser-cookie.ts'

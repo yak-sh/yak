@@ -241,12 +241,20 @@ export let classes: Record<string, Deferred> = {
   PublicDirectory: {
     base: DurableObject,
     methods: PUBLIC_DIRECTORY,
-    load: async () =>
-      made(
-        await instrumented(
-          import('../public-directory.ts').then((m) => m.PublicDirectoryStore),
+    load: async () => {
+      let { caught } = await import('@yaks/workerd/defects')
+      let Class = await instrumented(
+        import('@yaks/durable-object/public-directory').then((m) =>
+          m.PublicDirectoryStore
         ),
-      ),
+      )
+      return (ctx: never, env: Env) =>
+        new Class(ctx, {
+          clock: env.CLOCK,
+          report: (e, entry) =>
+            caught(e, { request: `public directory ${entry}` }),
+        })
+    },
   },
   // The one object every purge goes through (@yaks/workerd/purge `purge`):
   // Cloudflare keeps one purge budget for the whole account, so it is spent

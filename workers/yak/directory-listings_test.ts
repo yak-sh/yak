@@ -1,7 +1,11 @@
 // Site.fetch listing requests over the seeded directory and its public
 // copy. Run the integration while loading; the timed cases inspect results.
 import { clock, equal, ok, test } from '@yaks/testing'
-import { anonymousPage, type ServingCopyDoor, STALL } from './directory-copy.ts'
+import {
+  anonymousPage,
+  type ServingCopyDoor,
+  STALL,
+} from '@yaks/platform/directory-copy'
 import { directory, url } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { keyed, prefixOf } from './files.ts'
@@ -11,7 +15,7 @@ import { blobPrefix } from './blob-key.ts'
 import { cardTag, KEPT, SITE_TAG } from '@yaks/platform/kept'
 import { seal, verify } from '@yaks/platform/token'
 import { browserOf } from './session.ts'
-import { ServingCopy } from '@yaks/platform/serving-copy'
+import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import * as site from './site.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 
