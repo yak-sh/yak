@@ -9,12 +9,14 @@ import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import type { Acted, Acting } from '@yaks/platform/updates-act'
 import type { Role } from '@yaks/platform/directory-types'
+import { rootAt } from '@yaks/platform/operator-root'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { SHOWN, type UpdateFilter } from '@yaks/dashboard/update-rows'
 import {
   opening,
   shownOf,
   theirs,
+  updateCounts,
   updatesOf,
   waitingOf,
 } from '@yaks/platform/operator-updates'
@@ -57,6 +59,11 @@ export let acting = async (
   held: Parameters<typeof updating>[1],
   { update, act, seen, ...said }: Acting,
 ): Promise<Acted> => {
+  if (act == 'opened') {
+    let { person, space } = held
+    let root = await rootAt(store, space, person)
+    return { counts: await updateCounts(store, person, space, root, update) }
+  }
   try {
     let done = await updating(
       store,

@@ -331,6 +331,7 @@
           "type": "string",
           "enum": [
             "seen",
+            "opened",
             "dismiss",
             "snooze",
             "unsnooze",
@@ -367,6 +368,10 @@
         },
         "refused": {
           "$id": "urn:uuid:1e795828-3d74-4482-8ed2-1104c86e37ed",
+          "type": "object"
+        },
+        "counts": {
+          "$id": "urn:uuid:213a97a0-1eff-4262-9a13-daaedfc1a380",
           "type": "object"
         }
       }

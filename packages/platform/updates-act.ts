@@ -3,20 +3,37 @@
  * it through their space's Operator store's `/apply` (yaks.app's
  * operator-api.ts), which does it as theirs and answers the row again, saying
  * what came of it. `seen` is written on the space, and names the updates a
- * page drew.
+ * page drew. `opened` is written on a conversation the person opened: what
+ * came from it is read now, and the row counts what is left.
  *
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import type { UpdateCounts } from './operator-updates.ts'
 
-const ACTS = ['seen', 'dismiss', 'snooze', 'unsnooze', 'choose', 'reply']
+const ACTS = [
+  'seen',
+  'opened',
+  'dismiss',
+  'snooze',
+  'unsnooze',
+  'choose',
+  'reply',
+]
 
 /** An act: the update (or for `seen`, the space), and what it says: until
  * when, the choice, the words and the id their request takes, or the updates
  * seen. */
 export type Acting = {
   update: string
-  act: 'seen' | 'dismiss' | 'snooze' | 'unsnooze' | 'choose' | 'reply'
+  act:
+    | 'seen'
+    | 'opened'
+    | 'dismiss'
+    | 'snooze'
+    | 'unsnooze'
+    | 'choose'
+    | 'reply'
   until?: string
   choice?: string
   say?: string
@@ -28,6 +45,9 @@ export type Acting = {
  * refused, in words for the person. */
 export type Acted = {
   request?: string
+  /** once a conversation is `opened`: how many wait, and how many of those
+   * need the person */
+  counts?: UpdateCounts
   refused?: { code: string; message: string }
 }
 

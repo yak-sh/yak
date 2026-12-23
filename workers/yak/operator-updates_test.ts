@@ -1320,3 +1320,51 @@ test("what a person does with an update is written through the store's /apply, a
   )
   assertEquals((await shown(two))?.eid, two)
 })
+
+test('opening a conversation reads what came from it, for its reader alone, and counts what is left', async () => {
+  let space = (await directoryOf(p.env.STORE).at(eid))!
+  let open = async (update: string, contentApp?: string) =>
+    actedOf(
+      await storeApply(
+        p.env,
+        space,
+        { person: ada, role: 'owner', contentApp },
+        [updateAct({ update, act: 'opened' })],
+      ),
+    )
+  let [chat, other] = [crypto.randomUUID(), crypto.randomUUID()]
+  let told = (to: string, via: string) =>
+    notification({ to, words: 'The tables are set.', by: eid, via })
+  let [here, there, bos] = [told(ada, chat), told(ada, other), told(bo, chat)]
+  await store.g.apply([
+    ...[chat, other].map((session) => ({
+      entity: { eid: session },
+      session: {},
+      operator_session: { space: eid, person: ada },
+    })),
+  ], { trusted: true })
+  // Each by its own run: a batch is written by one hand.
+  for (let row of [here, there, bos]) {
+    await store.g.apply([row], { trusted: true })
+  }
+  let unread = async (person: string, row: Bundle) =>
+    (await read(person)).updates.find((u) => u.eid == row.entity.eid)?.unread
+  let before = await read(ada)
+  assertEquals(await unread(ada, here), true)
+
+  // A content panel shows no Updates, so opening its chat reads none.
+  await assertRejects(() => open(chat, crypto.randomUUID()))
+  assertEquals(await unread(ada, here), true)
+
+  let counts = {
+    waiting: before.waiting - 1,
+    needs: before.updates.filter((u) => u.needs).length,
+  }
+  assertEquals(await open(chat), { counts })
+  assertEquals(
+    [await unread(ada, here), await unread(ada, there), await unread(bo, bos)],
+    [false, true, true],
+  )
+  assertEquals((await read(ada)).waiting, counts.waiting)
+  assertEquals(await open(chat), { counts })
+})
