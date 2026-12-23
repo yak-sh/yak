@@ -1,5 +1,9 @@
 // The vocabulary a configured Worker store speaks, plus an app's own declarations.
 // Store facets own the words; the generated loader resolves those facets once.
+import {
+  commandRef as call,
+  refusalWords as adviceWords,
+} from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
 import { type Host, url } from '@yaks/platform/host'
 import {
@@ -209,21 +213,38 @@ let directoryOnly = once(() => {
 /** Where a word only the directory says lives, when an app's store is asked
  * for it: what this store answers instead of declaring it, which the reserved
  * name forbids. Undefined for any other word. */
-export let directoryWord = (word: string): string | undefined => {
+export let directoryAdvice = (
+  word: string,
+): ReturnType<typeof adviceWords> | undefined => {
   if (!directoryOnly().has(word)) return
   let where = `.${word} is a word of yaks.app's own directory`
   if (word == 'deploy') {
-    return `${where}, not of an app's store. ` +
-      "Use app_versions(app: '<space>/<app>') to see the live version and release history. " +
-      'Call app_list() if you need the app slug.'
+    return adviceWords(
+      `${where}, not of an app's store. Use `,
+      call('app_versions', { app: '<space>/<app>' }),
+      ' to see the live version and release history. Call ',
+      call('app_list', {}),
+      ' if you need the app slug.',
+    )
   }
-  return `${where}, where the platform ` +
-    'keeps spaces, people, plans, spending and connections. No app’s store ' +
-    'holds it, and no vocab.json may declare it. graph_query reads apps’ ' +
-    "own rows, whose words graph_schema() lists. app_list(space: '<space>') " +
-    "says a space's plan, its spending and its model and voice budget, and " +
-    "connection_list(space: '<space>') its connections."
+  return adviceWords(
+    `${where}, where the platform ` +
+      'keeps spaces, people, plans, spending and connections. No app’s store ' +
+      'holds it, and no vocab.json may declare it. ',
+    call('graph_query'),
+    ' reads apps’ own rows, whose words ',
+    call('graph_schema', {}),
+    ' lists. ',
+    call('app_list', { space: '<space>' }),
+    " says a space's plan, its spending and its model and voice budget, and ",
+    call('connection_list', { space: '<space>' }),
+    ' its connections.',
+  )
 }
+
+export let directoryWord = (word: string): string | undefined =>
+  directoryAdvice(word)?.text
+
 /** A refusal of an undeclared word, `unknown prop: .recipe`, ended with where
  * a word of the caller's own comes from (`teach`): true and useless on its
  * own otherwise. A word the platform says elsewhere, a word of the query

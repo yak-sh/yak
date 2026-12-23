@@ -156,6 +156,21 @@
           "$id": "urn:uuid:085bba21-9dfd-4503-9093-1e72f5289d6c",
           "type": "string",
           "description": "the tool or provider's reason for refusing"
+        },
+        "commands": {
+          "$id": "urn:uuid:d1282f77-ba3d-4f20-a823-88a83f6aaad1",
+          "type": "array",
+          "description": "Command references and their positions in the refusal text, rendered for the caller's interface.",
+          "items": {
+            "type": "object",
+            "required": ["start", "end", "name"],
+            "properties": {
+              "start": { "type": "integer" },
+              "end": { "type": "integer" },
+              "name": { "type": "string" },
+              "args": { "type": "object", "additionalProperties": true }
+            }
+          }
         }
       }
     },

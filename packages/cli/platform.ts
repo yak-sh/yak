@@ -23,7 +23,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Command, Ctx } from './run.ts'
 import type { Drawn } from './answer.ts'
 import { initialize, type Rpc } from './rpc.ts'
-import { refusedBy } from './refusal.ts'
+import { commandsIn, refusedBy } from './refusal.ts'
 import { schemaOf } from './member.ts'
 import {
   newsOf,
@@ -144,8 +144,12 @@ export let printed = async (
   if (stale) c.note(stale)
   if (said.isError) {
     let code = refusedBy(said)
-    if (code && c.refused) c.refused(text, code)
-    else c.note(text || 'the tool erred and said nothing')
+    if (code && c.refused) {
+      c.refused(text, code, commandsIn(said), (name) => {
+        let t = roster?.tools.find((t) => t.name == name)
+        return t && { name, ...spelling(t, declaredPairs(roster!.tools)) }
+      })
+    } else c.note(text || 'the tool erred and said nothing')
     return 1
   }
   if (c.json) {

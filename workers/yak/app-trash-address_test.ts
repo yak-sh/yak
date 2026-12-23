@@ -143,7 +143,7 @@ test('trash releases the slug while retaining every owned byte and store', async
   assertEquals(words.status, 404)
   assertStringIncludes(
     (await words.json()).message,
-    `app_restore(space: '${slug}', app: 'notes')`,
+    `app_restore(space: "${slug}", app: "notes")`,
   )
 })
 

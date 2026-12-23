@@ -44,7 +44,13 @@ import {
 } from '@yaks/tools'
 import { answerSchema, saying } from '@yaks/tools/schema'
 import { fileFields, fileParams, type Receive } from '@yaks/blob/files'
-import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
+import {
+  CallError,
+  type CommandRef,
+  REFUSAL_CODE,
+  REFUSAL_COMMANDS,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { imagesIn } from '@yaks/tools/value'
 import {
   core,
@@ -381,19 +387,29 @@ let branchOf = (args: Record<string, unknown>) =>
 // apology. A refusal from a tool that declared its own output schema carries
 // no structured content: a client checks whatever it is sent against that
 // schema, and fault bundles are not in its shape.
-let said = (t: Tool, answer: Bundle[], failed: boolean): CallToolResult => {
+let said = (
+  t: Tool,
+  answer: Bundle[],
+  failed: boolean,
+  commands?: CommandRef[],
+): CallToolResult => {
   // A refusal points at the tool that has the current answer: a client
   // holding a tool list from before a property was added or removed finds out
   // here and nowhere else.
   let refused = failed ? worded(answer, Infinity) : ''
   let point = failed ? pointer(refused) : undefined
+  let reason = point
+    ? refusalWords(
+      { text: refused.replace(/[.\s]+$/, ''), commands: commands ?? [] },
+      '. ',
+      point,
+    )
+    : { text: refused, commands: commands ?? [] }
   let out: CallToolResult = {
     // Data and the words beside it go in blocks of their own, data first, so
     // a client parsing the first block finds JSON (@yaks/tools `texts`).
     content: [
-      ...(failed
-        ? [point ? `${refused.replace(/[.\s]+$/, '')}. ${point}` : refused]
-        : texts(answer, Infinity))
+      ...(failed ? [reason.text] : texts(answer, Infinity))
         .map((text) => ({ type: 'text' as const, text })),
       ...imagesIn(answer).map(({ data, mime_type }) => ({
         type: 'image' as const,
@@ -405,8 +421,11 @@ let said = (t: Tool, answer: Bundle[], failed: boolean): CallToolResult => {
       ? {}
       : { structuredContent: structured(t, answer) }),
     ...(failed ? { isError: true } : {}),
+    ...(reason.commands.length
+      ? { _meta: { [REFUSAL_COMMANDS]: reason.commands } }
+      : {}),
   }
-  return beside(out, failed ? point : aside(t, answer, Infinity))
+  return beside(out, failed ? point?.text : aside(t, answer, Infinity))
 }
 
 // Words the data is told beside what it holds, joined onto any it already has.
@@ -785,7 +804,11 @@ export let server = (
       // its answer will be kept: this request carries no answer of the
       // tool's, so it is not given as one.
       let isError = faulted(landed, id) || pending(landed, id)
-      out = said(t, answer, isError)
+      let fault = faultOf(landed, id)
+      let mark = fault?.refusal as
+        | { code?: string; commands?: CommandRef[] }
+        | undefined
+      out = said(t, answer, isError, mark?.commands)
       if (isError) out = { ...out, isError: true }
       if (opts.text && !isError) {
         out = {
@@ -796,8 +819,7 @@ export let server = (
           }],
         }
       }
-      let fault = faultOf(landed, id)
-      let code = (fault?.refusal as { code?: string })?.code
+      let code = mark?.code
       if (code) refusal = { code, said: worded(fault ? [fault] : [], Infinity) }
       outcome = code
         ? { state: 'refused', code }
@@ -814,6 +836,9 @@ export let server = (
       if (refusal) await hear(err, refusal, asked, t.name)
       else await report(err, asked, t.name)
       out = failed(err)
+      if (refusal?.commands) {
+        out._meta = { [REFUSAL_COMMANDS]: refusal.commands }
+      }
       outcome = refusal
         ? { state: 'refused', code: refusal.code }
         : { state: 'failed' }

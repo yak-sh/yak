@@ -59,11 +59,13 @@ export let refusalOf = (error: unknown): Refusal | undefined => {
     : undefined
   if (code == undefined) return undefined
   let said = (error as Error).message || String(error)
+  let commands = (error as { commands?: Refusal['commands'] }).commands
+  let refusal = { code, said, ...(commands ? { commands } : {}) }
   return error instanceof QuerySyntax ||
       error instanceof Refused && error.summary !== undefined ||
       error instanceof CallError && error.detail
-    ? { code, said, summary: error.summary }
-    : { code, said }
+    ? { ...refusal, summary: error.summary }
+    : refusal
 }
 
 /** Tell whoever hears refusals of one, reporting a hearer that fails rather
@@ -135,7 +137,12 @@ export let invoke = async (
       content: { body: refusal?.said ?? String(error) },
       output: { source: id },
       ...refusal
-        ? { refusal: { code: refusal.code } }
+        ? {
+          refusal: {
+            code: refusal.code,
+            ...(refusal.commands ? { commands: refusal.commands } : {}),
+          },
+        }
         : { exception: exceptionOf(error) },
     }]
   }

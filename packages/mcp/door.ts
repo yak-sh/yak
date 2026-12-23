@@ -11,7 +11,7 @@
 
 import type { Handler } from '@yaks/api'
 import { bounded } from './body.ts'
-import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
+import { CallError, REFUSAL_CODE, REFUSAL_COMMANDS } from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
 import type { Request as Rpc } from './protocol.ts'
 import type { Security } from './server.ts'
@@ -77,7 +77,12 @@ export let erred = (id: unknown, err: unknown): Response =>
       }],
       isError: true,
       ...(err instanceof CallError
-        ? { _meta: { [REFUSAL_CODE]: err.code } }
+        ? {
+          _meta: {
+            [REFUSAL_CODE]: err.code,
+            ...(err.commands ? { [REFUSAL_COMMANDS]: err.commands } : {}),
+          },
+        }
         : {}),
     },
   })

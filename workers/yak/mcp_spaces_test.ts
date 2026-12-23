@@ -583,7 +583,7 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
       Error,
       `${binlab49}/notes is in the trash`,
     )
-    let restoreCall = `app_restore(space: '${binlab49}', app: '${kept}')`
+    let restoreCall = `app_restore(space: "${binlab49}", app: "${kept}")`
     assertStringIncludes(refused.message, restoreCall)
     let probe = await agent.answer('app_files', {
       ...at,

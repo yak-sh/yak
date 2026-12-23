@@ -21,6 +21,7 @@ import { appRoleStanding } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { trashAdvice } from '@yaks/platform/directory'
 import { EID, refuse, str, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
@@ -43,7 +44,6 @@ import type { Image } from '@yaks/tools/value'
 import {
   appStore,
   type Directory,
-  inTrash,
   META_STORE,
   type Page,
   type Seat,
@@ -457,7 +457,7 @@ export let noApp = async (
       let at = `${space.slug}/${kept[0].slug}`
       return new CallError(
         'conflict',
-        inTrash(at, kept[0].eid),
+        trashAdvice(at, kept[0].eid),
         fileTrashNext({ space: space.slug, app: kept[0].slug }),
       )
     }
@@ -1001,7 +1001,7 @@ let awake = async (
     )
   }
   if (app?.trashed) {
-    throw refuse('conflict', inTrash(`${space.slug}/${app.slug}`, app.eid))
+    throw refuse('conflict', trashAdvice(`${space.slug}/${app.slug}`, app.eid))
   }
 }
 
@@ -1381,7 +1381,7 @@ async function reached(
           : await scope.dir.app(space, app.slug)
         throw new CallError(
           'conflict',
-          inTrash(at, app.eid),
+          trashAdvice(at, app.eid),
           fileTrashNext({ space: space.slug, app: app.slug }, {
             live: current && !current.trashed
               ? { space: space.slug, app: current.slug }

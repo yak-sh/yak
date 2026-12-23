@@ -644,7 +644,7 @@ import { keyed } from './writes.ts'
 import { apex } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
 import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
-import { inAppWords } from '@yaks/platform/app-words'
+import { appWordAdvice, inAppWords } from '@yaks/platform/app-words'
 
 import {
   appDoc,
@@ -9039,11 +9039,14 @@ export class Store extends Durable {
       own,
       (c) => vocab.props(c),
     )
+    let help = taught(message, this.#bind, own, this.#released())
+    let advice = help == message && appWordAdvice(message)
     return Response.json({
       ...said,
-      ...(said.message == null
-        ? {}
-        : { message: taught(message, this.#bind, own, this.#released()) }),
+      ...(said.message == null ? {} : { message: help }),
+      ...(advice && advice.commands.length
+        ? { commands: advice.commands }
+        : {}),
     }, { status: answer.status, headers: answer.headers })
   }
 

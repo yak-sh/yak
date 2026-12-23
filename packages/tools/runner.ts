@@ -86,6 +86,7 @@ import {
   toolRow,
   worded,
 } from './result.ts'
+import type { CommandRef } from './errors.ts'
 import type { Clock } from '@yaks/fp'
 import type { Vocab } from '@yaks/vocab'
 import { type Registry, registryOf } from './registry.ts'
@@ -99,7 +100,12 @@ let running = new WeakMap<Graph, Map<Eid, Promise<Bundle[]>>>()
 let deferrals = new WeakMap<Graph, Map<Eid, number>>()
 
 /** A refusal as its answer says it: the code that classes it and its words. */
-export type Refusal = { code: string; said: string; summary?: string }
+export type Refusal = {
+  code: string
+  said: string
+  summary?: string
+  commands?: CommandRef[]
+}
 
 type Defer = (delay: number, reason: string) => Promise<void>
 

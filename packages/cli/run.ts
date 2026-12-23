@@ -32,7 +32,7 @@ import * as files from '@yaks/file/io'
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
 import { optionLines, safe, sketch, toolHelp, wrap } from './show.ts'
-import { refusal } from './refusal.ts'
+import { commandLine, refusal } from './refusal.ts'
 import { hidden } from './hidden.ts'
 import {
   commandOf,
@@ -87,7 +87,12 @@ export type Ctx = {
   out: (line: string) => void
   note: (line: string) => void
   /** Say a tool refusal with this command line’s spelling. */
-  refused?: (message: string, code: string) => void
+  refused?: (
+    message: string,
+    code: string,
+    refs?: unknown,
+    lookup?: (name: string) => Grammar | undefined,
+  ) => void
   /** Every command this run can reach, including the ones that cost a
    * composition or a round trip. Gathered once; a list that cannot be fetched
    * is left out. */
@@ -1049,8 +1054,16 @@ export let cli = async (
       ...rest.slice(0, rest.length - found.args.length),
     ]
       .join(' ')
-    let refused = (message: string, code: string) =>
-      note(refusal(message, code, found!.verb, command))
+    let refused: NonNullable<Ctx['refused']> = (message, code, refs, lookup) =>
+      note(
+        refusal(message, code, found!.verb, command, refs, (ref) =>
+          commandLine(
+            ref,
+            opts.name ?? 'yak',
+            lookup ??
+              ((name) => tools.find((t) => (t.name ?? keyOf(t)) == name)),
+          )),
+      )
     c.refused = far.refused = refused
     try {
       let given = await argsFor(found.verb, found.args, c.reads).catch(

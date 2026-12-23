@@ -35,7 +35,7 @@
 // tool). Once a call is under way, what the server says is the answer, and a
 // connection lost during it is an error, never a second run.
 
-import { refusedBy } from './refusal.ts'
+import { commandsIn, refusedBy } from './refusal.ts'
 import { uploads } from './files.ts'
 import type { Bundle } from '@yaks/graph'
 import { ailing } from '@yaks/tools/check'
@@ -112,7 +112,7 @@ export let warm = async (
       c.out(JSON.stringify(said.structuredContent, null, 2))
     }
     let { text } = saidBy(said)
-    c.refused(text, code)
+    c.refused(text, code, commandsIn(said))
     return 1
   }
   if (last?.headers.has(TEXT)) {

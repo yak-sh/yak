@@ -14,6 +14,9 @@ import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task'
 import { toolsDoc } from '@yaks/tools'
+import { registryOf } from '@yaks/tools/registry'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import { cli } from './run.ts'
 import { loadVocab } from '@yaks/vocab'
 import { doorUrl, rpc } from './rpc.ts'
 import { commands, printed, rosterOf } from './platform.ts'
@@ -214,4 +217,69 @@ test('prepared views fail only for an entity drawing that needs them', async () 
   assertEquals(said, ['tool failed'])
   await assertRejects(() => run(entity), Error, 'broken views')
   assertEquals(preparations, 3)
+})
+
+test('MCP and CLI spell suggested commands without rewriting the query', async () => {
+  let q = `.doc.title="store_inspect(space: 'acme')"`
+  let g = graph({ storage: ram(vocab), vocab })
+  let registry = registryOf([{
+    name: 'graph_query',
+    noun: 'graph',
+    verb: 'query',
+    readOnly: true,
+    description: 'Query rows',
+    example: '--q .task',
+    inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    run: () => {
+      throw new CallError(
+        'Unknown',
+        `Bad query: ${q}`,
+        refusalWords(
+          'For trash, use ',
+          commandRef('store_inspect', { space: 'acme', app: 'my app' }),
+          '.',
+        ),
+      )
+    },
+  }, {
+    name: 'store_inspect',
+    noun: 'trash',
+    verb: 'inspect',
+    readOnly: true,
+    description: 'Inspect trash',
+    run: () => [],
+  }])
+  let door = mcp({ graph: g, registry, authenticate: () => null })
+  let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
+  let response = await ask('tools/call', {
+    name: 'graph_query',
+    arguments: { q },
+  }) as Result
+  assertEquals(response.isError, true)
+  let mcpText = response.content?.[0]?.text ?? ''
+  assert(mcpText.startsWith(`graph_query: Bad query: ${q}`), mcpText)
+  assert(
+    mcpText.includes('store_inspect(space: "acme", app: "my app")'),
+    mcpText,
+  )
+  let roster = await ask('tools/list') as {
+    tools: Parameters<typeof commands>[0]['tools']
+  }
+  let notes: string[] = []
+  let exit = await cli(commands(roster), {
+    argv: ['query', 'graph', '--q', q],
+    host: 'tasks.test',
+    ask,
+    env: () => undefined,
+    note: (line) => notes.push(line),
+  })
+  let cliText = notes.join('\n')
+  assertEquals(exit, 1)
+  assert(cliText.startsWith(`yak query graph: Bad query: ${q}`), cliText)
+  assert(
+    cliText.includes("yak trash inspect --space=acme --app='my app'"),
+    cliText,
+  )
+  assert(cliText.includes('Usage: yak query graph'), cliText)
+  assert(cliText.includes('Example: yak query graph --q .task'), cliText)
 })

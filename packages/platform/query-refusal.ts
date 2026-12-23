@@ -11,7 +11,12 @@ import {
 import type { Correction } from '@yaks/query/corrections'
 import type { Vocab } from '@yaks/vocab'
 import { REFUSAL_READ } from '@yaks/tracker/refusals'
-import { appList, PLATFORM_STORE } from './names.ts'
+import {
+  commandRef as call,
+  type RefusalText,
+  refusalWords as words,
+} from '@yaks/tools/errors'
+import { PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
 
@@ -22,11 +27,23 @@ export let DIRECTORY_QUERY =
   'Filter app visibility with .app.access=private. Row visibility is applied automatically. ' +
   `${REFUSAL_READ} Read the schema for yak/platform for directory fields.`
 
-type Advice = { message: string; code?: string; corrections?: false }
-let advise = (message: string): Advice => ({ message })
+type Advice = {
+  message: string
+  detail: RefusalText
+  code?: string
+  corrections?: false
+}
+let advise = (message: string | RefusalText): Advice => {
+  let detail = words(message)
+  return { message: detail.text, detail }
+}
 let accessMode = (line: string) => /(?<![\w.])access\.mode\b/.test(line)
 
-type PropertyAdvice = Correction & { message: string; from?: string }
+type PropertyAdvice = Correction & {
+  message: string
+  detail?: RefusalText
+  from?: string
+}
 
 /** Common paths whose intended property lives in the platform's vocabulary. */
 export let queryProperty = (
@@ -38,18 +55,24 @@ export let queryProperty = (
   if (at == PLATFORM_STORE && path == 'app.release') {
     return {
       path: ['app', 'version'],
-      message:
-        'The version currently served is app.version and its Git commit is app.commit. ' +
-        'For release history, use app_versions(space: "<space slug>", app: "<app slug>") ' +
-        'or query .deploy.app=<app-eid>&.fields=deploy.version,deploy.commit,created.at.',
+      ...advise(words(
+        'The version currently served is app.version and its Git commit is app.commit. For release history, use ',
+        call('app_versions', { space: '<space slug>', app: '<app slug>' }),
+        ' or query .deploy.app=<app-eid>&.fields=deploy.version,deploy.commit,created.at.',
+      )),
     }
   }
   if (at == PLATFORM_STORE && path == 'app.path') {
     return {
       path: ['app', 'slug'],
-      message:
-        'The app path on its space host is /<app.slug>/. Use app.space.space.slug ' +
-        'for the space slug, or app_list for the served URL.',
+      ...advise(
+        words(
+          'The app path on its space host is /<app.slug>/. Use app.space.space.slug ' +
+            'for the space slug, or ',
+          call('app_list'),
+          ' for the served URL.',
+        ),
+      ),
     }
   }
   if (at == PLATFORM_STORE && path == 'access' && accessMode(line)) {
@@ -193,24 +216,39 @@ let refusalSession = (line: string): string | undefined => {
   }
 }
 
+let appList = (space?: string) => call('app_list', space ? { space } : {})
+let operatorRead = () => call('operator_read', { space: '<space slug>' })
+let inspectRow = (space = '<space slug>') =>
+  call('store_inspect', { space, app: '<app slug>', eid: '<row eid>' })
 let trashList = (space?: string) =>
-  `${appList(space)} lists ` +
-  "retained apps and their eids in the Trash section. To restore one, call app_restore(app: '<eid>')."
+  words(
+    appList(space),
+    ' lists retained apps and their eids in the Trash section. To restore one, call ',
+    call('app_restore', { ...space && { space }, app: '<eid>' }),
+    '.',
+  )
 
-/** An app's store keeps its deleted rows in its own trash, which its queries
- * do not read: the hint names the store's own ways back, not the app trash. */
-let storeTrash = (space = '<space slug>'): string =>
-  'An app’s store has no trashed component, and a query reads its live rows only. ' +
-  'A deleted row is in the store’s trash. For its state, send store_inspect(space: ' +
-  `'${space}', app: '<app slug>', eid: '<row eid>'). ` +
-  "store_restore(app: '<app slug>', at: '<moment before the deletion>') puts the " +
-  "store back to that moment. graph_restore(ids: ['<eid>']) restores a deleted entity."
+/** A store's deleted data is separate from the app's own trash. */
+let storeTrash = (space?: string): RefusalText =>
+  words(
+    'An app’s store has no trashed component, and a query reads its live rows only. ' +
+      'A deleted row is in the store’s trash. For its state, send ',
+    inspectRow(space),
+    '. ',
+    call('store_restore', {
+      app: '<app slug>',
+      at: '<moment before the deletion>',
+    }),
+    ' puts the store back to that moment. ',
+    call('graph_restore', { ids: ['<eid>'] }),
+    ' restores a deleted entity.',
+  )
 
 let trashQuery = '.app .trashed ?doc ?former'
 
 /** How to list app trash from the connector or the platform directory. */
 export let TRASH_QUERY: string =
-  `${trashList('<space slug>')} Platform admins can query the directory ` +
+  `${trashList('<space slug>').text} Platform admins can query the directory ` +
   `with '${trashQuery} .in=${PLATFORM_STORE}'. Apps in the trash carry ` +
   'trashed{at, by} alongside app.'
 
@@ -246,7 +284,10 @@ export let queryRefusal = async (
 ): Promise<Advice | undefined> => {
   if (!(error instanceof Error)) return
   let message = error.message
-  let explain = (message: string): Advice => ({ message, code: error.name })
+  let explain = (message: string | RefusalText): Advice => ({
+    ...advise(message),
+    code: error.name,
+  })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
   if (word == '_privacy') {
@@ -296,11 +337,13 @@ export let queryRefusal = async (
     testsPresence(line, 'chat') && !testsPresence(line, 'integration')
   ) {
     return {
-      ...explain(
-        'Use operator_read(space: "<space slug>") to list recent Operator conversations. ' +
+      ...explain(words(
+        'Use ',
+        operatorRead(),
+        ' to list recent Operator conversations. ' +
           'In that space’s Operator, query with self: true and q: ".entry&?content" for conversation entries, ' +
           'or q: ".chat_message&?doc" for messages from connected chat rooms.',
-      ),
+      )),
       corrections: false,
     }
   }
@@ -419,7 +462,7 @@ export let queryRefusal = async (
   }
   if (word == 'face_index_batch') {
     return explain(
-      'Read .face_index_batch in the same app where face_index_photos queued the batch. ' +
+      'Read .face_index_batch in the same app where the photo indexing call queued the batch. ' +
         'Read the batch eid from that call to see scheduling progress. ' +
         'Query .face_index_request.batch=<batch-eid> ?completed ?failed to see individual photo jobs.',
     )
@@ -445,24 +488,27 @@ export let queryRefusal = async (
   }
   if (word == 'connection' && at && at != PLATFORM_STORE) {
     let here = space ?? '<space slug>'
-    return explain(
+    return explain(words(
       'Connections belong to a space or a person, not to an app’s store. ' +
-        `To list the connections ${here} holds and the apps that use each, call ` +
-        `connection_list with space: "${here}", or ` +
-        `store_connection_list with space: "${here}" to read them as rows.`,
-    )
+        `To list the connections ${here} holds and the apps that use each, call `,
+      call('connection_list', { space: here }),
+      ', or ',
+      call('store_connection_list', { space: here }),
+      ' to read them as rows.',
+    ))
   }
   let sessionProp = /^\.session is a property, not a component/.test(message)
   let operator = sessionProp ? 'session' : word
   if (operator == 'session' && at == PLATFORM_STORE) {
     let retry = refusalSession(line)
     if (retry) {
-      return explain(
+      return explain(words(
         `For a connector instrument ID from a refusal, send q: ${
           JSON.stringify(retry)
-        }. ` +
-          'For an Operator conversation, use the conversation eid returned by operator_read(space: "<space slug>").',
-      )
+        }. For an Operator conversation, use the conversation eid returned by `,
+        operatorRead(),
+        '.',
+      ))
     }
   }
   if (
@@ -476,10 +522,14 @@ export let queryRefusal = async (
       `Platform admins can use yak admin query ${here} '.${operator}' --operator.`
     if (!sessionProp) return advise(hint)
     let ids = at == PLATFORM_STORE
-      ? '\nFor a refusal’s session identifier, use .tool_refusal.session. A connector instrument ID identifies the caller. ' +
-        'For an Operator conversation ID, list conversations with operator_read(space: "<space slug>").'
+      ? words(
+        '\nFor a refusal’s session identifier, use .tool_refusal.session. A connector instrument ID identifies the caller. ' +
+          'For an Operator conversation ID, list conversations with ',
+        operatorRead(),
+        '.',
+      )
       : ''
-    return explain(`${hint}${ids}\n${message}`)
+    return explain(words(hint, ids, '\n', message))
   }
   let tombstone = word == 'tombstone'
   let property = /unknown property: app\.trashed\b/.test(message)
@@ -488,31 +538,33 @@ export let queryRefusal = async (
         /^\.app\.trashed\b|^\.(?:trashed|tombstone)$/.test(part)
       )
   if (at == PLATFORM_STORE && (tombstone || trash)) {
-    return advise(
-      (property ? `${message}. ` : '') +
-        `${trashList()} For a directory-wide query in ${PLATFORM_STORE}, ` +
-        `send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
-    )
+    return advise(words(
+      property ? `${message}. ` : '',
+      trashList(),
+      ` For a directory-wide query in ${PLATFORM_STORE}, send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
+    ))
   }
   if (word == 'trashed' && at && at != PLATFORM_STORE) {
     return advise(storeTrash(space))
   }
   if (trash) return advise(trashList(space))
   if (tombstone) {
-    return advise(
-      `App queries read live entities. ${trashList(space)} ` +
-        'For a deleted data row, send ' +
-        "store_inspect(space: '<space slug>', app: '<app slug>', " +
-        "eid: '<row eid>'). Use since and until to count deletions in a time window. " +
-        'store_restore puts the store back to a moment before the deletion.',
-    )
+    return advise(words(
+      'App queries read live entities. ',
+      trashList(space),
+      ' For a deleted data row, send ',
+      inspectRow(space),
+      '. Use since and until to count deletions in a time window. ',
+      call('store_restore'),
+      ' puts the store back to a moment before the deletion.',
+    ))
   }
   if (word == 'app') {
-    return explain(
-      'This space has no component named app. To list the space’s apps, call ' +
-        `${appList(space)}. The schema lists the components and ` +
-        'properties you can query.',
-    )
+    return explain(words(
+      'This space has no component named app. To list the space’s apps, call ',
+      appList(space),
+      '. The schema lists the components and properties you can query.',
+    ))
   }
   if (word == 'is' && testsPresence(line, word)) {
     return explain(

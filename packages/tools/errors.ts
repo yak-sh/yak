@@ -5,6 +5,73 @@ import { type Stale, STATUS, status, unheard } from '@yaks/graph/errors'
 
 /** The refusal code on a tool result's transport metadata. */
 export let REFUSAL_CODE: string = 'yak.sh/refusalCode'
+export let REFUSAL_COMMANDS: string = 'yak.sh/refusalCommands'
+
+/** A command reference in refusal text, never inferred from caller input. */
+export type CommandRef = {
+  start: number
+  end: number
+  name: string
+  args?: Record<string, unknown>
+}
+
+export type RefusalText = { text: string; commands: CommandRef[] }
+
+/** A suggested tool call. Without args, refer to the tool by name only. */
+export let commandRef = (
+  name: string,
+  args?: Record<string, unknown>,
+): RefusalText => {
+  let text = args === undefined ? name : `${name}(${
+    Object.entries(args).map(
+      ([key, value]) => `${key}: ${JSON.stringify(value)}`,
+    ).join(', ')
+  })`
+  return { text, commands: [{ start: 0, end: text.length, name, args }] }
+}
+
+/** Join prose and suggested calls, retaining the positions of only those calls. */
+export let refusalWords = (...parts: (string | RefusalText)[]): RefusalText => {
+  let text = ''
+  let commands: CommandRef[] = []
+  for (let part of parts) {
+    if (typeof part == 'string') text += part
+    else {
+      let at = text.length
+      commands.push(...part.commands.map((c) => ({
+        ...c,
+        start: c.start + at,
+        end: c.end + at,
+      })))
+      text += part.text
+    }
+  }
+  return { text, commands }
+}
+
+/** Render only marked command references; all other text stays verbatim. */
+export let renderCommands = (
+  text: string,
+  commands: unknown,
+  render: (ref: CommandRef) => string,
+): string => {
+  if (!Array.isArray(commands)) return text
+  let end = 0
+  let out = ''
+  for (let ref of commands) {
+    if (
+      !ref || !Number.isInteger(ref.start) || !Number.isInteger(ref.end) ||
+      ref.start < end || ref.end <= ref.start || ref.end > text.length ||
+      typeof ref.name != 'string' || !/^[\w-]+$/.test(ref.name) ||
+      (ref.args !== undefined &&
+        (!ref.args || typeof ref.args != 'object' || Array.isArray(ref.args) ||
+          Object.keys(ref.args).some((key) => !/^[\w-]+$/.test(key))))
+    ) return text
+    out += text.slice(end, ref.start) + render(ref)
+    end = ref.end
+  }
+  return out + text.slice(end)
+}
 
 // Each page script bundles its own copy of this module, so a refusal thrown by
 // one script reaches another as some other copy's CallError. The mark is the
@@ -23,13 +90,25 @@ export class CallError extends Error {
       ? (value as { [REFUSAL]?: true } | null)?.[REFUSAL] == true
       : Function.prototype[Symbol.hasInstance].call(this, value)
   }
+  summary: string
+  detail?: string
+  commands?: CommandRef[]
   constructor(
     public code: string,
-    public summary: string,
-    public detail?: string,
+    summary: string | RefusalText,
+    detail?: string | RefusalText,
   ) {
-    super(detail ? `${summary}\n${detail}` : summary)
+    let body = typeof summary == 'string' &&
+        (detail === undefined || typeof detail == 'string')
+      ? undefined
+      : detail
+      ? refusalWords(summary, '\n', detail)
+      : refusalWords(summary)
+    super(body?.text ?? (detail ? `${summary}\n${detail}` : summary as string))
     this.name = 'CallError'
+    this.summary = typeof summary == 'string' ? summary : summary.text
+    this.detail = typeof detail == 'string' ? detail : detail?.text
+    if (body?.commands.length) this.commands = body.commands
   }
 }
 

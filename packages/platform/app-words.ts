@@ -3,40 +3,65 @@
 // where the platform keeps what a caller guessed.
 import { placeholder, unknownName, unqualified } from '@yaks/vocab'
 
-// An app's errors are read with app_errors, which lists the unarchived ones,
-// each with its own id.
-let appErrors =
-  "an app's errors are no component: app_errors(app: '<space>/<app>') lists " +
-  'the unarchived ones, each with its own id'
+import {
+  commandRef as call,
+  type RefusalText,
+  refusalWords as words,
+} from '@yaks/tools/errors'
 
-// Words callers guess for something the platform keeps elsewhere, and where
-// it is read instead.
-export let ELSEWHERE: Record<string, string> = {
+let app = '<space>/<app>'
+let appErrors = words(
+  "an app's errors are no component: ",
+  call('app_errors', { app }),
+  ' lists the unarchived ones, each with its own id',
+)
+
+// Words callers guess for something the platform keeps elsewhere.
+export let ELSEWHERE: Record<string, string | RefusalText> = {
   _tx:
     "an app's store keeps no journal component: a row's history is read as " +
     '.created.at, .created.by, .updated.at and .updated.by on the row itself',
-  draft_conflict:
-    "a draft's conflicts are no component: app_deploy's answer says how " +
-    'many properties wait for a pick, and each is a decision in the ' +
-    "person's Updates, read with conversation_inbox",
-  turn_part:
+  draft_conflict: words(
+    "a draft's conflicts are no component: the answer from ",
+    call('app_deploy'),
+    ' says how many properties wait for a pick, and each is a decision in Updates, read with ',
+    call('conversation_inbox'),
+  ),
+  turn_part: words(
     "an Operator turn's measured parts are kept in the platform tracker, " +
-    "never in an app's store: the admin desk shows one turn at " +
-    '/admin/operator-timings?turn=<turn eid>, and on the box tracker_turn ' +
-    'reads it',
-  timing:
-    "an app's store keeps no timings: graph_query's timing: true answers " +
-    "with where the call's time went, and a slow page is timed in the " +
-    'browser, with its resource timings and the Server-Timing header every ' +
-    'response carries: call guide with page speed',
+      "never in an app's store: the admin desk shows one turn at " +
+      '/admin/operator-timings?turn=<turn eid>, and on the box ',
+    call('tracker_turn'),
+    ' reads it',
+  ),
+  timing: words(
+    "an app's store keeps no timings: ",
+    call('graph_query', { q: '<query>', timing: true }),
+    " answers with where the call's time went, and a slow page is timed in the " +
+      'browser, with its resource timings and the Server-Timing header every ' +
+      'response carries: call guide with page speed',
+  ),
   app_error: appErrors,
   app_errors: appErrors,
-  release:
-    "an app's releases are no component: app_versions(app: '<space>/<app>') " +
-    'lists them and says which one is live',
-  file:
-    "an app's source files are no component: app_files(app: '<space>/<app>', " +
-    "op: 'list') lists them, and op: 'read' reads one",
+  release: words(
+    "an app's releases are no component: ",
+    call('app_versions', { app }),
+    ' lists them and says which one is live',
+  ),
+  file: words(
+    "an app's source files are no component: ",
+    call('app_files', { app, op: 'list' }),
+    ' lists them, and ',
+    call('app_files', { app, op: 'read', path: '<path>' }),
+    ' reads one',
+  ),
+}
+
+/** Store advice that has command references. */
+export let appWordAdvice = (message: string): RefusalText | undefined => {
+  let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+  let meaning = word && Object.hasOwn(ELSEWHERE, word) && ELSEWHERE[word]
+  if (word && meaning) return words(`unknown prop: .${word} — `, meaning)
 }
 
 /** An app store's refusal of a word, said in the words the app speaks: a
@@ -90,9 +115,8 @@ export let inAppWords = (
   props: (comp: string) => string[],
 ): string => {
   let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
-  if (word && ELSEWHERE[word]) {
-    return `unknown prop: .${word} — ${ELSEWHERE[word]}`
-  }
+  let advice = appWordAdvice(message)
+  if (advice) return advice.text
   // A template's placeholder is shown its form on the app's own components.
   if (word && placeholder(word)) {
     return unknownName(word, own, props)

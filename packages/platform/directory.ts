@@ -154,7 +154,7 @@ import {
   writing,
   wrote,
 } from '@yaks/workerd/hops'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { answered, KERNEL, restored, written } from './meta.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { mailFrom } from './host.ts'
@@ -1031,14 +1031,28 @@ export let served = (space: Space, app: App, env: HostEnv) => ({
  * the store (tool.ts `awake`), and a store asleep in the trash says it to
  * whatever reaches it anyway (graph.ts `#missing`), told its address on every
  * request (`served`). Without an address it can only say where it is. */
-export let inTrash = (at?: string | null, eid?: string) => {
+export let trashAdvice = (
+  at?: string | null,
+  eid?: string,
+): ReturnType<typeof refusalWords> => {
   let [space, app] = at?.split('/') ?? []
   return app
-    ? `${at} is in the trash — app_restore(space: '${space}', app: '${
-      eid ?? app
-    }') brings it back`
-    : 'this app is in the trash — app_list lists the trash, and app_restore brings an app back'
+    ? refusalWords(
+      `${at} is in the trash — `,
+      commandRef('app_restore', { space, app: eid ?? app }),
+      ' brings it back',
+    )
+    : refusalWords(
+      'this app is in the trash — ',
+      commandRef('app_list'),
+      ' lists the trash, and ',
+      commandRef('app_restore'),
+      ' brings an app back',
+    )
 }
+
+export let inTrash = (at?: string | null, eid?: string): string =>
+  trashAdvice(at, eid).text
 
 /**
  * Which of its declarations an app's store serves: the one a borrowing deploy

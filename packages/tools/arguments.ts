@@ -2,7 +2,7 @@
 // string or an integer, a required string, a flag, a file's bytes, and the
 // refusal that names what was wrong. A tool on any host takes its arguments
 // through these, so each says them the same way.
-import { CallError } from './errors.ts'
+import { CallError, type RefusalText } from './errors.ts'
 
 /**
  * A refusal: the caller asked for something this tool will not do, and the
@@ -13,7 +13,7 @@ import { CallError } from './errors.ts'
  * thing), `conflict` (the thing is not in a state for this), `limit` (a plan,
  * ceiling or rate says no), `unavailable` (switched off where this runs).
  */
-export let refuse = (code: string, text: string): CallError =>
+export let refuse = (code: string, text: string | RefusalText): CallError =>
   new CallError(code, text)
 
 // The code a store's refusal carries, by its status; a 4xx not named here is

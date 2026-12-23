@@ -238,7 +238,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       Error,
       'app_list() lists retained apps',
     )
-    assertStringIncludes(trash.message, "app_restore(app: '<eid>')")
+    assertStringIncludes(trash.message, 'app_restore(app: "<eid>")')
     let trashRetry = /send q: '([^']+)'/.exec(trash.message)![1]
     assertEquals(Array.isArray(JSON.parse(await directory(trashRetry))), true)
     for (
@@ -445,10 +445,10 @@ test('graph_query refusals in a checks app speak its words', async () => {
         ['.entity.eid=""', 'Copy entity.eid from a result'],
         ['.check&.refs=', 'is written !refs for absence'],
         ['.check&!refs', '!comment.target for absence'],
-        ['.app', `app_list(space: '${space}')`],
-        ['.app&.trashed', `app_list(space: '${space}')`],
-        ['.check&.trashed', `store_inspect(space: '${space}'`],
-        ['.app_error', "app_errors(app: '"],
+        ['.app', `app_list(space: "${space}")`],
+        ['.app&.trashed', `app_list(space: "${space}")`],
+        ['.check&.trashed', `store_inspect(space: "${space}"`],
+        ['.app_error', 'app_errors(app: "'],
       ]
     ) {
       await refused(q, hint)

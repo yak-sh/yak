@@ -20,6 +20,7 @@
 // components, over every vocabulary: the tool list is sent before every
 // request, and `graph_schema` reads the vocabulary when an agent needs it.
 
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import type { Schema, Tool } from '@yaks/graph'
 import type { Guide } from '@yaks/graph'
 import { type Search, tier } from '@yaks/graph/tools'
@@ -125,10 +126,13 @@ export let queryGuided =
  * and a graph may be composed over stores of its own, where admission ran on
  * the far side of a network hop and only its message comes back.
  */
-export let pointer = (said: string): string | undefined =>
+export let pointer = (said: string): RefusalText | undefined =>
   /unknown (prop:|propert(y|ies)\b|components?:)|is a property, not a component/
       .test(said)
-    ? 'graph_schema reports what this graph declares.'
+    ? refusalWords(
+      commandRef('graph_schema'),
+      ' reports what this graph declares.',
+    )
     : undefined
 
 // The generic tier's former argument names, each onto the one that takes it

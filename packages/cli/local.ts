@@ -528,10 +528,15 @@ export let tool = async (
   // reads as `structuredContent` (@yaks/tools `structured`).
   let answer = answerOf(landed, id)
   if (host.readable) answer = await host.readable(answer)
-  let code = (faultOf(landed, id)?.refusal as { code?: string } | undefined)
-    ?.code
+  let fault = faultOf(landed, id)?.refusal as {
+    code?: string
+    commands?: unknown
+  } | undefined
+  let code = fault?.code
   let refused = typeof code == 'string' && !!c.refused
-  if (typeof code == 'string') c.refused?.(worded(answer, Infinity), code)
+  if (typeof code == 'string') {
+    c.refused?.(worded(answer, Infinity), code, fault?.commands)
+  }
   let render = peek(host.graph)?.begin({
     kind: 'phase',
     name: '@yaks/cli.render',

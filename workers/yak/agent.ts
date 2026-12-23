@@ -90,9 +90,9 @@ import { titling } from './session.ts'
 import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, news as told, serve } from './unseen.ts'
 import { unseenBlock } from '@yaks/tracker/unseen'
-import { appVocab, directoryWord, platformVocab } from './vocab.ts'
+import { appVocab, directoryAdvice, platformVocab } from './vocab.ts'
 import { packagesOf } from '@yaks/platform/manifest-words'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
 import { scope, unasked } from '@yaks/platform/query-line'
 import {
@@ -594,16 +594,21 @@ let draftWord = async (ctx: Ctx, target: Reach, word: string) => {
   let path = VOCABS.find((name) => Object.hasOwn(files, name))
   if (!path) return
   let targetArgs = { app: at(target), draft: draft.eid }
-  let inspect = `Read the draft with app_files ${
-    JSON.stringify({
+  let inspect = refusalWords(
+    'Read the draft with ',
+    commandRef('app_files', {
       ...targetArgs,
       op: 'read',
       path,
-    })
-  }.`
+    }),
+    '.',
+  )
   let source = await view.open(`${root}/${path}`)
   if (!source || source.size > 1_048_576) {
-    return `.${word} is missing from the live vocabulary. ${inspect}`
+    return refusalWords(
+      `.${word} is missing from the live vocabulary. `,
+      inspect,
+    )
   }
   let bytes = await gathered({ stream: await source.read(), size: source.size })
   try {
@@ -616,16 +621,17 @@ let draftWord = async (ctx: Ctx, target: Reach, word: string) => {
         def.rule !== true ||
       Object.hasOwn(doc.kinds ?? {}, word)
     ) {
-      return `.${word} is declared in the draft's ${path}. ` +
-        `Release it with app_deploy ${
-          JSON.stringify(targetArgs)
-        }, then retry the query.`
+      return refusalWords(
+        `.${word} is declared in the draft's ${path}. Release it with `,
+        commandRef('app_deploy', targetArgs),
+        ', then retry the query.',
+      )
     }
   } catch (error) {
     if (!(error instanceof CallError)) throw error
-    return `The draft's ${path} could not be parsed. ${inspect}`
+    return refusalWords(`The draft's ${path} could not be parsed. `, inspect)
   }
-  return `.${word} is missing from the draft's ${path}. ${inspect}`
+  return refusalWords(`.${word} is missing from the draft's ${path}. `, inspect)
 }
 
 // The one read `graph_show` makes, and the only reason this Graph carries a
@@ -717,7 +723,7 @@ let held = (
       let word = e instanceof Error && e.name == 'Unknown' &&
         /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
       let elsewhere = !hint && word && location != META_STORE &&
-        directoryWord(word)
+        directoryAdvice(word)
       if (elsewhere) {
         throw new CallError('Unknown', `unknown prop: .${word}`, elsewhere)
       }
@@ -757,9 +763,14 @@ let held = (
         ) {
           let vocab = await vocabOf()
           let property = queryProperty(vocab, path, one, location)
-          let message = hint?.message ??
+          let message = hint?.detail ??
             (property
-              ? `unknown property: ${path} — ${property.message}`
+              ? refusalWords(
+                `unknown property: ${path} — `,
+                property.detail ?? property.message,
+              )
+              : 'commands' in e && Array.isArray(e.commands)
+              ? { text: e.message, commands: e.commands }
               : e.message)
           let fixes = corrections(vocab, one, property?.from ?? path, property)
           if (fixes.length && (!hint || fixes.length <= 3)) {
@@ -780,15 +791,17 @@ let held = (
             throw new CallError(
               e.name,
               message,
-              `List the declared properties with graph_schema ${
-                JSON.stringify({ component, app })
-              }, then use one of those property names in the original query.`,
+              refusalWords(
+                'List the declared properties with ',
+                commandRef('graph_schema', { component, ...(app && { app }) }),
+                ', then use one of those property names in the original query.',
+              ),
             )
           }
         }
       }
       if (hint) {
-        throw refuse(hint.code ?? 'arguments', hint.message)
+        throw refuse(hint.code ?? 'arguments', hint.detail)
       }
       throw e
     }
