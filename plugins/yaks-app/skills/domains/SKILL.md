@@ -254,6 +254,13 @@ space can accept the offer in **Updates**. Acceptance moves ownership and
 renewal to the receiving space. The domain arrives unattached, and its renewal
 then follows the receiving space's plan.
 
+To move a domain you bought to another registrar, write to hello@yaks.app from
+the email address you sign in with, and name the domain. We unlock it and send
+you its authorization code, which you enter at the new registrar. A domain
+cannot move in the first 60 days after it is registered. Moving it does not copy
+its DNS records, so say in your letter whether you will keep using it with
+yaks.app.
+
 A paid order that cannot be registered is refunded in full.
 
 ## Keeping their own DNS: `domain_attach`

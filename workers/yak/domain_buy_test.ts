@@ -732,3 +732,82 @@ test('a renewal that keeps failing asks the owner’s Operator once, and one a r
   await sweep(true)
   equal((await told()).length, 1)
 })
+
+// The steps of workers/yak/README.md, "A bought domain moved to another
+// registrar", with the registrar holding the name no more.
+test('a bought domain moved to another registrar is asked about no more once its order is deleted, and stays connected here', async () => {
+  let env!: Env
+  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
+  let { eids, cookie, email } = await seed(k, [{ slug: 'leaving', apps: [] }])
+  let space = eids.leaving
+  let name = 'leaving-soon.com'
+  await onPlus(k, space)
+  await pay(k, space, space, name, 'cs_leaving')
+  let other = 'leaving-too.com'
+  await pay(k, space, space, other, 'cs_leaving_too')
+  await k.settled()
+  let left = false
+  let asked = 0
+  let real = globalThis.fetch
+  using _ = stub(globalThis, 'fetch', (input, init) => {
+    let req = new Request(input, init)
+    if (!left || !req.url.includes('/registrar/registrations/')) {
+      return real(input, init)
+    }
+    asked++
+    return Promise.resolve(
+      Response.json({ success: false, errors: [] }, { status: 404 }),
+    )
+  })
+  let swept = 0
+  let sweep = async () => {
+    await stamp(env, {
+      entities: [{
+        entity: { eid: derivedEid('domain renewal sweep') },
+        sweep: { kind: 'domains' },
+        fired: { at: new Date(Date.now() + ++swept).toISOString() },
+      }],
+    })
+    await k.settled()
+  }
+  let find = () =>
+    meta(k).query(
+      `.domain_order.name=${name}&!domain_refused&?domain_registered&?domain_unplaced`,
+    )
+  let [order] = await find()
+  let [second] = await meta(k).query(`.domain_order.name=${other}`)
+  let owners = await meta(k).query(
+    `.member.space=${space}&.member.role=owner .fields=member.person.email.address`,
+  )
+  ok(JSON.stringify(owners).includes(email), JSON.stringify(owners))
+
+  let agent = connector(k, cookie)
+  await agent.tool('domain_connect', { space: 'leaving', hostname: name })
+  left = true
+  await sweep()
+  ok((await k.dir.domainOrders({ eid: space }))[0].failing)
+
+  await meta(k).apply(
+    [order, second].map(({ entity }) => ({
+      entity: { eid: entity.eid },
+      $delete: true,
+    })),
+  )
+  await k.settled()
+  equal(await find(), [])
+  asked = 0
+  await sweep()
+  equal(asked, 0)
+  equal((await k.dir.hostname(name))?.space, space)
+  equal((await meta(k).query(`.domain_zone.name=${name}`)).length, 1)
+  // Its zone is the space's to use, as any connected domain's is.
+  await agent.tool('domain_connect', { space: 'leaving', hostname: name })
+
+  // A name whose hostname rows go too is free to attach again.
+  let rows = await meta(k).query(`.hostname.name~=${other}&?trashed`)
+  ok(rows.length)
+  await meta(k).apply(
+    rows.map(({ entity }) => ({ entity: { eid: entity.eid }, $delete: true })),
+  )
+  equal(await k.dir.hostname(other), null)
+})

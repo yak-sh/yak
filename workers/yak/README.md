@@ -1190,6 +1190,76 @@ reads as the free plan once `until` has passed (@yaks/platform/plans
 `planTier`); nothing is stored when it ends. Giving the next period is the
 renewal. `yak admin plan <space>` reads the tier, the period and the method.
 
+## A bought domain moved to another registrar
+
+An owner who wants a domain they bought here at another registrar writes to
+hello@yaks.app. Cloudflare's
+[API reference](https://developers.cloudflare.com/api/resources/registrar/)
+lists no call that unlocks a domain or gives its authorization code, and its
+[update call](https://developers.cloudflare.com/api/resources/registrar/subresources/registrations/methods/edit/)
+changes `auto_renew` only. Someone who can sign in to the platform's Cloudflare
+account does those steps in its dashboard, as
+[Cloudflare describes them](https://developers.cloudflare.com/registrar/account-options/transfer-out-from-cloudflare/).
+
+1. Find the order, with the domain they named:
+
+   ```sh
+   yak admin query yak/platform '.domain_order.name=example.com&!domain_refused&?domain_registered&?domain_unplaced' --as admin@bot.yak.sh
+   ```
+
+   Keep its `entity.eid`. `domain_order.space` is the space that holds it. An
+   order with `domain_unplaced{person, at}` outlived its space and is kept for
+   that person.
+2. Read the addresses the domain may be released to, with the space's eid, or
+   with the person's for an order that has `domain_unplaced`:
+
+   ```sh
+   yak admin query yak/platform '.member.space=<space>&.member.role=owner .fields=member.person.email.address' --as admin@bot.yak.sh
+   yak admin query yak/platform '.entity.eid=<person>&.email' --as admin@bot.yak.sh
+   ```
+
+   Write only to one of these addresses, whatever address the request came from,
+   and wait for a yes from there: whoever has the code can take the domain.
+3. Check `domain_registered.at`. A domain cannot move within 60 days of being
+   registered or transferred, or of a change to its registrant's details. If it
+   is too soon, tell the owner the first day it can.
+4. Ask the owner where its DNS will be. Moving the registration does not copy
+   DNS records, and Cloudflare's page does not say what becomes of the zone.
+   - To keep using it with yaks.app, they leave the nameservers as they are, and
+     ask their Operator for `domain_connect` with the domain now. It has to be
+     done before step 8, and takes a paid plan.
+   - To use other DNS, they set up every record there first, mail included, and
+     change the nameservers at the new registrar once the domain has moved: a
+     domain registered at Cloudflare
+     [has to use Cloudflare's](https://developers.cloudflare.com/registrar/faq/).
+     If DNSSEC is on for the domain, turn it off in the dashboard before step 5.
+5. In the Cloudflare dashboard, open **Manage Domains**, choose **Manage**
+   beside the domain, then **Configuration**, **Unlock** and **Confirm and
+   Unlock**. Copy the authorization code. **Regenerate** gives a new one if it
+   is lost.
+6. Send the owner the code. They enter it at the new registrar, which may call
+   it an EPP code, and pay that registrar for the transfer.
+7. When the request reaches Cloudflare, approve it in the dashboard. Left alone,
+   it is approved on the fifth day. If the owner changes their mind, reject it,
+   which locks the domain again.
+8. Once the domain has left Manage Domains, delete its order the same day.
+   Otherwise its renewal is still reconciled daily, fails, and the owner is told
+   so. Rehearse with `--check`, then run it without:
+
+   ```sh
+   yak admin apply yak/platform '[{"entity": {"eid": "<order>"}, "$delete": true}]' --check --as admin@bot.yak.sh
+   ```
+
+   For an order that had `domain_unplaced`, delete its hostname rows in the same
+   call, so that the name can be attached again. This lists them:
+
+   ```sh
+   yak admin query yak/platform '.hostname.name~=example.com&?trashed' --as admin@bot.yak.sh
+   ```
+
+   Take only the domain itself and names ending in `.example.com`.
+9. Tell the owner it is done, and that the new registrar renews it from now on.
+
 ## STRIPE_CONNECT_WEBHOOK_SECRET — the selling door's own secret
 
 Selling (sell.ts) is a **second** Stripe relationship, not an extension of the
