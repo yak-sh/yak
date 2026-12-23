@@ -209,7 +209,11 @@ let keyOf = (n: TNode) => {
 let elements = (n: TElement) =>
   n.childNodes.filter((c): c is TElement => !(c instanceof TText))
 
-let hidden = (el: TElement) => el.hasAttribute('hidden') || contentsHidden(el)
+// What a browser would not show: told so, or hidden by the look. A nested
+// text view ignores `display`, so a hidden node is left out of the paint.
+let hidden = (el: TElement, look: Look) =>
+  el.hasAttribute('hidden') || contentsHidden(el) ||
+  styleOf(el, look).display == 'none'
 
 let styleOf = (el: TElement, look: Look): Style =>
   Object.assign(
@@ -262,7 +266,7 @@ let runs = (el: TElement, look: Look): Run[] =>
   el.childNodes.flatMap<Run>((c) =>
     c instanceof TText
       ? [c.data]
-      : !(c instanceof TElement) || hidden(c)
+      : !(c instanceof TElement) || hidden(c, look)
       ? []
       : c.localName == 'br'
       ? ['\n']
@@ -436,7 +440,7 @@ export let paint = (
 ): Node | null => {
   // A popover is closed until a press opens it, which a paint never is.
   if (
-    UNSEEN.has(el.localName) || hidden(el) ||
+    UNSEEN.has(el.localName) || hidden(el, look) ||
     el.hasAttribute('popover')
   ) return null
   if (WEB.has(el.localName)) {

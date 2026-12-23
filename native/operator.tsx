@@ -25,7 +25,7 @@ import {
 import NetInfo from '@react-native-community/netinfo'
 import { h, type VNode } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
-import { Transcript } from '@yaks/ui/parts'
+import { Running, Transcript } from '@yaks/ui/parts'
 import { mount, type Node } from '@yaks/native/paint'
 import { DatedRows } from '@yaks/ux/conversation'
 import { drawLines, type Lines, put } from '@yaks/platform/operator-draw'
@@ -200,9 +200,12 @@ NetInfo.addEventListener((n) => n.isConnected && comeBack())
 // The conversation's newest lines, as the web page draws them. A press on an
 // archive control acts here, as the page's own does.
 let Drawing = (
-  { lines, shown, at, reread, fail }: {
+  { lines, shown, running, at, reread, fail }: {
     lines: Cell<Drawn>
     shown: Cell<number>
+    /** whether a turn is under way, when the newest line says its latest
+     * step */
+    running: Cell<boolean>
     at: string
     reread: () => void
     fail: (e: Error) => void
@@ -212,6 +215,10 @@ let Drawing = (
   let [n, setN] = useHeld(shown.get())
   useSoon(() => lines.on(setAll), [])
   useSoon(() => shown.on(setN), [])
+  let [going, setGoing] = useHeld(running.get())
+  useSoon(() => running.on(setGoing), [])
+  let drawn = all.slice(-n)
+  let newest = drawn.at(-1)?.id
   return h(
     Transcript.Lines,
     {
@@ -247,9 +254,13 @@ let Drawing = (
       },
     },
     h(DatedRows<Drawn[number]>, {
-      lines: all.slice(-n),
+      lines: drawn,
       row: ({ id, node }, divider) =>
-        h(Transcript.Row, { key: id }, divider, node),
+        h(
+          Running.Provider,
+          { key: id, value: going && id == newest },
+          h(Transcript.Row, { key: id }, divider, node),
+        ),
     }),
   )
 }
@@ -308,6 +319,7 @@ let Talk = (
   }, [keptAt])
   let lines = useMemo(() => cell<Drawn>(drawnOf(kept?.lines)), [kept])
   let shown = useMemo(() => cell(WINDOW), [kept])
+  let running = useMemo(() => cell(false), [kept])
   let [rows, setRows] = useState<Node[]>([])
   let [typing, setTyping] = useState('')
   let [now, setNow] = useState('')
@@ -331,6 +343,7 @@ let Talk = (
       h(Drawing, {
         lines,
         shown,
+        running,
         at,
         reread: () => follower.current?.reread(),
         fail,
@@ -381,6 +394,7 @@ let Talk = (
       follower.current = null
     }
   }, [at, open])
+  useEffect(() => running.set(!!now), [running, now])
   useEffect(() => room.on(() => setLetters(room.box.all())), [room])
   let waiting = letters.filter((l) => l.to == which)
   return (

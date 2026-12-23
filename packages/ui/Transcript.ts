@@ -14,9 +14,13 @@ import { Body, native as body } from './Body.ts'
  */
 import type { Sheet } from './sheet.ts'
 import {
+  type Context,
+  createContext,
   createElement as h,
+  Fragment,
   type FunctionComponent,
   type ReactNode,
+  useContext,
 } from 'react'
 import { block, type Part } from './el.ts'
 import { Icon, type IconProps } from './Icon.ts'
@@ -169,6 +173,25 @@ export let StepLabel: FunctionComponent<{
     h(Transcript.StepText, {}, children),
     failed ? h(Transcript.StepFailed, {}, `${failed} failed`) : null,
   )
+/** Whether the row drawn is the newest of a conversation whose turn is still
+ * running, said by a host with no stylesheet to choose by. A stylesheet goes
+ * by `.Transcript[data-pending]` instead. */
+export let Running: Context<boolean> = createContext(false)
+
+/** The line of a closed run of steps: what it came to (`done`), its latest
+ * step (`latest`) kept beside it for a stylesheet to show while the turn runs
+ * on between calls. A `Running` row draws the latest step alone. */
+export let RunLabel: FunctionComponent<{
+  done: ReactNode
+  latest: ReactNode
+}> = ({ done, latest }) =>
+  useContext(Running) ? latest : h(
+    Fragment,
+    null,
+    h(Transcript.Done, {}, done),
+    h(Transcript.Latest, {}, latest),
+  )
+
 /** The channel a message came through, named on hover and keyboard focus. */
 export let ChannelBadge: FunctionComponent<{
   of: IconProps['of']

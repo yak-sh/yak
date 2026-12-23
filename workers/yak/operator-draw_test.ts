@@ -2,13 +2,14 @@
 // each line, sent alone and read back from JSON, draws from the entries it
 // sends what the whole conversation draws of it.
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { PART } from '@yaks/persona/part'
 import { createElement as h, Fragment } from 'react'
 import { parseHTML } from 'linkedom'
 import { type Box, look as kit, mount, type Node } from '@yaks/native'
 import type { Colors } from '@yaks/ui'
+import { Running } from '@yaks/ui/parts'
 import {
   CONTEXT,
   DEBUG,
@@ -694,7 +695,7 @@ test('a run of steps shows a failure only when its work ended on one', () => {
   assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
 })
 
-test('a closed fold says the step under way, then the one that mattered and how many more, with the latest step for a turn still going', () => {
+test('a closed fold says the step under way, then the one that mattered and how many more, with the latest step for a turn still going', async () => {
   let calls = Array.from(
     { length: 5 },
     (_, i) => entry(`call${i}`, i * 2, { call: { to: `Tool ${i}` } }),
@@ -726,6 +727,25 @@ test('a closed fold says the step under way, then the one that mattered and how 
       ?.textContent
   assertEquals(part('Done'), 'Finished Tool 0, and 4 more')
   assertEquals(part('Latest'), 'Finished Tool 4')
+  // The native look has no stylesheet: its host says which row is running.
+  let ink = new Proxy({}, { get: () => 'ink' }) as Colors
+  let themed = kit(ink)
+  let painted = async (running: boolean) => {
+    let tree: Node | null = null
+    let free = mount(
+      h(Running.Provider, { value: running }, done.fold.node),
+      { ...themed, classes: { ...themed.classes, ...look(ink) } },
+      (n) => tree = n,
+    )
+    await new Promise((r) => setTimeout(r))
+    free()
+    return said(tree!).replace(/\|+/g, '|')
+  }
+  let [between, after4] = [await painted(true), await painted(false)]
+  assertStringIncludes(between, 'Finished Tool 4')
+  assert(!/Tool 0|more/.test(between), between)
+  assertStringIncludes(after4, 'Finished Tool 0, and 4 more')
+  assert(!after4.includes('Tool 4'), after4)
   assertEquals(
     done.document.querySelectorAll('.More_Body [id^="row-"]').length,
     5,

@@ -79,7 +79,8 @@ another.
 `paint(element, look)` paints one element without mounting. A node's style is
 its tag's defaults merged with the native style of each class it wears, read
 from a `Look`. Words take the text style (colour, size, weight) of the boxes
-around them, which a native box does not pass on by itself.
+around them, which a native box does not pass on by itself. What the look hides
+(`display: 'none'`) is not painted.
 
 `look(colors, composition?)` is the native look over a theme's colors: the tags'
 defaults, and each class's style, which every @yaks/ui part carries beside its

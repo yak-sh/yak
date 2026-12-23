@@ -31,6 +31,7 @@ import {
   Quote,
   Reveal,
   Rows,
+  RunLabel,
   StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
@@ -804,8 +805,8 @@ export let standsFor = (line: { id: string; of?: string[] }) => {
 // The words a closed run of steps says: the step under way, live; once none
 // is, the call that mattered most and how many steps came with it. A change
 // matters more than a read, and either more than what the model was told or
-// thought. The latest step is drawn beside it, which shows instead while the
-// turn runs on between calls (@yaks/ui Transcript).
+// thought. While the turn runs on between calls, its latest step shows
+// instead (@yaks/ui `RunLabel`).
 let READS = new Set(['read', 'look', 'list', 'search', 'think', 'remember'])
 let closedLine = (run: Line[]): Node | undefined => {
   let said = run.filter((l) => l.preview)
@@ -820,21 +821,15 @@ let closedLine = (run: Line[]): Node | undefined => {
   let named = calls.find((l) => ok(l) && changed(l)) ?? calls.find(changed) ??
     calls.find(ok) ?? calls[0] ?? said.findLast((l) => l.icon) ?? said[0]
   let more = run.length - 1
-  return h(
-    Fragment,
-    null,
-    h(
-      Transcript.Done,
-      {},
+  return h(RunLabel, {
+    done: h(
+      Fragment,
+      null,
       named.preview,
       more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
     ),
-    h(
-      Transcript.Latest,
-      {},
-      h(Transcript.Live, {}, said.at(-1)!.preview),
-    ),
-  )
+    latest: h(Transcript.Live, {}, said.at(-1)!.preview),
+  })
 }
 
 // A run of steps drawn closed says closedLine and lists nothing beneath it;

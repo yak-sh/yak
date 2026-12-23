@@ -120,6 +120,8 @@ export {
   MessageOrigin,
   MessageQuote,
   type ReplyTo,
+  RunLabel,
+  Running,
   StepLabel,
   Transcript,
   transcriptLook,
