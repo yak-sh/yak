@@ -115,7 +115,7 @@ import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
 import { MOVES } from '@yaks/platform/mascot'
-import { Ask, type Asking } from '@yaks/platform/operator-box'
+import { Ask, type Asking, emptied } from '@yaks/platform/operator-box'
 import {
   ALERTING,
   alertingOf,
@@ -764,7 +764,7 @@ export let operatorAnswer = async (
   }
   if (req.method == 'POST') {
     let form = new FormData()
-    let files: Kept[] = []
+    let files: Kept[] = [], empty: string[] = []
     let snapshot: Uint8Array | undefined
     let stamp = Date.now(), stages: string[] = []
     let stage = (name: string) => {
@@ -789,7 +789,10 @@ export let operatorAnswer = async (
       }
       if (part.name == 'file' && part.filename) {
         let bytes = await holding({ stream: fromChunks(part.body) }, 0)
-        if (bytes instanceof Uint8Array && !bytes.length) continue
+        if (bytes instanceof Uint8Array && !bytes.length) {
+          empty.push(part.filename)
+          continue
+        }
         // A file's bytes stream from the request, so it is kept before the
         // next part is read.
         files.push(
@@ -811,6 +814,17 @@ export let operatorAnswer = async (
       }
     }
     stage('read')
+    // The page's box never holds an empty file; a form sent where no script
+    // runs can, and one with nothing else to send is told which it was.
+    if (
+      empty.length && !files.length && !form.has('connect_domain') &&
+      !String(form.get('say') ?? '').trim()
+    ) {
+      throw refuse(
+        'arguments',
+        `${emptied(empty)} Say what you want done or attach another document.`,
+      )
+    }
     let request = String(form.get('request') || crypto.randomUUID())
     // Words for the agent on the person's own machine (provider `machine`,
     // each turn handed to it whole), with the files kept for them: the first

@@ -14,8 +14,9 @@
 // or dropped anywhere on the box (the box's `onFiles`), each joining those
 // held, within the most the box takes (`within`), and each drawn as a sent
 // one is (@yaks/session/conversation `Filed`) with a button that takes it
-// back. The page holds them in the form's file input, so they go with the
-// words however the form is sent.
+// back. An empty file is never held: `within` leaves it out by name. The page
+// holds them in the form's file input, so they go with the words however the
+// form is sent.
 import { createElement as h } from 'react'
 import { appQuestion } from './app-canvas-view.ts'
 import type { ReplyReference } from './entry-actions.ts'
@@ -70,7 +71,8 @@ export type Held = {
   replyTo?: ReplyReference
   /** the files held to send */
   files?: Filed[]
-  /** what was left out of them, past the most the box takes */
+  /** what was left out of them: an empty file by name, and those past the
+   * most the box takes */
   left?: string
   /** the id the next words are sent under, once the last were taken */
   request?: string
@@ -106,16 +108,30 @@ export let reads = (kinds: string[], file: { name: string; type: string }) => {
   )
 }
 
-/** The files a box holds and what it says when more were picked. */
-export let within = <F>(
+/** What is said of empty files left out of a message, by name. */
+export let emptied = (names: string[]) => {
+  let named = new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
+  return names.length == 1
+    ? `${named} is empty, so it was left out.`
+    : `${named} are empty, so they were left out.`
+}
+
+/** The files a box holds, and what it says of those it leaves out. An empty
+ * file holds nothing to send, so it is left out by name and does not count
+ * toward the most; past the most, the rest are left out. */
+export let within = <F extends { name: string; size: number }>(
   files: F[],
   { count }: { count: number },
-): { kept: F[]; left: string } => ({
-  kept: files.slice(0, count),
-  left: files.length > count
-    ? `Up to ${count} files go at a time, so the rest were left out.`
-    : '',
-})
+): { kept: F[]; left: string } => {
+  let empty = files.filter((f) => f.size == 0).map((f) => f.name)
+  let filled = files.filter((f) => f.size > 0)
+  let said: string[] = []
+  if (empty.length) said.push(emptied(empty))
+  if (filled.length > count) {
+    said.push(`Up to ${count} files go at a time, so the rest were left out.`)
+  }
+  return { kept: filled.slice(0, count), left: said.join(' ') }
+}
 
 // What a draft is on the server, which draws the box before the page knows
 // what the person has typed.

@@ -345,6 +345,24 @@ test('the box posts its words and files as a form where no script runs', () => {
   assertEquals(form.querySelector('[type=submit]')?.textContent, 'Send')
 })
 
+test('a form holding only an empty file is refused by the name of the file', async () => {
+  let body = new FormData()
+  body.set('request', crypto.randomUUID())
+  body.set('say', '')
+  body.append('file', new Blob([]), 'notes.txt')
+  await assertRejects(
+    () =>
+      operatorAnswer(
+        new Request(at, { method: 'POST', body }),
+        p.env,
+        space,
+        who,
+      ),
+    Error,
+    'notes.txt is empty, so it was left out.',
+  )
+})
+
 boxTest(
   'a large file can be attached to a message',
   (b) => {
