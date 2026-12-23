@@ -4,6 +4,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { DOMParser, parseHTML } from 'linkedom'
+import { PAUSE, PRIVACY } from '@yaks/replay/privacy'
 import { doorScript } from '@yaks/platform/home/assets'
 import { page as home } from './site/mod.ts'
 import { askEmail } from './signin-pages.ts'
@@ -38,7 +39,7 @@ let opened = ({ at = '/login', calm = false } = {}) => {
       }),
     addEventListener: (type: string, f: (e: unknown) => void) => on[type] = f,
     dispatchEvent: (e: Event) => e.type == 'sky-turn' && seen.turned++,
-    Event,
+    Event: document.defaultView!.Event,
     setTimeout: (f: () => void) => queueMicrotask(f),
     scrollTo: () => {},
     scrollY: 0,
@@ -64,6 +65,12 @@ let opened = ({ at = '/login', calm = false } = {}) => {
 test('the home page’s sign-in link opens the sign-in in the hero, and Back closes it', async () => {
   let { document, body, hero, press, seen, on } = opened()
   let title = document.title
+  let privacy: Array<[boolean, boolean]> = []
+  document.addEventListener(PRIVACY, () =>
+    privacy.push([
+      document.documentElement.hasAttribute(PAUSE),
+      !!hero().querySelector('.Door_Words'),
+    ]))
   assert(await press('.Nav_SignIn'))
   assertEquals(body.dataset.door, 'in')
   assert(
@@ -80,6 +87,7 @@ test('the home page’s sign-in link opens the sign-in in the hero, and Back clo
   assertEquals(hero().querySelector('.Door_Words'), null)
   assertEquals(document.title, title)
   assertEquals(seen.turned, 2)
+  assertEquals(privacy, [[true, false], [false, false]])
 
   // and Forward opens it again, without another address
   on.popstate({ state: { door: 'https://yaks.app/login' } })

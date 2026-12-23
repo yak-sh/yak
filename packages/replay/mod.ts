@@ -18,7 +18,7 @@ import { eidOf } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
 import { replayDoc } from './vocab.ts'
 import type { Spot, View } from './heat.ts'
-import { skipped, withoutCredentials } from './privacy.ts'
+import { privateMeta, skipped, withoutCredentials } from './privacy.ts'
 
 /** How long a page view's rows and events are kept. */
 export let KEEP_DAYS = 90
@@ -105,6 +105,9 @@ export let admit = (raw: unknown, skip: string[] = []): Chunk | string => {
     !Array.isArray(c.events) ||
     !c.events.every((e) => whole(e?.timestamp, 1e13))
   ) return 'events is not a list of events'
+  if ((c.events as Chunk['events']).some((event) => privateMeta(event, skip))) {
+    return 'path is never recorded'
+  }
   let chunk = c as Chunk
   let { session, view, seq, path, at, width, height, page, depth, clicks } =
     chunk

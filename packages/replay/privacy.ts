@@ -6,6 +6,10 @@
 /** Where a page's recorder posts its chunks. */
 export let DOOR = '/api/replay'
 
+/** Suspend recording while a document hosts private UI in place. */
+export let PAUSE = 'data-replay-paused'
+export let PRIVACY = 'yak-replay-privacy'
+
 /** What a site tells its pages' recorder about privacy. */
 export type Privacy = {
   /** where text is shown as written, a selector; nowhere when absent */
@@ -59,8 +63,23 @@ export let skipped = (path: string, skip: string[] = []): boolean =>
   })
 
 let META = 4
+/** A chunk may blame an earlier page for this snapshot. Check its own URL. */
+export let privateMeta = (
+  event: { timestamp: number },
+  skip: string[],
+): boolean => {
+  let meta = event as { type?: number; data?: { href?: unknown } }
+  let href = meta.data?.href
+  if (meta.type != META || typeof href != 'string' || !href) return false
+  try {
+    return skipped(new URL(href, 'https://replay.invalid').pathname, skip)
+  } catch {
+    return false
+  }
+}
+
 let CREDENTIAL =
-  /[?&#](?:t|token|code|link|access_token|id_token|refresh_token|otp)=/i
+  /[?&#](?:t|token|code|link|access_token|id_token|refresh_token|otp|state)=/i
 
 let withoutQuery = (url: string): string => url.split(/[?#]/, 1)[0]
 

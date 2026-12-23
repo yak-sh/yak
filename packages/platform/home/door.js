@@ -74,6 +74,12 @@
     setTimeout(() => delete yak.dataset.cheer, 1200)
   }
 
+  // The sign-in is private even when it occupies the home document.
+  let privateDoor = (on) => {
+    document.documentElement.toggleAttribute('data-replay-paused', on)
+    document.dispatchEvent(new Event('yak-replay-privacy'))
+  }
+
   let open = null
   let enter = async (href, push) => {
     if (open) return
@@ -92,6 +98,7 @@
       if (push) location.assign(href)
       return
     }
+    privateDoor(true)
     open.words = placed(door.words)
     let room = hero.getBoundingClientRect().height
     // over his seat and the line, as the hero's own words were
@@ -119,6 +126,7 @@
     await wait(LEAVE)
     words.remove()
     open = null
+    privateDoor(false)
     page.dataset.door = 'back'
     await wait(BACK)
     if (page.dataset.door == 'back') delete page.dataset.door

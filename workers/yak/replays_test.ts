@@ -2,6 +2,8 @@
 // gate and what it never records, its recorder's post is kept only from a page
 // of ours in a person's browser, and the admin's Replays pages list, play and
 // draw what was kept.
+import { gunzip, keyOf } from '@yaks/replay'
+import { r2RawObjects } from './lib/objects.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { kernel } from './probe.ts'
@@ -32,7 +34,12 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
 
   let session = crypto.randomUUID(), view = crypto.randomUUID()
   let at = Date.now()
-  let post = async (headers: Record<string, string>, path = '/pricing') =>
+  let post = async (
+    headers: Record<string, string>,
+    path = '/pricing',
+    href =
+      'https://example.test/pricing?token=synthetic-replay-marker#code=synthetic-replay-marker',
+  ) =>
     (await k.at(k.host, gate.to, {
       method: 'POST',
       body: await gzipped({
@@ -51,8 +58,7 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
             type: 4,
             timestamp: at,
             data: {
-              href:
-                'https://example.test/pricing?token=synthetic-replay-marker#code=synthetic-replay-marker',
+              href,
               width: 1280,
               height: 800,
             },
@@ -89,11 +95,28 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
   let same = { 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' }
   equal(await post(same, '/login/link'), 400)
   equal(await post(same, '/space/example/confirm/erase/example'), 400)
+  equal(
+    await post(
+      same,
+      '/',
+      'https://yaks.app/login/link?t=synthetic-replay-marker',
+    ),
+    400,
+  )
+  let blobs = r2RawObjects(k.env.BLOBS)
+  let key = keyOf({ session, view, seq: 0 })
+  equal(await blobs.read(key), null)
   equal(await (await read(events)).json(), [])
   equal(
     await post({ 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' }),
     204,
   )
+
+  let bytes = await blobs.read(key)
+  ok(bytes)
+  let body = await gunzip(new Uint8Array(bytes!))
+  ok(body)
+  ok(!new TextDecoder().decode(body!).includes('synthetic-replay-marker'))
 
   let list = await (await read('/admin/replays')).text()
   ok(list.includes(`/admin/replays/${session}`))

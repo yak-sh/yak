@@ -14,6 +14,8 @@ import type { eventWithTime } from '@rrweb/types'
 import {
   BLOCKED,
   masking,
+  PAUSE,
+  PRIVACY,
   type Privacy,
   type Recorded,
   scrub,
@@ -48,7 +50,10 @@ export let record = (r: Recording): void => {
   let clicks: Click[] = []
   let view = { id: '', at: 0, path: '', seq: 0, n: 0 }
   let depth = 0
-  let on = true
+  let stop: (() => void) | undefined
+  let on = false
+  let paused = () =>
+    root.hasAttribute(PAUSE) || skipped(location.pathname, r.skip)
   let begin = () => {
     view = {
       id: crypto.randomUUID(),
@@ -85,6 +90,7 @@ export let record = (r: Recording): void => {
       body,
       headers: { 'content-type': 'application/gzip' },
       credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       keepalive: body.size < KEPT,
     }).catch(() => {})
   }
@@ -93,40 +99,56 @@ export let record = (r: Recording): void => {
     let node = rrweb.mirror.getNode(id)
     return shows(r.show, node instanceof Element ? node : null)
   }
-  begin()
-  let stop = rrweb({
-    emit: (e: eventWithTime) =>
-      void events.push(
-        withoutCredentials(scrub(e as eventWithTime & Recorded, shownAt)),
-      ),
-    maskAllInputs: true,
-    maskTextSelector: '*',
-    maskTextFn: masking(r.show),
-    blockSelector: [BLOCKED, r.block].filter(Boolean).join(', '),
-    slimDOMOptions: 'all',
-    recordCanvas: false,
-    collectFonts: false,
-    inlineImages: false,
-    sampling: { mousemove: 100, scroll: 150, input: 'last' },
-  })
+  let start = () => {
+    if (on || paused()) return
+    on = true
+    begin()
+    stop = rrweb({
+      emit: (e: eventWithTime) => {
+        if (on && !paused()) {
+          events.push(
+            withoutCredentials(scrub(e as eventWithTime & Recorded, shownAt)),
+          )
+        }
+      },
+      maskAllInputs: true,
+      maskTextSelector: '*',
+      maskTextFn: masking(r.show),
+      blockSelector: [BLOCKED, r.block].filter(Boolean).join(', '),
+      slimDOMOptions: 'all',
+      recordCanvas: false,
+      collectFonts: false,
+      inlineImages: false,
+      sampling: { mousemove: 100, scroll: 150, input: 'last' },
+    })
+    void flush()
+  }
+  let suspend = () => {
+    void flush()
+    on = false
+    stop?.()
+    stop = undefined
+  }
+  start()
   addEventListener('click', (e) => {
-    if (on) clicks.push({ n: view.n++, x: px(e.pageX), y: px(e.pageY) })
+    if (on && !paused()) {
+      clicks.push({ n: view.n++, x: px(e.pageX), y: px(e.pageY) })
+    }
   }, { capture: true, passive: true })
   addEventListener('scroll', seen, { passive: true })
-  let timer = setInterval(() => void flush(), EVERY)
-  void flush()
+  setInterval(() => void flush(), EVERY)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState == 'hidden') void flush()
   })
-  document.addEventListener('yak-page', () => {
-    void flush()
-    if (skipped(location.pathname, r.skip)) {
-      on = false
-      stop?.()
-      clearInterval(timer)
-      return
-    }
-    begin()
-    rrweb.takeFullSnapshot(true)
+  document.addEventListener(PRIVACY, () => paused() ? suspend() : start())
+  document.addEventListener('yak-preparing', (event) => {
+    let to = (event as CustomEvent<{ to: URL }>).detail?.to
+    if (to && skipped(to.pathname, r.skip)) suspend()
   })
+  let nextPage = () => {
+    suspend()
+    start()
+  }
+  document.addEventListener('yak-page', nextPage)
+  document.addEventListener('yak-shown', nextPage)
 }

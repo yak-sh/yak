@@ -85,7 +85,11 @@ export let REPLAY = {
   skip: [
     '/admin',
     '/login',
+    '/logout',
+    '/__yak/signin',
+    '/connect',
     '/invite',
+    '/i',
     '/oauth',
     '/space/*/confirm',
     '/space/*/delete',
