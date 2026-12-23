@@ -128,6 +128,72 @@ let finalOf = (item: Item) =>
     )
     : ''
 
+test('image context keeps newest images within its byte limit', async () => {
+  let h = await harness()
+  try {
+    let store = artifactStore(h.artifacts)
+    let bytes = (length: number) => {
+      let image = new Uint8Array(length)
+      image.set(png)
+      return image
+    }
+    let first = await store(bytes(10 * 1024 * 1024 + 1), 'image/png')
+    let latest = await store(bytes(10 * 1024 * 1024 + 1), 'image/png')
+    let olderCall: Bundle = {
+      entity: { eid: 'older-call' },
+      call: { id: 'older-provider-call' },
+      attachment: {
+        artifact: first.address,
+        audience: 'model',
+        revision: first.address,
+      },
+    }
+    let latestCall: Bundle = {
+      entity: { eid: 'latest-call' },
+      call: { id: 'latest-provider-call' },
+      attachment: {
+        artifact: latest.address,
+        audience: 'model',
+        revision: latest.address,
+      },
+    }
+    await h.g.apply([
+      { entity: { eid: first.address }, artifact: first },
+      { entity: { eid: latest.address }, artifact: latest },
+      olderCall,
+      latestCall,
+    ])
+    let olderResult: Bundle = {
+      entity: { eid: 'older-result' },
+      result: { call: 'older-call' },
+    }
+    let latestResult: Bundle = {
+      entity: { eid: 'latest-result' },
+      result: { call: 'latest-call' },
+    }
+    let context = await imageContext(
+      h.g,
+      [olderResult, latestResult],
+      [olderCall, latestCall],
+      h.artifacts,
+    )
+    assertEquals(context.get('latest-result')?.[0]?.kind, 'image')
+    assertEquals([...context.keys()], ['older-result', 'latest-result'])
+    let omitted = context.get('older-result')?.[0]
+    assert(
+      omitted?.kind == 'user' &&
+        omitted.text.includes('20 MiB image context limit'),
+    )
+    assertEquals(
+      [...context.values()].flat().filter((item) => item.kind == 'image')
+        .reduce((total, item) => total + item.bytes.length, 0),
+      latest.size,
+    )
+  } finally {
+    h.close()
+  }
+})
+
 test('tool-driven vision reaches the next model request and survives database reopen', async () => {
   let dir = await Deno.makeTempDir()
   let h = await harness(dir + '/test.db')

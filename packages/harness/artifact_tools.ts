@@ -157,10 +157,12 @@ export let artifactTools = (
 ]
 
 /** Add pixels only for successful inspection results in the request window.
- * A model that reads no image of its type (`current`, @yaks/model `reads`) is
- * told the image is not shown instead, so a text-only model's next step is
- * never refused for it. So is one whose image was deleted after it was
- * viewed: the transcript still names it, and the session goes on. */
+ * Images are considered newest first and kept within 20 MiB; an older image
+ * that does not fit is named without its pixels, so image history cannot stop
+ * a session. A model that reads no image of its type (`current`, @yaks/model
+ * `reads`) is also told the image is not shown, as is one whose image was
+ * deleted after it was viewed. The transcript still names each image, and the
+ * session goes on. */
 export let imageContext = async (
   g: Graph,
   window: Bundle[],
@@ -175,7 +177,7 @@ export let imageContext = async (
   let reading: Promise<Record<string, number>> | undefined
   let reads = () =>
     current && (reading ??= modelReads(current.model, current.name))
-  for (let entry of window) {
+  for (let entry of window.toReversed()) {
     let result = entry.result as Comp | undefined
     if (!result) continue
     let call = byId.get(String(result.call))
@@ -198,13 +200,16 @@ export let imageContext = async (
     if (attachment.revision != revision) {
       throw new ToolError('image', 'Image reference changed since admission')
     }
-    total += bytes.length
-    if (total > MAX) {
-      throw new ToolError(
-        'image',
-        'Image context exceeds 20 MiB; start a new session',
-      )
+    if (total + bytes.length > MAX) {
+      items.set(entry.entity.eid, [{
+        kind: 'user',
+        from: 'the system',
+        text: `${label}, which is not shown here: it would exceed the ` +
+          '20 MiB image context limit.',
+      }])
+      continue
     }
+    total += bytes.length
     if (imageType(bytes) != mediaType) {
       throw new ToolError('image', 'Unsupported or invalid image type')
     }
@@ -221,7 +226,13 @@ export let imageContext = async (
     }
     items.set(entry.entity.eid, [{ kind: 'image', bytes, mediaType, label }])
   }
-  return items
+  // Allocation walks newest first, but expose the chosen items in transcript
+  // order, as callers historically received them.
+  return new Map(window.flatMap((entry) => {
+    let id = entry.entity.eid
+    let selected = items.get(id)
+    return selected ? [[id, selected] as const] : []
+  }))
 }
 
 /** The files a person sent with their words (@yaks/blob/attachment), shown
