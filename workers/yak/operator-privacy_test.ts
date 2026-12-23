@@ -256,17 +256,7 @@ let draft = (
   entity: { eid: draftEid(person, 'operator:' + open) },
   draft: { by: person, place: 'operator:' + open, text },
 })
-test('drafts keep the caller’s authorship and only name their own conversations', async () => {
-  assertEquals(
-    (await read(ada, 'draft', { bundles: [draft(ada, root)] })).status,
-    200,
-  )
-  let forged = await read(bea, 'draft', { bundles: [draft(ada, root)] })
-  assertEquals(forged.status, 404)
-  assertEquals((await read(bea, 'draft')).body, { bundles: [] })
-  let kept = (await read(ada, 'draft')).body.bundles
-  assertEquals(kept.length, 1)
-  assertEquals(kept[0].draft.text, 'Unsent private words')
+test('a message cannot spend a draft in another person’s conversation', async () => {
   assertEquals(
     (await read(bea, 'receive', {
       say: 'hello',

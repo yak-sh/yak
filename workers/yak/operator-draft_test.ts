@@ -422,7 +422,7 @@ let load = async (
     if (refused && init?.method == 'POST' && new URL(url, base).href == base) {
       return new Response('Bad Gateway', { status: 502 })
     }
-    if (/draft=1|\/query/.test(url)) asked++
+    if (/\/query/.test(url)) asked++
     if (url.includes('?talk=')) talks++
     if (network == 'deploying' && !init?.method && !failed.has(url)) {
       failed.add(url)

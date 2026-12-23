@@ -75,6 +75,7 @@ import { REPLIES, textDoor, textSend } from './operator-texts.ts'
 import { textSigned } from './operator-channels.ts'
 import { embeds } from './testing.ts'
 import { PER_SEGMENT } from './text-spend.ts'
+import { draftEid } from '@yaks/draft'
 import type { Bundle } from '@yaks/graph'
 import type { Lines } from '@yaks/platform/operator-draw'
 import type { Binding } from '@yaks/cloudflare-mail'
@@ -772,25 +773,24 @@ test('a space whose budget is spent texts the person that it is, and nothing els
   assertEquals(unpaidSent, [])
 })
 
-let draft = async (text?: string, over = '') => {
+let draftId = draftEid(f.person, 'operator')
+let draft = async (text: string, over = '') => {
   let { operatorDoor } = await import('./build-door.ts')
-  return operatorDoor(
-    f.env,
-    f.space,
-    f.held,
-    'draft',
-    text === undefined
-      ? {}
-      : { bundles: [{ draft: { text }, typed: { over } }] },
-  ) as Promise<{ bundles: { draft: { text: string } }[] }>
+  await operatorDoor(f.env, f.space, f.held, 'apply', {
+    bundles: [{
+      entity: { eid: draftId },
+      draft: { by: f.person, place: 'operator', text },
+      typed: { over },
+    }],
+  })
 }
 await draft('Post the meeting')
 await draft('Post the special meeting', 'Post the meeting')
 await draft('Post the meeting Thursday', 'Post the meeting')
-let savedDraft = await draft()
+let [savedDraft] = await f.served.g.get([draftId])
 test('chat drafts persist at the operator door and merge concurrent edits', () => {
   assertEquals(
-    savedDraft.bundles[0].draft.text,
+    (savedDraft.draft as { text: string }).text,
     'Post the special meeting Thursday',
   )
 })
@@ -980,8 +980,8 @@ test('a clerk email queues durable work, answers once, threads a follow-up and m
 })
 
 let { desk } = await import('@yaks/draft')
-let draftText = (await draft()).bundles[0].draft.text
-await draft('', draftText)
+let [typedDraft] = await f.served.g.get([draftId])
+await draft('', (typedDraft.draft as { text: string }).text)
 let submission = new FormData()
 let onlyFile = crypto.randomUUID()
 submission.set('request', onlyFile)

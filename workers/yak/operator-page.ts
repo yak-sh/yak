@@ -742,30 +742,11 @@ export let operatorAnswer = async (
     if (panel?.app) q.set('app', panel.app)
     return socketTo(env, space, req, who, '/operator/voice?' + q)
   }
-  // A page loaded before its store's door (operator-api.ts) reads and writes
-  // its drafts and archive marks here, until T-165931.
-  if (q.has('draft')) {
-    return Response.json(
-      await operatorDoor(
-        env,
-        space,
-        who,
-        'draft',
-        req.method == 'POST' ? await req.json() : {},
-      ),
-      { headers: { 'cache-control': 'private, no-store' } },
-    )
-  }
   // Approve or Decline on an approval's card (operator-approvals.ts
   // `approvalCard`), pressed by whoever is signed in.
   if (q.has('approval') && req.method == 'POST') {
     return Response.json(
       await operatorDoor(env, space, who, 'approve', await req.json()),
-    )
-  }
-  if (q.has('archive') && req.method == 'POST') {
-    return Response.json(
-      await operatorDoor(env, space, who, 'archive', await req.json()),
     )
   }
   if (q.has('retry') && req.method == 'POST') {

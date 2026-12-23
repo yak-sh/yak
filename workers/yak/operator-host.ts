@@ -2931,28 +2931,6 @@ export let operatorRequest = async (
       ),
     )
   }
-  // A page's drafts and archive marks from before its store's door
-  // (operator-api.ts), until T-165931.
-  if (path == '/operator/archive') {
-    let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
-    if (!ids.length) {
-      throw refuse('arguments', 'Name the entries to archive or restore.')
-    }
-    let rows = await store.g.get(ids, ['entry'])
-    if (rows.length != ids.length || rows.some((b) => !b.entry)) {
-      return missing()
-    }
-    if (!(await Promise.all(ids.map(own))).every(Boolean)) return missing()
-    await store.g.apply(
-      ids.map((eid) => ({
-        entity: { eid },
-        archived: args.restore === true ? null : {},
-        $actor: { by: person },
-      })),
-      { trusted: true },
-    )
-    return Response.json({ entries: ids, restored: args.restore === true })
-  }
   // What a person writes here from the connector (attachment-core.ts
   // `self`): signed as them, and only what is theirs to write, as the page's
   // door takes it (operator-api.ts).
@@ -2964,17 +2942,6 @@ export let operatorRequest = async (
     let mine = signed(bundles, { by: person })
     await mayWrite(store, held, mine)
     return Response.json(await store.g.apply(mine))
-  }
-  if (path == '/operator/draft') {
-    if (Array.isArray(args.bundles)) {
-      let bundles = drafts(args.bundles as Bundle[], person)
-      if ((await allowedDrafts(bundles)).length != bundles.length) {
-        return missing()
-      }
-      await store.g.apply(bundles)
-    }
-    let kept = await allowedDrafts(await store.g.read(q`.draft.by=${person}`))
-    return Response.json({ bundles: kept })
   }
   // Words a channel's door takes in itself go to the Operator (build.ts
   // `#operate`, operator-channels.ts `heardAt`).

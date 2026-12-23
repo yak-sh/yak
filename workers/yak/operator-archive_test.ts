@@ -1,19 +1,16 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
+import { operatorApi } from './operator-api.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
-import {
-  conversationOf,
-  operatorFrames,
-  operatorRequest,
-  standingAt,
-} from './operator-host.ts'
+import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
 import { rows } from '@yaks/platform/operator-view'
 import { namer } from '@yaks/session/conversation'
 import { recentOf } from './operator-glance.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { talking } from './operator-testing.ts'
+import { state } from './testing.ts'
 
 let space = crypto.randomUUID(), person = crypto.randomUUID()
 let store = await operatorStore(durable())
@@ -37,20 +34,26 @@ await store.g.apply([
   entry(ids[1], root, 'Pruning canary two'),
   entry(foreign, other, 'Other person'),
 ], { trusted: true })
-let page = talking(operatorFrames(store), person, space)
+let frames = operatorFrames(store)
+let page = talking(frames, person, space)
 await page.ready()
-let operator = {
-  store,
-  named: () => Promise.resolve('Person'),
-  stop: () => Promise.resolve({ stopped: true }),
-} as never
+let door = operatorApi(store, state(), {
+  seat: () => Promise.resolve('owner'),
+  talks: frames.talks,
+})
 let edit = (ids: string[], restore = false) =>
-  operatorRequest(
-    operator,
-    held,
-    '/operator/archive',
-    { ids, restore },
-    () => undefined,
+  door.answer(
+    new Request('https://builder/api/apply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(
+        ids.map((eid) => ({
+          entity: { eid },
+          archived: restore ? null : {},
+        })),
+      ),
+    }),
+    { person, space },
   )
 let before = await standingAt(store, root, held)
 let response = await edit(ids)
@@ -108,7 +111,7 @@ test('a line’s menu hides its entries, and restores them once hidden', () => {
 })
 
 test('an archive span cannot include another person’s entry, and old-row edits refresh watching pages', () => {
-  equal(refused!.status, 404)
+  equal(refused!.status, 403)
   equal(unchanged.every((b) => !!b.archived), true)
   equal(page.steps().filter((s) => s.refresh).length, 2)
 })
