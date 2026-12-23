@@ -702,9 +702,18 @@ let byArchetype = (
   let member = chosen.length
     ? ctx.d.among(key, [...chosen])
     : { sql: '0', params: [] }
-  let set = inverse
+  // Outside a list, `not` must tell false from null, which reads a bound
+  // list's first entry again on every row (@yaks/sql `listed`): 21,000 rows
+  // for a person's 23,000 referrers. `case` asks only whether it is a member,
+  // and answers null for a row with no archetype, as `not` does.
+  let set = !inverse
+    ? member
+    : missing || !chosen.length
     ? { sql: `not (${member.sql})`, params: member.params }
-    : member
+    : {
+      sql: `case when ${member.sql} then 0 when ${key} is not null then 1 end`,
+      params: member.params,
+    }
   // A dereference that resolved to no entity has no components, so a test for
   // the absence of one succeeds. An ordinary owner — the row being selected, or
   // a child row — always exists. Coalescing the membership tests the referent
