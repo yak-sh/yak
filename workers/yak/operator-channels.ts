@@ -161,6 +161,9 @@ export let readAsText = (file: Pick<File, 'name' | 'mime'>) =>
   !file.mime.startsWith('image/') &&
   (supported(file.name, file.mime) || file.mime.startsWith('text/'))
 export type Request = {
+  /** What it gathers, and when its turn may start (operator-event.ts). */
+  gather?: string
+  after?: string
   space: string
   person: string
   channel: string
@@ -472,13 +475,21 @@ export let told = (
   return happened(store, space, event, {
     members: () => dir.members({ eid: space }),
     conversing: beginning(env, space, work),
-    ask: (person, id, { about, heard, ...said }) =>
+    ask: (person, id, { about, heard, ...said }, run) =>
       receive(
         store,
-        { space, person, channel: EVENT, ...about ? { about } : {} },
+        {
+          space,
+          person,
+          channel: EVENT,
+          ...about ? { about } : {},
+          ...run ? { gather: run.gather, after: run.after } : {},
+        },
         eventWords(said),
-        { id, heard },
+        { id, heard, first: run?.first },
       ),
+    now: () => (env.CLOCK ?? system).now(),
+    wait: env.OPERATOR_GATHER_MS,
   })
 }
 
@@ -2174,6 +2185,18 @@ export let handleChannels = (
     },
     operator_receive: async (event, _g, _mark, attempt) => {
       let [row] = await g.get([event.entity.eid])
+      // A gathering request waits for the rest of its events, then takes no
+      // more of them (@yaks/platform/operator-event).
+      let after = part<Request>(row, 'operator_request').after
+      if (after) {
+        let wait = Date.parse(after) - (env.CLOCK ?? system).now()
+        if (wait > 0 && attempt?.defer) return await attempt.defer(wait)
+        await g.apply([{
+          entity: row.entity,
+          operator_request: { after: null },
+        }], { trusted: true })
+        ;[row] = await g.get([event.entity.eid])
+      }
       let request = part<Request>(row, 'operator_request')
       // A break is a task the Operator starts itself, one for each app, and a
       // fixed bug takes up the task it stopped; a person's words go to their

@@ -123,8 +123,9 @@ let unanswered = (t: Thread, message: string, reply: string): boolean => {
 }
 
 /** Answer the visitor, and tell each owner's Operator, whose turn decides
- * whether that owner needs to know. The words are a stranger's, so the turn
- * is steered (`heard`). */
+ * whether that owner needs to know. One turn reads what visitors said within a
+ * few minutes (`gather`), so a burst costs one. The words are a stranger's, so
+ * the turn is steered (`heard`). */
 export let toOperator = async (
   env: Env,
   store: Pick<Meta, 'query' | 'apply'>,
@@ -173,6 +174,7 @@ export let toOperator = async (
         about: report.app,
         needs: true,
         heard: true,
+        gather: 'feedback',
       })
     ))
   }

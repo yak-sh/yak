@@ -32,7 +32,8 @@ let model = {
 }
 let isAnswer = (input: unknown) =>
   JSON.stringify(input).includes('answering visitor feedback')
-let k = await fresh({ AI: model as Env['AI'] })
+// Each message here is sent after the last was answered, so none waits for more.
+let k = await fresh({ AI: model as Env['AI'], OPERATOR_GATHER_MS: 0 })
 let slug = unique('books')
 let owner = await seed(k, [{ slug, apps: ['board'] }])
 let visitor = await k.account()

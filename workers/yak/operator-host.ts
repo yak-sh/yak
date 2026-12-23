@@ -875,7 +875,7 @@ export let fixesIn = async (
     q`.operator_request.person=${person} .operator_request.channel!=error !failed .created.at>${since} ?doc .order=-created.at .limit=100`,
   )
   return rows.flatMap((row): Fix[] =>
-    row.operator_answer ? [] : [{
+    row.operator_answer || gathering(row) ? [] : [{
       request: row.entity.eid,
       at: String(comp(row, 'created')!.at),
       working: true,
@@ -904,9 +904,13 @@ let firstLine = (request: Bundle) =>
   String(comp(request, 'doc')?.body ?? '').split('\n')[0].slice(0, 80) ||
   'A request'
 
+// One still gathering its events (operator-event.ts) has started nothing.
+let gathering = (request: Bundle) => !!comp(request, 'operator_request')?.after
+
 let taken = (requests: Bundle[]) =>
   requests.filter((r) =>
-    !comp(r, 'operator_request')?.session && !comp(r, 'operator_answer')?.task
+    !gathering(r) && !comp(r, 'operator_request')?.session &&
+    !comp(r, 'operator_answer')?.task
   )
 
 // A conversation, a task or a request as its work is listed, standing as

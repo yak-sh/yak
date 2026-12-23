@@ -123,6 +123,9 @@ export type Env = {
   CLOCK?: Clock
   // In-process build fixtures can exercise the same queue at a shorter pace.
   BUILD_START_INTERVAL_MS?: number
+  // How long gathered news waits for the rest of its burst, where not
+  // @yaks/platform/operator-event's GATHER.
+  OPERATOR_GATHER_MS?: number
   STORE: Namespace
   UPLOAD_PERMISSIONS?: Namespace
   // The directory's store answered in-process, set only by the object that IS

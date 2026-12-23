@@ -294,11 +294,36 @@
         }
       }
     },
+    "operator_joined": {
+      "$id": "urn:uuid:46f790c3-7de0-4630-a613-95339459d9a0",
+      "component": true,
+      "description": "An event whose words are in a gathering request's (operator-event.ts), so that told again it is not added twice.",
+      "properties": {
+        "request": {
+          "$id": "urn:uuid:49f0e5e3-31a7-43a4-9087-a8a49ac6e4bd",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        }
+      }
+    },
     "operator_request": {
       "$id": "urn:uuid:fa6fe087-2833-479b-ba26-226cd6c70776",
       "component": true,
       "description": "A received operator request and the channel to answer it on.",
       "properties": {
+        "gather": {
+          "$id": "urn:uuid:d680e83c-5249-4b4e-aab4-16fdd9ff5382",
+          "type": "string",
+          "description": "What kind of news this request gathers: events of one kind share its turn.",
+          "index": true
+        },
+        "after": {
+          "$id": "urn:uuid:1eadda85-cb2c-4caf-a233-f8497261b491",
+          "type": "string",
+          "format": "date-time",
+          "description": "When a gathering request's turn may start. Removed as the turn takes it, after which nothing more is added to its words."
+        },
         "space": {
           "$id": "urn:uuid:d6e51b58-8846-4134-b0ef-03bfabde258a",
           "type": "string",
