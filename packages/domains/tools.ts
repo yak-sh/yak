@@ -12,7 +12,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { mint } from '@yaks/graph/mint'
 import { line } from '@yaks/query'
 import { refuse, text } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import {
   apex,
@@ -381,9 +381,12 @@ export let runs = <
       if (!row && await p.taken(name)) {
         throw refuse(
           'conflict',
-          `${name} is attached to another space on this platform. If it ` +
-            "is the person's domain, whoever attached it has to " +
-            'release it through domain_detach with purge: true and an owner’s confirmation page first',
+          refusalWords(
+            `${name} is attached to another space on this platform. If it `,
+            "is the person's domain, whoever attached it has to release it through ",
+            commandRef('domain_detach', { hostname: name, purge: true }),
+            ' and an owner’s confirmation page first',
+          ),
         )
       }
     }
@@ -627,9 +630,12 @@ export let runs = <
         'conflict',
         rows.some((h) => h.name == name)
           ? `${name} already serves another address in this space — move it from Domains`
-          : `${name} is attached to another space on this platform. If it ` +
-            "is the person's domain, whoever attached it has to " +
-            'release it through domain_detach with purge: true and an owner’s confirmation page first',
+          : refusalWords(
+            `${name} is attached to another space on this platform. If it `,
+            "is the person's domain, whoever attached it has to release it through ",
+            commandRef('domain_detach', { hostname: name, purge: true }),
+            ' and an owner’s confirmation page first',
+          ),
       )
     }
     p.reachable()
@@ -722,9 +728,13 @@ export let runs = <
     if (want && !rows.length) {
       throw refuse(
         'missing',
-        `${space.slug} has no domain ${want} — ` +
-          `${apex(want) ? 'domain_connect' : 'domain_attach'} it, or ` +
-          'domain_status with no hostname for the ones it has',
+        refusalWords(
+          `${space.slug} has no domain ${want} — use `,
+          commandRef(apex(want) ? 'domain_connect' : 'domain_attach'),
+          ', or ',
+          commandRef('domain_status'),
+          ' with no hostname for the ones it has',
+        ),
       )
     }
     if (!rows.length) {

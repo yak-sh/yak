@@ -28,6 +28,7 @@ import { adopt, installableVisit, unadopt } from './visits.ts'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 
 /** Copy a published app, or a skill, into the caller's space. */
@@ -92,8 +93,12 @@ export let installed = async (
     }
     throw refuse(
       'conflict',
-      `what this browser made at ${name} became an app that is now in ` +
-        'the trash — app_restore brings it back',
+      refusalWords(
+        `what this browser made at ${name} became an app that is now in `,
+        'the trash — ',
+        commandRef('app_restore'),
+        ' brings it back',
+      ),
     )
   }
   // The roles the copy starts with, read from the publisher's store. It can

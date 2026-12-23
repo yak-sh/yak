@@ -4,7 +4,7 @@ import { loadVocab } from '@yaks/vocab'
 import { domainsDoc } from './vocab.ts'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Bundle, Graph } from '@yaks/graph'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, renderCommands } from '@yaks/tools/errors'
 import type { Answer, Resolve } from './doh.ts'
 import type { Rec } from './mod.ts'
 import type { Standing, Zones } from './zone.ts'
@@ -210,6 +210,26 @@ let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
       },
     ]),
   )
+
+test('a missing domain gives door-specific connect and status commands', async () => {
+  let { p } = opened([])
+  let error = await assertRejects(
+    () => tools(p).domain_status({ hostname: 'example.com' }),
+    CallError,
+  )
+  assertEquals(error.commands?.map((c) => c.name), [
+    'domain_connect',
+    'domain_status',
+  ])
+  assert(error.message.includes('domain_connect'), error.message)
+  let cli = renderCommands(
+    error.message,
+    error.commands,
+    (c) => `yak ${c.name.replaceAll('_', ' ')}`,
+  )
+  assert(cli.includes('yak domain connect'), cli)
+  assert(cli.includes('yak domain status'), cli)
+})
 
 test('a www name takes no mail, and its answer asks nothing of its bare name', async () => {
   let wrote: Bundle[][] = []

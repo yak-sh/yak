@@ -16,6 +16,7 @@ import { next, reloads, sandboxed } from './installs.ts'
 import { type Reach } from './tool-reach.ts'
 import { type Comp } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 
 /** Move an installed copy to a newer release of the app it came from. */
 export let updated = async (
@@ -30,8 +31,12 @@ export let updated = async (
   if (!app.installed) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} was not installed from anywhere — it is ` +
-        'their own app, and app_deploy releases what you write in it',
+      refusalWords(
+        `${space.slug}/${app.slug} was not installed from anywhere — it is `,
+        'their own app, and ',
+        commandRef('app_deploy'),
+        ' releases what you write in it',
+      ),
     )
   }
   let from = app.installed.of

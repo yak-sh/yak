@@ -490,7 +490,7 @@ export let runs = (
       if (op !== 'list' && op !== 'read') {
         throw new CallError(
           'arguments',
-          'Gallery app_files only lists or reads release files.',
+          'Gallery file operations only list or read release files.',
         )
       }
       let at = await galleryScope(graph, call, letter)

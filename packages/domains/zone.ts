@@ -19,7 +19,7 @@
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph/mint'
 import { line } from '@yaks/query'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { hasMx, plain, type Reply, type Resolve, type Type } from './doh.ts'
 import type { Rec } from './mod.ts'
 
@@ -377,9 +377,12 @@ export let connected = async (
     if (!bought.some((o) => o.held)) {
       throw new CallError(
         'conflict',
-        `${domain} cannot be connected: we already hold DNS for it that was ` +
-          'not set up for this space. Nothing has changed. domain_attach ' +
-          'still serves a domain whose owner adds its records.',
+        refusalWords(
+          `${domain} cannot be connected: we already hold DNS for it that was `,
+          'not set up for this space. Nothing has changed. ',
+          commandRef('domain_attach'),
+          ' still serves a domain whose owner adds its records.',
+        ),
       )
     }
   }

@@ -1,6 +1,7 @@
 import { mediaTypeOf } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { flag, refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { forgotten, fresh, lost, slug, titled } from './address-arguments.ts'
 import { access, taking, told } from './app-address.ts'
 import { ON_FAIL, onFail, testsSaid } from './app-tests.ts'
@@ -233,8 +234,11 @@ export let settings = async (
   if (first != null && home == null && !app.home) {
     throw refuse(
       'conflict',
-      `${space.slug}/${app.slug} is not the front page — ` +
-        'app_set(app, home: true) makes it one, and it routes from there',
+      refusalWords(
+        `${space.slug}/${app.slug} is not the front page — `,
+        commandRef('app_set', { space: space.slug, app: app.slug, home: true }),
+        ' makes it one, and it routes from there',
+      ),
     )
   }
   // Moving the front page is one batch that takes the word off the app

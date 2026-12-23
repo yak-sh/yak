@@ -5,6 +5,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { keyed } from './answers.ts'
 import { fieldsOf } from './field.ts'
 import { loginFields } from './form.ts'
@@ -47,9 +48,12 @@ let enrolling = async (read: Read, name: string, given: unknown) => {
   if (!i || !loginFields(fieldsOf(i))) {
     throw refuse(
       'arguments',
-      `browser: ${name} keeps no username and password. Ask for a ` +
-        'connection with fields username and password ' +
-        '(store_connection_need) before enrolling its sign-in',
+      refusalWords(
+        `browser: ${name} keeps no username and password. Ask for a `,
+        'connection with fields username and password with ',
+        commandRef('store_connection_need'),
+        ' before enrolling its sign-in',
+      ),
     )
   }
   return site as Record<string, unknown>
