@@ -333,32 +333,35 @@ export let heard = (was: Held, sent: Lines): Held => {
  * (`from`), and for none before its first line when it says earlier ones
  * came before it; the lines it holds from before that (an earlier read, or
  * an app's older exchanges, yaks.app's operator-host.ts `withAppHistory`) say nothing
- * of the rest. The person's own words it answers for and left out are put
- * back too (`missing`, which the tracker hears of). */
+ * of the rest. A held line that one of the read's draws within its own
+ * (operator-draw.ts `standsFor`: a turn of a call, a run of steps) is that
+ * line now. The person's own words it answers for and left out are put back
+ * too (`missing`, which the tracker hears of). */
 export let reread = (
   was: Held | null,
   read: Held,
 ): { held: Held; missing: string[] } => {
   if (!was || was.task != read.task) return { held: read, missing: [] }
-  let ids = new Set(read.lines.map((l) => l.id))
-  let first = was.lines.findIndex((l) => ids.has(l.id))
+  let lines = [...read.lines]
+  let stands = new Map(lines.map((l) => [l, standsFor(l)]))
+  // Where the line holding `id` is now, if any does.
+  let place = (id: string) =>
+    lines.findIndex((l) => l.id == id || stands.get(l)?.(id))
+  let first = was.lines.findIndex((l) => place(l.id) >= 0)
   let starts = (read.more || read.earlier > 0) && first > 0 ? first : 0
   let answers = (line: Kept, i: number) =>
     i >= starts &&
     (read.from == null || line.seq == null || line.seq > Number(read.from))
-  let lines = [...read.lines]
   let missing: string[] = []
   let older = false
   was.lines.forEach((line, i) => {
-    if (ids.has(line.id)) return
+    if (place(line.id) >= 0) return
     let answered = answers(line, i)
     if (answered && !line.mine) return
     if (answered) missing.push(line.id)
     else older = true
-    let after = was.lines.slice(0, i).reverse().find((l) => ids.has(l.id))
-    let at = after ? lines.findIndex((l) => l.id == after.id) + 1 : 0
-    lines.splice(at, 0, line)
-    ids.add(line.id)
+    let after = was.lines.slice(0, i).findLast((l) => place(l.id) >= 0)
+    lines.splice(after ? place(after.id) + 1 : 0, 0, line)
   })
   let { more: _, back: __, ...newest } = read
   let start = older ? was : read

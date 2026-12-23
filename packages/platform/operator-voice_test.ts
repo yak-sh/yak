@@ -5,6 +5,7 @@ import type { Bundle } from '@yaks/graph/bundle'
 import { namer } from '@yaks/session/conversation'
 import { parseHTML } from 'linkedom'
 import { markup } from '@yaks/html'
+import { type Held, reread } from './operator-conversation.ts'
 import { drawLines, lines, wire } from './operator-draw.ts'
 
 // Recorded 2026-12-22: whether the Operator's voice said the line, and its
@@ -135,4 +136,43 @@ test('a call both sides talk over reads as whole turns, each one bubble', () => 
 
 test('a page draws a turn from its lines as the conversation does', () => {
   equal(page(drawLines(wire(lines(rows, names), rows))), TURNS)
+})
+
+// A page can hold a call's lines apart: drawn before the server joined them,
+// or by a step whose entries began partway through the turn.
+test('a read that joins lines the page held apart into a turn leaves out none of them', () => {
+  let held = (lines: Held['lines']): Held => ({
+    task: 't',
+    now: '',
+    pending: false,
+    earlier: 0,
+    lines,
+    beside: { tools: {}, helpers: [], offers: {} },
+  })
+  let apart = rows.map((b, i) => ({
+    id: b.entity.eid,
+    seq: i + 1,
+    ...CALL[i][0] ? {} : { mine: true },
+  }))
+  let joined = lines(rows, names).map(({ id, of, seq, is }) => ({
+    id,
+    of,
+    seq,
+    ...is == 'theirs' ? { mine: true } : {},
+  }))
+  let ids = joined.map((l) => l.id)
+  let read = reread(held(apart), held(joined))
+  equal(read.missing, [])
+  equal(read.held.lines.map((l) => l.id), ids)
+  // Words no line of the read draws stay after the turn they followed.
+  let own = { id: 'own', seq: 5, mine: true }
+  let short = reread(
+    held([...apart.slice(0, 5), own, ...apart.slice(5)]),
+    held(joined),
+  )
+  equal(short.missing, ['own'])
+  equal(
+    short.held.lines.map((l) => l.id),
+    ids.flatMap((id) => id == 'l2' ? [id, 'own'] : [id]),
+  )
 })
