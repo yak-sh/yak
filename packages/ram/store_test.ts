@@ -8,7 +8,7 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
-import { type Bundle, graph, type Storage } from '@yaks/graph'
+import { type Bundle, graph, mint, type Storage } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { matcher } from '@yaks/match'
 import { shop } from '../sqlite/testing.ts'
@@ -66,6 +66,31 @@ test('a peek is the stored record, the same until a write replaces it', () => {
   assertEquals(comp(s.peek('p1'), 'product'), { price: 9 })
   assertEquals(comp(held, 'product'), { price: 12 })
   assertEquals(s.peek('nobody'), undefined)
+})
+
+test('a record stored by identity is the same one after a rollback and after its vocabulary grows', () => {
+  let id = () => `urn:uuid:${mint()}`
+  let text = () => ({ $id: id(), type: 'string' as const })
+  let words = {
+    $defs: {
+      note: { $id: id(), component: true, properties: { say: text() } },
+    },
+  }
+  let s = ram(loadVocab([words]))
+  put(s, { entity: { eid: 'n1' }, note: { say: 'one' } })
+  let held = s.peek('n1')
+  assertEquals(held, { entity: { eid: 'n1' }, note: { say: 'one' } })
+  assertThrows(() =>
+    s.tx((tx) => {
+      tx.patch([{ entity: { eid: 'n1' }, note: { say: 'two' } }])
+      throw new Error('refused')
+    })
+  )
+  assert(s.peek('n1') === held)
+  let more = { $defs: { pin: { $id: id(), component: true, properties: {} } } }
+  assert(s.extend(loadVocab([words, more])))
+  assert(s.peek('n1') === held)
+  assertEquals(s.read('.note.say=one'), [held])
 })
 
 test('what one process holds for its connection is not archived', async () => {

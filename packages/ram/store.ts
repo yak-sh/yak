@@ -299,6 +299,14 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     return got
   }
   let hasUnique = uniqueIn(vocab)
+  // The name each component is filed under, resolved once per vocabulary
+  // rather than for every component of every row written.
+  let filing = new Map<string, string>()
+  let storedAs = (comp: string): string => {
+    let key = filing.get(comp)
+    if (key === undefined) filing.set(comp, key = vocab.stored(comp))
+    return key
+  }
   let uniqueKey = (
     b: Bundle | undefined,
     comp: string,
@@ -379,7 +387,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       }
     }
     if (b) {
-      let at = laid.get(b)
+      let at = buried(b) ? laid.get(b) : undefined
       b = rows.set(eid, b)
       if (at != null) laid.set(b, at)
     } else rows.delete(eid)
@@ -394,34 +402,38 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     if (was) {
       for (let name in was) {
         if (name != 'entity' && !(b && name in b)) {
-          worn.get(vocab.stored(name))?.delete(eid)
+          worn.get(storedAs(name))?.delete(eid)
         }
       }
     }
     if (b) {
       for (let name in b) {
         if (name == 'entity') continue
-        let key = vocab.stored(name)
+        let key = storedAs(name)
         let at = worn.get(key)
         if (!at) worn.set(key, at = new Map())
         at.set(eid, b)
       }
     }
     for (let [comp, prop, byKey] of filed.values()) {
-      let from = keyOf(valueOf(was, comp, prop))
+      let x = was?.[comp], y = b?.[comp]
+      if (!x && !y) continue
       let to = keyOf(valueOf(b, comp, prop))
+      let from = x === y ? to : keyOf(valueOf(was, comp, prop))
       if (from !== undefined && from !== to) unfile(byKey, from, eid)
       if (to !== undefined) file(byKey, to, eid, b!)
     }
     for (let [comp, prop, byBand] of banded.values()) {
-      let from = bandOf(valueOf(was, comp, prop))
+      let x = was?.[comp], y = b?.[comp]
+      if (!x && !y) continue
       let to = bandOf(valueOf(b, comp, prop))
+      let from = x === y ? to : bandOf(valueOf(was, comp, prop))
       if (from !== undefined && from !== to) unfile(byBand, from, eid)
       if (to !== undefined) file(byBand, to, eid, b!)
     }
   }
 
-  let holdersOf = (comp: string) => worn.get(vocab.stored(comp)) ?? NONE
+  let holdersOf = (comp: string) => worn.get(storedAs(comp)) ?? NONE
   let keyFor = (comp: string, prop: string) =>
     `${vocab.stored(comp)}.${vocab.stored(comp, prop)}`
 
@@ -1048,6 +1060,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
         uniques.delete(next.stored(name))
       }
       vocab = next
+      filing.clear()
       hasUnique = uniqueIn(vocab)
       binary = binariesOf(vocab)
       statuses = statusesOf(vocab)
@@ -1058,6 +1071,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       if (depth || !relabelsVocab(vocab, next)) return false
       let before = [...rows].map(([eid, b]) => [eid, laid.get(b)] as const)
       vocab = next
+      filing.clear()
       hasUnique = uniqueIn(vocab)
       binary = binariesOf(vocab)
       statuses = statusesOf(vocab)

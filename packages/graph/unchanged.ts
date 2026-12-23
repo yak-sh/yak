@@ -35,7 +35,7 @@ import type { ReadTx } from './storage.ts'
 /// idle({}, undefined) -> false
 export let idle = (patch: Comp | null, held: Comp | undefined): boolean =>
   patch == null ? held == null : !!held &&
-    Object.entries(patch).every(([p, v]) => same(v ?? null, held[p] ?? null))
+    Object.keys(patch).every((p) => same(patch[p] ?? null, held[p] ?? null))
 
 // The keys a bundle carries for the pipeline alone: who wrote it, when, what
 // they read, and what a phase before this one read for a later one
@@ -63,12 +63,13 @@ let changes = (
   row: Bundle | undefined,
 ): [Bundle | undefined, Bundle | undefined] => {
   if (dead(b) || b.$prune || b.$touch || !alive(row)) return [b, undefined]
-  let still = comps(b).filter(([c, patch]) => idle(patch, row[c] as Comp))
+  let said = comps(b)
+  let still = said.filter(([c, patch]) => idle(patch, row[c] as Comp))
   if (!still.length) return [b, undefined]
   let moves = (k: 'num' | 'archetype') =>
     b.entity[k] !== undefined && b.entity[k] !== (row.entity[k] ?? null)
   if (
-    still.length == comps(b).length && !moves('num') && !moves('archetype') &&
+    still.length == said.length && !moves('num') && !moves('archetype') &&
     !asks(b)
   ) return [undefined, b]
   let out = { ...b }
@@ -94,7 +95,13 @@ export let unchanged = (
   }> => {
   let eids = new Set<Eid>()
   let names = new Set<string>()
+  // The entities more than one bundle names: only their rows are ever compared
+  // again, so only theirs need the batch's own patches folded in.
+  let seen = new Set<Eid>()
+  let again = new Set<Eid>()
   for (let b of bundles) {
+    if (seen.has(b.entity.eid)) again.add(b.entity.eid)
+    else seen.add(b.entity.eid)
     if (dead(b) || b.$prune || b.$touch) continue
     for (let c in b) {
       if (reserved(c)) continue
@@ -121,6 +128,7 @@ export let unchanged = (
       }
       kept.push(out)
       if (part) parts.push(part)
+      if (!again.has(eid)) continue
       if (dead(out)) held.delete(eid)
       else if (alive(row)) held.set(eid, merged(row, out))
     }
