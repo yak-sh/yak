@@ -44,7 +44,7 @@ import { cardinality, population, torn } from './population.ts'
 // handle for a server — so nothing here names a concrete SQLite library.
 
 import { relabelsVocab, type Vocab } from '@yaks/vocab'
-import { type And, bare, type Clause } from '@yaks/query'
+import { type And, bare, type Clause, type Pred } from '@yaks/query'
 import { type Filter, filter } from '@yaks/match'
 import { backingsIn, derivedIn } from '@yaks/sql'
 import {
@@ -110,6 +110,7 @@ import {
   type Unsettled,
 } from './read.ts'
 import { doom } from './doom.ts'
+import { type Arm, narrowed } from './narrowed.ts'
 import { exclusive, unit, unwaiting } from './unit.ts'
 import { enter } from '@yaks/graph/enter'
 import type { Branches } from '@yaks/graph/storage'
@@ -1010,9 +1011,34 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     }
     return test
   }
+  // The stored reference a clause compares with the ids it lists, or
+  // undefined for any other clause.
+  let compares = (c: Clause): Arm | undefined => {
+    // A path through a reference, or one read from the far side
+    // (`.members_space.member.person=P`), compares no reference of its own.
+    if (
+      c.kind != 'pred' || c.where || c.op != '=' ||
+      !literals(c.value)?.length || c.path.length > 2 ||
+      vocab.assoc(c.path[0])
+    ) return
+    // A name the vocabulary lacks is the compiler's to refuse, in its words.
+    let hops: ReturnType<typeof vocab.aim>
+    try {
+      hops = vocab.aim(c.path.join('.'), bare(c))
+    } catch {
+      return
+    }
+    let h = hops[0]
+    let prop = h && vocab.prop(h.comp, h.prop)
+    if (
+      hops.length != 1 || !prop?.ref || prop.computed ||
+      base.derived?.[`${h.comp}.${h.prop}`] || vocab.comp(prop.ref)?.computed
+    ) return
+    return [h.comp, h.prop]
+  }
   // The integer ids a read's reference operands name, looked up once. Under
   // a visibility only those the scope admits resolve. Without one, a list is
-  // resolved here too: the delete cascade's reverse read (@yaks/graph
+  // resolved here too: the read of what points at the deleted (@yaks/graph
   // `pointing`) names the same deleted eids in an arm for every reference
   // property, and each arm looking the whole list up in the entity table
   // again read 102,519 rows to find nothing for 500 deleted refusals (bug
@@ -1021,27 +1047,8 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     let operands = new Set<string>()
     let visit = (c: Clause): void => {
       if (c.kind == 'and' || c.kind == 'or') return c.clauses.forEach(visit)
-      // A path through a reference, or one read from the far side
-      // (`.members_space.member.person=P`), compares no reference of its own.
-      if (
-        c.kind != 'pred' || c.where || c.op != '=' ||
-        !literals(c.value)?.length || c.path.length > 2 ||
-        vocab.assoc(c.path[0])
-      ) return
-      // A name the vocabulary lacks is the compiler's to refuse, in its words.
-      let hops: ReturnType<typeof vocab.aim>
-      try {
-        hops = vocab.aim(c.path.join('.'), bare(c))
-      } catch {
-        return
-      }
-      let h = hops[0]
-      let prop = h && vocab.prop(h.comp, h.prop)
-      if (
-        hops.length != 1 || !prop?.ref || prop.computed ||
-        base.derived?.[`${h.comp}.${h.prop}`] || vocab.comp(prop.ref)?.computed
-      ) return
-      for (let eid of literals(c.value)!) operands.add(eid)
+      if (!compares(c)) return
+      for (let eid of literals((c as Pred).value)!) operands.add(eid)
     }
     visit(query)
     if (!operands.size) return undefined
@@ -1182,12 +1189,19 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       memo.answer(
         key,
         owing || unread ? undefined : dependencies,
-        () =>
-          rows(driver, vocab, query, {
-            ...opts(),
-            ...o,
-            references: resolved(query, o) ?? o.references,
-          }),
+        () => {
+          let all = { ...opts(), ...o }
+          let references = resolved(query, o)
+          // A mode's rows and the deleted are not what the live indexes hold.
+          let near = references && !base.mode && !all.graves &&
+              !all.extend?.some((e) => e.compile.pred)
+            ? narrowed(driver, vocab, query, references, all, compares)
+            : undefined
+          return rows(driver, vocab, near?.query ?? query, {
+            ...all,
+            references: near?.references ?? references ?? o.references,
+          })
+        },
         prove,
       ), 'read')
   }

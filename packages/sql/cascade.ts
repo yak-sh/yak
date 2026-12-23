@@ -123,9 +123,15 @@ type Held = {
   index: (comp: string, prop: string) => string | undefined
 }
 
-// Each reference has its own seek. An OR over several columns lets stale
-// small-table statistics replace all their indexes with a table scan.
-let seek = (v: Vocab, comp: string, prop: string): string | undefined => {
+/** The name of the index that finds a reference property's owners by the
+ * target it stores, or undefined where the vocabulary declares none. Each
+ * reference has its own seek: an OR over several columns lets stale
+ * small-table statistics replace all their indexes with a table scan. */
+export let seek = (
+  v: Vocab,
+  comp: string,
+  prop: string,
+): string | undefined => {
   let index = v.indexes(comp).find((i) => i.props[0] == prop && !i.present)
   return index && indexName(v, comp, index.props)
 }

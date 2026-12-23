@@ -1,6 +1,6 @@
 // A list of reference targets is looked up once for the whole read, not once
-// in every alternative that names it. The delete cascade's reverse read
-// (@yaks/graph `pointing`) names the deleted entities in an alternative for
+// in every alternative that names it. The read of what points at the
+// deleted (@yaks/graph `pointing`) names the deleted entities in an alternative for
 // each reference property: 500 deleted at once read 102,519 rows of the
 // platform's directory to find nothing (bug 1e89a330).
 import { and, eq, list, or } from '@yaks/query'
