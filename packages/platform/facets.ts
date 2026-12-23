@@ -20,6 +20,7 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('directory-vocab'),
     graph: at('directory-graph'),
   },
+  'yak/domains': { vocab: '@yaks/domains/vocab' },
   'yak/signin': { graph: at('signin-graph') },
   'yak/authorship': { graph: at('authorship-graph') },
   'yak/trash': { vocab: at('trash-vocab'), graph: at('trash-graph') },

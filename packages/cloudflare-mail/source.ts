@@ -4,8 +4,7 @@ import type { Incoming, MailSource } from '@yaks/host/senders'
 import { type Capture, capturing } from '@yaks/mail'
 import { addressOf } from '@yaks/blob'
 import { sha256 } from '@yaks/graph/sha256'
-import { r2RawObjects } from './lib/objects.ts'
-import type { Env } from './env.ts'
+import type { Objects } from '@yaks/blob'
 
 /** An original part in private byte storage; no public upload is made. */
 export type MailFile = { name: string; type: string; key: string; size: number }
@@ -14,8 +13,10 @@ export type MailFile = { name: string; type: string; key: string; size: number }
 export type MailCapture = Capture<MailFile>
 
 /** Preserve a delivery before acknowledging it, even if its parsed route refuses it. */
-export let keepMail = async (env: Env, mail: Incoming): Promise<string> => {
-  let objects = r2RawObjects(env.BLOBS)
+export let keepMail = async (
+  objects: Pick<Objects, 'put'>,
+  mail: Incoming,
+): Promise<string> => {
   let files = new Map<MailSource, MailFile>()
   for (let file of [...mail.attachments, ...mail.sources ?? []]) {
     let key = `mail-source/bytes/${await addressOf(file.bytes)}`

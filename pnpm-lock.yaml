@@ -1459,9 +1459,18 @@ importers:
 
   packages/cloudflare-mail:
     dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       postal-mime:
         specifier: 3.0.0
         version: 3.0.0
@@ -4764,6 +4773,9 @@ importers:
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders
+      '@yaks/chat':
+        specifier: 0.2.0
+        version: link:../chat
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -4797,6 +4809,9 @@ importers:
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
+      '@yaks/dreaming':
+        specifier: 0.2.43
+        version: link:../dreaming
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -4833,6 +4848,9 @@ importers:
       '@yaks/git':
         specifier: 0.2.43
         version: link:../git
+      '@yaks/goal':
+        specifier: 0.2.43
+        version: link:../goal
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -4851,6 +4869,12 @@ importers:
       '@yaks/inbox':
         specifier: 0.2.43
         version: link:../inbox
+      '@yaks/journal':
+        specifier: 0.2.43
+        version: link:../journal
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
@@ -4860,6 +4884,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/maps':
+        specifier: 0.2.23
+        version: link:../maps
       '@yaks/markdown':
         specifier: 0.2.43
         version: link:../markdown
@@ -4920,6 +4947,12 @@ importers:
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
+      '@yaks/replay':
+        specifier: 0.2.0
+        version: link:../replay
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -4953,6 +4986,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/topic':
+        specifier: 0.2.43
+        version: link:../topic
       '@yaks/trace':
         specifier: 0.2.43
         version: link:../trace

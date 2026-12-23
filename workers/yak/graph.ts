@@ -124,7 +124,11 @@ import type { Context as Reported } from '@yaks/tracker/report'
 import { installedProviders } from '@yaks/model/graph'
 import { Unnamed } from '@yaks/session'
 import { planting, providerRows } from './provider-names.ts'
-import { APP_REWIND, bookmarks, RESTORING } from './bookmarks.ts'
+import {
+  APP_REWIND,
+  bookmarks,
+  RESTORING,
+} from '@yaks/durable-object/bookmarks'
 import { handoff } from '@yaks/durable-object/rewind'
 import { mint, minted as mintedEid } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/platform/sale-recovery'
@@ -9203,7 +9207,7 @@ export class Store extends Durable {
     return bookmarks(
       this.#ctx.storage,
       request,
-      name,
+      (e) => caught(e, { request: 'restore', store: name }),
       async () => {
         await this.#forgetAppCopy()
         await this.#forgetLexicon()

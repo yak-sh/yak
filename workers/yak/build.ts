@@ -55,7 +55,11 @@ import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
 import { operatorVectors } from './operator-vectors.ts'
-import { type Bookmarked, bookmarks, RESTORING } from './bookmarks.ts'
+import {
+  type Bookmarked,
+  bookmarks,
+  RESTORING,
+} from '@yaks/durable-object/bookmarks'
 import {
   askedBy,
   NOBODY,
@@ -358,10 +362,11 @@ export class Builder extends Durable {
     // alone, as an app store's is.
     if (url.pathname == '/restore') {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
+      let store = `operator ${request.headers.get(SPACE) ?? ''}`
       return bookmarks(
         this.#ctx.storage as Bookmarked,
         request,
-        `operator ${request.headers.get(SPACE) ?? ''}`,
+        (e) => caught(e, { request: 'restore', store }),
       )
     }
     // The restart that wakes a restored object at its bookmark: this request

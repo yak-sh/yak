@@ -16,6 +16,12 @@ sending domain.
 | `vouched(header, from)`       | whether DMARC passed for the From domain                  |
 | `@yaks/cloudflare-mail/graph` | the plugin's senders, mail domains and arrival for a host |
 
+## Retaining inbound mail
+
+`keepMail(objects, mail)` from `@yaks/cloudflare-mail/source` writes a private
+capture to the supplied byte store and returns its manifest key. Await it before
+acknowledging receipt so a storage failure does not discard the original.
+
 ## Sending through the REST API
 
 `cloudflare({account, token, base?, fetch?})` sends each message with one HTTP

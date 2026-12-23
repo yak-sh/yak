@@ -18,7 +18,6 @@
 // `putBack`).
 import { refuse } from '@yaks/api/refuse'
 import { Refused } from '@yaks/graph/errors'
-import { caught } from '@yaks/workerd/defects'
 
 /** The storage methods recovery is made of, each optional because a back
  * end may offer none of them. */
@@ -51,13 +50,12 @@ let UNWRITTEN = (at: string) =>
 
 /**
  * The answer at `/restore`. `before` runs ahead of a POST's restore (an app's
- * store forgets its lexicon there), and `store` names the object to the
- * tracker when something other than a refusal goes wrong.
+ * store forgets its lexicon there), and `tell` reports unexpected failures.
  */
 export let bookmarks = async (
   s: Bookmarked,
   request: Request,
-  store: string,
+  tell: (error: unknown) => void,
   before?: () => Promise<void>,
 ): Promise<Response> => {
   try {
@@ -87,7 +85,7 @@ export let bookmarks = async (
     // A runtime that offers none of this throws its own sentence, which is
     // handed on as a refusal rather than a 500: nothing broke, the back end
     // simply cannot do it. Where it can, a throw is ours, and the tracker hears.
-    if (!(e instanceof Refused)) caught(e, { request: 'restore', store })
+    if (!(e instanceof Refused)) tell(e)
     return refuse(e instanceof Refused ? e : new Refused(String(e)))
   }
 }

@@ -724,6 +724,13 @@ its callers use. Three documents only point at another package's words:
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
   `machine`, `behind`, …)
+- `directory-config`: `directoryConfig` composes the directory graph;
+  `directoryConfigWith(audit)` also includes the hosted audit vocabulary.
+- `directory-local`: `openDirectory({ db, person })` opens a local directory and
+  resolves the configured person from an existing person row. Read their spaces
+  with `directory.sitting(person)` and their apps with
+  `directory.reachable(person)`. Close `host` when finished. The local adapter
+  does not handle browser sign-in or serve directory reads over HTTP.
 - `facets`: `facets`, where each `yak/*` plugin a store config names keeps its
   facets in this package, the one table every host resolves those names through;
   `beside(own)`, that table with a host's own facets added; and

@@ -638,6 +638,11 @@ equal(to.query(select({ cols: [col('body')], from: table('note') })), [
 
 ## Rewind pages
 
+`bookmarks(storage, request, tell, before?)` (`@yaks/durable-object/bookmarks`)
+reads recovery bookmarks or schedules a restore on the next storage session. The
+caller authorizes the request and handles the restart separately, after the
+requester has received the undo bookmark.
+
 `handoff(bucket, name)` (`@yaks/durable-object/rewind`) keeps pages of rows in a
 bucket, outside the database being rewound, so a restart finds them: `save`
 writes them and a pointer, `read` finds the pointer, `replay` applies each page

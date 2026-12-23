@@ -78,7 +78,8 @@ import { ARRIVAL } from './config.ts'
 import { lent } from './lent.ts'
 import { copyOf } from '@yaks/platform/directory-copy'
 import { mail as post } from './mail.ts'
-import { keepMail } from './mail-source.ts'
+import { keepMail } from '@yaks/cloudflare-mail/source'
+import { r2RawObjects } from './lib/objects.ts'
 
 /** A letter refused at the door: the sender is told; its private source stays kept. */
 export class Refused extends Error {}
@@ -183,7 +184,7 @@ let carried = async (
  * told; anything else thrown is ours, and the provider will try again.
  */
 export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
-  await keepMail(env, mail)
+  await keepMail(r2RawObjects(env.BLOBS), mail)
   let signup = await signingUp(mail, env)
   if (signup) return signup
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
@@ -258,7 +259,7 @@ export let deposited = async (
     { trusted: true, graves: true },
   )
   if (had.length) return eid
-  if (!options.kept) await keepMail(env, mail)
+  if (!options.kept) await keepMail(r2RawObjects(env.BLOBS), mail)
   let letter = inbound(mail, {
     eid,
     text: words(mail),

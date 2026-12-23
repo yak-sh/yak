@@ -3,7 +3,8 @@ import { equal, test, throws } from '@yaks/testing'
 import { memoryBucket } from '../../packages/blob/testing.ts'
 import type { Incoming } from '@yaks/host/senders'
 import type { Env } from './env.ts'
-import { keepMail, type MailCapture } from './mail-source.ts'
+import { keepMail, type MailCapture } from '@yaks/cloudflare-mail/source'
+import { r2RawObjects } from './lib/objects.ts'
 
 let mail: Incoming = {
   from: 'relay@example.com',
@@ -20,10 +21,10 @@ let mail: Incoming = {
 
 test('original mail and unsupported attachments remain recoverable without public files', async () => {
   let { bucket: BLOBS } = memoryBucket()
-  let env = { BLOBS } as Env
-  let key = await keepMail(env, mail)
+  let objects = r2RawObjects(BLOBS)
+  let key = await keepMail(objects, mail)
   equal(key.startsWith('mail-source/space.app%40yaks.app/'), true)
-  equal(await keepMail(env, mail), key)
+  equal(await keepMail(objects, mail), key)
   let saved = new TextDecoder().decode(
     await (await BLOBS.get(key))!.arrayBuffer(),
   )
@@ -40,7 +41,7 @@ test('original mail and unsupported attachments remain recoverable without publi
 test('a source storage failure rejects intake instead of acknowledging lost data', async () => {
   let { bucket: BLOBS } = memoryBucket()
   BLOBS.put = () => Promise.reject(new Error('unavailable'))
-  await throws(() => keepMail({ BLOBS } as Env, mail), 'unavailable')
+  await throws(() => keepMail(r2RawObjects(BLOBS), mail), 'unavailable')
 })
 
 let { arrives, fresh, rfc822 } = await import('./probe.ts')

@@ -1,5 +1,11 @@
 // Use the directory's typed reads on a graph in this process, without a
 // service binding or a serving copy. The caller owns and closes the graph.
+import { person as localPerson } from '@yaks/cli/config'
+import { compose, facet, type Served } from '@yaks/cli/host'
+import { directoryConfig } from './directory-config.ts'
+import { resolved } from './facets.ts'
+import { bare, lends } from './lent.ts'
+import { PLATFORM_STORE } from './names.ts'
 import { answers, type Bundle, type Graph, reduced, signed } from '@yaks/graph'
 import { batch } from '@yaks/query'
 import { directoryRows } from './directory.ts'
@@ -36,4 +42,39 @@ export let localDirectory = (
         { trusted: headers['x-yak-kernel'] == '1' },
       ),
   })
+}
+
+/** Open a directory on this machine. The configured person must already have
+ * a row in its graph; this does not create a hosted account or sign anyone in. */
+export let openDirectory = async (
+  at: { db: string; person: string },
+): Promise<{
+  host: Served
+  directory: ReturnType<typeof localDirectory>
+  person: string
+}> => {
+  let host = await compose(
+    {
+      ...directoryConfig,
+      ...at,
+      duties: false,
+    },
+    ['graph'],
+    resolved(facet),
+    {
+      options: lends(bare(PLATFORM_STORE, {})),
+      process: false,
+    },
+  )
+  try {
+    let directory = localDirectory(host.graph)
+    let person = await localPerson(host)
+    if (!person || !await directory.hasPerson(person)) {
+      throw new Error('The configured person does not exist in this directory')
+    }
+    return { host, directory, person }
+  } catch (error) {
+    await host.close()
+    throw error
+  }
 }
