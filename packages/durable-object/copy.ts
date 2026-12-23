@@ -15,7 +15,9 @@
 import {
   and,
   as,
+  canonical,
   col,
+  definition,
   type Driver,
   type Drop,
   eq,
@@ -66,6 +68,11 @@ let schema = (driver: Driver) =>
   })).filter((o) => !reserved(String(o.name)) && o.sql != null)
 
 let virtual = (sql: unknown) => /^create\s+virtual\b/i.test(String(sql))
+
+// An object made again from the definition another file keeps of it, under the
+// names that file stores.
+let make = (driver: Driver, sql: string) =>
+  queryPhysical(driver, definition(sql))
 
 /** What this object's file is made of. A table without a rowid uses its
  * primary key to page through rows. */
@@ -371,7 +378,7 @@ export let tallied = (driver: Driver, t: Plan['tables'][number]): Copied => {
 export let copied = (driver: Driver, p: Plan): void => {
   driver.query({ t: 'pragma', name: 'foreign_keys', value: 'off' })
   unit(driver, () => {
-    for (let t of p.tables) driver.query({ t: 'catalogued', sql: t.sql })
+    for (let t of p.tables) make(driver, t.sql)
   })
 }
 
@@ -384,19 +391,22 @@ export let align = (driver: Driver, p: Plan): boolean => {
   let tables = objects.filter((o) => rowed(o, fts))
   let virtuals = objects.filter((o) => virtual(o.sql))
   let others = objects.filter((o) => o.type != 'table')
-  let held = new Set([...tables, ...virtuals, ...others].map((o) => o.sql))
+  // Each end may write the same definition its own way.
+  let held = new Set(
+    [...tables, ...virtuals, ...others].map((o) => canonical(String(o.sql))),
+  )
   let wanted = [
     ...p.tables.map((t) => t.sql),
     ...p.fts.map((t) => t.sql),
     ...p.views,
     ...p.after,
-  ]
+  ].map(canonical)
   if (held.size == wanted.length && wanted.every((sql) => held.has(sql))) {
     return true
   }
 
-  let definitions = new Set(p.tables.map((t) => t.sql))
-  let changed = tables.filter((o) => !definitions.has(String(o.sql)))
+  let definitions = new Set(p.tables.map((t) => canonical(t.sql)))
+  let changed = tables.filter((o) => !definitions.has(canonical(String(o.sql))))
   driver.query({ t: 'pragma', name: 'foreign_keys', value: 'off' })
   unit(driver, () => {
     for (let o of [...others, ...virtuals, ...changed]) {
@@ -407,7 +417,7 @@ export let align = (driver: Driver, p: Plan): boolean => {
       })
     }
     for (let t of p.tables) {
-      if (!held.has(t.sql)) driver.query({ t: 'catalogued', sql: t.sql })
+      if (!held.has(canonical(t.sql))) make(driver, t.sql)
     }
   })
   return false
@@ -437,9 +447,9 @@ export let arrived = (
  * and foreign keys on. */
 export let ending = (driver: Driver, p: Plan): void => {
   unit(driver, () => {
-    for (let sql of p.views) driver.query({ t: 'catalogued', sql })
+    for (let sql of p.views) make(driver, sql)
     for (let { name, sql } of p.fts) {
-      driver.query({ t: 'catalogued', sql })
+      make(driver, sql)
       driver.query({
         t: 'insert',
         into: name,
@@ -447,7 +457,7 @@ export let ending = (driver: Driver, p: Plan): void => {
         rows: [[val('rebuild')]],
       })
     }
-    for (let sql of p.after) driver.query({ t: 'catalogued', sql })
+    for (let sql of p.after) make(driver, sql)
     for (let { name, seq } of p.sequences) {
       driver.query({
         t: 'update',

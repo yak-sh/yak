@@ -935,8 +935,6 @@ let stmt = (s: Stmt, top: Ctx): string => {
               ? literal(s.value)
               : word(s.value, 'pragma value')
           }`)
-    case 'catalogued':
-      return s.sql
     case 'analyze':
       return s.table == null ? 'analyze' : `analyze ${tableName(c, s.table)}`
     case 'vacuum':

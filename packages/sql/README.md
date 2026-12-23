@@ -150,6 +150,21 @@ relation. A common table expression marked `shared` reads nothing from the scope
 it stands in, as a visibility scope's relations don't. Past that length, one
 written in several scopes is written once at the statement's top.
 
+SQLite keeps each table, index, view and trigger as the text that made it. To
+make one again in another file, `definition` reads that text back into its node.
+It throws on anything the nodes cannot say, such as a collation. `canonical`
+gives the one text `render` writes for a definition, so two of them compare
+however each was spaced or quoted:
+
+```ts
+import { canonical, definition } from '@yaks/sql'
+import { equal } from '@yaks/testing'
+
+let kept = 'CREATE TABLE book (title TEXT)'
+equal(definition(kept).t, 'create table')
+equal(canonical(kept), canonical('create table "book"("title" TEXT)'))
+```
+
 Compose queries from nodes without writing SQL text:
 
 ```ts

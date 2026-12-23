@@ -137,6 +137,7 @@ export {
   type SchemaObject,
   tableAsWritten,
 } from './catalogue.ts'
+export { canonical, type Create, definition } from './definition.ts'
 export { cardinality, statement, writing } from './statement.ts'
 export { lookup } from './lookup.ts'
 export * from './archetype.ts'
