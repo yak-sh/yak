@@ -1045,8 +1045,16 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // 1e89a330).
   let resolved = (query: And, o: Opts): BindOpts['references'] => {
     let operands = new Set<string>()
+    // A backlink read's target is named again in every reference column's
+    // term, so even one is worth its lookup here (@yaks/sql `referrers`).
+    let backlink = false
     let visit = (c: Clause): void => {
       if (c.kind == 'and' || c.kind == 'or') return c.clauses.forEach(visit)
+      if (c.kind == 'refs' && c.op == '=' && c.value) {
+        backlink = true
+        operands.add(c.value)
+        return
+      }
       if (!compares(c)) return
       for (let eid of literals((c as Pred).value)!) operands.add(eid)
     }
@@ -1054,7 +1062,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     if (!operands.size) return undefined
     let eids = [...operands]
     if (!o.visibility?.entity) {
-      if (eids.length < 2) return undefined
+      if (eids.length < 2 && !backlink) return undefined
       // Only a list whose every eid has a row: one that names none is left to
       // the statement, which compares the eid as written.
       let ids = spines(driver, eids)

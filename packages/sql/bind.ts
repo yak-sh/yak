@@ -2155,10 +2155,12 @@ let PREFIX = 1024
 //
 // The union is asked once for the values that are the targets' ids, and
 // SQLite pushes that test into every term, where it seeks the column's index.
-// The targets are looked up and bound once, however many columns there are,
-// and the statement names no common table expression: workerd refuses to name
-// one past 100 cursors, and a lookup named by every term would be written out
-// at each, its targets as literals past the 100th parameter.
+// A host that resolved the targets (`BindOpts.references`) has their ids bound
+// here. Without them the test looks them up, and each pushed copy looks them up
+// again: a directory's 279 reference columns read its 5 targets 279 times over,
+// about 2,500 rows a statement (T-4077). The statement names no common table
+// expression to look them up once: workerd refuses to name one past 100
+// cursors.
 //
 // Each column is its own term, never one of a table's columns combined with
 // OR, and the test is marked `likelihood` rare. Statistics describe a column's
@@ -2186,12 +2188,6 @@ let referrers = (
 ): Frag | undefined => {
   let groups = refGroups(ctx.v, ctx.schema.absent)
   if (!groups[0].length) return
-  let addressed = values.length == 1
-    ? render(eq(col('eid'), val(values[0])), ctx.v)
-    : renderStable(among(col('eid'), each(values)), ctx.v)
-  let ids = `(select "id" from ${
-    ctx.d.unscoped?.('entity') ?? source(ctx, 'entity')
-  } where ${addressed.sql})`
   let term = ([c, p]: [string, string]) =>
     `select ${ctx.d.ownerKey(c)} as "o", ${refKey(ctx, c, p)} as "t" from ${
       ctx.d.joined?.(c, [field(p)]) ?? ctx.d.table(c, [field(p)])
@@ -2205,12 +2201,35 @@ let referrers = (
     )),
     ctx.v,
   )
+  let test = pointedAt(ctx, values)
   return {
     sql: `select ${pairs ? '"o", "t"' : '"o"'} from (${list.sql}) as "__refs"` +
-      ` where likelihood("t" ${
-        values.length == 1 ? '=' : 'in'
-      } ${ids}, ${RARE})`,
-    params: [...list.params, ...addressed.params],
+      ` where likelihood(${test.sql}, ${RARE})`,
+    params: [...list.params, ...test.params],
+  }
+}
+
+// Whether a reference's value `"t"` is one of the targets `eids`: by their ids
+// where the host resolved them, else by looking them up.
+let pointedAt = (ctx: Ctx, eids: string[]): Frag => {
+  if (eids.every((eid) => Object.hasOwn(ctx.references ?? {}, eid))) {
+    let ids = eids.map((eid) => ctx.references![eid]).filter((id) => id != null)
+    return ids.length == 1
+      ? { sql: '"t" = ?', params: ids }
+      : ids.length
+      ? ctx.d.among('"t"', ids)
+      : { sql: '0', params: [] }
+  }
+  let one = eids.length == 1
+  let addressed = one
+    ? render(eq(col('eid'), val(eids[0])), ctx.v)
+    : renderStable(among(col('eid'), each(eids)), ctx.v)
+  let entity = ctx.d.unscoped?.('entity') ?? source(ctx, 'entity')
+  return {
+    sql: `"t" ${
+      one ? '=' : 'in'
+    } (select "id" from ${entity} where ${addressed.sql})`,
+    params: addressed.params,
   }
 }
 
@@ -3321,9 +3340,17 @@ let stepwise = (ctx: Ctx, c: Clause): boolean =>
 // sessions), so a derived equality beside it tests each of those rows rather
 // than selecting every owner in the store. So does one reached along stored
 // references (`.app.space.space.slug=ada`): the owners referring to what
-// the value names.
+// the value names. A backlink read names its owners the same way, so what is
+// tested beside it is tested on each by key: a directory's `!archetype&!effect`
+// beside `.refs=X` bound its 2,200 other archetype ids, read whole to test the
+// 13 rows that point at a space (T-4077).
+let backlinked = (c: Clause): boolean =>
+  c.kind == 'refs' && c.op == '=' && !!c.value ||
+  c.kind == 'or' && c.clauses.every(backlinked)
+
 let narrowed = (ctx: Ctx, clauses: Clause[]): boolean =>
   flattened(clauses).some((c) => {
+    if (backlinked(c)) return true
     if (
       c.kind != 'pred' || c.not || c.where || c.path.length < 2 ||
       c.path.length % 2 || blank(c.value) ||
