@@ -1323,6 +1323,33 @@ test('a read the runtime keeps refusing is sent until one answers', async () => 
   )
 })
 
+test('a read the runtime refuses for nine seconds is answered by a resend', async () => {
+  wrote = []
+  let time = clock()
+  let sent: string[] = []
+  let get = () => ({
+    fetch: (r: Request) => {
+      sent.push(r.method)
+      return time.now() < 9_000
+        ? Promise.reject(internal())
+        : Promise.resolve(new Response('icon'))
+    },
+  })
+  let CLOCK = {
+    ...time,
+    pause: (ms: number) => time.advance(ms),
+  }
+  let env = { ...envOf(get), CLOCK } as Env
+  let out = await within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/icon.png'), who),
+    time,
+  )
+  assertEquals([out!.status, await out!.text()], [200, 'icon'])
+  assert(sent.length > 1)
+})
+
 test("a runtime failure is the platform's, never the app's break", async () => {
   wrote = []
   let paused: number[] = []
@@ -1333,9 +1360,10 @@ test("a runtime failure is the platform's, never the app's break", async () => {
     () => ran(env, space, app, visit('/icon.png'), who),
     time,
   )
-  // Four pauses fit in the page's ten seconds, and the fifth could pass its
-  // deadline, so the last refusal answers. A timeout would be the app's.
-  assertEquals([out!.status, sent.length, paused.length], [500, 5, 4])
+  // Five pauses fit in the page's wait and its fifteen seconds of reach, and
+  // the pause ladder has no sixth, so the last refusal answers. A timeout would
+  // be the app's.
+  assertEquals([out!.status, sent.length, paused.length], [500, 6, 5])
   assertEquals(kept().length, 0)
   assert(shared().length >= 1)
   let failed = shared().map((r) =>

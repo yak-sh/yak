@@ -84,29 +84,43 @@ export let answerBy = async (
   }
 }
 
+/** Ends a wait no sooner than `ms` from now. A run still answering a read
+ * holds the wait open with it (`retrying`). */
+export type Hold = (ms: number) => void
+
 /** Stop waiting and abort the forwarded request when its caller leaves or the
- * deadline expires. The work decides whether headers or a body end the wait. */
+ * deadline expires. The work decides whether headers or a body end the wait;
+ * `hold` may push the deadline later. */
 export let before = async <T>(
   req: Request,
   ms: number,
   timeout: Error,
-  run: (req: Request) => Promise<T>,
+  run: (req: Request, hold: Hold) => Promise<T>,
   time: Clock = system,
 ): Promise<T> => {
   req.signal.throwIfAborted()
   let stop = new AbortController()
   let ended = resolvers<never>()
   let leave = () => ended.reject(req.signal.reason)
-  let cancel = time.after(ms, () => {
-    ended.reject(timeout)
-    stop.abort(timeout)
-  })
+  let end = time.now() + ms
+  let cancel = () => {}
+  let arm = (): void => {
+    cancel = time.after(Math.max(0, end - time.now()), () => {
+      if (time.now() < end) return arm()
+      ended.reject(timeout)
+      stop.abort(timeout)
+    })
+  }
+  arm()
+  let hold: Hold = (more) => {
+    end = Math.max(end, time.now() + more)
+  }
   req.signal.addEventListener('abort', leave, { once: true })
   try {
     let signal = AbortSignal.any([req.signal, stop.signal])
     return await Promise.race([
       ended.promise,
-      run(new Request(req, { signal })),
+      run(new Request(req, { signal }), hold),
     ])
   } finally {
     cancel()
@@ -153,13 +167,15 @@ export let resending = async (
  * send as long as the last one, would reach `until` (ms since the epoch), the
  * last refusal is thrown instead, so the caller does not time out on a read
  * the runtime already failed. A write keeps its one send. A refusal thrown is
- * the caller's to report. */
+ * the caller's to report. A refusal also holds the caller's wait open to
+ * `until` through `hold`, so the caller's own cap does not end the resend. */
 export let retrying = (
   send: (req: Request) => Promise<Response>,
   req: Request,
   time: Clock,
   until: number,
   report: (error: Error) => void,
+  hold: Hold = () => {},
 ): Promise<Response> => {
   let last: Error
   let took = 0
@@ -167,7 +183,10 @@ export let retrying = (
     let at = time.now()
     return send(req).catch((e) => {
       took = time.now() - at
-      if (opaque(e)) last = e
+      if (opaque(e)) {
+        last = e
+        hold(until - time.now())
+      }
       throw e
     })
   }

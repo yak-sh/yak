@@ -1020,7 +1020,11 @@ let called = <T>(
     : 'gateway'
   let stage: DispatchTiming['stage'] = 'identity'
   let attempts: DispatchTiming['attempts'] = []
-  return before(req, ms, timeout, async (req) => {
+  // A refused read may be sent again until 15 s past the page's own wait, and
+  // `hold` keeps the wait open to match. A read the runtime never refuses keeps
+  // its cap, and the caller's deadline still ends everything.
+  let reach = Math.min(started + ms + 15_000, opts.deadline ?? Infinity)
+  return before(req, ms, timeout, async (req, hold) => {
     if (env.STORE && who.person && who.person !== app.eid) {
       who = opts.browsers
         ? { ...who, browsers: opts.browsers }
@@ -1076,12 +1080,12 @@ let called = <T>(
       // it, and it opens no bug. A write keeps its one send.
       let worker = {
         fetch: (out: Request) =>
-          retrying(send, out, time, started + ms, (e) =>
+          retrying(send, out, time, reach, (e) =>
             defect(e, {
               request: `worker ${req.method} ${new URL(req.url).pathname}`,
               space: space.slug,
               app: app.slug,
-            }, { level: 'warning' })),
+            }, { level: 'warning' }), hold),
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend an unanswered read within the page's original
