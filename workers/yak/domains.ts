@@ -76,7 +76,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import { onlyForwards } from '@yaks/domains/setup'
+import { onlyForwards, purposeOf } from '@yaks/domains/setup'
 import {
   doh,
   hasMx,
@@ -572,6 +572,7 @@ let statusOf = async (
     : sought(env, host, now).map(({ found, ...r }) => ({
       ...r,
       arrived: !!found,
+      purpose: purposeOf(hostApex(env), host.name, r.type),
     }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))

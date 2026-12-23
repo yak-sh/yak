@@ -300,7 +300,13 @@ let pending = domain({
   stage: 'pending',
   records: [
     { type: 'CNAME', name: 'oak.test', value: 'origin.saas.yaks.app' },
-    { type: 'TXT', name: '_cf.oak.test', value: 'token', arrived: true },
+    {
+      type: 'TXT',
+      name: '_cf.oak.test',
+      value: 'token',
+      arrived: true,
+      purpose: 'Lets yaks.app confirm that you control oak.test.',
+    },
     {
       type: 'MX',
       name: 'mail.oak.test',
@@ -342,6 +348,12 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
     ['mail.oak.test', 'mx.test'],
   )
   equal(mail.textContent!.includes('MX · priority 10'), true)
+  equal(
+    records.textContent!.includes(
+      'ForLets yaks.app confirm that you control oak.test.',
+    ),
+    true,
+  )
   equal(
     [...records.querySelectorAll<HTMLElement>('.Copy_Go')].every((b) =>
       !b.hidden

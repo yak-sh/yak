@@ -747,6 +747,15 @@ test('a domain’s records tick on Domains as they arrive, and the step is done 
     // Cloudflare has not seen the name resolve here: neither record has arrived.
     await domainState(k, host, { status: 'pending' })
     assertEquals(await ticks(), [['CNAME', false], ['TXT', false]])
+    assertEquals(
+      domainsOf(await rows(spaceDomains(space)))
+        .find((d) => d.name == host)!.records!
+        .filter((r) => !r.mail).map((r) => r.purpose),
+      [
+        `Makes ${host} show your yaks.app site.`,
+        `Lets yaks.app confirm that you control ${host}.`,
+      ],
+    )
     // The name resolves here: the CNAME has arrived, the TXT has not.
     await domainState(k, host, { status: 'active' })
     assertEquals(await ticks(), [['CNAME', true], ['TXT', false]])

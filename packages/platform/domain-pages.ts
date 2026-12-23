@@ -63,6 +63,8 @@ export type DnsRecord = {
   value: string
   priority?: number
   arrived?: boolean
+  /** What it is for, in one sentence (@yaks/domains/setup `purposeOf`). */
+  purpose?: string
   /** One of the records its mail needs, which the web does not. */
   mail?: boolean
 }
@@ -239,6 +241,7 @@ let dnsRecords = (all: DnsRecord[]) =>
       h(
         Pairs,
         { key: `${r.type} ${r.name} ${r.value}` },
+        r.purpose && pair('For', r.purpose),
         pair(
           'Type',
           r.priority == null ? r.type : `${r.type} · priority ${r.priority}`,
