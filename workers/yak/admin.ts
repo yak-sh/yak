@@ -17,7 +17,14 @@ import {
 } from './support-contracts.ts'
 import { possessive } from '@yaks/text'
 import { line } from '@yaks/query'
-import { detailRow, linkedRow, listCard } from '@yaks/platform/page-parts'
+import {
+  detailRow,
+  empty,
+  facts,
+  linkedRow,
+  listCard,
+} from '@yaks/platform/page-parts'
+import { funnelSearch, funnelView } from '@yaks/platform/admin-funnel-view'
 // The platform admin's directory (T-124291): every person, space and app on
 // yaks.app and what each uses, at /admin on the apex. A person's row says
 // what the spaces they own spent this month (each against its own budget), the
@@ -125,7 +132,6 @@ import {
 import {
   Button,
   Card,
-  Empty,
   Form,
   Group,
   Head,
@@ -160,18 +166,11 @@ import {
   adminVisitsView,
 } from '@yaks/platform/admin-visits-view'
 import { appVisits, botTabs } from '@yaks/platform/visits-view'
-import { type Funnel, funnel, STEPS } from './funnel.ts'
+import { funnel } from './funnel.ts'
 import { arrivals } from '@yaks/platform/arrivals'
 import { firstAppRows, signupSourceCounts } from '@yaks/platform/firsts'
 import { GRAPH } from './operator-graph.ts'
-import {
-  badgeReferralCounts,
-  badgeReferralSays,
-  followedSays,
-  signupSourceFacts,
-  splitSays,
-  stopped,
-} from '@yaks/platform/funnel'
+import { badgeReferralCounts } from '@yaks/platform/funnel'
 import { series } from '@yaks/ui/chart'
 import { caught } from '@yaks/workerd/defects'
 import {
@@ -323,9 +322,6 @@ let ordered = (d: Reading, rows: Row[]) =>
 // A list on one card, each row drawn by the worker's registry.
 let card = (drawings: string[]) => listCard(raw(drawings.join('')))
 
-// What a page says where it has nothing to show.
-let empty = (said: ReactNode) => h(Empty, null, h(Empty.Title, null, said))
-
 let rows = (d: Reading, all: Row[]) =>
   all.length
     ? card(
@@ -389,25 +385,6 @@ let starters = (d: Reading) => {
     }))
     : empty('Nobody has been given the starter yet')
 }
-
-// What was counted, a fact a line, on a card.
-let facts = (all: [string, string][]) =>
-  h(
-    Card,
-    { as: 'div' },
-    h(
-      'dl',
-      { className: 'Fields Directory_Facts' },
-      all.map(([say, n]) =>
-        h(
-          'div',
-          { className: 'Fields_Row' },
-          h('dt', { className: 'Fields_Label' }, say),
-          h('dd', { className: 'Fields_Value' }, n),
-        )
-      ),
-    ),
-  )
 
 // Every visitor's build (newcomer.ts), newest first: each space the home
 // page's box opened a newcomer (its `visitor_build`), and who owns it now when
@@ -1335,31 +1312,6 @@ let placesOf = async (dir: Directory, t: Tallied | null): Promise<Places> => {
   }
 }
 
-let pct = (share: number) => `${Math.round(share * 100)}%`
-
-// How far strangers got, a line a stage, and where most of them stop.
-let way = (f: Funnel): [string, string][] => {
-  let stop = stopped(f.stages)
-  return [
-    ...(f.stages ?? []).map((s): [string, string] => [
-      s.say,
-      `${s.n}${
-        s.share == null
-          ? ''
-          : ` · ${pct(s.share)} of ${
-            f.stages!.find((o) => o.name == s.of)?.say.toLowerCase()
-          }`
-      }`,
-    ]),
-    ...stop
-      ? [[
-        'Most stop after',
-        `${stop.after.say} · ${pct(stop.went)} went on`,
-      ]] as [string, string][]
-      : [],
-  ]
-}
-
 // yaks.app's own pages recorded for replay (replays.ts, @yaks/replay):
 // each page's views over the last 30 days with its heatmaps, a phone's and a
 // wider window's, then each browser tab's page views, newest first, each
@@ -1537,117 +1489,6 @@ let replayEvents = async (env: Env, asked: URL) => {
   return Response.json(events, {
     headers: { 'cache-control': 'private, no-store' },
   })
-}
-
-// The windows the funnel is read over, in days.
-let WINDOWS = [1, 7, 30, 90]
-
-// yaks.app's own funnel (funnel.ts): how far strangers got, stage by stage,
-// and where most of them stop; each step's count over the window, and its
-// share of the step it follows; then the sites that sent the home page
-// its visitors, the calls to action they clicked and the campaigns, and last
-// the steps crawlers, agents and test accounts took, which count apart.
-let funnelPage = (
-  d: Reading,
-  f: Funnel | null | Error,
-  days: number,
-) => {
-  let windows = WINDOWS.flatMap((n, i) => [
-    i ? ' · ' : null,
-    h('a', {
-      href: `${PATH}/funnel?days=${n}`,
-      [NAMES]: 'Funnel',
-      'aria-current': n == days ? 'page' : undefined,
-    }, n == 1 ? '1 day' : `${n} days`),
-  ])
-  let say = (name: string) => STEPS.find((s) => s.name == name)?.say ?? name
-  let of = (name: string) => {
-    let s = STEPS.find((s) => s.name == name)
-    return s && 'of' in s ? say(s.of).toLowerCase() : ''
-  }
-  let section = (title: string, rows?: [string, string][]) =>
-    rows?.length
-      ? h(
-        Stack,
-        { as: 'section', key: title },
-        h(Group, null, title),
-        facts(rows),
-      )
-      : null
-  let body = f instanceof Error
-    ? empty(`The counts could not be read: ${f.message}`)
-    : !f
-    ? empty(NOT_ON)
-    : h(
-      Fragment,
-      null,
-      section(`How far strangers got since ${day(f.since)}`, way(f)),
-      section(
-        'Each step',
-        f.steps.map((s) => [
-          s.say,
-          `${s.n}${
-            s.share == null
-              ? ''
-              : ` · ${Math.round(s.share * 100)}% of ${of(s.name)}`
-          }`,
-        ]),
-      ),
-      section(
-        'Came to the home page from',
-        f.from.map((r) => [r.site, String(r.n)]),
-      ),
-      section(
-        'Clicked on the home page',
-        f.buttons.map((r) => [r.say, String(r.n)]),
-      ),
-      section(
-        'Badges and lines followed, by space',
-        f.badges?.map((r) => [r.space, followedSays(r)]),
-      ),
-      section(
-        'Badge referrals, by app',
-        f.badgeReferrals?.map((r) => [r.label, badgeReferralSays(r)]),
-      ),
-      ...(f.signupSources ?? []).map((source) =>
-        section(
-          `Verified sign-up source ${source.source}`,
-          signupSourceFacts(source),
-        )
-      ),
-      ...([
-        ['Came from campaigns', f.campaigns],
-        ['Home page variants', f.variants],
-      ] as const).map(([say, all]) =>
-        section(say, all.map((r) => [r.name, splitSays(r)]))
-      ),
-      section(
-        'Not strangers, counted apart',
-        f.apart.map((r) => [`${r.client} · ${say(r.step)}`, String(r.n)]),
-      ),
-    )
-  return desk(
-    d,
-    {
-      title: 'Funnel',
-      search: f && !(f instanceof Error) && h(Search, {
-        label: 'Search funnel',
-        items: '.Fields_Row',
-        groups: 'section.Stack',
-      }),
-    },
-    'funnel',
-    h(
-      Fragment,
-      null,
-      h(
-        'div',
-        { className: 'Directory_Bar' },
-        h('nav', { 'aria-label': 'Window' }, windows),
-      ),
-      body,
-    ),
-  )
 }
 
 // The space each app whose badge or line was followed lives in, by its slug
@@ -2032,7 +1873,15 @@ export let answer = async (
       caught(e, { request: 'admin funnel' })
       return e instanceof Error ? e : new Error(String(e))
     })
-    return funnelPage(d, f, days)
+    return desk(
+      d,
+      {
+        title: 'Funnel',
+        search: f && !(f instanceof Error) && funnelSearch(),
+      },
+      'funnel',
+      funnelView(f, days),
+    )
   }
   let [, part, open = ''] = rest.split('/')
   let r = at.row

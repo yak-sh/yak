@@ -35,7 +35,8 @@ import {
   Unbought,
 } from '@yaks/platform/purchases'
 import { bought, buyWords, type Price } from '@yaks/platform/price'
-import { type Step, step } from './funnel.ts'
+import type { Step } from '@yaks/platform/funnel'
+import { step } from './funnel.ts'
 import { installableVisit } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { opened, seal } from '@yaks/platform/token'

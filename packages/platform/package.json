@@ -134,6 +134,7 @@
     "./visits-view": "./visits-view.ts",
     "./visits-browser": "./visits-browser.ts",
     "./admin-visits": "./admin-visits.ts",
+    "./admin-funnel-view": "./admin-funnel-view.ts",
     "./admin-visits-view": "./admin-visits-view.ts",
     "./agents": "./agents.ts",
     "./agent-guide": "./agent-guide.ts",

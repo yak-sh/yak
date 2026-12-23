@@ -192,6 +192,25 @@ export let send = (label: Kids) =>
 export let empty = (title: string, ...says: Kids[]) =>
   h(Empty, null, h(Empty.Title, null, title), says)
 
+/** What was counted, a fact a line, on a card. */
+export let facts = (all: [string, string][]) =>
+  h(
+    Card,
+    { as: 'div' },
+    h(
+      'dl',
+      { className: 'Fields Directory_Facts' },
+      all.map(([say, n]) =>
+        h(
+          'div',
+          { className: 'Fields_Row', key: say },
+          h('dt', { className: 'Fields_Label' }, say),
+          h('dd', { className: 'Fields_Value' }, n),
+        )
+      ),
+    ),
+  )
+
 /** What came of a write, beside its button (./account-browser.ts `tell`). */
 export let said = (
   words = '',

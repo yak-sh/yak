@@ -6,7 +6,15 @@
 // keeps (where the request came from, its country, browser or bot) and no
 // more: no person, no cookie, no IP, and nothing that joins a step to whoever
 // took it. Three months, as for a view.
-import type { Funnel, FunnelFollowed, FunnelSplit } from '@yaks/platform/funnel'
+import {
+  CTAS,
+  type Funnel,
+  type FunnelFollowed,
+  type FunnelSplit,
+  STAGES,
+  type Step,
+  STEPS,
+} from '@yaks/platform/funnel'
 import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
 import { sessionPerson } from './session.ts'
@@ -36,139 +44,6 @@ let { counts, sources, campaigns, buttons, variants, apart, badges } = queries(
  * of days nothing was counted on, or counted wrong. Once it is further back
  * than a step is kept, it bounds nothing and goes. */
 export let BEGAN = '2026-11-07T13:23:04Z'
-
-/** Each step, in the order a person meets them, what the admin calls it, and
- * the step it is a share of. */
-export let STEPS = [
-  // A page of yaks.app opened from an app's badge on the free plan, or a paid
-  // space's line "Website by yaks.app" (view-point.ts `badgeFollowed`), which
-  // names the app; `badges` reads it by space.
-  { name: 'badge', say: 'Badges and "Website by yaks.app" lines followed' },
-  // The same follow, counted once its landing's script ran (`loaded`), so a
-  // crawler or a script that only fetched the link is not counted.
-  {
-    name: 'badge_loaded',
-    say:
-      'Badges and "Website by yaks.app" lines followed, counted by the landing\'s script',
-    of: 'badge',
-  },
-  // A person's invite link opened (referral.ts `linkOf`, identity.ts), for a
-  // code somebody holds; a crawler's or an agent's opening is counted apart.
-  { name: 'invite', say: 'Invite links opened' },
-  // Counted as the page is answered, so it holds every scanner that says it is
-  // a browser. A visit is the next step, counted once the page ran.
-  { name: 'home', say: 'Home page requests naming a browser' },
-  { name: 'home_loaded', say: 'Home page visits', of: 'home' },
-  { name: 'click', say: 'Calls to action clicked', of: 'home_loaded' },
-  {
-    name: 'started',
-    say: "Newcomers' builds begun in the home page's box",
-    of: 'home_loaded',
-  },
-  {
-    name: 'started_signed_in',
-    say: "Builds begun in the home page's box by somebody signed in",
-  },
-  { name: 'code_sent', say: 'Sign-in codes sent', of: 'home_loaded' },
-  { name: 'signed_in', say: 'Sign-ins finished', of: 'code_sent' },
-  { name: 'signup', say: 'Sign-ups', of: 'signed_in' },
-  { name: 'connector_start', say: 'Connector sign-ins started' },
-  {
-    name: 'connector_granted',
-    say: 'Connectors granted',
-    of: 'connector_start',
-  },
-  {
-    name: 'install_sign_in',
-    say: '"Make your own copy" pressed by a stranger, sent to sign in',
-  },
-  {
-    name: 'install_back',
-    say: 'Strangers back from signing in to the install page',
-    of: 'install_sign_in',
-  },
-  { name: 'install_form', say: 'Install pages opened' },
-  // By the form's button, or straight back from signing in with nothing to
-  // ask (install.ts), so not a share of install_form.
-  { name: 'install_done', say: 'Installs finished' },
-  // Written until T-2621 for any browser's GET of the install page, a
-  // stranger's sent to sign in as much as one shown the form, and never
-  // rewritten. Once further back than a step is kept, it goes.
-  {
-    name: 'install',
-    say: 'Install page requests, signed in or not, counted until 2026-11-23',
-  },
-  { name: 'first_app', say: "Spaces' first apps", of: 'signup' },
-  { name: 'first_deploy', say: "Apps' first deploys", of: 'first_app' },
-  { name: 'checkout', say: 'Checkouts started', of: 'signup' },
-  { name: 'paid', say: 'Plans bought', of: 'checkout' },
-  // A trial's clock stopping while its owners were away, starting again when
-  // they came back, ending, and its space subscribing (D-476, trial.ts and
-  // billing.ts `granted`). Where each trial stands now is admin_funnel's
-  // trials line, read from the rows (@yaks/platform/trial `tally`).
-  { name: 'trial_paused', say: 'Trials paused while their owners were away' },
-  { name: 'trial_resumed', say: 'Paused trials whose owners came back' },
-  { name: 'trial_ended', say: 'Trials ended without a subscription' },
-  { name: 'trial_converted', say: 'Trials subscribed', of: 'signup' },
-  { name: 'returned', say: 'People back a day or more later' },
-] as const
-
-export type Step = typeof STEPS[number]['name']
-export type { Funnel }
-
-/** A stranger's way, stage by stage, each one step, and the stage it is a
- * share of: a visit to the home page, then by either of two doors, a build
- * begun in the home page's box by a newcomer, never by somebody signed in
- * (`started_signed_in`), or a connector's sign-in begun from an
- * assistant, which no visit leads to; a sign-up, somebody's first space, by
- * whichever door, so a share of neither; a space's first app, and coming back a
- * day or more later. The steps join nobody to anybody, so a stage counts the
- * times it was reached, not who reached it. */
-export let STAGES = [
-  { name: 'visit', say: 'Home page visits', step: 'home_loaded' },
-  {
-    name: 'built',
-    say: "Builds begun in the home page's box",
-    step: 'started',
-    of: 'visit',
-  },
-  {
-    name: 'connected',
-    say: 'Connector sign-ins begun',
-    step: 'connector_start',
-  },
-  { name: 'signup', say: 'Sign-ups', step: 'signup' },
-  { name: 'first_app', say: 'First apps', step: 'first_app', of: 'signup' },
-  {
-    name: 'back',
-    say: 'Back a day or more later',
-    step: 'returned',
-    of: 'first_app',
-  },
-] as const satisfies readonly {
-  name: string
-  say: string
-  step: Step
-  of?: string
-}[]
-
-/** Each call to action on the home page, by the name its `data-cta` gives it
- * (site/home.tsx, and the sign the yak holds up in the margin, home/sky.js),
- * and what the admin calls it. The Operator's page (site/operator.tsx) names
- * its hero's and closing card's alike. */
-export let CTAS = [
-  { name: 'start', say: 'Start free, the code or Build it, in the hero' },
-  { name: 'signup', say: "Or sign up first, under the hero's box" },
-  { name: 'examples', say: 'See examples' },
-  { name: 'walk', say: "Start free, beside a demo's walkthrough" },
-  { name: 'walk-ask', say: "Ask for your own change to a demo's step" },
-  { name: 'yak', say: 'Start Free, on the sign the yak holds up' },
-  { name: 'tabs', say: "Build my app, beside a narrow page's feature tabs" },
-  { name: 'free', say: "The Free plan's Start Free" },
-  { name: 'plus', say: "The Plus plan's Get Started" },
-  { name: 'pro', say: "The Pro plan's Get Started" },
-  { name: 'join', say: 'Start, in the closing card' },
-] as const
 
 /** Whom a step is for: a person's address, or the addresses of the owners
  * of the space it is for. An address nobody knows (null) is a person's. */

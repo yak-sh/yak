@@ -5,15 +5,14 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import {
   clicked,
-  CTAS,
   funnel,
   LOADED,
   loaded,
   shaped,
-  STAGES,
   step,
   type Who,
 } from './funnel.ts'
+import { CTAS, STAGES } from '@yaks/platform/funnel'
 import { funnelLines, stopped } from '@yaks/platform/funnel'
 import { funnelDoor } from './admin.ts'
 import { FUNNEL, isHome, type Visited } from './view-point.ts'
