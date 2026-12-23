@@ -177,14 +177,18 @@ export let noted = async (
 // The tracker's queue calls back after intake, when app_errors can read the
 // occurrence. Delivery failures propagate to the queue's retry handler.
 export let repairs = async (env: Env, scope: string, rows: Bundle[]) => {
-  let { operatorDoor } = await import('./build-door.ts')
+  let { storeSend } = await import('./build-door.ts')
   await repair(
     scope,
     rows,
     dirOf(env),
     async (space) => await ownedBy(env, space) == 'test',
-    (space, person, ask) =>
-      operatorDoor(env, space, { person, role: 'owner' }, 'receive', ask),
+    (space, person, { say, request, options }) =>
+      storeSend(env, space, { person, role: 'owner' }, {
+        id: options.id,
+        say,
+        request,
+      }),
   )
 }
 

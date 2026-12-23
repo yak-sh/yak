@@ -2,7 +2,13 @@
 // caller: this Worker's doors to a space's Operator.
 import type { Bundle } from '@yaks/graph'
 import { type Operating, working } from '@yaks/platform/operator-tools'
-import { operatorDoor, storeApply } from './build-door.ts'
+import {
+  operatorDoor,
+  storeApply,
+  storeOpen,
+  storeRemove,
+  storeSettle,
+} from './build-door.ts'
 import { type Args, type Ctx, inSpace } from './tool.ts'
 
 export let operatorsHost = (
@@ -21,6 +27,10 @@ export let operatorsHost = (
     ask: (space, who, door, args) =>
       operatorDoor(ctx.env, space, who, door, args),
     apply: (space, who, rows) => storeApply(ctx.env, space, who, rows),
+    remove: (space, who, ids) => storeRemove(ctx.env, space, who, ids),
+    open: (space, who) => storeOpen(ctx.env, space, who),
+    settle: (space, who, ids, reason) =>
+      storeSettle(ctx.env, space, who, ids, reason),
     link: call && activityLink
       ? (space, open) => activityLink(call, space, open)
       : undefined,

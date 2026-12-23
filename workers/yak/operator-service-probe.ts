@@ -1,4 +1,5 @@
 import { assert, assertEquals } from '@std/assert'
+import { sendAsked } from '@yaks/platform/operator-send'
 import { SEATED } from './build-door.ts'
 import type { Env } from './env.ts'
 
@@ -28,12 +29,20 @@ export let operators: Env['BUILDER'] = {
         assertEquals(req.headers.get('x-yak-kernel'), '1')
         return Promise.resolve(Response.json({ ok: true }))
       }
-      if (path.startsWith('/operator/')) {
+      if (path.startsWith('/operator/') || path.startsWith('/api/')) {
         assert(req.headers.get('x-yak-person'))
         assert(req.headers.get('x-space-eid'))
       }
       if (req.method == 'POST' && path == '/operator/receive') {
         return Promise.resolve(Response.json({}))
+      }
+      // An app's failure, sent for the Operator to repair.
+      if (req.method == 'POST' && path == '/api/apply') {
+        return req.json().then((bundles) => {
+          let sent = sendAsked(bundles)
+          assertEquals(sent?.request.channel, 'error')
+          return Response.json([{ entity: { eid: sent!.id } }])
+        })
       }
       // An Operator that has set nothing speaks as the platform's.
       if (req.method == 'POST' && path == '/operator/settings') {

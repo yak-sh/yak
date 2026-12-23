@@ -1,5 +1,6 @@
 // The app_errors command reads an app's exception rows, including fields a
 // stored report left empty.
+import { sendAsked } from '@yaks/platform/operator-send'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { appStore } from './directory.ts'
@@ -70,10 +71,11 @@ test('only the person who met a failure sees its active repair', async () => {
       idFromName: (name) => name,
       get: () => ({
         fetch: async (r: Request) => {
-          let body = await r.json() as { q: string; options: { id: string } }
-          if (new URL(r.url).pathname == '/operator/receive') {
-            ids.push(body.options.id)
-            return Response.json({})
+          let body = await r.json()
+          let sent = Array.isArray(body) ? sendAsked(body) : undefined
+          if (sent) {
+            ids.push(sent.id)
+            return Response.json([{ entity: { eid: sent.id } }])
           }
           let asked = repairingAsked(body.q)!
           return Response.json([
@@ -113,9 +115,10 @@ test("a draft preview's break is told as that draft's, never as the live app's",
       idFromName: (name) => name,
       get: () => ({
         fetch: async (r: Request) => {
-          let body = await r.json() as { say?: string; q?: string }
-          if (body.say) said.push(body.say)
-          return Response.json(body.q ? [] : {})
+          let body = await r.json()
+          let sent = Array.isArray(body) ? sendAsked(body) : undefined
+          if (sent) said.push(sent.say)
+          return Response.json([])
         },
       }),
     },

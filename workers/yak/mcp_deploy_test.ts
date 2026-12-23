@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `fresh`), by subject.
+import { sendAsked } from '@yaks/platform/operator-send'
 import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
@@ -34,11 +35,18 @@ let k = await fresh({}, (env) => {
       let operator = operators.get(id, options)
       return {
         fetch: async (req, init) => {
-          if (new URL(req.url).pathname != '/operator/receive') {
+          let sent = new URL(req.url).pathname == '/api/apply'
+            ? sendAsked(await req.clone().json())
+            : undefined
+          if (sent?.request.channel != 'error') {
             return await operator.fetch(req, init)
           }
-          told.push({ space: String(id), ...await req.json() })
-          return Response.json({})
+          told.push({
+            space: String(id),
+            say: sent.say,
+            request: sent.request as Record<string, string>,
+          })
+          return Response.json([{ entity: { eid: sent.id } }])
         },
       }
     },

@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { sendAsked } from '@yaks/platform/operator-send'
 import { draftHost } from './draft-files.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { BROWSER_UA } from './report-testing.ts'
@@ -1515,12 +1516,13 @@ test('a report survives a reset after its Operator accepted the repair', async (
       ...operators,
       get: (id) => ({
         fetch: async (req) => {
-          if (new URL(req.url).pathname != '/operator/receive') {
+          let sent = new URL(req.url).pathname == '/api/apply'
+            ? sendAsked(await req.clone().json())
+            : undefined
+          if (sent?.request.channel != 'error') {
             return operators.get(id).fetch(req)
           }
-          let { options, request } = await req.json()
-          assertEquals(request.channel, 'error')
-          keys.push(options.id)
+          keys.push(sent.id)
           if (keys.length == 1) {
             failed.resolve()
             throw Object.assign(
@@ -1528,7 +1530,7 @@ test('a report survives a reset after its Operator accepted the repair', async (
               { retryable: true, remote: true },
             )
           }
-          return Response.json({ request: options.id })
+          return Response.json([{ entity: { eid: sent.id } }])
         },
       }),
     },

@@ -12,6 +12,7 @@ import type { Who } from './caller.ts'
 import type { Directory } from './directory.ts'
 import type { Space } from './directory-types.ts'
 import { operatorRetry, retryOf } from './operator-retry.ts'
+import type { Open } from './operator-settle.ts'
 import { operatorStop } from './operator-stop.ts'
 
 /** What a host lends to ask Operators as one person. */
@@ -26,6 +27,18 @@ export type Operating = {
   ask: (space: Space, who: Who, door: string, args: Comp) => Promise<unknown>
   /** rows written to the space's Operator store, as applied */
   apply: (space: Space, who: Who, rows: Bundle[]) => Promise<Bundle[]>
+  /** rows of theirs removed, with what exists only because of them: the eids
+   * removed */
+  remove: (space: Space, who: Who, ids: string[]) => Promise<string[]>
+  /** what waits there that they may settle */
+  open: (space: Space, who: Who) => Promise<Open[]>
+  /** what `ids` name of that, settled for `reason` */
+  settle: (
+    space: Space,
+    who: Who,
+    ids: string[],
+    reason: string,
+  ) => Promise<Open[]>
   /** show what this call opened in the caller's own conversation */
   link?: (space: string, open: unknown) => void
   /** hears the space an answer is about */
@@ -34,6 +47,8 @@ export type Operating = {
 
 /** What a host lends these tools, as their `reach` option. */
 export type Operated = { operators: Operating }
+
+let named = (ids: unknown) => Array.isArray(ids) ? ids.map(String) : []
 
 type Said = { space: Space; text: string; value: Record<string, unknown> }
 
@@ -201,8 +216,35 @@ export let runs = (
       }
       return await told(ask(host, args, '/operator/read'))
     },
-    operator_remove: asks('/operator/remove'),
-    operator_settle: asks('/operator/settle'),
+    operator_remove: (call) => {
+      let args = argsOf(call)
+      return told(
+        ask(host, args, '/operator/remove', true, async (space, who) => {
+          let ids = named(args.ids)
+          if (!ids.length) {
+            throw refuse('arguments', 'Name what to remove in ids.')
+          }
+          return { removed: await host.remove(space, who, ids) }
+        }),
+      )
+    },
+    operator_settle: (call) => {
+      let args = argsOf(call)
+      return told(
+        ask(host, args, '/operator/settle', true, async (space, who) => {
+          let ids = named(args.ids)
+          if (!ids.length) return { open: await host.open(space, who) }
+          let reason = String(args.note ?? '').trim()
+          if (!reason) {
+            throw refuse(
+              'arguments',
+              'Say in note why each no longer waits, for whoever opens it.',
+            )
+          }
+          return { settled: await host.settle(space, who, ids, reason) }
+        }),
+      )
+    },
     operator_stop: (call) => {
       let args = argsOf(call)
       return told(

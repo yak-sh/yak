@@ -1,10 +1,10 @@
 import { mint } from '@yaks/graph'
 import {
   type Contract,
-  CONTRACT_REQUEST,
   contractEid,
   dayOf,
   entryOf,
+  requestAsk,
   termsOf,
 } from '@yaks/platform/support-contract'
 import {
@@ -24,7 +24,7 @@ import { ADMIN } from '@yaks/platform/bots'
 import { adminWho } from './asking.ts'
 import { badTo, DUE } from '@yaks/platform/billing'
 import { invoicePlan } from './billing.ts'
-import { operatorDoor } from './build-door.ts'
+import { storeSupport } from './build-door.ts'
 import {
   type Directory,
   directoryOf,
@@ -170,22 +170,17 @@ let request = async (
       'The support provider has no space to receive the request.',
     )
   }
-  await operatorDoor(
+  await storeSupport(
     env,
     recipientSpace,
-    {
-      person: contract.provider,
-      role: 'owner',
-      administrative: true,
-    },
-    CONTRACT_REQUEST.slice('/operator/'.length),
-    {
+    { person: contract.provider, role: 'owner' },
+    requestAsk(contract.provider, {
       id: `${space.eid}|${who.person}|${id}`,
       space: space.title,
       name: name || replyTo || 'Space member',
       replyTo: replyTo ?? '',
       words,
-    },
+    }),
   )
   return new Response(null, {
     status: 303,
