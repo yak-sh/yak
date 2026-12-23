@@ -413,7 +413,12 @@ test('an implicit file read picks the latest edit among the caller’s drafts', 
         written: (_, id) =>
           Promise.resolve(
             id == first.eid
-              ? [{ path: 'index.html', at: '2026-12-03T01:00:00.000Z' }]
+              ? [{
+                eid: crypto.randomUUID(),
+                path: 'index.html',
+                sha: null,
+                at: '2026-12-03T01:00:00.000Z',
+              }]
               : [],
           ),
       },
@@ -750,6 +755,52 @@ test('missing reads and patches point to the files in the tree they searched', a
       equal(listed.value!.draft, target == 'new' ? null : target)
     }
   }
+})
+
+test('a list tells the files a draft deleted from the ones it holds', async () => {
+  let app = await made('draft-deletes')
+  await run('app_files', {
+    app,
+    files: sent({ 'index.html': 'live', 'old.js': 'live' }),
+  })
+  await run('app_deploy', { app })
+  let written = await run('app_files', {
+    app,
+    files: sent({ 'index.html': 'edited', 'race_test.js': 'test' }),
+  })
+  let draft = String(written.value!.draft)
+  for (let path of ['race_test.js', 'old.js']) {
+    await run('app_files', { app, draft, op: 'delete', path })
+  }
+  let listed = await run('app_files', { app, draft, op: 'list' })
+  ok(
+    listed.text.includes(
+      `Draft ${draft} differs from live v1 in index.html, old.js (deleted);`,
+    ),
+    listed.text,
+  )
+  ok(
+    listed.text.includes(
+      'Written in this draft but now the same as live: race_test.js (deleted).',
+    ),
+    listed.text,
+  )
+  let [row] = listed.value!.drafts as { paths: string[]; deleted: string[] }[]
+  equal(row.paths, ['index.html', 'old.js', 'race_test.js'])
+  equal(row.deleted, ['old.js', 'race_test.js'])
+  // Beside the live files, the same draft is one of the others.
+  let live = await run('app_files', { app, draft: 'new', op: 'list' })
+  ok(
+    live.text.includes('index.html, old.js (deleted), race_test.js (deleted)'),
+    live.text,
+  )
+  // Written again, the file is the draft's once more.
+  await run('app_files', { app, draft, path: 'race_test.js', content: 'again' })
+  let again = await run('app_files', { app, draft, op: 'list' })
+  ok(
+    again.text.includes('in index.html, old.js (deleted), race_test.js;'),
+    again.text,
+  )
 })
 
 test('a new draft points to an existing page or explains the first write', async () => {

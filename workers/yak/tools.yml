@@ -313,7 +313,7 @@ app_files:
     list: requires only app. An optional draft chooses which files to list.
     The answer gives the selected draft id for code_mode, each path and
     its SHA-256, the live version, which paths the selected draft changed
-    and every other open draft;
+    or deleted, and every other open draft;
     read: path returns one file whole (its text, a picture as an image,
     other bytes as their SHA-256, size and media type). For raw bytes, set
     encoding to base64. Add offset: 0 to read in 1 MiB ranges, then pass

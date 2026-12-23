@@ -75,7 +75,7 @@ import { answered } from '@yaks/platform/meta'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
 import { BROWSED, WAITED } from '@yaks/platform/operator-timing'
-import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
+import { firstPreview, newest, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
 import { ours } from './asking.ts'
 import { admin } from './tool.ts'
@@ -169,7 +169,6 @@ import {
   type Drafted,
   drafting,
   draftsOf,
-  newest,
   openDraft,
   overlaid,
   ownBy,

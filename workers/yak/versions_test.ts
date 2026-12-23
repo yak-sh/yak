@@ -30,7 +30,8 @@ import {
   type Version,
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { newest, pruned as unreferenced, type Written } from './written.ts'
+import { newest } from '@yaks/platform/draft-choice'
+import { pruned as unreferenced, type Written } from './written.ts'
 
 // Existing mark-set cases exercise candidate selection; deletion is a separate
 // deferred effect, checked in file-retirement_test.ts.

@@ -501,7 +501,10 @@ import { digest } from '@yaks/graph/sha256'
 import {
   crossedPaths,
   deployDraftRefusal,
+  draftDeleted,
   draftPaths,
+  draftWords,
+  pathWords,
   previewRowsId,
   toolDraft,
 } from '@yaks/platform/draft-choice'
@@ -6123,8 +6126,7 @@ let OURS: Row[] = [
         // Each open draft as who holds it, which paths it changed and since
         // when: the presence of everyone else editing the app (D-414), which
         // nobody locks.
-        let changed = (eid: string) =>
-          draftPaths(rows.filter((w) => w.draft == eid))
+        let wrote = (eid: string) => rows.filter((w) => w.draft == eid)
         let of = d.of
         let others = (await drafts()).filter((o) => o.eid != of?.eid)
         let names = new Map(
@@ -6137,7 +6139,12 @@ let OURS: Row[] = [
         )
         let held = (o: AppDraft) =>
           o.by ? `${names.get(o.by)}${o.via ? "'s agent" : ''}` : 'no author'
-        let ours = of ? changed(of.eid) : []
+        let ours = of ? draftPaths(wrote(of.eid)) : []
+        // A path it wrote and then took back, such as a file it added and
+        // deleted, is no difference from live, and is said apart.
+        let differs = ours.filter((p) => d.live[p] != d.files[p])
+        let undone = ours.filter((p) => !differs.includes(p))
+        let gone = ours.filter((p) => !d.files[p])
         let base = of?.base ?? version
         // A release since the draft opened that touched a path it changed
         // too: what the draft would put back over, said before it does.
@@ -6183,9 +6190,16 @@ let OURS: Row[] = [
                 `app_deploy(draft: '${of.eid}') releases it.`
               : unreleased
               ? `Draft ${of.eid} differs from live v${version} in ${
-                ours.join(', ') || 'nothing it wrote'
+                pathWords(differs, gone).join(', ') || 'nothing it wrote'
               }; app_deploy(draft: '${of.eid}', base: ${base}) releases it.`
               : `Draft ${of.eid} is live v${version}, with nothing unreleased.`,
+            ...live && undone.length
+              ? [
+                `Written in this draft but now the same as live: ${
+                  pathWords(undone, gone).join(', ')
+                }.`,
+              ]
+              : [],
             ...crossed.length
               ? [
                 `A release since this draft's base v${base} changed ${
@@ -6198,7 +6212,7 @@ let OURS: Row[] = [
                 'Other open drafts:',
                 ...others.map((o) =>
                   `- ${o.eid} · ${held(o)} · ${
-                    changed(o.eid).join(', ') || 'nothing written'
+                    draftWords(wrote(o.eid)).join(', ') || 'nothing written'
                   }${o.at ? ` · since ${o.at}` : ''}${
                     o.behind ? ` · left behind by live v${version}` : ''
                   }`
@@ -6220,7 +6234,8 @@ let OURS: Row[] = [
               via: o.via,
               at: o.at,
               ...o.behind ? { behind: true } : {},
-              paths: changed(o.eid),
+              paths: draftPaths(wrote(o.eid)),
+              deleted: draftDeleted(wrote(o.eid)),
               ...o == of ? { yours: true } : {},
             })),
             ...dir && { serves: dir, sourceOnly: source },

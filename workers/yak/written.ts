@@ -82,6 +82,7 @@ import {
   type AppDraft,
   current,
   draftOptions,
+  newest,
   withLegacy,
 } from '@yaks/platform/draft-choice'
 export { type AppDraft, withLegacy }
@@ -109,13 +110,6 @@ export type Written = {
  * recoverable trash, so pruning these history pointers does not erase them.
  */
 export let AGE = 30 * 24 * 60 * 60_000
-
-// Which of two writes came last: the later time, and between two in the same
-// millisecond the greater eid, so every reader folds them the same way. New
-// edits advance past their draft's last stamp; this tie-break still resolves
-// historical rows written before that guarantee.
-let after = (a: Written, b: Written) =>
-  (a.at ?? '') != (b.at ?? '') ? (a.at ?? '') > (b.at ?? '') : a.eid > b.eid
 
 /** What a call names to open a draft of its own beside the ones it holds:
  * an agent offering options holds one per option. */
@@ -497,10 +491,6 @@ export let opening = (
     }
 }
 
-/** Writes newest first. */
-export let newest = (rows: Written[]) =>
-  [...rows].sort((a, b) => after(a, b) ? -1 : after(b, a) ? 1 : 0)
-
 /** The files `base` holds once `rows` are laid over it: each path as its
  * newest row left it, and gone where that row deleted it. */
 export let overlaid = (base: Files, rows: Written[]): Files => {
@@ -545,6 +535,8 @@ export type Draft = {
   of: AppDraft | null
   /** where its files are read, in `view` */
   root: string
+  /** path to sha: the serving release alone */
+  live: Files
   /** path to sha: the serving release, with the draft's writes over it */
   files: Files
   committed?: Files
@@ -590,6 +582,7 @@ export let drafting = async (
   return {
     of,
     root,
+    live: base,
     files,
     committed: committed ?? source ?? built,
     rows,

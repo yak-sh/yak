@@ -66,10 +66,15 @@ export let withLegacy = (
     : rows
 
 type Draft = Pick<AppDraft, 'eid' | 'at' | 'behind'>
-type Write = { path: string; at: string | null }
+type Write = {
+  eid: string
+  path: string
+  sha: string | null
+  at: string | null
+}
 
 /** When the draft was last written, or when it opened. */
-export let editedAt = (draft: Draft, writes: Write[]) =>
+export let editedAt = (draft: Draft, writes: Pick<Write, 'at'>[]) =>
   writes.reduce<string | null>(
     (at, w) => w.at && (!at || w.at > at) ? w.at : at,
     null,
@@ -78,6 +83,31 @@ export let editedAt = (draft: Draft, writes: Write[]) =>
 /** The paths a draft wrote, including paths it deleted. */
 export let draftPaths = (writes: Pick<Write, 'path'>[]) =>
   [...new Set(writes.map((w) => w.path))].sort()
+
+// Which of two writes came last: the later time, and between two in the same
+// millisecond the greater eid, so every reader folds them the same way. New
+// edits advance past their draft's last stamp; this tie-break still resolves
+// historical rows written before that guarantee.
+let after = (a: Pick<Write, 'eid' | 'at'>, b: Pick<Write, 'eid' | 'at'>) =>
+  (a.at ?? '') != (b.at ?? '') ? (a.at ?? '') > (b.at ?? '') : a.eid > b.eid
+
+/** Writes newest first. */
+export let newest = <W extends Pick<Write, 'eid' | 'at'>>(rows: W[]): W[] =>
+  [...rows].sort((a, b) => after(a, b) ? -1 : after(b, a) ? 1 : 0)
+
+/** The paths whose newest write in the draft deleted them. */
+export let draftDeleted = (writes: Write[]) => {
+  let last = new Map(newest(writes).reverse().map((w) => [w.path, w]))
+  return draftPaths([...last.values()].filter((w) => !w.sha))
+}
+
+/** Paths as a list says them, each one in `deleted` marked. */
+export let pathWords = (paths: string[], deleted: string[]) =>
+  paths.map((path) => deleted.includes(path) ? `${path} (deleted)` : path)
+
+/** The paths a draft wrote, as a list says them. */
+export let draftWords = (writes: Write[]) =>
+  pathWords(draftPaths(writes), draftDeleted(writes))
 
 /** Paths the draft wrote that differ between its base and live. */
 export let crossedPaths = (
@@ -138,7 +168,7 @@ export let draftOptions = (
     ].filter(Boolean).join(' · ') || 'author unknown'
     let base = draft.base == null ? 'no base release' : `base v${draft.base}`
     let changed = writes &&
-      (draftPaths(writes).join(', ') || 'no files changed')
+      (draftWords(writes).join(', ') || 'no files changed')
     return [
       `- ${draft.eid} · ${age} · ${author} · ${base}` +
       (own ? ' · yours' : '') +

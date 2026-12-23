@@ -27,6 +27,7 @@ import {
   type AppDraft,
   crossedPaths,
   draftPaths,
+  draftWords,
   editedAt,
 } from './draft-choice.ts'
 import type { Version } from './versions.ts'
@@ -37,16 +38,23 @@ export type ShownDraft = {
   eid: string
   message?: string | null
   writers: string[]
+  /** what it changed, a path it deleted marked so */
   paths: string[]
   edited: string | null
   behind: boolean
   crossed: string[]
 }
 
-type Write = { path: string; at: string | null; by: string | null }
+type Write = {
+  eid: string
+  path: string
+  sha: string | null
+  at: string | null
+  by: string | null
+}
 
 /** The app's draft author, or the writers remembered by the shared draft. */
-export let draftAuthors = (draft: AppDraft, rows: Write[]) =>
+export let draftAuthors = (draft: AppDraft, rows: Pick<Write, 'by'>[]) =>
   draft.by ? [draft.by] : [...new Set(rows.flatMap((w) => w.by ? [w.by] : []))]
 
 /** Show the selected draft first, then the others by last edit. */
@@ -66,7 +74,7 @@ export let shownDrafts = (
         (names.get(id) ?? 'Unknown writer') +
         (draft.by && draft.via ? '’s agent' : '')
       ),
-      paths,
+      paths: draftWords(rows),
       edited: editedAt(draft, rows),
       behind: !!draft.behind,
       crossed: crossedPaths(paths, draft.base, live, versions),
