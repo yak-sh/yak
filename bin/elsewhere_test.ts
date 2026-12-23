@@ -115,7 +115,7 @@ test('a scoped run reuses its checkout with a fresh patch and no leftover files'
   equal(await Deno.readTextFile(first + '/dependencies.log'), 'installed\n')
   await put(warm + '/leftover.txt', 'scratch')
   await put(`${home}/scoped-run/deno/compiled`, 'warm cache')
-  let runtime = `${warm}/.cache/deno-test-no-lazy-source-positions-gc`
+  let runtime = `${warm}/.cache/deno-test-no-lazy-source-positions-gc-stack-60`
   await Deno.mkdir(runtime, { recursive: true })
   await put(`${runtime}/v8_code_cache_v2`, 'runtime cache')
   await put(`${warm}/.cache/leftover.txt`, 'unrelated cache')

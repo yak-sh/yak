@@ -310,9 +310,12 @@ The runner says each test as it runs (`adds ... ok (120µs)`), a failed test's
 errors right after its line, so a runtime that dies before it ends has still
 said them, then a closing report: each failed test's name and file with its
 errors again, then the counts. An error keeps only the stack frames in the
-current directory, named from it, and none of this package's own, and is cut to
-30 lines. `--verbose` says each error whole, names the failures again, and says
-what planning and loading took.
+current directory, named from it, and none of the runner's own modules (`run.ts`
+lists them). Past 30 lines, it keeps where it failed and its outermost frame,
+which usually names the test's own call. V8 keeps the 60 innermost frames of a
+stack (set in `bin/test.ts` and the macOS workflow), so a chain of more than 60
+frames from the throw down to its test loses that call. `--verbose` says each
+error whole, names the failures again, and says what planning and loading took.
 
 `--tag` selects tests carrying every named tag; comma-separated tags are also
 accepted. `--platform` supplies the runtime's tag, so selecting that tag keeps

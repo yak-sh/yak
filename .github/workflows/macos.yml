@@ -45,5 +45,6 @@ jobs:
           version: ${{ steps.pin.outputs.pnpm }}
       - name: workspace dependencies
         run: bin/workspace-dependencies
+      # Keeps 60 frames of an error's stack, as bin/test.ts does.
       - name: '@yaks/process tests'
-        run: deno run -A packages/testing/main.ts --all --verbose packages/process
+        run: deno run -A --v8-flags=--stack-trace-limit=60 packages/testing/main.ts --all --verbose packages/process

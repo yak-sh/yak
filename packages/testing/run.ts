@@ -345,22 +345,24 @@ export let timed = (
 let shown = (error: unknown) =>
   error instanceof Error ? error.stack ?? String(error) : system.inspect(error)
 
-// This package's own modules: the runner's frames sit under every test's,
-// and an assertion's or a wait's atop the line that called it.
-let RUNNER = ['run', 'suite', 'main', 'load', 'assert', 'wait']
+// The runner's own modules: its frames sit under every test's, and an
+// assertion's or a wait's atop the line that called it.
+let RUNNER = ['run', 'suite', 'main', 'drive', 'load', 'assert', 'wait']
   .map((m) => new URL(`./${m}.ts`, import.meta.url).href)
 
 /** The most of one error the closing report says, unless `--verbose`. */
 export let LINES = 30
 
 /// brief('Error: no\n\n\n  at f (file:///r/a_test.ts:2:1)\n  at g (ext:core/x.js:1:1)', 'file:///r/') -> 'Error: no\n\n  at f (a_test.ts:2:1)'
-/// brief('a\nb\nc', 'file:///r/', 2) -> 'a\nb\n… 1 more line (--verbose says it whole)'
+/// brief('a\nb\nc', 'file:///r/', 2) -> 'a\n… 1 more line (--verbose says it whole)\nc'
+/// brief('Error: no\n  at f (file:///r/a.ts:1:1)\n  at g (file:///r/a.ts:2:1)\n  at h (file:///r/a.ts:3:1)', 'file:///r/', 2) -> 'Error: no\n… 2 more lines (--verbose says it whole)\n  at h (a.ts:3:1)'
 /**
  * An error as the closing report says it: its stack holds only the frames in
  * the checkout `root`, from it, and no more than one blank line in a row;
- * then it is cut to `lines`. A frame in a dependency, the runtime or this
- * package is never where a test failed, and its call site in the checkout
- * stays.
+ * then it is cut to `lines`: the first `lines - 1`, where it failed, and the
+ * last, which is usually the test's own call and so names its caller. A frame
+ * in a dependency, the runtime or this package is never where a test failed,
+ * and its call site in the checkout stays.
  */
 export let brief = (text: string, root: string, lines = LINES) => {
   let kept = text.split('\n').filter((l, i, all) =>
@@ -371,8 +373,9 @@ export let brief = (text: string, root: string, lines = LINES) => {
   let more = kept.length - lines
   return more > 0
     ? [
-      ...kept.slice(0, lines),
+      ...kept.slice(0, lines - 1),
       `… ${more} more line${more == 1 ? '' : 's'} (--verbose says it whole)`,
+      ...kept.slice(-1),
     ].join('\n')
     : kept.join('\n')
 }

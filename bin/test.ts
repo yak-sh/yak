@@ -201,7 +201,7 @@ export let runtimeDir = (
 ) => {
   let dir = `${
     checkout.replace(/\/+$/, '')
-  }/.cache/deno-test-no-lazy-source-positions-gc`
+  }/.cache/deno-test-no-lazy-source-positions-gc-stack-60`
   Deno.mkdirSync(dir, { recursive: true })
   for (let { name } of Deno.readDirSync(shared)) {
     if (name.startsWith('v8_code_cache')) continue
@@ -228,8 +228,11 @@ export let runtime = (shared: string = denoDir()) => ({
     // Store and Builder methods. Keep their source positions when compiled:
     // otherwise the first Error.stack reparses functions on its stack. Let
     // the runner collect before it judges itself full (@yaks/testing/main
-    // `--full`).
-    '--v8-flags=--no-enable-lazy-source-positions,--expose-gc',
+    // `--full`). Keep 60 frames of an error's stack, not V8's default 10: a
+    // failure in the storage and SQL layers fills 10 before it reaches the
+    // test that called them. Past 60 frames V8 drops the outermost, the test's
+    // call among them.
+    '--v8-flags=--no-enable-lazy-source-positions,--expose-gc,--stack-trace-limit=60',
     '--preload',
     new URL('./test-runtime.ts', import.meta.url).pathname,
   ],
