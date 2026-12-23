@@ -1,3 +1,4 @@
+import type { App } from './directory-types.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { sha256 } from '@yaks/graph/sha256'
 
@@ -101,4 +102,13 @@ export let migrationMetadata = (
         : step
     }),
   }
+}
+
+/** Storage an app's release retired, kept until its owner confirms. */
+export type PendingRetirement = {
+  eid: string
+  app: App
+  script: string
+  tag: string
+  classes: Retirement[]
 }

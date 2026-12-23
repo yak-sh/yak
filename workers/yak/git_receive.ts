@@ -1,3 +1,4 @@
+import { releaseHost } from './release-host.ts'
 import { draftHost } from './draft-files.ts'
 import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'
 import {
@@ -25,7 +26,8 @@ import {
 } from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
-import { type DeferredRelease, paused, released, takenBack } from './tools.ts'
+import { paused, takenBack } from './tools.ts'
+import { type DeferredRelease, released } from '@yaks/platform/app-release'
 import { pinRelease, wroteGitDraft } from '@yaks/platform/draft-files'
 import { recordLive, recordPush } from '@yaks/platform/release-record'
 import { ownBy } from '@yaks/platform/written'
@@ -274,7 +276,7 @@ let releaseSpace = async (
           await time(
             'released',
             () =>
-              released(ctx, space, standing, at.who, at.store!, {
+              released(releaseHost(ctx), space, standing, at.who, at.store!, {
                 files,
                 message: commit.message,
                 expectedVersion: standing.version ?? 0,

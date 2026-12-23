@@ -1,6 +1,7 @@
 // A delete migration retires a namespace under a unique class name. Only the
 // owner's confirmation sends deleted_classes to Cloudflare, against the exact
 // remote migration tag the request named. Reusing the original class is safe.
+import type { PendingRetirement } from '@yaks/platform/app-migrations'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { sleep } from '@yaks/fp'
@@ -19,13 +20,7 @@ import { fenced, unfenced, waiting } from '@yaks/platform/release-record'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 
-export type Pending = {
-  eid: string
-  app: App
-  script: string
-  tag: string
-  classes: Retirement[]
-}
+export type Pending = PendingRetirement
 
 /** The immutable request; another migration needs another request. */
 export let retirementRequested = async (

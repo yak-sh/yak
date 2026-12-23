@@ -5,6 +5,7 @@
 //
 // Undo is app_rollback's path: the release Save made goes back to the one it
 // replaced, while it is still the live one.
+import { releaseHost } from './release-host.ts'
 import { meta } from './speaks.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
 import {
@@ -46,7 +47,11 @@ import { clock } from '@yaks/workerd/timing'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import { released, releaseNotice, releaseUpdate } from './tools.ts'
+import {
+  released,
+  releaseNotice,
+  releaseUpdate,
+} from '@yaks/platform/app-release'
 import { fullAt } from './usage.ts'
 import {
   overtaken,
@@ -191,7 +196,9 @@ let savedPrivately = async (
       app: app.slug,
     }))
     background(
-      releaseUpdate(ctx, space, live, who, message).catch((error) =>
+      releaseUpdate(releaseHost(ctx), space, live, who, message).catch((
+        error,
+      ) =>
         caught(error, {
           request: 'save update',
           space: space.slug,
@@ -275,7 +282,7 @@ export let saved = async (
   let edits = (live: Files) => editsOf(raw, live, sent, edition)
   let { keys } = await edits(await served(raw, app, ctx.env))
   if (!keys.length) return { version: app.version ?? null, keys }
-  let { version } = await released(ctx, space, app, who, store, {
+  let { version } = await released(releaseHost(ctx), space, app, who, store, {
     message,
     purgeInBackground: true,
     over: async (live) => {
@@ -343,7 +350,7 @@ export let addLanguage = async (
   if (!await added(await served(raw, app, ctx.env))) {
     return { version: app.version ?? null, lang }
   }
-  let { version } = await released(ctx, space, app, who, store, {
+  let { version } = await released(releaseHost(ctx), space, app, who, store, {
     message: `Add ${lang} copy`,
     purgeInBackground: true,
     over: async (live) => {
@@ -400,7 +407,7 @@ export let suggested = async (
   }
   let feedback: Feedback = { lang, key, note }
   let result = await released(
-    ctx,
+    releaseHost(ctx),
     space,
     app,
     {
@@ -474,7 +481,7 @@ export let undone = async (
   if (!want) {
     throw refuse('missing', `v${version} replaced no version to go back to`)
   }
-  let back = await released(ctx, space, app, who, store, {
+  let back = await released(releaseHost(ctx), space, app, who, store, {
     target: want,
     expectedVersion: version as number,
     keep: true,

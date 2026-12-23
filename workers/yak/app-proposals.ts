@@ -1,3 +1,4 @@
+import { released } from '@yaks/platform/app-release'
 import { pinRelease } from '@yaks/platform/draft-files'
 import { draftHost } from './draft-files.ts'
 import { mint } from '@yaks/graph'
@@ -194,7 +195,10 @@ export let reviewProposal = async (
       'Add the reviewed file changes before publishing.',
     )
   }
-  let { paused, released } = await import('./tools.ts')
+  let [{ paused }, { releaseHost }] = await Promise.all([
+    import('./tools.ts'),
+    import('./release-host.ts'),
+  ])
   paused(ctx, space)
   let live = app.source
     ? await filesAt(r2RawObjects(ctx.env.BLOBS), app.source)
@@ -218,7 +222,7 @@ export let reviewProposal = async (
   )
   await prepared.kept
   let out = await released(
-    { ...ctx, buildApp: 'member' },
+    releaseHost({ ...ctx, buildApp: 'member' }),
     space,
     app,
     who,

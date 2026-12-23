@@ -1,5 +1,6 @@
 // Bind app tests to the deploy compiler and one private branch of the app's
 // store. The Dynamic Worker gets the branch's query and apply operations.
+import type { Ran, Source } from '@yaks/platform/app-tests'
 import { type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import { mint } from '@yaks/graph'
 import { branchCosts } from '@yaks/platform/door'
@@ -7,7 +8,6 @@ import {
   type Answered,
   ENTRY,
   failedSaid,
-  gateSaid,
   landedSaid,
   type OnFail,
   passing,
@@ -93,15 +93,6 @@ async (name: string, json: string): Promise<Answered> => {
 let failing = (error: unknown) =>
   error instanceof CallError && error.code != 'limit'
 
-/** An app's files as a run reads them: their paths, a reader, and whether
- * their words are a draft's rather than the serving release's, which the
- * branch then takes. */
-export type Source = {
-  paths: string[]
-  read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
-  words: boolean
-}
-
 /** A suite of `app`'s tests run over `source`: compiled once, each file in
  * its own isolated Worker, all at once, on one branch of its store. `ms` is
  * the run's wall time as the kernel saw it, outside every Worker. */
@@ -171,29 +162,6 @@ export let suiteRan = async (
     }
     throw error
   }
-}
-
-/** A release's tests as its deploy runs them: `skip` releases without
- * waiting on a gate or a rollback (app_deploy `skip_gate`). */
-export type Tests = { skip: boolean }
-
-type Ran = Run & { ms: number }
-
-/** A gate: the release goes on only once its tests have passed. */
-export let gated = async (testing: Promise<Ran>, version: number) => {
-  let run: Ran
-  try {
-    run = await testing
-  } catch (error) {
-    if (!(error instanceof CallError)) throw error
-    throw refuse(
-      error.code,
-      `v${version} was not released: its tests could not run (` +
-        `${error.message}), and this app's tests gate its deploys. ` +
-        'app_deploy skip_gate: true releases it without them, for a hotfix.',
-    )
-  }
-  if (run.failed) throw refuse('conflict', gateSaid(version, run))
 }
 
 /** What a deploy does once its release is live and its tests have run:

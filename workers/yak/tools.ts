@@ -1,5 +1,17 @@
 export { writesFiles } from '@yaks/platform/file-operation'
 import {
+  closedDeployDraft,
+  deployDraftCall,
+  homesIn,
+  mergedSaid,
+  plural,
+  previewRecovery,
+  released,
+  releaseFiles,
+  them,
+} from '@yaks/platform/app-release'
+import { releaseHost } from './release-host.ts'
+import {
   drafted,
   fannedAt,
   pinning,
@@ -9,7 +21,6 @@ import {
 } from '@yaks/platform/draft-files'
 import { draftHost } from './draft-files.ts'
 import { fullAt } from './usage.ts'
-import { recordingIn } from '@yaks/platform/git-objects'
 import {
   appDeclarations,
   errorSelection,
@@ -29,16 +40,15 @@ import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { toBase64 } from '@yaks/fp'
 import { decodeHTML } from 'entities'
-import { gated, suiteRan, tested, type Tests, testsLanded } from './app-test.ts'
+import { tested } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
-import { retried } from '@yaks/durable-object/resets'
-import { merges, tell } from './build-door.ts'
+import { merges } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 import { numberTools } from './numbers.ts'
-import { releasesPrefix, rootedPrefix } from '@yaks/platform/file-root'
+import { rootedPrefix } from '@yaks/platform/file-root'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
 // brings graph_apply, graph_query, graph_show, graph_schema and search over
@@ -73,22 +83,11 @@ import { releasesPrefix, rootedPrefix } from '@yaks/platform/file-root'
 // answered at all. A deploy in v1 is a version bump, since an
 // app's files serve live from its blob store — and the version it bumps to is
 // kept, files and all, so app_rollback can put it back.
-import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import type { Reload } from '@yaks/platform'
 import type { Rows } from '@yaks/platform/draft-merge'
-import { deployWorker } from './deploy_worker.ts'
 import { configured } from '@yaks/platform/app-worker-config'
-import { testPaths } from '@yaks/platform/app-tests'
-import { retirementLetter } from './durable-retirement.ts'
-import { type Config, sourceOf } from '@yaks/platform/app-worker-config'
-import { compiled } from './esbuild.ts'
-import {
-  type Compiled,
-  hashedRelease,
-  hashing,
-  leftover,
-} from '@yaks/platform/app-compiler'
-import { bindings, boundOf } from '@yaks/platform/app-bindings'
+import { type Config } from '@yaks/platform/app-worker-config'
+import { boundOf } from '@yaks/platform/app-bindings'
 import { bindingLines } from '@yaks/platform/app-worker-deploy'
 import {
   bodyOf,
@@ -102,66 +101,25 @@ import {
 import { Untaken } from '@yaks/blob/upload'
 import { blobPrefix } from './blob-key.ts'
 import { belowFloor, uploaded } from './uploads.ts'
-import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
-import {
-  assetsIn,
-  atRelease,
-  departed,
-  filesAt,
-  staged,
-  viewOf,
-} from '@yaks/platform/release-files'
-import { checkedIndex, releaseView } from '@yaks/platform/release-index'
-import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { filesAt, viewOf } from '@yaks/platform/release-files'
 import { CallError } from '@yaks/tools'
 import { type Bundle, derivedEid } from '@yaks/graph'
-import { unlike } from '@yaks/people'
-import {
-  appDoc,
-  appWords,
-  coreDocs,
-  gone,
-  grew,
-  lentDocs,
-  meant,
-  stated,
-  unsaid,
-} from './vocab.ts'
-import {
-  componentsOf,
-  heldWords,
-  homed,
-  type Homes,
-  lending,
-  livesIn,
-  unwritten,
-} from '@yaks/platform/manifest-words'
-import {
-  type Join,
-  repairManifest,
-  VOCABS,
-  withoutJoin,
-} from '@yaks/platform/manifest'
-import { commandsOf } from '@yaks/platform/app-commands'
-import { mode, reads } from '@yaks/member'
-import type { PropSchema, VocabDoc } from '@yaks/vocab'
-import { mimeOf, prefixOf, sourceOnly, warm, whereIn } from './files.ts'
-import { servesSaid } from '@yaks/platform/files'
-import { entryPages, seedy } from '@yaks/platform/files'
-import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
+import { appDoc, grew, meant, unsaid } from './vocab.ts'
+import { heldWords, homed } from '@yaks/platform/manifest-words'
+import { repairManifest, VOCABS, withoutJoin } from '@yaks/platform/manifest'
+import { mode } from '@yaks/member'
+import { mimeOf, sourceOnly, whereIn } from './files.ts'
+import { entryPages } from '@yaks/platform/files'
 import { glance, perusal, peruse } from './files_read.ts'
-import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
   appStore,
   clamped,
   daysLeft,
-  type Directory,
-  draftStore,
   handle,
   installOf,
   type Listing,
   mailbox,
-  ranked,
   RESERVED,
   url,
 } from './directory.ts'
@@ -172,8 +130,6 @@ import type {
   Role,
   Space,
 } from '@yaks/platform/directory-types'
-import * as dirPart from './directory.ts'
-import { isFleetAddress } from '@yaks/platform/bots'
 import { previewing } from './newcomer.ts'
 import { HELD } from '@yaks/platform/site-preview'
 import {
@@ -183,7 +139,6 @@ import {
   taking,
   told,
 } from '@yaks/platform/app-address'
-import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
 import {
   copying,
   landing,
@@ -195,13 +150,10 @@ import {
   vetted,
 } from '@yaks/platform/installs'
 import { unbranched, watching } from './preview.ts'
-import { fromPreview } from '@yaks/platform/release-files'
-import { kitSaid } from '@yaks/platform/kit-advice'
 import { DEMO } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from '@yaks/platform/ship'
-import { viewsMoved } from './declared.ts'
 import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
@@ -239,28 +191,12 @@ import { spaceHost } from '@yaks/platform/host'
 import { styleGuideRead } from '@yaks/platform/routes'
 import { fileAppMatches } from '@yaks/platform/names'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
-import { platformPath } from '@yaks/platform/home-router'
-import { vocabAt } from './reach.ts'
-import {
-  applying,
-  type Heard,
-  type Lent,
-  lentSaid,
-  resownSaid,
-  seedFiles,
-  seeding,
-  seedPath,
-  sownSaid,
-} from '@yaks/platform/release-seed'
-import { part, type Progress, progress } from '@yaks/effects/progress'
+import { part, type Progress } from '@yaks/effects/progress'
 import { type Who } from './session.ts'
 import { acting, vouched } from '@yaks/platform/caller'
 import { type Clock, clock } from '@yaks/workerd/timing'
-import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
-import { sow, type Sown, type Text } from '@yaks/platform/seed'
-import { said as sentence } from '@yaks/api/log'
 import { countedIn } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
@@ -279,39 +215,25 @@ import { monthOf, requestUnits } from '@yaks/platform/meter'
 import { holding } from './held.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
-  committed,
-  drawn as fenceOf,
-  fenced,
   latest,
-  overtaken,
-  record,
   releaseMessage,
-  releaseOf,
-  type ReleaseRecord,
-  releaseRecord,
   TURN,
   unfenced,
   unheld,
-  waiting,
 } from '@yaks/platform/release-record'
 import {
   addressed,
-  changeNote,
   crossed,
   type Files,
-  LOCK,
   noFile,
   noted,
   own,
-  pins,
   recent,
   releases,
   SHA,
   type Version,
-  withBuild,
 } from '@yaks/platform/versions'
 import {
-  atTree,
   held as gitDirectory,
   importReleases,
 } from '@yaks/platform/git-objects'
@@ -319,12 +241,10 @@ import { digest } from '@yaks/graph/sha256'
 import { hashed } from '@yaks/platform/written'
 import {
   crossedPaths,
-  deployDraftRefusal,
   draftDeleted,
   draftPaths,
   draftWords,
   pathWords,
-  previewRowsId,
   toolDraft,
 } from '@yaks/platform/draft-choice'
 import {
@@ -342,7 +262,6 @@ import {
   keptFile,
   modifying,
   NEW,
-  openDraft,
   ownBy,
   releasing,
   replaced,
@@ -355,8 +274,6 @@ import {
   whichDraft,
   type Written,
 } from '@yaks/platform/written'
-import { promptly } from '@yaks/workerd/purge'
-import { appTag, keepable, SHORT, spaceTag } from '@yaks/platform/kept'
 import {
   accounted,
   admin,
@@ -393,8 +310,7 @@ import {
 } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
-import { read } from '@yaks/yaml'
-import { carried, rebind } from './connections.ts'
+import { carried } from './connections.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart as behind } from '@yaks/workerd/hops'
 import { step } from './funnel.ts'
@@ -724,73 +640,6 @@ let entries = (v: unknown) => {
   })
 }
 
-// What every app in the space declares as its own, ranked as homes are
-// (directory.ts `ranked`) — the routing table a deploy reads to find a word's
-// home (T-32728).
-// A store's `/vocab` answers only the words it homes, so a use never looks
-// like a second declaration and the first entry here is always the home.
-//
-// Each answer is the document that store keeps (reach.ts `vocabAt`), keywords
-// and all: a home's manifest is written back whole when a sibling grows it,
-// and read as types alone it would come back with every `search` erased.
-let vocabs = async (ctx: Ctx, space: Space, app?: App) => {
-  // A trashed app keeps its store for restoration, but it no longer homes
-  // component names for apps that are serving in the space.
-  let all = ranked((await ctx.dir.apps(space)).filter((a) => !a.trashed))
-  if (app && !all.some((a) => a.eid == app.eid)) all = [...all, app]
-  return new Map(
-    await Promise.all(
-      all.map(async (one) =>
-        [one.slug, await vocabAt(ctx.env, space, one)] as const
-      ),
-    ),
-  )
-}
-
-// Where each word of the space lives, ranked app first — the first app to
-// declare a word is its home (T-32728), and a word this app already declares
-// stays its own, because a store's vocabulary is additive forever. `said` is
-// every app's manifest beside it, since growing a home means writing the
-// home's whole manifest back.
-//
-// A sandboxed app (@yaks/platform/installs, T-37926) is on neither side of
-// that: it borrows no word, so every word it declares is planted in its own
-// store, and it is no home, so the space's own apps never write their rows into
-// a store whose code is a stranger's. Sandboxing it, or letting it out, moves
-// its words at its next release.
-let homesIn = async (ctx: Ctx, space: Space, slug: string, app?: App) => {
-  let said = await vocabs(ctx, space, app)
-  let ours = said.get(slug)?.$defs ?? {}
-  let homes: Homes = {}
-  if (app && sandboxed(app)) return { said, homes }
-  let walled = new Set(
-    (await ctx.dir.apps(space)).filter(sandboxed).map((a) => a.slug),
-  )
-  for (let [at, doc] of said) {
-    if (at == slug || walled.has(at) || doc.local) continue
-    for (let [name, schema] of Object.entries(doc.$defs ?? {})) {
-      // A rule holds no rows, so it is nobody's to borrow (vocab.ts `homed`).
-      if (name in homes || name in ours || schema.rule === true) continue
-      homes[name] = { at, props: schema.properties ?? {}, schema }
-    }
-  }
-  return { said, homes }
-}
-
-// The app's data files, as text (seed.ts) — the seed ones for a release, the
-// ones a path names for store_load. Only the named ones are read: an app's
-// bytes are its pictures as well as its pages, and neither caller has any
-// business decoding those.
-let texts = (
-  blobs: Objects,
-  prefix: string,
-  paths: string[],
-): Promise<Text[]> =>
-  Promise.all(paths.map(async (path) => ({
-    path,
-    text: decoded(await blobs.get(prefix + path)),
-  })))
-
 // Whether a manifest can land on this app at all, asked before anything moves
 // (app_update). The same two rules a deploy holds it to, both of which throw
 // rather than answer: a word another app in the space homes keeps that home's
@@ -807,7 +656,7 @@ let fits = async (
   accepted: string[] = [],
 ) => {
   let [{ said, homes }, mine] = await Promise.all([
-    homesIn(ctx, space, app.slug, app),
+    homesIn(releaseHost(ctx), space, app.slug, app),
     store.consume(
       '/vocab',
       async (r) => r.ok ? meant(await r.json()) : {},
@@ -826,1098 +675,7 @@ let fits = async (
   grew(mine, split.mine)
 }
 
-// A release, whichever door asked for it — app_deploy, app_install,
-// app_update. Its private draft becomes one immutable source only after the
-// version record commits: the components its vocab.json declares planted where the
-// space says each word lives, the tools it declares beside them handed to the
-// store, its worker.js uploaded to the dispatch namespace, and the version
-// moved on — recorded as a version of its own (versions.ts), so app_rollback
-// can put this release back later. The answer is every line said beneath the
-// door's own sentence.
-// A committed release stays successful even if its notification or reporter
-// is unavailable. The store's door owns authentication and response cleanup.
-export let releaseNotice = async (
-  store: Door,
-  version: number,
-  tags: Record<string, string>,
-  report = caught,
-  wait?: (ms: number) => Promise<void>,
-) => {
-  try {
-    await retried(
-      () =>
-        store.consume('/released', async (res) => {
-          if (!res.ok) {
-            throw Object.assign(new Error(`release notice: ${res.status}`), {
-              status: res.status,
-            })
-          }
-          await res.arrayBuffer()
-        }, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ version }),
-        }, { 'x-yak-kernel': '1' }),
-      true,
-      (e) =>
-        [502, 503, 504].includes(
-          (e as { status?: number } | null)?.status ?? 0,
-        ),
-      wait,
-    )
-  } catch (e) {
-    try {
-      report(e, tags)
-    } catch { /* the release is already live */ }
-  }
-}
-
-export let releaseUpdate = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  message?: string,
-) => {
-  let { person, agent, actor } = who
-  let summary = message?.split(/\r?\n\s*\r?\n/, 1)[0].replace(/\s+/g, ' ')
-    .trim()
-  if (!summary || !person || agent || actor && actor != person) return
-  if (isFleetAddress(await ctx.dir.emailAt(person) ?? '')) return
-  await tell(ctx.env, space, {
-    to: space.eid,
-    subject: app.title || app.slug,
-    words: summary,
-    about: app.eid,
-    by: person,
-    id: `changed|${app.eid}|${person}|${new Date().toISOString().slice(0, 13)}`,
-  })
-}
-
-// Read file indexes only when a candidate is missing a dependency.
-let releaseRefusal = async (
-  ctx: Ctx,
-  app: App,
-  closing: AppDraft | null,
-  missing: Unfound[],
-): Promise<string> => {
-  let blobs = r2RawObjects(ctx.env.BLOBS)
-  let [live, drafts] = await Promise.all([
-    served(blobs, app, ctx.env),
-    draftsOf(ctx.dir, app),
-  ])
-  let other = await Promise.all(
-    drafts.filter((draft) => draft.eid != closing?.eid).map(async (draft) =>
-      [draft.eid, (await drafting(blobs, ctx.dir, app, draft)).files] as const
-    ),
-  )
-  return unfoundSaid(missing, app.version, live, other, closing?.eid)
-}
-
-type Released = {
-  version: number
-  said: string
-  serves?: string
-  review?: DeployReview
-}
-
-export type DeferredRelease = {
-  /** The app's own commit of what this releases, which a push makes beside
-   * the release (git_receive.ts) and the release's record waits for. */
-  sourceCommit: string | Promise<string>
-  incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
-  previous?: ReleaseRecord
-  fence?: string
-  final?: boolean
-  /** Hands over the release's rows, what follows its record, and what
-   * follows its going live (versions.ts `recordLive`), before its record. */
-  collect: (
-    release: ReleaseRecord,
-    finish: () => Promise<Released>,
-    live?: () => void,
-  ) => void
-  cleanup: (fence: string, unfence: () => Promise<unknown>) => void
-}
-
-let published = async (
-  ctx: Ctx,
-  space: Space,
-  standing: App,
-  who: Who,
-  store: Door,
-  release: string,
-  fence: string | null,
-  files: Awaited<ReturnType<typeof staged>>,
-  target?: Version,
-  reload?: Reload,
-  preserve = false,
-  accepted: string[] = [],
-  recompile = false,
-  message?: string,
-  keep = false,
-  closing: AppDraft | null = null,
-  rows: Rows = 'none',
-  repair = false,
-  deferred?: DeferredRelease,
-  releaseEid?: string,
-  tests?: Tests,
-  recordWith?: (version: number, who: Who) => Bundle[],
-  publication?: string,
-): Promise<Released> => {
-  let c = ctx.clock ?? clock()
-  let blobs = files.files
-  let app: App = { ...standing, source: release }
-  let prefix = fileKey(space, app, '')
-  let bytesAt = (path: string) => blobs.read(prefix + path)
-  // The reads the compile does not change, sent now and awaited after it,
-  // since each is a round trip of its own and none waits on another
-  // (T-124005): the versions this release follows, the app's manifest, and
-  // for a release put back whole, whether its bytes are all still kept (a
-  // head each, not the bytes).
-  //
-  // The versions say what this release will be called. Its seed is staged
-  // under that version and applied when the directory moves the declaration
-  // pointer. The manifest is the app's own components, if it declares any; a
-  // manifest the store refuses fails the release: the words and the tables
-  // must agree, and a half-planted vocabulary is what `unknown component` is
-  // made of.
-  let kept = !recompile && target?.source && target.script
-    ? {
-      ...target,
-      files: await releaseFiles(ctx, target),
-    }
-    : undefined
-  let held = pins(r2Objects(ctx.env.BLOBS))
-  let early = Promise.all([
-    deferred?.previous?.next ??
-      ctx.dir.deployHead(standing, !!closing?.commit && !deferred && !target),
-    declaring(blobs, space, app),
-    ...Object.values(kept?.files ?? {}).map(async (sha) => {
-      if (!await held.has(sha)) throw refuse('missing', `no blob for ${sha}`)
-    }),
-  ])
-  // A compile that refuses is the answer; these are read again by nobody.
-  early.catch(() => {})
-  // And what the words and the worker below read that nothing before them
-  // changes: every app's words in the space, and this app's bindings. Its own
-  // words are the serving release's, read from `standing`: `app` pairs this
-  // release's source with the serving declaration, kept under the serving
-  // source, and an app trashed while this runs is read as given.
-  let homing = homesIn(ctx, space, app.slug, standing)
-  homing.catch(() => {})
-  let bound = kept ? undefined : bindings(meta(ctx.env), app)
-  bound?.catch(() => {})
-  // And the serving release's words, read before the next one is prepared,
-  // which also gives a store first reached during a deploy the declaration
-  // to keep on failure, and its uses beside it, for what this release stops
-  // borrowing below. Most releases ask the compiler nothing (a draft its
-  // preview built, a page edited), so they go now, beside everything else
-  // read here, rather than wait for a compile to say so.
-  let servingWords = Promise.all([
-    answer(store, '/vocab'),
-    answer(store, '/uses'),
-  ])
-  servingWords.catch(() => {})
-  // And what the last compile left in these files, which the compile reads
-  // first and needs nothing below to read.
-  let left = kept ? undefined : leftover(blobs, space, app)
-  let parsed = await c.time('configured', () => configured(bytesAt))
-  // Every key under the app, listed once for the compile and the seed. The
-  // release index also records any package-lock.json the compile writes.
-  let keys = (await c.time('list', () => blobs.list(prefix)))
-    .map((k) => k.slice(prefix.length))
-  // The folder the app's addresses serve has to hold something, or every
-  // address would answer nothing.
-  let dir = parsed.config.assets?.directory
-  if (dir && !keys.some((k) => k.startsWith(`${dir}/`))) {
-    throw refuse(
-      'arguments',
-      `wrangler's assets.directory is ${dir}, and ${dir} holds no files: ` +
-        `ship the build into it (sandbox_ship with into: "${dir}") or name ` +
-        'the folder it is in',
-    )
-  }
-  // A new release is read for what its pages load, beside the compile: an
-  // element's file or a module imported by address that the release does not
-  // hold is a page broken for every visitor (bug 2badcf95), refused here with
-  // the file and the reference rather than heard from a visitor's console.
-  // Only plain pages and modules are read; what the compile bundles it
-  // resolves itself. An app with a worker is left alone, since the worker may
-  // answer any address no file does, and a release put back or installed, or
-  // made of the live files rather than the draft (`keep`), was already
-  // somebody's live release.
-  let paths = own(keys)
-  // The app's tests, compiled and run beside the release's own compile, on
-  // a branch of its store given the release's words (app-test.ts
-  // `suiteRan`): a gate waits on them before the rows that select the
-  // release, and everything else once it is live.
-  let suite = tests && ctx.env.CODE_MODE ? testPaths(paths) : []
-  let fails = app.testing?.fail ?? 'report'
-  let testing = suite.length
-    ? suiteRan(
-      ctx,
-      space,
-      // The branch takes the release's words over the serving declaration,
-      // as app_test's takes a draft's: the candidate has none of its own yet.
-      standing,
-      who,
-      { paths, read: bytesAt, words: true },
-      suite,
-      parsed.config.compatibility_flags,
-    )
-    : undefined
-  testing?.catch(() => {})
-  let present = new Set(paths)
-  let main = sourceOf(parsed.config, (p) => present.has(p))
-  let scripted = present.has(main)
-  let broken = target || keep || preserve || scripted
-    ? Promise.resolve([])
-    : c.time('references', () =>
-      unfound(
-        paths,
-        async (path) => {
-          let bytes = await bytesAt(path)
-          return bytes && decoded(bytes)
-        },
-        dir,
-        !!app.rooted,
-        platformPath,
-      ))
-  broken.catch(() => {})
-  // A space trying modules of their own (D-499) releases each script as one,
-  // and packages from /__m/, without the compiler's container, when its lock
-  // pins every package it names.
-  // A draft carries no lock, which the compile kept in the release it made:
-  // the serving release's goes on in this one. A push's files carry it
-  // already (`pinRelease`).
-  let modular = !kept && hashing(ctx.env, space)
-  if (modular && !files.manifest()[LOCK] && standing.source && !deferred) {
-    let lock = await blobs.read(`${standing.source}/${LOCK}`)
-    if (lock) await blobs.put(prefix + LOCK, lock)
-  }
-  let modules = modular
-    ? await hashedRelease(
-      ctx.env,
-      blobs,
-      prefix,
-      files.manifest,
-      scripted ? main : null,
-      publication ?? standing.source,
-      (stage, work, of) =>
-        c.time(stage, work, of ? () => JSON.stringify(of) : undefined),
-      !!publication,
-    )
-    : null
-  let hashed = modules?.hashed ?? null
-  // Compile in the private release candidate. A failure leaves serving alone.
-  let made: Compiled = kept || modules
-    ? { lines: [], ...modules?.worker ? { worker: modules.worker } : {} }
-    : await c.time(
-      'compile',
-      () =>
-        compiled(
-          ctx,
-          space,
-          app,
-          parsed.config,
-          keys,
-          blobs,
-          files.manifest,
-          preserve,
-          recompile ? 'platform' : 'space',
-          left,
-        ),
-    )
-  // The release's index is complete once the compile has written into it, and
-  // nothing selects it until `record` moves the pointers, so it goes to the
-  // bucket now, beside everything below rather than after it (T-124005). The
-  // release it replaces is the one serving now, whose assets it no longer
-  // serves are kept for the pages open on it (release.ts `departed`).
-  let snapshot = c.time(
-    'snapshot',
-    () =>
-      files.finish(
-        parsed.config,
-        standing.source,
-        undefined,
-        hashed ?? undefined,
-      ),
-  )
-  snapshot.catch(() => {})
-  let [
-    [head, { file: vocabFile, source, pkg }],
-    [stored, serving],
-  ] = await c.time('serving', () => Promise.all([early, servingWords]))
-  let version = target?.version ?? head.newest + 1
-  // The files are final once compiled, and so is what the release commits:
-  // its app's commit and its space's are made and stored now, beside its
-  // words and its worker, which neither waits on; only the rows that select
-  // the release wait for all of them (versions.ts `committed`). A push's
-  // commit is the push's own, made beside it, and its record its caller's.
-  let pinned = files.manifest()
-  // What the live release pinned. A push of several commits has made versions
-  // past it, which no store has taken.
-  let liveFiles = async () =>
-    standing.version
-      ? (standing.version == head.newest ? head.files : undefined) ??
-        await served(r2RawObjects(ctx.env.BLOBS), standing, ctx.env)
-      : null
-  if (!target && message == null) {
-    message = changeNote(await liveFiles(), pinned)
-  }
-  let committing = deferred
-    ? undefined
-    : c.time('commits', () =>
-      committed(ctx.dir, who, app, version, pinned, '', {
-        taken: closing,
-        target,
-        message,
-        git: recordingIn(ctx.env, meta),
-        head,
-        releaseEid,
-      }))
-  committing?.catch(() => {})
-  // And what its declaration is called. A rollback selects a version again,
-  // so it declares under a name of its own: a declaration once written is
-  // never written again, which is what lets discovery keep one
-  // (declaration.ts).
-  let pointer = target || deferred
-    ? `${version}-${crypto.randomUUID()}`
-    : String(version)
-  let draft = draftStore(ctx.env.STORE, space, app, pointer)
-  // The file the app declares its words in — and its name, for every sentence
-  // below that tells somebody to go and edit it — with the packages whose
-  // words its package.json lends it.
-  let statedDoc = stated(source, vocabFile, pkg)
-  let { join, ...wordsDeclared } = statedDoc
-  let declaration = app.installed ? wordsDeclared : statedDoc
-  if (target) accepted = Object.keys(declaration.$defs ?? {})
-  // A command was once declared in a file of its own; it is an entry in the
-  // manifest now (T-38021), and a file still saying one that way is refused in
-  // the sentence that says where it goes, rather than left unread.
-  let stray = (await Promise.all(
-    ['tools.yml', 'tools.json'].map(async (file) =>
-      await blobs.has(fileKey(space, app, file)) ? file : ''
-    ),
-  )).find(Boolean)
-  if (stray) {
-    throw refuse(
-      'arguments',
-      `${stray} is not read: a command is a $defs entry in ${vocabFile} ` +
-        'marked "tool": true — move each one there, with each argument a ' +
-        'JSON Schema and the ones a caller must send listed under required, ' +
-        `and delete ${stray}: ${TOOLS_EXAMPLE}`,
-    )
-  }
-  let planted: string[] = []
-  let dropped: string[] = []
-  // What this manifest moved, which naming the components does not say: a
-  // renamed property arrives beside the old one, and the old one keeps every
-  // row already written under it (C-32652 item 4).
-  let added: string[] = []
-  let retained: string[] = []
-  // And the words this app uses rather than homes (T-32728).
-  let uses: Record<string, string> = {}
-  let staged: { app: App; release: string }[] = []
-  // The manifest as written, which is where a kind says what it means. It is
-  // what the tools below are generated from.
-  let manifest: VocabDoc = {}
-  let vocabTook = c.since()
-  // The manifest as one document (vocab.ts `appDoc`, @yaks/yaml — the file
-  // may be .json or .yml): a property's keywords ride all the way to the
-  // store that plants it.
-  // One word, one home: a word another app in the space already declares is
-  // that app's, so this release records a use of it instead of planting a
-  // second table, and any property it adds grows the HOME's.
-  let { said, homes } = await homing
-  manifest = unsaid(
-    declaration,
-    heldWords(said.get(app.slug), meant(stored)),
-    vocabFile,
-    accepted,
-  )
-  let split = homed(manifest, homes, !!app.installed)
-  uses = split.uses
-  // A word @yaks/people keeps that this app means something else by: its
-  // sign-ups leave those rows alone, which the answer says (T-161957).
-  let apart = unlike(appWords(manifest).vocab)
-  let peers: Promise<VocabDoc[]> | undefined
-  let peerDocs = () =>
-    peers ??= ctx.dir.apps(space).then((all) =>
-      Promise.all(
-        all.filter((one) =>
-          one.eid != app.eid && !one.trashed && !sandboxed(one)
-        ).map((one) => releasedDoc(ctx.dir, blobs, one)),
-      )
-    )
-  split.mine = await lending(
-    app.slug,
-    said.get(app.slug)?.$defs ?? {},
-    split.mine,
-    peerDocs,
-  )
-  let oldUses: Record<string, string> = JSON.parse(serving)
-  let retired: Record<string, Record<string, string[]>> = {}
-  if (Object.keys(oldUses).length) {
-    let previous = await releasedDoc(ctx.dir, blobs, app)
-    let gone = Object.entries(oldUses).flatMap(([name, slug]) =>
-      Object.keys(previous.$defs?.[name]?.properties ?? {})
-        .filter((prop) => !(prop in (manifest.$defs?.[name]?.properties ?? {})))
-        .map((prop) => ({ name, slug, prop }))
-    )
-    if (gone.length) {
-      let docs = await peerDocs()
-      for (let { name, slug, prop } of gone) {
-        if (
-          docs.some((doc) => prop in (doc.$defs?.[name]?.properties ?? {}))
-        ) {
-          continue
-        }
-        let props = retired[slug] ??= {}
-        props[name] = [...(props[name] ?? []), prop]
-      }
-    }
-  }
-  // A store seeded before takes a seed that moved since the live release:
-  // what it changed, where nobody has changed that row since (T-6780). Read
-  // once here: recording the release below marks `app` seeded.
-  let reseeding = !!app.seeded
-  let seeds = !repair && deferred?.final !== false && keys.some(seedy)
-  let shipped = seeds && reseeding ? await liveFiles() : null
-  let willSeed = seeds &&
-    (!reseeding || seedsMoved(pinned, shipped).length > 0)
-  // The manifest as a value, for its commands (below) and its views.
-  let sent = source?.trim() ? read(source, vocabFile) : {}
-  // A tool is checked against the names, so the names are all this reads: the
-  // core every app's store plants, the app's own, the ones its dependencies
-  // lend, and the ones it borrows. And the two tools every kind this app
-  // declares is worth (@yaks/platform/app-commands), beside whatever the
-  // manifest said: an app that declared a recipe and no tool of its own still
-  // has a verb for putting one in and one for finding it again, which is how
-  // the next agent discovers the app at all.
-  let commands = (taken: VocabDoc) => {
-    let accepting = appDoc(taken)
-    return commandsOf(
-      sent,
-      manifest,
-      `${space.slug}/${app.slug}`,
-      [
-        ...componentsOf(coreDocs()),
-        ...componentsOf([accepting, ...lentDocs(accepting)]),
-        ...Object.keys(uses),
-      ],
-      vocabFile,
-    )
-  }
-  // A release that would tell the store what it told the serving release
-  // tells it nothing (D-499): the store goes on serving the declaration it
-  // holds, and this release names that declaration again, copied under its
-  // own name as a save copies it (save.ts). Each declaration keeps the digest
-  // of what its release told the store, so the same is what was sent, not
-  // what came back; a declaration without one is planted again, as is one
-  // whose store kept words the manifest no longer names. What its packages
-  // lend is part of what it tells, so a package's new property reaches the
-  // store on the app's next release though its own files are unchanged.
-  let told = await digest(
-    JSON.stringify([split.mine, accepted, uses, lentDocs(manifest)]),
-  )
-  let standingWords = !target && !repair && !willSeed &&
-      standing.declaration && !Object.keys(split.grows).length &&
-      !Object.keys(retired).length
-    ? await declarationOf(ctx.env, space, standing).catch(() => null)
-    : null
-  let carried = standingWords?.told == told &&
-      JSON.stringify(commands(standingWords.vocab)) ==
-        JSON.stringify(standingWords.tools)
-    ? standingWords
-    : null
-  if (carried) {
-    pointer = standing.declaration!
-    draft = draftStore(ctx.env.STORE, space, app, pointer)
-  }
-  // Stage the home's table before recording the consumer release. Its whole
-  // manifest is written back, so it stays the document the home declared —
-  // projected to types, a sibling's deploy would silently unsearch the
-  // home's own properties (T-37546).
-  for (
-    let slug of new Set([
-      ...Object.keys(split.grows),
-      ...Object.keys(retired),
-    ])
-  ) {
-    let home = await ctx.dir.app(space, slug)
-    if (!home) continue
-    let was = said.get(slug) ?? {}
-    let defs: Record<string, PropSchema> = { ...was.$defs }
-    for (let [name, props] of Object.entries(retired[slug] ?? {})) {
-      let remaining = { ...defs[name]?.properties }
-      for (let prop of props) delete remaining[prop]
-      defs[name] = { ...defs[name], properties: remaining }
-    }
-    let grown = split.grows[slug] ?? {}
-    for (let [name, props] of Object.entries(grown)) {
-      defs[name] = {
-        ...defs[name],
-        properties: { ...defs[name]?.properties, ...props },
-      }
-      for (let prop of Object.keys(props)) added.push(`${name}.${prop}`)
-    }
-    let whole: VocabDoc = { ...was, $defs: defs }
-    let release = crypto.randomUUID()
-    await answer(appStore(ctx.env.STORE, space, home, ctx.env), '/vocab')
-    let candidate = draftStore(ctx.env.STORE, space, home, release)
-    let accepted = JSON.parse(
-      await answer(
-        candidate,
-        '/vocab',
-        {
-          method: 'POST',
-          body: JSON.stringify(whole),
-        },
-        vouched(who),
-      ),
-    )
-    await keepDeclaration(ctx.env, space, home, release, {
-      vocab: accepted.vocab ?? JSON.parse(await answer(candidate, '/vocab')),
-      tools: (await declarationOf(ctx.env, space, home)).tools,
-    })
-    staged.push({ app: home, release })
-  }
-  // The words it uses go to the candidate beside the ones it plants: each is
-  // a slot of the candidate's own, and neither reads the other.
-  let plant = async () => {
-    let [planting] = await Promise.all([
-      answer(
-        draft,
-        '/vocab',
-        {
-          method: 'POST',
-          body: JSON.stringify(split.mine),
-        },
-        { ...vouched(who), [ACCEPTED]: JSON.stringify(accepted) },
-      ),
-      answer(
-        draft,
-        '/uses',
-        {
-          method: 'POST',
-          body: JSON.stringify(uses),
-        },
-        vouched(who),
-      ),
-    ])
-    let mine = JSON.parse(planting)
-    planted = mine.comps ?? []
-    dropped = gone(mine.dropped ?? [], manifest)
-    added = [...added, ...(mine.added ?? [])]
-    retained = mine.kept ?? []
-    // The candidate returned its fitted document. A Store from the previous
-    // Worker version still answers it at its read door.
-    return mine.vocab ?? JSON.parse(await answer(draft, '/vocab'))
-  }
-  let taken: VocabDoc = carried ? carried.vocab : await plant()
-  vocabTook('vocab')
-  // And the app's own commands (T-32685, T-38021): the manifest's `$defs`
-  // entries marked `"tool": true`, read after the components, since a tool may
-  // write a word this very release planted. The declaration is replaced whole
-  // — it holds no rows — so an app whose manifest declares none releases none.
-  // A `view` names a page in the app's own files (T-32687), so this is the one
-  // thing about the manifest the store cannot check: it holds the words, the
-  // blobs hold the pages. A view nobody deployed would be a tool whose answer
-  // renders nothing, which is worse than a refusal.
-  let missing: string[] = []
-  for (let file of viewsOf(sent)) {
-    if (!await blobs.has(fileKey(space, app, file))) missing.push(file)
-  }
-  if (missing.length) {
-    throw refuse(
-      'arguments',
-      `${vocabFile}: ${missing.join(', ')} — a view names a page in this ` +
-        "app's own files; deploy the page beside index.html",
-    )
-  }
-  // And the manifest is checked here, against the words this app has after the
-  // release above: a tool writing a component nobody declared is refused where
-  // the vocabulary can be read. The store keeps a declaration as written
-  // (graph.ts `/tools`) — a store that parsed its own tools would be a second
-  // vocabulary inside the object, and the one that plants the words is the one
-  // that can say which they are.
-  let checked = carried ? carried.tools : commands(taken)
-  // What this release declares is now known, and nothing below changes it, so
-  // it goes to the bucket while the seed, the commands and the worker are
-  // staged: nothing selects it until `record` moves the pointers, and a write
-  // to the bucket is most of a second (T-124005). It is put even where the
-  // release names the serving declaration: a declaration is kept under the
-  // release whose source reads it (declaration.ts `name`).
-  let declare = c.time(
-    'declare',
-    () =>
-      keepDeclaration(ctx.env, space, app, pointer, {
-        vocab: taken,
-        tools: checked,
-        // Words the store kept that the manifest stopped naming are dropped
-        // once their rows go, which only a release that plants again finds.
-        ...retained.length ? {} : { told },
-      }),
-  )
-  declare.catch(() => {})
-  // Check the seed against the candidate words. The store applies it when the
-  // directory moves the release pointer; until then the serving rows stay put.
-  let sowed: Sown[] = []
-  let resown: Required<Heard> = { planted: [], left: [] }
-  let lent: Lent[] = []
-  let seedTook = c.since()
-  if (willSeed) {
-    let head = await byCaller(ctx, who)
-    // A store seeded before it kept its seed takes the last release's as the
-    // one it holds, so this release still brings its rows up to date (T-9484).
-    if (shipped) {
-      await sow(
-        await seedFiles(blobs, shipped),
-        applying(draft, head, '/seed?prior'),
-      )
-    }
-    let heard = (one: Heard) => {
-      resown.planted.push(...one.planted ?? [])
-      resown.left.push(...one.left ?? [])
-    }
-    let apply = applying(draft, head, seedPath(vocabFile), heard)
-    if (Object.keys(uses).length) {
-      await declare
-      let named = { space, app: { ...app, declaration: pointer }, who }
-      let homes = (await Promise.all(
-        [...new Set(Object.values(uses))].map((slug) =>
-          ctx.dir.app(space, slug)
-        ),
-      )).filter((home): home is App => !!home)
-      apply = seeding(
-        async (homes, bundles) => {
-          let { routed } = await import('./reach.ts')
-          let reach = [...homes.map((app) => ({ ...named, app })), named]
-          let { parts } = await routed(ctx.env, reach, named, bundles)
-          return parts.map(({ r, entities }) => ({ app: r.app, entities }))
-        },
-        named.app,
-        homes,
-        draft,
-        head,
-        vocabFile,
-        heard,
-        (one) => lent.push(one),
-      )
-    }
-    sowed = await sow(
-      await texts(blobs, prefix, own(keys).filter(seedy)),
-      apply,
-    )
-  }
-  seedTook('seed')
-  let toolsTook = c.since()
-  let tooled: { tools?: string[]; views?: boolean } = carried
-    ? { tools: Object.keys(checked) }
-    : JSON.parse(
-      await answer(
-        draft,
-        '/tools',
-        {
-          method: 'POST',
-          body: JSON.stringify(checked),
-        },
-        vouched(who),
-      ),
-    )
-  let declared: string[] = tooled.tools ?? []
-  // A view list that moved is news to every agent connected who can reach this
-  // app (declared.ts, T-33004): a page a command draws its answer in is a
-  // resource of theirs, and it appeared or went.
-  //
-  // The tool list is not news, because it did not move (T-34541): what this
-  // deploy grew is a command inside `command`, and what a moved vocabulary
-  // grew is graph_apply's schema, not its name. The roster is the same for
-  // everybody and moves only when the platform is released (stream.ts).
-  toolsTook('tools')
-  let script = kept?.script ?? `app-${app.eid}-r-${crypto.randomUUID()}`
-  let stagedApp = {
-    ...app,
-    source: release,
-    script,
-    lenses: latestSpeaks(dirPart.storeName(space, app), manifest, app.lenses),
-  }
-  // A release put back runs its kept script, bound to the connections the
-  // app had when that release was last live: it is brought up to date with
-  // today's before it serves. The release goes back either way, so a binding
-  // that did not take is ours to hear about.
-  if (kept) {
-    await rebind(ctx.env, space, { ...stagedApp, worker: kept.worker })
-      .catch((e) =>
-        caught(e, { request: 'rebind', space: space.slug, app: app.slug })
-      )
-  }
-  // A page that loads a file the release lacks is refused before anything
-  // is deployed or selected; the index and the words above are kept under
-  // the candidate, which nothing selects.
-  let unloaded = await broken
-  if (unloaded.length) {
-    throw refuse(
-      'arguments',
-      await releaseRefusal(ctx, standing, closing, unloaded),
-    )
-  }
-  let deployed = kept
-    ? { ready: true, worker: kept.worker, lines: [] }
-    : await c.time(
-      'worker',
-      () =>
-        deployWorker(
-          ctx.env,
-          space,
-          stagedApp,
-          bytesAt,
-          parsed,
-          made.worker,
-          c,
-          bound,
-        ),
-    )
-  if (!deployed.ready) {
-    throw refuse(
-      'unavailable',
-      progress({ state: 'failed' }, {
-        kept: closing ? `Draft ${closing.eid} was kept.` : undefined,
-        pending: '',
-        failed: `app_deploy did not activate this release. ${
-          deployed.lines.join('; ')
-        } Retry app_deploy after resolving the worker issue.`,
-      }).message,
-    )
-  }
-  let worker = deployed.worker
-  let ran = [...made.lines, ...deployed.lines].map((line) => `\n${line}`)
-    .join('')
-  // What this release IS, kept so one word puts it back (T-32886): the files
-  // as a manifest of path to the name of their bytes, those bytes pinned
-  // beside them, and Cloudflare's name for the script this uploaded. The
-  // app's live pointer and its move record commit together, once the
-  // declaration and the release's index sent above have landed: the record
-  // makes the release's commits meanwhile, and waits for them, and for what
-  // the index shows, only to write the rows that select it.
-  let view = Promise.all([declare, snapshot]).then(([, { index }]) =>
-    index && reads(mode(stagedApp.access), null)
-      ? releaseView(release, index, parsed.config)
-      : null
-  )
-  view.catch(() => {})
-  // A push's own commit is made while its objects are stored; the rows that
-  // put the release live don't wait for it (versions.ts `recordLive`).
-  let sourceCommit = deferred?.sourceCommit
-  let recording: Parameters<typeof releaseRecord> = [
-    ctx.dir,
-    who,
-    stagedApp,
-    version,
-    pinned,
-    worker,
-    {
-      homes: staged,
-      sourceWas: standing.source,
-      taken: closing,
-      fenceWas: fence,
-      seeded: sowed.length > 0,
-      reload,
-      target,
-      declaration: pointer,
-      join: app.installed ? undefined : (join as Join | undefined) ?? {},
-      speaks: ownSpeaks(
-        dirPart.storeName(space, app),
-        appDoc(source ?? {}, vocabFile),
-      ),
-      message,
-      git: recordingIn(ctx.env, meta),
-      head,
-      view,
-      sourceCommit,
-      releaseEid,
-      made: committing,
-      extra: recordWith?.(version, who),
-    },
-  ]
-  // What the draft's preview wrote on its branch merges into the live rows
-  // now that the release is live where the release asked for them (rows:
-  // all), written as this caller's act, a property both changed waiting for
-  // the person's pick; otherwise they stay on the branch until merged or
-  // discarded (draft-merge.ts).
-  let branched = closing?.branch != null
-    ? { ...closing, branch: closing.branch }
-    : null
-  // What the released pages draw without the kit (preview.ts `kitSaid`),
-  // read through the release's own reader, so a page the compile read is
-  // not read again. A release put back, remade or repaired says nothing.
-  let kitting = target || recompile || repair ? undefined : kitSaid(
-    Object.keys(files.manifest() ?? {}),
-    async (path) => decoder.decode(await bytesAt(path) ?? new Uint8Array()),
-    TOOLKIT,
-    { space: space.slug, app: app.slug },
-  )
-  let finish = async (): Promise<Released> => {
-    // The rows a kept branch holds are counted beside the reacquire below: a
-    // read, acted on only once the caller stands again.
-    let counted = branched && rows != 'all'
-      ? import('@yaks/platform/draft-merge').then(({ rowsOn }) =>
-        rowsOn(appStore(ctx.env.STORE, space, app, ctx.env), branched.branch)
-      )
-      : undefined
-    counted?.catch(() => {})
-    // Recording the release changed the directory epoch. Replace the app,
-    // caller and Store door together before any protected follow-up work.
-    if (ctx.reopen) {
-      let current = await reacquire(ctx, space, app, true, !!who.administrative)
-      if (
-        current.app!.source != release || current.app!.declaration != pointer ||
-        current.app!.version != version
-      ) {
-        throw refuse('conflict', 'release changed before its follow-up work')
-      }
-      space = current.space
-      app = current.app!
-      who = current.who
-      store = current.store!
-    }
-    // What follows a live release asks three different doors and none waits on
-    // another: the store hears its release, connected agents hear a moved view
-    // list, and the tracker closes what earlier versions broke.
-    let after = <T>(work: () => Promise<T>) =>
-      work().catch((e): undefined => {
-        // The release is out; an open break is the softer wrong, and the tracker hears.
-        try {
-          caught(e, { tool: 'app_deploy', space: space.slug, app: app.slug })
-        } catch { /* the release is already live */ }
-      })
-    if ('retirement' in deployed && deployed.retirement) {
-      let letter = await after(() =>
-        retirementLetter(ctx.env, ctx.dir, space, deployed.retirement!)
-      )
-      ran += `\n${
-        letter ??
-          'The retired storage is kept. Its confirmation letter could not be sent yet.'
-      }`
-    }
-    // The view that follows a release is the person opening what they changed:
-    // its files are asked for once now, so that view finds them cached
-    // (files.ts `warm`). And the store tells the pages open on it that a
-    // release went out; the answer says nothing that depends on either, so
-    // nobody waits on them (T-124005).
-    background(
-      after(() => warm(ctx.env, app.eid, release, Object.keys(pinned), dir))
-        .then(() => {}),
-    )
-    background(
-      releaseNotice(store, version, {
-        tool: 'app_deploy',
-        space: space.slug,
-        app: app.slug,
-      }),
-    )
-    // One Update per app, person and hour, with the release's own description.
-    if (!target && !recompile && !repair) {
-      background(after(() => releaseUpdate(ctx, space, app, who, message)))
-    }
-    // A preview link open on the draft this released goes on showing it: its
-    // pages show what was released.
-    if (closing && (closing.previewed || (!closing.by && app.followed))) {
-      background(
-        watching(ctx.env, space, app)({
-          app: app.eid,
-          link: linkFor(app, closing),
-          draft: null,
-          branch: closing.branch,
-          files: [],
-          at: new Date().toISOString(),
-        }),
-      )
-    }
-    let live = { ...app, version, declaration: pointer }
-    let merging = branched && rows == 'all'
-      ? await after(async () => {
-        let { keptMerged } = await import('@yaks/platform/draft-merge')
-        return await keptMerged(merges(ctx.env, ctx.dir), space, live, {
-          ...branched,
-          draft: branched.eid,
-          eid: previewRowsId(app.eid, branched.eid),
-        }, who)
-      })
-      : undefined
-    let left = branched && rows != 'all'
-      ? await after(async () => {
-        let { draftKept } = await import('@yaks/platform/draft-merge')
-        return await draftKept(
-          merges(ctx.env, ctx.dir),
-          space,
-          live,
-          branched,
-          who,
-          counted,
-        )
-      })
-      : undefined
-    if (branched && merging == null && left == null) {
-      ran += previewRecovery(space, app, branched.eid, rows)
-    }
-    if (tooled.views) await after(() => viewsMoved(ctx, space))
-    // A published app's offer does not move with a deploy: publishing is the
-    // owner's deliberate act and pins the version strangers install, so an
-    // editor's deploy must not change what the whole platform gets. Silence
-    // was the bug (T-33146) — installers kept taking v1 while v2 served and
-    // nothing said so — and the fix is that the deploy door says it.
-    let offer = app.published
-    let trailing = offer && offer.version != version
-      ? `\noffered as ${offer.name} is still v${offer.version}, so anyone ` +
-        'installing it gets that code — app_publish again to offer this one'
-      : ''
-    // What the tests found, kept and acted on now the release is live; the
-    // answer says it, so the agent that deployed hears it at once.
-    let checked = testing
-      ? await c.time(
-        'tests',
-        () =>
-          after(() =>
-            testsLanded(ctx, space, app, who, version, testing, {
-              fail: fails,
-              skip: !!tests?.skip,
-              back: () =>
-                call(ctx, 'app_rollback', {
-                  space: space.slug,
-                  app: app.slug,
-                  ...standing.version ? { version: standing.version } : {},
-                }),
-            })
-          ),
-      ) ??
-        '\nWe couldn’t confirm the test results. Run app_test to check this release.'
-      : ''
-    let serves = parsed.config.assets?.directory
-    return {
-      version,
-      serves,
-      said: ran + checked +
-        trailing +
-        (await kitting ?? '') +
-        mergedSaid(merging) +
-        keptSaid(left, closing, space, standing) +
-        servesSaid(serves) +
-        // What this app can now be asked to do, as `command` takes them: bare
-        // names, because a command is said with its app beside it rather than
-        // spliced into it (declared.ts, T-34541).
-        (declared.length ? `\ncommands: ${declared.join(', ')}` : '') +
-        (planted.length ? `\ncomponents: ${planted.join(', ')}` : '') +
-        // The documentation an agent will not find: each component says what
-        // it is and where a person sees it, or only its name (D-162751). A word
-        // another app homes is documented there, so only this app's own count.
-        unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
-        // The data the app came with, said once; a later release whose seed
-        // moved says what it brought up to date and what it left. Rows that
-        // wear another app's words are that app's, and the seed left them.
-        (reseeding ? resownSaid(sowed, resown) : sownSaid(sowed, lent)) +
-        lentSaid(lent) +
-        // A word another app in the space already homes: this app writes it,
-        // and the answer says where its rows land (T-32728).
-        livesIn(uses).map((one) => `\n${one}`).join('') +
-        apart.map((word) =>
-          `\n${word} differs from @yaks/people's ${word}, so a sign-up here ` +
-          'never matches or adds people in it: declare it as @yaks/people ' +
-          'does, or name the package in package.json and drop it from ' +
-          `${vocabFile}, or give this word another name`
-        ).join('') +
-        (added.length ? `\nadded: ${added.join(', ')}` : '') +
-        // What to DO about a property the manifest stopped naming, which the bare
-        // list never said: the board that read "5.2 mi in null min" was a
-        // rename nobody was told to finish (C-32730 item 4).
-        // …named in the file the app actually wrote, since either format of
-        // it is a manifest (`spelled` above, M-34605).
-        (retained.length
-          ? `\nkept, not in ${vocabFile} (the rows are there): ${
-            retained.join(', ')
-          } — name it in ${vocabFile} again to keep writing it, or move its ` +
-            'rows to the new word yourself, a row at a time with graph_query ' +
-            'then graph_apply. Nothing is migrated behind you; once no row ' +
-            'holds a value under it, the next deploy drops it.'
-          : '') +
-        (dropped.length
-          ? `\ndropped (nothing stored in it): ${dropped.join(', ')}`
-          : ''),
-    }
-  }
-  if (testing && fails == 'gate' && !tests!.skip) {
-    await c.time('tests', () => gated(testing, version))
-  }
-  if (deferred) {
-    deferred.collect(
-      await c.time('prepare', () => releaseRecord(...recording)),
-      finish,
-    )
-    return { version, said: '' }
-  }
-  await c.time('record', () => record(...recording))
-  return await c.time('after', finish)
-}
-
-let previewRecovery = (space: Space, app: App, draft: string, rows?: Rows) =>
-  '\n' + progress({ state: 'failed' }, {
-    pending: '',
-    failed: (rows == 'all'
-      ? 'We couldn’t confirm the preview data was merged.'
-      : 'The preview data stayed separate. We couldn’t count the rows.') +
-      ` To merge without deploying again, use app_deploy(app: '${space.slug}/${app.slug}', draft: '${draft}', rows: 'all').`,
-  }).message
-
-// What a release said of the rows its draft's preview left on its branch
-// (draft-merge.ts `draftKept`), and how to merge or drop them.
-let keptSaid = (
-  rows: number | undefined,
-  draft: AppDraft | null,
-  space: Space,
-  app: App,
-) =>
-  !rows || !draft ? '' : `\n${plural(rows, 'row')} the draft's preview wrote ` +
-    `${rows == 1 ? 'stays' : 'stay'} on its branch, out of the live app: ` +
-    `app_deploy(app: '${app.slug}', space: '${space.slug}', draft: ` +
-    `'${draft.eid}', rows: 'all') merges ${them(rows)} into the live ` +
-    `rows, and app_files(app: '${app.slug}', space: '${space.slug}', ` +
-    `op: 'discard', draft: '${draft.eid}') drops ${them(rows)}`
-
-// `n` of `thing`, the plural where it is not one.
-let plural = (n: number, thing: string, things = `${thing}s`) =>
-  `${n} ${n == 1 ? thing : things}`
 let rowCount = (n: number | null) => n == null ? 'rows' : plural(n, 'row')
-let them = (n: number | null) => n == 1 ? 'it' : 'them'
-
-// What a release said of its draft's preview rows (draft-merge.ts).
-let mergedSaid = (
-  m?: { conflicts: unknown[]; merged: number; asked: string | null },
-) =>
-  !m
-    ? ''
-    : m.conflicts.length
-    ? `\n${
-      plural(m.conflicts.length, 'property', 'properties')
-    } the draft's preview and the live app both changed ` +
-      `${m.conflicts.length == 1 ? 'waits' : 'wait'} ${
-        m.asked
-          ? 'for the person to pick a side in their Updates'
-          : 'for a pick'
-      }, and nothing else the preview wrote merges until then`
-    : m.merged
-    ? `\nmerged what the draft's preview wrote into the live app's rows (${
-      plural(m.merged, 'entity', 'entities')
-    })`
-    : ''
-
-type DeployReview = {
-  base: number
-  version: number
-  removed: string[]
-  replaced: string[]
-}
-
 /** Refuse building in a space whose trial is over and that pays for no
  * plan (D-476, @yaks/platform/standing `buildPaused`): a new app, an install
  * or a deploy. Its apps keep running, and saving content, rolling back and
@@ -1945,438 +703,12 @@ export let takenBack = async (
     if (app?.version != ours) continue
     let want = await ctx.dir.deployAt(app, was.version)
     if (!want) continue
-    await released(ctx, space, app, who, store!, {
+    await released(releaseHost(ctx), space, app, who, store!, {
       target: want,
       expectedVersion: ours,
     })
   }
 }
-
-let deployDraftCall =
-  (space: Space, app: App, options: Args) => (draft: string) =>
-    `app_deploy ${
-      JSON.stringify({ space: space.slug, app: app.slug, draft, ...options })
-    }`
-
-let closedDeployDraft = async (
-  dir: Directory,
-  app: App,
-  draft: string,
-  retry: (draft: string) => string,
-  drafts?: AppDraft[],
-): Promise<CallError> => {
-  let [open, release] = await Promise.all([
-    drafts ?? draftsOf(dir, app),
-    dir.draftRelease(app, draft),
-  ])
-  return deployDraftRefusal(app, draft, open, release, retry)
-}
-
-export let released = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  store: Door,
-  {
-    target,
-    reload,
-    preserve = false,
-    accepted = [],
-    base,
-    confirm = false,
-    expectedVersion,
-    recompile = false,
-    fence: drew,
-    holder,
-    message,
-    over,
-    keep = !!over,
-    draft: asked = null,
-    files: pushed,
-    rows = 'none',
-    patience,
-    repair = false,
-    purgeInBackground = false,
-    deferred,
-    copyFeedback,
-    releaseEid,
-    tests,
-    recordWith,
-    publication,
-  }: {
-    target?: Version
-    reload?: Reload
-    preserve?: boolean
-    accepted?: string[]
-    base?: number
-    confirm?: boolean
-    expectedVersion?: number
-    /** `target` made again from its files, compiled by today's toolkit,
-     * rather than its kept release put back. */
-    recompile?: boolean
-    /** The fence to take, drawn and kept by a caller that can die holding
-     * it (versions.ts `drawn`). */
-    fence?: string
-    /** The name the fence this release draws carries, for a caller whose
-     * recovery lifts it if the release died holding it (versions.ts
-     * `unheld`). */
-    holder?: string
-    /** What the release changed and why (app_deploy `message`). */
-    message?: string
-    /** The files to release made from the live ones while the fence holds
-     * them, in place of the draft's (save.ts): two callers each change what
-     * the one before them released. */
-    over?: (live: Files) => Promise<Files>
-    /** The draft stays as it is, its edits still unreleased: this release is
-     * not made of it. */
-    keep?: boolean
-    /** The draft this release is made of (written.ts `releasing`), which it
-     * closes; none releases the live files again. A release of other files
-     * (`target`, `over`, `files`) takes none, and leaves every draft open.
-     * A caller still reading which it is hands the read, which goes on
-     * beside the reacquire. */
-    draft?: AppDraft | null | Promise<AppDraft | null>
-    /** The files to release, pinned already, in place of a draft's: a space
-     * push releases what it carried with no draft between (`pinRelease`). */
-    files?: Files
-    /** Which rows the draft's preview wrote merge into the live ones
-     * (app_deploy `rows`): none, the default, keeps them on its branch. */
-    rows?: Rows
-    /** How long it waits its turn behind another release (versions.ts
-     * `waiting`, `TURN`). */
-    patience?: number
-    /** A platform vocabulary repair changes live files and schema only. */
-    repair?: boolean
-    /** Confirm an editor save at commit and purge its pages after it. */
-    purgeInBackground?: boolean
-    deferred?: DeferredRelease
-    copyFeedback?: import('@yaks/copy').Feedback & { visitor?: string }
-    releaseEid?: string
-    /** The app's tests run on this release, and act as the app's setting
-     * says unless `skip` (app_deploy `skip_gate`). */
-    tests?: Tests
-    recordWith?: (version: number, who: Who) => Bundle[]
-    /** The release source of the publication these files are a copy of,
-     * whose compiled packages this release takes (esbuild.ts
-     * `hashedRelease`). */
-    publication?: string
-  } = {},
-): Promise<Released> => {
-  if (!target && message != null) message = releaseMessage(message)
-  let c = ctx.clock ?? clock()
-  // A push hands over the seat it read since its last directory write
-  // (git_receive.ts), so its release reads it again only after a fence.
-  if (ctx.reopen && !deferred) {
-    let current = await reacquire(ctx, space, app, true, !!who.administrative)
-    space = current.space
-    app = current.app!
-    who = current.who
-    store = current.store!
-  }
-  let taken = target || over || keep || pushed ? null : await asked
-  let closedDraft = (app: App, draft: string) =>
-    closedDeployDraft(
-      ctx.dir,
-      app,
-      draft,
-      deployDraftCall(space, app, {
-        reload,
-        base,
-        confirm: confirm || undefined,
-        message,
-        rows: rows == 'all' ? rows : undefined,
-      }),
-    )
-  // Releases of one app take turns: each waits for the fence before it, and
-  // one that took the fence or committed between this read and the take
-  // moves the row, so the take reads it again and waits behind it. The row
-  // the reacquire just read is the first look: one with no fence on it is
-  // taken as it stands.
-  let looked = !!ctx.reopen
-  let standing: App, fence: string | null
-  if (deferred?.fence) {
-    standing = app
-    fence = deferred.fence
-    if (standing.fence != fence) {
-      throw refuse('conflict', 'the release hold moved; retry')
-    }
-  } else if (deferred && app.version) {
-    // A push to a live app takes no fence: it holds no draft, plants its
-    // words in a candidate store of their own, and its record moves the app
-    // row only as the push read it (versions.ts `releaseRecord`), so a
-    // release that went first refuses it rather than being overwritten.
-    // What it saves is a directory write on the way to live (D-499).
-    standing = app.fence
-      ? await c.time(
-        'turn',
-        () => waiting(ctx.dir, space, app, who, undefined, patience),
-      )
-      : app
-    fence = null
-    if (expectedVersion != null && (standing.version ?? 0) != expectedVersion) {
-      throw refuse('stale', `v${expectedVersion} is no longer live`)
-    }
-  } else {for (;;) {
-      standing = looked && !app.fence ? app : await c.time(
-        'turn',
-        () => waiting(ctx.dir, space, app, who, undefined, patience),
-      )
-      looked = false
-      if (
-        expectedVersion != null && (standing.version ?? 0) != expectedVersion
-      ) {
-        throw refuse('stale', `v${expectedVersion} is no longer live`)
-      }
-      if (base != null && base > (standing.version ?? 0)) {
-        throw refuse(
-          'invalid',
-          `base v${base} is ahead of live v${standing.version ?? 0}`,
-        )
-      }
-      try {
-        fence = await c.time(
-          'fence',
-          () =>
-            fenced(
-              ctx.dir,
-              standing,
-              deferred ? null : taken,
-              who,
-              drew ?? fenceOf(holder),
-            ),
-        )
-        break
-      } catch (error) {
-        // Another release took this one's draft (a legacy draft is the app
-        // row's own `draft`), so there is nothing left to release.
-        if (
-          taken && error instanceof Stale && (
-            error.eid == taken.eid ||
-            error.eid == standing.eid && error.prop == 'draft'
-          )
-        ) {
-          ctx.dir.reread()
-          let app = await latest(ctx.dir, space, standing)
-          throw await closedDraft(app, taken.eid)
-        }
-        if (!overtaken(error, standing)) throw error
-        ctx.dir.reread()
-      }
-    }}
-  let blobs = r2RawObjects(ctx.env.BLOBS)
-  let kept = !recompile && target?.source && target.script ? target : undefined
-  let release = kept?.source ?? releaseOf(space, standing)
-  let reviewing = base != null && base < (standing.version ?? 0) && !confirm
-  // A draft discarded just before the fence was acquired may already have a
-  // tombstone, so it is read again while this release holds it, and its
-  // files beside it: the fence holds edits off, so the draft read here is the
-  // one this release takes. Both go beside the reacquire below, and are used
-  // only once it stands.
-  let was = taken
-  let opening = was && openDraft(
-    ctx.dir,
-    standing,
-    was.eid,
-    () => closedDraft(standing, was.eid),
-  )
-  let reading = kept || target || over || pushed
-    ? null
-    : c.time('staged', () => drafting(blobs, ctx.dir, standing, taken))
-  for (let read of [opening, reading]) read?.catch(() => {})
-  // The fence is a directory commit. Acquire a new app and caller together;
-  // none of the standing from before that commit authorizes the next phase.
-  // A push to a live app took none, so its standing still holds.
-  if (ctx.reopen && fence != null) {
-    let current = await reacquire(ctx, space, app, true, !!who.administrative)
-    if (current.app!.fence != fence) {
-      throw refuse('conflict', 'release changed while acquiring authorization')
-    }
-    space = current.space
-    standing = current.app!
-    who = current.who
-    store = current.store!
-  }
-  // Deploy starts purging under the release fence, when Site keeps none of
-  // the app's pages, and answers once the purge has spread, or once it hears
-  // the account's purge bucket holds it back: a page kept before the fence
-  // lives at most SHORT whatever the deploy waits for, and the purge lands
-  // behind the answer, which says so. An editor save
-  // confirms the committed release and leaves its purge to run in the
-  // background. The release commit itself owes no app purge (pages-graph.ts).
-  // A first release has no page before it to outlive: it purges the space's
-  // cached 404s, and waits only for that to be acknowledged, not to spread,
-  // which held an install's answer about 0.9 s (T-8452). Site may keep an
-  // app's files whatever its worker, at the paths its release leaves the
-  // files (@yaks/platform/kept `keepable`), so its worker decides nothing.
-  let tags = reviewing ? [] : [
-    ...keepable({ ...standing, worker: '' }) ? [appTag(standing.eid)] : [],
-    ...standing.version ? [] : [spaceTag(space.eid)],
-  ]
-  let purging = (spread: boolean) => {
-    let { whole, landed } = promptly(ctx.env.PURGER, tags, spread)
-    let heard = (e: unknown) =>
-      caught(e, { request: 'release purge', space: space.slug, app: app.slug })
-    return { whole: whole.catch(heard), landed: landed.catch(() => true) }
-  }
-  let purgePages = (spread: boolean) => purging(spread).whole
-  let purged = purgeInBackground ? null : purging(!!standing.version)
-  // A committed release clears the fence in its own record (versions.ts
-  // `record`), so only a release that stopped short has one left to lift.
-  let released = false
-  try {
-    if (opening) taken = await opening
-    if (deferred && !pushed && taken?.commit != deferred.sourceCommit) {
-      throw refuse('conflict', 'the pushed draft changed; retry')
-    }
-    // A deploy names the shas its draft holds, and a version put back that
-    // kept no release names the shas its manifest does: neither reads or
-    // copies a byte to make the release. Its files were read by the commit
-    // the draft named before the fence; one an edit moved since is read
-    // again by the commit it names now.
-    // A version put back already has its index; what it no longer serves
-    // of the release it replaces is kept for the pages open on that one.
-    let drafted = reading && (
-      taken?.commit == was?.commit ? await reading : await c.time(
-        'staged',
-        () => drafting(blobs, ctx.dir, standing, taken),
-      )
-    )
-    let next = kept
-      ? null
-      : target
-      ? await releaseFiles(ctx, target)
-      : over
-      ? await over(await served(blobs, standing, ctx.env))
-      : pushed ?? drafted!.files
-    // A draft its preview already built releases that build rather than
-    // asking the compiler for the same files again. A draft nobody previewed
-    // or follows has no build to look for.
-    let shown = taken && (taken.previewed || (!taken.by && standing.followed))
-    let carried = (files: Files) =>
-      shown && drafted
-        ? c.time(
-          'previewed',
-          () =>
-            fromPreview(blobs, space, standing, taken!, drafted.files, files),
-        )
-        : Promise.resolve({ files, built: null })
-    let start = kept
-      ? null
-      : target || repair || reviewing
-      ? { files: next!, built: null }
-      : await carried(
-        await c.time('copy', async () => {
-          let [{ releaseCopy }, { copies }] = await Promise.all([
-            import('@yaks/platform/copy-files'),
-            import('./copy-files.ts'),
-          ])
-          return await releaseCopy(
-            copies(ctx.env),
-            space,
-            standing,
-            next!,
-            copyFeedback,
-          )
-        }),
-      )
-    let files = kept
-      ? {
-        files: r2Objects(ctx.env.BLOBS),
-        manifest: () => kept.files,
-        finish: async (_config?: unknown, previous?: string | null) => {
-          let index = await atRelease(blobs, kept.source!)
-          if (index) await checkedIndex(blobs, index)
-          await departed(
-            blobs,
-            releasesPrefix(space, standing),
-            previous,
-            await assetsIn(blobs, kept.source!),
-          )
-          return {
-            files: kept.files,
-            index,
-          }
-        },
-      }
-      : staged(blobs, start!.files, release, deferred?.incoming, start!.built)
-    // The fence holds both the serving pointer and the candidate's edits.
-    // Inspect losses before compiling, planting a schema or deploying a worker.
-    if (reviewing && base != null) {
-      // What serves, as app_files compares a draft with it.
-      let live = await served(blobs, standing, ctx.env)
-      let candidate = files.manifest()
-      if (!candidate) {
-        throw new Error('release has a file without a pinned sha')
-      }
-      let paths = own(Object.keys(live)).sort()
-      return {
-        version: standing.version!,
-        said: '',
-        review: {
-          base,
-          version: standing.version!,
-          removed: paths.filter((path) => !(path in candidate)),
-          replaced: paths.filter((path) =>
-            path in candidate && candidate[path] != live[path]
-          ),
-        },
-      }
-    }
-    let out = await published(
-      ctx,
-      space,
-      standing,
-      who,
-      store,
-      release,
-      fence,
-      files,
-      target,
-      reload,
-      preserve,
-      accepted,
-      recompile,
-      message,
-      keep,
-      taken,
-      rows,
-      repair,
-      deferred && {
-        ...deferred,
-        collect: (release, finish) =>
-          deferred.collect(
-            release,
-            finish,
-            () => background(purgePages(false)),
-          ),
-      },
-      releaseEid,
-      tests,
-      recordWith,
-      publication,
-    )
-    released = true
-    if (deferred) {
-      let held = fence
-      if (held) {
-        deferred.cleanup(held, () => unfenced(ctx.dir, standing, held, who))
-      }
-    } else if (purged) {
-      if (!await c.time('purge', () => purged.landed)) {
-        background(purged.whole)
-        return { ...out, said: out.said + clearing }
-      }
-    } else background(purgePages(false))
-    return out
-  } finally {
-    if (!released && fence) await unfenced(ctx.dir, standing, fence, who)
-  }
-}
-
-// What a deploy whose purge waits for the account's bucket says of it.
-let clearing =
-  `\nThe previous version may still be served for up to ${SHORT} seconds while caches clear.`
 
 // The release row is also the receipt for this invocation. Its identity is
 // fixed before work starts, but the row exists only if the release commits.
@@ -2424,24 +756,31 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
     path: 'vocab.json',
     bytes: new TextEncoder().encode(source),
   }])
-  let { version, said } = await released(ctx, space, app, who, store, {
-    expectedVersion: base,
-    message,
-    patience: TURN,
-    repair: true,
-    over: async (live) => {
-      if (VOCABS.some((path) => path in live)) {
-        throw refuse(
-          'conflict',
-          'the live release already has a vocabulary file',
-        )
-      }
-      let full = await fullAt(ctx.env, space, [file])
-      if (full) throw refuse('space_full', full)
-      await raw.put(addressed(file.sha), file.bytes)
-      return { ...live, [file.path]: file.sha }
+  let { version, said } = await released(
+    releaseHost(ctx),
+    space,
+    app,
+    who,
+    store,
+    {
+      expectedVersion: base,
+      message,
+      patience: TURN,
+      repair: true,
+      over: async (live) => {
+        if (VOCABS.some((path) => path in live)) {
+          throw refuse(
+            'conflict',
+            'the live release already has a vocabulary file',
+          )
+        }
+        let full = await fullAt(ctx.env, space, [file])
+        if (full) throw refuse('space_full', full)
+        await raw.put(addressed(file.sha), file.bytes)
+        return { ...live, [file.path]: file.sha }
+      },
     },
-  })
+  )
   return {
     text: `repaired ${space.slug}/${app.slug} v${version}${said}`,
     space,
@@ -2507,26 +846,33 @@ let cleanLinks = async (ctx: Ctx, args: Args): Promise<Out> => {
     path,
     bytes: new TextEncoder().encode(content),
   })))
-  let { version, said } = await released(ctx, space, app, who, store, {
-    expectedVersion: base,
-    message: 'Use extensionless links to app pages',
-    patience: TURN,
-    repair: true,
-    over: async (current) => {
-      if (writes.some(({ path }) => current[path] != live[path])) {
-        throw refuse('stale', 'the live files changed; read the report again')
-      }
-      let full = await fullAt(ctx.env, space, writes)
-      if (full) throw refuse('space_full', full)
-      await Promise.all(
-        writes.map(({ sha, bytes }) => raw.put(addressed(sha), bytes)),
-      )
-      return {
-        ...current,
-        ...Object.fromEntries(writes.map(({ path, sha }) => [path, sha])),
-      }
+  let { version, said } = await released(
+    releaseHost(ctx),
+    space,
+    app,
+    who,
+    store,
+    {
+      expectedVersion: base,
+      message: 'Use extensionless links to app pages',
+      patience: TURN,
+      repair: true,
+      over: async (current) => {
+        if (writes.some(({ path }) => current[path] != live[path])) {
+          throw refuse('stale', 'the live files changed; read the report again')
+        }
+        let full = await fullAt(ctx.env, space, writes)
+        if (full) throw refuse('space_full', full)
+        await Promise.all(
+          writes.map(({ sha, bytes }) => raw.put(addressed(sha), bytes)),
+        )
+        return {
+          ...current,
+          ...Object.fromEntries(writes.map(({ path, sha }) => [path, sha])),
+        }
+      },
     },
-  })
+  )
   return {
     text: `updated ${target} v${version}${said}`,
     space,
@@ -2580,7 +926,7 @@ export let recompileRelease = async (
     )
   }
   await released(
-    ctx,
+    releaseHost(ctx),
     space,
     current,
     who,
@@ -2635,19 +981,6 @@ let releaseAt = <V extends Version>(theirs: V[], number: number) => {
   return version
 }
 
-/** The source files a release was made from. */
-export let versionSource = (ctx: Ctx, version: Version) =>
-  version.tree ? atTree(ctx.env, version.tree) : Promise.resolve(version.files)
-
-let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
-  if (!version.tree) return version.files
-  let [source, built] = await Promise.all([
-    versionSource(ctx, version),
-    version.source ? filesAt(r2RawObjects(ctx.env.BLOBS), version.source) : {},
-  ])
-  return withBuild(source, built)
-}
-
 // Review the immutable release on offer, never the current draft or the
 // live files (which can be deployed without publishing).
 let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
@@ -2677,7 +1010,7 @@ let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
   let version = app.published.version
   let release = await ctx.dir.deployAt(app, version)
   if (!release) throw refuse('missing', `No retained release v${version}`)
-  let files = await releaseFiles(ctx, release)
+  let files = await releaseFiles(releaseHost(ctx), release)
   let paths = own(Object.keys(files)).sort()
   let heading = `Gallery submission: ${space.slug}/${app.slug} v${version}.`
   if (op == 'list') {
@@ -2722,7 +1055,7 @@ let copyMessage = async (
 let offered = async (ctx: Ctx, version: Version) =>
   taken(
     version.tree
-      ? await releaseFiles(ctx, version)
+      ? await releaseFiles(releaseHost(ctx), version)
       : version.source
       ? await filesAt(r2RawObjects(ctx.env.BLOBS), version.source)
       : version.files,
@@ -2816,27 +1149,6 @@ let copied = async (
   }
 }
 
-let answer = (
-  store: Door,
-  path: string,
-  init?: RequestInit | Request,
-  headers?: Record<string, string>,
-) =>
-  store.consume(
-    path,
-    async (r) => {
-      // A store refuses in JSON, and the caller hears its sentence.
-      if (!r.ok) throw rejected(r.status, await sentence(r))
-      return await r.text()
-    },
-    init,
-    headers,
-  )
-
-// A file's key: its source prefix, then its app-relative path.
-let fileKey = (space: Space, app: App, path: string) =>
-  `${prefixOf(space, app)}/${path.replace(/^\/+/, '')}`
-
 let addressing = (ctx: Ctx): Addressing => ({
   site: ctx.env,
   directory: ctx.dir,
@@ -2893,33 +1205,6 @@ let born = (
  */
 let warmed = (env: Env, row: Bundle) =>
   start(env, (row.app as { store: string }).store)
-
-/**
- * The manifest an app declares, as the bytes it is stored in, whichever
- * format it was written in: the `.yml` first — YAML is the warm path
- * (M-34605), and every parser here reads it through the same door as the
- * JSON (@yaks/yaml `read`) — then the `.json`, which every app that already
- * has one keeps. `file` is what a refusal calls it, and `source` is null where
- * the app declares no words, which is most apps. Beside them `pkg`, the
- * package.json whose `"platform"` dependencies lend the store their words
- * (vocab.ts `stated`). All are read at once, since each is a round trip to the
- * bucket.
- */
-let declaring = async (
-  blobs: Objects,
-  space: Space,
-  app: App,
-): Promise<{ file: string; source: string | null; pkg: string | null }> => {
-  let files = [...VOCABS, 'package.json']
-  let read = await Promise.all(
-    files.map((file) => blobs.read(fileKey(space, app, file))),
-  )
-  let at = read.slice(0, 2).findIndex(Boolean)
-  let pkg = read[2] ? decoded(read[2]) : null
-  return at < 0
-    ? { file: 'vocab.json', source: null, pkg }
-    : { file: files[at], source: decoded(read[at]!), pkg }
-}
 
 // The installable manifest. Joining is configured by the destination owner.
 let offeredWords = async (raw: Objects, files: Files) => {
@@ -4801,7 +3086,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       })
       draft.catch(() => {})
       let { version, said, serves, review } = await released(
-        ctx,
+        releaseHost(ctx),
         space,
         app,
         who,
@@ -5478,7 +3763,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       // its vocab.json declares planted in its store, its tools listed under
       // its slug, its worker.js uploaded as its own script.
       let out = await released(
-        ctx,
+        releaseHost(ctx),
         space,
         app,
         who,
@@ -5651,7 +3936,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
         await ctx.dir.stamp({ entities: asked.asks }, vouched(who))
       }
       let out = await released(
-        ctx,
+        releaseHost(ctx),
         space,
         app,
         who,

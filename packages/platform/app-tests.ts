@@ -2,6 +2,8 @@
 // into, the program each file runs as in its own Dynamic Worker, and a run of
 // the whole suite over doors the host supplies (a compiler, a branch of the
 // app's store, an evaluator). app_test and every deploy run the same suite.
+import { refuse } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
 import { past } from '@yaks/benchmark/ratchet'
 import { own } from './versions.ts'
 
@@ -340,3 +342,38 @@ export let landedSaid = (
   `(${run.statements} SQL statements)` +
   (skipped ? ', not waited on (skip_gate)' : '') +
   run.tests.filter((t) => t.error).map((t) => `\n${detail(t)}`).join('')
+
+/** An app's files as a run reads them: their paths, a reader, and whether
+ * their words are a draft's rather than the serving release's, which the
+ * branch then takes. */
+export type Source = {
+  paths: string[]
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
+  words: boolean
+}
+
+export type Ran = Run & { ms: number }
+
+/** A release's tests as its deploy runs them: `skip` releases without
+ * waiting on a gate or a rollback (app_deploy `skip_gate`). */
+export type Tests = { skip: boolean }
+
+/** A gate: the release goes on only once its tests have passed. */
+export let gated = async (
+  testing: Promise<Ran>,
+  version: number,
+): Promise<void> => {
+  let run: Ran
+  try {
+    run = await testing
+  } catch (error) {
+    if (!(error instanceof CallError)) throw error
+    throw refuse(
+      error.code,
+      `v${version} was not released: its tests could not run (` +
+        `${error.message}), and this app's tests gate its deploys. ` +
+        'app_deploy skip_gate: true releases it without them, for a hotfix.',
+    )
+  }
+  if (run.failed) throw refuse('conflict', gateSaid(version, run))
+}

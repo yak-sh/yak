@@ -1,3 +1,4 @@
+import { released, versionSource } from '@yaks/platform/app-release'
 import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
 import { archive, serve } from './unseen.ts'
@@ -317,6 +318,10 @@ let outOf = (answer: Bundle[], space: Out['space']): Out => {
   }
 }
 
+// tools.ts loads this file, and the release's host loads tools.ts.
+let lent = async (ctx: Ctx) =>
+  (await import('./release-host.ts')).releaseHost(ctx)
+
 let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   person: ctx.person,
   instrument: ctx.who?.instrument,
@@ -397,12 +402,11 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   releases: {
     recovering: ctx.rollbackApp,
     activate: async ({ space, app, who, store }, target, expectedVersion) =>
-      await (await import('./tools.ts')).released(ctx, space, app, who, store, {
+      await released(await lent(ctx), space, app, who, store, {
         target,
         expectedVersion,
       }),
-    source: async (version) =>
-      await (await import('./tools.ts')).versionSource(ctx, version),
+    source: async (version) => await versionSource(await lent(ctx), version),
     serving: (app) => served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
   },
   trash: {
