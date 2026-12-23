@@ -142,6 +142,12 @@ let HOUR = { type: 'ephemeral', ttl: '1h' } as const
  * its transcript still cached. */
 export let CACHE_ENV = { ENABLE_PROMPT_CACHING_1H: '1' }
 
+/** What tells a Claude Code mod it is loaded in one step of a harness, whose
+ * conversation and context the harness keeps. Managed settings load their mods
+ * whatever {@link argv} turns off, so a mod that keeps a session's context
+ * (plugins/drop) reads this and does nothing. */
+export let STEP_ENV = { YAK_MODEL_STEP: '1' }
+
 /** The CLI's own web tools, which it runs itself within a step and answers
  * the model with, the way an API runs its hosted web search and page fetch
  * (@yaks/anthropic ./web.ts). A step offering them may make USES uses before
@@ -524,6 +530,7 @@ let start = async (opts: Options, req: Request) => {
         }
         : signedIn(opts, req.account, token),
       ...CACHE_ENV,
+      ...STEP_ENV,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     },

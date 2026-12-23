@@ -289,6 +289,7 @@ test('a subscription step starts Claude with only the selected login environment
       started = true
       assertEquals(opts.clearEnv, true)
       assertEquals(opts.env?.CLAUDE_CONFIG_DIR, '/u/seat')
+      assertEquals(opts.env?.YAK_MODEL_STEP, '1')
       assertEquals(opts.env?.ANTHROPIC_API_KEY, undefined)
       throw new Error('checked launch')
     },

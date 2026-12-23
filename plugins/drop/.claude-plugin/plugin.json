@@ -1,6 +1,6 @@
 {
   "name": "drop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A Claude Code session's context kept by yak's own policy and its own drop, summarize and expand tools: what yak archived leaves when the prompt cache expires and before Claude's own compaction.",
   "author": {
     "name": "yak",

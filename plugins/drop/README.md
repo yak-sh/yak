@@ -21,6 +21,11 @@ results that came before the request its newest reply answered. A person's words
 and the session's replies stay, but in a stretch the session summarized. A
 session yak does not know keeps everything.
 
+A step of a yak harness (`claude -p` started by @yaks/claude, which sets
+`YAK_MODEL_STEP`) loads the mod too, because managed settings do. The harness
+keeps that conversation itself, so there the mod offers no tools and asks yak
+nothing.
+
 ## The session's own tools
 
 The model gets the tools a native session manages its own context with

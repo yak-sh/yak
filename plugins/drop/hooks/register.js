@@ -31,6 +31,12 @@ import { TOOLS } from './tools.js'
 // How the model calls this mod's tools.
 let PREFIX = 'mcp__drop__'
 
+// Whether this process answers one step of a yak harness (@yaks/claude
+// `STEP_ENV`), which keeps the conversation and its context itself: the
+// session here is one yak never holds, so the mod does nothing. Managed
+// settings load the mod there whatever the step's own flags turn off.
+let step = false
+
 let timer
 // The expiry the last drop answered, so one expiry drops once.
 let done
@@ -148,6 +154,8 @@ async function arm($, cache) {
 
 export function register(on) {
   on('session.start', async ($, e, next) => {
+    step = !!await $.env.get('YAK_MODEL_STEP')
+    if (step) return next(e)
     await $.command.register({
       name: 'drop',
       description: 'Leave out of the context what yak archived, now',
@@ -189,13 +197,13 @@ export function register(on) {
   })
 
   on('session.measure', { changed: 'promptCache' }, async ($, e, next) => {
-    await arm($, e.promptCache)
+    if (!step) await arm($, e.promptCache)
     return next(e)
   })
 
   on('session.compact', async ($, e, next) => {
     // A subagent's own loop, and a precompute, are Claude's.
-    if (e.agentId != null || e.trigger == 'precompute') return next(e)
+    if (step || e.agentId != null || e.trigger == 'precompute') return next(e)
     let messages = kept(e.messages, pending ?? await archived($))
     if (pending || e.trigger == 'plugin') {
       return messages == e.messages
