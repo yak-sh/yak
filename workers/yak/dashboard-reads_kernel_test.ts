@@ -10,6 +10,7 @@ import {
   dashboardPath,
 } from '@yaks/platform/routes'
 import { checking } from '@yaks/platform/bots'
+import { toolkits } from '@yaks/esbuild/plan'
 import { NAVIGATE } from '@yaks/ui/navigate'
 import { FRESH } from '@yaks/web/picture'
 import { WAKE, WARM } from '@yaks/platform/door'
@@ -171,10 +172,42 @@ test('a platform administrator visiting without a seat sees the Dashboard withou
   assertEquals(page.querySelector('.Dash_AppName'), null)
 })
 
-test('the promoted version warms the Dashboard renderer before redirecting to sign-in', async () => {
+test('the promoted version warms the Dashboard renderer and compiles its toolkit before redirecting to sign-in', async () => {
   let version = crypto.randomUUID()
   let metadata = k.env.CF_VERSION_METADATA
   k.env.CF_VERSION_METADATA = { id: version }
+  let { ASSETS: assets, ESBUILD: compiler } = k.env
+  let kit = {
+    '@yaks/client': {
+      files: { 'mod.ts': 'export let query = () => []' },
+      dependencies: {},
+      version: `warm-${version}`,
+    },
+  }
+  k.env.ASSETS = {
+    fetch: (req) => {
+      let path = new URL(req.url).pathname
+      return path == '/_compiler/packages.json'
+        ? Promise.resolve(Response.json(kit))
+        : path == '/_compiler/toolkit.json'
+        ? Promise.resolve(Response.json(toolkits(kit)))
+        : assets.fetch(req)
+    },
+  }
+  let packed: string[] = []
+  k.env.ESBUILD = {
+    fetch: async (req: Request) => {
+      packed.push((await req.json()).package.version)
+      let entry = `${'d'.repeat(64)}.js`
+      return Response.json({
+        entries: { '@yaks/client': entry },
+        modules: { [entry]: 'export let query = () => []' },
+        imports: [],
+        links: { [entry]: [] },
+        tarballs: {},
+      })
+    },
+  } as unknown as typeof compiler
   let ray = '0123456789abcdef-ORD'
   let warm = async (wanted: string) => {
     let response = await k.at('yaks.app', dashboardPath(slug), {
@@ -188,7 +221,12 @@ test('the promoted version warms the Dashboard renderer before redirecting to si
   }
   try {
     let stale = await warm(crypto.randomUUID())
+    await k.settled()
+    assertEquals(packed, [])
     let live = await warm(version)
+    await warm(version)
+    await k.settled()
+    assertEquals(packed, [`warm-${version}`])
     assertEquals(live.get('location'), stale.get('location'))
     assert(!stale.get('server-timing')?.includes('page_modules;'))
     assert(live.get('server-timing')?.includes('page_modules;'))
@@ -207,6 +245,8 @@ test('the promoted version warms the Dashboard renderer before redirecting to si
     assert(timing.includes(`desc="${ray}"`))
   } finally {
     k.env.CF_VERSION_METADATA = metadata
+    k.env.ASSETS = assets
+    k.env.ESBUILD = compiler
   }
 })
 

@@ -396,10 +396,21 @@ export let manage = async (
       req.headers.get(DASHBOARD_WARM_VERSION) == version
     ) {
       await c.time('page_modules', () => import('./operator-page.ts'))
-      dashboardWarm ??= {
-        version,
-        at: Date.now(),
-        ray: rayOf(req.headers.get('cf-ray')),
+      if (dashboardWarm?.version != version) {
+        dashboardWarm = {
+          version,
+          at: Date.now(),
+          ray: rayOf(req.headers.get('cf-ray')),
+        }
+        // Workers Builds says this version is up minutes after it serves, and
+        // a release made before then compiles and keeps each toolkit package
+        // that changed, so they are compiled from here (builds.ts `started`
+        // does what this leaves).
+        background(
+          import('@yaks/platform/app-compiler')
+            .then(({ toolkitCompiled }) => toolkitCompiled(env))
+            .catch((e) => caught(e, { request: 'deploy toolkit compile' })),
+        )
       }
     }
     return signInReturn(req, env)
