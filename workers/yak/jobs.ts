@@ -120,7 +120,8 @@ export let jobs: Record<string, Job> = {
   // model call's hold its caller died holding released (model-spend.ts
   // `expired`), estimates once counted as spend given back (`uncounted`), and
   // each bought number's calls charged, let go only the ways its space allows,
-  // and its texts pointed here (number-upkeep.ts).
+  // and its texts pointed here (number-upkeep.ts). The user agents an ad's
+  // click left with no sign-up are dropped (arrivals.ts `forgotten`).
   meter: (env, row) =>
     reporting(env, row, async () => {
       let now = new Date(row.Now.at)
@@ -142,6 +143,8 @@ export let jobs: Record<string, Job> = {
       await met.settle(env, now.getTime())
       let { expireReferences } = await import('@yaks/platform/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
+      let { forgotten } = await import('./arrivals.ts')
+      await forgotten(env, now)
     }),
   phone_release: async (env, row) => {
     let { finishRelease } = await import('./number-release.ts')

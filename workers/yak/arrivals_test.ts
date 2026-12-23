@@ -18,7 +18,9 @@ import {
   signIn,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import { arrivals } from './arrivals.ts'
+import { arrivals, forgotten } from './arrivals.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { line } from '@yaks/query'
 import { COOKIE as CAME } from './arrival.ts'
 import { REFERRAL } from '@yaks/platform/referral-link'
 import { COOKIE } from '@yaks/platform/token'
@@ -395,4 +397,34 @@ test('a public code in a formal invite URL does not invite a person', async () =
   let address = 'mistaken-invite@example.com'
   await signUp(address, await browse(`/i/${sharing.searchParams.get('ref')}`))
   equal(await referralOf(address), null)
+})
+
+test('an ad visit that no sign-up follows keeps its user agent for a day', async () => {
+  let at = new Date('2030-01-10T00:00:00.000Z')
+  let came = async (hours: number) => {
+    let eid = crypto.randomUUID()
+    let then = new Date(at.getTime() - hours * 3_600_000).toISOString()
+    await meta(env).apply([{
+      entity: { eid },
+      person: {},
+      arrived: {
+        at: then,
+        door: 'box',
+        said: { fbclid: 'Ab1' },
+        agent: BROWSER,
+        clicked: then,
+      },
+    }], KERNEL)
+    return eid
+  }
+  let old = await came(30), fresh = await came(1)
+  await forgotten(env, at)
+  let kept = async (eid: string) => {
+    let [row] = await meta(env).query(
+      line`.entity.eid=${eid}&.arrived`,
+    ) as Row[]
+    return [row.arrived?.agent ?? null, row.arrived?.said]
+  }
+  equal(await kept(old), [null, { fbclid: 'Ab1' }])
+  equal(await kept(fresh), [BROWSER, { fbclid: 'Ab1' }])
 })

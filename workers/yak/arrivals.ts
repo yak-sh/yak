@@ -66,6 +66,31 @@ export let welcomed = async (
   }
 }
 
+// How long after somebody first came in their browser's user agent is kept
+// for a sign-up: a day, less the hour between sweeps.
+let KEPT = 23 * 60 * 60_000
+
+/** Drop the user agent (and the click's time) from everybody who came by an
+ * ad more than a day ago: it is kept for what the ad's network is told of a
+ * sign-up (`signedUp`), and no sign-up followed. Run by the hourly meter
+ * (jobs.ts). */
+export let forgotten = async (env: Env, now = new Date()) => {
+  let store = meta(env)
+  let rows = await store.query(
+    line`.person&.arrived.agent&.arrived.at<${
+      new Date(now.getTime() - KEPT).toISOString()
+    }&.limit=200`,
+  )
+  if (!rows.length) return
+  await store.apply(
+    rows.map(({ entity }) => ({
+      entity: { eid: entity.eid },
+      arrived: { agent: null, clicked: null },
+    } as Bundle)),
+    KERNEL,
+  )
+}
+
 /**
  * Count `person`'s sign-up, once they are everything one is: somebody with an
  * address or a number, a space of their own (`started`) and an `arrived`. The

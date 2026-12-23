@@ -2583,7 +2583,7 @@
         "agent": {
           "$id": "urn:uuid:43c181f9-e063-493b-bc19-73001cfccfec",
           "type": "string",
-          "description": "The user agent of the browser an ad's click brought, for what the ad's network is told when they sign up, and gone once it is.",
+          "description": "The user agent of the browser an ad's click brought, for what the ad's network is told when they sign up, gone once it is, or a day after they first came in without a sign-up.",
           "stamped": true
         },
         "clicked": {

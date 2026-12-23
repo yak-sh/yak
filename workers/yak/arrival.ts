@@ -340,7 +340,8 @@ export type Door =
  * it (`arrived`), from the door, the arrival their browser carried, if any,
  * and the assistant, inviter or app the door names. `agent` is their browser's
  * user agent, kept when an ad's click brought them, for what the ad network
- * is told once they sign up (`joinedBy`). */
+ * is told if they sign up (`joinedBy`): for a day at most (arrivals.ts
+ * `forgotten`). */
 export type Arrived = {
   at: string
   door: Door
