@@ -381,7 +381,7 @@ grants one the space already has. What app builders read is the guide's
   (a request signature, SigV4). Only a pasted key shared by everyone
   may be direct.
 - `secret_set`, `secret_list` and `secret_remove` keep a key of an app's own
-  (workers/yak/connection-tools.ts): `secret_set` makes a direct connection
+  (packages/connections/link-tools.ts): `secret_set` makes a direct connection
   named for the binding. At a terminal they are `yak secret set <name> --app
   <space/app>`, `yak secret list --app` and `yak secret remove <name> --app`,
   the value pasted at a hidden prompt or piped in. `app_secret_set`,
