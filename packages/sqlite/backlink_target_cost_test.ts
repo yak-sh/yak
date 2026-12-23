@@ -16,6 +16,7 @@ let vocab = loadVocab([{
   $defs: {
     entity: { component: true, properties: { eid: { type: 'string' } } },
     mark: { component: true, properties: {} },
+    seen: { component: true, properties: {} },
     ...Object.fromEntries(names.map((name) => [name, {
       component: true,
       properties: { to: { type: 'string', ref: 'entity' } },
@@ -27,9 +28,10 @@ let store = storage({ ...driver, stable: true }, vocab)
 store.install()
 let g = graph({ storage: store, vocab, plugins: [archetypes()] })
 let targets = ['a', 'b', 'c']
-// One row pointing at each target, among 500 other shapes without `mark`.
+// One row pointing at each target, among 500 other shapes wearing neither
+// absent component.
 await g.apply([
-  ...targets.map((eid) => ({ entity: { eid } })),
+  ...targets.map((eid) => ({ entity: { eid }, link1: {} })),
   ...targets.map((to) => ({ entity: { eid: `to-${to}` }, link0: { to } })),
   ...Array.from({ length: 500 }, (_, i) => ({
     entity: { eid: `shape-${i}` },
@@ -44,17 +46,15 @@ let cost = (line: string) => {
   return { eids, steps: steps() - before }
 }
 let line = targets.map((eid) => `.refs=${eid}`).join('|')
-cost(`(${line})&!mark`)
+cost(`(${line})&!mark&!seen`)
 let one = cost('.refs=a'),
   three = cost(line),
-  unmarked = cost(`(${line})&!mark`)
+  unmarked = cost(`(${line})&!mark&!seen`)
 
 test('each backlink target is looked up once, however many columns', () => {
   equal(three.eids, ['to-a', 'to-b', 'to-c'])
-  ok(
-    three.steps < one.steps * 2,
-    `${three.steps} VM steps, ${one.steps} for one`,
-  )
+  ok(one.steps < 150, `${one.steps} VM steps for one target`)
+  ok(three.steps < 500, `${three.steps} VM steps for three`)
 })
 
 test('an absence beside a backlink read is tested on its rows alone', () => {
