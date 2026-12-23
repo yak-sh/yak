@@ -55,6 +55,7 @@ import { START } from './newcomer.ts'
 import { quoted } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
 import { DRAWN, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
+import { docFile } from '../../plugins/yaks-app/files.ts'
 import { page as galleryPage } from './gallery.ts'
 import { INTEGRATIONS, page as integrationsPage } from './integrations.ts'
 import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
@@ -89,6 +90,10 @@ let texts = new Map<string, string>([
     Deno.readTextFileSync(
       new URL('../../packages/platform/home/layout.css', import.meta.url),
     ),
+  ],
+  [
+    'docs/technical.md',
+    Deno.readTextFileSync(docFile('/docs/technical.md')),
   ],
 ])
 let read = (name: string): string => {
@@ -129,9 +134,7 @@ let pages = [
 ]
 
 let branded = [...pages, 'style-guide.html']
-for (
-  let name of [...branded, 'style.css', 'connector.svg', 'docs/technical.md']
-) {
+for (let name of [...branded, 'style.css', 'connector.svg']) {
   read(name)
 }
 for (let name of branded) parsed(name)
