@@ -784,6 +784,7 @@ export let connector: Config = {
     'yak/member',
     'yak/app-roles',
     '@yaks/domains',
+    'yak/credentials',
   ],
 }
 

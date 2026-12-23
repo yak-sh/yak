@@ -151,7 +151,7 @@ let ROWS: Row[] = [
     recover: (ctx, args) => recover(ctx, 'sandbox_shell', shellArgs(args)),
   },
   // The secret tools under the names they were listed with, before they
-  // became secret_set, secret_list and secret_remove (connection-tools.ts):
+  // became secret_set, secret_list and secret_remove (@yaks/connections/space-tools):
   // the same arguments, answered by the same code.
   {
     name: 'app_secret_set',

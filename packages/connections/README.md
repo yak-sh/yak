@@ -1193,6 +1193,10 @@ page where one is added. yaks.app lists them as the plugin `yak/connections`.
   keeps, and `connection_lend` lends one to the app's installed copies.
 - `secret_set`, `secret_list` and `secret_remove` keep a key an app's worker
   reads as itself, under the name given.
+- `integration_list` searches the integration directory, and `integration_set`
+  describes or lists a custom integration its space made.
+- `integration_publish` lists an app as a service, and `service_connect`
+  connects the caller to the operations of one they choose.
 - `search_stats`, `search_inspect` and `search_sitemap` read a site's Google
   Search numbers, ask whether a page is indexed and submit a sitemap, through
   the caller's `google-search-console` connection.

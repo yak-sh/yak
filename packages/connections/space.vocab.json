@@ -261,6 +261,152 @@
       "required": [
         "site"
       ]
+    },
+    "service_connect": {
+      "tool": true,
+      "role": "viewer",
+      "destructive": false,
+      "idempotent": true,
+      "title": "Connect selected app service operations",
+      "step": {
+        "doing": "Connecting an app's service…",
+        "done": "Connected an app's service"
+      },
+      "description": "Connect an app to selected operations of a published app service, as the signed-in person. This grants those operations only, never merchant store membership. Pass an empty operations list to revoke the connection. Purchases still require checkout or the payer's explicit purchase authority.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string",
+          "description": "the stable service app id from integration_list"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the selected service commands; an empty list revokes this connection"
+        }
+      },
+      "required": [
+        "app",
+        "service",
+        "operations"
+      ]
+    },
+    "integration_publish": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Publish an app service",
+      "step": {
+        "doing": "Listing the service of %{app} in the directory…",
+        "done": "Listed the service of %{app} in the directory"
+      },
+      "description": "Publish the app's service commands in the integration directory. A declared command opts in with service: {pricing: \"its pricing terms\"}. The listing exposes its description, input schema, revision and permission floor from the current app release. Only an owner publishes it. listed: false withdraws discovery and preserves customer orders and connections.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "the service name people see"
+        },
+        "tagline": {
+          "type": "string",
+          "description": "what the service does"
+        },
+        "description": {
+          "type": "string",
+          "description": "the service and its selling terms"
+        },
+        "listed": {
+          "type": "boolean",
+          "description": "publish, or withdraw discovery while preserving orders and connections"
+        }
+      },
+      "required": [
+        "app",
+        "listed"
+      ]
+    },
+    "integration_set": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Describe or list a custom integration",
+      "step": {
+        "doing": "Describing a service you added…",
+        "done": "Described a service you added"
+      },
+      "description": "Change what a custom integration this space made says about itself: its title, a one-line tagline, its https site, and instructions, markdown for a person and the agent helping them on how to get its key (where to sign up, which page issues the key, what to paste). Only an owner of the space may do this, and only for an integration this space made with store_connection_need; a built one is the platform's. An empty value clears it. Where its key may be sent is named with store_connection_need, and is fixed once a key is saved. The instructions show beside every connection needing that key, on each space's connections page and on the page where a person connects their own, and in store_connection_need and store_connection_list answers. listed: true puts it in the integration directory at https://yaks.app/integrations, apart from any app, where anyone may find it and add it to a space of theirs with their own key; listed: false takes it out. Nobody reviews a listing. browser enrolls the service's website sign-in for the space's hosted browser, for an integration whose fields are username and password: its pages, login form, code step and signed-in page, as data; browser_start then signs in with the saved connection. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "integration": {
+          "type": "string",
+          "description": "a custom integration this space made, by name, as store_connection_list names it"
+        },
+        "title": {
+          "type": "string",
+          "description": "what a person calls the service, as its maker writes it"
+        },
+        "tagline": {
+          "type": "string",
+          "description": "one line saying what the service is"
+        },
+        "site": {
+          "type": "string",
+          "description": "the service's https address on the web"
+        },
+        "image": {
+          "type": "string",
+          "description": "a public HTTPS icon URL, fetched and stored by yaks.app"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "how a person gets its key, in markdown, written for them and the agent helping them: where to sign up, which page issues the key, what to paste"
+        },
+        "browser": {
+          "type": "object",
+          "description": "how the space's hosted browser signs in to the service's website with the integration's username and password fields; an empty object clears it. {origin: \"https://www.example.com\", pages: [\"/orders\", \"/orders/*\"] (paths a run may open, * one segment), login: {path, form, submit, username, password, button} (the sign-in page, its form's selector, the path it posts to, and its fields' and button's selectors), challenge: {path, submit, field?, button?} (where an emailed or texted code is typed, sent with browser_act {kind:\"code\"}), signedIn: {path, marker, cookies} (a page and a selector showing it is signed in, and the session cookie names kept, or [\"*\"] for every secure one)}. Its origin and sign-in addresses must be among the integration's hosts"
+        },
+        "listed": {
+          "type": "boolean",
+          "description": "true lists it in the integration directory at yaks.app/integrations, where anyone may find it and add it to a space of theirs with their own key; false takes it out"
+        }
+      },
+      "required": [
+        "integration"
+      ]
+    },
+    "integration_list": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Search the integration directory",
+      "step": {
+        "doing": "Looking for a service to connect…",
+        "done": "Looked for a service to connect"
+      },
+      "description": "Find an outside service a yaks app can call, in the integration directory at https://yaks.app/integrations: every service in the host catalog, and every one a space added and listed. Pass the words the person used, or none for all. Search includes service descriptions, integration access and limits, categories and docs. Each result includes those descriptions, homepage and documentation links, how it connects and whether its catalog entry is unchecked. It also says the hosts its key is only ever sent to, how to get the key (written for the person and for you, to walk them through it) or that they sign in instead, and how to add it: store_connection_need with its name in a space of theirs, or the connections page the result links. It works signed out too: the directory is public. Documentation: https://yaks.app/docs/code.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "what to look for, in the words the person used: matched against each service's name, title, summary, description, integration details, docs, categories, site, hosts and instructions"
+        }
+      }
     }
   }
 }

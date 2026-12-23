@@ -9,6 +9,7 @@ import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { aimed } from '@yaks/platform/aim'
+import type { Reach as Crediting } from '@yaks/platform/credential-tools'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { vaulted } from '@yaks/platform/vault'
 import { refuse } from '@yaks/tools/arguments'
@@ -23,13 +24,18 @@ import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
 import { domainReach } from './domain-reach.ts'
+import { integrationsReach } from './connection-tools.ts'
+import { declarationOf } from './declaration.ts'
 import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
 import { peopleReach } from './people-reach.ts'
+import { workerKey } from './platform-keys.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
 import { titling, vouched } from './session.ts'
 import { meta } from './speaks.ts'
 import {
+  admin,
+  asCaller,
   type Ctx,
   inApp,
   inSpace,
@@ -44,6 +50,7 @@ type Reaches =
   & Reach
   & Connecting
   & Serving
+  & Crediting
   & ReturnType<typeof peopleReach>
   & ReturnType<typeof domainReach>
 
@@ -70,6 +77,18 @@ export let reachOf = (ctx: Ctx): Reaches => ({
       who,
       graph,
       acting: ctxOf(ctx.env, who),
+      offersService: async () =>
+        Object.values((await declarationOf(ctx.env, space, app)).tools)
+          .some((t) => t.service && t.discoverable !== false),
+      connectService: async (service, operations) =>
+        await (await import('./service-call.ts')).connectService(
+          ctx.env,
+          ctx.dir,
+          { space, app },
+          who,
+          service,
+          operations,
+        ),
       uploads: async () => {
         let denied = await belowFloor(ctx.env, space, app, who)
         if (denied) throw refuse('access', denied.message)
@@ -79,7 +98,10 @@ export let reachOf = (ctx: Ctx): Reaches => ({
       },
     }
   },
-  space: (args, write) => inSpace(ctx, args, write),
+  space: async (args, write) => {
+    let at = await inSpace(ctx, args, write)
+    return { ...at, acting: ctxOf(ctx.env, at.who) }
+  },
   directory: {
     query: (line, opts) => meta(ctx.env).query(line, opts),
     apply: (bundles, headers, opts) =>
@@ -94,6 +116,23 @@ export let reachOf = (ctx: Ctx): Reaches => ({
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),
   },
   servers: serversReach(ctx),
+  integrations: integrationsReach(ctx),
+  platform: async () => {
+    let { who, env } = ctx
+    if (
+      !who || who.via == 'grant' || who.space || who.spaceEid ||
+      !await admin(ctx)
+    ) {
+      throw refuse('access', 'Platform admin sign-in required')
+    }
+    if (!vaulted(env)) {
+      throw refuse('vault', 'The platform vault is unavailable')
+    }
+    return {
+      acting: ctxOf(env, asCaller(ctx, 'owner')),
+      worker: (name) => workerKey(env, name),
+    }
+  },
   attachment: (space, id) => openedAttachment(ctx.env, space, id),
 })
 

@@ -524,7 +524,6 @@ import type { Need } from '@yaks/platform/operator-route'
 import { read } from '@yaks/yaml'
 import { viewsTools } from './views-tools.ts'
 import { carried, rebind } from './connections.ts'
-import { connectionTools } from './connection-tools.ts'
 import { attachTools } from './attach-tools.ts'
 import { mergeTools } from './merge-tools.ts'
 import { background, caught } from '@yaks/workerd/defects'
@@ -9799,7 +9798,6 @@ export let TOOLS: Tool[] = [
   ...connectorTools,
   ...uploadTools.map(worded),
   ...viewsTools,
-  ...connectionTools,
   ...attachTools,
   ...mergeTools,
   ...numberTools.map(worded),

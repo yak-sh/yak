@@ -4136,6 +4136,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/browser@0.2.43",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
@@ -5606,6 +5607,7 @@
             "npm:@yaks/names@0.2.43",
             "npm:@yaks/native@0.2.43",
             "npm:@yaks/notify@0.2.43",
+            "npm:@yaks/openai@0.2.43",
             "npm:@yaks/passkey@0.2.43",
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",

@@ -67,7 +67,7 @@ let behind = (i: Listed) =>
     : 'Listed by its owner, not reviewed by yaks.app'
 
 /** What an agent is told of an entry, the phrases a card shows. */
-let rated = (i: Rated) => [behind(i), ...reputed(i.reputation)]
+export let rated = (i: Rated) => [behind(i), ...reputed(i.reputation)]
 
 /** Where a person adds an integration to a space of their own: their
  * connections page, offering it. */
@@ -211,47 +211,3 @@ export let page = async (all: Rated[], env: Host = {}) =>
       ),
     ),
   )
-
-/** What `integration_list` answers: each entry found, with how to get its key
- * and how to add it. */
-export let said = (all: Rated[], words: string, env: Host = {}) =>
-  all.length
-    ? all.map((i) =>
-      [
-        `${i.title || i.name} (integration: '${i.name}')${
-          i.tagline ? `: ${i.tagline}` : ''
-        }`,
-        `  ${rated(i).join('; ')}`,
-        i.description ? `  service: ${i.description}` : '',
-        i.details ? `  integration: ${i.details}` : '',
-        i.site ? `  site: ${i.site}` : '',
-        i.docs ? `  docs: ${i.docs}` : '',
-        i.api?.docs ? `  API reference: ${i.api.docs}` : '',
-        i.categories?.length ? `  categories: ${i.categories.join(', ')}` : '',
-        i.connects ? `  connects: ${i.connects}` : '',
-        i.broker ? `  through: ${i.broker.name}` : '',
-        i.unchecked
-          ? '  unchecked: this catalog entry has not been verified'
-          : '',
-        i.service
-          ? `  app: ${i.service.app}; selected operations only, no store membership`
-          : `  its key is only ever sent to ${i.hosts.join(', ') || 'no host'}`,
-        i.service
-          ? '  connect selected operations; purchases require checkout or explicit purchase authority'
-          : keyed(i)
-          ? i.instructions
-            ? `  how to get the key:\n${
-              i.instructions.split('\n').map((l) => `    ${l}`).join('\n')
-            }`
-            : '  connected with a key the person pastes'
-          : `  connected by signing in to ${i.title || i.name}`,
-        `  add it: store_connection_need(app, integration: '${i.name}', why) in ` +
-        `a space of theirs, or ${addAt(env, i.name)}`,
-      ].filter(Boolean).join('\n')
-    ).join('\n\n') +
-      `\n\nThe whole directory is at ${url(env, INTEGRATIONS.path)}.`
-    : words
-    ? `No integration in the directory matches "${words}". A service nobody ` +
-      'listed is still usable: store_connection_need with its name and the ' +
-      'hosts its key may be sent to makes one.'
-    : 'Nothing is listed in the integration directory yet.'

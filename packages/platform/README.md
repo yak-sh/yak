@@ -136,6 +136,10 @@ roles as its owner reads and changes them.
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.
 
+`platform_connection_import` (plugin `yak/credentials`) moves a provider key the
+host itself spends from into the connection that serves it. Its `reach` is
+`platform()`, which admits only the platform's admin.
+
 ## Rows from a CSV
 
 `sheet(file, text, {as, props, map})` (`@yaks/platform/csv`) reads a CSV as one

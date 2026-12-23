@@ -361,6 +361,8 @@
     "./tool-reach": "./tool-reach.ts",
     "./library-vocab": "./library-vocab.ts",
     "./library-tools": "./library-tools.ts",
+    "./credential-vocab": "./credential-vocab.ts",
+    "./credential-tools": "./credential-tools.ts",
     "./document-local": "./document-local.ts",
     "./document-ocr": "./document-ocr.ts",
     "./document-index": "./document-index.ts",
@@ -718,7 +720,8 @@
     "@yaks/d1": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/tunnel": "0.2.43",
-    "@yaks/mcp-client": "0.2.43"
+    "@yaks/mcp-client": "0.2.43",
+    "@yaks/openai": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

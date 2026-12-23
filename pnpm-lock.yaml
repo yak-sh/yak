@@ -1558,6 +1558,9 @@ importers:
 
   packages/connections:
     dependencies:
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -4887,6 +4890,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/openai':
+        specifier: 0.2.43
+        version: link:../openai
       '@yaks/passkey':
         specifier: 0.2.43
         version: link:../passkey
