@@ -27,6 +27,7 @@ import {
 import { writes } from '@yaks/member'
 import { EID } from '@yaks/tools/arguments'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
+import type { Acted, Acting } from './updates-act.ts'
 import { type Snooze, snoozeUntil } from '@yaks/wake/snooze'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Role, Space } from './directory-types.ts'
@@ -64,8 +65,9 @@ export type Desk<W extends Reader = Reader> = {
   ) => Promise<{ updates: Update[]; waiting: number }>
   /** How many of those wait on them. */
   count: (space: Space, who: W) => Promise<number>
-  /** What they do with one, in a space's Operator store. */
-  operator: (space: Space, who: W, args: unknown) => Promise<unknown>
+  /** What they do with one, in a space's Operator store; a refusal is
+   * thrown as a `CallError`, its words for them to read. */
+  act: (space: Space, who: W, acting: Acting) => Promise<Acted>
   /** The offers and requests the platform holds for them in a space, the
    * answered ones too where `history`, with each proposal's files where
    * `files`. */
@@ -237,9 +239,9 @@ let markSeen = <W extends Reader>(
     let seen = read[i].cards.filter((u) => u.unread && drawn.has(u.eid))
       .map((u) => u.eid)
     return seen.length &&
-      desk.operator(space, who, { seen }).catch((error) =>
-        caught(error, { request: 'updates seen', space: space.slug })
-      )
+      desk.act(space, who, { update: space.eid, act: 'seen', seen }).catch((
+        error,
+      ) => caught(error, { request: 'updates seen', space: space.slug }))
   })).then(() => {})
   background(marked)
   return marked
@@ -399,16 +401,24 @@ let commitAction = async <W extends Reader>(
       }
     }
     case 'dismiss':
-      await desk.operator(space, who, { dismiss: target })
+      await desk.act(space, who, { update: target, act: 'dismiss' })
       return { label: 'Dismissed' }
     case 'snooze':
-      await desk.operator(space, who, { snooze: target, until: answer })
+      await desk.act(space, who, {
+        update: target,
+        act: 'snooze',
+        until: answer,
+      })
       return { label: 'Snoozed' }
     case 'unsnooze':
-      await desk.operator(space, who, { unsnooze: target })
+      await desk.act(space, who, { update: target, act: 'unsnooze' })
       return { label: 'Back in Updates' }
     case 'choose':
-      await desk.operator(space, who, { choose: target, choice: answer })
+      await desk.act(space, who, {
+        update: target,
+        act: 'choose',
+        choice: answer,
+      })
       return { label: 'Answer sent' }
     case 'seen':
       await updatesOf(desk, space, who, true)
@@ -419,11 +429,12 @@ let commitAction = async <W extends Reader>(
     case 'reply': {
       // Words about an update go on in its chat; words that answer what a
       // stranger's conversation raised stay in Updates.
-      let { request } = await desk.operator(space, who, {
-        reply: target,
+      let { request } = await desk.act(space, who, {
+        update: target,
+        act: 'reply',
         say: answer,
         id,
-      }) as { request?: string }
+      })
       return request
         ? { label: 'Sent', href: chatPath(space.slug, request) }
         : { label: 'Answer sent' }

@@ -21,7 +21,8 @@ import {
   updatesFound,
   updatesRead,
 } from '@yaks/platform/updates-read'
-import { operatorDoor, storeQuery } from './build-door.ts'
+import { storeApply, storeQuery } from './build-door.ts'
+import { actedOf, updateAct } from '@yaks/platform/updates-act'
 import { browserImmutable } from '@yaks/platform/kept'
 import { PICTURES } from '@yaks/session/conversation'
 import { attachmentKey } from '@yaks/platform/attachment-key'
@@ -62,8 +63,14 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
       if (!row) throw new Error('The Operator answered no Updates count')
       return waitingFrom(row).count
     },
-    operator: (space, who, args) =>
-      operatorDoor(env, space, who, 'updates', args),
+    act: async (space, who, acting) => {
+      let acted = actedOf(
+        await storeApply(env, space, who, [updateAct(acting)]),
+      )
+      let { refused } = acted
+      if (refused) throw new CallError(refused.code, refused.message)
+      return acted
+    },
     requests: async (space, who, history, files) =>
       (await Promise.all([
         transferUpdates(dir(), space, who, history),
