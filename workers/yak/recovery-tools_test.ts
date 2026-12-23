@@ -637,7 +637,8 @@ test('graph_query gives a working rewrite for person.email and qualifies session
       "graph_query: .session is a component in the space's Operator store",
     ),
   )
-  ok(session.message.includes("self: true to graph_query with q: '.session'"))
+  ok(session.message.includes('self: true'))
+  ok(session.message.includes("q: '.session'"))
   for (let field of ['support.session', 'tool_refusal.session']) {
     let corrected = `.${field}&.limit=1`
     ok(session.message.includes(corrected), session.message)

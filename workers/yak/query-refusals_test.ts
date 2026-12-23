@@ -428,7 +428,8 @@ test('graph_query refusals in a checks app speak its words', async () => {
       '.draft_conflict',
       ".draft_conflict is a component in the space's Operator store",
     )
-    assertStringIncludes(conflict.message, 'add self: true to graph_query')
+    assertStringIncludes(conflict.message, 'self: true')
+    assertStringIncludes(conflict.message, "q: '.draft_conflict'")
 
     let page = (q: string) =>
       k.at(
