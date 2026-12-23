@@ -18,6 +18,7 @@ let durableMethods = [
   'open',
   'accept',
   'enter',
+  'billed',
   'timed',
   'turn',
 ] as const

@@ -55,6 +55,7 @@ import {
   id,
   tally,
 } from './profile.ts'
+import type { Sample } from './sql.ts'
 
 /** Rows read and written, as a meter adds them up ({@link Ceiling.metered}). */
 export type Rows = { read: number; written: number }
@@ -293,6 +294,9 @@ export type Ceiling = {
    * one piece of the object's work spent, apart from what the object ran
    * meanwhile. Free and taken statements count too; nothing is kept. */
   metered: <T>(body: () => T, into: Meter) => T
+  /** Have `hear` told each statement that wrote rows from now on, free and
+   * taken ones too (`./bill.ts`). */
+  wrote: (hear: (sample: Sample) => void) => void
   /** Run statements a stopped object must still take: `body`'s own, and
    * those of the work it awaits until it settles. What they cost is told,
    * and stops nothing. */
@@ -449,6 +453,8 @@ export let ceiling = (
   let taken = () => freed() && freeing.getStore()?.taken == true
   // The meters the running work counts into, innermost last.
   let metering = new AsyncLocalStorage<Meter[]>()
+  // Who hears each statement that wrote (`wrote`).
+  let heard: ((sample: Sample) => void) | undefined
   // Every row this instance's statements counted (`counted`).
   let total: Rows = { read: 0, written: 0 }
   // The lane whose work is running, as `free` knows its own.
@@ -631,11 +637,12 @@ export let ceiling = (
     // read 455k rows in small statements named none (bug 39d70e26). The
     // windows still name only those of NAMED rows or more.
     let big = rowsRead + rowsWritten >= NAMED
-    let shaped = big ||
+    let shaped = big || !!heard && rowsWritten > 0 ||
         rowsRead + rowsWritten > 0 && meters.some((m) => m.shapes)
       ? shape()
       : ''
     let named = big ? shaped : ''
+    if (rowsWritten > 0) heard?.({ shape: shaped, rowsRead, rowsWritten })
     let cost: Cost = { calls: 1, rowsRead, rowsWritten }
     let tell: [Scan | Runaway, Told][] = []
     let charged = !freed(), moved = false
@@ -801,6 +808,9 @@ export let ceiling = (
       return settled(work, () => laning.run(work, body), () => {
         if (work.spent) remember()
       })
+    },
+    wrote: (hear) => {
+      heard = hear
     },
     metered: (body, into) =>
       metering.run([...metering.getStore() ?? [], into], body),

@@ -46,6 +46,7 @@ export let DURABLE = [
   'open',
   'accept',
   'enter',
+  'billed',
   'timed',
   'turn',
 ] as const

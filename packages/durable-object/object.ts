@@ -61,6 +61,7 @@ import {
   type Options as Limits,
   stopped,
 } from './ceiling.ts'
+import { type Bill, billing } from './bill.ts'
 import { type Keys, keys } from './keys.ts'
 import {
   type Hibernation,
@@ -130,6 +131,9 @@ export type Spec = {
   around?<T>(entry: string, work: () => Promise<T>): Promise<T>
   /** How the object's event loop is timed while it runs anything (`LAG`). */
   lag?: Lag
+  /** Hears what the object's written rows were spent on (`./bill.ts`);
+   * logged as `yak durable writes` by default. */
+  billed?(bill: Bill): unknown
 }
 
 /** While an object runs an entry or an alarm work, a timer is set every
@@ -214,6 +218,17 @@ export class Durable {
   #seen = 0
   // What ended since the timer was last heard, the latest last.
   #ended: string[] = []
+  // What its written rows were spent on.
+  #bill = billing((bill) => {
+    try {
+      this.spec.billed ? this.spec.billed(bill) : console.info(
+        'yak durable writes',
+        JSON.stringify({ object: this.ctx.id?.name, ...bill }),
+      )
+    } catch (e) {
+      this.spec.report(e, 'bill')
+    }
+  })
 
   /** Without a `spec`, the object asks its `specify()` for one. */
   constructor(ctx: State, spec?: Spec) {
@@ -238,10 +253,13 @@ export class Durable {
    * object's) names its ceiling first, with `this.ceiling` at the end of its
    * constructor: every driver counts against the ceiling made first. */
   get ceiling(): Ceiling {
+    if (this.#ceiling) return this.#ceiling
     let named = this.spec.ceiling
-    return this.#ceiling ??= named
+    let made = this.#ceiling = named
       ? bounded(this.ctx.storage, { refuse: true, ...named })
       : bounded(this.ctx.storage)
+    made.wrote(this.#bill.count)
+    return made
   }
 
   /** The object's async key-value storage, each call counted against its
@@ -317,6 +335,11 @@ export class Durable {
     return this.#around(name, work)
   }
 
+  /** Work of the subclass's own, `name` to the bill of the rows it writes. */
+  protected billed<T>(name: string, work: () => T | Promise<T>): Promise<T> {
+    return this.#bill.run(name, work)
+  }
+
   #around<T>(entry: string, work: () => Promise<T>): Promise<T> {
     let around = this.spec.around
     return this.#timed(entry, () => around ? around(entry, work) : work())
@@ -330,7 +353,7 @@ export class Durable {
     isolate.add(doing)
     this.#time()
     try {
-      return await work()
+      return await this.#bill.run(name, work)
     } finally {
       this.#late()
       this.#running.delete(doing)

@@ -417,6 +417,11 @@ answers from `specify()` where the spec names the subclass's own members:
   clock. It is `heard` with what the object was running meanwhile, each by how
   long it had run, and the entries and works that ended since, and logged as
   "yak durable lag" by default: the entry or work that held a request waiting.
+- `billed(bill)` hears what the object's written rows were spent on, each time
+  they pass a thousand (`./bill.ts` `EVERY`): the entries and works that wrote
+  the most, and the statements of each by shape, with no values. It is logged as
+  "yak durable writes" by default. A subclass names work of its own with
+  `this.billed(name, work)`; rows go to the innermost name.
 
 Every entry opens first and wakes the sockets the object inherited: `fetch`,
 `alarm`, a socket's frame, and the subclass's own, `enter(name, work)`, which

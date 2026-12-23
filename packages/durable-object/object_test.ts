@@ -7,6 +7,7 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { tick } from './alarm.ts'
 import { Durable, type Opened, running, type Spec } from './object.ts'
+import type { Bill } from './bill.ts'
 import { Stopped } from './ceiling.ts'
 import { durable } from './testing.ts'
 
@@ -308,4 +309,34 @@ test('what the isolate runs names each object’s entry until it ends', async ()
   release()
   await answer
   assertEquals(running().filter((r) => r.object == 'jeff'), [])
+})
+
+test('an object says which work and statement wrote its rows', async () => {
+  let said: Bill[] = []
+  let { made } = object({
+    open: (o) =>
+      Promise.resolve({
+        serve: () => {
+          o.ceiling.count({
+            shape: () => 'insert "note"',
+            rowsRead: 0,
+            rowsWritten: 600,
+            returned: 0,
+          })
+          return new Response('ok')
+        },
+      }),
+    billed: (bill) => said.push(bill),
+  })
+  await get(made)
+  assertEquals(said, [])
+  await get(made)
+  assertEquals(said, [{
+    rowsWritten: 1200,
+    work: [{
+      name: 'GET /',
+      rowsWritten: 1200,
+      statements: [{ shape: 'insert "note"', calls: 2, rowsWritten: 1200 }],
+    }],
+  }])
 })

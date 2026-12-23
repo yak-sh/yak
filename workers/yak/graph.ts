@@ -4698,7 +4698,7 @@ export class Store extends Durable {
     doing.entry = entry
     if (about) doing.about = about
     try {
-      return await this.#doing.run(doing, run)
+      return await this.#doing.run(doing, () => this.billed(what, run))
     } finally {
       this.#lately.end(doing, this.#now())
     }
