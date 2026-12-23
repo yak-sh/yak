@@ -37,7 +37,11 @@ export let usedApps = (apps: Shared[], apex: string): Kids =>
       )
       : empty(
         'No apps yet',
-        h('p', null, 'Apps you sign in to are listed here.'),
+        h(
+          'p',
+          null,
+          'An app is listed here once you do something in it, such as placing an order.',
+        ),
       ),
   )
 
