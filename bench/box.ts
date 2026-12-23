@@ -167,7 +167,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
       name: 'box',
       metric: 'median-of-round-medians',
       workload: JSON.stringify([
-        2,
+        3,
         f.base ?? 'unpinned',
         f.show,
         ...(door ? ['door-v1'] : []),
@@ -185,7 +185,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
             ...commands(f),
           ]
           let once = (argv: string[] | null) =>
-            argv ? yak(argv) : timed([`${ROOT}bench/box-lib.ts`])
+            argv ? yak(argv) : timed([`${ROOT}bench/box-empty.ts`])
           for (let [, argv] of list) await once(argv)
           for (let i = 0; i < f.runs; i++) {
             for (let [name, argv] of list) {

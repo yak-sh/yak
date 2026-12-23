@@ -65,6 +65,10 @@ import { startCommand } from './start.ts'
 import { feedbackCommand } from './feedback.ts'
 import { gitCredentialCommand } from './git-credential.ts'
 
+// The entry point uses the same loaded modules to drain on interruption.
+export { closeAccounts }
+export { close, cut, stop } from './held.ts'
+
 /** The platform this command talks to when it opens no graph of its own. */
 export let HOST = 'yaks.app'
 

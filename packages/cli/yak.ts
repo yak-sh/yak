@@ -110,11 +110,7 @@ export let start = async (argv: string[]): Promise<void> => {
     let { library } = await importing(new URL('bin/sqlite.ts', root).href)
     Deno.env.set('YAK_SQLITE_PATH', await library())
   }
-  let [{ closeAccounts }, held, { main }] = await Promise.all([
-    import('./accounts.ts'),
-    import('./held.ts'),
-    import('./main.ts'),
-  ])
+  let { main, closeAccounts, close, cut, stop } = await import('./main.ts')
   let ran = main(argv)
   // A web leaves once a newer one of its role is ready, as a worker does
   // (./lifetime.ts): the peer its stop hook warmed gives way to the unit that
@@ -122,15 +118,15 @@ export let start = async (argv: string[]): Promise<void> => {
   let unwatch = () => {}
   if (ready && argv[0] == 'serve') {
     let { leaving } = await import('./lifetime.ts')
-    unwatch = leaving(ready, () => held.stop())
+    unwatch = leaving(ready, () => stop())
   }
   ran.then(unwatch, unwatch)
   wind.hold({
-    drain: () => held.stop() ? ran : undefined,
-    force: () => held.cut(),
+    drain: () => stop() ? ran : undefined,
+    force: () => cut(),
   })
   wind.done.then(async (code) => {
-    await held.close(code)
+    await close(code)
     await closeAccounts()
     await forget()
     system.exit(code)
