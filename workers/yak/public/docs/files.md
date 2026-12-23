@@ -71,9 +71,10 @@ version of one that exists.
   `drafts: [{files}, …]` writes two to four drafts for Options. Each entry's
   files are laid over the call's shared `files`. One entry is a plain write.
 - `app_files(app, op: 'list', draft)` names the paths the selected draft
-  changed, says when a release since it opened changed one of them too, and
-  lists every other open draft: who holds it, which paths, since when. Nothing
-  is locked.
+  changed, marks the ones it deleted, and names apart any it wrote that are the
+  same as live again. It says when a release since the draft opened changed one
+  of its paths too, and lists every other open draft: who holds it, which paths,
+  since when. Nothing is locked.
 - `app_deploy` releases one draft: the one named, else this conversation's, else
   your one open draft. Paths it did not change stay as live has them, and the
   other drafts stay open.
