@@ -333,6 +333,49 @@ export let pace = (
   return { gone, spent, under: gone + more - spent }
 }
 
+// A week's unused share is lost at its reset, so in its last day the points an
+// account is under pace count for more the less time is left to spend them.
+const DAY = 24 * 60 * 60_000
+
+// Fewer points than this lost at a reset are not worth moving work for.
+const LOST = 10
+
+/**
+ * What an account's points under pace weigh against another's: themselves
+ * until the last day of its week, then more in proportion as the time to
+ * spend them runs out. Points over pace never weigh more.
+ *
+ * ```ts
+ * import { pull } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let hour = 60 * 60_000
+ * equal(pull(30, 72 * hour), 30)
+ * equal(pull(30, 6 * hour), 120)
+ * equal(pull(-5, 6 * hour), -5)
+ * ```
+ */
+export let pull = (under: number, left: number): number =>
+  under > 0 && left > 0 ? under * Math.max(1, DAY / left) : under
+
+/**
+ * Whether an account is about to lose week it has not used: its week resets
+ * within a day and it is well under pace. Work goes there first, whatever the
+ * cheapest subscription for it is.
+ *
+ * ```ts
+ * import { expiring } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let hour = 60 * 60_000
+ * equal(expiring(77, 5 * hour), true)
+ * equal(expiring(77, 48 * hour), false)
+ * equal(expiring(4, 5 * hour), false)
+ * ```
+ */
+export let expiring = (under: number, left: number): boolean =>
+  left > 0 && left <= DAY && under >= LOST
+
 // The points of the week left to the operator on their own account while a
 // reset it holds counts as room.
 const RESERVE = 5
@@ -425,7 +468,8 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
 /**
  * Route automatic work on current, measured subscription capacity: the
  * account furthest under its weekly pace, a `last` one only after the rest;
- * small work goes to Codex first while it is under pace.
+ * small work goes to Codex first while it is under pace. An account about to
+ * lose unused week at its reset ({@link expiring}) comes before either.
  * Work nobody is waiting on waits while every account is over pace; only
  * `realtime` work (a person waiting: support, feedback, an outage) then takes
  * the one with the most room that spends no money, never a `paced` one. An
@@ -507,6 +551,18 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  *   })?.model
  * equal(cheap(30), 'luna')
  * equal(cheap(60), 'haiku')
+ * // A week about to reset unused is spent first, while its five hours last.
+ * let ending = (hours: number) =>
+ *   subscriptionRoute({
+ *     offers: small, accounts: both, grade: 'small', work: 'code', now,
+ *     readings: [
+ *       week('a', 0), { ...week('b', 20), resets: '2026-11-14T05:00:00Z' },
+ *       { ...week('b', hours), window: 300, resets: '2026-11-14T02:00:00Z' },
+ *       { ...week('c', 0), provider: 'codex' },
+ *     ],
+ *   })?.model
+ * equal(ending(40), 'haiku')
+ * equal(ending(95), 'luna')
  * ```
  */
 export let subscriptionRoute = ({
@@ -595,11 +651,20 @@ export let subscriptionRoute = ({
         }
         let used = Math.max(0, week.used - (fable ?? 0) * CAP)
         let more = weeks(a, week.used, now)
-        let under = elapsed(week.window, Date.parse(week.resets!), now) +
-          more - used
-        return [{ route, a: { ...a, last: a.last && !more }, under, more }]
+        let ends = Date.parse(week.resets!)
+        let under = elapsed(week.window, ends, now) + more - used
+        let left = ends - now
+        return [{
+          route,
+          a: { ...a, last: a.last && !more },
+          under,
+          more,
+          // A held reset is not lost with the week.
+          soon: expiring(under - more, left) ? 1 : 0,
+          pull: pull(under - more, left) + more,
+        }]
       })
-    ).sort((a, b) => cheap(b) - cheap(a) || b.under - a.under)
+    ).sort((a, b) => b.soon - a.soon || cheap(b) - cheap(a) || b.pull - a.pull)
   }
   let cheap = (r: { route: SubscriptionOffer }) =>
     r.route.runner == CHEAPEST[grade] ? 1 : 0
@@ -620,7 +685,7 @@ export let subscriptionRoute = ({
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
   if (!chosen) return
-  let { route, a, under, more } = chosen
+  let { route, a, under, more, soon } = chosen
   return {
     provider: route.provider,
     model: route.model,
@@ -628,7 +693,9 @@ export let subscriptionRoute = ({
     under: Math.round(under * 10) / 10,
     why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
       under > 0
-        ? `under its weekly pace${more ? ', counting a held reset' : ''}`
+        ? `under its weekly pace${more ? ', counting a held reset' : ''}${
+          soon ? ', its week about to reset' : ''
+        }`
         : chosen == kept
         ? 'over its weekly pace, where this session runs'
         : 'over its weekly pace, the most room of any account'
@@ -714,7 +781,8 @@ export let freed = (
 /**
  * Rank account headroom by weekly pace ({@link pace}), five-hour usage, and
  * work already assigned. Subtract five-hour usage and 20 points per assigned
- * run from half the points under weekly pace. A reset or unread five-hour
+ * run from half the points under weekly pace, which weigh more in the last day
+ * before the week resets ({@link pull}). A reset or unread five-hour
  * window counts as unused. A fresh or unread week starts with full headroom.
  * An account whose five hours are
  * spent or nearly so, or whose week is used up, goes after every account
@@ -817,6 +885,13 @@ export let freed = (
  *   under: 83,
  * })
  * equal(freest({ accounts: holding, readings: [week('a', 95), week('b', 50)], now, kept: ['a'] })?.full, true)
+ * // In a week's last hours its unused points outweigh more points elsewhere,
+ * // and runs already there.
+ * let ending = week('b', 60, '2026-11-14T05:00:00Z')
+ * equal(freest({
+ *   accounts: [accounts[0], { ...accounts[1], running: 2 }],
+ *   readings: [week('a', 0), ending], now,
+ * })?.account, 'b')
  * // The operator keeps the reserve even if the ordinary pace would permit it.
  * let nearEnd = Date.parse('2026-11-14T23:55:00Z')
  * equal(freest({ accounts: holding.slice(0, 1), readings: [week('a', 95, '2026-11-15T00:00:00Z')], now: nearEnd })?.full, true)
@@ -863,12 +938,14 @@ export let freest = (
     let used = hours && current(hours) ? hours.used : 0
     let running = a.running ?? 0
     let pace = weigh(a, week)
+    let left = week?.resets ? Date.parse(week.resets) - now : 0
     return {
       ...a,
       ...pace,
       used,
       running,
-      score: pace.under / 2 - used - running * RUN,
+      score: (pull(pace.under - pace.more, left) + pace.more) / 2 - used -
+        running * RUN,
       spent: spent(week, hours),
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
