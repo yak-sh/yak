@@ -5,6 +5,7 @@ import { ledgerOf } from './visit.ts'
 // letter and the home page's box, and a person's invite link (T-3445)
 // followed to the sign-in page and to the box, then one read listing them
 // since a time.
+import { type Row } from '@yaks/platform/directory-row'
 import { events } from './operator-event-probe.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
@@ -27,7 +28,6 @@ import { REFERRAL } from '@yaks/platform/referral-link'
 import { COOKIE } from '@yaks/platform/token'
 import { START } from './newcomer.ts'
 import { meta } from './speaks.ts'
-import type { Row } from './directory.ts'
 import { monthOn } from '@yaks/platform/referral-reward'
 import { friendsOf } from './friend-reads.ts'
 import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'

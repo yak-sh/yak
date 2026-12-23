@@ -1,5 +1,6 @@
 // Request admission follows the directory snapshot without moving behind a
 // revision this app already accepted. Hosts supply persistence and transactions.
+import { type Row } from '@yaks/platform/directory-row'
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
@@ -16,7 +17,7 @@ import {
   type Vouch,
   vouchOf,
 } from '@yaks/platform/app-authority'
-import { appAbout, directory, type Row } from './directory.ts'
+import { appAbout, directory } from './directory.ts'
 import { STATIC_QUERY } from '@yaks/platform/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
 import { inFlight } from './lib/shared.ts'

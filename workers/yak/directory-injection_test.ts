@@ -1,8 +1,9 @@
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { CallError } from '@yaks/tools/errors'
-import { directoryRows, type Row, walkTo } from './directory.ts'
+import { directoryRows, walkTo } from './directory.ts'
 import { platformVocab } from './vocab.ts'
 
 let ids = Array.from({ length: 12 }, () => crypto.randomUUID())

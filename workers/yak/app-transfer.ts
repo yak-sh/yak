@@ -1,3 +1,4 @@
+import { type Row } from '@yaks/platform/directory-row'
 import {
   type Answer,
   answers,
@@ -17,7 +18,6 @@ import {
   directory,
   fetch,
   idOf,
-  type Row,
   type Walk,
   walkTo,
 } from './directory.ts'

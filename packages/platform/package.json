@@ -494,6 +494,8 @@
     "./door": "./door.ts",
     "./meta": "./meta.ts",
     "./directory-types": "./directory-types.ts",
+    "./directory-row": "./directory-row.ts",
+    "./census": "./census.ts",
     "./directory-view": "./directory-view.ts",
     "./stamps": "./stamps.ts",
     "./operator-name": "./operator-name.ts",

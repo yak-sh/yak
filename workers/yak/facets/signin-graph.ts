@@ -24,6 +24,7 @@
 // stand by the hooks that ask what a delete takes (graph.ts's serving fence,
 // pages-graph.ts `quietened`), and its counts are checked by the core's
 // `$was` like any caller's.
+import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import { type Line, line } from '@yaks/query'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { suppliedName } from '@yaks/platform/named'
@@ -52,7 +53,7 @@ import {
 } from '../signin.ts'
 import { texts } from '../operator-texts.ts'
 import { consentEid } from '@yaks/phone'
-import { idOf, inside, newcomerIs, type Row } from '../directory.ts'
+import { idOf, inside } from '../directory.ts'
 import { ended, sessionRow, type SessionSeed } from '../browser-sessions.ts'
 
 type Guess = {

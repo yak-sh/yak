@@ -1,3 +1,4 @@
+import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { planSettings } from '@yaks/platform/routes'
@@ -45,7 +46,6 @@ import {
   idOf,
   type PhoneLine,
   ranked,
-  type Row as DirRow,
   storeName,
   url,
 } from './directory.ts'

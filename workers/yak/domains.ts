@@ -8,6 +8,7 @@
 // Zone → SSL and Certificates → Edit on the yaks.app zone, and nothing else.
 // Unset, every door here refuses saying so: a domain half-attached would
 // leave a billable hostname at Cloudflare with nothing pointing at it.
+import type { HostStage, Rec } from '@yaks/platform/directory-row'
 import {
   certificateRecords,
   certified,
@@ -31,7 +32,6 @@ import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
   type Directory,
   type Host as Hostname,
-  type HostStage,
   stamp,
   walkTo,
 } from './directory.ts'
@@ -113,15 +113,6 @@ export let unsetSetting = (variable: string, plain: string): CallError => {
 // The DNS a person adds: the hostname aimed at the fallback origin (@yaks/platform/routes
 // origin), and this attachment's ownership TXT challenge at its separate name,
 // each `found` once it has arrived (`refresh`).
-export type Rec = {
-  type: string
-  name: string
-  value: string
-  found?: boolean
-  /** What its name points at now, which this one changes. */
-  now?: string
-}
-
 export let records = (
   host: string,
   env: Host = {},

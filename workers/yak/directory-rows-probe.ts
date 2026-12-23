@@ -1,3 +1,4 @@
+import { type Row } from '@yaks/platform/directory-row'
 import { trashDoor } from './graph-trash.ts'
 // Directory decisions over rows in memory. App Stores stay behind their own
 // namespace, so a test of a route need not install the platform's Store.
@@ -45,7 +46,6 @@ import {
   directoryOf,
   directoryRows,
   part,
-  type Row,
   whereaboutsAsked,
 } from './directory.ts'
 import { type Meta, metaOf } from '@yaks/platform/meta'

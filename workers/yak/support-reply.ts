@@ -22,6 +22,7 @@
 //     session answers or closes it, Shep hears it.
 //
 // A thread said signed out has nobody to carry it to.
+import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
 import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
@@ -29,7 +30,7 @@ import { type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { directoryOf, ownOf, type Row, seatsLine } from './directory.ts'
+import { directoryOf, ownOf, seatsLine } from './directory.ts'
 import {
   answering,
   link,

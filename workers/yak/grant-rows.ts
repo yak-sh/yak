@@ -27,22 +27,8 @@ import { identityEid } from '@yaks/graph'
 import type { GrantSummary } from '@cloudflare/workers-oauth-provider'
 import { Pending } from '@yaks/api/log'
 import type { Directory } from './directory.ts'
+import type { GrantRow as Row } from '@yaks/platform/directory-row'
 import { agentCalled } from '@yaks/platform/agents'
-
-/** An `oauth_grant` row: what a listing shows of one grant. Times are unix
- * seconds, as the provider keeps them; `until` is when KV lets the grant go
- * on its own (a consent's code not yet exchanged). */
-export type Row = {
-  person: string
-  id: string
-  client: string
-  created: number
-  redirect?: string
-  name?: string
-  scope?: string
-  expires?: number
-  until?: number
-}
 
 /** The directory as the rows need it: a person's rows, whether they are
  * whole (`listed`) and whether the directory holds the person at all

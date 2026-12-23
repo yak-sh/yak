@@ -1,11 +1,12 @@
 // Hourly jobs used the same fully hydrated space listing as user-facing
 // pages. Keep their read cost independent of those page-only components.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 import { numbered, platformVocab } from './vocab.ts'
 
 let vocab = platformVocab()

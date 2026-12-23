@@ -1,12 +1,14 @@
 // The platform admin's directory (admin.ts): what each row uses, counted over
 // the whole directory, and the door that draws it for the admin alone.
+import { type Row } from '@yaks/platform/directory-row'
+import { type Census, gather, TILES, uses } from '@yaks/platform/census'
 import { ownedBy } from './directory-fixture.ts'
 import { test } from '@yaks/testing'
 import { searchLists } from '@yaks/ux/search'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { factsOf, OUTREACH } from './outreach.ts'
 import { parseHTML } from 'linkedom'
-import { answer, type Census, gather, TILES, uses } from './admin.ts'
+import { answer } from './admin.ts'
 import { line } from '@yaks/query'
 import {
   type Directory,
@@ -14,7 +16,6 @@ import {
   directoryOf,
   fetch as directoryFetch,
   META,
-  type Row,
 } from './directory.ts'
 import type { Meter } from '@yaks/platform/meter'
 import { STARTER } from '@yaks/platform/plans'

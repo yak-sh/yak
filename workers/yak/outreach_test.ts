@@ -1,8 +1,8 @@
 // The spaces an outreach trial writes to: people's, pilots included, never the
 // platform's own accounts' or test accounts'.
+import { type Census } from '@yaks/platform/census'
 import { equal, test } from '@yaks/testing'
 import { factsOf } from './outreach.ts'
-import type { Census } from './admin.ts'
 
 let NOW = Date.parse('2026-11-20T00:00:00.000Z')
 

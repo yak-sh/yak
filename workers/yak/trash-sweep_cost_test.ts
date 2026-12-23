@@ -3,6 +3,7 @@
 // app at once, each 32-deploy page read and sorted every deploy there was:
 // 965,421 rows and 50 s of the directory's alarm at 04:29Z, 15,874 switched
 // rows in one statement (bug 73244693).
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { answers, graph } from '@yaks/graph'
 import { batch } from '@yaks/query'
@@ -10,7 +11,7 @@ import { storage } from '@yaks/sqlite'
 import { archetypes } from '@yaks/archetype'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { numbered, platformVocab } from './vocab.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { pruned } from './written.ts'
 

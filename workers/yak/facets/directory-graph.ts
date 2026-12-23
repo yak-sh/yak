@@ -1,3 +1,4 @@
+import { type Row } from '@yaks/platform/directory-row'
 import { directoryIndex } from '@yaks/platform/directory-index'
 // A person's own space minted inside the write that mints it (T-148852): the
 // request `$own{person, want?}` becomes the batch directory.ts `owning`
@@ -56,7 +57,6 @@ import {
   idOf,
   inside,
   LAST_OWNER,
-  type Row,
   SEED_DIRECTORY,
 } from '../directory.ts'
 import { reclaimFiles } from '../file-retirement-graph.ts'

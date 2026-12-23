@@ -1,11 +1,12 @@
 // A space's domains are counted on every page of its dashboard, so reading them
 // costs what the space holds, however many the platform does.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row, walkTo } from './directory.ts'
+import { directoryRows, walkTo } from './directory.ts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

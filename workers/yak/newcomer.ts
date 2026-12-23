@@ -19,6 +19,7 @@
 // newcomer may only build: every tool outside BUILDING asks for one first
 // (agent.ts `platform`), since mail, texts, numbers, members, domains and
 // publishing reach people who never asked to hear from a stranger.
+import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
 import { IDEMPOTENCY } from '@yaks/api/headers'
 import { mint } from '@yaks/graph'
@@ -29,8 +30,7 @@ import {
   NEWCOMER_BUILD,
   tallyEid,
 } from '@yaks/platform/newcomer-builds'
-import { type Directory, idOf, newcomerIs, stamp } from './directory.ts'
-import type { Row } from './directory.ts'
+import { type Directory, idOf, stamp } from './directory.ts'
 import type { Preview, Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env as Platform } from './env.ts'

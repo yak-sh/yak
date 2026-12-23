@@ -1,12 +1,13 @@
 // A person's newest messages are read from `knock.at`'s index, as many as
 // asked: one read of every message they sent or got was 1,498 rows on each
 // Updates line their page asked (T-5735).
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 import { friendUpdates, messagesOf, messageUpdates } from './friends.ts'
 
 let vocab = platformVocab()

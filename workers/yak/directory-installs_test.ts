@@ -1,6 +1,7 @@
 // Who a shared app's or skill's install count counts (T-131912, T-5338): one
 // a space, never its maker, and never a copy in the trash, a space in the
 // trash, or a test space such as our own checks'.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, type Storage } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
@@ -11,7 +12,7 @@ import {
 } from '@yaks/platform/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, installOf, type Row } from './directory.ts'
+import { directoryRows, installOf } from './directory.ts'
 
 let vocab = platformVocab()
 let sqlite = () => {

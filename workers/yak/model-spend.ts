@@ -1,4 +1,5 @@
 // Give the platform's spend ledger this Worker's directory doors.
+import { type Row } from '@yaks/platform/directory-row'
 import type { Bundle } from '@yaks/graph'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Space } from '@yaks/platform/directory-types'
@@ -15,7 +16,7 @@ import {
   spaceNow as current,
   tabbed as tab,
 } from '@yaks/platform/model-spend'
-import { directoryOf, type Row, spaceOf, stamp } from './directory.ts'
+import { directoryOf, spaceOf, stamp } from './directory.ts'
 import { meta } from './speaks.ts'
 import { unpaid } from './refusals.ts'
 

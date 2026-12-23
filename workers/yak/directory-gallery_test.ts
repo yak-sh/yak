@@ -2,13 +2,14 @@
 // `listed`): each listed app's offer, its copies' (a private app opens as its
 // copy in the demo space), and its uptake, asked together so the page waits on
 // one trip to the directory, however far away it is.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { directoryDerived } from '@yaks/platform/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 
 let vocab = platformVocab()
 let { driver } = stepping()

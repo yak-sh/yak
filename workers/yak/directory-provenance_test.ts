@@ -2,13 +2,14 @@
 // `provenance`) is read off the apps alone: a page reads it again on every
 // directory write that moves its lines, so its cost must not grow with the
 // releases the apps have had.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { directoryDerived } from '@yaks/platform/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row, walkTo } from './directory.ts'
+import { directoryRows, walkTo } from './directory.ts'
 
 let vocab = platformVocab()
 let { driver, steps } = stepping()

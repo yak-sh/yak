@@ -1,5 +1,7 @@
 // Object ids keep usage with one deployment even when another deployment
 // holds the same app handle. Both analytics datasets must make that join.
+import { type Row } from '@yaks/platform/directory-row'
+import { TILES } from '@yaks/platform/census'
 import { test } from '@yaks/testing'
 import {
   accountOf,
@@ -14,10 +16,8 @@ import {
   assertThrows,
 } from '@std/assert'
 import type { ByDay } from '@yaks/ui/chart'
-import type { Row } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { line } from '@yaks/query'
-import { TILES } from './admin.ts'
 import {
   budget,
   type Meter,

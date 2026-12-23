@@ -40,3 +40,6 @@ export let adminPages = (tests = false): {
       ...pages[key],
     }
   })
+
+/** Whether a path's first part names one of the lists. */
+export let isList = (s: string): s is List => Object.hasOwn(directoryLists, s)

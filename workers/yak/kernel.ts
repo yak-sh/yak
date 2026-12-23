@@ -83,6 +83,7 @@
 //     anything else           the front page's own file, page or api door at
 //                             that path: the space's apps own the first path
 //                             segment, the front page answers what is left
+import type { HostStage } from '@yaks/platform/directory-row'
 import { FRIENDS_PANE } from '@yaks/platform/friends-pane'
 import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
@@ -215,9 +216,7 @@ let settling = async (
   attached?: dirPart.Host,
 ): Promise<Response | null> => {
   let { customOf, look } = await import('./domains.ts')
-  let stage: dirPart.HostStage = attached?.stage == 'error'
-    ? 'error'
-    : 'pending'
+  let stage: HostStage = attached?.stage == 'error' ? 'error' : 'pending'
   try {
     if (attached) {
       let now = await look(env, attached)

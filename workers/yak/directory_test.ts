@@ -1,5 +1,6 @@
 // Directory reads through its cache and the serving app roster that must be
 // fresh and coherent across apps in one request.
+import type { Row } from '@yaks/platform/directory-row'
 import type { Options } from './facets/store.ts'
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
@@ -274,7 +275,7 @@ let hosts = () => {
   let dir = directory(fixture({
     query: (q) => {
       reads++
-      return domains.read(q as Taken) as Promise<dirPart.Row[]>
+      return domains.read(q as Taken) as Promise<Row[]>
     },
     apply: () => Promise.resolve([]),
   }))
@@ -456,7 +457,7 @@ await routingGraph.apply([
   })),
 ], { trusted: true })
 let routingDir = directory(fixture({
-  query: (q) => routingGraph.read(q as Taken) as Promise<dirPart.Row[]>,
+  query: (q) => routingGraph.read(q as Taken) as Promise<Row[]>,
   apply: () => Promise.resolve([]),
 }))
 
@@ -543,7 +544,7 @@ test('the directory can read a caller’s name with their seat in one request', 
   let dir = directory(fixture({
     query: (q) => {
       trips++
-      return g.read(q as Taken) as Promise<dirPart.Row[]>
+      return g.read(q as Taken) as Promise<Row[]>
     },
     apply: () => Promise.resolve([]),
   }))
@@ -562,7 +563,7 @@ test('directory page: its apps answer the request again, until it writes', async
   let asked = 0
   let dir = directory(fixture({
     query: (q) => (
-      asked++, routingGraph.read(q as Taken) as Promise<dirPart.Row[]>
+      asked++, routingGraph.read(q as Taken) as Promise<Row[]>
     ),
     apply: () => Promise.resolve([]),
   }))
@@ -591,7 +592,7 @@ let inviting = async (before: boolean) => {
     ...before ? [invite] : [],
   ], { trusted: true })
   let dir = directory(fixture({
-    query: (q) => g.read(q as Taken) as Promise<dirPart.Row[]>,
+    query: (q) => g.read(q as Taken) as Promise<Row[]>,
     apply: () => Promise.resolve([]),
   }))
   let asked = () => tallying(new Map(), () => dir.invite('s1', 'p1'))
@@ -1123,7 +1124,7 @@ test('offers reads its apps and spaces together and screens both trash marks', a
   let dir = directory(fixture({
     query: async (q) => {
       reads++
-      return await offersGraph.read(q as Taken) as dirPart.Row[]
+      return await offersGraph.read(q as Taken) as Row[]
     },
     apply: () => Promise.resolve([]),
   }))

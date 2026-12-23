@@ -1,3 +1,4 @@
+import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { TRASH_DOORS, trashDoor } from './graph-trash.ts'
 import { marked } from '@yaks/cloudflare/alarm-logs'
@@ -576,7 +577,6 @@ import {
   inTrash,
   regionalPageAsked,
   regionalPageRows,
-  type Row as DirectoryRow,
   url as appUrl,
 } from './directory.ts'
 import { UPDATE_WAITING } from '@yaks/platform/update-waiting'

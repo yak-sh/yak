@@ -7,6 +7,7 @@
 // of them, where a run each would cost the release its pool bookkeeping five
 // times over. And the month an invite gives once its invitee builds their
 // first app (referral-reward.ts).
+import { type Row } from '@yaks/platform/directory-row'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Taken } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
@@ -19,7 +20,7 @@ import { EVERY as KILLS } from '../kills.ts'
 import { DAILY as TRASH } from '../trash.ts'
 import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
-import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
+import { appStore, directoryRows, idOf } from '../directory.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { sampleEffects } from '@yaks/platform/visits'
 import { cleared, sampled } from '../sample.ts'

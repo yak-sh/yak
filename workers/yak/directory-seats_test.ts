@@ -1,10 +1,11 @@
 // A person's seat reads are proportional to the seats they ask for.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

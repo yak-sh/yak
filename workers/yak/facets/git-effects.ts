@@ -1,4 +1,5 @@
 // Mint deploy commits and import retained history when its wake fires.
+import { type Row } from '@yaks/platform/directory-row'
 import { type Line } from '@yaks/query'
 import { MAIN, minting } from '@yaks/git'
 import type { Bundle } from '@yaks/graph'
@@ -6,7 +7,6 @@ import { effectInvocation, effectRetry, type Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
-import type { Row } from '../directory.ts'
 import { defect } from '@yaks/workerd/defects'
 
 /** How long a prune of an erased app's history may stay owed, while pushes

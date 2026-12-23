@@ -1,11 +1,12 @@
 // A space's pages read its live apps in proportion to them, however much its
 // trash holds.
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row, walkTo } from './directory.ts'
+import { directoryRows, walkTo } from './directory.ts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

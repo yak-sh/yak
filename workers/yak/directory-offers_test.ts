@@ -1,12 +1,13 @@
 // What the gallery, the home page's showcase and every picture they show ask
 // of the directory: the offers, read in proportion to the published apps
 // rather than to the directory, and one app's offer by its eid (T-143237).
+import { type Row } from '@yaks/platform/directory-row'
 import { equal, ok, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
-import { directoryRows, type Row } from './directory.ts'
+import { directoryRows } from './directory.ts'
 
 let vocab = platformVocab()
 let { driver, steps } = stepping()

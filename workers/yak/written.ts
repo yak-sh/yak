@@ -1,3 +1,4 @@
+import { type Row } from '@yaks/platform/directory-row'
 import { releasesPrefix } from '@yaks/platform/file-root'
 // What an app's files hold between deploys, and what each path has held
 // (T-124791, D-124238). Bytes are stored once, under their SHA-256 (`sha/`,
@@ -35,13 +36,7 @@ import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import {
-  appAbout,
-  appDraftOf,
-  type Directory,
-  type Row,
-  writtenOf,
-} from './directory.ts'
+import { appAbout, appDraftOf, type Directory, writtenOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
 import { vouched, type Who } from './session.ts'

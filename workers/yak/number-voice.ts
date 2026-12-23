@@ -1,5 +1,6 @@
 // The directory's owner seats are the authority for softphone sign-ins.
 // The carrier keeps the passwords. Only the signed-in reveal page reads them.
+import { type Row } from '@yaks/platform/directory-row'
 import { type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -7,13 +8,7 @@ import type { Login, Voice, Ways } from '@yaks/phone'
 import { type Built, line as q } from '@yaks/query'
 import { left } from '@yaks/platform/meter'
 import { caught } from '@yaks/workerd/defects'
-import {
-  directoryOf,
-  idOf,
-  type PhoneLine,
-  type Row,
-  stamp,
-} from './directory.ts'
+import { directoryOf, idOf, type PhoneLine, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
