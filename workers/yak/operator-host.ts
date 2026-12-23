@@ -546,10 +546,19 @@ let TAIL = 60
 let boundaries = `(${WORDS}|.delivery&.output&.content|.content&${
   NOT_INPUT.map((name) => `!${name}`).join('&')
 })` as Built
-let beforeSteps = async (store: Store, session: string, at: number) => {
-  while (at > 0) {
+// The sequence before the newest prose line in (`floor`, `at`]. A run of steps
+// with no prose of its own (a helper's calls) has no line to stop at, so the
+// read itself must stop at `floor`: a read whose range held no prose walked the
+// whole session down to 0 (bug 37504d3f).
+let beforeSteps = async (
+  store: Store,
+  session: string,
+  at: number,
+  floor: number,
+) => {
+  while (at > floor) {
     let rows = await store.g.read(
-      q`.entry.session=${session}&.entry.seq<=${at}&${
+      q`.entry.session=${session}&.entry.seq<=${at}&.entry.seq>${floor}&${
         sub(boundaries)
       }&.order=-entry.seq&.limit=16&.fields=entry.seq,content.body,output,delivery`,
     )
@@ -558,7 +567,7 @@ let beforeSteps = async (store: Store, session: string, at: number) => {
     if (rows.length < 16) break
     at = Number(comp(rows.at(-1), 'entry')?.seq) - 1
   }
-  return 0
+  return floor
 }
 
 // The newest `most` entries, extended to include the whole first fold.
@@ -576,8 +585,14 @@ let historyOf = async (
   )
   let at = Number(comp(slim.slice(0, most).at(-1), 'entry')?.seq)
   let earlier = slim.length > most
-  let start = earlier ? await beforeSteps(store, session, at) : at - 1
+  // The newest SHOWN lines at most before the window: a run without prose
+  // has nothing to stop at, and must not be read back to the session's start.
+  let floor = Math.max(0, at - 1 - SHOWN)
+  let start = earlier ? await beforeSteps(store, session, at, floor) : at - 1
   if (from != null && before == null) start = Math.min(start, from)
+  // A page's `from` can be far behind (told is not moved when no one watches):
+  // what it draws is the newest SHOWN lines at most, never the whole gap.
+  start = Math.max(start, floor)
   let entries = [
     ...start < at - 1
       ? await drawnOf(
