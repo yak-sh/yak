@@ -10,7 +10,14 @@ import { taskItem } from '@yaks/platform/task-rows'
 import { taskDetail, tasksSearch, tasksView } from '@yaks/platform/tasks-view'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { apex, url } from '@yaks/platform/host'
-import { operatorDoor } from './build-door.ts'
+import {
+  addedOf,
+  detailOf,
+  operatorTasks,
+  taskAdd,
+  tasksOf,
+} from '@yaks/platform/operator-tasks-page'
+import { storeApply, storeQuery } from './build-door.ts'
 import { deskFrame } from './desk-pages.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -23,11 +30,6 @@ import type { Who } from './session.ts'
 let PRIVATE = {
   'cache-control': 'private, no-store',
   'x-robots-tag': 'noindex',
-}
-
-type Detail = {
-  row: Bundle
-  conversation?: { request: string; answer?: string }
 }
 
 export let tasksPage = async (
@@ -49,9 +51,9 @@ export let tasksPage = async (
     let title = String(form.get('title') ?? '')
     let id = String(form.get('id') ?? '')
     if (title.trim() && minted(id)) {
-      let { request, task } = await operatorDoor(env, space, who, 'tasks', {
-        add: { id, title },
-      }) as { request: string; task: string }
+      let { request, task } = addedOf(
+        await storeApply(env, space, who, [taskAdd({ id, title })]),
+      )
       return new Response(null, {
         status: 303,
         headers: {
@@ -73,9 +75,14 @@ export let tasksPage = async (
     return nothingHere(env)
   }
   if (item != null && !minted(item) || popup && !item) return nothingHere(env)
-  let read = operatorDoor(env, space, who, 'tasks', { item })
+  let read = storeQuery(
+    env,
+    space,
+    who,
+    operatorTasks({ space: space.eid, ...item ? { item } : {} }),
+  ) as Promise<Bundle[]>
   let [held, beside] = await Promise.all([read, popup ? undefined : sidebar()])
-  let detail = item ? held as Detail | null : null
+  let detail = item ? detailOf(held) : null
   let shown = detail && taskItem(detail.row, who.person)
   if (item && (!detail || !shown)) return nothingHere(env)
   let title = shown?.title ?? 'Tasks'
@@ -90,7 +97,7 @@ export let tasksPage = async (
     : tasksView(
       space.slug,
       who.person,
-      held as Bundle[],
+      tasksOf(held),
       beside?.apps ?? [],
       draft,
     )
