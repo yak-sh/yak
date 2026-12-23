@@ -1,16 +1,22 @@
 // A page uses the app door. Only the provider is substituted. The model
 // requests a save and the store runs the command with the visitor's standing.
+import { connect, need } from '@yaks/connections'
 import { mint } from '@yaks/graph'
 import { jsonFrames } from '@yaks/model/sse'
 import type { D1Like } from '@yaks/d1'
 import { choosing } from '@yaks/platform/operator-model'
+import { PLATFORM_STORE } from '@yaks/platform/names'
 import { COOKIE, seal } from '@yaks/platform/token'
+import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Chat } from '@yaks/ux/conversation'
 import { d1 } from '../../packages/d1/testing.ts'
 import * as apps from './apps.ts'
+import { ctxOf } from './connections.ts'
+import { seeding } from './directory.ts'
 import { ADA, vale } from './models-probe.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
+import { meta } from './speaks.ts'
 
 let component = (floor?: string) => ({
   component: true,
@@ -146,15 +152,13 @@ test('embedded Operator chat saves and shares only as the visitor and charges th
   equal((await chat(signed, ask)).status, 403)
 })
 
-test('a free space’s app chat asks a model its plan pays for', async () => {
+test('a free space’s app chat asks a model its plan pays for, on keys only connections hold', async () => {
   let asked: string[] = []
   let v = await vale(() => ({}), {
     access: 'open',
     env: {
       VAULT: d1() as unknown as D1Like,
       VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))),
-      OPENAI_API_KEY: 'images-key',
-      OPENAI_MODELS_KEY: 'models-key',
       MODEL_FETCH: async (input, init) => {
         let req = new Request(input, init)
         if (req.method == 'GET') {
@@ -191,6 +195,26 @@ test('a free space’s app chat asks a model its plan pays for', async () => {
       },
     },
   })
+  await seeding(meta(v.env))
+  let c = ctxOf(v.env)
+  let [platform] = await c.graph.read(line`.app.store=${PLATFORM_STORE}&*`)
+  for (
+    let [binding, key] of [
+      ['OPENAI_API_KEY', 'images-key'],
+      ['OPENAI_MODELS_KEY', 'models-key'],
+    ]
+  ) {
+    let made = await c.graph.apply(
+      await need(c.graph.read, {
+        owner: String((platform.app as { space: string }).space),
+        app: platform.entity.eid,
+        integration: 'openai-api',
+        binding,
+        separate: true,
+      }),
+    )
+    await connect(c, made.find((b) => b.connection)!.entity.eid, { key })
+  }
   await v.dir.stamp({
     entities: [{ entity: { eid: v.app.eid }, app: { chat: 'signed-in' } }],
   })

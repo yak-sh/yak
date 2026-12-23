@@ -350,6 +350,7 @@ export let chat: Answer = async (asked) => {
         { heldBases },
         { agents, serving },
         { ready },
+        { keyed },
         { beyondPlan },
         { paid },
         { listPrice },
@@ -358,18 +359,20 @@ export let chat: Answer = async (asked) => {
         import('./operator-persona.ts'),
         import('./config.ts'),
         import('./providers.ts'),
+        import('./platform-keys.ts'),
         import('@yaks/platform/standing'),
         import('@yaks/platform/plans'),
         import('@yaks/model'),
       ])
       let base = await namedBy(heldBases(env), BASE)
+      let keys = await keyed(env)
       // The chat asks on yaks.app's key, so it asks a model the space's plan
       // pays for rather than be refused one.
       return [
         ...base ? [base] : [],
         ...paid(space.tier) ? agents.operator : agents.free,
       ].find(({ provider, model }) =>
-        ready(env, provider, serving) &&
+        ready(keys, provider, serving) &&
         !beyondPlan(space, model, listPrice(model)?.output ?? 0)
       )
     },
