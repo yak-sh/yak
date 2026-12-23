@@ -20,7 +20,6 @@ import {
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
-import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
@@ -527,8 +526,7 @@ export let operatorAnswer = async (
         (q.has('talk') &&
             [...q.keys()].every((key) =>
               // `data` is a panel's opened before its reads went to the store.
-              ['talk', 'data', 'line', 'chat', 'from', 'before', 'take']
-                .includes(key)
+              ['talk', 'data', 'from', 'before', 'take'].includes(key)
             ) ||
           q.has('attachment') &&
             [...q.keys()].every((key) =>
@@ -1015,30 +1013,6 @@ export let operatorAnswer = async (
     })
   }
   let appChat = !panel && SLUG.test(q.get('app') ?? '') ? q.get('app') : null
-  // One line of a conversation as data, for a fold the page opens of a line
-  // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
-  // the fold opens (`chat`) whole: read from where the page's reads start
-  // (`from`), or in the earlier lines it came in (`before`), so the line is
-  // there as the page drew it.
-  if (q.has('talk') && q.has('line')) {
-    let rows = await storeQuery(
-      env,
-      space,
-      who,
-      operatorReading({
-        space: space.eid,
-        open: panel ? '' : q.get('talk')!,
-        ...appChat ? { app: appChat } : {},
-        line: q.get('line')!,
-        ...q.has('chat') ? { chat: q.get('chat')! } : {},
-        ...sequences(q),
-      }),
-    ) as Bundle[]
-    let lines = readingOf(rows)?.lines ?? null
-    return Response.json({ lines }, {
-      headers: { 'cache-control': 'private, no-store' },
-    })
-  }
   // One conversation read again from where its page's reads start, or its
   // lines before those the page holds.
   if (q.has('talk')) {
