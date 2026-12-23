@@ -1617,7 +1617,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     error: () => Promise.resolve({}),
     // A wake-up's stays in its chat: the run tells the person what it means
     // them to read with notification_send, and one that could not finish
-    // leaves a line there for the Operator (operator.ts `answered`).
+    // leaves a line there for the Operator (@yaks/platform/operator-answering `answered`).
     tasks: () => Promise.resolve({}),
     wake: () => Promise.resolve({}),
     subscription: () => Promise.resolve({}),

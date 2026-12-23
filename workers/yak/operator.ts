@@ -1,3 +1,4 @@
+import { answeringOf } from '@yaks/platform/operator-answering'
 import {
   type Asker,
   listeningOf,
@@ -10,7 +11,6 @@ import {
   channelAt,
   confirmAt,
   requestAt,
-  routeOf,
   taskOf,
   unseated,
   workingOf,
@@ -31,7 +31,7 @@ import {
   turnEnded,
   waitedSince,
 } from './operator-timing.ts'
-import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
+import { appRecap } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
 import { type Host, mailFrom, url as hostUrl } from '@yaks/platform/host'
@@ -58,15 +58,10 @@ import { lend } from '@yaks/harness'
 import { skillItems, skillRead } from '@yaks/harness/skills'
 import { readAt, readOpen, readsOf } from '@yaks/harness/worn'
 import {
-  type Answer,
-  answerOf,
   type ChildLimits,
   contextManagement,
   contextTools,
-  forkAnswer,
   forkProgress,
-  forkReceipt,
-  inputOf,
   kindOf,
   meterLine,
   running,
@@ -80,8 +75,6 @@ import {
   transcript,
   usingOf as usingIn,
 } from '@yaks/session'
-import { passes } from '@yaks/session/turn'
-import { derivedEid } from '@yaks/graph/identity'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { short } from '@yaks/id'
 import { bugEid, faultOf } from '@yaks/tracker/report'
@@ -103,7 +96,6 @@ import {
   machineSteps,
 } from '@yaks/platform/operator-machine'
 import { activitySource } from '@yaks/platform/operator-activity'
-import { waits } from '@yaks/platform/operator-event'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -232,7 +224,7 @@ import {
 } from '@yaks/platform/operator-trust'
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
-import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
+import { HANDOFF } from '@yaks/platform/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
@@ -323,7 +315,7 @@ import {
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { appConnections } from './connection-tools.ts'
-import { askedOf, lastTexted } from '@yaks/platform/operator-arrival'
+import { lastTexted } from '@yaks/platform/operator-arrival'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -1805,20 +1797,6 @@ let operatorAsking = (
 
 // Who the Operator's replies name: yaks.app, where it failed, and itself.
 
-// What a subject quotes of the words a turn answered: their first line, cut
-// short at a word.
-let SUBJECT = 80
-let quoted = (words: string) => {
-  let first = words.trim().split('\n')[0].trim()
-  if (first.length <= SUBJECT) return first
-  let cut = first.slice(0, SUBJECT)
-  return cut.slice(
-    0,
-    cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : SUBJECT,
-  )
-    .trimEnd() + '…'
-}
-
 /**
  * The space's Operator: @yaks/harness's runner registered on the store's
  * pool, so every step of every Operator session is a durable effect
@@ -2173,256 +2151,27 @@ export let operating = (
   })
   let { listening, conversing, note, started, readying, arriving } = listens
 
-  // A conversation's report names its space as whose stopped work it is
-  // (`rerun`), and the conversation keeps the fault it was filed under, so
-  // the bug's resolution takes it up again (operator-rerun.ts); a fork's
-  // ends in the session that started it.
-  let unfinished = async (session: string, fault: string, request: string) => {
-    let space = (await workingOf(store, session))?.space
-    let active = space ? await dir().at(space) : null
-    if (space && (!active || active.trashed)) return false
-    let rerun = !!space && request == 'operator conversation'
-    let sent = filed(Error(`Operator could not finish: ${fault}`), {
-      request,
-      session,
-      space: active?.slug ?? null,
-      ...rerun ? { rerun: space } : {},
-    })
-    if (!rerun || !sent) return true
-    let { faultOf } = await import('@yaks/tracker')
-    await g.apply([{
-      entity: { eid: session },
-      stalled: { fault: faultOf(sent) },
-    }], {
-      trusted: true,
-    })
-    return true
-  }
-  // The session's answer, once its turn ends: an answer to each request the
-  // turn answers, which its channel delivers (operator_deliver), and on a
-  // task's session a comment on its task. A request's words, and a helper's
-  // result standing for the words that started it, are answered on the
-  // channel they came by: a quick word when the conversation forks, and the
-  // outcome when the fork comes back. A helper's end is told to the session
-  // that started it, not to the person.
-  // `carrying`: a reply said while newer words wait, whose turn goes on to
-  // them; only the words it answers hear from it now.
-  let answered = async (session: string, carrying = false, draft?: Bundle) => {
-    let [row] = await g.get([session], [
-      'spawned',
-      'fork',
-      'occurrence',
-      'stalled',
-    ])
-    if (carrying && row?.occurrence) return
-    let direct = row?.fork ? await forkAnswer(g, row, draft) : undefined
-    if (draft && !direct) return
-    let reply: Answer = draft
-      ? { text: textOf(draft), given: [draft], mark: draft }
-      : await answerOf(g, session, NAMING, carrying)
-    if (row?.occurrence) {
-      await workFinished(store, row, reply.text, give, reply.fault)
-      return
-    }
-    // A fork or helper that could not finish reaches the tracker as it ends;
-    // what it ended with goes to the session that started it (M-37965).
-    if (!direct && row?.spawned && comp(row, 'spawned')?.quiet == null) {
-      if (reply.fault) await unfinished(session, reply.fault, 'operator fork')
-      return
-    }
-    // One answer for each time it was given words: the turn ended again
-    // (stopped, then a step in flight finishing) says it anew.
-    let mark = direct?.mark ?? reply.mark
-    if (!mark) return
-    let task = await taskOf(store, session)
-    let { space, person } = await workingOf(store, session) ?? {}
-    let words = direct ? [direct.input] : reply.given
-    let given = new Set(words.map((b) => b.entity.eid))
-    let givenRequests = new Set(words.flatMap((b) => {
-      let item = comp(b, 'intake')?.item
-      return typeof item == 'string' ? [item] : []
-    }))
-    let items = await g.get([...givenRequests])
-    let requests = direct ? items.filter((b) => askedOf(b)) : [
-      ...items.filter((b) => b.operator_arrival),
-      // Taken in before every item kept its arrival.
-      ...(await g.read(
-        q`.operator_request.session=${session} .fields=entity.eid,operator_request,created.at .order=created.at`,
-      ))
-        .filter((r) =>
-          !items.some((b) =>
-            b.operator_arrival && b.entity.eid == r.entity.eid
-          ) &&
-          (givenRequests.has(r.entity.eid) ||
-            given.has(inputOf(r.entity.eid)))
-        ),
-    ]
-    let text = direct?.mark.stop ? '(listening)' : reply.text
-    let threaded = direct &&
-      requests.some((r) => askedOf(r)?.threaded === true)
-    if (direct?.earlier && !threaded && !passes(text) && text.trim()) {
-      let about = quoted(textOf(direct.input))
-      if (about) text = `On “${about}”\n\n${text}`
-    }
-    let receipt = direct && space
-      ? await forkReceipt(
-        g,
-        session,
-        direct,
-        passes(text) ? '' : text,
+  // How a turn's answer goes back (@yaks/platform/operator-answering).
+  let answered = answeringOf({
+    store,
+    dir,
+    naming: NAMING,
+    taking: TAKING,
+    replyRows: async (space, channel, item, reply) => {
+      let room = comp(item, 'chat_message')?.room
+      return await replyRows(
+        env,
         space,
-        draft
-          ? undefined
-          : mark.stop
-          ? 'stopped'
-          : reply.fault
-          ? 'failed'
-          : 'settled',
+        channel,
+        item,
+        reply,
+        room ? await peopleIn(env, g, String(room)) : [],
       )
-      : undefined
-    if (receipt && direct && threaded && !passes(text) && text.trim()) {
-      receipt.entry = {
-        session: direct.parent,
-        from:
-          `your work in conversation ${session} on message ${direct.input.entity.eid}`,
-      }
-      Object.assign(
-        receipt,
-        await replyNotice(
-          g,
-          direct.parent,
-          session,
-          direct.input.entity.eid,
-          !draft,
-        ),
-      )
-    }
-    let comment = task
-      ? derivedEid('operator-answer|' + mark.entity.eid)
-      : undefined
-    // The turn answers each request, and says so once each way it was asked
-    // by: two calls' turns, or two texts, answered together hear it once.
-    let carriers = new Map<string, string>()
-    let answers = requests.map((r) => {
-      let eid = derivedEid(
-        `operator-answer|${r.entity.eid}|${mark.entity.eid}`,
-      )
-      let route = routeOf(askedOf(r))
-      let handoff = askedOf(r)?.channel == HANDOFF
-      let carrier = handoff ? undefined : carriers.get(route)
-      if (!carrier && !handoff) carriers.set(route, eid)
-      return {
-        entity: { eid },
-        ...reply.broke && (handoff || askedOf(r)?.resume)
-          ? { failed: { reason: reply.text } }
-          : {},
-        operator_answer: {
-          request: r.entity.eid,
-          text,
-          ...task ? { task } : {},
-          ...carrier ? { with: carrier } : {},
-        },
-      }
-    })
-    // Words a channel's door took in itself name the item they arrived as
-    // (@yaks/session `intake`), and are answered in its package's words
-    // (operator-channels.ts `replyRows`). A queued request from before its
-    // channel moved is answered by `operator_deliver` above.
-    // A turn that passed (@yaks/session/turn) sends nothing, and one that
-    // answers several messages said in one room answers there once, to the
-    // newest.
-    let heard = passes(text) ? [] : words.flatMap((b) => {
-      let item = comp(b, 'intake')?.item
-      let channel = String(comp(b, 'channel')?.name ?? '')
-      return item && TAKING.has(channel)
-        ? [{ item: String(item), channel }]
-        : []
-    })
-    let from = heard.length && space ? await dir().at(space) : undefined
-    let heldAt = new Map(items.map((b) => [b.entity.eid, b]))
-    let came = heard.map((h) => heldAt.get(h.item))
-    let room = (i: number) =>
-      `${heard[i].channel}|${comp(came[i], 'chat_message')?.room ?? i}`
-    let newest = new Map(heard.map((_, i) => [room(i), i]))
-    let people = await Promise.all(heard.map((_, i) => {
-      let at = comp(came[i], 'chat_message')?.room
-      return at && newest.get(room(i)) == i ? peopleIn(env, g, String(at)) : []
-    }))
-    let sent = (await Promise.all(
-      heard.map(({ channel }, i) =>
-        came[i] && !askedOf(came[i]) && from &&
-          newest.get(room(i)) == i
-          ? replyRows(env, from, channel, came[i], {
-            eid: derivedEid(
-              `operator-reply|${came[i].entity.eid}|${mark.entity.eid}`,
-            ),
-            text,
-          }, people[i])
-          : []
-      ),
-    )).flat()
-    let ids = [
-      ...receipt ? [receipt.entity.eid] : [],
-      ...comment ? [comment] : [],
-      derivedEid('operator-stopped|' + mark.entity.eid),
-      ...answers.map((b) => b.entity.eid),
-      ...sent.filter((b) => b.deliver).map((b) => b.entity.eid),
-    ]
-    let kept = (await g.get(ids)).some(Boolean)
-    // A conversation that could not finish reaches the tracker once, when
-    // its answer is first written (M-37965).
-    if (
-      reply.fault && !kept &&
-      !await unfinished(session, reply.fault, 'operator conversation')
-    ) return
-    if (kept) return
-    // A run whose answer alerts nobody (@yaks/platform/operator-trust `UNTOLD`) and
-    // that could not finish leaves a line in its conversation, which its next
-    // turn reads. A fork's end is told by its receipt.
-    let untold = words.some((b) => UNTOLD.has(cameBy(b).name ?? ''))
-    let stopped = reply.broke && space && person && !receipt && untold
-      ? [waits(
-        derivedEid('operator-stopped|' + mark.entity.eid),
-        session,
-        space,
-        {
-          to: person,
-          words:
-            'A problem on yaks.app stopped this work before it finished. yaks.app has the report, and the work starts again once the problem is fixed.',
-        },
-      )]
-      : []
-    let handoffs = space
-      ? requests.filter((r) => askedOf(r)?.channel == HANDOFF)
-      : []
-    let recovered = row?.stalled && !reply.broke && !reply.fault &&
-      requests.some((r) => askedOf(r)?.retry)
-    await g.apply([
-      ...recovered ? [{ entity: { eid: session }, stalled: null }] : [],
-      ...await Promise.all(handoffs.map(async (r) => {
-        let request = askedOf(r)!
-        let root = await rootAt(store, space!, String(request.person))
-        return handoffNote(
-          root,
-          mark.entity.eid,
-          space!,
-          `Replied to ${request.address}'s Operator.\n\n${reply.text}`,
-        )
-      })),
-      ...stopped,
-      ...comment
-        ? [{
-          entity: { eid: comment },
-          comment: { target: task },
-          doc: { body: reply.text },
-          $actor: { by: space ?? task, via: session },
-        }]
-        : [],
-      ...answers,
-      ...sent,
-      ...receipt ? [receipt] : [],
-    ], { trusted: true })
-    if (!draft && recording(env)) {
+    },
+    finished: (row, text, fault) => workFinished(store, row, text, give, fault),
+    tell: options.tell,
+    ended: (session, space, words, requests) => {
+      if (!recording(env)) return
       let now = Date.now()
       let measured = new Map(words.flatMap((input) => {
         let turn = partOf(input, space, session)
@@ -2434,9 +2183,8 @@ export let operating = (
       for (let [turn, at] of measured) {
         turnEnded(env, { turn, space, session }, at, now)
       }
-    }
-    if (direct) options.tell?.(direct.parent)
-  }
+    },
+  })
 
   // The tools a session of this Operator is offered beside its own: the
   // person's apps through their reach, and the Operator's own doors. Every
