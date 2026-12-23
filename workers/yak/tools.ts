@@ -324,11 +324,9 @@ import {
 } from './versions.ts'
 import {
   addressed,
-  backTo,
   changeNote,
   crossed,
   type Files,
-  KEEP,
   LOCK,
   noFile,
   noted,
@@ -338,7 +336,6 @@ import {
   releases,
   SHA,
   type Version,
-  whatChanged,
   withBuild,
 } from '@yaks/platform/versions'
 import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
@@ -2892,7 +2889,8 @@ let releaseAt = <V extends Version>(theirs: V[], number: number) => {
   return version
 }
 
-let versionSource = (ctx: Ctx, version: Version) =>
+/** The source files a release was made from. */
+export let versionSource = (ctx: Ctx, version: Version) =>
   version.tree ? atTree(ctx.env, version.tree) : Promise.resolve(version.files)
 
 let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
@@ -5704,81 +5702,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
             ? ' The release committed, but this does not confirm the draft rows were merged.'
             : ''),
       )
-    },
-  },
-  app_rollback: {
-    run: async (ctx, args) => {
-      let { space, app, who, store } = await inApp(ctx, args, true, true)
-      if (ctx.rollbackApp && ctx.rollbackApp != app.eid) {
-        throw refuse(
-          'access',
-          'this recovery can only roll back the app that broke',
-        )
-      }
-      let asked = args.version == null ? undefined : Number(args.version)
-      // The versions by number, as app_versions counts them, and the two this
-      // reads whole: an app keeps every deploy, and reading them all to put
-      // one back grew with the app (T-5626). "Put it back" reads the
-      // pointer's history beside them, which a named version needs none of.
-      let [all, moves] = await Promise.all([
-        ctx.dir.deployIndex(app),
-        asked == null && app.version ? ctx.dir.switches(app) : [],
-      ])
-      let picked = backTo(all, moves, app.version ?? 0, asked)
-      let wanted = [all.find((v) => v.version == app.version), picked]
-      let whole = await ctx.dir.deploysAt(
-        wanted.flatMap((v) => v ? [v] : []),
-      )
-      let [live, want] = wanted.map((v) => v && whole.get(v.eid))
-      if (!want && asked == null) {
-        throw refuse(
-          'missing',
-          `${space.slug}/${app.slug} has ${
-            all.length ? 'only one deploy' : 'no deploys'
-          } — there is nothing earlier to go back to`,
-        )
-      }
-      if (!want) {
-        throw refuse(
-          'missing',
-          `no v${args.version} of ${space.slug}/${app.slug} — it keeps ${
-            all.slice(0, KEEP).map((v) => `v${v.version}`).join(', ') ||
-            'none'
-          }${all.length > KEEP ? ` and ${all.length - KEEP} older` : ''}`,
-        )
-      }
-      // What serves now is the live version's files, and only an app whose
-      // live version is not on record reads its release's index. Both sides
-      // of what changed are read beside the release, which needs neither.
-      let sides = Promise.all([
-        live
-          ? versionSource(ctx, live)
-          : served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
-        versionSource(ctx, want),
-      ])
-      sides.catch(() => {})
-      let { version, said } = await released(
-        ctx,
-        space,
-        app,
-        who,
-        store,
-        { target: want, expectedVersion: app.version ?? undefined },
-      )
-      // What was left is kept, and the way to it is said, so the next agent
-      // need not read app_versions to undo this one.
-      let left = live && live.version != version
-        ? `\nv${live.version} is kept: app_rollback(app: '${app.slug}', ` +
-          `version: ${live.version}) brings it back. Saved data is ` +
-          'untouched; store_restore is its way back.'
-        : ''
-      let [now, then] = await sides
-      return {
-        text: `put ${space.slug}/${app.slug} back to v${version}, live ` +
-          `now: ${url(space, app, ctx.env)} — ${whatChanged(now, then)}` +
-          left + said,
-        space,
-      }
     },
   },
   app_set: {

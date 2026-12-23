@@ -1,4 +1,5 @@
 import { type Diagnostics, errors } from './app-errors-tool.ts'
+import { type Releases, rollback } from './app-rollback-tool.ts'
 import * as trash from './app-trash-tools.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -44,6 +45,7 @@ export type AppWork = {
   recordRestore: (rows: Bundle[]) => Promise<void>
   refreshServing: (app: string) => Promise<unknown>
   attachmentBytes: (space: Space, id: string, who: Who) => Promise<Uint8Array>
+  releases: Releases
   trash: trash.Trash
   diagnostics: Diagnostics
   reported: (space?: Space) => void
@@ -72,6 +74,8 @@ export let runs = (
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>
     saying(await searched(apps.directory, argsOf(call), apps.site)),
+  app_rollback: async (call) =>
+    answer(await rollback(reach, apps, argsOf(call)), apps),
   app_versions: async (call) =>
     answer(await versions(reach, apps, argsOf(call)), apps),
   attachment_read: async (call) => {

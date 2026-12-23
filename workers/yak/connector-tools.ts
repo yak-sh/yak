@@ -88,6 +88,7 @@ import {
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
+import { served } from './written.ts'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
 
@@ -337,6 +338,18 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
     words: async ({ space, app }) =>
       unwritten(await vocabAt(ctx.env, space, app)),
     icon: ({ space, app }) => installWarning(ctx.env, space, app),
+  },
+  // tools.ts loads this file, so what it still holds is asked for here.
+  releases: {
+    recovering: ctx.rollbackApp,
+    activate: async ({ space, app, who, store }, target, expectedVersion) =>
+      await (await import('./tools.ts')).released(ctx, space, app, who, store, {
+        target,
+        expectedVersion,
+      }),
+    source: async (version) =>
+      await (await import('./tools.ts')).versionSource(ctx, version),
+    serving: (app) => served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
   },
   trash: {
     bin: (args, over) => inBin(ctx, args, over),
