@@ -25,6 +25,7 @@ import { domainOffers, offersOf } from '@yaks/platform/space-pages'
 import type { DomainOffer } from '@yaks/platform/domain-pages'
 import type { Env } from './env.ts'
 import { stub } from '@std/testing/mock'
+import { derivedEid } from '@yaks/graph/identity'
 import { events } from './operator-event-probe.ts'
 
 // A checkout for `name` paid on the Stripe webhook, live unless it says not.
@@ -562,4 +563,126 @@ test('a renewal left to pay asks its owner’s Operator for a turn once, and a c
   equal(more, [])
   ok(line?.includes('is still covered'), line)
   equal(covered.updates, [])
+})
+
+test('a refunded renewal payment asks the owner’s Operator once, and never renews on a later delivery', async () => {
+  let real = globalThis.fetch
+  let refunds = 0
+  using _ = stub(globalThis, 'fetch', async (input, init) => {
+    let req = new Request(input, init)
+    if (!req.url.startsWith('https://api.stripe.com')) {
+      return await real(input, init)
+    }
+    let { pathname } = new URL(req.url)
+    if (pathname.startsWith('/v1/checkout/sessions/')) {
+      return Response.json({ payment_intent: 'pi_stale', amount_total: 1 })
+    }
+    if (req.method != 'POST') {
+      return Response.json({ data: [], has_more: false })
+    }
+    refunds++
+    return Response.json({ id: 're_stale', amount: 1, status: 'succeeded' })
+  })
+  let expires = new Date(Date.now() + 45 * 86_400_000).toISOString()
+  let k = await fresh({
+    CF_REGISTRAR_TOKEN: 'a-token',
+    STRIPE_KEY: 'sk_test',
+    REGISTRAR_EXPIRY: expires,
+  })
+  let { eids } = await seed(k, [{ slug: 'stale', apps: [] }])
+  let space = eids.stale
+  let name = 'stale-price.com'
+  await pay(k, space, '', name, 'cs_bought')
+  await k.settled()
+  let [order] = await k.dir.domainOrders((await k.dir.at(space))!)
+  let paid = (cents: number) =>
+    delivered(
+      apexPost(k),
+      '/stripe/webhook',
+      WEBHOOK_SECRET,
+      'checkout.session.completed',
+      {
+        id: 'cs_stale',
+        livemode: true,
+        mode: 'payment',
+        payment_status: 'paid',
+        metadata: {
+          ...tagged(space),
+          renewal: order.eid,
+          expires,
+          cents: String(cents),
+        },
+      },
+    ).then((said) => JSON.parse(said).did)
+  let told = async () =>
+    (await events(k, space)).asks.filter((a) => a.includes('refunded'))
+
+  equal(await paid(1), 'renewal payment refunded')
+  // The same checkout told again, now at the price that is due.
+  equal(await paid(1044), 'renewal payment refunded')
+  let [ask, ...more] = await told()
+  ok(ask?.includes(`A payment to renew ${name}`), ask)
+  equal(more, [])
+  ok(refunds > 0)
+  let [after] = await k.dir.domainOrders((await k.dir.at(space))!)
+  equal(after.renewal?.checkout, undefined)
+})
+
+test('a renewal that keeps failing asks the owner’s Operator once, and one a retry clears asks nobody', async () => {
+  let env!: Env
+  let k = await fresh({
+    CF_REGISTRAR_TOKEN: 'a-token',
+    REGISTRAR_EXPIRY: new Date(Date.now() + 45 * 86_400_000).toISOString(),
+  }, (e) => env = e)
+  let { eids } = await seed(k, [{ slug: 'failing', apps: [] }])
+  let down = false
+  // Stubbed after the kernel stands, whose Cloudflare is a route of fetch's own.
+  let real = globalThis.fetch
+  using _ = stub(globalThis, 'fetch', (input, init) => {
+    let req = new Request(input, init)
+    return down && req.url.includes('/registrar/registrations/')
+      ? Promise.resolve(
+        Response.json({ success: false, errors: [] }, { status: 403 }),
+      )
+      : real(input, init)
+  })
+  let space = eids.failing
+  await pay(k, space, '', 'failing-often.com', 'cs_failing')
+  await k.settled()
+  // The daily sweep reconciles each space's renewals, and retries nothing.
+  let swept = 0
+  let sweep = async (failing: boolean) => {
+    down = failing
+    await stamp(env, {
+      entities: [{
+        entity: { eid: derivedEid('domain renewal sweep') },
+        sweep: { kind: 'domains' },
+        fired: { at: new Date(Date.now() + ++swept).toISOString() },
+      }],
+    })
+    await k.settled()
+  }
+  let order = async () =>
+    (await k.dir.domainOrders((await k.dir.at(space))!))[0]
+  let told = async () =>
+    (await events(k, space)).asks.filter((a) => a.includes('keeps failing'))
+
+  await sweep(true)
+  ok((await order()).failing)
+  await sweep(false)
+  equal((await order()).failing, undefined)
+  await sweep(true)
+  equal(await told(), [])
+  // Still failing two hours after it began.
+  await stamp(env, {
+    entities: [{
+      entity: { eid: (await order()).eid },
+      domain_renewal_failing: {
+        since: new Date(Date.now() - 7_200_000).toISOString(),
+      },
+    }],
+  })
+  await sweep(true)
+  await sweep(true)
+  equal((await told()).length, 1)
 })

@@ -6,6 +6,7 @@ import {
   DAY,
   remaining,
   RENEWAL_WINDOW,
+  stuck,
 } from '@yaks/domains'
 import { domainCredit, planTier } from '@yaks/platform/plans'
 import { amount, perUnit } from '@yaks/platform/price'
@@ -95,7 +96,7 @@ let tell = async (
   env: Env,
   dir: Directory,
   space: Space,
-  purchase: Purchase,
+  purchase: Pick<Purchase, 'eid'> & { order: { name: string } },
   key: string,
   words: string,
   needs?: true,
@@ -119,13 +120,81 @@ let mark = async (
   dir: Directory,
   purchase: Purchase,
   part: string,
-  value: Record<string, unknown>,
+  value: Record<string, unknown> | null,
 ) =>
   await dir.stamp({
     entities: [{
       entity: { eid: purchase.eid },
       [part]: value,
       $was: { domain_order: { space: token(purchase.order.space) } },
+    }],
+  })
+
+/** A domain's renewal work threw: its owners hear of it once it lasts
+ * (`stuck`), and never of a passing error. */
+export let renewalFailed = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  purchase: Purchase,
+  now: number,
+) => {
+  let expires = [purchase.renewal?.expires, purchase.registered?.expires]
+    .filter((at): at is string => !!at).sort().at(-1)
+  let next = stuck(purchase.failing, expires, now)
+  if (next.tell) {
+    await tell(
+      env,
+      dir,
+      space,
+      purchase,
+      `failed|${expires}`,
+      `Renewal for ${purchase.order.name}, registered until ${
+        day(expires!, 'UTC')
+      }, keeps failing. yaks.app will try again. Open Domains to check it.`,
+      true,
+    )
+  }
+  // Written after the telling, so one that fails is told on the next throw.
+  if (!purchase.failing || next.tell) {
+    await mark(dir, purchase, 'domain_renewal_failing', next.mark)
+  }
+}
+
+export let renewalRecovered = async (dir: Directory, purchase: Purchase) => {
+  if (purchase.failing) {
+    await mark(dir, purchase, 'domain_renewal_failing', null)
+  }
+}
+
+/** Tell the owners who paid that a renewal payment went back. */
+export let renewalRefunded = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  eid: string,
+  checkout: string,
+) => {
+  let name = await dir.domainName(eid)
+  if (!name) return
+  await tell(
+    env,
+    dir,
+    space,
+    { eid, order: { name } },
+    `refunded|${checkout}`,
+    `A payment to renew ${name} no longer matched the renewal, so it is being refunded. Open Domains to see whether it is still due.`,
+    true,
+  )
+}
+
+/** A checkout's payment marked as going back, unless it already paid. */
+export let refuseRenewal = (dir: Directory, checkout: string) =>
+  dir.stamp({
+    entities: [{
+      entity: { eid: paidReceipt(checkout) },
+      domain_renewal_refused: { at: new Date().toISOString() },
+      $was: { domain_renewal_paid: { order: null } },
     }],
   })
 
@@ -181,6 +250,12 @@ export let prepareRenewal = async (
   let current = await registrationOf(env, purchase.order.name)
   let expires = current?.expires_at ?? purchase.registered?.expires
   if (!expires || Date.parse(expires) <= now) return
+  // Kept current, so a renewal the registrar can't be asked about still knows
+  // when it is due.
+  if (purchase.registered && purchase.registered.expires != expires) {
+    await mark(dir, purchase, 'domain_registered', { expires })
+    purchase = { ...purchase, registered: { ...purchase.registered, expires } }
+  }
   purchase = await grandfather(
     env,
     dir,
@@ -303,7 +378,10 @@ let funded = (
         ? [{
           entity: { eid: paidReceipt(checkout) },
           domain_renewal_paid: { order: purchase.eid, expires },
-          $was: { domain_renewal_paid: { order: null } },
+          $was: {
+            domain_renewal_paid: { order: null },
+            domain_renewal_refused: { at: null },
+          },
         }]
         : [],
     ],

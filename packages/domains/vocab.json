@@ -245,6 +245,38 @@
         }
       }
     },
+    "domain_renewal_refused": {
+      "$id": "urn:uuid:7cc07a3d-3ddb-419e-a89f-b950362cf514",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "a checkout whose renewal payment could not be applied, so it goes back to the payer and never counts as paid",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:671fb534-9205-4a5d-80a4-a79ee92e7b38",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "domain_renewal_failing": {
+      "$id": "urn:uuid:c167dc59-39dd-4664-9085-ff66e2c7f3e0",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "a bought domain whose renewal work has been throwing since this time, and whether its owners were told; removed once it succeeds",
+      "properties": {
+        "since": {
+          "$id": "urn:uuid:a756a8de-91dc-4fa8-be21-24320e99f057",
+          "type": "string",
+          "format": "date-time"
+        },
+        "told": {
+          "$id": "urn:uuid:68eda1d4-fb19-4ee7-85d3-61767b76a9c2",
+          "type": "boolean"
+        }
+      }
+    },
     "domain_courtesy": {
       "$id": "urn:uuid:f658ccdc-e597-4c67-a612-14e38adf6e6a",
       "component": true,

@@ -1882,6 +1882,9 @@ importers:
 
   packages/domains:
     dependencies:
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph

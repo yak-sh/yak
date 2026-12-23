@@ -1,3 +1,4 @@
+import { failing } from '@yaks/effects/outage'
 import type { Placed } from './mod.ts'
 
 export type Renewal = {
@@ -19,6 +20,7 @@ export type Purchase = {
     checkout?: string
     credit?: number
   }
+  failing?: Stuck
 }
 
 let transferred = ({ order }: Purchase) =>
@@ -60,6 +62,49 @@ export let remaining = (
 
 export let DAY = 86_400_000
 export let RENEWAL_WINDOW = 60 * DAY
+
+/** Renewal work that has been throwing: since when, and whether its owners
+ * have heard. */
+export type Stuck = { since: string; told?: boolean }
+
+/** One more throw of a domain's renewal work: the mark to keep, and whether to
+ * tell its owner now. A retry clears a passing error, so it is news once, when
+ * the renewal can be paid and an hour of retries has not cleared it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { DAY, stuck } from './renewal.ts'
+ * let at = (ms: number) => new Date(ms).toISOString()
+ * let first = stuck(undefined, at(30 * DAY), 0)
+ * equal(first, { mark: { since: at(0) }, tell: false })
+ * let later = stuck(first.mark, at(30 * DAY), DAY)
+ * equal(later, { mark: { since: at(0), told: true }, tell: true })
+ * equal(stuck(later.mark, at(30 * DAY), 2 * DAY).tell, false)
+ * equal(stuck(first.mark, at(90 * DAY), DAY).tell, false)
+ * ```
+ */
+export let stuck = (
+  kept: Stuck | undefined,
+  expires: string | undefined,
+  now: number,
+): { mark: Stuck; tell: boolean } => {
+  let due = !!expires && Date.parse(expires) - now <= RENEWAL_WINDOW
+  let { outage, stayed } = failing(
+    kept && {
+      since: Date.parse(kept.since),
+      ...kept.told ? { told: true as const } : {},
+    },
+    now,
+    { limit: due ? 3_600_000 : Infinity },
+  )
+  return {
+    mark: {
+      since: new Date(outage.since).toISOString(),
+      ...outage.told ? { told: true } : {},
+    },
+    tell: stayed != null,
+  }
+}
 
 /** The allowance is spent for one domain's renewal year, dated by registry
  * expiration so the payment window can open before the old year ends. */

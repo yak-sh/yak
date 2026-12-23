@@ -248,7 +248,9 @@ registrar’s full price for other domains.
 
 When payment is due, open **Domains** to review the price and pay before the
 registration expires. A domain you bought through yaks.app can renew even after
-the space moves to the free plan.
+the space moves to the free plan. An owner’s Operator is also told when a
+renewal payment is refunded, or when preparing a renewal that is due soon keeps
+failing.
 
 The domain belongs to your space. When it appears in **Your domains**, choose an
 app and save to attach it. You can choose another app or **Unattached** at any

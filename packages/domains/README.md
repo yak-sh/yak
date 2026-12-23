@@ -91,6 +91,8 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 | `domain_credit_used{expires, order}`                                                        | the renewal year a space last spent its allowance on                                                                                     |
 | `domain_renewal{expires, cents, credit, checkout}`                                          | the current yearly renewal and its quoted price                                                                                          |
 | `domain_renewal_paid{expires, order}`                                                       | a checkout that paid one renewal                                                                                                         |
+| `domain_renewal_refused{at}`                                                                | a checkout whose renewal payment goes back, so it never counts as paid                                                                   |
+| `domain_renewal_failing{since, told}`                                                       | renewal work that has been throwing, and whether its owner was told                                                                      |
 | `domain_courtesy{expires, space}`                                                           | a renewal the platform covers                                                                                                            |
 
 The effects the vocabulary declares, which a host implements, are
@@ -109,7 +111,11 @@ The effects the vocabulary declares, which a host implements, are
   `domain_refused`, refunded through the `refund` port and marked
   `domain_refunded`, once however often it runs.
 - `renew(ports, space)`: renewal on for every registered name while the space
-  pays, off once it doesn't. `renewOrder(ports, eid)` does one order.
+  pays, off once it doesn't; `failed(eid)` hears which order it threw on.
+  `renewOrder(ports, eid)` does one order.
+- `stuck(mark, expires, now)`: one more throw of a domain's renewal work: the
+  mark to keep, and whether to tell its owner, once, after an hour of retries
+  inside the renewal window.
 - `find(registry, typed)`: offers for what a person typed: their spelling, the
   same name under common endings, and the registry's suggestions.
 - `suggest(registry, words, limit?)`: names made from words such as a space's

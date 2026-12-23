@@ -21,6 +21,8 @@ import {
   nextRenewal,
   optedIn,
   prepareRenewal,
+  renewalFailed,
+  renewalRecovered,
 } from '../domain-renewal.ts'
 import { inStore } from './directory-effects.ts'
 import type { Directory } from '../directory.ts'
@@ -93,15 +95,44 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   }
   let dir = inStore(at)
   let p = ports(env, graph, dir)
+  // Every domain is prepared, whichever of them throws; the registrar is told
+  // once all are. Each domain's failure is noted for its owners.
   let reconcile = async (eid: string, now = env.CLOCK?.now() ?? Date.now()) => {
     let space = await dir.at(eid)
     if (!space) return
-    for (let order of await dir.domainOrders(space)) {
-      if (order.registered && !space.trashed) {
+    let orders = (await dir.domainOrders(space)).filter((o) => o.registered)
+    let failed = new Set<string>()
+    let errors: unknown[] = []
+    for (let order of space.trashed ? [] : orders) {
+      try {
         await prepareRenewal(env, dir, space, order, now)
+      } catch (error) {
+        failed.add(order.eid)
+        errors.push(error)
       }
     }
-    await renew(p, eid)
+    if (!errors.length) {
+      try {
+        await renew(p, eid, (order) => failed.add(order))
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+    for (let order of space.trashed ? [] : orders) {
+      try {
+        if (failed.has(order.eid)) {
+          await renewalFailed(env, dir, space, order, now)
+          // One throw stops the rest, so only a whole pass clears a domain.
+        } else if (!errors.length) await renewalRecovered(dir, order)
+      } catch (error) {
+        caught(error, { request: 'tell of a domain renewal', space: eid })
+      }
+    }
+    if (!errors.length) return
+    for (let error of errors.slice(1)) {
+      caught(error, { request: 'annual domain renewals', space: eid })
+    }
+    throw errors[0]
   }
   let change = async (
     space: string,

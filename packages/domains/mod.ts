@@ -22,6 +22,8 @@ export {
   remaining,
   type Renewal,
   RENEWAL_WINDOW,
+  type Stuck,
+  stuck,
   type UsedCredit,
 } from './renewal.ts'
 
@@ -251,18 +253,31 @@ export let fulfil = async (p: Ports, eid: string): Promise<Fulfilled> => {
 }
 
 /** Every name a space bought that the registry holds, renewing while its
- * plan pays and not once it doesn't. Answers the names it set. */
-export let renew = async (p: Ports, space: string): Promise<string[]> => {
+ * plan pays and not once it doesn't. Answers the names it set; `failed` hears
+ * which order it was on when it threw. */
+export let renew = async (
+  p: Ports,
+  space: string,
+  failed?: (eid: string) => void,
+): Promise<string[]> => {
+  let on = <T>(eid: string, work: Promise<T>) =>
+    work.catch((error) => {
+      failed?.(eid)
+      throw error
+    })
   let held = await p.graph.read(
     line`.domain_registered&.domain_order.space=${space}`,
   )
   let renewed = []
   let byPayment = await Promise.all(held.map(async (row) => ({
     eid: row.entity.eid,
-    on: await p.paying(row.domain_order as Placed, row.entity.eid),
+    on: await on(
+      row.entity.eid,
+      p.paying(row.domain_order as Placed, row.entity.eid),
+    ),
   })))
   for (let row of byPayment.sort((a, b) => Number(a.on) - Number(b.on))) {
-    let name = await renewOrder(p, row.eid)
+    let name = await on(row.eid, renewOrder(p, row.eid))
     if (name) renewed.push(name)
   }
   return renewed

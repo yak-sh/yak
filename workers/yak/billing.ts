@@ -118,7 +118,13 @@ import {
   registrationOf,
   registryOf,
 } from './domains.ts'
-import { boughtRenewal, choiceOf, paidReceipt } from './domain-renewal.ts'
+import {
+  boughtRenewal,
+  choiceOf,
+  paidReceipt,
+  refuseRenewal,
+  renewalRefunded,
+} from './domain-renewal.ts'
 import { keepName } from './names.ts'
 import { meta } from './speaks.ts'
 import { heard as told } from './owner-news.ts'
@@ -928,23 +934,33 @@ export let renewDomain = async (
   return Response.json({ url })
 }
 
+// A refund the provider could not make is a failure.
+let checkRefund = (
+  heard: Bought,
+  refund: { id: string; status: string },
+) => {
+  if (refund.status == 'failed' || refund.status == 'canceled') {
+    throw new Error(
+      `Refund ${refund.id} for the domain renewal payment ${heard.checkout} ${refund.status}`,
+    )
+  }
+}
+
 // Checkout providers can impose a minimum for a standalone payment. Settle
 // the difference with the same refund key on every delivery, including a
 // delivery retried after the renewal receipt committed.
 let settleRenewal = async (env: Env, heard: Bought, answer: string) => {
   let extra = Number(heard.tags.extra)
   if (!(extra > 0)) return answer
-  let refund = await (await plans(env)).refunded({
-    key: `domain-renewal-excess|${heard.checkout}`,
-    checkout: heard.checkout,
-    cents: extra,
-    tags: { renewal: heard.tags.renewal },
-  })
-  if (refund.status == 'failed' || refund.status == 'canceled') {
-    throw new Error(
-      `Refund ${refund.id} for the domain renewal payment ${heard.checkout} ${refund.status}`,
-    )
-  }
+  checkRefund(
+    heard,
+    await (await plans(env)).refunded({
+      key: `domain-renewal-excess|${heard.checkout}`,
+      checkout: heard.checkout,
+      cents: extra,
+      tags: { renewal: heard.tags.renewal },
+    }),
+  )
   return answer
 }
 
@@ -953,14 +969,17 @@ export let renewalBought = async (env: Env, heard: Bought) => {
   if (!heard.paid) return 'not paid yet'
   let { space: owner, renewal: eid, expires } = heard.tags
   let dir = dirOf(env)
-  if (await dir.renewalPaid(paidReceipt(heard.checkout))) {
+  let receipt = paidReceipt(heard.checkout)
+  if (await dir.renewalPaid(receipt)) {
     return await settleRenewal(env, heard, 'already renewed')
   }
+  // Once a payment is going back it stays so, whatever its delivery is told.
+  let refused = await dir.renewalRefused(receipt)
   let space = owner ? await dir.at(owner) : null
   let orders = space ? await dir.domainOrders(space) : []
   let purchase = orders.find((r) => r.eid == eid)
   if (
-    heard.live && space && purchase?.renewal?.expires == expires &&
+    !refused && heard.live && space && purchase?.renewal?.expires == expires &&
     !purchase.renewal.checkout
   ) {
     let terms = await choiceOf(env, space, orders)
@@ -997,11 +1016,27 @@ export let renewalBought = async (env: Env, heard: Bought) => {
       }
     }
   }
-  await (await plans(env)).refunded({
+  if (!refused) {
+    try {
+      await refuseRenewal(dir, heard.checkout)
+    } catch (error) {
+      // Another delivery of this payment applied it meanwhile.
+      if (!(error instanceof Stale) || !await dir.renewalPaid(receipt)) {
+        throw error
+      }
+      return await settleRenewal(env, heard, 'already renewed')
+    }
+  }
+  let refund = await (await plans(env)).refunded({
     key: `domain-renewal-refund|${heard.checkout}`,
     checkout: heard.checkout,
     tags: { space: owner, renewal: eid },
   })
+  // Told before a failed refund throws: the domain is unrenewed either way.
+  if (space && heard.live) {
+    await renewalRefunded(env, dir, space, eid, heard.checkout)
+  }
+  checkRefund(heard, refund)
   return 'renewal payment refunded'
 }
 

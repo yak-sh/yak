@@ -159,7 +159,7 @@ import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
 import { BARE, SHORT } from '@yaks/id'
 import type { Rec } from './domains.ts'
-import type { Placed, Renewal } from '@yaks/domains'
+import type { Placed, Renewal, Stuck } from '@yaks/domains'
 import type {
   Answer as DomainTransferAnswer,
   Offer as DomainTransferOffer,
@@ -697,6 +697,7 @@ export type Row = MeteredRow & {
   domain_order?: Placed
   domain_courtesy?: { expires: string; space: string }
   domain_renewal?: Renewal
+  domain_renewal_failing?: Stuck
   domain_registered?: { at: string; expires?: string }
   domain_refused?: { why: string }
   domain_refunded?: { at: string }
@@ -4363,6 +4364,11 @@ export let directoryRows = (rows: {
       one(line`.entity.eid=${eid}&.domain_transfer`),
     renewalPaid: async (eid: string) =>
       !!await one(line`.entity.eid=${eid}&.domain_renewal_paid`),
+    renewalRefused: async (eid: string) =>
+      !!await one(line`.entity.eid=${eid}&.domain_renewal_refused`),
+    // A bought domain's name, whichever space holds it now.
+    domainName: async (eid: string) =>
+      (await one(line`.entity.eid=${eid}&.domain_order`))?.domain_order?.name,
     // Registrations belong to the space that paid, including while unattached.
     // A page asks them by its walk (`walkTo`), ahead of knowing the eid.
     // What of a space's month nothing has measured: asked by the walk to it
@@ -4382,7 +4388,7 @@ export let directoryRows = (rows: {
       (await query(
         line`.domain_order.space${
           sub('path' in space ? space.path : line`=${space.eid}`)
-        }&?domain_registered&?domain_refused&?domain_refunded&?created&?domain_renewal&?domain_courtesy`,
+        }&?domain_registered&?domain_refused&?domain_refunded&?created&?domain_renewal&?domain_renewal_failing&?domain_courtesy`,
       ))
         .map((r) => ({
           eid: r.entity.eid,
@@ -4390,6 +4396,7 @@ export let directoryRows = (rows: {
           order: r.domain_order!,
           renewal: r.domain_renewal,
           courtesy: r.domain_courtesy,
+          failing: r.domain_renewal_failing,
           registered: r.domain_registered,
           refused: r.domain_refused?.why,
           refunded: !!r.domain_refunded,
