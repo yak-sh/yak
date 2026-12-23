@@ -244,6 +244,29 @@ let receipt = (target: Eid, queued: boolean) =>
     queued ? 'Work queued for claim holder' : 'Work handed to lander'
   } ${target}. End your turn now.`
 
+// The task a helper's patch files where none is about its work, as with a
+// report nobody can answer (@yaks/mail files none): a lander needs one to
+// claim, for its checkout. Named for the lander, so a call run again finds it.
+let unfiled = async (
+  g: Graph,
+  owner: Bundle | undefined,
+  lander: string,
+  summary: string,
+): Promise<Bundle | undefined> => {
+  let project = comp(owner, 'helping')?.project as Eid | undefined
+  if (!project || !g.vocab.prop('filed', 'project')) return
+  let eid = derivedEid(`lander ${lander} task`)
+  let title = summary.trim().split('\n')[0].slice(0, 120)
+  await g.apply([{
+    entity: { eid },
+    task: {},
+    doc: { title: title || 'Land a helper’s patch' },
+    filed: { project, priority: 1 },
+  }], { trusted: true })
+  let [task] = await g.read(line`.entity.eid=${eid}&.task&?doc&?claim`)
+  return task
+}
+
 /** Hand off the saved diff and the work that needs the box. */
 export let submitPatch = (
   g: Graph,
@@ -258,7 +281,7 @@ export let submitPatch = (
     let named = String(args.task ?? '').trim()
     let [owner] = await g.get(
       [session],
-      ['session', 'fixer'].filter((n) => g.vocab.comp(n)),
+      ['session', 'fixer', 'helping'].filter((n) => g.vocab.comp(n)),
     )
     let bug = comp(owner, 'fixer')?.bug as string | undefined
     let [asked] = await g.read(
@@ -292,6 +315,7 @@ export let submitPatch = (
       }
       let text = patch.diff ?? ''
       if (!text && !task) return 'Nothing changed in /workspace; no patch sent.'
+      task ??= await unfiled(g, owner, lander, String(args.summary ?? ''))
       let about = task
         ? human(g.vocab)(task) +
           (bug ? '' : ` — ${comp(task, 'doc')?.title ?? ''}`)

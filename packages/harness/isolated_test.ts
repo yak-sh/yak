@@ -593,6 +593,28 @@ test('a helper holding no task hands over the one its letter filed, and all it f
   }
 })
 
+test('a helper’s patch about no task files one for its lander to claim', async () => {
+  let o = await office()
+  try {
+    let r = await o.scope('helper', o.runner)
+    await r.tools.find((t) => t.name == 'submit_patch')!.run(
+      { summary: 'Say what the tool accepts\nCause and check.' },
+      { session: 'helper', call: { entity: { eid: 'c1' } }, entries: [] },
+    )
+    let [task] = await o.g.read('.task&.filed.project=p&?doc&?claim')
+    equal((task.doc as Comp).title, 'Say what the tool accepts')
+    let lander = (task.claim as Comp).session
+    equal(
+      (await o.g.read('.lands.from=helper')).some((b) =>
+        b.entity.eid == lander
+      ),
+      true,
+    )
+  } finally {
+    await o.host.close()
+  }
+})
+
 // One `git ls-tree -r -z` entry for each path, its blob named by `blob`.
 let tree = (files: Record<string, string>) =>
   Object.entries(files).map(([path, blob]) => `100644 blob ${blob}\t${path}`)
