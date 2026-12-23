@@ -16,6 +16,7 @@
 // item a person's words came in (a letter, a text: @yaks/session/intake `take`)
 // is the person's whose session took it, read through the input that names it.
 //
+// An artifact instead keeps the union of its uses (./operator-artifact.ts).
 // The rule (`owning`) writes it in the commit that makes or changes what it
 // is read from, so no read sees an entity without its owner or with an old
 // one. A store kept before the rule had its owners written by a pass
@@ -27,15 +28,14 @@ import { minted } from '@yaks/graph/identity'
 import { inputOf } from '@yaks/session/intake'
 import { after, each } from '@yaks/fp'
 import { type Built, joined, line, sub } from '@yaks/query'
-import { absent, and, eq, or, present } from '@yaks/query/core'
-
-// Decisions whose assignment names their owner.
-const ASSIGNED = [
-  'approval_ask',
-  'escalation',
-  // Kept until its store has moved it (./operator-escalation-move.ts).
-  'operator_escalation',
-]
+import { absent, and, contains, eq, or, present } from '@yaks/query/core'
+import {
+  artifactOwners,
+  artifactsUsed,
+  ASSIGNED,
+  MEMBERS,
+  readerTag,
+} from './operator-artifact.ts'
 
 /** What names its person as an owner, by the property that names them:
  * their conversations and the sessions working for them, their requests, the
@@ -128,10 +128,16 @@ let paths = (person: string) => {
 /** What the reader owns, and for a member, the space's shared work. Older
  * decisions without a stored owner are read by the person they were filed with. */
 export let visibleOwner = (person: string, member: boolean, kept: boolean) => {
+  let readers = [
+    eq('owner.person', person),
+    contains('owner.readers', readerTag(person)),
+    ...member && kept ? [contains('owner.readers', MEMBERS)] : [],
+  ]
   if (kept) {
     return or(
-      eq('owner.person', person),
+      ...readers,
       and(
+        absent('artifact'),
         absent('owner'),
         or(
           and(or(...ASSIGNED.map(present)), eq('filed.assignee', person)),
@@ -140,8 +146,13 @@ export let visibleOwner = (person: string, member: boolean, kept: boolean) => {
       ),
     )
   }
+  // Until message owners are backfilled, a missing owner isn't enough
+  // evidence that the message (and therefore its bytes) is shared.
   let { claimed, named } = paths(person)
-  return member ? claimed : and(claimed, named)
+  return or(
+    and(present('artifact'), or(...readers)),
+    and(absent('artifact'), claimed, ...member ? [] : [named]),
+  )
 }
 
 let NAMING = [
@@ -254,8 +265,8 @@ export let reckon = (get: Get, eids: string[]): Maybe<Bundle[]> => {
       for (let b of got) held.set(b.entity.eid, b)
     })
   }
-  return after(get(eids, [...BEARING, 'owner']), (rows) => {
-    let live = rows.filter((r) => !dead(r))
+  return after(get(eids, [...BEARING, 'owner', 'artifact']), (rows) => {
+    let live = rows.filter((r) => !dead(r) && !r.artifact)
     let on = [...new Set(live.flatMap((e) => hangsOn(e) ?? []))]
     // An entity that hangs on nothing may be an item whose words a session
     // took: its input is read, then that input's session.
@@ -312,9 +323,15 @@ export let reckon = (get: Get, eids: string[]): Maybe<Bundle[]> => {
                   }
                   let want = owner(named)
                   let had = (e.owner as Comp | undefined) ?? null
-                  return !had == !want && had?.person == want?.person
+                  return !had == !want && had?.person == want?.person &&
+                      had?.readers == null
                     ? []
-                    : [{ entity: { eid: e.entity.eid }, owner: want }]
+                    : [{
+                      entity: { eid: e.entity.eid },
+                      owner: want && had?.readers != null
+                        ? { ...want, readers: null }
+                        : want,
+                    }]
                 })
               }),
           ))
@@ -406,6 +423,13 @@ export let owning = (): Plugin => ({
   track: (tx) => {
     let before = new Map<string, string>()
     let dirty = new Set<string>()
+    let uses = new Set<string>(), bytes = new Set<string>()
+    let used = (ids: string[]) => {
+      for (let e of ids) uses.add(e)
+      return after(artifactsUsed(tx, ids), (old) => {
+        for (let e of old) bytes.add(e)
+      })
+    }
     let looked = (eids: string[]) => {
       let fresh = [...new Set(eids)].filter((e) => !before.has(e))
       return after(fresh.length ? tx.get(fresh, PART) : [], (rows) => {
@@ -420,6 +444,20 @@ export let owning = (): Plugin => ({
       tx: {
         ...tx,
         patch: (bundles) => {
+          let changes = bundles.filter((b) =>
+            touches(b, [
+              'attachment',
+              'edge',
+              'shows',
+              'decision',
+              'filed',
+              'owner',
+            ])
+          )
+            .map((b) => b.entity.eid)
+          for (let b of bundles) {
+            if (b.artifact !== undefined) bytes.add(b.entity.eid)
+          }
           let bearing = bundles.filter((b) => touches(b, WRITES))
           for (let b of bearing) dirty.add(b.entity.eid)
           // The item an input takes words from is the input's person's.
@@ -429,13 +467,20 @@ export let owning = (): Plugin => ({
           }
           let naming = bearing.filter((b) => touches(b, PART))
             .map((b) => b.entity.eid)
-          return after(looked(naming), () => tx.patch(bundles))
+          return after(
+            looked(naming),
+            () => after(used(changes), () => tx.patch(bundles)),
+          )
         },
         remove: (entities) => {
           for (let e of entities) dirty.add(e.eid)
           return after(
             looked(entities.map((e) => e.eid)),
-            () => tx.remove(entities),
+            () =>
+              after(
+                used(entities.map((e) => e.eid)),
+                () => tx.remove(entities),
+              ),
           )
         },
         revive: (eids) => {
@@ -444,7 +489,7 @@ export let owning = (): Plugin => ({
         },
       },
       flush: (bundles) => {
-        if (!dirty.size) return bundles
+        if (!dirty.size && !uses.size && !bytes.size) return bundles
         let wrote = [...dirty], was = new Map(before)
         dirty.clear()
         before.clear()
@@ -452,12 +497,26 @@ export let owning = (): Plugin => ({
           let now = new Map(rows.map((b) => [b.entity.eid, b]))
           let moved = [...was].filter(([e, p]) => part(now.get(e)) != p)
             .map(([e]) => e)
-          let settle = (eids: string[]): Maybe<Bundle[]> =>
-            after(
-              reckon((e, c) => tx.get(e, c), eids),
-              (patches) =>
-                patches.length ? after(tx.patch(patches), () => patches) : [],
-            )
+          let put = (patches: Bundle[]): Maybe<Bundle[]> =>
+            patches.length ? after(tx.patch(patches), () => patches) : []
+          let settle = (eids: string[]) =>
+            after(reckon((e, c) => tx.get(e, c), eids), put)
+          let finish = (patches: Bundle[], ids: string[]) =>
+            after(artifactsUsed(tx, [...new Set([...uses, ...ids])]), (now) => {
+              let artifacts = [...new Set([...bytes, ...now])]
+              bytes.clear()
+              uses.clear()
+              return after(
+                after(artifactOwners(tx, artifacts), put),
+                (audiences) => [
+                  ...bundles,
+                  ...[...patches, ...audiences].map((b) => ({
+                    ...b,
+                    $quiet: true,
+                  })),
+                ],
+              )
+            })
           return after(moved.length ? hanging(tx, moved) : [], (under) => {
             let first = [...new Set([...wrote, ...under])]
             return after(settle(first), (patches) => {
@@ -467,13 +526,8 @@ export let owning = (): Plugin => ({
               return after(following(tx, changed), (rest) => {
                 return after(
                   settle([...new Set(rest)]),
-                  (more) => [
-                    ...bundles,
-                    ...[...patches, ...more].map((b) => ({
-                      ...b,
-                      $quiet: true,
-                    })),
-                  ],
+                  (more) =>
+                    finish([...patches, ...more], [...changed, ...rest]),
                 )
               })
             })

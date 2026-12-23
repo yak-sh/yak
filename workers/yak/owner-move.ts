@@ -106,6 +106,18 @@ let hungBackfill = async (store: Kept): Promise<boolean> => {
   return more
 }
 
+// Until an old artifact receives an owner, it is hidden. Select by what's
+// missing rather than a completion mark, so rows written on a rollback are
+// picked up again. The rule computes the audience in the write transaction.
+let artifactBackfill = async (store: Kept): Promise<boolean> => {
+  if (store.waiting?.()) return true
+  let rows = await store.g.read(
+    line`.artifact&!owner&.limit=${BATCH}&.fields=entity.eid`,
+  )
+  let owed = rows.map(({ entity }) => ({ entity, owner: {} }))
+  return !await landed(store, owed) || rows.length == BATCH
+}
+
 /** One batch of the passes: the next entities that may have an owner, each
  * given the one it makes, then the attachments and answers. Answers whether
  * another alarm has work; a cursor advances only after its batch's writes
@@ -115,7 +127,9 @@ export let ownerBackfill = async (store: Kept): Promise<boolean> => {
   let { g, marks } = store
   if (!marks) return false
   let at = marks.get(OWNERS)
-  if (at == 'done') return await hungBackfill(store)
+  if (at == 'done') {
+    return await hungBackfill(store) || await artifactBackfill(store)
+  }
   if (store.waiting?.()) return true
   let rows = await g.read(
     line`(${sub(BEARS)})${
@@ -127,5 +141,6 @@ export let ownerBackfill = async (store: Kept): Promise<boolean> => {
     return true
   }
   marks.set(OWNERS, eids.length < BATCH ? 'done' : eids.at(-1)!)
-  return eids.length == BATCH || marks.get(HUNG_OWNERS) != 'done'
+  return eids.length == BATCH || marks.get(HUNG_OWNERS) != 'done' ||
+    await artifactBackfill(store)
 }

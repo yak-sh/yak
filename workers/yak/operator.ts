@@ -1509,16 +1509,29 @@ export let operatorRoster = async (
           description: t.description + ASKING,
           parameters: { ...parameters, properties: rest },
           run: async (args, context) => {
-            // A file a choice shows is kept in the space's bucket: its
-            // artifact row says what it is, as a file sent in the
-            // conversation has one.
             let files = await shownFiles(
               ctx.env,
               await ctx.dir.at(space),
               args.choices,
             )
-            if (files.length) await work.g.apply(files, { trusted: true })
-            let answer = await tool.run(
+            let existing = new Set(
+              files.length
+                ? (await work.g.get(files.map((b) => b.entity.eid), [
+                  'artifact',
+                ]))
+                  .filter((b) => b.artifact).map((b) => b.entity.eid)
+                : [],
+            )
+            // A picture that has no artifact yet is kept with the decision,
+            // never exposed in a separate write without a readable use.
+            let withFiles = {
+              ...t,
+              run: async (...input: Parameters<typeof t.run>) => [
+                ...await t.run(...input),
+                ...files.filter((b) => !existing.has(b.entity.eid)),
+              ],
+            }
+            let answer = await run(withFiles, self, self, 'own', OWN_ONLY)(
               { ...args, assignee: ctx.person, project: space },
               context,
             )
