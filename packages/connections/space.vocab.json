@@ -1,0 +1,104 @@
+{
+  "$id": "urn:uuid:1e05731a-9324-492b-98c1-cfa34929d24d",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "connections across spaces",
+  "$defs": {
+    "search_stats": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Read Google Search numbers",
+      "step": {
+        "doing": "Reading your Google Search numbers…",
+        "done": "Read your Google Search numbers"
+      },
+      "description": "How a site does in Google Search, from the person's own Google Search Console: the clicks, impressions, click-through rate and average position of each page, each query, or each page and query, over the last days. Leave site out for the properties their Google account holds. When Search Console is not connected, the answer gives the link where they connect it.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "the site as Search Console holds it: a domain such as yaks.app for its Domain property, or the address of a URL-prefix property. Leave it out for the properties it holds"
+        },
+        "by": {
+          "type": "string",
+          "description": "page, query, or page,query for each pair (page by default)"
+        },
+        "days": {
+          "type": "number",
+          "description": "how many days back to read, to today (28 by default)"
+        },
+        "page": {
+          "type": "string",
+          "description": "only pages whose address holds these words"
+        },
+        "query": {
+          "type": "string",
+          "description": "only queries holding these words"
+        },
+        "limit": {
+          "type": "number",
+          "description": "how many rows at most (50 by default, 1000 maximum)"
+        }
+      }
+    },
+    "search_inspect": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Ask Google whether a page is indexed",
+      "step": {
+        "doing": "Asking Google about the page…",
+        "done": "Asked Google about the page"
+      },
+      "description": "Whether Google has indexed one page, from the person's own Google Search Console URL Inspection: Google's verdict and coverage state, when it last crawled the page, its robots.txt and indexing state, and the canonical Google chose beside the one the page declares. It only reads; it never asks Google to index anything.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "the site as Search Console holds it: a domain such as yaks.app for its Domain property, or the address of a URL-prefix property"
+        },
+        "url": {
+          "type": "string",
+          "description": "the full address of a page in that property, such as https://yaks.app/pricing"
+        }
+      },
+      "required": [
+        "site",
+        "url"
+      ]
+    },
+    "search_sitemap": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "title": "Submit a sitemap to Google",
+      "step": {
+        "doing": "Submitting the sitemap…",
+        "done": "Submitted the sitemap"
+      },
+      "description": "Submit a sitemap for a site in the person's own Google Search Console, so Google reads its pages, and say how Google last read it. Leave sitemap out for every sitemap Google has for the site, with when it was read and its errors.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "the site as Search Console holds it: a domain such as yaks.app for its Domain property, or the address of a URL-prefix property"
+        },
+        "sitemap": {
+          "type": "string",
+          "description": "the address of a sitemap to submit, such as https://yaks.app/sitemap.xml. Leave it out for the sitemaps Google already has"
+        }
+      },
+      "required": [
+        "site"
+      ]
+    }
+  }
+}

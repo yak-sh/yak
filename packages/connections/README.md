@@ -1180,6 +1180,23 @@ equal(await reply(host)(call, [connection]), about)
 await host.close()
 ```
 
+### Tools across a person's spaces
+
+`@yaks/connections/space-vocab` declares the tools that find their space from
+the call, and `@yaks/connections/space-tools` implements them. They are apart
+from `connection_need` and `connection_list` because they need a `Reach`
+(`@yaks/connections/reach`), which the host makes for each caller and passes as
+the `reach` option: the space a call names, the caller's own connections and the
+page where one is added. yaks.app lists them as the plugin `yak/connections`.
+
+- `search_stats`, `search_inspect` and `search_sitemap` read a site's Google
+  Search numbers, ask whether a page is indexed and submit a sitemap, through
+  the caller's `google-search-console` connection.
+
+`askGoogle(ctx, connection, url, init)` (`@yaks/connections/google`) calls any
+Google API through a connection. It says a refusal in Google's words, and names
+an API the host's Google Cloud project has not enabled as the host's to fix.
+
 ## A key asked of a person
 
 An agent that needs a key only a person can get asks with `connection_need`: the

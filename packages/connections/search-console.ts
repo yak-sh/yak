@@ -2,19 +2,18 @@
 // Google Search Console (@yaks/connections' `google-search-console`): the
 // properties they hold, the clicks, impressions, click-through rate and
 // position of each page or query, whether Google has indexed a page, and the
-// sitemaps Google reads, submitted from here. It calls Google through the connection (operator-google.ts
-// `askGoogle`), never handing the token on.
-import type { Bundle } from '@yaks/graph'
-import { known } from '@yaks/connections'
-import type { Space } from '@yaks/platform/directory-types'
-import { addingAt, ctxOf, ownConnection } from './connections.ts'
-import { askGoogle } from './operator-google.ts'
-import { type Args, type Ctx, inSpace, SPACE } from './tool.ts'
-import { refuse, str } from '@yaks/tools/arguments'
-import { type Row } from './tool-words.ts'
+// sitemaps Google reads, submitted from here. It calls Google through the connection (./google.ts), never handing the token on.
+import type { Bundle, Comp } from '@yaks/graph'
+import { argsOf } from '@yaks/graph/call'
+import type { Runs } from '@yaks/graph/tools'
+import { refuse } from '@yaks/tools/arguments'
+import { askGoogle } from './google.ts'
+import { known } from './integrations.ts'
+import type { Ctx } from './connections.ts'
+import type { Reach } from './reach.ts'
 
 /** The integration a person's Search Console connects through. */
-export let SEARCH_CONSOLE = 'google-search-console'
+export let SEARCH_CONSOLE: string = 'google-search-console'
 
 let API = 'https://searchconsole.googleapis.com/webmasters/v3/sites'
 let INSPECT =
@@ -26,14 +25,14 @@ let said = (v: unknown) => typeof v == 'string' ? v.trim() : ''
 
 /** The property a site names: a bare domain is its Domain property
  * (`sc-domain:yaks.app`), and an address or `sc-domain:` stays as given. */
-export let propertyOf = (site: string) => {
+export let propertyOf = (site: string): string => {
   let s = site.trim()
   if (!s) throw refuse('arguments', 'site: give a domain, such as yaks.app')
   return /^(sc-domain:|https?:\/\/)/.test(s) ? s : `sc-domain:${s}`
 }
 
 /** What a row is broken down by: page, query, or both. */
-export let dimensionsOf = (by: unknown) => {
+export let dimensionsOf = (by: unknown): string[] => {
   let dims = (said(by) || 'page').split(',').map((d) => d.trim())
     .filter(Boolean)
   let odd = dims.find((d) => !['page', 'query'].includes(d))
@@ -43,13 +42,24 @@ export let dimensionsOf = (by: unknown) => {
 
 let day = (at: Date) => at.toISOString().slice(0, 10)
 
+/** A search analytics query, as Google takes it. */
+export type StatsQuery = {
+  startDate: string
+  endDate: string
+  dimensions: string[]
+  rowLimit: number
+  dimensionFilterGroups?: {
+    filters: { dimension: string; operator: string; expression?: string }[]
+  }[]
+}
+
 /** The search analytics query Google is asked: the last `days` days to
  * `today`, by `dims`, kept to pages and queries holding the words given. */
 export let statsBody = (
   a: { dims: string[]; days?: number; page?: string; query?: string },
   limit: number,
   today: Date,
-) => {
+): StatsQuery => {
   let days = Math.min(Math.max(Math.round(a.days ?? 28), 1), 480)
   let filters = (['page', 'query'] as const)
     .filter((d) => a[d])
@@ -63,7 +73,7 @@ export let statsBody = (
   }
 }
 
-type Stat = {
+export type Stat = {
   keys?: string[]
   clicks?: number
   impressions?: number
@@ -72,12 +82,12 @@ type Stat = {
 }
 
 /** One row of Google's answer, as a line. */
-export let statLine = (r: Stat) =>
+export let statLine = (r: Stat): string =>
   `${(r.keys ?? []).join(' · ')} — ${r.clicks ?? 0} clicks, ` +
   `${r.impressions ?? 0} impressions, ${((r.ctr ?? 0) * 100).toFixed(1)}% ` +
   `click-through, position ${(r.position ?? 0).toFixed(1)}`
 
-type Sitemap = {
+export type Sitemap = {
   path?: string
   lastSubmitted?: string
   lastDownloaded?: string
@@ -88,7 +98,7 @@ type Sitemap = {
 }
 
 /** A sitemap as Google says it stands. */
-export let sitemapLine = (s: Sitemap) =>
+export let sitemapLine = (s: Sitemap): string =>
   [
     s.path ?? '',
     s.lastSubmitted ? `submitted ${s.lastSubmitted}` : 'never submitted',
@@ -103,7 +113,10 @@ export let sitemapLine = (s: Sitemap) =>
   ].join(', ')
 
 /** The URL Inspection request for one page of a property. */
-export let inspectBody = (site: string, url: string) => {
+export let inspectBody = (
+  site: string,
+  url: string,
+): { inspectionUrl: string; siteUrl: string } => {
   let u = url.trim()
   if (!/^https?:\/\//.test(u)) {
     throw refuse('arguments', 'url: give the full address of a page')
@@ -111,7 +124,7 @@ export let inspectBody = (site: string, url: string) => {
   return { inspectionUrl: u, siteUrl: propertyOf(site) }
 }
 
-type Inspection = {
+export type Inspection = {
   inspectionResult?: {
     inspectionResultLink?: string
     indexStatusResult?: {
@@ -129,7 +142,7 @@ type Inspection = {
 }
 
 /** Google's index verdict on a page, as a line. */
-export let inspectLine = (url: string, got: Inspection) => {
+export let inspectLine = (url: string, got: Inspection): string => {
   let r = got.inspectionResult?.indexStatusResult ?? {}
   return [
     `${url} — ${r.verdict ?? 'VERDICT_UNSPECIFIED'}: ${
@@ -151,14 +164,15 @@ export let inspectLine = (url: string, got: Inspection) => {
 
 // The person's connection to Search Console, or the refusal that says where
 // they connect it.
-let connected = async (ctx: Ctx, space: Space): Promise<Bundle> => {
-  let held = await ownConnection(ctx.env, ctx, space, SEARCH_CONSOLE)
+let connected = async (reach: Reach, args: Comp): Promise<Bundle> => {
+  let { space } = await reach.space(args)
+  let held = await reach.connections.own(space, SEARCH_CONSOLE)
   if (held) return held
-  let i = await known(ctxOf(ctx.env).graph.read, SEARCH_CONSOLE)
+  let i = await known(reach.connections.ctx.graph.read, SEARCH_CONSOLE)
   throw refuse(
     'connection',
     'Google Search Console is not connected' +
-      (i ? `. Connect it at ${addingAt(ctx.env, space.slug, i)}` : '') +
+      (i ? `. Connect it at ${reach.connections.adding(space, i)}` : '') +
       ', with the Google account that holds the site in Search Console.',
   )
 }
@@ -166,49 +180,32 @@ let connected = async (ctx: Ctx, space: Space): Promise<Bundle> => {
 let at = (site: string, rest = '') =>
   `${API}/${encodeURIComponent(propertyOf(site))}${rest}`
 
-let PROPERTY = 'the site as Search Console holds it: a domain such as ' +
-  'yaks.app for its Domain property, or the address of a URL-prefix property'
-
 let limitOf = (v: unknown) =>
   Math.min(Math.max(Math.round(Number(v) || 50), 1), 1000)
 
 // The properties the account holds, when no site was named.
-let sites = async (ctx: Ctx, connection: Bundle) => {
-  let got = await askGoogle(ctx.env, connection, API)
+let sites = async (c: Ctx, connection: Bundle) => {
+  let got = await askGoogle(c, connection, API)
   let list = (got.siteEntry ?? []) as Record<string, string>[]
   return list.length
     ? list.map((s) => `${s.siteUrl} (${s.permissionLevel})`).join('\n')
     : 'This Google account holds no property in Search Console.'
 }
 
-export let searchConsoleTools: Row[] = [
-  {
-    name: 'search_stats',
-    readOnly: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        site: str(`${PROPERTY}. Leave it out for the properties it holds`),
-        by: str('page, query, or page,query for each pair (page by default)'),
-        days: {
-          type: 'number',
-          description: 'how many days back to read, to today (28 by default)',
-        },
-        page: str('only pages whose address holds these words'),
-        query: str('only queries holding these words'),
-        limit: {
-          type: 'number',
-          description: 'how many rows at most (50 by default, 1000 maximum)',
-        },
-      },
-    },
-    run: async (ctx, args: Args) => {
-      let { space } = await inSpace(ctx, args)
-      let connection = await connected(ctx, space)
+let saying = (body: string): Bundle[] => [{
+  entity: { eid: '$said' },
+  content: { body },
+}]
+
+/** The implementations of the `search_*` tools ./space.vocab.json declares. */
+export let searchRuns = (reach: Reach): Runs => {
+  let c = reach.connections.ctx
+  return {
+    search_stats: async (call) => {
+      let args = argsOf(call)
+      let connection = await connected(reach, args)
       if (!said(args.site)) {
-        return { text: await sites(ctx, connection), space }
+        return saying(await sites(c, connection))
       }
       let dims = dimensionsOf(args.by)
       let body = statsBody(
@@ -222,85 +219,48 @@ export let searchConsoleTools: Row[] = [
         new Date(),
       )
       let got = await askGoogle(
-        ctx.env,
+        c,
         connection,
         at(said(args.site), '/searchAnalytics/query'),
         { method: 'POST', body: JSON.stringify(body) },
       )
       let rows = (got.rows ?? []) as Stat[]
-      return {
-        text: `${propertyOf(said(args.site))}, ${body.startDate} to ` +
+      return saying(
+        `${propertyOf(said(args.site))}, ${body.startDate} to ` +
           `${body.endDate}, by ${dims.join(' · ')}:\n` +
           (rows.length
             ? rows.map(statLine).join('\n')
             : 'Google has no search data for this yet.'),
-        space,
-      }
+      )
     },
-  },
-  {
-    name: 'search_inspect',
-    readOnly: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        site: str(PROPERTY),
-        url: str(
-          'the full address of a page in that property, such as ' +
-            'https://yaks.app/pricing',
-        ),
-      },
-      required: ['site', 'url'],
-    },
-    run: async (ctx, args: Args) => {
-      let { space } = await inSpace(ctx, args)
-      let connection = await connected(ctx, space)
+    search_inspect: async (call) => {
+      let args = argsOf(call)
+      let connection = await connected(reach, args)
       let body = inspectBody(said(args.site), said(args.url))
-      let got = await askGoogle(ctx.env, connection, INSPECT, {
+      let got = await askGoogle(c, connection, INSPECT, {
         method: 'POST',
         body: JSON.stringify(body),
       })
-      return { text: inspectLine(body.inspectionUrl, got), space }
+      return saying(inspectLine(body.inspectionUrl, got))
     },
-  },
-  {
-    name: 'search_sitemap',
-    destructive: false,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        site: str(PROPERTY),
-        sitemap: str(
-          'the address of a sitemap to submit, such as ' +
-            'https://yaks.app/sitemap.xml. Leave it out for the sitemaps ' +
-            'Google already has',
-        ),
-      },
-      required: ['site'],
-    },
-    run: async (ctx, args: Args) => {
-      let { space } = await inSpace(ctx, args)
-      let connection = await connected(ctx, space)
+    search_sitemap: async (call) => {
+      let args = argsOf(call)
+      let connection = await connected(reach, args)
       let site = said(args.site)
       let sitemap = said(args.sitemap)
       if (sitemap) {
         let path = `/sitemaps/${encodeURIComponent(sitemap)}`
-        await askGoogle(ctx.env, connection, at(site, path), { method: 'PUT' })
-        let got = await askGoogle(ctx.env, connection, at(site, path))
-        return { text: `Submitted. ${sitemapLine(got as Sitemap)}`, space }
+        await askGoogle(c, connection, at(site, path), { method: 'PUT' })
+        let got = await askGoogle(c, connection, at(site, path))
+        return saying(`Submitted. ${sitemapLine(got as Sitemap)}`)
       }
-      let got = await askGoogle(ctx.env, connection, at(site, '/sitemaps'))
+      let got = await askGoogle(c, connection, at(site, '/sitemaps'))
       let list = (got.sitemap ?? []) as Sitemap[]
-      return {
-        text: list.length
+      return saying(
+        list.length
           ? list.map(sitemapLine).join('\n')
           : `Google has no sitemap for ${propertyOf(site)} yet.`,
-        space,
-      }
+      )
     },
-  },
-]
+  }
+}

@@ -3,7 +3,7 @@
 // `google-calendar` and `gmail`, one Google client for both), and the
 // Operator reads and adds events on their calendar, and sends mail from their
 // address, for them. It calls Google itself, through the connection
-// (@yaks/connections `call`), never handing the token on.
+// (@yaks/connections/google `askGoogle`), never handing the token on.
 //
 // The outbox works after disconnect. Calling Google requires a connection. Where the
 // person connects what is not (Drive too, which has no tool of its own and is
@@ -19,8 +19,8 @@ import { part } from '@yaks/effects/progress'
 import { GMAIL, plainLetter as letterOf } from '@yaks/mail/gmail'
 import { gmailTools } from '@yaks/platform/gmail-outbox'
 import type { Bundle, Comp } from '@yaks/graph'
+import { askGoogle } from '@yaks/connections/google'
 import {
-  call,
   configuredSignIns,
   CONNECTION,
   type Integration,
@@ -184,69 +184,9 @@ let textOf = (p: Part): string => {
   return ''
 }
 
-/** The API Google says the platform's project has not enabled, from its
- * error's `ErrorInfo` (`SERVICE_DISABLED`): its service, its title, and where
- * it is enabled. */
-export let disabledApi = (body: Record<string, unknown>) => {
-  let details = ((body.error as Record<string, unknown> | undefined)?.details ??
-    []) as { reason?: string; metadata?: Record<string, string> }[]
-  let info = details.find((d) => d.reason == 'SERVICE_DISABLED')?.metadata
-  if (!info?.service) return undefined
-  return {
-    service: info.service,
-    title: info.serviceTitle || info.service,
-    enable: info.activationUrl ||
-      `https://console.developers.google.com/apis/api/${info.service}/overview`,
-  }
-}
-
 // ---- where it meets the person's connections ----
 
 let titled = (i: Integration) => i.title || i.name
-
-/** Ask Google through a connection; a refusal it gives is said in its words. */
-export let askGoogle = async (
-  env: Env,
-  connection: Bundle,
-  url: string,
-  init: RequestInit = {},
-) => {
-  let res = await call(
-    ctxOf(env),
-    connection.entity.eid,
-    new Request(url, {
-      ...init,
-      headers: { 'content-type': 'application/json', ...init.headers },
-    }),
-  )
-  let body = await res.json().catch(() => ({})) as Record<string, unknown>
-  if (res.ok) return body
-  let said = `Google refused: ${
-    String(
-      (body.error as Record<string, unknown> | undefined)?.message ??
-        res.statusText,
-    )
-  }`
-  // An API the platform's Google project has not enabled is ours to fix, and
-  // the caller hears that their connection is not the cause.
-  let off = disabledApi(body)
-  if (off) {
-    caught(new Error(said), { request: 'google', service: off.service })
-    throw refuse(
-      'unavailable',
-      `${off.title} is not enabled in yaks.app's Google Cloud project, so ` +
-        'Google refuses every call to it; the connection itself is fine. ' +
-        `yaks.app's owner enables it at ${off.enable}`,
-    )
-  }
-  // Google failing is ours to see; Google refusing what was asked is the
-  // caller's to hear.
-  if (res.status >= 500) throw new Error(said)
-  throw refuse(
-    res.status == 401 || res.status == 403 ? 'connection' : 'rejected',
-    said,
-  )
-}
 
 // Each Google integration as the platform holds it, and the person's
 // connection through it: read once for a step's tools and its instructions,
@@ -488,7 +428,7 @@ let calendarTools = (env: Env, ctx: Sender, connection: Bundle): Tool[] => [{
       ...str(args.words) ? { q: str(args.words) } : {},
     })
     let got = await askGoogle(
-      env,
+      ctxOf(env),
       connection,
       `${CALENDAR_API}/calendars/primary/events?${q}`,
     )
@@ -548,7 +488,7 @@ let calendarTools = (env: Env, ctx: Sender, connection: Bundle): Tool[] => [{
     let zone = str(args.zone)
     if (!zone && !DAY.test(start) && !OFFSET.test(start)) {
       let mine = await askGoogle(
-        env,
+        ctxOf(env),
         connection,
         `${CALENDAR_API}/users/me/calendarList/primary`,
       )
@@ -556,7 +496,7 @@ let calendarTools = (env: Env, ctx: Sender, connection: Bundle): Tool[] => [{
     }
     let invite = list(args.invite)
     let made = await askGoogle(
-      env,
+      ctxOf(env),
       connection,
       `${CALENDAR_API}/calendars/primary/events${
         invite.length ? '?sendUpdates=all' : ''
@@ -639,7 +579,7 @@ let gmailDraft = (env: Env, connection: Bundle): Tool => ({
       throw refuse('arguments', 'Give the email addresses it goes to.')
     }
     if (!text) throw refuse('arguments', 'Say what the email says.')
-    let made = await askGoogle(env, connection, `${GMAIL_API}/drafts`, {
+    let made = await askGoogle(ctxOf(env), connection, `${GMAIL_API}/drafts`, {
       method: 'POST',
       body: JSON.stringify({
         message: {
@@ -701,7 +641,8 @@ let gmailLabel = (env: Env, connection: Bundle): Tool => ({
     let messages = list(args.messages)
     let add = list(args.add), remove = list(args.remove)
     let labels = async () =>
-      ((await askGoogle(env, connection, `${GMAIL_API}/labels`)).labels ??
+      ((await askGoogle(ctxOf(env), connection, `${GMAIL_API}/labels`))
+        .labels ??
         []) as Label[]
     let all = await labels()
     if (!messages.length) {
@@ -716,7 +657,7 @@ let gmailLabel = (env: Env, connection: Bundle): Tool => ({
     }
     let made = await Promise.all(
       labelIds(all, add).missing.map(async (name) =>
-        await askGoogle(env, connection, `${GMAIL_API}/labels`, {
+        await askGoogle(ctxOf(env), connection, `${GMAIL_API}/labels`, {
           method: 'POST',
           body: JSON.stringify({ name }),
         }) as Label
@@ -730,14 +671,19 @@ let gmailLabel = (env: Env, connection: Bundle): Tool => ({
         `They have no label ${gone.missing.join(', ')}.`,
       )
     }
-    await askGoogle(env, connection, `${GMAIL_API}/messages/batchModify`, {
-      method: 'POST',
-      body: JSON.stringify({
-        ids: messages,
-        addLabelIds: labelIds(held, add).ids,
-        removeLabelIds: gone.ids,
-      }),
-    })
+    await askGoogle(
+      ctxOf(env),
+      connection,
+      `${GMAIL_API}/messages/batchModify`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ids: messages,
+          addLabelIds: labelIds(held, add).ids,
+          removeLabelIds: gone.ids,
+        }),
+      },
+    )
     return JSON.stringify({ messages, added: add, removed: remove })
   },
 })
@@ -751,14 +697,18 @@ let gmailOf = async (
   if (id) {
     return JSON.stringify(messageOf(
       await askGoogle(
-        env,
+        ctxOf(env),
         connection,
         `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=full`,
       ),
     ))
   }
   let q = new URLSearchParams({ maxResults: '10', q: str(args.search) })
-  let found = await askGoogle(env, connection, `${GMAIL_API}/messages?${q}`)
+  let found = await askGoogle(
+    ctxOf(env),
+    connection,
+    `${GMAIL_API}/messages?${q}`,
+  )
   let ids = ((found.messages ?? []) as { id: string }[]).map((m) => m.id)
   let shown = new URLSearchParams({ format: 'metadata' })
   for (let h of ['From', 'To', 'Subject', 'Date']) {
@@ -768,7 +718,7 @@ let gmailOf = async (
     await Promise.all(ids.map(async (m) =>
       messageOf(
         await askGoogle(
-          env,
+          ctxOf(env),
           connection,
           `${GMAIL_API}/messages/${m}?${shown}`,
         ),

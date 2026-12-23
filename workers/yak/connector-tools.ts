@@ -5,6 +5,7 @@ import { mint } from '@yaks/graph'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
+import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { aimed } from '@yaks/platform/aim'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -17,6 +18,7 @@ import {
 } from '@yaks/vocab/tools'
 import { openedAttachment } from './attachments.ts'
 import { connector } from './config.ts'
+import { addingAt, ctxOf, ownConnection } from './connections.ts'
 import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
@@ -34,7 +36,7 @@ import {
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 
 /** What a call's tools reach, as its caller. */
-export let reachOf = (ctx: Ctx): Reach => ({
+export let reachOf = (ctx: Ctx): Reach & Connecting => ({
   app: async (args, write) => {
     let { space, app, who, store } = await inApp(ctx, args, write)
     let door = metaOf(store, vouched(who))
@@ -67,6 +69,12 @@ export let reachOf = (ctx: Ctx): Reach => ({
     query: (line, opts) => meta(ctx.env).query(line, opts),
     apply: (bundles, headers, opts) =>
       meta(ctx.env).apply(bundles, { ...headers, ...KERNEL }, opts),
+  },
+  connections: {
+    ctx: ctxOf(ctx.env),
+    own: (space, integration) =>
+      ownConnection(ctx.env, ctx, space, integration),
+    adding: (space, integration) => addingAt(ctx.env, space.slug, integration),
   },
   attachment: (space, id) => openedAttachment(ctx.env, space, id),
 })

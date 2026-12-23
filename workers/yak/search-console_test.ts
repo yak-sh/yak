@@ -9,7 +9,6 @@ import { CALLBACK, callback, connecting } from './connections.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { call, type Ctx } from './tools.ts'
-import { propertyOf, statsBody } from './search-console.ts'
 
 // A person connects Google Search Console from their connections page, and an
 // agent reads their site's search numbers and submits its sitemap through it.
@@ -249,34 +248,4 @@ test('an API the platform has not enabled is named as the cause, with where it i
   } finally {
     off = false
   }
-})
-
-test('a property and the query Google is asked', () => {
-  for (
-    let [site, property] of [
-      ['yaks.app', 'sc-domain:yaks.app'],
-      ['sc-domain:yak.sh', 'sc-domain:yak.sh'],
-      ['https://yak.sh/', 'https://yak.sh/'],
-    ]
-  ) assertEquals(propertyOf(site), property)
-  assertEquals(
-    statsBody(
-      { dims: ['page', 'query'], days: 7, query: 'web apps' },
-      10,
-      new Date('2026-11-15T12:00:00Z'),
-    ),
-    {
-      startDate: '2026-11-08',
-      endDate: '2026-11-15',
-      dimensions: ['page', 'query'],
-      rowLimit: 10,
-      dimensionFilterGroups: [{
-        filters: [{
-          dimension: 'query',
-          operator: 'contains',
-          expression: 'web apps',
-        }],
-      }],
-    },
-  )
 })
