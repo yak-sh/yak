@@ -249,7 +249,7 @@ test('the studio asks only a visitor not signed in to sign in', async () => {
     let to = new URL(link.getAttribute('href')!)
     equal(to.origin + to.pathname, place[0] + '_yaks/signin')
     equal(to.searchParams.get('return'), place[0] + 'studio/new')
-    equal(link.getAttribute('target'), '_self')
+    ok(!link.hasAttribute('target'))
   }
   let person = { 'x-yak-person': crypto.randomUUID() }
   ok(

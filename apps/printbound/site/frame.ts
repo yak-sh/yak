@@ -66,7 +66,7 @@ export let Top: FunctionComponent<
           ),
           signIn && h(
             Button,
-            { href: signIn, target: '_self', 'data-account': true },
+            { href: signIn, 'data-account': true },
             'Sign in to order',
           ),
         )
