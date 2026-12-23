@@ -554,9 +554,9 @@ export let keepSpare = async (
 }
 
 /** Why a worktree was kept: uncommitted files, commits that exist nowhere
- * else, an unfinished Git operation or lock, a failed removal, or a run
- * that took it up again. */
-export type Held = 'dirty' | 'unlanded' | 'busy' | 'failed' | 'taken'
+ * else, an unfinished Git operation or lock, or a run that took it up
+ * again. */
+export type Held = 'dirty' | 'unlanded' | 'busy' | 'taken'
 
 /** What the scan reads of this host's processes, each read failing as procfs
  * does: `procfs` reads Linux's, and a test hands the scan its own. */
@@ -923,13 +923,14 @@ let keepIgnored = async (path: string) => {
 }
 
 /** Remove one worktree — the directory and the branch it was created on —
- * unless it still holds something. Returns what kept it, or nothing. A worktree
- * Git has lost is kept: its unique contents cannot be proved absent. Nothing
- * here passes `--force`, so Git's own
- * refusal is a second guard behind `holds`. It is removed under the lock
- * creation takes at its path, after `free` (asked under that lock) says
- * nobody took it up again: a checkout created there meanwhile waits for the
- * removal to finish and cuts it again, rather than finding it half gone. */
+ * unless it still holds something. Returns what kept it, or nothing, and
+ * throws Git's own words when Git refuses a step. A worktree Git has lost is
+ * kept: its unique contents cannot be proved absent. Nothing here passes
+ * `--force`, so Git's own refusal is a second guard behind `holds`. It is
+ * removed under the lock creation takes at its path, after `free` (asked under
+ * that lock) says nobody took it up again: a checkout created there meanwhile
+ * waits for the removal to finish and cuts it again, rather than finding it
+ * half gone. */
 export let reclaim = async (
   path: string,
   landed?: string,
@@ -940,8 +941,7 @@ export let reclaim = async (
     // Without Git's index and HEAD, cleanliness and landing cannot be proved.
     return 'unlanded'
   }
-  let common = await commonOf(path).catch(() => undefined)
-  if (!common) return 'failed'
+  let common = await commonOf(path)
   return locked(common, await canonical(path), async () => {
     let { held, branch } = await holding(path, landed, base)
     if (held == 'busy') return held
@@ -967,9 +967,7 @@ export let reclaim = async (
     }
     if (held) return held
     await keepIgnored(path)
-    if (await quiet(path, ['worktree', 'remove', path]) == null) {
-      return 'failed'
-    }
+    await git(path, ['worktree', 'remove', path])
     // The branch outlives its worktree, and only the repository can delete
     // it. `-D` is safe here: the commits were proved to exist on another
     // branch.
@@ -990,17 +988,16 @@ export let LARGE = 1_000_000
  * on a branch, so `restore` cuts it again where it stood once `onBranch` (run
  * with the work committed and the checkout still there) has recorded it.
  * Returns what kept it, or nothing: `dirty` for an untracked file of
- * {@link LARGE} or more, `busy` for a lock or unfinished Git operation,
- * `failed` when Git refused a step. It is removed
- * under the lock creation takes at its path, as `reclaim` removes one. */
+ * {@link LARGE} or more, `busy` for a lock or unfinished Git operation. A step
+ * Git refuses throws Git's own words. It is removed under the lock creation
+ * takes at its path, as `reclaim` removes one. */
 export let shelve = async (
   path: string,
   onBranch: () => Promise<unknown> = async () => {},
   free: () => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<Held | undefined> => {
   if (await lost(path)) return 'unlanded'
-  let common = await commonOf(path).catch(() => undefined)
-  if (!common) return 'failed'
+  let common = await commonOf(path)
   return locked(common, await canonical(path), () => put(path, onBranch, free))
 }
 
@@ -1028,29 +1025,25 @@ let put = async (
   if (!await free()) return 'taken'
   if (await busy(path)) return 'busy'
   if (at.dirty) {
-    let shelved = await quiet(path, ['add', '-A']) != null &&
-      await quiet(path, [
-          '-c',
-          'core.hooksPath=/dev/null',
-          'commit',
-          '--no-verify',
-          '--quiet',
-          '-m',
-          `Shelved: what was left uncommitted in ${path}`,
-        ]) != null
-    if (!shelved) return 'failed'
+    await git(path, ['add', '-A'])
+    await git(path, [
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '--no-verify',
+      '--quiet',
+      '-m',
+      `Shelved: what was left uncommitted in ${path}`,
+    ])
   }
   if (!at.branch) {
     let name = 'shelf/' + path.replace(/\/+$/, '').split('/').at(-1)
-    if (await quiet(path, ['switch', '--quiet', '-c', name]) == null) {
-      return 'failed'
-    }
+    await git(path, ['switch', '--quiet', '-c', name])
   }
   await onBranch()
   await keepIgnored(path)
-  return await quiet(path, ['worktree', 'remove', path]) == null
-    ? 'failed'
-    : undefined
+  await git(path, ['worktree', 'remove', path])
+  return undefined
 }
 
 /** The path this worktree is checked out at, creating it again if it was

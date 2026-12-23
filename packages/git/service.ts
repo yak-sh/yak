@@ -72,7 +72,9 @@ let there = (path: string) => io.stat(path).then(() => true, () => false)
 
 /** Take back every idle worktree of the repository at `common` that holds
  * nothing, managed or under one of `roots`, shelve each one `stale` that
- * still holds work, and return the idle ones kept, with why. A `signal` that
+ * still holds work, and return the idle ones kept, with why: what each holds,
+ * or the error that stopped its removal. One that is gone by the end of the
+ * pass, removed by somebody else meanwhile, was not kept. A `signal` that
  * aborts ends the pass before the next worktree. */
 export let collect = async (
   g: Graph,
@@ -83,12 +85,12 @@ export let collect = async (
   signal?: AbortSignal,
   roots: string[] = ROOTS,
   stale: number = STALE,
-): Promise<Record<string, Held>> => {
+): Promise<Record<string, Held | Error>> => {
   let filesystem = await localFilesystem(g)
   let repository = repositoryEid(common, filesystem.entity.eid)
   await reconcile(g, common, repository)
   let own = await rooted(common, roots)
-  let kept: Record<string, Held> = {}
+  let kept: Record<string, Held | Error> = {}
   for (let path of await linked(common)) {
     if (signal?.aborted) break
     let quiet = await idleFor(path, now)
@@ -105,10 +107,11 @@ export let collect = async (
     let free = async () =>
       !signal?.aborted && !await retained(g, seen.entity.eid) &&
       !inUse(real, await processes())
-    let failed = () => 'failed' as Held
+    let failed = (error: unknown) =>
+      error instanceof Error ? error : new Error(String(error))
     // A checkout still at the commit it was cut from holds no work of its own.
     let base = (seen.checkout as Comp | undefined)?.base
-    let held = await reclaim(
+    let held: Held | Error | undefined = await reclaim(
       path,
       'refs/heads/main',
       typeof base == 'string' ? base : undefined,
@@ -120,6 +123,11 @@ export let collect = async (
       held = await shelve(path, () => discover(g, path), free).catch(failed)
     }
     if (held && held != 'taken') kept[path] = held
+  }
+  // Asked once the pass is over: a removal elsewhere that stopped this one
+  // may still have been emptying the directory then.
+  for (let path in kept) {
+    if (kept[path] instanceof Error && !await there(path)) delete kept[path]
   }
   return kept
 }
@@ -162,7 +170,7 @@ export let service = async (
       if (typeof common != 'string') continue
       // One repository failing is reported and the pass goes on to the next;
       // what it left is the next pass's to find.
-      let kept: Record<string, Held> = await (await there(common)
+      let kept: Record<string, Held | Error> = await (await there(common)
         ? collect(
           host.graph,
           common,
@@ -179,10 +187,14 @@ export let service = async (
             return {}
           },
         )
-      let failed = Object.keys(kept).filter((p) => kept[p] == 'failed')
-      if (failed.length) {
+      for (let [path, why] of Object.entries(kept)) {
+        if (!(why instanceof Error)) {
+          continue
+        }
         await report(
-          new Error(`Could not take back ${failed.join(', ')}`),
+          new Error(`Could not take back ${path}: ${why.message}`, {
+            cause: why,
+          }),
           common,
         )
       }
