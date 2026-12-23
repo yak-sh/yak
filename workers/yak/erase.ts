@@ -40,7 +40,7 @@ import { type Bundle, dead, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
-import { componentsOf } from './vocab.ts'
+import { componentsOf } from '@yaks/platform/manifest-words'
 import { isTestAddress, isTestNumber } from '@yaks/platform/bots'
 import {
   CENSUS,

@@ -4,7 +4,8 @@ import { rejected } from '@yaks/tools/arguments'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { applying } from '@yaks/platform/release-seed'
 import { byCaller, type Ctx, inApp } from './tool.ts'
-import { appDoc, coreDocs, teach, wordsOf } from './vocab.ts'
+import { appDoc, coreDocs } from './vocab.ts'
+import { teach, wordsOf } from '@yaks/platform/manifest-words'
 import { drafting, draftsOf, guessed } from '@yaks/platform/written'
 
 export let storeLoadReach = (ctx: Ctx): Loading => ({

@@ -53,7 +53,7 @@ import {
 } from '@yaks/durable-object/serving-copy'
 import { db, keep, slot, state } from './testing.ts'
 import { mint, spend } from '@yaks/platform/signin'
-import { metaKeywords } from './vocab.ts'
+import { metaKeywords } from '@yaks/platform/manifest-words'
 import { vaultOf } from '@yaks/platform/vault'
 
 let baseline: {

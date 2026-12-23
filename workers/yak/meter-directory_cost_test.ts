@@ -7,7 +7,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { directoryRows } from './directory.ts'
-import { numbered, platformVocab } from './vocab.ts'
+import { platformVocab } from './vocab.ts'
+import { numbered } from '@yaks/platform/manifest-words'
 
 let vocab = platformVocab()
 

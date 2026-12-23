@@ -111,21 +111,23 @@ import { unlike } from '@yaks/people'
 import {
   appDoc,
   appWords,
-  componentsOf,
   coreDocs,
   gone,
   grew,
+  lentDocs,
+  meant,
+  stated,
+  unsaid,
+} from './vocab.ts'
+import {
+  componentsOf,
   heldWords,
   homed,
   type Homes,
   lending,
-  lentDocs,
   livesIn,
-  meant,
-  stated,
-  unsaid,
   unwritten,
-} from './vocab.ts'
+} from '@yaks/platform/manifest-words'
 import {
   type Join,
   repairManifest,

@@ -1,7 +1,7 @@
 import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
 import { archive, serve } from './unseen.ts'
-import { unwritten } from './vocab.ts'
+import { unwritten } from '@yaks/platform/manifest-words'
 import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // The connector's declared tools (config.ts `connector`), each bound to the
 // person calling: its words and schema are its package's declaration, its code

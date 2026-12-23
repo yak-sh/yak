@@ -32,14 +32,8 @@ import {
   sessionRows,
   spoken as lensSpoken,
 } from '@yaks/platform/lenses'
-import {
-  appKeywords,
-  appVocab,
-  lentDocs,
-  packagesOf,
-  platformVocab,
-  taught,
-} from './vocab.ts'
+import { appVocab, lentDocs, platformVocab, taught } from './vocab.ts'
+import { appKeywords, packagesOf } from '@yaks/platform/manifest-words'
 import { type Clock, once, system } from '@yaks/fp'
 import { type Asked, bareLine, type Line } from '@yaks/query'
 import {

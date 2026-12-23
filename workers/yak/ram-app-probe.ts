@@ -8,7 +8,7 @@ import { personal } from '@yaks/member'
 import { THROUGH } from '@yaks/platform/config'
 import { ram, type Store } from '@yaks/ram'
 import type { Vocab } from '@yaks/vocab'
-import { appComputed } from './vocab.ts'
+import { appComputed } from '@yaks/platform/manifest-words'
 
 export let ramApp = () => {
   let stores = new WeakMap<Graph, Store>()

@@ -45,7 +45,8 @@ import {
   unholed,
   unworded,
 } from './migrate.ts'
-import { appDerived, appWords, numbered, storeWords } from './vocab.ts'
+import { appWords, storeWords } from './vocab.ts'
+import { appDerived, numbered } from '@yaks/platform/manifest-words'
 import { texts } from './embedding-read.ts'
 import { versions } from '@yaks/platform/config'
 import { directoryDerived } from '@yaks/platform/directory-derived'

@@ -647,21 +647,23 @@ import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
 import { inAppWords } from '@yaks/platform/app-words'
 
 import {
-  appDerived,
   appDoc,
   appVocab,
-  componentsOf,
   gitVocab,
   grew,
   lentDocs,
   meant,
-  metaKeywords,
-  numbered,
   platformVocab,
   taught,
+} from './vocab.ts'
+import {
+  appDerived,
+  componentsOf,
+  metaKeywords,
+  numbered,
   teach,
   widened,
-} from './vocab.ts'
+} from '@yaks/platform/manifest-words'
 
 /**
  * Which words an object wakes with, from the one thing that decides it: which

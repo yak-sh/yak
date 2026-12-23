@@ -12,7 +12,7 @@ import { storage } from '@yaks/sqlite'
 import { cleanup } from '@yaks/testing'
 import type { Vocab } from '@yaks/vocab'
 import { preparedDriver, snapshot } from '../../packages/sqlite/testing.ts'
-import { appDerived } from './vocab.ts'
+import { appDerived } from '@yaks/platform/manifest-words'
 import type { Driver } from '@yaks/sql'
 import type { Snapshot } from '../../packages/sqlite/testing.ts'
 

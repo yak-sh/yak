@@ -7,7 +7,7 @@ import { ram } from '@yaks/ram'
 import { api, refuse } from '@yaks/api'
 import { loadVocab } from '@yaks/vocab'
 import { BINARY, binary, decode } from '@yaks/vocab/wire'
-import { appKeywords } from './vocab.ts'
+import { appKeywords } from '@yaks/platform/manifest-words'
 
 let doc = {
   $defs: {

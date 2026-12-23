@@ -16,7 +16,7 @@ import { lit, revision } from '@yaks/sql'
 import { shapeOf, Store } from './graph.ts'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { blobRead, blobs, sqliteBlobs } from '@yaks/blob'
-import { metaKeywords } from './vocab.ts'
+import { metaKeywords } from '@yaks/platform/manifest-words'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import {
   batch,

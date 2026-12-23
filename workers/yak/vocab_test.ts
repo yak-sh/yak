@@ -23,21 +23,23 @@ import {
   gitVocab,
   gone,
   grew,
-  homed,
-  lending,
   lentDocs,
-  livesIn,
   meant,
-  numbered,
   platformVocab,
   reserved,
   stated,
-  undescribed,
   unlent,
   unmixed,
   unsaid,
-  unwritten,
 } from './vocab.ts'
+import {
+  homed,
+  lending,
+  livesIn,
+  numbered,
+  undescribed,
+  unwritten,
+} from '@yaks/platform/manifest-words'
 import { effectsIn, type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { parseTools } from '@yaks/tools/declared'
 

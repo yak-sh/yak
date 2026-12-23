@@ -5,7 +5,8 @@ import { graph } from '@yaks/graph'
 import { described } from '@yaks/code/effects'
 import { mem } from '../../packages/sqlite/testing.ts'
 import { storage } from '@yaks/sqlite'
-import { appDerived, appVocab } from './vocab.ts'
+import { appVocab } from './vocab.ts'
+import { appDerived } from '@yaks/platform/manifest-words'
 
 test('a platform schema edit does not rewrite unchanged app schema pages', async () => {
   let d = mem(), v = appVocab(), s = storage(d, v, { derived: appDerived(v) })
