@@ -60,6 +60,7 @@ import {
 } from '@yaks/session/escalate'
 import { inputOf, itemAt } from '@yaks/session/intake'
 import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
+import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
 
 type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
@@ -233,13 +234,9 @@ export let answeringAt = async (
 > => {
   let item = await itemAt(store.g, await topOf(store.g, session))
   if (!item) return
-  let [row] = await store.g.get([item], [
-    'operator_request',
-    'escalation',
-    'filed',
-  ])
+  let [row] = await store.g.get([item], [...ASKED, 'escalation', 'filed'])
   let raised = escalationOf(row)?.raised
-  return part<Request | undefined>(row, 'operator_request') ??
+  return askedOf(row) as Request | undefined ??
     (raised
       ? { channel: 'escalated', person: raisedWith(row), raised }
       : undefined)

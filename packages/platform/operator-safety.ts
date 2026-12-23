@@ -8,6 +8,7 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Space } from './directory-types.ts'
 import { KERNEL, type Meta } from './meta.ts'
 import type { Store } from './operator-root.ts'
+import { ASKED, askedOf } from './operator-arrival.ts'
 import { cameBy, sourceWords } from './operator-source.ts'
 import { PLATFORM_STORE } from './names.ts'
 
@@ -93,10 +94,8 @@ let safetySource = async (
     throw refuse('arguments', 'Quote the exact words from the conversation.')
   }
   let item = (entry.intake as Comp | undefined)?.item
-  let [row] = typeof item == 'string'
-    ? await store.g.get([item], ['operator_request'])
-    : []
-  let request = row?.operator_request as Came | undefined
+  let [row] = typeof item == 'string' ? await store.g.get([item], ASKED) : []
+  let request = askedOf(row) as Came | undefined
   let channel = safetyChannel(entry)
   return {
     id: entry.entity.eid,
