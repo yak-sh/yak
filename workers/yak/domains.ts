@@ -251,6 +251,8 @@ export type Look = {
   records: Rec[]
   held?: boolean
   ready?: boolean
+  /** The attachment was gone by the time this look was kept. */
+  gone?: boolean
 }
 
 /** How `row` stands, advanced by this look (`refresh`). One that only forwards
@@ -365,7 +367,8 @@ let vouchedFor = (row: Hostname) =>
 // validated by TXT, and the record that moves the name is held back until the
 // hostname would serve at once. A name DNS cannot say this of is held too.
 // The answer is its stage and its records, each `found` once it has arrived,
-// or no records where the attachment was gone by then.
+// or `gone` where the attachment was by then. It may have no records to set yet:
+// the site record held back, and no challenge from Cloudflare.
 export let refresh = async (
   env: Env,
   row: Hostname,
@@ -374,10 +377,9 @@ export let refresh = async (
   let serves = row.stage == 'active' && found?.status == 'active'
   let away = serves ? undefined : await awayAt(env, row.name)
     .catch((e) => report(e, 'look up where a domain points', row.name))
-  // Where the name's own DNS is at Cloudflare, proving the hostname ahead of the
-  // move is not supported, and one it accepts is routed here at once. So its
-  // word is enough that the name points here, and only the certificate is
-  // waited for before the move.
+  // Where the name's own DNS is at Cloudflare, its TXT cannot prove the hostname
+  // ahead of the move. So one Cloudflare accepts is taken to point here, and
+  // only the certificate is waited for before the move.
   // developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/pre-validation/
   let where = away === undefined ? undefined : await zoneOf(env, row.name)
     .catch((e) => report(e, 'look up nameservers', row.name))
@@ -434,7 +436,7 @@ export let refresh = async (
     if (
       applied && !applied.some((b) => b.entity.eid == row.eid && b.hostname)
     ) {
-      return { stage: 'pending', records: [] }
+      return { stage: 'pending', records: [], gone: true }
     }
   }
   // What Cloudflare is stuck on goes to the tracker in its own words, and the

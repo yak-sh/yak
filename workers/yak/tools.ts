@@ -4977,16 +4977,13 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       provision: (host) => provision(env, host),
       challenge: (custom) => custom.ownership_verification ?? {},
       refresh: async (row, custom) => {
-        let { stage, records, held } = await refresh(env, row, custom)
+        let { stage, records, held, gone } = await refresh(env, row, custom)
         return {
-          // No records where the attachment was gone by then.
-          read: records.length
-            ? reading(
-              records,
-              stage == 'active',
-              held ? leaveBe(platformHost(env), row.name) : undefined,
-            )
-            : null,
+          read: gone ? null : reading(
+            records,
+            stage == 'active',
+            held ? leaveBe(platformHost(env), row.name) : undefined,
+          ),
           stage,
           records,
         }

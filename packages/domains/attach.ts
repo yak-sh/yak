@@ -845,13 +845,17 @@ export let domainTools = <
             m.records.length ? dmarc(mail.name) + '\n\n' : ''
           }`
           : `${noMail(name)}\n\n`
+        let listed = [...recs, ...m?.records ?? []]
         return {
           text:
             `${name} is attached to ${place(space, app)}. ${
               serving(name, app, to, stage == 'active')
             }\n\n` +
-            `Set these records where ${name}'s DNS is managed:\n\n` +
-            [...recs, ...m?.records ?? []].map(recordLine).join('\n') +
+            (listed.length
+              ? `Set these records where ${name}'s DNS is managed:\n\n` +
+                listed.map(recordLine).join('\n')
+              : 'Its records are not ready yet; domain_status lists them once ' +
+                'they are.') +
             '\n\n' +
             (apex(name) && recs.some((r) => r.type != 'TXT')
               ? p.apexHelp

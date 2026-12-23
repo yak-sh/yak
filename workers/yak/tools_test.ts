@@ -1001,7 +1001,16 @@ test('paid and comped domain attachment still provisions normally', async () => 
   const ctx: Ctx = { env, dir, person: 'a0000000-0000-4000-8000-0000000000ad' }
   const original = globalThis.fetch
   let provisions = 0
+  // DNS answers for the first name and fails for the second, whose site record
+  // is held back; Cloudflare has given neither its ownership record yet.
   globalThis.fetch = (input, init) => {
+    if (String(input).includes('/dns-query')) {
+      return Promise.resolve(
+        String(input).includes('yourname')
+          ? new Response('down', { status: 503 })
+          : Response.json({ Status: 0 }),
+      )
+    }
     assertStringIncludes(String(input), '/zones/test-zone/custom_hostnames')
     assertEquals(init?.method, 'POST')
     provisions++
@@ -1029,7 +1038,10 @@ test('paid and comped domain attachment still provisions normally', async () => 
         space: slug,
         hostname: slug + '.example.com',
       })
-      assertStringIncludes(result.text, 'CNAME')
+      assertStringIncludes(
+        result.text,
+        slug == 'paid' ? 'CNAME' : 'Leave the record for yourname.example.com',
+      )
       assertEquals(result.text.includes('require the Plus plan'), false)
       assertEquals((await dir.serves(slug + '.example.com'))?.space.slug, slug)
     }
