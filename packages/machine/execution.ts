@@ -95,7 +95,9 @@ else printf 'pending'; fi`,
     )
     let [state, value] = data.trim().split(/\s+/)
     if (state == 'exit' || state == 'lost') {
-      let code = state == 'exit' ? Number(value) : null
+      // An empty receipt, which a full disk left, says the run ended and not
+      // with what.
+      let code = state == 'exit' && value ? Number(value) : null
       if (code != null && !Number.isSafeInteger(code)) {
         throw new Error('Invalid process exit receipt')
       }
@@ -194,8 +196,7 @@ set +e
 ${capture}
 ${vars}(cd -- ${quote(directory)} && bash -c ${quote(command)}) 2>&1 | capture
 code=\${PIPESTATUS[0]}
-printf '%s' "$code" > "$d/exit.tmp"
-mv -- "$d/exit.tmp" "$d/exit"`
+printf '%s' "$code" > "$d/exit.tmp" && mv -- "$d/exit.tmp" "$d/exit"`
       // flock serializes competing workers at the original target. A claim is
       // never removed: interruption between claim and launch is ambiguous, not
       // permission to execute a non-idempotent command again.

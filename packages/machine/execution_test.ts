@@ -40,6 +40,13 @@ test('workspace command receipt survives reconnect with original output and exit
   equal(scripts.some((s) => s.includes(`/receipts/${workspace}/${id}`)), true)
 })
 
+test('an empty exit receipt is a run that ended with its code unknown', async () => {
+  state = 'pending'
+  let cut = await first.start('printf cut', undefined, mint())
+  state = 'exit '
+  equal((await first.look(cut))?.exit, { code: null })
+})
+
 test('a workspace refuses another workspace process rather than inspecting its pid', async () => {
   let wrong = executionWorkspace(g, transport, { ...target, workspace: other })
   await throws(() => wrong.look(id))
