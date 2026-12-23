@@ -5,6 +5,7 @@
 // name: a new one is given one, and a renamed one goes by its new name on the
 // page and in its instructions.
 
+import type { Bundle } from '@yaks/graph'
 import { settingsAt } from './build-door.ts'
 import { checked } from './operator-persona.ts'
 import type { Settings } from './operator-settings.ts'
@@ -1308,26 +1309,24 @@ test('what needs the person is counted once, in the side the settings pages shar
     ],
     recommended: 'Tomorrow',
   }
-  let told = {
-    eid: crypto.randomUUID(),
-    needs: false,
-    unread: true,
-    at: needs.at,
-    words: 'Posted.',
-  }
   let BUILDER: Env['BUILDER'] = {
     idFromName: (name) => name,
     get: (name) => ({
       fetch: async (req: Request) => {
         let answer = await service.binding.get(name).fetch(req)
-        if (new URL(req.url).pathname != '/operator/conversation') {
-          return answer
-        }
-        let said = await answer.json()
-        return Response.json({
-          ...said,
-          updates: { updates: [needs, told], waiting: 2 },
-        })
+        if (new URL(req.url).pathname != '/api/query') return answer
+        let rows = await answer.json() as Bundle[]
+        return Response.json(rows.map((row) =>
+          row.operatorReading
+            ? {
+              ...row,
+              operatorReading: {
+                ...row.operatorReading as object,
+                updates: { needs: 1, waiting: 2 },
+              },
+            }
+            : row
+        ))
       },
     }),
   }
@@ -1387,21 +1386,15 @@ test('what needs the person is counted once, in the side the settings pages shar
   }
 })
 
-// The page's Operator, recording what it is asked; `old` is a Builder on the
-// code from before a conversation answered Updates beside it, as one is for
-// a deploy's window.
-let asked = async (old: boolean) => {
+// The page's Operator, recording what it is asked.
+let asked = async () => {
   let paths: string[] = []
   let BUILDER: Env['BUILDER'] = {
     idFromName: (name) => name,
     get: (name) => ({
       fetch: async (req: Request) => {
-        let path = new URL(req.url).pathname
-        paths.push(path)
-        let answer = await service.binding.get(name).fetch(req)
-        if (!old || path != '/operator/conversation') return answer
-        let { updates: _, ...before } = await answer.json()
-        return Response.json(before)
+        paths.push(new URL(req.url).pathname)
+        return await service.binding.get(name).fetch(req)
       },
     }),
   }
@@ -1423,7 +1416,7 @@ let asked = async (old: boolean) => {
   }
 }
 
-test('a chat page asks its Operator once, and a Builder on older code for its Updates apart', async () => {
+test('a chat page asks its Operator once, for its conversation and Updates together', async () => {
   await service.store.g.apply([{
     entity: { eid: crypto.randomUUID() },
     task: {},
@@ -1435,8 +1428,5 @@ test('a chat page asks its Operator once, and a Builder on older code for its Up
     },
     filed: { project: space.eid, assignee: person },
   }], { trusted: true })
-  let [now, before] = [await asked(false), await asked(true)]
-  assertEquals(now.paths, ['/operator/conversation'])
-  assertEquals(before.paths, ['/operator/conversation', '/operator/updates'])
-  assertEquals([now.needs, before.needs], ['1', '1'])
+  assertEquals(await asked(), { paths: ['/api/query'], needs: '1' })
 })

@@ -6,7 +6,13 @@ import { draftEid } from '@yaks/draft'
 import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
-import { asking, operatorMemory, talking } from './operator-testing.ts'
+import {
+  asking,
+  conversing,
+  operatorMemory,
+  storeApi,
+  talking,
+} from './operator-testing.ts'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { operatorFrames, operatorRequest } from './operator-host.ts'
 import { seenBy } from '@yaks/platform/operator-access'
@@ -299,14 +305,24 @@ let { env } = platform('operator-privacy')
 env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
-    fetch: async (req: Request) =>
-      (await operatorRequest(
+    fetch: async (req: Request) => {
+      let held = who(req.headers.get('x-yak-person')!)
+      let path = new URL(req.url).pathname
+      if (path.startsWith('/api/')) {
+        return await storeApi(store).answer(req, {
+          person: held.person,
+          space,
+          conversation: conversing(operator, held, req),
+        })
+      }
+      return (await operatorRequest(
         operator,
-        who(req.headers.get('x-yak-person')!),
-        new URL(req.url).pathname,
+        held,
+        path,
         await req.json(),
         () => undefined,
-      ))!,
+      ))!
+    },
   }),
 }
 let at = {

@@ -27,6 +27,7 @@ import {
 } from './build-door.ts'
 import type { Sending } from '@yaks/platform/operator-send'
 import { type Asker, operatorApi } from './operator-api.ts'
+import { managePath } from '@yaks/platform/routes'
 import { state } from './testing.ts'
 import { HEARD } from '@yaks/platform/door'
 import type { Env } from './env.ts'
@@ -205,7 +206,8 @@ export let unwatched = (req: Request): Response | undefined => {
   if (path == SEATED) return new Response(null, { status: 204 })
 }
 
-let storeApi = (store: OperatorStore) =>
+/** The store's `/api` door, for a stand-in Builder. */
+export let storeApi = (store: OperatorStore) =>
   operatorApi(store, state(), { seat: () => Promise.resolve('owner') })
 
 /** The store's `/query` as `held` asks it, for what reads through that door
@@ -227,6 +229,33 @@ export let asking = (
     return answer.json()
   }
 }
+
+/** How the store's door reads a conversation for `held`, asked by `req`, as
+ * the Builder has it read one (build.ts). */
+export let conversing = (
+  operator: Parameters<typeof operatorRequest>[0],
+  held: Held,
+  req: Request,
+): NonNullable<Asker['conversation']> =>
+async ({ space: _, page, everyone, ...asked }) =>
+  (await operatorRequest(
+    operator,
+    held,
+    '/operator/conversation',
+    {
+      ...asked,
+      at: managePath('operator', seatOf(req.headers)!.space.slug),
+      ...page
+        ? {
+          everyone: everyone && req.headers.get(KEPT) == '1',
+          updateCounts: true,
+        }
+        : asked.line
+        ? {}
+        : { data: true },
+    },
+    () => undefined,
+  ))!
 
 /** The Operator's HTTP and page-frame handlers over a private RAM graph, or
  * over `store`, for what a RAM graph lacks (ranked text search). */
@@ -311,6 +340,11 @@ export let operatorService = (
         person: held.person,
         space: held.space,
         contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+        conversation: conversing(operator, {
+          ...held,
+          ...askedBy(req.headers, held.person),
+          contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+        }, req),
         ...req.headers.get(KEPT) == '1'
           ? {
             send: (sending: Sending) =>

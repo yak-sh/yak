@@ -528,7 +528,7 @@ test('the Operator landing sends its editor while the Builder is still reading t
   builder.fetch = async (req) => {
     let path = new URL(req.url).pathname
     requested.push(path)
-    if (path == '/operator/conversation') await conversation.promise
+    if (path == '/api/query') await conversation.promise
     return original.call(builder, req)
   }
   try {
@@ -548,9 +548,8 @@ test('the Operator landing sends its editor while the Builder is still reading t
     let tail = new TextDecoder().decode((await stream.read()).value)
     assertStringIncludes(tail, 'data-operator-answer')
     assertEquals((await stream.read()).done, true)
-    assertEquals(requested.filter((p) => p.startsWith('/operator/')), [
-      '/operator/conversation',
-    ])
+    assertEquals(requested.filter((p) => p.startsWith('/operator/')), [])
+    assertEquals(requested.filter((p) => p == '/api/query').length, 1)
   } finally {
     conversation.resolve()
     builder.fetch = original

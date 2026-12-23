@@ -357,5 +357,5 @@ test('a full chat prepares its Builder while admission reads the seat', async ()
     assertEquals(response.status, 200)
     await response.text()
   }
-  assert(operator.includes('/operator/conversation'))
+  assert(operator.includes('/api/query'))
 })

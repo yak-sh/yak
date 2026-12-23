@@ -190,7 +190,6 @@ import {
   ADMIN_CONNECTIONS,
   adminConnectionsPath,
   adminPath,
-  managePath,
   type MarkedApp,
 } from '@yaks/platform/routes'
 import { NAMES } from '@yaks/ui/navigate'
@@ -810,7 +809,6 @@ let operatorPage = async (
     env,
     space,
     vouch(person),
-    managePath('operator', space.slug),
     open,
     { everyone: true, opens: home },
   ).catch((e) => {

@@ -20,6 +20,7 @@ import {
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { operatorStop } from '@yaks/platform/operator-stop'
+import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
@@ -68,6 +69,7 @@ import {
   settingsAt,
   storeApply,
   storeQuery,
+  storeReading,
   storeSend,
 } from './build-door.ts'
 import { type Who } from './session.ts'
@@ -193,7 +195,6 @@ import {
   input,
   intakeStopped,
   type Line,
-  type Lines,
   row,
 } from '@yaks/platform/operator-draw'
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
@@ -205,7 +206,6 @@ import {
   ALL,
   archiveRead,
   type Seat as SeatOf,
-  type Updates,
   updatesAcross,
   updatesDrawn,
   updatesOf,
@@ -228,7 +228,6 @@ import { handledIn, type UpdateCounts } from '@yaks/platform/operator-updates'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
 import { ConnectedAgents } from '@yaks/platform/connected-activity-view'
-import type { Activity } from '@yaks/platform/operator-activity'
 import {
   appCanvas,
   appQuestion,
@@ -1030,17 +1029,20 @@ export let operatorAnswer = async (
   // (`from`), or in the earlier lines it came in (`before`), so the line is
   // there as the page drew it.
   if (q.has('talk') && q.has('line')) {
-    let { lines } = await operatorDoor(env, space, who, 'conversation', {
-      at,
-      open: panel ? '' : q.get('talk')!,
-      ...appChat ? { app: appChat } : {},
-      line: q.get('line')!,
-      ...q.has('chat') ? { chat: q.get('chat')! } : {},
-      ...sequences(q),
-    }).catch((e) => {
-      if (e.status != 404) throw e
-      return { lines: null }
-    }) as { lines: Lines | null }
+    let rows = await storeQuery(
+      env,
+      space,
+      who,
+      operatorReading({
+        space: space.eid,
+        open: panel ? '' : q.get('talk')!,
+        ...appChat ? { app: appChat } : {},
+        line: q.get('line')!,
+        ...q.has('chat') ? { chat: q.get('chat')! } : {},
+        ...sequences(q),
+      }),
+    ) as Bundle[]
+    let lines = readingOf(rows)?.lines ?? null
     return Response.json({ lines }, {
       headers: { 'cache-control': 'private, no-store' },
     })
@@ -1049,7 +1051,7 @@ export let operatorAnswer = async (
   // lines before those the page holds.
   if (q.has('talk')) {
     let open = panel ? '' : q.get('talk')!
-    let talked = await conversationOf(env, space, who, at, open, {
+    let talked = await conversationOf(env, space, who, open, {
       lines: q.has('lines'),
       ...appChat ? { app: appChat } : {},
       ...sequences(q),
@@ -1196,7 +1198,6 @@ export let conversationOf = async (
   env: Env,
   space: Space,
   who: Who,
-  at: string,
   open: string,
   {
     everyone = false,
@@ -1232,87 +1233,50 @@ export let conversationOf = async (
     now: '',
     standing: '',
   }
-  // A Builder on the previous version still returns the full Updates.
-  let news = async (read?: UpdateCounts | Updates) => {
-    if (!updates) return
-    read ??= await updatesOf(updatesDesk(env), space, who)
-    if ('needs' in read) return read
+  // Counted apart where no conversation answered them.
+  let news = async (read?: UpdateCounts) => {
+    if (!updates || read) return read
+    let all = await updatesOf(updatesDesk(env), space, who)
     return {
-      waiting: read.waiting,
-      needs: read.updates.filter((u) => u.needs).length,
+      waiting: all.waiting,
+      needs: all.updates.filter((u) => u.needs).length,
     }
   }
   if (open == 'new') return { ...none, updates: await news() }
   let opening = mentions === undefined && who.person
     ? await mentionsOf(env, who.person, space.eid)
     : mentions
-  let {
-    root,
-    task,
-    begun,
-    title,
-    html,
-    lines = null,
-    now = '',
-    waiting = [],
-    standing,
-    aside,
-    helper,
-    record,
-    activity: work,
-    updates: read,
-  } = await operatorDoor(
-    env,
-    space,
-    who,
-    'conversation',
-    {
-      at,
+  let read = {
+    ...none,
+    waiting: [] as Bundle[],
+    ...await storeReading(env, space, who, {
       open,
-      ...everyone ? { everyone } : {},
-      ...opens ? { opens } : {},
-      ...drawing ? { lines: true } : {},
-      ...updates ? { updates: true, updateCounts: true } : {},
-      ...activity ? { activity: true } : {},
-      ...from != null ? { from } : {},
-      ...before != null ? { before } : {},
-      ...opening ? { mentions: opening } : {},
-      ...take ? { take } : {},
-      ...app ? { app } : {},
-    },
-  ).catch((e) => {
-    if (e.status != 404) throw e
-    return { ...none, waiting: [] }
-  }) as {
-    root: string
-    task: string
-    begun: string
-    title: string
-    html: string
-    lines?: Lines | null
-    now?: string
-    waiting: Bundle[]
-    standing: string
-    aside?: Asided
-    helper?: HelperPage
-    record?: boolean
-    updates?: UpdateCounts | Updates
-    activity?: Activity
+      everyone,
+      opens,
+      lines: drawing,
+      updates,
+      activity,
+      from,
+      before,
+      mentions: opening ?? undefined,
+      take,
+      app,
+    }),
   }
   return {
-    updates: await news(read),
-    root,
-    task,
-    begun,
-    title,
-    html: html + conversation(waiting),
-    lines,
-    now,
-    standing,
-    aside,
-    helper,
-    record,
-    activity: work,
+    updates: await news(read.updates),
+    root: read.root,
+    task: read.task,
+    begun: read.begun,
+    title: read.title,
+    html: read.html + conversation(read.waiting),
+    lines: read.lines,
+    now: read.now,
+    standing: read.standing,
+    aside: read.aside,
+    helper: read.helper as HelperPage | undefined,
+    record: read.record,
+    activity: read.activity,
   }
 }
 
@@ -2166,8 +2130,7 @@ export let panelPage = async (
   parentOrigin: string,
   lent = false,
 ): Promise<Response> => {
-  let at = managePath('operator', space.slug)
-  let talked = await conversationOf(env, space, who, at, '')
+  let talked = await conversationOf(env, space, who, '')
   let here = app ? aboutPath(space.slug, app.slug) : chatPath(space.slug)
   let asking = {
     ...askingAt(env, space, here),
@@ -2401,7 +2364,7 @@ let chatParts = async (
   let [talked, newcomer, { mentions }, alerting, declined, beside] =
     await Promise.all([
       lists.listing.then((l) =>
-        conversationOf(env, space, who, at, open == 'new' ? '' : open, {
+        conversationOf(env, space, who, open == 'new' ? '' : open, {
           updates: !deferUpdates,
           activity: true,
           ...chosen && SLUG.test(chosen) ? { app: chosen } : {},
