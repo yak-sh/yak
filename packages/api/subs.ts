@@ -320,7 +320,7 @@ type Sub = {
   ref?: { comp: string; prop: string; far: Set<string> }
   /** the components its rows carry, or `null` for every one (@yaks/graph
    * `named`) */
-  want?: Set<string> | null
+  want?: ReadonlySet<string> | null
   /** its `.fields` projection, when it asks for one */
   plan?: Projection | null
   /** a pushed bundle cut the way the first answer was */

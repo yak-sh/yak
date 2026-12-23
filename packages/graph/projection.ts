@@ -261,8 +261,30 @@ export let named = (
   vocab: Vocab,
   query: Query,
   nested = false,
-): Set<string> | null => {
+): ReadonlySet<string> | null => {
   let ast = typeof query == 'string' ? parse(query) : query
+  // Only a frozen tree (`parse`) is sure to say the same thing next time.
+  if (!Object.isFrozen(ast)) return naming(vocab, ast, nested)
+  let byTree = nested ? within : outer
+  let kept = byTree.get(vocab)
+  if (!kept) byTree.set(vocab, kept = new WeakMap())
+  let names = kept.get(ast)
+  if (names === undefined) kept.set(ast, names = naming(vocab, ast, nested))
+  return names
+}
+
+// What `named` found, by vocabulary and parsed tree, both of which never
+// change: a query asked again is not walked again. `within` holds the answers
+// that look inside nested queries too.
+type Names = WeakMap<Vocab, WeakMap<And, ReadonlySet<string> | null>>
+let outer: Names = new WeakMap()
+let within: Names = new WeakMap()
+
+let naming = (
+  vocab: Vocab,
+  ast: And,
+  nested: boolean,
+): ReadonlySet<string> | null => {
   // What a batch joins a bundle to is another bundle's answer.
   let clauses = ast.clauses.filter((c) => c.kind != 'join')
   let fields = clauses.find((c): c is Fields => c.kind == 'fields')
@@ -314,7 +336,9 @@ export let named = (
  * whatever the filter said. A storage cuts every row it reads, so a row
  * allocates nothing to be looked at: a row that carries nothing else is its
  * own answer. */
-export let only = (want: Set<string> | null): (b: Bundle) => Bundle => {
+export let only = (
+  want: ReadonlySet<string> | null,
+): (b: Bundle) => Bundle => {
   if (!want) return (b) => b
   let keep = (k: string) => reserved(k) || k == 'rank' || want.has(k)
   let cut = (b: Bundle): Bundle => {

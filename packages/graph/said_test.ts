@@ -95,3 +95,22 @@ test("a kind's name where a component goes is what the kind is", () => {
   assertEquals(said('.verdict ?doc'), parse('.decided .person ?doc'))
   assertEquals(said('.person'), '.person')
 })
+
+test('a query asked again is addressed afresh, and a built tree is read each time', () => {
+  let line = '.decided.by=jeff'
+  let to = (eid: string) => () => new Map([['jeff', eid as Eid]])
+  assertEquals(aim(line, to('a')), parse('.decided.by=a'))
+  assertEquals(aim(line, to('b')), parse('.decided.by=b'))
+  // what one caller does to its ids is not the next one's
+  aim(line, (ids) => (ids.length = 0, new Map()))
+  assertEquals(asked(line), ['jeff'])
+  let built = structuredClone(parse(line))
+  let ids = () => {
+    let seen: string[] = []
+    aim(built, (said) => (seen = said, new Map()))
+    return seen
+  }
+  assertEquals(ids(), ['jeff'])
+  built.clauses = parse('.decided.by=P-1').clauses
+  assertEquals(ids(), ['P-1'])
+})

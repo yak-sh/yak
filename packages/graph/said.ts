@@ -29,7 +29,7 @@ import {
   type Value,
 } from '@yaks/query/core'
 import type { Vocab } from '@yaks/vocab'
-import { after } from '@yaks/fp'
+import { after, frozen } from '@yaks/fp'
 import type { Eid } from './bundle.ts'
 import type { Query } from './storage.ts'
 
@@ -94,6 +94,11 @@ let mapped = (vocab: Vocab, c: Clause, f: Says): Clause =>
 export let withPerson = (vocab: Vocab, ast: Ast, person: Eid | null): Ast =>
   mapped(vocab, ast, (id) => id == 'me' ? person ?? '\x00me' : id) as Ast
 
+/** Looks up the eids that ids refer to; an id it leaves out stays as written. */
+type Address = (
+  ids: string[],
+) => Map<string, Eid> | Promise<Map<string, Eid>>
+
 /**
  * The read side of name resolution: a query in, the same query with every id
  * it names replaced by the eid it refers to, resolved through `address` in one
@@ -109,22 +114,40 @@ export let withPerson = (vocab: Vocab, ast: Ast, person: Eid | null): Ast =>
  * // await aim('.decided.by=jeff', graph.address)  // → the AST, by eid
  * ```
  */
-export let addressing = (vocab: Vocab) =>
-(
-  query: Query,
-  address: (ids: string[]) => Map<string, Eid> | Promise<Map<string, Eid>>,
-): Query | Promise<Query> => {
-  let parsed: Ast = typeof query == 'string' ? parse(query) : query
-  // A kind named where a component goes reads as what the kind is, before
-  // anything reads which components the query names.
-  let ast = kinded(vocab, parsed) as Ast
-  let held = ast === parsed ? query : ast
-  let said: string[] = []
-  mapped(vocab, ast, (id) => (said.push(id), id))
-  if (!said.length) return held
-  return after(
-    address([...new Set(said)]),
-    (at) =>
-      at.size ? mapped(vocab, ast, (id) => at.get(id) ?? id) as Ast : held,
-  )
+export let addressing = (
+  vocab: Vocab,
+): (query: Query, address: Address) => Query | Promise<Query> => {
+  // What a query says before any id is looked up: its tree with kinds read as
+  // components, and the ids it names. Kept for a parsed tree, which is frozen,
+  // so a query asked again is not walked again.
+  type Said = { ast: Ast; ids: string[] }
+  let kept = new WeakMap<Ast, Said>()
+  let read = (parsed: Ast): Said => {
+    // A kind named where a component goes reads as what the kind is, before
+    // anything reads which components the query names.
+    let ast = kinded(vocab, parsed) as Ast
+    let ids = new Set<string>()
+    mapped(vocab, ast, (id) => (ids.add(id), id))
+    return { ast, ids: [...ids] }
+  }
+  return (query, address) => {
+    let parsed: Ast = typeof query == 'string' ? parse(query) : query
+    let said = kept.get(parsed)
+    if (!said) {
+      said = read(parsed)
+      if (Object.isFrozen(parsed)) {
+        // Every later caller is handed this same tree.
+        frozen(said.ast)
+        kept.set(parsed, said)
+      }
+    }
+    let { ast, ids } = said
+    let held = ast === parsed ? query : ast
+    if (!ids.length) return held
+    return after(
+      address([...ids]),
+      (at) =>
+        at.size ? mapped(vocab, ast, (id) => at.get(id) ?? id) as Ast : held,
+    )
+  }
 }

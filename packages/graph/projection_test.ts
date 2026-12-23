@@ -1,7 +1,8 @@
 // Which components a read answers with: the ones its query names, or with a
 // `.fields` projection the properties it names and the entities they reach.
 
-import { whole } from '@yaks/query'
+import { and, parse, present, through, whole } from '@yaks/query'
+import { frozen } from '@yaks/fp'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { loadVocab, type PropSchema } from '@yaks/vocab'
@@ -43,6 +44,28 @@ test('a read answers the components its query names', () => {
       ['id=f1&.fields=entity.eid', []],
     ] as const
   ) assertEquals(asks(query), [...comps], query)
+})
+
+test('the components a query names follow its vocabulary, its nesting and its tree', () => {
+  let line = '.file&.doc.title=a'
+  let ast = structuredClone(parse(line))
+  assertEquals([...named(vocab, ast)!].sort(), ['doc', 'file'])
+  ast.clauses = parse('.module').clauses
+  assertEquals([...named(vocab, ast)!], ['module'])
+  // the same words where only one of them is declared
+  let files = loadVocab([{ $defs: { file: comp() } }])
+  assertEquals(asks(line), ['doc', 'file'])
+  assertEquals([...named(files, line)!], ['file'])
+  assertEquals(asks(line), ['doc', 'file'])
+  // a reverse association's own test is named only when nested ones are asked
+  let reviewed = frozen(
+    and(present('book'), through('reviews', present('doc'))),
+  )
+  let names = (nested: boolean) => [...named(books, reviewed, nested)!].sort()
+  let [flat, nested] = [names(false), names(true)]
+  assertEquals(flat.includes('doc'), false)
+  assertEquals(nested.includes('doc'), true)
+  assertEquals([names(false), names(true)], [flat, nested])
 })
 
 await graphTests(async ({ test, store }) => {
