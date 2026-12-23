@@ -1,3 +1,4 @@
+import { header } from './files.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
@@ -590,4 +591,13 @@ test('an old transcript speaking again is followed at full depth', () => {
     'said 0',
   ])
   assertEquals(reopened, 2)
+})
+
+test('a log compressed or removed since it was listed has an empty header', () => {
+  let dir = Deno.makeTempDirSync()
+  try {
+    assertEquals(header(`${dir}/gone.jsonl`), {})
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
 })

@@ -243,8 +243,15 @@ export let rollouts = async (dir: string, depth = 0): Promise<Found[]> => {
 
 // Only the header is needed to identify a child. Never read its whole log
 // merely to open a tail; the importer will read the remaining bytes once.
+// A log compressed or removed since it was listed says nothing.
 export let header = (path: string): Record<string, unknown> => {
-  let file = fs.openSync(path)
+  let file
+  try {
+    file = fs.openSync(path)
+  } catch (error) {
+    if (fs.isNotFound(error)) return {}
+    throw error
+  }
   try {
     let buf = new Uint8Array(4096), text = '', dec = new TextDecoder()
     for (let n = file.readSync(buf); n; n = file.readSync(buf)) {
