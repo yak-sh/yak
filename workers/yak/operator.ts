@@ -10,6 +10,7 @@ import {
   unseated,
   workingOf,
 } from '@yaks/platform/operator-acting'
+import { modelsOf } from '@yaks/platform/operator-models'
 import { worksFor } from '@yaks/platform/operator-summary-move'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
@@ -57,7 +58,7 @@ import {
   namedTool,
 } from '@yaks/graph'
 import { Refused, SHOW_MISSING } from '@yaks/graph/errors'
-import { begin, lend, seed } from '@yaks/harness'
+import { begin, lend } from '@yaks/harness'
 import type { Conversing } from '@yaks/harness/conversations'
 import { skillItems, skillRead } from '@yaks/harness/skills'
 import { readAt, readOpen, readsOf } from '@yaks/harness/worn'
@@ -67,7 +68,6 @@ import {
   type ChildLimits,
   contextManagement,
   contextTools,
-  type Deps,
   forkAnswer,
   forkProgress,
   forkReceipt,
@@ -102,34 +102,21 @@ import { cameBy } from '@yaks/platform/operator-draw'
 import { fetchable } from './newcomer.ts'
 import { listing } from '@yaks/mcp'
 import {
-  type Listed,
-  listPrice,
   type Model,
   ModelError,
-  modelReads,
-  modelResults,
-  onward,
   type Price,
   withheld as withheldFrom,
   type Withholds,
 } from '@yaks/model'
 import { overloaded } from '@yaks/durable-object/resets'
-import { MACHINE, MACHINE_ONLY, onMachine } from '@yaks/model/machine'
+import { MACHINE, MACHINE_ONLY } from '@yaks/model/machine'
 import {
-  hostedLine,
   machineFor,
-  machineLegs,
   machinesOf,
   machineSteps,
-  unasked,
 } from '@yaks/platform/operator-machine'
-import {
-  BudgetError,
-  resumeWaiting,
-  waitForFunds,
-} from '@yaks/platform/operator-wait'
 import { activitySource } from '@yaks/platform/operator-activity'
-import { EVENT, waits } from '@yaks/platform/operator-event'
+import { waits } from '@yaks/platform/operator-event'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -203,7 +190,7 @@ import { meta } from './speaks.ts'
 import { needed } from './tools.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from '@yaks/platform/door'
-import { accounted, resultOf, type Whose } from './meter.ts'
+import { accountOf } from './meter.ts'
 import {
   background as retain,
   caught,
@@ -275,12 +262,7 @@ import {
 import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
-import {
-  payerOf,
-  rootAt,
-  spacedAt,
-  spaceOf,
-} from '@yaks/platform/operator-root'
+import { rootAt, spacedAt, spaceOf } from '@yaks/platform/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -341,25 +323,14 @@ import {
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
 import { screenOf } from '@yaks/platform/operator-panel'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
-import type { Reads } from '@yaks/persona'
 import {
   BASE,
-  chainOf,
-  type Choice,
-  chooser,
-  DESIGN_MODEL,
   DESIGN_PROVIDER,
-  designModelOf,
   designModelSet,
-  designWork,
   helperFamily,
-  listingOf,
   longForFork,
-  namedBy,
   personaFor,
   usingFamily,
-  usingForDesign,
-  workWords,
 } from '@yaks/platform/operator-model'
 import {
   oracleContext,
@@ -1862,10 +1833,6 @@ let operatorAsking = (
 // (bug 52444713).
 let NOTES_WAIT = 800
 
-// The channels whose turn waits for funds where the space has none left, as
-// routine news does (`unasked`): nobody is there to read a refusal, and the
-// break or the event is still to be seen to.
-let FUNDED = new Set(['error', EVENT])
 // What a promise settles to within `ms`, else `otherwise`.
 let within = <T>(work: Promise<T>, ms: number, otherwise: T): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -2020,8 +1987,6 @@ export let operating = (
   // conversation starts, a fork or a helper, asks the hosted model as every
   // Operator's helpers do. A helper runs on a machine only where helper_spawn
   // names one.
-  let machined = identityEid('provider', [MACHINE])
-  let local = identityEid('provider', [MACHINE_ONLY])
   let children: ChildLimits = {
     forkLatest: true,
     // Its people are never shown dollars.
@@ -2034,21 +1999,7 @@ export let operating = (
         })
         return undefined
       }),
-    using: async (u, parent) => {
-      if (u.model == DESIGN_MODEL) {
-        let hosted = await current()
-        let rows = seed(hosted)
-        return {
-          ...u,
-          provider: rows[0].entity.eid,
-          model: rows[1].entity.eid,
-        }
-      }
-      if (parent.provider == local) return { ...u, provider: local }
-      if (u.provider != machined) return u
-      let hosted = await current()
-      return { ...u, provider: hosted.provider, model: hosted.model }
-    },
+    using: (u, parent) => childUsing(u, parent),
   }
   let helper = (limits: ChildLimits) =>
     sessionTools(g, { ...limits, childProperties: { topic: TOPIC } })
@@ -2109,20 +2060,56 @@ export let operating = (
   let available = (from: string) =>
     !!options.providers?.[from] ||
     advertised(env, operatorSocketProviders, from)
-  let reads: Operator['reads'] = async (model, from, held, space) => {
-    let selected = await chosen(
-      await current(space?.eid),
-      model,
-      from,
-      held && space ? machines.serves(space, held.person) : undefined,
-      held && space ? machines.first(space, held.person) : undefined,
-    )
-    let served = implementations[selected.provider]
-    return {
-      reads: await modelReads(served, selected.model),
-      converts: !!served.converts,
-    }
-  }
+  // The models its steps are asked of (@yaks/platform/operator-models).
+  let {
+    models,
+    reads,
+    current,
+    chosen,
+    unknown,
+    listed,
+    catalogued,
+    priced,
+    whoseOf,
+    design,
+    selectUsing,
+    childUsing,
+    defaultUsing,
+    compactShare,
+    compactWithCurrent,
+  } = modelsOf({
+    store,
+    providers: implementations,
+    available,
+    ready: (from) => ready(env, from, operatorProviders),
+    own: { provider, model: name },
+    fixed: !!options.name,
+    choices: agents.operator,
+    machines,
+    lends: agents.machine,
+    mine: mine.name,
+    bases: () => bases(env),
+    held: () => heldBases(env),
+    open: accountOf(env),
+    work: workFor,
+    price: options.price,
+    unpriced: !!options.model,
+    classifier: options.classifier ??
+      (!options.model && !options.providers && available(DESIGN_PROVIDER)
+        ? implementations[DESIGN_PROVIDER]
+        : undefined),
+    fast: options.latencyTrial,
+    measure: (model, from) =>
+      recording(env) ? measuredModel(env, model, from) : model,
+    sitesOf: fetchable,
+    asked,
+    stepped: async (session, { called, shown }) => {
+      // A step that called tools may have changed what the map says (an app
+      // made or moved): the next step waits for a fresh one.
+      if (called) maps.delete(session)
+      if (shown) await options.stepped?.(session, called)
+    },
+  })
   // The space a step's files are kept in is the one its work already read
   // (`workFor`, once a step): asked of the directory again, it held each
   // turn's files back behind another directory trip (bug 52444713).
@@ -2131,82 +2118,6 @@ export let operating = (
     if (!at) throw new Error('Operator attachment has no space')
     return at
   })
-  // A model's price, from what its provider lists, asked once per name.
-  let infos = new Map<string, Promise<Listed | undefined>>()
-  let listed = (model: string, from = provider) => {
-    let key = from + ':' + model
-    let held = infos.get(key) ??
-      Promise.resolve(implementations[from]?.info?.(model))
-    infos.set(key, held)
-    held.catch(() => infos.delete(key))
-    return held
-  }
-  // What a model's own row in the directory says of it (its price, window
-  // and longest reply), the platform's one catalogue
-  // (@yaks/platform/operator-model); what its provider lists where the row
-  // is silent. Held across turns as the base is (operator-persona.ts
-  // `heldBases`): read from the directory on every turn, it held each turn's
-  // context back by 134 to 992 ms before the model was asked (T-6473).
-  let catalogued = (model: string) =>
-    recallHop(PLATFORM_STORE, `operator model listing ${model}`, async () => {
-      reached('catalogue_started', null)
-      let row = reached(
-        'catalogue_read',
-        await listingOf(heldBases(env), model),
-      )
-      let long = listPrice(model)?.cache_write_12h
-      return row?.price && long != null && row.price.cache_write_12h == null
-        ? { ...row, price: { ...row.price, cache_write_12h: long } }
-        : row
-    })
-  let priced = async (model: string, from = provider) =>
-    options.price && from == provider
-      ? options.price
-      : (await catalogued(model))?.price ?? (await listed(model, from))?.price
-  // A model as the meter and the session weigh it: its row's word over its
-  // provider's, and its provider not asked where the row says all they need.
-  let rowed = (base: Model): Model =>
-    Object.assign((req: Parameters<Model>[0]) => base(req), base, {
-      info: async (model: string) => {
-        let row = await catalogued(model)
-        if (row?.price && row.context) return row
-        let own = await base.info?.(model)
-        return own || row ? { name: model, ...own, ...row } : undefined
-      },
-    })
-  // The hosted model it answers its space with, read at every turn so a
-  // write applies to the next one: what the space's persona names, else what
-  // the directory's base persona names, where a provider here serves it;
-  // else `operatorChoice`'s. A persona naming its person's machine asks the
-  // machine first, and leaves the hosted model to the base. A test naming
-  // its model keeps it.
-  let current = async (space?: string): Promise<Choice> =>
-    (await namings(space))[0]
-  // Every hosted model its space may be answered with, in that order: what
-  // the space's persona names, what the directory's base persona names, each
-  // where a provider here serves it, then `operatorChoice`'s.
-  let namings = async (
-    space?: string,
-    directory: Reads = bases(env),
-  ): Promise<Choice[]> => {
-    let fallback = { provider, model: name }
-    if (options.name) return [fallback]
-    space ??= await spaceOf(store)
-    let [own, common] = await Promise.all([
-      space ? namedBy(g, personaFor(space)) : undefined,
-      namedBy(directory, BASE),
-    ])
-    let all = [
-      onMachine(own?.provider) ? undefined : own,
-      common,
-    ]
-    return [
-      ...all.filter((c): c is Choice =>
-        !!c && !!implementations[c.provider] && available(c.provider)
-      ),
-      fallback,
-    ]
-  }
   // A space's trials are asked of its providers, charged to it.
   let lending: Lending = { models: implementations, priced, provider, name }
   trialRunning(
@@ -2221,321 +2132,6 @@ export let operating = (
     notice: (round) => publicity(dir(), env, round),
     page: (round) => tappingAt(env, dir(), store, round),
   }
-  // The model an input is answered with (@yaks/platform/operator-model
-  // `chooser`).
-  let { chosen, unknown } = chooser({
-    models: implementations,
-    available,
-    catalogued,
-    listed,
-    mine: mine.name,
-  })
-  // Who a session's turns are for (meter.ts `Whose`). The person is whoever
-  // it acts for: the person in the conversation, or the member whose words
-  // in a room it answers. The visitor, whose share of the space's budget the
-  // turns spend (@yaks/platform/meter `visiting`) as an app visitor's do, is
-  // that person when they hold no seat in the space (a stranger's guest
-  // helper); a member's spend none. An investigation is no person's work, and
-  // spends the share of the visitor who reported what it looks into.
-  let whoseOf = async (
-    work: Awaited<ReturnType<typeof working>>,
-    session: string,
-  ): Promise<Whose> => {
-    if (work.held.person == investigatorOf(work.eid)) {
-      return { visitor: work.held.visitor }
-    }
-    let { role } = await work.standing
-    let { person } = work.here
-    return {
-      ...person ? { person } : {},
-      ...role || work.held.content_app ? {} : { visitor: person || session },
-    }
-  }
-  // Each ask is charged to the space of the session asking, at the price of
-  // the model it asks, and a visitor's to their share of it too. One a
-  // machine answers (`free`) is its owner's own, on their subscription: the
-  // space is charged nothing, and no price is asked of a machine, which lists
-  // none.
-  let accounting = (base: Model, from: string, free = false): Model =>
-    Object.assign(
-      async (req: Parameters<Model>[0]) => {
-        reached('request', req)
-        let [price, { asking: session, paying }] = await Promise.all([
-          free
-            ? undefined
-            : Promise.resolve(req.listing?.price ?? priced(req.model, from))
-              .then((value) => reached('catalogue_price', value)),
-          payerOf(store, req.call).then((value) =>
-            reached('payer_resolved', value)
-          ),
-        ])
-        let space = paying?.space
-        if (!free && !options.model && !price) {
-          throw new Error(`No catalogue price for operator model ${req.model}`)
-        }
-        reached('payer', space)
-        // The space may ask its provider to keep the cached prefix longer than
-        // the default (@yaks/model `cache{retention}` on its persona).
-        let [[own], work] = paying
-          ? await Promise.all([
-            g.get([personaFor(paying.space)], ['cache']),
-            workFor(paying.session),
-          ])
-          : [[], null]
-        let payer = work ? await work.space : null
-        let kept = reached(
-          'cache_policy',
-          comp(own, 'cache')?.retention as number | undefined,
-        )
-        // A newcomer's Operator reads only the site they gave (newcomer.ts
-        // `fetchable`).
-        let sites = payer ? fetchable(payer) : undefined
-        let measured = recording(env) ? measuredModel(env, base, from) : base
-        let charged = free ? measured : accounted(
-          env,
-          () => Promise.resolve(payer),
-          rowed(measured),
-          () => Promise.resolve(price),
-          () =>
-            work && paying
-              ? whoseOf(work, paying.session)
-              : Promise.resolve({}),
-          from,
-          modelResults(g),
-        )
-        let reply = await charged({
-          ...req,
-          ...options.latencyTrial && from == 'openai' &&
-              req.model == 'gpt-6.2-sol' && req.onText &&
-              work?.held.conversation && work.channel == 'chat' &&
-              !work.held.signup
-            ? { serviceTier: 'fast' as const }
-            : {},
-          ...!options.model && from != 'openai' && from != 'anthropic' &&
-              req.turnContext?.length
-            ? {
-              items: [...req.items, ...req.turnContext],
-              turnContext: undefined,
-              cachePrefix: undefined,
-            }
-            : {},
-          ...kept ? { cacheRetention: kept } : {},
-          ...sites ? { sites } : {},
-          onSubmit: async () => {
-            reached('submitting', null)
-            await req.onSubmit?.()
-            reached('submit', null)
-          },
-          onFirst: () => {
-            reached('first_token', null)
-            req.onFirst?.()
-          },
-        }).catch(async (error) => {
-          if (
-            error instanceof BudgetError && session &&
-            (await unasked(g, String(session)) ||
-              FUNDED.has(
-                String((await workingOf(store, String(session)))?.channel),
-              ))
-          ) {
-            throw waitForFunds(error)
-          }
-          throw error
-        }).finally(() => asked(session ? String(session) : undefined))
-        if (free && session) {
-          await returned(String(session))
-          let work = await workingOf(store, String(session))
-          if (work) {
-            await resumeWaiting(g, 'machine', {
-              person: work.person,
-              except: String(session),
-            }).catch((error) =>
-              caught(error, {
-                request: 'operator model readiness',
-                session: String(session),
-              })
-            )
-          }
-        }
-        // A step that called tools may have changed what the map says (an
-        // app made or moved): the next step waits for a fresh one.
-        if (session && reply.items.some((item) => item.kind == 'call')) {
-          maps.delete(String(session))
-        }
-        if (session && req.onText) {
-          await options.stepped?.(
-            String(session),
-            reply.items.some((item) => item.kind == 'call'),
-          )
-        }
-        // What the step cost the space, where the machine did not say: none,
-        // rather than the model's price weighed at its list (@yaks/session
-        // `weighing`).
-        return free && reply.cost == null ? { ...reply, cost: 0 } : reply
-      },
-      // What it says of a model is its row's word, so the store's own row
-      // takes the window and price the directory's says (@yaks/session
-      // `providerResolver`).
-      free ? base : rowed(base),
-      {
-        result: resultOf(env, modelResults(g), implementations),
-      },
-    )
-  let classifier = options.classifier ??
-    (!options.model && !options.providers && available(DESIGN_PROVIDER)
-      ? implementations[DESIGN_PROVIDER]
-      : undefined)
-  let evidence = modelResults(g)
-  let classified = resultOf(env, evidence)
-  let classifierName = 'gpt-5.4-nano'
-  let classifies = async (
-    session: string,
-    source: string,
-    words: Parameters<typeof designWork>[3],
-  ): Promise<boolean> => {
-    if (!classifier || !words.request.trim()) return false
-    let call = derivedEid('operator design work|' + source)
-    return await designWork(
-      async (req) => {
-        let saved = await classified(call, req.signal)
-        if (saved) return saved.reply
-        let work = await workFor(session)
-        let price = listPrice(classifierName)
-        let ask = accounted(
-          env,
-          () => work.space,
-          classifier,
-          () => Promise.resolve(price),
-          () => whoseOf(work, session),
-          DESIGN_PROVIDER,
-          evidence,
-        )
-        return ask({
-          ...req,
-          listing: { name: classifierName, price, context: 400_000 },
-        })
-      },
-      classifierName,
-      call,
-      words,
-    ).catch((error) => {
-      if (!(error instanceof BudgetError)) {
-        caught(error, { request: 'operator work routing', session })
-      }
-      return false
-    })
-  }
-  let designPreferred = async (session: string) => {
-    let { eid } = await workFor(session)
-    return await designModelOf(g, personaFor(eid)) == DESIGN_MODEL
-  }
-  let design: Operator['design'] = async (session, source, request) => {
-    let preferred = await designPreferred(session) ||
-      (await usingIn(g, session))?.model == DESIGN_MODEL
-    return preferred && await classifies(session, source, {
-        request,
-        previous: [],
-      })
-      ? await usingForDesign(g)
-      : undefined
-  }
-  let inheritsDesign = async (session: string) => {
-    let [scope] = await g.get([session], ['spawned'])
-    let call = comp(scope, 'spawned')?.call
-    let [delegation] = call ? await g.get([String(call)], ['call']) : []
-    let ask = comp(delegation, 'call')?.source
-    let [source] = ask ? await g.get([String(ask)], ['using']) : []
-    return comp(source, 'using')?.model == DESIGN_MODEL
-  }
-  let selectUsing: NonNullable<Deps['selectUsing']> = async (
-    using,
-    { session, entries, input, prior },
-  ) => {
-    if (prior) {
-      let routed = comp(prior, 'using')
-      return routed?.model == DESIGN_MODEL ? routed : using
-    }
-    if (!input || !classifier || using?.model == DESIGN_MODEL) return using
-    if (!await designPreferred(session) && !await inheritsDesign(session)) {
-      return using
-    }
-    return await classifies(
-        session,
-        input.entity.eid,
-        await workWords(g, input, entries),
-      )
-      ? usingForDesign(g, using)
-      : using
-  }
-  let { fell, returned } = hostedLine(g)
-  let charged = Object.fromEntries(
-    Object.entries(implementations).filter(([p]) => !onMachine(p))
-      .map(([p, m]) => [p, accounting(m, p)]),
-  )
-  // A hosted step its provider refuses (@yaks/model `refused`: the model
-  // retired or unknown, the provider's account dry, or its credential
-  // unavailable) goes on to the next model the Operator's choices name
-  // (`chainOf`), each charged as its own provider's step; the turn ends only
-  // when none is left. The model that failed is reported, so its row, its
-  // caller or its provider's account is fixed.
-  let serves = (p: string) => !!charged[p] && ready(env, p, operatorProviders)
-  let models: Record<string, Model> = Object.fromEntries(
-    Object.entries(charged).map(([p, m]) => [
-      p,
-      Object.assign(
-        onward(
-          async function* (req) {
-            yield { model: m, name: req.model }
-            if (req.listing) return
-            let chain = chainOf(
-              { provider: p, model: req.model },
-              await namings(),
-              agents.operator,
-              serves,
-            )
-            for (let c of chain.slice(1)) {
-              yield { model: charged[c.provider], name: c.model }
-            }
-          },
-          (name, error) =>
-            caught(error, { request: 'operator model', model: name }),
-        ),
-        m,
-      ),
-    ]),
-  )
-  // A file goes to the machine as it is where the hosted model a step falls
-  // to reads it so: the box's own providers read the same pictures and PDFs,
-  // and the agent carrying the person's conversation is shown them beside
-  // their words (@yaks/harness/turns).
-  // The hosted model is read as the base is worn (operator-persona.ts
-  // `heldBases`): asked of the directory on every step, its read held each
-  // turn's files back behind a directory trip (bug 52444713).
-  let machineReads = async () => {
-    let [hosted] = await namings(undefined, heldBases(env))
-    let model = models[hosted.provider]
-    return model ? await modelReads(model, hosted.model) : {}
-  }
-  // The machine's legs, each step of them free to the space, and the hosted
-  // model they fall to, charged as any hosted step is.
-  Object.assign(
-    models,
-    machineLegs({
-      g,
-      at: machines.at,
-      steps: implementations,
-      lends: agents.machine,
-      free: (model, from) => accounting(model, from, true),
-      hosted: async () => {
-        let { provider, model } = await current()
-        return { model: models[provider], name: model }
-      },
-      fell,
-      reads: machineReads,
-      result: resultOf(env, modelResults(g), implementations),
-      report: (error) => caught(error, { request: 'operator machine turn' }),
-    }),
-  )
   // The base persona as plugins/yaks-app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
   // tried again on the next ask, while the Operator wears the base the
@@ -3363,12 +2959,8 @@ export let operating = (
     // Every step's files share one allowance while they are out.
     providers: showing(models),
     provider,
-    compactShare: (using, model) =>
-      (using?.provider == machined || using?.provider == local) &&
-        model == mine.name
-        ? 0.4
-        : undefined,
-    compactWithCurrent: (using) => using?.provider == local,
+    compactShare,
+    compactWithCurrent,
     ...contextManagement({
       schedule: (work) => retain(tallying(new Map(), work)),
       applies: async (session, model) => {
@@ -3381,18 +2973,7 @@ export let operating = (
     // A summary is asked of the model it answers with now (`current`), its
     // rows written where the store has not met it.
     ...options.name ? { name } : {
-      defaultUsing: async () => {
-        let own = await current()
-        let rows = seed({ provider: own.provider, model: own.model })
-        let held = await g.get(rows.map((b) => b.entity.eid))
-        if (held.filter(Boolean).length < rows.length) {
-          await g.apply(rows, { trusted: true })
-        }
-        return {
-          provider: rows[0].entity.eid,
-          model: rows[1].entity.eid,
-        }
-      },
+      defaultUsing,
     },
     // Its text is shown as it is written, once it is stored, so a reset
     // under a reply takes back none of what a person saw.

@@ -67,7 +67,8 @@ export let countedTexts = (
   now?: Date,
 ) => texts(write(env), space, cost, now)
 
-let open = (bind: Partial<Env>): OpenAccount<Directory> => () => {
+/** The directory and ledger a model's cost is charged through. */
+export let accountOf = (bind: Partial<Env>): OpenAccount<Directory> => () => {
   let STORE = bind.STORE
   return STORE
     ? { directory: directoryOf(STORE), ledger: ledger({ STORE }) }
@@ -78,7 +79,8 @@ export let resultOf = (
   bind: Partial<Env>,
   results: ModelResults,
   providers?: Record<string, Model>,
-): NonNullable<Model['result']> => resultsFor(open(bind), results, providers)
+): NonNullable<Model['result']> =>
+  resultsFor(accountOf(bind), results, providers)
 
 export let accounted = (
   bind: Host & Partial<Env>,
@@ -90,4 +92,4 @@ export let accounted = (
   results?: ModelResults,
   keys?: Keys,
 ): Model =>
-  account(open(bind), spaceOf, model, price, whose, source, results, keys)
+  account(accountOf(bind), spaceOf, model, price, whose, source, results, keys)
