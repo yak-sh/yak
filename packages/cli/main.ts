@@ -599,6 +599,7 @@ export let TOOLS: Command[] = [...own, ...appTools]
 export let main = async (
   argv: string[],
   extra: readonly Command[] = [],
+  started = performance.now(),
 ): Promise<number> => {
   let code = 1
   try {
@@ -613,6 +614,7 @@ export let main = async (
     return code = await cli([...extra, ...TOOLS], {
       ...YAK,
       argv,
+      started,
     })
   } finally {
     await held.close(code)

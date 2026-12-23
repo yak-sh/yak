@@ -38,17 +38,18 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
 
 /** Report completed short-lived commands that took over a second. The name
  * comes from the tool declaration, never the command's argument values. The
- * clock is read before and after the command, so a command's time is its own,
- * not the time since the process started. */
+ * elapsed time includes discovery and argument parsing when the caller
+ * supplies the invocation start. */
 export let slow = async <T>(
   name: string,
   args: Record<string, unknown>,
   run: () => Promise<T>,
   tell: (name: string, ms: number) => Promise<void>,
   clock: () => number = () => performance.now(),
+  start?: number,
 ): Promise<T> => {
   if (waiting(name, args)) return run()
-  let started = clock()
+  let started = start ?? clock()
   try {
     return await run()
   } finally {

@@ -147,3 +147,16 @@ test('a remote store query is not reported as a slow command', async () => {
   )
   equal(sent, [])
 })
+
+test('a fast tool still reports when launcher and discovery take it over a second', async () => {
+  let elapsed: number[] = []
+  await slow(
+    'graph_show',
+    {},
+    () => Promise.resolve(0),
+    (_, ms) => Promise.resolve(void elapsed.push(ms)),
+    ticks(1200),
+    0,
+  )
+  equal(elapsed, [1200])
+})

@@ -111,7 +111,8 @@ export let start = async (argv: string[]): Promise<void> => {
     Deno.env.set('YAK_SQLITE_PATH', await library())
   }
   let { main, closeAccounts, close, cut, stop } = await import('./main.ts')
-  let ran = main(argv)
+  // A standalone invocation owns this process, including snapshot startup.
+  let ran = main(argv, [], import.meta.main || pinned ? 0 : undefined)
   // A web leaves once a newer one of its role is ready, as a worker does
   // (./lifetime.ts): the peer its stop hook warmed gives way to the unit that
   // came back, and an old web gives way to its handover's replacement.

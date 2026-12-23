@@ -57,6 +57,8 @@ let own: Env = (name) => system.env.get(name)
 /** What a command is handed: where it runs, where to print, and the global
  * flags. */
 export type Ctx = {
+  /** Start of this invocation on the monotonic clock, including launch if known. */
+  started?: number
   /** The MCP server this command talks to, where it talks to one — and the
    * name its bearer token is stored under either way. */
   host: string
@@ -170,6 +172,8 @@ type Found = { verb: Command; args: string[] }
 
 /** What a program brings besides its tools. */
 export type Opts = {
+  /** Start of the invocation on the monotonic clock, when launched by yak. */
+  started?: number
   /** The words to read. Defaults to `system.args`. */
   argv?: string[]
   /** What the program calls itself, in its usage and its help pages. */
@@ -799,6 +803,7 @@ export let cli = async (
   tools: readonly Command[],
   opts: Opts = {},
 ): Promise<number> => {
+  let started = opts.started ?? performance.now()
   let out = opts.out ?? ((line: string) => console.log(safe(line)))
   let note = opts.note ?? ((line: string) => console.error(safe(line)))
   let env = opts.env ?? own
@@ -860,6 +865,7 @@ export let cli = async (
     }
     let speaks = opts.via ?? via(env)
     let c: Ctx = {
+      started,
       host,
       config,
       as,

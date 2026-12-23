@@ -1157,22 +1157,26 @@ let composed = async (
       worded ??= (await import('./text.ts')).text(host)
       return worded(answer, tool, on)
     }
-    // A numbered graph draws each eid in an answer's prose as the entity's
-    // id, from the small series it holds in memory and a read of the rest. A
-    // read that failed is reported, and the answer drawn with what it holds.
+    // A short-lived read-only host looks up only the ids its answer names.
+    // A serving host amortizes the cost of loading the small series.
     if (config.numbers) {
       let draw: ((answer: Bundle[]) => Promise<Bundle[]>) | undefined
       host.readable = async (answer) => {
         if (!draw) {
-          let [{ held }, { drawing }] = await Promise.all([
+          let [{ called, held }, { drawing }] = await Promise.all([
             import('@yaks/id/graph'),
             import('@yaks/tools/readable'),
           ])
-          let small = held(vocab, host.graph)
+          let ids = opts.readOnly
+            ? async (eids: Iterable<string>) => {
+              let known = await called(host.graph, eids, vocab)
+              return (eid: string) => known.get(eid)
+            }
+            : held(vocab, host.graph)
           draw = drawing(
             vocab,
             (eids) =>
-              small(eids).catch((error) => {
+              ids(eids ?? []).catch((error) => {
                 report(error)
                 return () => undefined
               }),

@@ -18,6 +18,7 @@ import { argsOf, type Bundle, type Comp, detached, mint } from '@yaks/graph'
 import { answerOf, CallError, toolEid } from '@yaks/tools'
 import type { VocabDoc } from '@yaks/vocab'
 import { idKeywords, prefixes } from '@yaks/id'
+import { channel, type Event } from '@yaks/trace'
 import { kits, themes } from '@yaks/ui'
 import { ids } from '@yaks/id/graph'
 import { blobKeywords, blobRead } from '@yaks/blob'
@@ -376,6 +377,60 @@ test('a numbered host reads an eid in prose as the id it holds', async () => {
     assertEquals(read.note, { body: 'P-1 and #a3f19c024b' })
   } finally {
     host.close()
+  }
+})
+
+test('a read-only host resolves prose ids without reading every series', async () => {
+  let dir = await Deno.makeTempDir()
+  let config = { db: `${dir}/box.db`, plugins: ['shop'], numbers: true }
+  let load = only({
+    shop: {
+      graph: { plugins: (host) => [ids(host.vocab)] },
+      vocab: {
+        docs: [{
+          ...doc,
+          $defs: {
+            ...doc.$defs,
+            note: {
+              component: true,
+              properties: { body: { type: 'string', prose: true } },
+            },
+          },
+        }],
+        keywords: [idKeywords],
+      },
+    },
+  })
+  try {
+    let writer = await compose(config, load)
+    let eid = mint()
+    try {
+      await writer.graph.apply([{ entity: { eid }, book: {} }])
+    } finally {
+      await writer.close()
+    }
+    let reader = await composing(config, ['graph'], load, { readOnly: true })
+    let events: Event[] = []
+    let stop = channel(reader.graph).subscribe((event) => events.push(event))
+    try {
+      let [note] = await reader.readable!([{
+        entity: { eid: mint() },
+        note: { body: `See ${eid}` },
+      }])
+      assertEquals(note.note, { body: 'See K-1' })
+      let queries = events.filter((event) => event.kind == 'query')
+      assert(
+        queries.some((event) =>
+          event.query?.includes('.fields=entity.num,entity.prefix')
+        ),
+      )
+      assert(!queries.some((event) => event.name == 'rows'))
+    } finally {
+      stop()
+      await reader.close()
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true })
   }
 })
 

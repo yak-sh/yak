@@ -79,17 +79,24 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
       // Tools that hold a terminal or serve another role can stay up by design.
       run: (args: Record<string, unknown>) =>
         tracked && !c.tui
-          ? slow(declared.name, args, () => run(args), async (name, ms) => {
-            let { reporter, revision } = await import('./report.ts')
-            await reporter(config, undefined, revision())(
-              new Error(`yak ${name} took over one second`),
-              {
-                silent: true,
-                fault: `yak-slow:${name}`,
-                tags: { command: name, ms },
-              },
-            )
-          })
+          ? slow(
+            declared.name,
+            args,
+            () => run(args),
+            async (name, ms) => {
+              let { reporter, revision } = await import('./report.ts')
+              await reporter(config, undefined, revision())(
+                new Error(`yak ${name} took over one second`),
+                {
+                  silent: true,
+                  fault: `yak-slow:${name}`,
+                  tags: { command: name, ms },
+                },
+              )
+            },
+            undefined,
+            c.started,
+          )
           : run(args),
     }
   })
