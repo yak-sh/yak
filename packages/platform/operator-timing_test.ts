@@ -41,6 +41,10 @@ test('the Operator measures dispatch and queue before the tool began, so they na
   equal(unnamedOf(300, 'dispatch;dur=100, command;dur=100'), 200)
 })
 
+test('prepare is measured up to the tool start too, so it names none of its time', () => {
+  equal(unnamedOf(300, 'prepare;dur=100, command;dur=100'), 200)
+})
+
 test('a wait made before the run began is in the call, and names its time', () => {
   equal(unnamedOf(300, 'begun;dur=100, command;dur=100'), 100)
 })

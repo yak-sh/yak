@@ -174,10 +174,16 @@ let stageOf = (stages = '', name: string): number =>
 
 // `open` and `run` wrap the stages inside them (agent-code.ts): counting them
 // as well as what they hold would count that time twice, so the time they
-// wrap that no inner stage names stays unnamed. `dispatch` and `queue` are
-// measured up to the tool's start by the Operator (operator.ts observe), so
-// they are not in its ms. Counts and positions are no time at all.
-let OUTSIDE_OR_WRAPPING = new Set(['open', 'run', 'dispatch', 'queue'])
+// wrap that no inner stage names stays unnamed. `dispatch`, `queue` and
+// `prepare` are measured up to the tool's start by the Operator (operator.ts
+// observe), so they are not in its ms. Counts and positions are no time at all.
+let OUTSIDE_OR_WRAPPING = new Set([
+  'open',
+  'run',
+  'dispatch',
+  'queue',
+  'prepare',
+])
 let NOT_TIME = /^(at_|hops$|stmts$|r2$)|_(from|to|rows|heaviest)$/
 
 /** The part of a call's time that no stage names: its ms less the time its
