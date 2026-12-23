@@ -1,6 +1,6 @@
 // Cloudflare zones and their records, on any account: a zone found or made
-// for a name, read as it stands, counted, listed while pending and removed;
-// a zone's records scanned for, listed, written and removed; and its DNSSEC.
+// for a name, read as it stands and removed; a zone's records scanned for,
+// listed, written and removed; and its DNSSEC.
 //
 // A zone is named by its domain and a record by its type, name and content,
 // as DNS has them. Cloudflare's own ids are looked up at each call and never
@@ -11,8 +11,10 @@
 // What Cloudflare limits (read 2026-12-22), which a caller plans for:
 // - 25 zones added per 10 minutes;
 // - past 50 zones, an account with more pending zones than active ones is
-//   blocked from adding more ({@link counts});
-// - a pending zone on the Free plan is deleted after 28 days ({@link pending});
+//   blocked from adding more (developers.cloudflare.com/fundamentals/
+//   manage-domains/add-multiple-sites-automation), and a third party finds a token
+//   refused well before 50 ({@link provider}'s `make`);
+// - a pending zone on the Free plan is deleted after 28 days;
 // - 200 records in a Free zone;
 // - 1,200 API requests per 5 minutes for a token.
 //
@@ -21,7 +23,12 @@
 // developers.cloudflare.com/dns/zone-setups/reference/dns-quick-scan
 import { sleep } from '@yaks/fp'
 import type { Rec } from '@yaks/domains'
-import type { Held, Standing as Stood, Zones } from '@yaks/domains/zone'
+import {
+  Full,
+  type Held,
+  type Standing as Stood,
+  type Zones,
+} from '@yaks/domains/zone'
 import { replied, resent } from './api.ts'
 
 /** A token and where it is sent: Cloudflare's API, unless `api` names a
@@ -150,31 +157,6 @@ export let zone = async (a: Account, name: string): Promise<string> => {
     throw e
   }
 }
-
-/** How many zones the account has pending and active. Past 50 zones,
- * Cloudflare blocks an account with more pending than active from adding
- * another. */
-export let counts = async (
-  a: Account,
-): Promise<{ pending: number; active: number }> => {
-  // 5 is the fewest rows a page of zones may ask for.
-  let count = async (status: string) =>
-    (await sent(
-      a,
-      `/zones?status=${status}&account.id=${a.account}&per_page=5`,
-    )).result_info?.total_count ?? 0
-  let [pending, active] = await Promise.all([count('pending'), count('active')])
-  return { pending, active }
-}
-
-/** The account's pending zones, oldest first. Cloudflare deletes one on the
- * Free plan 28 days after `created_on`. */
-export let pending = async (
-  a: Account,
-): Promise<{ id: string; name: string; created_on: string }[]> =>
-  (await paged<Row>(a, `/zones?status=pending&account.id=${a.account}`, 50))
-    .map(({ id, name, created_on }) => ({ id, name, created_on }))
-    .sort((x, y) => x.created_on < y.created_on ? -1 : 1)
 
 // What a call finds, or null where Cloudflare has nothing there.
 let found = async <T>(read: Promise<T>): Promise<T | null> => {
@@ -321,10 +303,16 @@ export let unwritten = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
 // for the name and will not release it (a zone hold).
 let HOLD = /\bhold\b/i
 
+// What Cloudflare says when the account may add no more zones (error 1118).
+// Its pages on adding domains give no words for it: these are as a third
+// party's testing quotes them (301.sh/api-token-cannot-add-more-zones, read
+// 2026-12-22). The same testing finds an API token refused once pending zones
+// outnumber active ones, far under 50, so counting zones would not tell.
+let NO_MORE = /limit for adding zones/i
+
 /** The account's zones as @yaks/domains asks for them (`Zones`): a domain's
- * zone read and made, the account's zones counted and its pending ones
- * listed, a zone removed, scanned and listed, and records written into one
- * and removed. `wait` is how a scan waits for its finds. */
+ * zone read and made, a zone removed, scanned and listed, and records written
+ * into one and removed. `wait` is how a scan waits for its finds. */
 export let provider = (
   a: Account,
   wait?: (ms: number) => Promise<void>,
@@ -347,20 +335,15 @@ export let provider = (
       try {
         await zone(a, name)
       } catch (e) {
-        if (HOLD.test((e as Error).message)) return { held: true }
+        let why = (e as Error).message
+        if (HOLD.test(why)) return { held: true }
+        if (NO_MORE.test(why)) throw new Full(why, { cause: e })
         throw e
       }
       let made = await stood(name)
       if (!made) throw new Error(`cloudflare: no zone for ${name} once made`)
       return made
     },
-    counts: () => counts(a),
-    pending: async () =>
-      (await pending(a)).map(({ id, name, created_on }) => ({
-        id,
-        name,
-        made: created_on,
-      })),
     remove: async (id) => void await removed(a, id),
     scan: async (id) => void await scanned(a, id, wait),
     list: async (id) =>

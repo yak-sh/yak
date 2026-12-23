@@ -2,13 +2,13 @@
 // kept in memory: zones by name, records by id, and what a scan has found.
 // The paths and envelopes are the API reference's, read 2026-12-22.
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { domainTools, type Named, type Opened } from '@yaks/domains/attach'
 import {
   accepted,
-  counts,
   dnssec,
   listed,
-  pending,
+  provider,
   removed,
   scanned,
   standing,
@@ -19,7 +19,7 @@ import {
 
 type Row = Record<string, unknown> & { id: string }
 
-let cloudflare = () => {
+let cloudflare = ({ refusing }: { refusing?: string } = {}) => {
   let zones = new Map<string, Row>()
   let records = new Map<string, Row>()
   let finds: Row[] = []
@@ -60,6 +60,7 @@ let cloudflare = () => {
     }
     if (path == '/zones' && req.method == 'POST') {
       let { name, account, type } = await req.json()
+      if (refusing) return no(400, refusing)
       if (zones.has(name)) return no(400, `${name} already exists`)
       let made = {
         id: `zone-${++n}`,
@@ -178,21 +179,6 @@ test('a zone stands as Cloudflare has it, and a name with none is null', async (
   )
 })
 
-test('zones are counted by status, and the pending ones listed oldest first', async () => {
-  let cf = cloudflare()
-  for (let i = 0; i < 60; i++) await zone(cf.account, `n${i}.com`)
-  for (let name of ['n3.com', 'n4.com']) cf.zones.get(name)!.status = 'active'
-  cf.zones.get('n59.com')!.created_on = '2026-01-01T00:00:00Z'
-  assertEquals(await counts(cf.account), { pending: 58, active: 2 })
-  let waiting = await pending(cf.account)
-  assertEquals(waiting.length, 58)
-  assertEquals(waiting.slice(0, 3), [
-    { id: 'zone-60', name: 'n59.com', created_on: '2026-01-01T00:00:00Z' },
-    { id: 'zone-1', name: 'n0.com', created_on: '2026-12-01T00:00:00Z' },
-    { id: 'zone-2', name: 'n1.com', created_on: '2026-12-02T00:00:00Z' },
-  ])
-})
-
 test('removing a zone says whether there was one', async () => {
   let cf = cloudflare()
   let id = await zone(cf.account, 'ada.com')
@@ -301,4 +287,77 @@ test("a refusal is thrown in Cloudflare's words with its status", async () => {
     'cloudflare: no token',
     403,
   ])
+})
+
+// domain_connect in one space, through this adapter, on an account that holds
+// other spaces' zones.
+let holds = (
+  cf: ReturnType<typeof cloudflare>,
+  name: string,
+  status: 'pending' | 'active',
+  days: number,
+) =>
+  cf.zones.set(name, {
+    id: `held-${name}`,
+    name,
+    account: cf.account.account,
+    status,
+    created_on: new Date(Date.now() - days * 86_400_000).toISOString(),
+  })
+
+let connect = (
+  cf: ReturnType<typeof cloudflare>,
+  caught: (error: unknown) => void = () => {},
+) => {
+  let opened = {
+    space: { eid: 'a', slug: 'ada' },
+    app: null,
+    ours: () => null,
+    hosts: () => Promise.resolve([]),
+    gated: () => null,
+    taken: () => Promise.resolve(false),
+    reachable: () => {},
+    apply: () => Promise.resolve(),
+    mail: { place: () => Promise.resolve({ name: 'ada.com', via: 'resend' }) },
+    zones: provider(cf.account, () => Promise.resolve()),
+    resolve: () => Promise.resolve({ Status: 0, Answer: [] }),
+    connecting: {
+      graph: {
+        read: () => Promise.resolve([]),
+        apply: () => Promise.resolve(),
+      },
+    },
+    caught,
+  } as unknown as Opened<Named, Named, null>
+  let tool = domainTools<null, Named, Named, null>({
+    space: {},
+    app: {},
+    open: () => Promise.resolve(opened),
+  }).find((t) => t.name == 'domain_connect')!
+  return tool.run(null, { hostname: 'ada.com' })
+}
+
+test("domain_connect leaves other spaces' zones, active or pending past 25 days", async () => {
+  let cf = cloudflare()
+  holds(cf, 'bea.com', 'pending', 26)
+  holds(cf, 'cal.com', 'active', 400)
+  await connect(cf)
+  assertEquals([...cf.zones.keys()], ['bea.com', 'cal.com', 'ada.com'])
+})
+
+test('at its zone limit an account keeps all 50, and the caller and tracker hear', async () => {
+  let cf = cloudflare({
+    refusing: 'You have exceeded the limit for adding zones. ' +
+      'Please activate some zones.',
+  })
+  let names = Array.from({ length: 50 }, (_, i) => `n${i}.com`)
+  for (let [i, name] of names.entries()) {
+    holds(cf, name, i < 20 ? 'active' : 'pending', 3)
+  }
+  let heard: Error[] = []
+  let said = await connect(cf, (e) => heard.push(e as Error))
+    .catch((e) => e.message)
+  assertEquals([...cf.zones.keys()], names)
+  assertStringIncludes(String(said), 'still waiting for their nameservers')
+  assertEquals(heard.map((e) => e.name), ['Full'])
 })

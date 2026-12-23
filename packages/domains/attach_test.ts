@@ -74,8 +74,6 @@ let cloud = (answers: Answer[] = []) => {
         held.set(name, made)
         return Promise.resolve(made)
       },
-      counts: () => Promise.resolve({ active: 1, pending: 0 }),
-      pending: () => Promise.resolve([]),
       remove: (id) => {
         for (let [name, z] of held) if (z.id == id) held.delete(name)
         return Promise.resolve()

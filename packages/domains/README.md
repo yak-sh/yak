@@ -358,9 +358,9 @@ fills.
 
 - `Zones`: `standing(name)` (the zone's id, whether it is `active`, its
   `nameservers` and the domain's `registrar`), `make(name)` (a `Standing`, or
-  `{ held: true }` for a domain another account will not release), `counts()`,
-  `pending()`, `remove(id)`, `scan(id)`, `list(id)`, `write(id, records)` and
-  `dnssec(id)`.
+  `{ held: true }` for a domain another account will not release; it throws
+  `Full` where the account takes no more), `remove(id)`, `scan(id)`, `list(id)`,
+  `write(id, records)` and `unwrite(id, records)`.
 - `surveyed(resolve, domain)`: the live records worth keeping, as
   `{ records, email, dnssec }`: at the bare name MX, TXT, A, AAAA and CAA;
   `www`, `mail`, `autodiscover` and `autoconfig`; `_dmarc`; and the DKIM names
@@ -370,20 +370,19 @@ fills.
   compared as DNS compares them (names by `plain`, TXT without its quotes). The
   addresses and alias at the bare name and `www` are left out, because the site
   moves to yaks.app.
-- `room(counts, pending, now)`: the pending zones to remove before making one:
-  each older than 25 days, and then, once the account is past 50 zones, the
-  oldest until fewer are pending than active.
 - `stands({ zone, live, lacking, dnssec, host })`: `prepare`, `dnssec`,
   `switch`, `finishing`, `live` or `held`. `live` is the nameservers DNS answers
   now, and `host` whether the site answers at the domain.
 - `said(stands, { domain, registrar })`: that as one sentence for a person.
-- `connected(ports, { name, space, eid? }, now)`: the whole prepare step: `room`
-  and remove, find or make the zone, write `domain_zone` (on `eid`, the domain's
-  own row, where there is one), scan, survey, and write what is lacking. It
-  answers `{ stands, nameservers, registrar, email, lacking, removed }`:
-  `lacking` is what the zone could not be given, and `removed` the domains whose
-  stale zones went. A second run makes and writes nothing. A domain another
-  space connected is refused.
+- `connected(ports, { name, space, eid? })`: the whole prepare step: find or
+  make the zone, write `domain_zone` (on `eid`, the domain's own row, where
+  there is one), scan, survey, and write what is lacking. It answers
+  `{ stands,
+  nameservers, registrar, email, lacking }`, `lacking` being what
+  the zone could not be given. A second run makes and writes nothing. A domain
+  another space connected is refused. No zone is removed to make room: where the
+  account takes no more, `Full` is thrown, and which zone makes way is a
+  person's to decide.
 
 - `settled(ports, {name, space}, zone, records)`: once the zone is active,
   attach each hostname the domain has, take the addresses it answered before out
@@ -400,11 +399,12 @@ fills.
   and the space's owners told (`putAway`).
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
   rows `planned` gives: `www.<domain>` serving and the bare name sending to it.
-  `domain_detach` of a connected domain takes `domain_zone` off and leaves the
-  zone until the hostname is purged.
+  Where the account takes no more zones, the caller is told so and the host's
+  tracker hears. `domain_detach` of a connected domain takes `domain_zone` off
+  and leaves the zone until the hostname is purged.
 
 ```ts
-import { lacking, room, said, stands } from '@yaks/domains/zone'
+import { lacking, said, stands } from '@yaks/domains/zone'
 import { equal } from '@yaks/testing'
 
 let zone = { id: 'z1', active: false, nameservers: ['ada.ns.cloudflare.com'] }
@@ -419,8 +419,4 @@ equal(
   said('switch', { domain: 'ada.com', registrar: 'Namecheap' }),
   'Waiting for the nameservers to change at Namecheap',
 )
-
-let now = Date.parse('2026-12-22T00:00:00Z')
-let old = { id: 'z0', name: 'old.com', made: '2026-11-20T00:00:00Z' }
-equal(room({ active: 4, pending: 1 }, [old], now), [old])
 ```

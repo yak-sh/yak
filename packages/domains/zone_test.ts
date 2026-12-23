@@ -9,7 +9,6 @@ import {
   kept,
   lacking,
   nextStep,
-  room,
   said,
   type Standing,
   stands,
@@ -123,36 +122,6 @@ test('the zone lacks what it does not hold, compared as DNS compares', () => {
 
 let DAY = 86_400_000
 let now = Date.parse('2026-12-22T00:00:00Z')
-let zoneOf = (id: string, days: number) => ({
-  id,
-  name: `${id}.com`,
-  made: new Date(now - days * DAY).toISOString(),
-})
-
-test('pending zones past 25 days make room', () => {
-  equal(
-    room({ active: 3, pending: 3 }, [
-      zoneOf('new', 1),
-      zoneOf('old', 26),
-      zoneOf('mid', 24),
-    ], now).map((z) => z.id),
-    ['old'],
-  )
-})
-
-test('past 50 zones the oldest pending go until fewer pend than are active', () => {
-  let pending = [zoneOf('a', 3), zoneOf('c', 20), zoneOf('b', 10)]
-  equal(room({ active: 48, pending: 3 }, pending, now), [])
-  equal(
-    room({ active: 2, pending: 3 }, pending, now).map((z) => z.id),
-    [],
-  )
-  let many = Array.from({ length: 30 }, (_, i) => zoneOf(`z${i}`, i % 20))
-  let gone = room({ active: 25, pending: 30 }, many, now)
-  equal(gone.length, 6)
-  equal(gone[0].id, 'z19')
-})
-
 let zone: Standing = {
   id: 'z',
   active: false,
@@ -258,8 +227,6 @@ let world = (
         zones.set(name, made)
         return Promise.resolve(made)
       },
-      counts: () => Promise.resolve({ active: 3, pending: 1 }),
-      pending: () => Promise.resolve([zoneOf('stale', 27)]),
       remove: (id) => Promise.resolve(void did.push(`remove ${id}`)),
       scan: (id) => {
         did.push(`scan ${id}`)
@@ -295,9 +262,9 @@ let world = (
 }
 
 let w = world(dns(...ada), { scanned: [mx] })
-let first = await connected(w.p, { name: 'ada.com', space: 'space-a' }, now)
+let first = await connected(w.p, { name: 'ada.com', space: 'space-a' })
 let after = [...w.did]
-let again = await connected(w.p, { name: 'ada.com', space: 'space-a' }, now)
+let again = await connected(w.p, { name: 'ada.com', space: 'space-a' })
 
 test('a domain with mail at another host keeps its MX, SPF and DKIM', () => {
   equal(lacking(mail, w.zones.get('ada.com')!.records, 'ada.com'), [])
@@ -309,9 +276,8 @@ test('a domain with mail at another host keeps its MX, SPF and DKIM', () => {
   )
 })
 
-test('preparing makes room, makes the zone, scans and writes what it lacks', () => {
+test('preparing makes the zone, scans and writes what it lacks', () => {
   equal(after, [
-    'remove stale',
     'make ada.com',
     'scan ada.com',
     'write ada.com _dmarc.ada.com google._domainkey.ada.com s1._domainkey.ada.com',
@@ -322,7 +288,6 @@ test('preparing makes room, makes the zone, scans and writes what it lacks', () 
     registrar: 'Namecheap',
     email: true,
     lacking: [],
-    removed: ['stale.com'],
   })
   equal(w.rows.map((b) => b.domain_zone), [{
     name: 'ada.com',
@@ -333,26 +298,26 @@ test('preparing makes room, makes the zone, scans and writes what it lacks', () 
 test('a rerun makes and writes nothing', () => {
   equal(w.did, after)
   equal(w.rows.length, 1)
-  equal(again, { ...first, removed: [] })
+  equal(again, first)
 })
 
 test('DNSSEC on is answered before the switch', async () => {
   let { p } = world(dns(...ada, signed))
   equal(
-    (await connected(p, { name: 'ada.com', space: 'space-a' }, now)).stands,
+    (await connected(p, { name: 'ada.com', space: 'space-a' })).stands,
     'dnssec',
   )
 })
 
 test('a domain another account holds is held, and gets no row', async () => {
   let { p, rows } = world(dns(...ada), { held: true })
-  let got = await connected(p, { name: 'ada.com', space: 'space-a' }, now)
+  let got = await connected(p, { name: 'ada.com', space: 'space-a' })
   equal(got.stands, 'held')
   equal(rows, [])
 })
 
 test('a domain another space connected is refused', async () => {
-  let refused = await connected(w.p, { name: 'ada.com', space: 'space-b' }, now)
+  let refused = await connected(w.p, { name: 'ada.com', space: 'space-b' })
     .catch((e) => e)
   equal(refused instanceof CallError, true)
   equal(w.did, after)

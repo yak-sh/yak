@@ -47,8 +47,6 @@ export let zonesOf = (env: Env): Zones => {
   return {
     standing: refuse,
     make: refuse,
-    counts: refuse,
-    pending: refuse,
     remove: refuse,
     scan: refuse,
     list: refuse,

@@ -37,22 +37,19 @@ export type Standing = {
  * release. */
 export type Held = { held: true }
 
-/** A zone still waiting for its nameservers, and when it was made. */
-export type Pending = { id: string; name: string; made: string }
-
-/** How many zones the account has of each standing. */
-export type Counts = { active: number; pending: number }
+/** What making a zone throws where the account takes no more, saying why in
+ * the provider's words. Which zone makes way is a person's to decide. */
+export class Full extends Error {
+  override name = 'Full'
+}
 
 /** The DNS provider that holds the zones, on the host's account. */
 export type Zones = {
   /** the zone for a domain, or undefined where the account has none */
   standing: (name: string) => Promise<Standing | undefined>
-  /** make a zone for a domain */
+  /** make a zone for a domain, throwing {@link Full} where the account takes
+   * no more */
   make: (name: string) => Promise<Standing | Held>
-  /** how many zones the account has, active and pending */
-  counts: () => Promise<Counts>
-  /** the account's pending zones */
-  pending: () => Promise<Pending[]>
   /** remove a zone */
   remove: (id: string) => Promise<void>
   /** have the provider copy the records it can find for the domain */
@@ -179,31 +176,6 @@ export let lacking = (live: Rec[], zone: Rec[], domain: string): Rec[] => {
 
 /** The provider deletes a pending zone at 28 days; ours go at this many ms. */
 export let STALE: number = 25 * 86_400_000
-// Past this many zones, an account with more pending zones than active ones
-// may add no more.
-let FULL = 50
-
-/** The pending zones to remove before making one more, at `now` (ms): every
- * one older than 25 days, and then, once the account is past 50 zones, the
- * oldest until fewer are pending than active. */
-export let room = (
-  counts: Counts,
-  pending: Pending[],
-  now: number,
-): Pending[] => {
-  let oldest = [...pending].sort((a, b) =>
-    Date.parse(a.made) - Date.parse(b.made)
-  )
-  let stale = oldest.filter((z) => now - Date.parse(z.made) > STALE).length
-  let left = counts.pending - stale
-  let more = 0
-  while (
-    stale + more < oldest.length &&
-    counts.active + left - more >= FULL &&
-    left - more >= counts.active
-  ) more++
-  return oldest.slice(0, stale + more)
-}
 
 /** Where connecting a domain stands. */
 export type Stands =
@@ -338,26 +310,25 @@ export type ZonePorts = {
 }
 
 /** A prepared domain: where it stands, the nameservers to switch it to, its
- * registrar where known, whether it has email, the live records the zone
- * could not be given, and the stale pending zones removed to make room. */
+ * registrar where known, whether it has email, and the live records the zone
+ * could not be given. */
 export type Connected = {
   stands: Stands
   nameservers: string[]
   registrar?: string
   email: boolean
   lacking: Rec[]
-  removed: string[]
 }
 
-/** Prepare `name` for its nameservers to be switched, at `now` (ms): make room
- * and make its zone where the account has none, write `domain_zone` (on `eid`,
- * the domain's own row, where there is one), have the provider scan, and write
- * the live records the zone lacks. Run again it makes nothing twice. A domain
- * another space connected is refused. */
+/** Prepare `name` for its nameservers to be switched: make its zone where the
+ * account has none, write `domain_zone` (on `eid`, the domain's own row, where
+ * there is one), have the provider scan, and write the live records the zone
+ * lacks. Run again it makes nothing twice. A domain another space connected is
+ * refused. No zone is removed to make room: an account that takes no more
+ * throws {@link Full}. */
 export let connected = async (
   p: ZonePorts,
   { name, space, eid }: { name: string; space: string; eid?: string },
-  now: number,
 ): Promise<Connected> => {
   let domain = plain(name)
   let [row] = await p.graph.read(line`.domain_zone.name=${domain}`)
@@ -373,26 +344,13 @@ export let connected = async (
     p.resolve(domain, 'NS'),
     p.zones.standing(domain),
   ])
-  let removed: string[] = []
-  let zone: Standing | Held | undefined = had
-  if (!zone) {
-    let [counts, pending] = await Promise.all([
-      p.zones.counts(),
-      p.zones.pending(),
-    ])
-    for (let z of room(counts, pending, now)) {
-      await p.zones.remove(z.id)
-      removed.push(z.name)
-    }
-    zone = await p.zones.make(domain)
-  }
+  let zone = had ?? await p.zones.make(domain)
   if ('held' in zone) {
     return {
       stands: 'held',
       nameservers: [],
       email: survey.email,
       lacking: [],
-      removed,
     }
   }
   if (!row) {
@@ -419,7 +377,6 @@ export let connected = async (
     ...zone.registrar ? { registrar: zone.registrar } : {},
     email: survey.email,
     lacking: missing,
-    removed,
   }
 }
 

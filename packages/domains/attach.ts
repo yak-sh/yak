@@ -22,6 +22,7 @@ import {
   checked,
   type Connected,
   connected,
+  Full,
   said,
   sentence,
   type SettlePorts,
@@ -589,13 +590,18 @@ export let domainTools = <
         let c = await connected(
           { ...p.connecting, zones: p.zones, resolve: p.resolve },
           { name: domain, space: space.eid, eid },
-          Date.now(),
         ).catch((e) => {
           failing(p, 'domain_connect')(e)
           throw refuse(
             'unavailable',
-            `${domain} could not be prepared right now. Try again in a few ` +
-              'minutes.',
+            e instanceof Full
+              ? `${domain} cannot be connected this way right now: too many ` +
+                'domains here are still waiting for their nameservers to ' +
+                `change. That has been reported, and nothing about ${domain} ` +
+                'has changed. domain_attach still serves a domain whose owner ' +
+                'adds its records.'
+              : `${domain} could not be prepared right now. Try again in a ` +
+                'few minutes.',
           )
         })
         if (c.stands != 'held') {
