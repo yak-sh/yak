@@ -806,6 +806,9 @@ let watched = async () => {
       step: async () =>
         blockersHeld(await rows(blockers(space)), space)
           .find((b) => b.of == 'domain')!,
+      steps: async () =>
+        blockersHeld(await rows(blockers(space)), space)
+          .filter((b) => b.of == 'domain'),
       page: async () =>
         domainsOf(await rows(spaceDomains(space)))
           .find((d) => d.name == host)!,
@@ -1223,20 +1226,24 @@ test('a domain whose bare name goes live first keeps its step until www is live 
 
 let apart = await watched()
 
-test('a waiting www that opens another place than its live bare name goes by its own name', async () => {
+test('names of one domain that open two places are a step each', async () => {
   let { k, host: www, slug, agent, look } = apart
   let bare = www.slice('www.'.length)
   await dnsNs(k, bare, 'ada.ns.cloudflare.com')
   // The bare name opens the space, and www the app.
   await agent.tool('domain_attach', { space: slug, hostname: bare })
-  let given = (await domainState(k, bare)).ownership_verification!
-  await dnsTxt(k, given.name, given.value)
-  // The first read finds the bare name live, and the next has only www left.
-  await look.step()
-  assertObjectMatch(await look.step(), {
-    title: `Connect ${www}`,
-    unblocks: ['site'],
+  let steps = async () =>
+    Object.fromEntries(
+      (await look.steps()).map((b) => [b.title, [b.unblocks, b.state]]),
+    )
+  let { name, value } = (await domainState(k, bare)).ownership_verification!
+  await dnsTxt(k, name, value)
+  let waits = [['site'], 'unpointed']
+  assertEquals(await steps(), {
+    [`Connect ${bare}`]: [[], 'done'],
+    [`Connect ${www}`]: waits,
   })
+  assertEquals(await steps(), { [`Connect ${www}`]: waits })
 })
 
 // The directory's own sweeps of the domains (@yaks/domains/sweep), rung as
