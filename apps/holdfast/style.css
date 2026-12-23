@@ -60,7 +60,8 @@
 .Holdfast .Button:disabled {
   cursor: default;
 }
-.Holdfast .Button:focus-visible {
+.Holdfast .Button:focus-visible,
+.Holdfast .Map:focus-visible {
   outline: 3px solid #b17f36;
   outline-offset: 4px;
 }
@@ -163,12 +164,10 @@
   font-size: 22px;
   line-height: 1;
 }
-.Map_Words {
-  display: grid;
+.Map .Tile_Text {
   gap: 3px;
-  flex: 1;
 }
-.Map_Name {
+.Holdfast .Map_Name {
   font-size: 15px;
   font-weight: 650;
 }
@@ -430,6 +429,7 @@
 }
 .Holdfast .Blueprint {
   display: flex;
+  justify-self: stretch;
   flex-wrap: wrap;
   gap: 7px;
   align-items: center;
@@ -669,7 +669,7 @@
   .Map_Description {
     font-size: 13px;
   }
-  .Map_Level {
+  .Map .Map_Level {
     display: none;
   }
   .Camp_View {
@@ -864,7 +864,7 @@
   .Map_Number {
     font-size: 20px;
   }
-  .Map_Name {
+  .Holdfast .Map_Name {
     font-size: 14px;
   }
   .Map_Description {

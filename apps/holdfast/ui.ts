@@ -1,7 +1,7 @@
 /** Holdfast's screen reads the same rows as the simulation. Every choice is
  * supplied by the page graph; the HUD retains no game or interaction state. */
 import { type ComponentChildren, h, render } from 'preact'
-import { Button } from '@yaks/ui'
+import { Button, Tile } from '@yaks/ui'
 import { Stats } from '@yaks/game/hud'
 import { Disclosure } from '@yaks/ux'
 import type { Bundle } from '@yaks/graph'
@@ -145,22 +145,21 @@ let landing = (rows: Row[], page: Page, actions: Actions) => {
         { class: 'Maps', role: 'group', 'aria-label': 'Choose a map' },
         maps.map((r, i) => {
           let b = briefing[i] ?? briefing[0]
-          return press(
-            [
-              text('span', 'Map_Number', b[0]),
-              h(
-                'span',
-                { class: 'Map_Words' },
-                text('strong', 'Map_Name', r.map_design!.name),
-                text('span', 'Map_Description', b[2]),
-              ),
-              text('span', 'Map_Level', b[3]),
-            ],
-            () => actions.chooseMap(r.entity.eid),
+          return h(
+            Tile,
             {
               class: `Map Map-${i + 1}`,
               'aria-pressed': chosen?.entity.eid === r.entity.eid,
+              onClick: () => actions.chooseMap(r.entity.eid),
             },
+            h(Tile.Icon, { class: 'Map_Number' }, b[0]),
+            h(
+              Tile.Title,
+              { mod: 'wrap', class: 'Map_Name' },
+              r.map_design!.name,
+            ),
+            h(Tile.Sub, { mod: 'wrap', class: 'Map_Description' }, b[2]),
+            h(Tile.End, { class: 'Map_Level' }, b[3]),
           )
         }),
       ),
