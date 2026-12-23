@@ -1,3 +1,4 @@
+import { PLATFORM_SPACE } from './names.ts'
 import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
@@ -623,7 +624,8 @@ let site = (domains: Map<string, Pointing>) =>
 
 test('a domain is a step until it is live: one plain line and the way to the Operator', () => {
   let [step] = site(new Map([['h', pointing()]]))
-  equal(step, {
+  let { href, ...details } = step
+  equal(details, {
     request: 'h',
     of: 'domain',
     address: '/grove?blocker=h',
@@ -632,11 +634,27 @@ test('a domain is a step until it is live: one plain line and the way to the Ope
     state: 'unpointed',
     directions: 'Not live yet.',
     go: 'Continue with the Operator',
-    href: '/grove/operator?say=Connect+www.grove.org+to+this+space',
   })
+  let link = new URL(href!, 'https://yaks.app')
+  equal(link.pathname, '/grove/operator')
+  equal(
+    link.searchParams.get('say')?.includes(
+      'records to add at my current DNS provider',
+    ),
+    true,
+  )
   equal(site(new Map([['h', pointing({ live: true })]]))[0].state, 'done')
   // In the trash or gone, it holds nothing up.
   equal(site(new Map()), [])
+})
+
+test('the platform space still asks to connect its own domain', () => {
+  let [step] = blockersOf(asked({
+    space: { slug: 'grove', store: PLATFORM_SPACE },
+    domains: new Map([['h', pointing()]]),
+  }))
+  let link = new URL(step.href!, 'https://yaks.app')
+  equal(link.searchParams.get('say'), 'Connect www.grove.org to this space')
 })
 
 test('a domain connected by its nameservers says the switch, and goes back to its conversation', () => {

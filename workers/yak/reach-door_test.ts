@@ -6,7 +6,7 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { onward, unswitched } from '@yaks/platform/domain-settings'
+import { pendingRecords } from '@yaks/platform/domain-settings'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import {
   UPDATE_WAITING,
@@ -521,9 +521,12 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   // does.
   let bare = `${unique('oakfield')}.com`
   let plain = await act('attachDomain', { name: bare })
-  equal(plain.body[0].attachDomain.said, `${bare} is attached. ${unswitched()}`)
+  equal(
+    plain.body[0].attachDomain.said,
+    `${bare} is attached. ${pendingRecords()}`,
+  )
   let shown = domainsOf(plain.body).find((d) => d.name == bare)!
-  equal([shown.status, shown.records], [unswitched(), undefined])
+  equal([shown.status, shown.records], [pendingRecords(), undefined])
 })
 
 test('a removed domain leaves the domains for the trash, and Restore brings it back with its destination', async () => {
@@ -572,7 +575,7 @@ test('a removed domain leaves the domains for the trash, and Restore brings it b
   }
   equal(await trash(), [])
   let [listed] = domainsOf(await rowsOf(elm, spaceDomains(space)))
-  equal([listed.name, listed.status], [bare, onward(www, { forwards: true })])
+  equal([listed.name, listed.status], [bare, pendingRecords(www)])
 })
 
 test('a tab reads the domains suggested for its space, and a stranger nothing', async () => {

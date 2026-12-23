@@ -94,7 +94,7 @@ import {
   talkPath,
   versionPath,
 } from '@yaks/platform/routes'
-import { SLUG } from '@yaks/platform/names'
+import { platformSpace, SLUG } from '@yaks/platform/names'
 import { connectAsk } from '@yaks/platform/domain-settings'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import {
@@ -894,7 +894,7 @@ export let operatorAnswer = async (
       // A domain typed on Domains is the person's request to connect it
       // (@yaks/platform/domain-pages `CONNECT`).
       say: form.has('connect_domain')
-        ? connectAsk(String(form.get('connect_domain')))
+        ? connectAsk(String(form.get('connect_domain')), platformSpace(space))
         : String(form.get('say') ?? ''),
       request: {
         channel: 'chat',

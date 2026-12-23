@@ -37,11 +37,13 @@ moves the `.yaks.app` address, the domain keeps serving exactly what it served
 before, with nothing to re-attach and no DNS to change
 (<https://yaks.app/docs/home.md>).
 
-There are two ways to put a domain the person owns on yaks.app:
+For a customer domain, use `domain_attach` and keep the existing DNS provider.
+Do not create a zone with `domain_connect` or ask for a nameserver change for a
+customer domain, even if a tool response suggests it.
 
-- **Connect it** with `domain_connect`. yaks.app answers the domain's DNS and
-  writes every record. The person makes one change at their registrar: the
-  domain's nameservers. This is the default, and the first half of this page.
+- **Connect a yaks.app-owned domain** with `domain_connect`. This creates a zone
+  on yaks.app's Cloudflare account and is for domains yaks.app owns in its own
+  spaces. yaks.app answers the domain's DNS and writes every record.
 - **Keep their own DNS** with `domain_attach`. The person adds each record
   themselves. That works for a name below a domain (`www.example.com`,
   `shop.example.com`), and for a bare domain (`example.com`, with nothing in
@@ -67,7 +69,11 @@ many are attached. A domain that only forwards to another does not count.
 Wait for the plan change before continuing. Keep using the existing `.yaks.app`
 address in the meantime.
 
-## Connecting a domain the person owns
+## Connecting a yaks.app-owned domain
+
+This nameserver procedure is only for domains yaks.app owns in its own spaces.
+For customer domains, skip to
+[Keeping their own DNS](#keeping-their-own-dns-domain_attach).
 
 ### Who you are helping
 
@@ -278,7 +284,7 @@ A paid order that cannot be registered is refunded in full.
 
 This section and the ones after it, through "Troubleshooting a domain that stays
 pending", are for a person who keeps managing their own DNS: they add the
-records where that DNS is. Offer `domain_connect` first to anybody else.
+records where that DNS is. Use this path for customer domains.
 
 - `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
   but a `www` one, queues mail setup. It lists the site and ownership TXT
@@ -312,7 +318,7 @@ with a permanent redirect, once both are live; until `www.example.com` serves,
 `example.com` shows the place itself. Detaching `www.example.com` makes
 `example.com` serve the place again. Where its DNS provider takes no record at
 `example.com`, none is asked for: it goes on showing what it showed before, and
-goes to www only once its nameservers change (`domain_connect`).
+does not forward through yaks.app. Use `www.example.com` as the site address.
 
 ## DNS records: site and ownership
 
@@ -390,16 +396,17 @@ connected with `domain_connect` says the one thing left to do: the two
 nameservers to set, and where. The step checks itself off once the domain is
 live, so a person who connects a domain for someone else can leave the change to
 them. A domain and its `www` are one step, or two when they open different
-places. A bare domain's step stays open until it is live, and says its owner
-changes its nameservers. No record appears in the step. The records to add are
-on Domains, under **Set it up myself** on the domain's row: a name below a
-domain has them, and a bare domain only where its DNS provider takes one there.
-A domain bought on yaks.app has no step, since its records are written for the
-buyer, and neither does a name under one, whose DNS yaks.app holds.
+places. A bare domain's step stays open until it is live. For a customer domain,
+the step asks the Operator which records to add at the current DNS provider. No
+record appears in the step. The records to add are on Domains, under **Set it up
+myself** on the domain's row: a name below a domain has them, and a bare domain
+only where its DNS provider takes one there. A domain bought on yaks.app has no
+step, since its records are written for the buyer, and neither does a name under
+one, whose DNS yaks.app holds.
 
 On Domains, **Use a domain you own** is one field. What the person types arrives
-in your conversation as "Connect <domain> to this space": answer it with
-`domain_connect`.
+in your conversation as a request to set up the domain. For a customer domain,
+answer with the `domain_attach` records path.
 
 ## Adding the records at their DNS provider
 
@@ -419,19 +426,15 @@ your own words. Three things go wrong often enough to say:
 
 ## The bare domain
 
-The easy way to serve a bare domain (`example.com`, with nothing in front) is
-one change: its nameservers, at their registrar (`domain_connect`).
-`domain_attach` and `domain_status` give that first.
-
 Some DNS providers also take a record at the bare domain. For one of those, both
 tools list its records, and so does **Set it up myself** on its row in Domains,
 for a person who asks to keep their DNS. Everywhere else no record is listed,
 and don't suggest one: a record there by hand can delete what the name already
 has, its mail's among them.
 
-If they will not change the nameservers and no record is listed, serve at `www`:
-`domain_attach(app, hostname: 'www.example.com')`. The bare domain goes on
-showing what it showed before.
+If the DNS provider does not take a site record at the bare domain, serve at
+`www`: `domain_attach(app, hostname: 'www.example.com')`. The bare domain goes
+on showing what it showed before.
 
 ## Provisioning status
 

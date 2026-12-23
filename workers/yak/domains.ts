@@ -58,12 +58,14 @@ import { sentence } from './html.ts'
 import {
   domainDetails,
   listings,
+  pendingRecords,
   pointed,
   renewal,
   unopened,
   unswitched,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
+import { platformSpace } from '@yaks/platform/names'
 import { running } from '@yaks/platform/running'
 import { within } from '@yaks/fp'
 import { afresh, type Recall } from '@yaks/api/recall'
@@ -366,7 +368,7 @@ export let pointings = async (
         : waits
         ? unopened(waits)
         : own && shut.includes(domain)
-        ? unswitched(own.to)
+        ? (platformSpace(space) ? unswitched : pendingRecords)(own.to)
         : 'Not live yet.'
       let pointing: Pointing = glance
         ? {
@@ -695,8 +697,9 @@ let renewalOf = async (
 let statusOf = async (
   env: Env,
   host: Hostname,
-  glance?: Glanced,
-  bought = false,
+  glance: Glanced | undefined,
+  bought: boolean,
+  nameservers: boolean,
   recall: Recall = afresh,
 ): Promise<Partial<Domain>> => {
   if (host.trashed) return {}
@@ -726,10 +729,9 @@ let statusOf = async (
     : undefined
   return {
     stage: live ? 'active' : 'pending',
-    // A bare name's owner changes its nameservers, which sets up its site and
-    // its mail. One bought here is ours to finish.
+    // One bought here is ours to finish.
     ...bare && !live && !bought && host.serves
-      ? { status: unswitched(host.to) }
+      ? { status: (nameservers ? unswitched : pendingRecords)(host.to) }
       : {},
     ...bare && !type ? {} : toAdd(hostApex(env), host.name, {
       web: live ? [] : sought(env, host, now),
@@ -786,7 +788,14 @@ let asDomain = async (
   if (!host && !purchase?.registered) return view()
   let [how, when] = await Promise.all([
     host
-      ? statusOf(env, host, glance, !!purchase && !purchase.refused, recall)
+      ? statusOf(
+        env,
+        host,
+        glance,
+        !!purchase && !purchase.refused,
+        platformSpace(space),
+        recall,
+      )
       : {} as Partial<Domain>,
     purchase?.registered
       ? renewalOf(env, purchase, terms, recall)

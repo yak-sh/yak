@@ -73,6 +73,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
 import { connectAsk } from './domain-settings.ts'
+import { platformSpace } from './names.ts'
 import {
   chatPath,
   dashboardPath,
@@ -190,7 +191,7 @@ export type Provider = { title: string; bankDebit?: string; methods?: string }
 /** Everything a space's blockers are computed from. */
 export type Asked = {
   /** the space, by its address and its title */
-  space: { slug: string; title?: string }
+  space: { slug: string; title?: string; store?: string }
   seller:
     | {
       ready: boolean
@@ -407,9 +408,9 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       state: d.live ? 'done' : 'unpointed',
       directions: d.directions ?? d.said,
       go: 'Continue with the Operator',
-      href: d.connected
-        ? chat
-        : `${chat}?${new URLSearchParams({ say: connectAsk(d.name) })}`,
+      href: d.connected ? chat : `${chat}?${new URLSearchParams({
+        say: connectAsk(d.name, platformSpace(asked.space)),
+      })}`,
     }
   }).sort((a, b) => a.title.localeCompare(b.title))
   let connecting = asked.connections
@@ -498,9 +499,7 @@ export type Read = (q: Built) => Promise<Bundle[]>
 /** The space a read of blockers is about, as the directory knows it. */
 export type Space = Pick<Asked, 'seller'> & {
   eid: string
-  slug: string
-  title?: string
-}
+} & Asked['space']
 
 let comp = <T>(b: Bundle, name: string) => (b[name] ?? {}) as Partial<T>
 
@@ -590,7 +589,7 @@ export let blockersRead = async (
     hostnames.length ? pointings(hostnames) : new Map<string, Pointing>(),
   ])
   return blockersOf({
-    space: { slug: space.slug, title: space.title },
+    space,
     seller: space.seller,
     apps: roster,
     connections,

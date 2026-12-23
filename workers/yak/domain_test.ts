@@ -18,7 +18,7 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
-import { onward, unswitched } from '@yaks/platform/domain-settings'
+import { pendingRecords } from '@yaks/platform/domain-settings'
 import { MAIL_TOO } from '@yaks/domains/setup'
 import { blockersSteps } from '@yaks/platform/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -707,7 +707,7 @@ test('an attached domain is an owner’s setup step until it is live', async () 
       go: 'Continue with the Operator',
     })
     assert(
-      !/CNAME|TXT|record/i.test(JSON.stringify(step)),
+      !/CNAME|TXT/i.test(step.directions ?? ''),
       JSON.stringify(step),
     )
     // Attached again, it is still one step: nothing asks for its bare name.
@@ -1205,7 +1205,7 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
   let { k, bare, answers, held, look } = unanswered
   let before = await look.step()
   assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
-  let line = unswitched(`www.${bare}`)
+  let line = pendingRecords(`www.${bare}`)
   assertEquals(await drawn(look, bare), [line, line])
   // The www name's record has arrived, so the next look finds it live, on the
   // same read that cannot learn who keeps the bare name's DNS.
@@ -1247,15 +1247,23 @@ test('a bare name that takes no record keeps its domain waiting until it answers
     (await look.row(bare)).querySelector('[data-domain-continue]')?.textContent
   // The www name's record arrives. The read that finds it live holds both
   // names, and the next holds only the bare one.
-  let unsent = onward(www, { forwards: true })
+  let unsent = pendingRecords(www)
   assertEquals(await drawn(look, bare), [unsent, unsent])
   let { name, value } = await held()
   await dnsTxt(k, name, value)
-  let switching = ['unpointed', onward(www, { forwards: true })]
+  let switching = ['unpointed', pendingRecords(www)]
   assertEquals(await step(), switching)
   assertEquals(await step(), switching)
   assertEquals(await drawn(look, bare), [unsent, unsent])
   assertEquals(await offered(), 'Continue with the Operator')
+  let card = parseHTML(
+    renderToStaticMarkup(blockersSteps([await look.step()], true)),
+  )
+  let link = card.document.querySelector('.Setup_Detail > .Button')!
+  let say = new URL(link.getAttribute('href')!, 'https://yaks.app').searchParams
+    .get('say')!
+  assertStringIncludes(say, bare)
+  assertStringIncludes(say, 'records to add at my current DNS provider')
   // Its nameservers change, it is given its record, and that arrives.
   await dnsNs(k, bare, 'ada.ns.cloudflare.com')
   await attach()
@@ -1447,7 +1455,7 @@ test('a bare name whose DNS provider takes a record there lists its records unde
   let row = await look.row(bare)
   assertEquals(
     row.querySelector('[data-domain-standing]')!.textContent,
-    unswitched(`www.${bare}`),
+    pendingRecords(`www.${bare}`),
   )
   // The stand-in's Cloudflare sees the name here; its TXT is not in DNS yet.
   assertEquals(
@@ -1484,7 +1492,7 @@ test('a bare name whose DNS provider takes no record there is given the nameserv
   let { agent, slug, host, bare, attach, first, look } = takingNone
   assertEquals(
     (await look.row(bare)).querySelector('[data-domain-standing]')!.textContent,
-    unswitched(host),
+    pendingRecords(host),
   )
   let status = await agent.tool('domain_status', {
     space: slug,

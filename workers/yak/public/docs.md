@@ -506,19 +506,18 @@ shape of the checkout endpoint, what an order contains, and who can read one.
 ## Custom Domains
 
 A space, or one app of it, can also answer at a domain the person already owns,
-with the `.yaks.app` address still working. `domain_connect` prepares the domain
-and gives two nameservers; the person replaces the domain's nameservers with
-them at their registrar, and yaks.app writes every record. `domain_status` says
-where the switch stands and when the domain is live. For a person who keeps
-managing their DNS, `domain_attach` gives the records to set instead: an
-ownership TXT record and the site record pointing at `origin.saas.yaks.app`. It
-gives a bare domain records only where its DNS provider takes one there. A name
-that already shows a site keeps its record until `domain_status` lists the site
-record. Custom domains need a paid plan.
+with the `.yaks.app` address still working. For a customer domain, use
+`domain_attach` to get the records to add at the current DNS provider: an
+ownership TXT record and a site record pointing at `origin.saas.yaks.app`. Use
+`domain_status` to check which records have arrived. Keep the nameservers as
+they are. If their DNS provider cannot take a site record at the bare domain,
+serve the site at `www` and leave the bare domain alone. A name that already
+shows a site keeps its record until `domain_status` lists the site record.
+Custom domains need a paid plan. `domain_connect` is the nameserver path for
+domains yaks.app owns in its own spaces.
 
-Deeper: <https://yaks.app/docs/domains.md> — walking a person through the
-nameserver change, DNSSEC, keeping their email working, following up, and the
-records for a person who keeps their own DNS.
+Deeper: <https://yaks.app/docs/domains.md> — the site, ownership and mail
+records, and how to check that a domain is live.
 
 ## Phone Numbers
 

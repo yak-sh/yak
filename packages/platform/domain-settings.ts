@@ -4,9 +4,16 @@ import { day } from '@yaks/ui/relative'
 import type { Domain, DomainApp } from './domain-pages.ts'
 import { amount } from './price.ts'
 
-/** What a person asks the space's Operator to begin connecting `domain`. */
-export let connectAsk = (domain: string): string =>
-  `Connect ${domain.trim()} to this space`
+/** What a person asks the space's Operator to begin setting up `domain`. */
+export let connectAsk = (domain: string, nameservers = false): string =>
+  nameservers
+    ? `Connect ${domain.trim()} to this space`
+    : `Connect ${domain.trim()} to this space. Show me which records to add at my current DNS provider, without changing nameservers.`
+
+/** A pending bare domain whose owner keeps DNS at their current provider. */
+export let pendingRecords = (to?: string | null): string =>
+  (to ? `Still shows its current site. ` : 'Not live yet. ') +
+  'Ask the Operator which records to add where you manage your domain.'
 
 export type Hostname = {
   eid: string

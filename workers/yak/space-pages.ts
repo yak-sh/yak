@@ -6,6 +6,7 @@
 // domain search's offers are the registrar's, read by the door
 // (reach-door.ts).
 import type { Bundle } from '@yaks/graph'
+import { platformSpace } from '@yaks/platform/names'
 import { afresh, type Recall } from '@yaks/api/recall'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { shown } from '@yaks/phone'
@@ -54,7 +55,7 @@ import { personRows } from './side.ts'
 import { admin } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { apex, hostname } from '@yaks/domains/attach'
-import { unswitched } from '@yaks/platform/domain-settings'
+import { pendingRecords, unswitched } from '@yaks/platform/domain-settings'
 import { zonedOf } from './domain-zone.ts'
 
 // The space `eid` and its owner `person`, when they own it or are the
@@ -484,7 +485,6 @@ export let spaceApply = async (
       )
       if (!row) throw new CallError('not_included', sentence(out.text))
       moved.add('domains')
-      // A bare name is asked for no record.
       done(
         b,
         'attachDomain',
@@ -492,7 +492,9 @@ export let spaceApply = async (
           ? `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`
           : row.stage == 'active'
           ? `${host} is attached.`
-          : `${host} is attached. ${unswitched()}`,
+          : `${host} is attached. ${
+            (platformSpace(space) ? unswitched : pendingRecords)()
+          }`,
       )
     } else if (b.checkDomain) {
       // A tab drawn before the sweep did the checking sends this on a timer
