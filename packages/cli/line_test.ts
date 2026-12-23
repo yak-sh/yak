@@ -6,6 +6,7 @@ import { equal, ok, test, throws } from '@yaks/testing'
 import { compose } from './host.ts'
 import { read } from './config.ts'
 import { ask, type Line, placed, type Wire } from './line.ts'
+import { lineStart } from './routes.ts'
 
 let dir = await Deno.makeTempDir()
 let config = `${dir}/yak.json`
@@ -40,7 +41,8 @@ let { db } = placed(JSON.parse(await Deno.readTextFile(config)), config)!
 let line = (argv: string[], more: Partial<Line> = {}): Line => ({
   argv: ['--config', config, ...argv],
   cwd: dir,
-  ms: 0,
+  ms: performance.now(),
+  started: performance.timeOrigin + performance.now(),
   env: { HOME: dir },
   ...more,
 })
@@ -88,6 +90,18 @@ let wire = (lose?: 'before' | 'after'): Wire => {
     },
   }
 }
+
+test('a line start is translated across process clock origins', () => {
+  // The server began at 20 s; the caller began at 30 s and started the
+  // command 125 ms later. Its server-local start is 10.125 s.
+  let started = lineStart({ ms: 125, started: 30_125 }, 10_250, 20_000)
+  equal(started, 10_125)
+  equal(10_250 - started, 125)
+})
+
+test('an older line starts timing on the server clock', () => {
+  equal(lineStart({ ms: 125 }, 10_250, 20_000), 10_250)
+})
 
 let shown = await ask(wire(), db, line(['graph', 'show', eid, '--json']))
 

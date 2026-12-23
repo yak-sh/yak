@@ -34,8 +34,10 @@ export type Line = {
   parent?: number
   /** how wide the terminal it prints to is, when it prints to one */
   columns?: number
-  /** how long ago it started */
+  /** how long ago it started, in the caller's monotonic clock */
   ms: number
+  /** Its monotonic start timestamp, as `performance.timeOrigin + ms`. */
+  started?: number
   env: Record<string, string>
 }
 
@@ -216,6 +218,7 @@ let run = async (argv: string[]): Promise<number> => {
     let at = placed(JSON.parse(Deno.readTextFileSync(path)), path)
     if (!at) return LEFT
     db = at.db
+    let ms = performance.now()
     line = {
       argv,
       cwd,
@@ -223,7 +226,8 @@ let run = async (argv: string[]): Promise<number> => {
       columns: Deno.stdout.isTerminal() && !env('NO_COLOR')
         ? Deno.consoleSize().columns || 80
         : undefined,
-      ms: performance.now(),
+      ms,
+      started: performance.timeOrigin + ms,
       env: Object.fromEntries(
         NAMES.flatMap((name) => env(name) ? [[name, env(name)!]] : []),
       ),

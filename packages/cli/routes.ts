@@ -33,6 +33,18 @@ export type Options = { config?: string }
 // The built-in commands that only print what this process already holds.
 let PRINTS = new Set(['help', 'version', 'completion', 'complete'])
 
+/** A line's start in this process's monotonic clock.
+ *
+ * Legacy lines carry only `ms`, a duration from the caller's process clock;
+ * that clock has a different origin, so use this process's current time for
+ * the server-side portion instead.
+ */
+export let lineStart = (
+  line: Pick<Line, 'ms' | 'started'>,
+  now = performance.now(),
+  origin = performance.timeOrigin,
+): number => line.started === undefined ? now : line.started - origin
+
 let loaded = () =>
   Promise.all([
     import('./main.ts'),
@@ -66,7 +78,9 @@ export let answer = async (
     elsewhere: YAK.elsewhere,
     account: YAK.account,
     argv: line.argv,
-    started: performance.now() - line.ms,
+    // Translate a new line's epoch-based timestamp across process clock
+    // origins. Legacy lines start timing when they reach this process.
+    started: lineStart(line),
     env,
     // '' is a line that speaks for no session; undefined would ask this
     // process's own surroundings.
