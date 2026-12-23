@@ -76,6 +76,8 @@
     "./launcher": "./launcher.ts",
     "./mail-request": "./mail-request.ts",
     "./gmail-outbox": "./gmail-outbox.ts",
+    "./gmail-mailbox-tool": "./gmail-mailbox-tool.ts",
+    "./gmail-mailbox-tool-vocab": "./gmail-mailbox-tool-vocab.ts",
     "./gmail-mailbox": "./gmail-mailbox.ts",
     "./mail-senders": "./mail-senders.ts",
     "./letters": "./letters.ts",

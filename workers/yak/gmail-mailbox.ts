@@ -1,19 +1,16 @@
+import {
+  mailboxCalls as asking,
+  mailboxConnection as connection,
+} from '@yaks/platform/gmail-mailbox-tool'
 // Host bindings for the directory's Gmail mailbox and the mail transports. A
 // space's mailbox is one of its Gmail connections, chosen by address: only the
 // connection connected as that address sends and receives as the mailbox.
-import {
-  call,
-  CONNECTION,
-  type Ctx,
-  holds,
-  need,
-  settle,
-} from '@yaks/connections'
+import { CONNECTION, type Ctx, holds, settle } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { AwaitingSender } from '@yaks/host/senders'
-import { sendable, Undeliverable } from '@yaks/mail'
+import { Undeliverable } from '@yaks/mail'
 import {
   GMAIL,
   gmailAddresses,
@@ -33,7 +30,7 @@ import {
 } from '@yaks/platform/gmail-mailbox'
 import { line } from '@yaks/query'
 import { ctxOf } from './connections.ts'
-import { comp, pageOf } from '@yaks/platform/connection-reads'
+import { comp } from '@yaks/platform/connection-reads'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -42,8 +39,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { mailSpend } from './meter.ts'
 import { diverted } from './post.ts'
-import { APP, owns, SPACE, type Tool } from './tool.ts'
-import { refuse, str } from '@yaks/tools/arguments'
+import { refuse } from '@yaks/tools/arguments'
 
 type Host = Pick<Env, 'STORE'> & Partial<Env>
 
@@ -86,17 +82,7 @@ export let operatorFrom = async (
   return { from, connection: box.connection }
 }
 
-// The connection with its secret and marks, which say whether it holds a
-// grant Google has not refused.
-let connection = async ({ graph }: Ctx, eid: string): Promise<Bundle> => {
-  let [row] = await graph.read(line`.entity.eid=${eid}&.connection&*`)
-  return row ?? { entity: { eid } }
-}
-
 let belongs = mailboxBelongs
-
-let asking = (ctx: Ctx, box: GmailMailbox) => (req: Request) =>
-  call(ctx, box.connection, req)
 
 let ready = mailboxReady
 
@@ -176,91 +162,6 @@ export let pollMailbox = async (
 }
 
 class MailboxMoved extends Error {}
-
-let info = async (env: Env, space: Space, row: Bundle | undefined) => {
-  let box = gmailMailboxOf(row)
-  if (!box) return { space, text: 'This space has no Gmail mailbox.' }
-  let link = `${pageOf(env, space.slug)}#${box.connection}`
-  let ctx = ctxOf(env)
-  let held = await connection(ctx, box.connection)
-  if (!ready(box, held)) {
-    return { space, text: `Connect ${box.address} at ${link}` }
-  }
-  let aliases = [...await gmailAddresses(asking(ctx, box), box.address)]
-    .filter((one) => one != box.address)
-  let started = gmailCursorOf(row)?.since
-  return {
-    space,
-    text: `${box.address} is connected to app ${box.app}. ` +
-      (started
-        ? `Receiving mail since ${started}.`
-        : 'The first poll is pending.') +
-      (aliases.length ? ` Send mail as ${aliases.join(', ')} too.` : ''),
-  }
-}
-
-export let gmailMailboxTool: Omit<Tool, 'title' | 'description'> = {
-  name: 'space_gmail_mailbox',
-  destructive: true,
-  idempotent: true,
-  openWorld: true,
-  role: 'owner',
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      app: APP,
-      address: str('the Gmail account’s primary email address'),
-      disconnect: {
-        type: 'boolean',
-        description: 'stop using the connection as the space’s mailbox',
-      },
-    },
-  },
-  run: async (ctx, args) => {
-    let { space } = await owns(ctx, args)
-    let row = await choice(ctx.env, space.eid)
-    let old = gmailMailboxOf(row)
-    if (args.disconnect) {
-      if (old) {
-        await meta(ctx.env).apply(
-          [gmailSelection(space.eid, old, undefined, clock(ctx.env))],
-          KERNEL,
-        )
-      }
-      return { space, text: 'The space’s Gmail mailbox is disconnected.' }
-    }
-    if (args.address == null) return await info(ctx.env, space, row)
-    let address = String(args.address).trim().toLowerCase()
-    if (!sendable(address)) throw refuse('arguments', 'Give a Gmail address.')
-    let app = args.app
-      ? await ctx.dir.findApp(space, String(args.app))
-      : await ctx.dir.home(space)
-    if (!app || app.trashed) throw refuse('missing', 'Choose a receiving app.')
-    let c = ctxOf(ctx.env)
-    // The space's Gmail connection already connected as the address, or one
-    // waiting to be.
-    let held = (await c.graph.read(
-      line`.${CONNECTION}.owner=${space.eid}&.${CONNECTION}.integration=${GMAIL}&*`,
-    )).filter((b) => comp(b, CONNECTION).account == address)
-      .toSorted((a, b) => +holds(b) - +holds(a))
-    let rows = held.length
-      ? []
-      : await need(c.graph.read, { owner: space.eid, integration: GMAIL })
-    let eid = held[0]?.entity.eid ?? rows[0].entity.eid
-    if (
-      old?.address == address && old.app == app.eid && old.connection == eid
-    ) {
-      return await info(ctx.env, space, row)
-    }
-    let box = { address, connection: eid, app: app.eid, space: space.eid }
-    await meta(ctx.env).apply(
-      [...rows, gmailSelection(space.eid, old, box, clock(ctx.env))],
-      KERNEL,
-    )
-    return await info(ctx.env, space, { gmail_mailbox: box, entity: { eid } })
-  },
-}
 
 /** Choose the space's Gmail connection `connection`, connected as an account,
  * as its mailbox, receiving where the mailbox did, else in its home app or

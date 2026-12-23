@@ -65,7 +65,6 @@ import {
 } from './tool.ts'
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
-import { gmailMailboxTool } from './gmail-mailbox.ts'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
 // this module, so a domain can say a row without importing the
@@ -312,7 +311,6 @@ let scoped = async <T>(tool: Tool, ctx: Ctx, work: () => Promise<T>) => {
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
-  worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
   ...OURS.map(worded),
   ...connectorTools,

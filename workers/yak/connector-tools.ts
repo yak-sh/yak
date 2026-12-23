@@ -1,3 +1,4 @@
+import type { Mailboxing } from '@yaks/platform/gmail-mailbox-tool'
 import type { Operated } from '@yaks/platform/operator-tools'
 import { operatorsHost } from './operator-tools.ts'
 import type { Numbered } from '@yaks/platform/number-tools'
@@ -197,6 +198,7 @@ type Reaches =
   & Befriending
   & Numbered
   & Operated
+  & Mailboxing
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
   & Reach
@@ -271,6 +273,11 @@ export let reachOf = (
   ...domainReach(ctx),
   numbers: numberHost(ctx),
   operators: operatorsHost(ctx, workedIn),
+  mailbox: {
+    now: () => ctx.env.CLOCK?.now() ?? Date.now(),
+    app: (space, name) => ctx.dir.findApp(space, name),
+    home: (space) => ctx.dir.home(space),
+  },
   friends: {
     ...friendHost(ctx.env),
     who: { ...asCaller(ctx, null), person: ctx.person },

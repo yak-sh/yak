@@ -23,19 +23,6 @@
 # `guessed`: a call to one is answered with this tool's name rather than the
 # nearest spellings (@yaks/mcp `server`).
 
-space_gmail_mailbox:
-  title: Choose a space’s Gmail mailbox
-  step:
-    doing: 'Choosing your space’s mailbox…'
-    done: 'Chose your space’s mailbox'
-    icon: make
-  description: >-
-    Choose which of a space’s Gmail accounts is its mailbox, the address its
-    apps and Operator send and receive mail as. Give its address and receiving
-    app, or omit the address to check the mailbox. An account not yet connected
-    waits on the Connections page for an owner to sign in as it. Only new mail
-    is filed. The mailbox uses the addresses verified in Gmail’s Send mail as
-    settings.
 feedback:
   title: Send feedback or reply to a visitor
   step:
