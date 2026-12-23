@@ -298,6 +298,8 @@ test('draft rendering captures loading diagnostics at the requested viewport and
   assertEquals(result.fit, WIDE)
   assertEquals(result.console, [{ type: 'log', text: 'page ready' }])
   assertStringIncludes(result.errors[0], 'page exception')
+  // The page's stack reaches the caller's errors, which `admin browse` prints.
+  assertStringIncludes(result.errors[0], 'Error: page exception\n    at ')
   assertEquals(result.status, 200)
   assertEquals(p.closed(), true)
 })
@@ -2022,6 +2024,7 @@ for (
     )
     assertStringIncludes(body.failed, 'Visible alerts: Could not load cards')
     assertStringIncludes(body.failed, 'page exception')
+    assertStringIncludes(body.failed, 'Error: page exception\n    at ')
     if (study) {
       assertStringIncludes(
         body.failed,

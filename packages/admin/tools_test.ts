@@ -17,7 +17,7 @@ import {
   store as trackerStore,
   vocab as trackerVocab,
 } from '../../workers/tracker/core.ts'
-import { ended, Refused, review, runs } from './tools.ts'
+import { ended, errorLines, Refused, review, runs } from './tools.ts'
 import { adminDoc } from './vocab.ts'
 import { effects } from './effects.ts'
 import { INBOX, SENDER } from './support-scope.ts'
@@ -1535,4 +1535,22 @@ test('a publish gives the card its picture, then publishes and asks for the list
       },
     },
   ])
+})
+
+test('a browse error prints its message, then its stack beneath it', () => {
+  equal(errorLines('net::ERR_NAME_NOT_RESOLVED for /x'), [
+    'error     net::ERR_NAME_NOT_RESOLVED for /x',
+  ])
+  equal(
+    errorLines(
+      "ReferenceError: Cannot access 'talk' before initialization\n" +
+        '    at talk (https://yaks.app/app.js:3:9)\n' +
+        '    at <anonymous> (https://yaks.app/app.js:10:1)',
+    ),
+    [
+      "error     ReferenceError: Cannot access 'talk' before initialization",
+      '              at talk (https://yaks.app/app.js:3:9)',
+      '              at <anonymous> (https://yaks.app/app.js:10:1)',
+    ],
+  )
 })

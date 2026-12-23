@@ -528,8 +528,9 @@ selected test account's website session, or with a cookie scoped to the admin
 directory. It takes the steps a person would: tap, type, press a key, swipe,
 open a phone's keyboard, clear a field, wait, take a screenshot. Each screenshot
 is written to `--to` (default `.scratch/browse`), the last as `end.png`; the
-answer says the status, the page's errors and its text. The window is a phone's,
-390 × 844 with touch, unless named. `browse` defaults to the `checks` space as
+answer says the status, the page's errors and its text. An error with a stack
+prints its frames under its message. The window is a phone's, 390 × 844 with
+touch, unless named. `browse` defaults to the `checks` space as
 `checks@bot.yak.sh`. Platform tests use fixture apps with made-up data in
 `checks`. Invite a dedicated test account to a fixture app to exercise a member
 role, accept its invitation and select the account with `--as`. When working on

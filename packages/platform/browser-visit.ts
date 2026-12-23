@@ -1782,9 +1782,12 @@ let loaded = async (
         if (errors.length < 100 && !errors.includes(text)) errors.push(text)
         problem(text)
       }
+      // A failure keeps its stack wherever it is listed: in `errors` for the
+      // caller, and in `problems` when a wait ends on it.
       let error = (e: unknown) => {
-        if (errors.length < 100) errors.push(message(e))
-        problem(e instanceof Error ? e.message : String(e))
+        let text = message(e)
+        if (errors.length < 100) errors.push(text)
+        problem(text)
       }
       let origin = new URL(url).origin
       let data = new Set<PageRequest>()

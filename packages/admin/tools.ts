@@ -267,6 +267,18 @@ let timed = (t: Timing) => {
   })`
 }
 
+// One error of a visit as printed lines: its message on the `error` label,
+// then each frame of its stack indented beneath it. A page's own exception
+// says where the page threw it in those frames.
+export let errorLines = (error: string): string[] => {
+  let label = 'error     '
+  let [head, ...frames] = error.split('\n')
+  return [
+    label + head,
+    ...frames.map((frame) => ' '.repeat(label.length) + frame),
+  ]
+}
+
 let browserVisit = async (
   at: Account,
   asked: Browse,
@@ -669,7 +681,7 @@ export let runs = (
           ...(got.timings ?? []).map((t) => `timing    ${timed(t)}`),
           ...(got.evaluated ?? []).map((v) => `eval      ${v}`),
           ...got.dialogs.map((d) => `dialog    ${d.type}: ${d.message}`),
-          ...got.errors.map((e) => `error     ${e.split('\n')[0]}`),
+          ...got.errors.flatMap(errorLines),
           ...got.console.filter((m) => m.type == 'error' || m.type == 'warn')
             .map((m) => `console   ${m.type}: ${m.text}`),
           '',
