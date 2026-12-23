@@ -15,7 +15,15 @@ import {
 } from './kept.ts'
 import { door, indexes, type Looks, type Reading, rung } from './ladder.ts'
 import type { Host } from './host.ts'
-import { ADDRESS, API_AT, foreign, handedOff, hostOf, MOUNT } from './routes.ts'
+import {
+  ADDRESS,
+  API_AT,
+  foreign,
+  handedOff,
+  hostOf,
+  MOUNT,
+  SIGNIN_PAGE,
+} from './routes.ts'
 import { sandboxed, tokenOf } from './installs.ts'
 import { assetPath, fingerprintPath, releaseId } from './versions.ts'
 import { badged, paintedManifest } from './woven.ts'
@@ -174,8 +182,10 @@ export let publicPage = async (
     (dir.stale && app.access != 'public') ||
     (!step.front && covered(step.read.home, pathname))
   ) return null
+  // The app's sign-in page is the kernel's to draw: here it would be answered,
+  // and kept, as the app's own page.
   if (
-    path == '/icon.png' || path == '/calendar.ics' ||
+    path == SIGNIN_PAGE || path == '/icon.png' || path == '/calendar.ics' ||
     /^\/calendar\/[a-zA-Z0-9_-]+\.ics$/.test(path) ||
     installFile(path)
   ) return null

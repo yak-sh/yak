@@ -71,7 +71,7 @@ import { type Assets, declared, decoded, page, workerFirst } from './files.ts'
 import { agentPage, companion } from './agent-page.ts'
 import { apex, type Host, url } from './host.ts'
 import { offered, sandboxed } from './installs.ts'
-import { bearing, MOUNT, previews } from './routes.ts'
+import { bearing, MOUNT, previews, SIGNIN_PAGE } from './routes.ts'
 import { assetPath, fingerprintPath } from './versions.ts'
 
 // ── An app's bytes, at Files ───────────────────────────────────────────────
@@ -631,8 +631,8 @@ export let recordsUse = (req: Request): boolean =>
 
 /** Whether a request could be answered by a kept page: a read with nothing
  * that requires the gateway (a grant, a bearer, a byte range), and not an
- * app's `/api/` (but for its `fixed` bytes and `uploaded` representations), a sandboxed page's token path
- * or a draft's preview link, which never are. */
+ * app's `/api/` (but for its `fixed` bytes and `uploaded` representations), a sandboxed page's token path,
+ * a draft's preview link or an app's sign-in page, which never are. */
 export let shareable = (
   req: Request,
   path: string = new URL(req.url).pathname,
@@ -646,7 +646,7 @@ export let shareable = (
       !/^(?:\/[^/]+)?\/(?:api\/|_web(?:\/|$))/.test(path) &&
       // Site reconstructs the request without Accept or the caller's role.
       !agentPage(req, path) && !companion(path.replace(/^\/[^/]+\//, '/'))) &&
-  !path.includes('/~') && !previews(path)
+  !path.includes('/~') && !previews(path) && !path.endsWith(SIGNIN_PAGE)
 
 /** What a page may say of itself as it answers from the edge: its app, its
  * space and slug, the store its app keeps, which a page that `opens` starts,

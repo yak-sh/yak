@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
-import { appTag, BROWSER, pageAt, TAGS } from './kept.ts'
+import { appTag, BROWSER, pageAt, shareable, TAGS } from './kept.ts'
 import { passSite, preferSite } from './public-site-choice.ts'
 import { publicPage, type Site } from './public-site.ts'
 import { VERSION } from './release-file.ts'
@@ -66,6 +66,22 @@ test('public Site asks the route before sharing current release bytes', async ()
   assertEquals(await page?.text(), 'body { color: red }')
   assertStringIncludes(page?.headers.get(TAGS) ?? '', appTag(app.eid))
   assertEquals(asked, [app.source + '/style.css'])
+
+  // The app's sign-in page is never shared, nor drawn here as the app's page.
+  let signin = '/boxes/_yaks/signin'
+  assertEquals(
+    shareable(new Request(`https://ada.yaks.app${signin}`)),
+    false,
+  )
+  assertEquals(
+    await publicPage(
+      new Request(pageAt('ada.yaks.app', signin, null)),
+      site,
+      clock,
+    ),
+    null,
+  )
+  assertEquals(asked.length, 1)
 
   // A script named by its compiled module is that module, kept for good.
   let script = (name: string) =>
