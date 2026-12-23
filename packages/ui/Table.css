@@ -10,7 +10,7 @@
    as its widest cell where there is room, and they share the room when there
    is not; what is left over runs past the last. Each cell is one line, cut
    short with an ellipsis, whatever it holds; a number is never cut and sets
-   right, and prose wraps. A row a press picks lights under the pointer; the
+   right, prose wraps, and a name keeps room to be told from the next. A row a press picks lights under the pointer; the
    picked one is raised, with the accent at its edge.
 
    Table.ts names each column's track in --cols, by what the column holds:
@@ -19,6 +19,7 @@
   --col: minmax(0, max-content);
   --col-num: max-content;
   --col-prose: minmax(12em, max-content);
+  --col-name: minmax(9em, max-content);
   display: grid;
   grid-template-columns: var(--cols) 1fr;
   min-width: 0;

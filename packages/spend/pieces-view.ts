@@ -105,7 +105,7 @@ let partsTable = (
     sum: grouped(all.map(([, p]) => p)),
   })).sort((a, b) => costOf(b.sum) - costOf(a.sum))
   return table(
-    [null, 'num', 'num', 'num', 'num', 'num', 'num'],
+    ['name', 'num', 'num', 'num', 'num', 'num', 'num'],
     [
       title,
       'Tokens a request',

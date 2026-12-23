@@ -62,7 +62,7 @@ export let facts = (all: [string, string][]) =>
     { as: 'div' },
     h(
       Pairs,
-      null,
+      { mod: 'nested' },
       all.map(([say, n]) =>
         h(
           Pairs.Row,

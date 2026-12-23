@@ -44,7 +44,8 @@ import type { Colors, Specimen } from './theme.ts'
 import { Value } from './Value.ts'
 
 /** What a column holds: the variant its cells wear (`num`, `key`,
- * `prose`), or nothing for text. */
+ * `prose`), `name` for what each row is called, which keeps its room beside
+ * many numbers, or nothing for text. */
 export type Col = string | false | null | undefined
 
 /** What a table is drawn with: what each of its columns holds, and anything
@@ -193,6 +194,35 @@ let branch = (
  * the pointer; a column too narrow for what it holds, sorted the other way;
  * a tree; and a table of pairs. */
 export let specimens = (): Specimen[] => [
+  [
+    'Table, a name column beside many numbers',
+    h(
+      'div',
+      narrow,
+      h(
+        Table.Scroll,
+        {},
+        h(
+          Table,
+          { cols: ['name', 'num', 'num', 'num'] },
+          h(
+            Body,
+            {},
+            ['Conversation with Ana', 'Conversation with Ben'].map((name) =>
+              h(
+                Row,
+                { key: name },
+                h(Cell, {}, name),
+                ['$1,204.00', '$310.50', '$42.75'].map((n) =>
+                  h(Cell, { key: n, mod: 'num' }, n)
+                ),
+              )
+            ),
+          ),
+        ),
+      ),
+    ),
+  ],
   [
     'Table, Heading-sorts, Heading-desc, Heading-num, Row-picks, Row-focus, ' +
     'Row-hover, Row-quiet, Cell-prose, Cell-num',

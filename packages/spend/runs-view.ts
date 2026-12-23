@@ -22,7 +22,7 @@ export let topSpaces = (spaces: Payer[], base: string, now: number) => {
     .slice(0, TOP)
   return top.length
     ? table(
-      [null, null, 'num', 'num'],
+      ['name', null, 'num', 'num'],
       ['Space', 'Plan', '30 days', 'This month'],
       top.map(({ s, n }) => ({
         values: [
@@ -89,7 +89,7 @@ export let topRuns = (runs: Placed[], base: string) => {
   ).slice(0, TOP)
   return top.length
     ? table(
-      [null, null, 'num', 'num', 'num'],
+      ['name', null, 'num', 'num', 'num'],
       ['Conversation', 'Space', 'Settled cost', 'Request attempts', 'Helpers'],
       top.map((r) => ({
         values: [
@@ -118,7 +118,7 @@ export let sessions = (runs: Placed[], base: string) => {
   let shown = [...runs].sort((a, b) => b.until.localeCompare(a.until))
     .slice(0, SHOWN)
   let cols: Col[] = [
-    null,
+    'name',
     null,
     'num',
     'num',

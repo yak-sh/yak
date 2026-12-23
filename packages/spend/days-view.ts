@@ -84,7 +84,7 @@ export let byWho = (
     'By person',
     rows.length
       ? table(
-        [null, 'num', 'num', 'num', null],
+        ['name', 'num', 'num', 'num', null],
         ['Person', '30 days', '7 days', 'Today', 'Each day'],
         rows,
       )
@@ -126,7 +126,7 @@ export let daily = (
     }
   }
   let heads = ['', '30 days', '7 days', 'Today', 'Each day']
-  let cols: Col[] = [null, 'num', 'num', 'num', null]
+  let cols: Col[] = ['name', 'num', 'num', 'num', null]
   return section(
     'Each day',
     facts([
