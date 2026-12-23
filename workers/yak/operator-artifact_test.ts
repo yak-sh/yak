@@ -9,7 +9,7 @@ import { unit } from '@yaks/sqlite/unit'
 import { col, eq, select, table, val } from '@yaks/sql'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorStore } from './operator-store.ts'
-import { ownerBackfill } from './owner-move.ts'
+import { HUNG_REPAIR, ownerBackfill } from './owner-move.ts'
 
 let id = () => crypto.randomUUID()
 let ada = id(), bea = id(), cy = id(), space = id()
@@ -178,6 +178,7 @@ unit(driver(oldDisk), () => {
   reclassify(driver(oldDisk), [oldSha, oldFile[1].entity.eid])
 })
 test('backfill restores files whose old attachment has no owner', async () => {
+  old.marks!.del(HUNG_REPAIR)
   equal(await addresses(view(old, ada)), [])
   await ownerBackfill(old)
   equal(await addresses(view(old, ada)), [oldSha])
