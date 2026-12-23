@@ -41,8 +41,8 @@ let PRINTS = new Set(['help', 'version', 'completion', 'complete'])
  */
 export let lineStart = (
   line: Pick<Line, 'ms' | 'started'>,
-  now = performance.now(),
-  origin = performance.timeOrigin,
+  now: number = performance.now(),
+  origin: number = performance.timeOrigin,
 ): number => line.started === undefined ? now : line.started - origin
 
 let loaded = () =>
