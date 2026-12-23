@@ -28,6 +28,7 @@ import {
   ARRIVING,
   askedOf,
   PROPOSAL_REVIEW,
+  TEXTED,
 } from '@yaks/platform/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
@@ -391,9 +392,9 @@ export let fileText = async (env: Env, space: Space, file: File) => {
   return 'The original is kept, but this file format cannot be read. Ask the sender for a PDF, image, or text file.'
 }
 
-/** Save words for `operator_receive`, or, from a screen of yaks.app
- * (@yaks/platform/operator-arrival), `operator_arrive`, to give to their
- * conversation. The same `id` again saves nothing. */
+/** Save words for an effect to give to their conversation: `operator_arrive`
+ * where they are a person's (@yaks/platform/operator-arrival), else
+ * `operator_receive`. The same `id` again saves nothing. */
 export let receive = async (
   store: Store,
   request: Request,
@@ -436,18 +437,6 @@ export let receive = async (
           body: text,
         },
         ...(options.mail ? { mail: options.mail } : {}),
-        // A text that arrived is a `text` too, so what a person said back is
-        // in what they were sent (@yaks/mail/sent).
-        ...TEXTED.has(request.channel) && request.address
-          ? {
-            text: {
-              from: request.address,
-              ...request.reply_to ? { to: request.reply_to } : {},
-              at: new Date().toISOString(),
-              ...request.via ? { via: request.via } : {},
-            },
-          }
-          : {},
         ...options.heard ? { heard: {} } : {},
         ...options.withholds ? { withholds: options.withholds } : {},
         ...options.first ? { $was: { [kept]: { channel: null } } } : {},
@@ -2209,9 +2198,6 @@ export let unverifiedOf = (
     ? request.address
     : undefined
 
-/** The channels answered by a text to the number the words came to. */
-let TEXTED = new Set(['text', 'rcs', 'texted', 'signup', 'group'])
-
 // The first top-level web request in a space is the first chance to start a
 // build. Its words already stand in the Builder; only its start is scheduled.
 let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
@@ -2483,6 +2469,10 @@ export let handleChannels = (
                 beside: (session: string) => [{
                   entity: row.entity,
                   operator_arrival: { session },
+                  // Whom the Operator was told its answer is kept from.
+                  ...request.withheld
+                    ? { operator_group: { withheld: request.withheld } }
+                    : {},
                 }],
               }
               : {},
@@ -2775,6 +2765,12 @@ export let handleChannels = (
       if (answer.with || passes(answer.text)) return
       let [asked] = answer.request ? await g.get([answer.request]) : [row]
       let request = askedOf(asked) as Request
+      // An item keeps no space: its store is one space's.
+      if (!request.space) {
+        let space = await spaceOf(operator.store)
+        if (!space) throw new Error('This Operator store holds no space')
+        request = { ...request, space }
+      }
       if (request.channel == HANDOFF) return
       // By email it is a letter in the thread it answers, carrying the
       // answer, which @yaks/mail sends; what became of the letter is what

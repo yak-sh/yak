@@ -345,7 +345,7 @@ let withdrawn = await status(draft.id, true)
 await service.drain()
 let afterQueue = sentCount()
 let otherLine = await send()
-let beforeStop = (await store.g.read('.operator_request')).length
+let beforeStop = (await store.g.read('.operator_arrival')).length
 await texted('reply-stop', '2695550142', 'STOP')
 let beforeBlocked = of('sendSMS').length + of('sendMMS').length
 let stoppedSend: unknown
@@ -356,7 +356,7 @@ try {
 }
 let afterBlocked = of('sendSMS').length + of('sendMMS').length
 let [request] = await store.g.read(
-  '.operator_request.channel=texted&.operator_request.address="+12695550142"&*',
+  '.operator_arrival.channel=texted&.text.from="+12695550142"&*',
 )
 let pending = crypto.randomUUID()
 await store.g.apply([{
@@ -368,7 +368,7 @@ let [suppressed] = await store.g.get([pending])
 let interrupted = await status(JSON.parse(String(otherLine)).id)
 await texted('reply-quiet', '2695550142', 'Is anyone there?')
 await service.drain()
-let afterStop = (await store.g.read('.operator_request')).length
+let afterStop = (await store.g.read('.operator_arrival')).length
 await texted('reply-start', '2695550142', 'START')
 let resumed = await send()
 await service.drain()
@@ -381,10 +381,10 @@ await service.drain()
 let signupBack = of('sendSMS').find((t) =>
   t.get('message')?.startsWith('Which form')
 )!
-let beforeControl = (await store.g.read('.operator_request')).length
+let beforeControl = (await store.g.read('.operator_arrival')).length
 await texted('stop-signup', '2695550199', 'STOP')
 await texted('stopped-signup', '2695550199', 'KIDS')
-let whileStopped = (await store.g.read('.operator_request')).length
+let whileStopped = (await store.g.read('.operator_arrival')).length
 await texted('help-signup', '2695550199', 'HELP')
 let helpBack = of('sendSMS').concat(of('sendMMS')).findLast((t) =>
   t.get('dst') == '2695550199'
@@ -392,13 +392,13 @@ let helpBack = of('sendSMS').concat(of('sendMMS')).findLast((t) =>
 await texted('start-signup', '2695550199', 'START')
 await texted('yes-signup', '2695550199', 'yes')
 await service.drain()
-let afterStart = (await store.g.read('.operator_request')).length
+let afterStart = (await store.g.read('.operator_arrival')).length
 await texted('member', '2695550177', 'Is the hall free Sunday?')
 await service.drain()
 let memberBack = of('sendSMS').find((t) => t.get('dst') == '2695550177')!
 // The line's own text, come back to it.
 let heard = async () => [
-  (await store.g.read('.operator_request')).length,
+  (await store.g.read('.operator_arrival')).length,
   of('sendSMS').length,
 ]
 let beforeEcho = await heard()
@@ -834,9 +834,9 @@ test("an inbound customer callback claiming a member's phone stays a sign-up wit
   ok(!callable({ tools: memberOffered }).includes('phone_numbers'))
   ok(callable({ tools: memberOffered }).some((n) => n.startsWith('signup_')))
   let [request] = await store.g.read(
-    '.operator_request.address="+12695550177"&*',
+    '.operator_arrival&.text.from="+12695550177"&*',
   )
-  let sender = (request.operator_request as { person: string }).person
+  let sender = (request.operator_item as { person: string }).person
   assert(sender != person)
   assertEquals(await dir.phoneAt(sender), null)
   assertEquals(memberBack.get('did'), '2695550111')

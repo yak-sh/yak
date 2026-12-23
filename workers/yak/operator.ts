@@ -350,7 +350,7 @@ import {
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { appConnections } from './connection-tools.ts'
-import { askedOf, lastAsked } from '@yaks/platform/operator-arrival'
+import { askedOf, lastAsked, lastTexted } from '@yaks/platform/operator-arrival'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -3115,7 +3115,7 @@ export let operating = (
     let acts = member && !heard
     // A turn that holds no escalating tool asks for no tap.
     let asking = acts && !o.approved
-    let [roster, google, platform, [text], rooms, wide] = await Promise.all([
+    let [roster, google, platform, texter, rooms, wide] = await Promise.all([
       operatorRoster(ctx, store, {
         space: space.eid,
         tasked: !!task,
@@ -3140,12 +3140,7 @@ export let operating = (
       acts ? accounts.then((t) => reached('google', t)) : [],
       !heard && channel != HANDOFF &&
       admin({ dir: whole, person: ctx.person! }),
-      member ? [] : g.read(
-        q`.operator_request.session=${await topOf(
-          g,
-          session,
-        )} .operator_request.channel=text,texted .order=-created.at .limit=1 .fields=operator_request.address`,
-      ),
+      member ? undefined : lastTexted(g, await topOf(g, session)),
       roomsOf(store, session),
       acts ? spaceRooms(store) : [],
     ])
@@ -3418,14 +3413,7 @@ export let operating = (
         ? [consulting]
         : [],
       ...roster,
-      ...text
-        ? signupTools(
-          env,
-          space,
-          ctx.person,
-          String(comp(text, 'operator_request')!.address),
-        )
-        : [],
+      ...texter ? signupTools(env, space, ctx.person, texter) : [],
       ...member ? [...mine(), ...google] : [],
       // One tool speaks to any other session: a thread, a helper, or, from a
       // member's proven turn, another space's Operator (operator-send.ts).

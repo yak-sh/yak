@@ -1409,10 +1409,10 @@ test("a voice request waits for the current Discord speaker's identity", async (
     spoke('bo')
     await ask('Bo asks.')
     let rows = await r.store.g.read(
-      '.operator_request&.order=doc.title&.fields=operator_request.writer',
+      '.operator_arrival&.order=doc.title&.fields=operator_arrival.writer',
     )
     assertEquals(
-      rows.map((row) => (row.operator_request as { writer?: string })?.writer),
+      rows.map((row) => (row.operator_arrival as { writer?: string })?.writer),
       [ADA, guestId('discord', 'bo')],
     )
   } finally {
@@ -1432,7 +1432,7 @@ test("a member's voice ask after someone else spoke since their last is heard", 
       let title = crypto.randomUUID()
       await ask(title)
       let [row] = await r.store.g.read(
-        line`.operator_request .doc.title=${title} .fields=heard`,
+        line`.operator_arrival .doc.title=${title} .fields=heard`,
       )
       return !!row.heard
     }

@@ -7,6 +7,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import type { ToolContext } from '@yaks/session'
+import { askedOf } from './operator-arrival.ts'
 
 /** What these read of an Operator's store: its graph and the marks its file
  * keeps. */
@@ -179,7 +180,7 @@ export let writerOf = async (
   let [account] = author ? await store.g.get([String(author)]) : []
   return String(
     part(account, 'chat_account')?.name ??
-      part(row, 'operator_request')?.address ??
+      askedOf(row)?.address ??
       part(row, 'mail')?.from ?? 'someone',
   )
 }

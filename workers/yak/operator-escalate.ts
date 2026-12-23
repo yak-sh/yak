@@ -66,13 +66,13 @@ type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 
 /** What an outsider's letter or text answers of the Operator's, and the
- * address it came from: a letter by what it replies to, a text by the request
- * it came in, as a letter did before its door took it in itself
+ * address it came from: a letter by what it replies to, a text by what its
+ * item is about, as a letter's request was before its door took it in itself
  * (operator-channels.ts `TAKING`). Nothing for a row that answers none. */
 let replyOf = (
   row?: Bundle,
 ): { about: string; address?: string } | undefined => {
-  let request = part<Request | undefined>(row, 'operator_request')
+  let request = askedOf(row) as Request | undefined
   if (request) {
     let { channel, about, address } = request
     return (channel == 'letter' || channel == 'texted') && about
@@ -121,9 +121,7 @@ let noReply = async (store: Store, session: string, id: unknown) => {
 
 /** What a reply was to: a letter or a text. */
 export let kindOf = (reply?: Bundle) =>
-  part<Request | undefined>(reply, 'operator_request')?.channel == 'texted'
-    ? 'text'
-    : 'letter'
+  askedOf(reply)?.channel == 'texted' ? 'text' : 'letter'
 
 // Everyone who may answer what the writer of conversation `from` raises:
 // the member they say they are (`claims`, a name or an address), else

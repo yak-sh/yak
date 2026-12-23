@@ -213,7 +213,7 @@ test('a texted act still waits for its tap when an approval settles mid-turn', a
   equal(await invited(), before)
 })
 
-for (let channel of ['text', 'rcs']) {
+for (let channel of ['text', 'rcs', 'voice']) {
   test(`an act asked by ${channel} is not freed when its person writes in chat mid-turn`, async () => {
     let invited = async () => (await ctx.dir.read('.invite')).length
     let before = await invited()
@@ -238,8 +238,8 @@ for (let channel of ['text', 'rcs']) {
     )
     equal(joined, true)
     equal(await invited(), before)
-    if (channel == 'text') {
-      equal(answered.get('text')!.includes('Nothing has happened yet'), true)
+    if (channel != 'rcs') {
+      equal(answered.get(channel)!.includes('Nothing has happened yet'), true)
     }
   })
 }

@@ -4,6 +4,7 @@
 // answer of PASS sends nothing. The answer goes to the whole group only when
 // everyone in it agreed to texts and none replied STOP to the number; any
 // other group is answered to its sender alone (T-1854).
+import { askedOf } from '@yaks/platform/operator-arrival'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'
@@ -158,10 +159,11 @@ await telnyx.stop()
 let stranger = (await dir.phoned(BO))!
 // In the order they were said.
 let bodyOf = (b: Bundle) => String((b.doc as { body?: string }).body)
-let requests =
-  (await store.g.read('.operator_request .fields=operator_request,doc'))
-    .sort((a, b) => heard.indexOf(bodyOf(a)) - heard.indexOf(bodyOf(b)))
-    .map((b) => b.operator_request as Request & { session: string })
+let requests = (await store.g.read(
+  '.operator_arrival&?operator_item&?operator_group&?text&?doc',
+))
+  .sort((a, b) => heard.indexOf(bodyOf(a)) - heard.indexOf(bodyOf(b)))
+  .map((b) => askedOf(b) as Request & { session: string })
 let inputs = await store.g.read(
   line`.entry.session=${
     requests[0].session

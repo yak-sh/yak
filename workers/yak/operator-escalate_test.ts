@@ -27,6 +27,7 @@ import {
   ODD_REPORTS,
   oddReport,
 } from '@yaks/platform/operator-odd'
+import { arrivalOf } from '@yaks/platform/operator-arrival'
 import { copyOf, ESCALATION } from '@yaks/session/escalate'
 import {
   escalationBackfill,
@@ -1095,4 +1096,52 @@ test("what was raised in the Operator's old word moves whole to @yaks/session's,
     equal(now, was)
     equal((b.owner as { person: string }).person, person)
   }
+})
+
+test("a reply by text, kept as its writer's item, is raised with the person the text was sent for", async () => {
+  let writer = crypto.randomUUID(), sent = crypto.randomUUID()
+  let item = crypto.randomUUID(), session = rootOf(eid, writer)
+  let number = '+12695550142', ours = '+12695550100'
+  await store.g.apply([
+    { entity: { eid: writer }, person: {} },
+    {
+      entity: { eid: session },
+      session: {},
+      operator_session: { space: eid, person: writer, channel: 'texted' },
+    },
+    {
+      entity: { eid: sent },
+      operator_text: { person },
+      text: { from: ours, to: number },
+      doc: { body: 'When could you see him?' },
+    },
+    {
+      entity: { eid: item },
+      ...arrivalOf({
+        person: writer,
+        channel: 'texted',
+        address: number,
+        reply_to: ours,
+        about: sent,
+      }),
+      doc: { body: 'Tuesday at 3?' },
+    },
+  ], { trusted: true })
+  let ctx = await operatorContext(env, held, space)
+  let { escalation } = JSON.parse(String(
+    await escalate(store, ctx, space).run(
+      { reply: item, say: 'They propose Tuesday at 3.' },
+      {
+        session,
+        call: { entity: { eid: crypto.randomUUID() } },
+        entries: [],
+      },
+    ),
+  ))
+  let raisedWith = await store.g.get(
+    [person, ana].map((who) => copyOf(escalation, who)),
+  )
+  assertEquals(raisedWith.map((b) => b.entity.eid), [
+    copyOf(escalation, person),
+  ])
 })

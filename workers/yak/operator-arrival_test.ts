@@ -13,7 +13,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels, receive, type Request } from './operator-channels.ts'
 import { answering, fixesIn } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 import { meta } from './speaks.ts'
@@ -176,4 +176,69 @@ test("words another person wrote into the conversation are kept as that writer's
   await drain(store)
   let [input] = await store.g.get([inputOf(id)])
   equal((input.created as Comp).by, other)
+})
+
+// Words by text and on a call, as their doors give them.
+let ANN = '+12695550142', OURS = '+12695550100'
+let came = { address: ANN, reply_to: OURS, via: 'telnyx' }
+let DOORS: Record<string, Partial<Request>> = {
+  voice: { ...came, attested: true, app: 'recipes', model: 'gpt-5-mini' },
+  text: { ...came, signup: true },
+  rcs: came,
+  texted: came,
+  signup: came,
+  group: { ...came, group: [OURS], writer: other, addressed: true },
+}
+let sent: Request[] = []
+let phoned = operatorMemory()
+let quiet = (request: Request) => {
+  sent.push(request)
+  return Promise.resolve({})
+}
+handleChannels(
+  operating(
+    phoned,
+    env,
+    operatorModel((req) =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: 'Done.' }],
+        cost: 0,
+      })
+    ),
+  ),
+  env,
+  Object.fromEntries(Object.keys(DOORS).map((c) => [c, quiet])),
+)
+
+for (let [channel, door] of Object.entries(DOORS)) {
+  test(`words by ${channel} are their person's item from the start, and their answer goes back the way they came`, async () => {
+    sent = []
+    let request = { space, person, channel, ...door }
+    let id = await receive(phoned, request, 'When is supper?')
+    let [saved] = await phoned.g.get([id])
+    equal([!!saved.operator_arrival, !!saved.operator_request], [true, false])
+    equal((saved.operator_item as Comp).person, person)
+    equal((saved.owner as Comp).person, person)
+    equal(!!saved.text, channel != 'voice')
+    await drain(phoned)
+    let [taken] = await phoned.g.get([id])
+    equal(!!taken.failed, false)
+    equal(sent.length, 1)
+    for (let [name, value] of Object.entries(request)) {
+      equal(sent[0][name as keyof Request], value, name)
+    }
+  })
+}
+
+test('a text queued as a request by older code is still answered', async () => {
+  sent = []
+  await phoned.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    operator_request: { space, person, channel: 'text', ...came },
+    doc: { body: 'Sent before the deploy' },
+  }], { trusted: true })
+  await drain(phoned)
+  equal(sent.map((r) => r.address), [ANN])
 })

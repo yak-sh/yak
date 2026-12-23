@@ -2715,10 +2715,13 @@ export let operatorReply = async (
   }
   let { beginning, hear, itemOf, letterOf, receive, textOf } = await channels()
   // Taken in once, however often the kernel brings it: a letter as the next
-  // input of its writer's conversation, a text as a request.
+  // input of its writer's conversation, a text as their item.
   let known = async (id: string) =>
-    (await store.g.get([id, inputOf(id)], ['operator_request', 'entry']))
-      .some((b) => b?.operator_request || b?.entry)
+    (await store.g.get([id, inputOf(id)], [
+      'operator_request',
+      'operator_arrival',
+      'entry',
+    ])).some((b) => cameOf(b) || b?.entry)
   let intake = async (request: Request, id: string, options?: Receiving) => {
     let say = String(args.say ?? '')
     let fresh = !await known(id)

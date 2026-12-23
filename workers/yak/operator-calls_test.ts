@@ -1702,7 +1702,7 @@ test("a call's turns answered together, and the helper they start, are each said
   // Each request has its answers, and each reached the caller.
   let requests = await answering(
     store,
-    await store.g.read('.operator_request'),
+    await store.g.read('.operator_arrival'),
   )
   equal(requests.map((r) => !!r.delivered), [true, true])
   c.frame({ event: 'stop' })

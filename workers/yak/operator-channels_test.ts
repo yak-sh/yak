@@ -478,7 +478,7 @@ let textsIn = async (store: typeof f.served) =>
   answering(
     store,
     await store.g.read(
-      '.operator_request.channel=text ?doc ?created .order=created.at',
+      '.operator_arrival.channel=text ?text ?doc ?created .order=created.at',
     ),
   )
 let byText = () => textsIn(f.served)
@@ -505,7 +505,7 @@ test("a signed text reaches the space's Operator, which answers by text; an unsi
     title: 'Post the agenda',
     body: 'Post the agenda',
   })
-  assertEquals((asked?.operator_request as { address: string }).address, ANA)
+  assertEquals((asked?.text as { from: string }).from, ANA)
   assertEquals(answered, [{
     from: FREE,
     to: ANA,
@@ -1500,7 +1500,7 @@ test('Pinnacle webhooks reach one Operator conversation and its replies and STOP
     body: 'Post the agenda',
   })
   assertEquals(
-    (pinnacleRequests[0].operator_request as { via: string }).via,
+    (pinnacleRequests[0].text as { via: string }).via,
     'pinnacle',
   )
   assertEquals(pinnacleTexts, [

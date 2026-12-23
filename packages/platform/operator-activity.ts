@@ -10,6 +10,7 @@ import { summary } from './dashboard.ts'
 import type { Standing } from './work-standing.ts'
 import { WATCHED } from './operator-watches.ts'
 import { cameBy, scheduledText } from './operator-source.ts'
+import { askedOf, newestFirst } from './operator-arrival.ts'
 
 /** The full record behind a source link in a standing brief or watch input. */
 export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
@@ -383,28 +384,33 @@ export let operatorActivity = async (
   g: Pick<Graph, 'read' | 'get'>,
   person: string,
 ): Promise<Activity> => {
-  let [watches, runs, deliveries, requests, waits, given] = await Promise.all([
-    g.read(
-      line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=doc.title,wake,watch.query,watch.record_only,call.args`,
-    ),
-    g.read(
-      line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
-    ),
-    g.read(
-      line`.delivery&.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
-    ),
-    g.read(
-      line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
-    ),
-    g.read(
-      line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
-    ),
-    g.read(
-      line`.channel.name=${
-        Object.keys(GIVEN)
-      }&(.system|.channel.name=letter)&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
-    ),
-  ])
+  let [watches, runs, deliveries, asked, texted, waits, given] = await Promise
+    .all([
+      g.read(
+        line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=doc.title,wake,watch.query,watch.record_only,call.args`,
+      ),
+      g.read(
+        line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
+      ),
+      g.read(
+        line`.delivery&.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
+      ),
+      g.read(
+        line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
+      ),
+      g.read(
+        line`.operator_item.person=${person}&.operator_arrival.channel=texted&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
+      ),
+      g.read(
+        line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
+      ),
+      g.read(
+        line`.channel.name=${
+          Object.keys(GIVEN)
+        }&(.system|.channel.name=letter)&!notice&.entry.session.operator_session.person=${person}&!entry.session.occurrence&.order=-created.at&.limit=12&.fields=entry,channel,intake,content.body,created.at`,
+      ),
+    ])
+  let requests = newestFirst(asked, texted).slice(0, 12)
   let ids = requests.map((b) => b.entity.eid)
   let sessions = runs.filter((b) => b.session).map((b) => b.entity.eid)
   let children = [
@@ -464,7 +470,7 @@ export let operatorActivity = async (
         ? text(comp(answer, 'operator_answer').text)
         : undefined
       if (detail && passes(detail)) return []
-      let title = scheduledText(comp(row, 'operator_request').channel) ??
+      let title = scheduledText(askedOf(row)?.channel) ??
         text(comp(row, 'doc').title)
       return [item(row, {
         ...told(
@@ -475,7 +481,7 @@ export let operatorActivity = async (
         at: text(comp(row, 'created').at),
         standing: failed ? 'failed' : answer ? 'done' : 'running',
         detail,
-        open: text(comp(row, 'operator_request').session),
+        open: text(askedOf(row)?.session),
       })]
     }),
   ].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')).slice(0, 16)

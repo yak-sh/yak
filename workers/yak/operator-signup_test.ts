@@ -163,10 +163,10 @@ await spaceArrived(env, space, arrival('+12695550100', 'Add Sunday to it'))
 await drain(store)
 let stranger = (await dir.phoned(first.from))!
 let walkIn = (await dir.phoned('+12695550143'))!
-let requests = await store.g.read('.operator_request')
+let requests = await store.g.read('.operator_arrival&?operator_item')
 let asked = (person: string) =>
   requests.filter((b) =>
-    (b.operator_request as { person: string }).person == person
+    (b.operator_item as { person: string }).person == person
   )
 let tools = (i: number) => seen[i].tools.map((t) => t.name).sort()
 let offered = (i: number) => callable(seen[i])
@@ -264,7 +264,7 @@ test('opt-out is scoped to the number texted, without granting announcement cons
 
 let pending = crypto.randomUUID()
 let request = requests.find((b) =>
-  (b.operator_request as { person: string }).person == stranger
+  (b.operator_item as { person: string }).person == stranger
 )!
 await store.g.apply([
   ...textControl({ ...first, text: 'STOP' }),
@@ -399,16 +399,15 @@ await spaceArrived(
 )
 await drain(store)
 let resident = (await dir.phoned('+12695550145'))!
-let residentAsked = (await store.g.read('.operator_request')).filter((b) =>
-  (b.operator_request as { person: string }).person == resident
-)
+let residentAsked = (await store.g.read('.operator_arrival&?operator_item'))
+  .filter((b) => (b.operator_item as { person: string }).person == resident)
 let residentTurns = seen.length
 
 test("a stranger's text to the space's own number is answered by its guest helper, with only their permissions", () => {
   equal(residentTurns, 8)
   equal(
     residentAsked.map((r) =>
-      (r.operator_request as { channel: string }).channel
+      (r.operator_arrival as { channel: string }).channel
     ),
     ['texted'],
   )
