@@ -608,3 +608,22 @@ test('a dependency wake carries completion news and the parked provider choice',
   })
   assertEquals(told.using, { provider: CLI })
 })
+
+let stoppedDuringWake = await image(native, OUTSIDE)
+test('an owed dependency wake does not reopen a native session after stop', async () => {
+  let { g, claim } = stoppedDuringWake
+  let apply = g.apply.bind(g)
+  g.apply = async (batch, opts) => {
+    if (batch.some((b) => b.woken)) {
+      await apply([{
+        entity: { eid: 'stop-during-wake' },
+        entry: { session: 's1' },
+        stop: {},
+      }], { trusted: true })
+    }
+    return await apply(batch, opts)
+  }
+  await rouse(g, 's1')
+  assertEquals((await newest(g, 's1')).stop, {})
+  assertEquals(await claim('x'), undefined)
+})

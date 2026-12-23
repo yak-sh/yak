@@ -9,7 +9,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { CLAIM } from './comp.ts'
 import { handoffClaim } from './lease.ts'
 import { entryStatus } from './reach.ts'
-import { parked } from './wake.ts'
+import { parked, requested, waits } from './wake.ts'
 import { awaited } from './woken.ts'
 import { workingChildren } from './working.ts'
 
@@ -58,11 +58,41 @@ let awaiting = async (g: Graph, session: Eid): Promise<boolean> => {
   return false
 }
 
-/** Whether `session` has come to rest: it is not at work, and nothing is to
- * resume it: no request for its next turn or run, no task it is parked on, no
- * helper of its own or run it spawned still working and no wake to come. */
-export let atRest = async (g: Graph, session: Eid): Promise<boolean> =>
-  !await occupied(g, session) && !await parked(g, session) &&
+// A settled native session may be parked on a root but unable to work on its
+// blocked leaf. Only the leaf can change hands; its own dependencies and
+// anything already asking for another turn still keep its claim.
+let parkedFor = async (
+  g: Graph,
+  session: Eid,
+  task?: Eid,
+): Promise<boolean> => {
+  if (task && g.vocab.comp('blocked') && g.vocab.comp('native')) {
+    let [work] = await g.get([task], ['blocked'])
+    if (work?.blocked) {
+      let [row] = await g.get(
+        [session],
+        ['native', 'process', 'exit'].filter((c) => g.vocab.comp(c)),
+      )
+      if (
+        row?.native && !row.process && !row.exit &&
+        await entryStatus(g, session) == 'settled'
+      ) {
+        return await requested(g, session) || await waits(g, session, task)
+      }
+    }
+  }
+  return await parked(g, session)
+}
+
+/** Whether `session` has come to rest: no work, requested turn, parking,
+ * running helper or spawned run, or scheduled wake. For an explicitly blocked
+ * `task` held by a settled native session, only parking on that task counts. */
+export let atRest = async (
+  g: Graph,
+  session: Eid,
+  task?: Eid,
+): Promise<boolean> =>
+  !await occupied(g, session) && !await parkedFor(g, session, task) &&
   !await workingChildren(g, session) && !await waking(g, session) &&
   !await awaiting(g, session)
 
@@ -81,7 +111,7 @@ export let atRest = async (g: Graph, session: Eid): Promise<boolean> =>
 export let taking = async (g: Graph, task: Eid, to: Eid): Promise<Bundle> => {
   let [row] = await g.get([task], [CLAIM])
   let from = (row?.[CLAIM] as Comp | undefined)?.session
-  return from && from != to && await atRest(g, String(from))
+  return from && from != to && await atRest(g, String(from), task)
     ? handoffClaim(task, String(from), to)
     : { entity: { eid: task }, [CLAIM]: { session: to } }
 }

@@ -20,7 +20,7 @@
 // task finds the run already on it even after its claim was let go
 // ({@link carrying}), and gives that run the instruction.
 
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
@@ -485,6 +485,11 @@ let dependencyNotice = async (
   }]
 }
 
+let lastStop = async (tx: Pick<ReadTx, 'read'>, session: Eid) =>
+  (await tx.read(
+    line`.entry.session=${session}&.${STOP_ENTRY}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
+  ))[0]?.entity.eid
+
 /**
  * Wake a transcript for news of the tasks it holds: where its run is over,
  * append an input carrying the `using` in force for each held task with a
@@ -505,6 +510,7 @@ export let rouse = async (
 ): Promise<void> => {
   if (!holds(g)) return
   let row = await one(g, session, SEEN)
+  let stop = row?.process ? undefined : await lastStop(g, session)
   if (!await resting(g, session, row)) return
   let held = await g.read(line`.task&.${CLAIM}.session=${session}&*`)
   let open = held.filter((task) => !settled(taskStatus(g.vocab, task)))
@@ -599,7 +605,13 @@ export let rouse = async (
   }
   if (!wakes.length) return
   try {
-    await g.apply([...wakes, ...underEnding(session, row)], { trusted: true })
+    await g.apply([...wakes, ...underEnding(session, row)], {
+      trusted: true,
+      // Do not let a wake prepared before a native stop reopen it.
+      when: row?.process
+        ? undefined
+        : async (tx) => await lastStop(tx, session) == stop,
+    })
   } catch (err) {
     // Told already, or a run started under it, which reads the news itself
     // and is roused again as it ends.

@@ -10,6 +10,7 @@ import { answer, currentStatus, running } from '@yaks/session'
 import { sessionDoc, sessions, statusComputed } from '@yaks/session'
 import { equal, match, test } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '../doc/vocab.ts'
 import { healDoc } from '../heal/vocab.ts'
@@ -35,6 +36,7 @@ let vocab = loadVocab([
   effectDoc,
   healDoc,
   provenanceDoc,
+  wakeDoc,
 ], [kernelKeywords, edgeKeywords])
 
 let fixture = async (mode: string) => {
@@ -63,7 +65,9 @@ let fixture = async (mode: string) => {
       task: {},
       doc: { title: 'Policy trace' },
       claim: { session },
-      ...mode == 'blocked' ? { blocked: { on: 'external approval' } } : {},
+      ...mode.startsWith('blocked')
+        ? { blocked: { on: 'external approval' } }
+        : {},
     },
     {
       entity: { eid: 'go' },
@@ -85,6 +89,20 @@ let fixture = async (mode: string) => {
       task: {},
       blocked: { on: 'external approval' },
     }, link(task, 'requires', 'dep'))
+  }
+  if (mode == 'blocked-leaf') {
+    writes.push({
+      entity: { eid: 'root' },
+      task: {},
+      claim: { session },
+      blocked: { on: 'the leaf' },
+    }, link('root', 'requires', task))
+  }
+  if (mode == 'blocked-wake') {
+    writes.push({
+      entity: { eid: 'wake' },
+      wake: { at: '2099-01-01T00:00:00Z', target: session },
+    })
   }
   if (mode == 'delegated') {
     writes.push({
@@ -169,11 +187,12 @@ let fixture = async (mode: string) => {
       await fx.idle()
       equal(await g.read('.effect.error'), [])
       let [work] = await g.get([task])
+      let [root] = await g.get(['root'])
       let comments = await g.read(
         '.comment.target=work&.entity.eid!=question&.fields=doc.body',
       )
       equal(await currentStatus(g, session), 'settled')
-      return { work, comments, reports, asks }
+      return { work, root, comments, reports, asks }
     },
   }
 }
@@ -227,7 +246,7 @@ test('a session whose calls never close its task is handed back', async () => {
 
 for (
   let mode of [
-    'blocked',
+    'blocked-wake',
     'dependency',
     'outside',
     'comment',
@@ -241,5 +260,20 @@ for (
     equal(asks, 1)
     equal((work.claim as Comp).session, session)
     equal(reports, [])
+  })
+}
+
+for (let mode of ['blocked', 'blocked-leaf']) {
+  let f = await fixture(mode)
+  test(`a settled session releases ${mode} work without another turn`, async () => {
+    let { work, root, comments, reports, asks } = await f.run()
+    equal(asks, 1)
+    equal(work.claim, undefined)
+    equal((work.blocked as Comp).on, 'external approval')
+    equal(comments.length, 1)
+    equal(reports, [])
+    if (mode == 'blocked-leaf') {
+      equal((root?.claim as Comp | undefined)?.session, session)
+    }
   })
 }

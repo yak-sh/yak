@@ -11,10 +11,12 @@ import type { Host } from '@yaks/host'
 import { human } from '@yaks/id'
 import { line } from '@yaks/query'
 import {
+  atRest,
   currentStatus,
   openOf,
   reach,
   steered,
+  tailOf,
   workingChildren,
 } from '@yaks/session'
 
@@ -32,7 +34,7 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
   )
   if (!native) return []
   let tasks = await g.read(
-    line`.task&.claim.session=${session}&!completed&!cancelled&!blocked&.fields=entity,doc.title,claim.at`,
+    line`.task&.claim.session=${session}&!completed&!cancelled&.fields=entity,doc.title,claim.at,blocked`,
   )
   if (!tasks.length) return []
   let source = comp(native, 'session')?.source
@@ -65,7 +67,9 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
     let [waiting] = await g.read(
       line`(.requires|.contains)&.edge.from=${id}&.edge.to.task&!edge.to.completed&!edge.to.cancelled&.fields=entity.eid&.limit=1`,
     )
-    if (!waiting) open.push(task)
+    if (!waiting && (!task.blocked || await atRest(g, session, id))) {
+      open.push(task)
+    }
   }
   return open
 }
@@ -76,7 +80,7 @@ let guard = (session: string, task: Bundle): Bundle => ({
     claim: { session: token(session), at: token(comp(task, 'claim')?.at) },
     completed: { at: token(null) },
     cancelled: { at: token(null) },
-    blocked: { since: token(null) },
+    blocked: { since: token(comp(task, 'blocked')?.since) },
   },
 })
 
@@ -144,6 +148,7 @@ let handBack = async (
   session: string,
   task: Bundle,
   reply: Bundle,
+  tail: string | undefined,
 ) => {
   let id = task.entity.eid
   let ask = String(comp(reply, 'output')?.source ?? reply.entity.eid)
@@ -152,7 +157,7 @@ let handBack = async (
   let by = comp(owner, 'filed')?.project ?? comp(owner, 'session')?.persona ??
     comp(reply, 'created')?.by
   let body = String(comp(reply, 'content')?.body ?? '')
-  await g.apply([
+  let applied = await g.apply([
     { ...guard(session, task), claim: null },
     {
       entity: { eid: derivedEid(`native-handoff|${eid}`) },
@@ -166,7 +171,12 @@ let handBack = async (
       },
       $actor: { ...by ? { by: String(by) } : {}, via: session },
     },
-  ], { trusted: true })
+  ], {
+    trusted: true,
+    when: async (tx) => await tailOf(tx, session) == tail,
+  })
+  // An explicit blocker is a handoff, not an unfinished-session defect.
+  if (!applied.length || task.blocked) return
   await report?.(
     new Error(
       `Native session settled with unfinished claimed work: ${
@@ -183,10 +193,11 @@ let handBack = async (
 
 /** Ask about each open claim when the session ends with it, and hand it back
  * once a reminder brings no more work. Pending tool results and working
- * children can wake the session on their own. Completed, blocked and explicitly
- * released work is left alone. */
+ * children can wake the session on their own. An explicit blocker needs no
+ * reminder: hand back that claim once nothing is due to resume its work. */
 export let recoverSettled = (g: Graph, report?: Report) => {
   let recover = async (session: string): Promise<boolean> => {
+    let tail = await tailOf(g, session)
     let tasks = await candidates(g, session)
     if (!tasks.length) return false
     if (
@@ -204,7 +215,7 @@ export let recoverSettled = (g: Graph, report?: Report) => {
     let owed: [Bundle, string][] = []
     let used: Bundle[] = []
     for (let task of tasks) {
-      let eid = await owing(g, session, task, called)
+      let eid = !task.blocked && await owing(g, session, task, called)
       if (eid) owed.push([task, eid])
       else used.push(task)
     }
@@ -221,7 +232,9 @@ export let recoverSettled = (g: Graph, report?: Report) => {
         )
         return true
       }
-      for (let task of used) await handBack(g, report, session, task, reply)
+      for (let task of used) {
+        await handBack(g, report, session, task, reply, tail)
+      }
     } catch (error) {
       if (!(error instanceof Stale)) throw error
       return await currentStatus(g, session) != 'settled' ||

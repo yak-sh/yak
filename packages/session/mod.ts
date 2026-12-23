@@ -84,6 +84,7 @@ export * from './naming.ts'
 export * from './react.ts'
 export * from './run.ts'
 export * from './wake.ts'
+export { tailOf } from './task-session.ts'
 export {
   knocks,
   operatorOf,

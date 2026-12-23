@@ -18,7 +18,7 @@ import { Bounced } from './bounce.ts'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
 import { statusComputed } from './state.ts'
-import { taking } from './takeover.ts'
+import { atRest, taking } from './takeover.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -68,11 +68,11 @@ let taken = async (...rows: Bundle[]) => {
     ...answered('held'),
     ...rows,
   ], { trusted: true })
-  let take = async () =>
-    await g.apply([await taking(g, 'work', 'next')], { trusted: true })
-  let holder = async () =>
-    ((await g.get(['work']))[0]?.claim as Comp | undefined)?.session
-  return { take, holder }
+  let take = async (task = 'work') =>
+    await g.apply([await taking(g, task, 'next')], { trusted: true })
+  let holder = async (task = 'work') =>
+    ((await g.get([task]))[0]?.claim as Comp | undefined)?.session
+  return { g, take, holder }
 }
 
 let rested = await taken()
@@ -154,3 +154,38 @@ for (let [why, rows] of kept) {
     assertEquals(await one.holder(), 'held')
   })
 }
+
+let blockedLeaf = {
+  entity: { eid: 'work' },
+  blocked: { on: 'Outside approval' },
+}
+let parkedRoot = [
+  { entity: { eid: 'root' }, task: {}, claim: { session: 'held' } },
+  link('root', 'requires', 'work'),
+]
+let leaf = await taken(blockedLeaf, ...parkedRoot)
+test('a blocked leaf can be handed off without taking its parked root', async () => {
+  assertEquals(await atRest(leaf.g, 'held'), false)
+  await assertRejects(() => leaf.take('root'), Bounced)
+  await leaf.take()
+  assertEquals(await leaf.holder(), 'next')
+  assertEquals(await leaf.holder('root'), 'held')
+})
+
+let unblocked = await taken(...parkedRoot)
+test('a runnable leaf stays with the holder parked on its root', async () => {
+  await assertRejects(unblocked.take, Bounced)
+  assertEquals(await unblocked.holder(), 'held')
+})
+
+let blockedRoot = await taken(blockedLeaf, ...kept[1][1])
+test('a blocked task with its own dependency stays parked', async () => {
+  await assertRejects(blockedRoot.take, Bounced)
+  assertEquals(await blockedRoot.holder(), 'held')
+})
+
+let waitingLeaf = await taken(blockedLeaf, ...parkedRoot, ...kept[2][1])
+test('a blocked leaf stays with a holder that has a wake due', async () => {
+  await assertRejects(waitingLeaf.take, Bounced)
+  assertEquals(await waitingLeaf.holder(), 'held')
+})
