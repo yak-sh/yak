@@ -839,6 +839,35 @@ test('a run going on a task it was not woken for still refuses a spawn', async (
   assertEquals(await carrying(g, 'y'), undefined)
 })
 
+test('a spawn takes a task over from a helper that came to rest on it', async () => {
+  let { g } = host()
+  await g.apply([
+    ...shelf,
+    { entity: { eid: 'held' }, session: {}, native: {} },
+    { entity: { eid: 'y' }, task: {}, claim: { session: 'held' } },
+    {
+      entity: { eid: 'in' },
+      entry: { session: 'held' },
+      content: { body: 'work y' },
+      using: { provider: P, model: M },
+    },
+    {
+      entity: { eid: 'turn' },
+      entry: { session: 'held' },
+      ask: { through: 'in' },
+    },
+    {
+      entity: { eid: 'out' },
+      entry: { session: 'held' },
+      content: { body: 'done for now' },
+      output: { source: 'turn' },
+    },
+  ], { trusted: true })
+  await through(g, 'session_spawn', { task: 'y', provider: P, model: M })
+  let [y] = await g.get(['y'])
+  assert(comp(y, 'claim')?.session != 'held')
+})
+
 test('a peek and a wait say a parked run is parked, and on what', async () => {
   let { g } = await parkedRun()
   let id = human(g.vocab)

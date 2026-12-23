@@ -1276,6 +1276,14 @@ recorded as `conflict{target, loser, holder, at}`: with `page` claimed by `ada`,
 a batch holding `{ entity: { eid: page }, claim: { session: bo } }` fails with
 `Bounced: <page> is already claimed by <ada>`.
 
+A native session that comes to rest with its task still open keeps the claim. A
+new run spawned or forked on that task takes it over (`taking`), in one write
+guarded by the holder it read, when nothing is to resume that holder (`atRest`):
+no request for its next turn or run, no dependency it is parked on, no helper of
+its own or run it spawned still working and no wake to come. A person's
+conversation, a standing session and an outside harness's session keep theirs
+until they end. Release a claim by hand only when it is your own.
+
 Reclaiming with the same session is harmless. Set `claim: null` to release a
 claim; release is unguarded so a caller can hand a claim over. The collision
 check runs in the transaction's `precondition` phase, before cascades change

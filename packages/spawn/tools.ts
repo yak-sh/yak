@@ -48,6 +48,7 @@ import {
   sessionFor,
   sessionViews,
   spendAlerts,
+  taking,
   unwait,
   usingOf,
 } from '@yaks/session'
@@ -492,7 +493,7 @@ export let runs = (
       // The request, plus the lease recording who is doing the work. The
       // lease is guarded, so handing an agent work a run still going holds
       // rejects the whole transaction rather than starting a second run on
-      // it.
+      // it. A run that came to rest hands it over (@yaks/session `taking`).
       await assigning(graph, async () => {
         let now = system.now()
         let why: unknown
@@ -595,10 +596,12 @@ export let runs = (
                 ...realtime ? { realtime } : {},
               },
             },
-            { entity: { eid: task }, claim: { session } },
+            await taking(graph, task, session),
             ...trial ? [trial.mark] : [],
             ...linking(brief, 'cites', from),
           ], who(call)),
+          // A handoff of a claim is a trusted write.
+          { trusted: true },
         )
       })
       let row = (await one(graph, session))!

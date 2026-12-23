@@ -105,6 +105,8 @@ export { type Titler, titling } from './title.ts'
 export * from './readers.ts'
 
 export * from './children.ts'
+export * from './working.ts'
+export * from './takeover.ts'
 export { contextManagement, contextTools } from './context-management.ts'
 export { forkAnswer, forkProgress, forkReceipt } from './fork.ts'
 export {

@@ -105,6 +105,35 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
   h.close()
 })
 
+test('a spawn takes a task over from a helper that came to rest on it', async () => {
+  let { h, ctx, spawn } = await setup()
+  await h.g.apply([
+    { entity: { eid: 'held' }, session: {}, native: {} },
+    { entity: { eid: 'work' }, claim: { session: 'held' } },
+    {
+      entity: { eid: 'held-in' },
+      entry: { session: 'held', seq: 1 },
+      content: { body: 'work it' },
+      using: {},
+    },
+    {
+      entity: { eid: 'held-ask' },
+      entry: { session: 'held', seq: 2 },
+      ask: { through: 'held-in' },
+    },
+    {
+      entity: { eid: 'held-out' },
+      entry: { session: 'held', seq: 3 },
+      content: { body: 'done for now' },
+      output: { source: 'held-ask' },
+    },
+  ], { trusted: true })
+  let child = await spawn.run({ task: 'work' }, ctx)
+  let [task] = await h.g.read('.task&*')
+  assertEquals((task.claim as Comp).session, child)
+  h.close()
+})
+
 test('a spawn with a task and a prompt claims the task and carries both', async () => {
   let { h, ctx, spawn } = await setup()
   let child = await spawn.run({ task: 'work', prompt: 'Look here' }, ctx)

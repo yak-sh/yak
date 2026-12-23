@@ -37,6 +37,8 @@ import { sessionFor, speaking } from './who.ts'
 import { planWaits, unwait } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { outside } from './providers.ts'
+import { taking } from './takeover.ts'
+import { workingChildren } from './working.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -108,20 +110,6 @@ let taskRow = async (
  * time it is asked, so a replay finds it, and so does a caller that names
  * its own sources. */
 export let childOf = (call: Eid): Eid => derivedEid(`child:${call}`)
-
-/** Direct children, including forks created by the session tools; with
- * `since`, only those created at or after it, so a session that has started
- * thousands over its life is asked about one run's. */
-export let children = (
-  g: Graph,
-  session: Eid,
-  since?: string,
-): Promise<Bundle[]> =>
-  Promise.resolve(g.read(
-    since == null
-      ? line`.spawned.parent=${session}&*`
-      : line`.spawned.parent=${session}&.created.at>=${since}&*`,
-  ))
 
 /** The helpers `session` started that are still working, newest first, at
  * most `most`, with their titles. A helper working holds a place in the pool,
@@ -296,8 +284,8 @@ let delegation = (
   description: fork == 'latest'
     ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction. When the person has more than one ask waiting, fork once for each one that needs the work, naming it with ask.'
     : fork
-    ? 'Fork your transcript before this tool turn with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task another session holds starts nothing, so send its holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
-    : 'Start a fresh subagent with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task another session holds starts nothing, so send its holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
+    ? 'Fork your transcript before this tool turn with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task whose holder is at work or due to resume starts nothing, so send that holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
+    : 'Start a fresh subagent with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task whose holder is at work or due to resume starts nothing, so send that holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
   parameters: {
     type: 'object',
     properties: {
@@ -584,7 +572,8 @@ let delegation = (
             ),
           ]
           : [],
-        ...task ? [{ entity: task.entity, claim: { session: eid } }] : [],
+        // A holder that came to rest hands the task over (./takeover.ts).
+        ...task ? [await taking(g, task.entity.eid, eid)] : [],
         {
           entity: { eid },
           dispatch: { state: 'queued', args: JSON.stringify(args), order },
@@ -1028,28 +1017,6 @@ export let stopFork = (g: Graph, by: Eid): Tool => ({
     })
   },
 })
-
-// Whether any of a session's helpers, at any depth, has yet to end and be
-// told. A child's dispatch settles after its report is written, or held for
-// helpers of its own (./run.ts), so a settled child still works while one of
-// its own does.
-export let workingChildren = async (
-  g: Graph,
-  session: Eid,
-  repliesOnly = false,
-): Promise<boolean> => {
-  for (let c of await children(g, session)) {
-    if (repliesOnly && comp(c, 'spawned')?.notice) continue
-    let place = dispatchStatus(c)
-    if (place != null && place != 'settled') return true
-    let status = await entryStatus(g, c.entity.eid)
-    if (!['settled', 'failed', 'stopped'].includes(status)) return true
-    if (status == 'settled' && await workingChildren(g, c.entity.eid)) {
-      return true
-    }
-  }
-  return false
-}
 
 /** Build one idempotent completion receipt, while holding the parent's queue.
  * The final-entry-derived id also allows a child to be sent another turn. */

@@ -33,7 +33,8 @@ import {
   swap,
   tail,
 } from './admission.ts'
-import { type ChildLimits, deliverChild, workingChildren } from './children.ts'
+import { type ChildLimits, deliverChild } from './children.ts'
+import { workingChildren } from './working.ts'
 import { finished } from './finished.ts'
 import { assignment, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
