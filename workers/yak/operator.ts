@@ -1536,13 +1536,16 @@ export let operatorRoster = async (
 // the platform's tracker (M-37965), where its people fix it, and changes
 // nothing in the app to get around it. A report about a break the tracker
 // already has files under that break's fault, at the time and release where
-// it happened. One that adds to an earlier report's thread files under the
-// fault that thread keeps. The Operator's report adds its words to the bug's
-// history, tagged `waiting`, since its person waits on it: heal starts its
-// fixer as realtime work (@yaks/heal `waited`). It also opens a support
-// thread, as feedback does (feedback.ts), or adds to the one it names, so the
-// people who run yaks.app hear it at once and their answer comes back to this
-// conversation (support-reply.ts).
+// it happened. One that adds to an earlier report's open thread is a message
+// there and nothing more: its letter reaches whoever holds that report's bug
+// (support.ts `adding`), and a second occurrence would start a second fixer.
+// Once the thread is completed, a report in it means the fault is back, and
+// files under the fault the thread keeps. A report that files adds its words
+// to the bug's history, tagged `waiting`, since its person waits on it: heal
+// starts its fixer as realtime work (@yaks/heal `waited`). It also opens a
+// support thread, as feedback does (feedback.ts), or adds to the one it
+// names, so the people who run yaks.app hear it at once and their answer
+// comes back to this conversation (support-reply.ts).
 export let platformBug = (ctx: Ctx, space: Space): Tool => ({
   name: 'platform_bug',
   title: 'Report a yaks.app fault',
@@ -1565,7 +1568,8 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
       },
       thread: {
         type: 'string',
-        description: "An earlier report's support thread, to add this to.",
+        description:
+          "For more about a problem already reported: that report's support thread. Leave it out for a different problem.",
       },
     },
     required: ['text'],
@@ -1590,13 +1594,30 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     }
     let feedback = await import('./feedback.ts')
     let thread = typeof args.thread == 'string' ? args.thread.trim() : ''
-    let earlier = thread && !about
-      ? await feedback.threadFault(ctx, thread).catch((error) => {
+    let earlier = thread
+      ? await feedback.readableThread(ctx, thread).catch((error) => {
         // The report still files, as a bug of its own.
         caught(error, { request: 'operator support thread' })
         return undefined
       })
       : undefined
+    // The app goes in the words: a name the directory cannot place would
+    // refuse the thread, and the report must reach a person.
+    let said = `${text}\n\nReported by the Operator with platform_bug${
+      typeof args.app == 'string' ? ` in app ${args.app}` : ''
+    }`
+    // The box's letter task and heal's fixer meet on the bug this line names
+    // (@yaks/mail `subjects`).
+    let naming = (fault: string) => `\n\nAbout: ${bugEid('', fault)}`
+    if (earlier && !earlier.completed) {
+      // Not caught: no tracker holds these words, so a thread that could not
+      // take them is the Operator's to hear.
+      await feedback.hostedFeedback.run(ctx, {
+        text: `${said}.${about ? naming(about.fault) : ''}`,
+        thread,
+      })
+      return `Added to support thread ${earlier.eid}. Their answer comes back to this conversation.`
+    }
     let occurrence = filed(
       text,
       {
@@ -1608,23 +1629,16 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
       },
       about
         ? { fault: about.fault, at: about.at, commit: about.commit }
-        : { fault: earlier },
+        : { fault: earlier?.fault },
     )
     let told = await feedback.faultFeedback(
       ctx,
       {
-        // The app goes in the words: a name the directory cannot place
-        // would refuse the thread, and the report must reach a person.
-        text: `${text}\n\nReported by the Operator with platform_bug${
-          typeof args.app == 'string' ? ` in app ${args.app}` : ''
-        }${
-          // The box's letter task and heal's fixer meet on the bug this names
-          // (@yaks/mail `subjects`).
-          occurrence
-            ? `; tracker occurrence ${occurrence.entity.eid}.\n\nAbout: ${
-              bugEid('', faultOf(occurrence))
-            }`
-            : '.'}`,
+        text: said +
+          (occurrence
+            ? `; tracker occurrence ${occurrence.entity.eid}.` +
+              naming(faultOf(occurrence))
+            : '.'),
         ...thread ? { thread } : { space: space.slug },
       },
       occurrence && faultOf(occurrence),

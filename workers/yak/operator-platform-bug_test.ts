@@ -12,6 +12,11 @@ import { ran } from './dispatch.ts'
 import { nobody } from './session.ts'
 import { within } from '@yaks/workerd/defects'
 import { platformBug } from './operator.ts'
+import { letterEid } from './support.ts'
+import { subjects } from '@yaks/mail'
+import { line } from '@yaks/query'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let tags = (row: Bundle) =>
   (row.error as { tags?: Record<string, string> } | undefined)?.tags ?? {}
@@ -136,7 +141,7 @@ test('platform_bug opens a support thread its answer comes back to', async () =>
   assertEquals(read.text.includes(`About: ${bug}`), true)
 })
 
-test("a follow-up in a report's thread joins the bug of that report", async () => {
+test("a follow-up on a report's open thread is a message there, not a report", async () => {
   await using p = platform('unseen-secret')
   let { env } = p
   let { dir, space } = await seeded(env)
@@ -154,22 +159,33 @@ test("a follow-up in a report's thread joins the bug of that report", async () =
       { now: Date.now, after: () => () => {} },
     )
     return {
-      row: sent.find((r) => r.error)!,
-      thread: String(said).match(/support thread (\S+)\./)?.[1],
+      row: sent.find((r) => r.error),
+      thread: String(said).match(/support thread ([0-9a-f-]+)/)?.[1],
     }
   }
   let first = await report({ text: 'task_list missed an open task' })
+  let fault = faultOf(first.row!)
   let text = 'Follow-up: the task reads done now, so it may have been a race.'
   let next = await report({ text, thread: first.thread })
-  assertEquals(next.thread, first.thread)
-  assertEquals(faultOf(next.row), faultOf(first.row))
-  assertEquals((next.row.error as { message: string }).message, text)
-  let read = await call(ctx, 'feedback', { thread: first.thread })
-  assertEquals(
-    read.text.split(`About: ${bugEid('', faultOf(first.row))}`).length,
-    3,
+  assertEquals(next, { row: undefined, thread: first.thread })
+
+  // Its letter names the bug, so it joins that bug's task.
+  let [message] = await meta(env).query(line`.comment.target=${first.thread!}`)
+  let [letter] = await meta(env).query(
+    line`.entity.eid=${letterEid(message.entity.eid)}&?doc`,
   )
+  let { body } = letter.doc as { body: string }
+  assertEquals(body.includes(text), true)
+  assertEquals(subjects(body), [bugEid('', fault)])
+
+  // A report in a thread already completed says the fault is back.
+  await meta(env).apply(
+    [{ entity: { eid: first.thread! }, completed: {} }],
+    KERNEL,
+  )
+  let again = await report({ text: 'It happens again.', thread: first.thread })
+  assertEquals(faultOf(again.row!), fault)
 
   let apart = await report({ text, thread: crypto.randomUUID() })
-  assertEquals((apart.row.error as { fault?: string }).fault, undefined)
+  assertEquals((apart.row!.error as { fault?: string }).fault, undefined)
 })

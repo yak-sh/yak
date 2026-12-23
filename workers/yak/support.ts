@@ -38,6 +38,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { FEEDBACK, NOREPLY, OWNER, toPlatform } from './mail-config.ts'
+import { subjects } from '@yaks/mail'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { REPO } from '@yaks/platform/names'
@@ -753,6 +754,9 @@ export let adding = async (
           ? [`app ${t.app}`]
           : [],
         `yaks.app ${VERSION} · ${new Date().toISOString()}`,
+        // What the thread was opened about, so this message joins the work
+        // on it and its holder hears (@yaks/mail `subjects`).
+        ...subjects(t.words).map((eid) => `About: ${eid}`),
       ],
     },
     headers,

@@ -13,6 +13,7 @@ import { projectDoc } from '@yaks/project'
 import { line } from '@yaks/query'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { mailDoc } from './comp.ts'
+import { notifyDoc } from '@yaks/notify'
 import { mailbox } from './plugin.ts'
 import { stash } from './stash.ts'
 import { effects } from './effects.ts'
@@ -35,6 +36,7 @@ let vocab = loadVocab([
   pick(docDoc, 'doc'),
   pick(taskDoc, 'task'),
   pick(projectDoc, 'project', 'filed'),
+  pick(notifyDoc, 'knock'),
   mailDoc,
 ], [kernelKeywords, edgeKeywords])
 
@@ -180,5 +182,6 @@ test('a letter naming what an open task is about joins that task', async () => {
     let said = await g.read(line`.comment.target=${task}&*`)
     equal(said.length, 1)
     equal(String(comp(said[0], 'doc').body).includes(letter), true)
+    equal(comp(said[0], 'knock').target, task)
   }
 })

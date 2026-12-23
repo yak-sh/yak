@@ -12,7 +12,8 @@
 //                  the letter by an `about` edge. A letter that says what
 //                  else it is about ({@link subjects}) links its task to that
 //                  too, or joins the open task already about it, with a
-//                  comment there, so one matter is worked once. A letter from
+//                  comment there that knocks whoever holds it, so one matter
+//                  is worked once. A letter from
 //                  a machine's address (./answers.ts `automated`) files none:
 //                  nobody can answer it, so its task would never close
 //   mail_answered  a letter this graph delivered about it (./answers.ts
@@ -118,10 +119,12 @@ let filing = (letter: Bundle, project: Eid): Bundle[] => {
   }]
 }
 
-/** What tells whoever works `task` that a letter about it waits too. */
-let joining = (letter: Eid, task: Eid): Bundle => ({
+/** What tells whoever works `task` that a letter about it waits too: a comment
+ * there that is also a knock at it, so the session holding it hears now. */
+let joining = (letter: Eid, task: Eid, knock: boolean): Bundle => ({
   entity: { eid: identityEid('mail_joined', [letter]) },
   comment: { target: task },
+  ...knock ? { knock: { target: task } } : {},
   doc: {
     body:
       `A letter about this arrived. Read it with \`yak mail show ${letter}\` ` +
@@ -145,7 +148,9 @@ export let work = (vocab?: Vocab): Handlers => ({
     if (joined) {
       await write([
         link(joined.entity.eid, 'about', eid),
-        ...vocab.comp('comment') ? [joining(eid, joined.entity.eid)] : [],
+        ...vocab.comp('comment')
+          ? [joining(eid, joined.entity.eid, !!vocab.comp('knock'))]
+          : [],
       ])
       return
     }
