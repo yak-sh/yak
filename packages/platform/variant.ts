@@ -1,9 +1,9 @@
 // Which home page a visitor to yaks.app is shown. A home page is data: a name
-// in the funnel (funnel.ts) and the page Site keeps it at. `/` is the "ask"
-// page for everyone; every other page shows only at its own address, which is
-// where an ad for one audience points. The one a visitor opened last is kept
-// with their arrival (arrival.ts), and the steps they take after count under
-// it. Nothing here imports anything, so yak-front (front/) holds it.
+// in the funnel (./funnel-step.ts) and the page Site keeps it at. `/` is the
+// "ask" page for everyone; every other page shows only at its own address,
+// which is where an ad for one audience points. The one a visitor opened last
+// is kept with their arrival (arrival.ts), and the steps they take after count
+// under it. Nothing here imports anything, so yak-front (front/) holds it.
 
 /** One home page: its name in the funnel and where Site keeps it. */
 export type Variant = { name: string; path: string }

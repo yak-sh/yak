@@ -103,7 +103,7 @@ export type Settings = {
       said?: Explanation,
     ) => Promise<unknown>
     /** The platform's trials of the Plus plan, in Markdown, for the
-     * day's digest (workers/yak admin.ts `trialsSince`). */
+     * day's digest (@yaks/platform/trial `trialsSince`). */
     trials?: (now: number) => Promise<string[]>
   }
   TRACKER_SECRET?: string

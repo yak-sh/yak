@@ -38,7 +38,7 @@ import * as publisherPage from './publisher-page.ts'
 import { isListing, UI_GUIDE } from '@yaks/platform/kept-page'
 import { sprite } from '@yaks/platform/icons'
 import { copying, lost, page } from './pages.ts'
-import { sessionReading } from './session.ts'
+import { sessionPerson, sessionReading } from './session.ts'
 import { callback } from './connections.ts'
 import { logoDoor } from '@yaks/platform/connection-catalog'
 import { answer as seo } from './seo.ts'
@@ -72,7 +72,7 @@ import { MODULES_AT } from '@yaks/esbuild/file'
 import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
-import * as funnel from './funnel.ts'
+import * as funnel from '@yaks/platform/funnel-step'
 import { isHome } from '@yaks/platform/view-point'
 import { clock, timed } from '@yaks/workerd/timing'
 
@@ -97,6 +97,12 @@ let homeDoor = async (req: Request, env: Env, api = false) => {
     )
     : lost(env)
 }
+
+// What a page's own script posts its funnel steps to.
+let stepping = (env: Env): funnel.StepDoor => ({
+  env,
+  signed: async (req) => !!await sessionPerson(req, env),
+})
 
 // The apex: the platform's own pages and doors.
 export let answer = async (req: Request, env: Env, path: string) => {
@@ -421,11 +427,11 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == INTERACTION_PATH) {
     return pageReport.interactions(req, env)
   }
-  // A click on a home-page call to action (funnel.ts), before the connector
-  // for the same reason.
-  if (path == funnel.CLICKED) return funnel.clicked(req, env)
-  // A home page's visit, counted by its script (funnel.ts `loaded`).
-  if (path == funnel.LOADED) return funnel.loaded(req, env)
+  // A click on a home-page call to action (@yaks/platform/funnel-step), before
+  // the connector for the same reason.
+  if (path == funnel.CLICKED) return funnel.clicked(req, stepping(env))
+  // A home page's visit, counted by its script (`loaded`).
+  if (path == funnel.LOADED) return funnel.loaded(req, stepping(env))
   // A page's recording for replay (replays.ts), loaded when one arrives.
   if (path == REPLAY) return (await import('./replays.ts')).door(req, env)
   // The funnel as data for the box's admin_funnel tool (admin.ts

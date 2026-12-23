@@ -452,7 +452,8 @@ test("the admin's funnel shows each step's count", async () => {
       '12 · 30% of home page requests naming a browser',
     )
     // A day back, in the seconds the SQL API's toDateTime takes: the
-    // window's start, not the miscounted steps' own seconds (funnel.ts).
+    // window's start, not the miscounted steps' own seconds
+    // (@yaks/platform/funnel-read).
     let at = Number(/>= ?toDateTime\((\d+)\)/.exec(sql.asked[0])![1]) * 1000
     assertEquals(Math.round((Date.now() - at) / 86_400_000), 1)
   } finally {

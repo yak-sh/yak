@@ -23,7 +23,7 @@ import { operatorStop } from '@yaks/platform/operator-stop'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
 import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
-import { fromOurs } from './page-report.ts'
+import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from './operator-timing.ts'
 import type { Progress } from '@yaks/effects/progress'
 import {

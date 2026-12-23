@@ -424,6 +424,12 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
 - `funnel`: `Funnel`, yaks.app's own funnel as its admin route answers it,
   `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
   apart from a home page opened earlier
+- `funnel-step`: `step` counts one step of it where it happens; `clicked` and
+  `loaded` answer what a page's own script posts, given who is signed in
+- `funnel-read`: `funnel` reads the counts back over a window
+- `admin-funnel`: `funnelOf`, those counts with the directory's badge referrals
+  and verified sources, and `funnelDoor`, which answers them as data to an owner
+  of the platform's space
 - `firsts`: `firstApps`, when each outside person made their first app, from the
   directory's rows and the Operator sessions `asking` names, `cameFrom`, where
   each came from, and `weekly` and `firstsLines`, that count by week with its
@@ -1199,8 +1205,9 @@ module that draws them and a `-browser` module that runs it in the browser.
   `settings-drafts-browser`, `credential-drafts`, `credential-draft-move`,
   `passkeys`, `passkey-browser`, `consent`.
 - Administration: `admin-nav`, `admin-directory-view`, `admin-funnel-view`,
-  `admin-visits`, `admin-visits-view`, `directory-row`, `census`,
-  `directory-view`, `stamps`, `operator-name`.
+  `admin-letters-view`, `admin-replays-view`, `admin-visits`,
+  `admin-visits-view`, `admin-visits-page`, `admin-spending`, `directory-row`,
+  `census`, `directory-view`, `stamps`, `operator-name`.
 - Updates and tasks: `views` (yaks.app's own cards and where cards lead, over
   `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates read and
   answered across their spaces, through a `Desk` the host hands in),

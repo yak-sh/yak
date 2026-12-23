@@ -298,7 +298,7 @@ import {
   failing,
   refusing,
 } from '@yaks/workerd/defects'
-import { step } from './funnel.ts'
+import { step } from '@yaks/platform/funnel-step'
 import {
   arrival,
   arrivedOf,
@@ -465,7 +465,8 @@ let redirect = (to: string, set?: string, status = 302) =>
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
 
 // The address on a person's row, which says whom a funnel step is for
-// (funnel.ts `step`): null for a row with none, such as a newcomer's.
+// (@yaks/platform/funnel-step `step`): null for a row with none, such as a
+// newcomer's.
 let addressIn = (row?: Record<string, unknown>) =>
   (row?.email as { address?: string } | undefined)?.address ?? null
 
@@ -1511,9 +1512,9 @@ let begun = async (
     },
   })
   // A build by somebody signed in, whose box builds in their own space, is
-  // no stranger's (funnel.ts `STEPS`). One by somebody the directory says is
-  // nobody's, such as a newcomer an agent's check opened, counts apart
-  // whatever their browser says now.
+  // no stranger's (@yaks/platform/funnel `STEPS`). One by somebody the
+  // directory says is nobody's, such as a newcomer an agent's check opened,
+  // counts apart whatever their browser says now.
   let row = known as Row | undefined
   step(env, row && !newcomerIs(row) ? 'started_signed_in' : 'started', req, {
     who: addressIn(known),
@@ -1638,7 +1639,7 @@ let guessed = async (
 }
 
 // What a sign-in proved, for the funnel (`landed`): whether it was their
-// first, and the address it is for (funnel.ts `step`).
+// first, and the address it is for (@yaks/platform/funnel-step `step`).
 type Proved = { first: boolean; who: string | null; address?: true }
 
 let proving = (

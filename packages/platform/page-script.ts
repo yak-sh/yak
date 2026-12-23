@@ -250,7 +250,7 @@ export let pageScript = async (
     add('location.js')
     add('_install.js')
     // The home app's doors are the apex's, which count its visits as the
-    // funnel's own steps (funnel.ts `loaded`).
+    // funnel's own steps (./funnel-step.ts `loaded`).
     if (!api) {
       add('seen.js', { 'data-yak-seen': at.replace(/\/$/, '') + SEEN })
     }

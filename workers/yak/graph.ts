@@ -7927,7 +7927,7 @@ export class Store extends Durable {
         })
         if (!mark && row.person && returned(previous, at)) {
           let who = (row.email as { address?: string } | undefined)?.address
-          let funnel = await import('./funnel.ts')
+          let funnel = await import('@yaks/platform/funnel-step')
           funnel.step(this.#bind, 'returned', undefined, { who: who ?? null })
         }
       }

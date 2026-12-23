@@ -11,7 +11,7 @@ import { isPerson } from '@yaks/platform/visitor'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { fromOurs } from './page-report.ts'
+import { fromOurs } from '@yaks/platform/host'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { REPLAY } from './sheets.ts'
 

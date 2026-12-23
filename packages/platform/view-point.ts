@@ -80,7 +80,7 @@ export let ranOf = (
   return p
 }
 
-// ---- yaks.app's own funnel (funnel.ts, D-123514) ---------------------------
+// ---- yaks.app's own funnel (./funnel-step.ts, D-123514) -------------------
 
 /** The index yaks.app's own steps are written under. An app's index is its
  * eid, so no app's count ever reads one of these. */
@@ -90,13 +90,13 @@ export let FUNNEL: string = 'yaks.app'
  * The data point one step of yaks.app's funnel is written as: a view of the
  * platform itself, whose slug is the step. The request, where there is one,
  * says what a view says of it, and after it the campaign its arrival names
- * (arrival.ts), the call to action clicked, for a click (funnel.ts
+ * (arrival.ts), the call to action clicked, for a click (./funnel-step.ts
  * `clicked`), or the app whose badge was followed, for a follow
  * (`badgeFollowed`), and the home page its visitor opened last (arrival.ts), or
- * the one `page` names, for a visit its script counted (funnel.ts `loaded`); a
- * step taken away from any request (a person coming back, a newcomer's first
- * app) says only the step and the campaign `came`, the one its taker arrived
- * by (directory.ts `stepper`). A step a test account took
+ * the one `page` names, for a visit its script counted (./funnel-step.ts
+ * `loaded`); a step taken away from any request (a person coming back, a
+ * newcomer's first app) says only the step and the campaign `came`, the one its
+ * taker arrived by (directory.ts `stepper`). A step a test account took
  * (@yaks/platform/bots) says `test` where a view says who asked, so it is
  * counted apart from a person's.
  */
@@ -146,9 +146,9 @@ export let isPage = (req: Request, res: Response): boolean =>
  * was followed to this page at the apex: the app its own address names
  * (`?app=`, @yaks/platform/woven `badgeOf` and `bylineOf`), where it is a
  * page opened (`opened`); else null. Whose follow it counts as, a person's, a
- * test's or nobody's, is the funnel's to say (funnel.ts `step`), as for a
- * home page's visit (`isHome`). A step for it names the app where a click
- * names its call to action (funnel.ts `badges`). */
+ * test's or nobody's, is the funnel's to say (./funnel-step.ts `step`), as for
+ * a home page's visit (`isHome`). A step for it names the app where a click
+ * names its call to action (./funnel-read.ts `badges`). */
 export let badgeFollowed = (req: Request, res: Response): string | null =>
   opened(req, res) ? cameFrom(new URL(req.url))?.app ?? null : null
 
@@ -157,7 +157,7 @@ export let badgeFollowed = (req: Request, res: Response): string | null =>
  * only looked ahead at (@yaks/ui/ahead). A 304 is a
  * browser coming back to a page it holds, and is a visit too. Whose visit it
  * counts as, a person's, a test's or nobody's, is the funnel's to say
- * (funnel.ts `step`). */
+ * (./funnel-step.ts `step`). */
 export let isHome = (req: Request, path: string, res: Response): boolean =>
   PATHS.includes(path) && req.method == 'GET' && res.status < 400 &&
   !lookingAhead(req)

@@ -109,8 +109,8 @@ let same = (was: unknown, is: unknown) =>
     : was === is
 
 // Whether this row moves a space onto a paid plan it was not on: the funnel's
-// plan bought (funnel.ts). A duplicate or a stale event never gets this far,
-// and a change between paid plans or a renewal is no purchase.
+// plan bought (./funnel-step.ts). A duplicate or a stale event never gets this
+// far, and a change between paid plans or a renewal is no purchase.
 export let bought = (now: Plan | null | undefined, next: Plan): boolean =>
   !paid(now?.tier) && paid(next.tier)
 

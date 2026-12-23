@@ -431,12 +431,10 @@ export let classes: Record<string, Deferred> = {
         ) => reruns(env, space, { faults, bug, said }),
         trials: async (now: number) => {
           let [
-            { trialsSince },
             { directory, fetch },
             { bound },
-            { tallyLines },
+            { tallyLines, trialsSince },
           ] = await Promise.all([
-            import('../admin.ts'),
             import('../directory.ts'),
             import('../env.ts'),
             import('@yaks/platform/trial'),

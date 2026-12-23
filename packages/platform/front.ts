@@ -313,11 +313,13 @@ export let kept = (
           await page.body?.cancel()
           return page.status
         }
-        // A visit to the home page is the funnel's first step (funnel.ts).
+        // A visit to the home page is the funnel's first step
+        // (./funnel-step.ts).
         if (env.VIEWS && isHome(req, path, page)) {
           env.VIEWS.writeDataPoint(stepOf('home', req as Visited))
         }
-        // And so is a page an app's badge or line led to (funnel.ts `badge`).
+        // And so is a page an app's badge or line led to (./funnel-step.ts
+        // `badge`).
         let app = env.VIEWS && badgeFollowed(req, page)
         if (app) {
           env.VIEWS!.writeDataPoint(

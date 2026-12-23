@@ -449,3 +449,22 @@ export let letter = (
   let { subject, body } = said[note]
   return { subject, body: [...body, a.operator].join('\n\n') }
 }
+
+/** Every trial of the Plus plan counted ({@link tally}), from the spaces' own
+ * rows, since `since`: the funnel's trials, and the platform's daily digest. */
+export let trialsSince = async (
+  dir: {
+    all: () => Promise<
+      { trial?: Trial | null; plan?: { tier?: Tier } | null }[]
+    >
+  },
+  since: number,
+  now: number = Date.now(),
+): Promise<Tally> =>
+  tally(
+    (await dir.all()).flatMap((s) =>
+      s.trial ? [{ trial: s.trial, tier: s.plan?.tier ?? null }] : []
+    ),
+    since,
+    now,
+  )

@@ -18,7 +18,7 @@
 // in the tracker, which groups it (@yaks/tracker `faultKey`) and notifies once.
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
 import { caught, defect, trailed } from '@yaks/workerd/defects'
-import { apex, type Host } from '@yaks/platform/host'
+import { fromOurs, type Host, onApex } from '@yaks/platform/host'
 import { refusal } from '@yaks/tracker/unseen'
 import { reportInteractions } from '@yaks/platform/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
@@ -44,14 +44,6 @@ export let spaceOf = (page: string): string | undefined =>
   URL.parse(page, 'https://yaks.app')?.pathname.match(/^\/manage\/([^/]+)/)
     ?.[1]
 
-let onApex = (at: string, env: Host) => {
-  try {
-    return new URL(at).hostname == apex(env)
-  } catch {
-    return false
-  }
-}
-
 /** Whether our own scripts threw what a page reports: a frame of its stack on
  * the apex. */
 export let ours = (
@@ -60,15 +52,6 @@ export let ours = (
 ): boolean =>
   message != 'Script error.' &&
   (stack.match(ADDRESS) ?? []).some((at) => onApex(at, env))
-
-/** Whether a page of ours sent it: the browser says the post is the apex's
- * own, or names the apex as its origin. A page served with `no-referrer` (the
- * sign-in handoff) sends `Origin: null`, but its fetch is still same-origin. */
-export let fromOurs = (req: Request, env: Host) => {
-  let origin = req.headers.get('origin')
-  return req.headers.get('sec-fetch-site') == 'same-origin' ||
-    !!origin && onApex(origin, env)
-}
 
 /** The iOS shell's report (native/report.ts): what it says of itself. */
 let shell = ({ request, tags }: Break) =>

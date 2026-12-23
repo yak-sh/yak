@@ -1,4 +1,4 @@
-// yaks.app's own funnel as the platform answers it (workers/yak funnel.ts)
+// yaks.app's own funnel as the platform answers it (./admin-funnel.ts)
 // and as a person reads it, the same on the box's admin_funnel and wherever
 // else it is shown in lines.
 import { type Tally, tallyLines } from './trial.ts'

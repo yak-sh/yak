@@ -29,6 +29,24 @@ export type Host = {
 export let apex = (env: Host = {}) => env.APEX || PLATFORM
 export let spaceHost = (env: Host, space: string) => `${space}.${apex(env)}`
 export let url = (env: Host, path = '') => `https://${apex(env)}${path}`
+/** Whether an address is on the apex. */
+export let onApex = (at: string, env: Host): boolean => {
+  try {
+    return new URL(at).hostname == apex(env)
+  } catch {
+    return false
+  }
+}
+
+/** Whether a page of ours sent it: the browser says the post is the apex's
+ * own, or names the apex as its origin. A page served with `no-referrer` (the
+ * sign-in handoff) sends `Origin: null`, but its fetch is still same-origin. */
+export let fromOurs = (req: Request, env: Host): boolean => {
+  let origin = req.headers.get('origin')
+  return req.headers.get('sec-fetch-site') == 'same-origin' ||
+    !!origin && onApex(origin, env)
+}
+
 /** The canonical address of an app on its space's hostname. */
 export let appUrl = (
   space: { slug: string },

@@ -114,7 +114,7 @@ test('the funnel counts a stranger sent to sign in, one back from it, and somebo
   // Pressed signed in with two spaces to choose from, the form asks which.
   assertEquals(await steps(request('POST')), ['install_form'])
   // An agent's check that opened the listing by an agent-check link presses
-  // under that source, which the funnel counts apart (funnel.ts `WHO`).
+  // under that source, which the funnel counts apart (@yaks/cloudflare/funnel-queries).
   let check = { cookie: 'yak_came=utm_source=agent-check&at=5' }
   await answer(request('POST', false, 'trip-plan', false, check), {
     ...env,

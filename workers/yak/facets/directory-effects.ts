@@ -166,7 +166,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let [{ signedUp, signupOf }, { step }, { told }, { hear }] = await Promise
         .all([
           import('@yaks/platform/arrivals'),
-          import('../funnel.ts'),
+          import('@yaks/platform/funnel-step'),
           import('@yaks/platform/ads'),
           import('../owner-news.ts'),
         ])

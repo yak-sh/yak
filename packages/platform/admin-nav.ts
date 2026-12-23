@@ -1,4 +1,5 @@
 /** The directory's pages, shared by its sidebar and site search. */
+import type { ReactNode } from 'react'
 import type { IconName } from './icons.ts'
 import { ADMIN } from './routes.ts'
 
@@ -43,3 +44,22 @@ export let adminPages = (tests = false): {
 
 /** Whether a path's first part names one of the lists. */
 export let isList = (s: string): s is List => Object.hasOwn(directoryLists, s)
+
+/** An admin page drawn, for the host's desk to frame: its title and the bar's
+ * search and tabs, its body, and what it is answered with. */
+export type AdminView = {
+  title: string
+  search?: ReactNode
+  tabs?: ReactNode
+  body: ReactNode
+  status: number
+}
+export let adminView = (
+  heading: string | Pick<AdminView, 'title' | 'search' | 'tabs'>,
+  body: ReactNode,
+  status = 200,
+): AdminView => ({
+  ...typeof heading == 'string' ? { title: heading } : heading,
+  body,
+  status,
+})

@@ -41,7 +41,8 @@ export let stale = (kept: unknown, now = Date.now()): boolean =>
 /// returned('2026-11-01T10:00:00.000Z', '2026-11-01T22:00:00.000Z') -> false
 /// returned(undefined, '2026-11-02T11:00:00.000Z') -> false
 /** Whether a use at `at` is somebody coming back: at least a day after the
- * use before it (funnel.ts `returned`). A first use is nobody coming back. */
+ * use before it (@yaks/platform/funnel-step `returned`). A first use is nobody
+ * coming back. */
 export let returned = (previous: unknown, at: string) =>
   typeof previous == 'string' &&
   Date.parse(at) - Date.parse(previous) >= 86_400_000

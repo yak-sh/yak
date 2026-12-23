@@ -426,14 +426,14 @@ credited to the person its session was for, read from that space's Operator
 store, with where that week's people came from: the campaign, the app's badge,
 the inviter, the assistant, the home page or the way they signed up (`arrived`
 on their row; `unknown` for anyone who signed up before it was kept). Then it
-reads yaks.app's own funnel through the query /admin/funnel shows (workers/yak
-funnel.ts): first how far strangers got, from a home page visit, through a
-connector or a build begun in the home page's box, a first sign-in and a first
-app, to coming back, and the stage most of them stop after; then each step
-people took from a time or a duration back, with its share of the step it
-follows, the sites and calls to action, and the home page's visits, clicks,
-sign-ups and checkouts by campaign and by variant, and last each person who
-signed up in the window and where they came from. Steps crawlers, agents'
+reads yaks.app's own funnel through the query /admin/funnel shows
+(@yaks/platform/admin-funnel): first how far strangers got, from a home page
+visit, through a connector or a build begun in the home page's box, a first
+sign-in and a first app, to coming back, and the stage most of them stop after;
+then each step people took from a time or a duration back, with its share of the
+step it follows, the sites and calls to action, and the home page's visits,
+clicks, sign-ups and checkouts by campaign and by variant, and last each person
+who signed up in the window and where they came from. Steps crawlers, agents'
 scripts and `@bot.yak.sh` test accounts took are listed apart and are in no
 other count.
 

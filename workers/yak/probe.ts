@@ -382,7 +382,7 @@ let boot = async (
           ? domains.fetch(url, init)
           : fetch(url, init),
       // The Visits dataset, kept in memory: what the kernel counts (views.ts,
-      // funnel.ts) is read off `views`.
+      // @yaks/platform/funnel-step) is read off `views`.
       VIEWS: views,
       // A connected domain's site, which answers (domain-zone.ts `answers`).
       SITE_FETCH: () => Promise.resolve(new Response(null)),

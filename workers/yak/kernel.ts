@@ -131,7 +131,7 @@ let seen = (req: Request, env: Env, page: Response) => {
   let app = badgeFollowed(req, page)
   if (app) {
     background(
-      import('./funnel.ts').then(({ step }) =>
+      import('@yaks/platform/funnel-step').then(({ step }) =>
         step(env, 'badge', req, { button: app })
       )
         .catch((error) => caught(error, { request: 'apex badge visit' })),

@@ -3,7 +3,7 @@
 // They are a yaks.app sign-up once they also have a space of their own, which
 // `signedUp` counts and tells once (D-523), and `arrivals` reads them back as
 // one list since a time, which the admin's funnel answers beside its counts
-// (admin.ts `funnelDoor`).
+// (./admin-funnel.ts `funnelDoor`).
 //
 //   box          the home page's box opened their newcomer (identity.ts
 //                `begun`), in the same write; keeping it hands it over

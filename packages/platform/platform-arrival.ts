@@ -18,9 +18,9 @@
 //
 // A sign-up keeps the arrival it carried on the person (`arrivedOf`, the
 // directory's `arrived`), so where somebody came from outlives the cookie.
-// The funnel counts its steps by the campaign and the home page (funnel.ts),
-// and an ad network is told of a visit its click brought (conversions.ts).
-// The edge front uses the same arrival and referral handling.
+// The funnel counts its steps by the campaign and the home page
+// (./funnel-step.ts), and an ad network is told of a visit its click brought
+// (conversions.ts). The edge front uses the same arrival and referral handling.
 import { classed, isPerson } from './visitor.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { CHECK } from './bots.ts'

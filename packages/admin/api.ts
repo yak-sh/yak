@@ -780,7 +780,7 @@ export let refund = (
 ): Promise<SpaceBudget> =>
   said(posted(apex(BUDGET), { space, refund: dollars, why }, session))
 
-/** yaks.app's own funnel (workers/yak admin.ts `funnelDoor`), the counts
+/** yaks.app's own funnel (@yaks/platform/admin-funnel `funnelDoor`), the counts
  * /admin/funnel shows, from `since`, an ISO time. Only an owner of the `yak`
  * space is answered. */
 export type { Funnel } from '@yaks/platform/funnel'
