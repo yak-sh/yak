@@ -140,7 +140,11 @@ let received = async (
   if (
     previous && previous.status === value.status &&
     previous.changed === value.changed && previous.message === value.message &&
-    JSON.stringify(previous.tracking) === JSON.stringify(value.tracking)
+    JSON.stringify(previous.tracking) === JSON.stringify(value.tracking) &&
+    // An answer with no estimate leaves the stored one, so it is no news.
+    (!value.arrival ||
+      (previous.arrival?.earliest === value.arrival.earliest &&
+        previous.arrival?.latest === value.arrival.latest))
   ) return order
   let print_receipt = { ...value, observed: ports.now() }
   // The seller hears of a shipment in the write that records it: the order's

@@ -195,6 +195,14 @@ test('paid fulfillment preserves unpaid, production and shipment observations', 
   equal(f.counts().submissions, 1)
 })
 
+test('a new arrival estimate is recorded when nothing else changed', async () => {
+  let f = setup()
+  await fulfill(f.ports, 'order')
+  let arrival = { earliest: '2026-11-20', latest: '2026-11-24' }
+  f.jobs[0] = { ...f.jobs[0], arrival }
+  equal((await fulfill(f.ports, 'order')).print_receipt?.arrival, arrival)
+})
+
 test('accepted-but-timeout recovers the receipt without a second submission', async () => {
   let f = setup(), submit = f.ports.printer.submit
   f.ports.printer.submit = async (...args) => {
