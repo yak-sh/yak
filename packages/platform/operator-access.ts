@@ -37,6 +37,7 @@ const OWNING = [
   'operator_watch',
   'operator_event',
   'operator_item',
+  'operator_arrival',
   'wake',
   'call',
   'result',
@@ -87,7 +88,12 @@ export let ownerOf = async (
     (row.operator_event as { person?: string } | undefined)?.person ??
     (row.operator_item as { person?: string } | undefined)?.person
   let space = set && await spaceOf(store)
-  if (set && space) return { person: set, space }
+  // How an item came says whether it is a repair's (`chatOwner`).
+  let channel = (row.operator_arrival as { channel?: string } | undefined)
+    ?.channel
+  if (set && space) {
+    return { person: set, space, ...channel ? { channel } : {} }
+  }
   // An item is the person's whose session took its words: the input its id
   // derives, when that input names it (@yaks/session/intake).
   let [input] = await store.g.get([inputOf(open)], ['intake', 'entry'])

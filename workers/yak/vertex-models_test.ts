@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { assertAlmostEquals, assertEquals, assertRejects } from '@std/assert'
 import { toBase64 } from '@yaks/fp'
 import { type Comp, mint } from '@yaks/graph'
@@ -111,7 +112,7 @@ test('Vertex text and images use the app and Operator space budget', async () =>
   let [provider] = await app.read(`.provider.name=${PROVIDER}`)
   assertEquals((provider.provider as Comp).offered, false)
   await assertRejects(
-    () => operator.ask({ person }, space, { say: 'Hello' }, select),
+    () => askOperator(operator, { person }, space, { say: 'Hello' }, select),
     CallError,
     `no available ${PROVIDER} provider`,
   )
@@ -159,7 +160,13 @@ test('Vertex text and images use the app and Operator space budget', async () =>
     1e-9,
   )
 
-  let turn = await operator.ask({ person }, space, { say: 'Hello' }, select)
+  let turn = await askOperator(
+    operator,
+    { person },
+    space,
+    { say: 'Hello' },
+    select,
+  )
   await drain(store)
   let rows = await transcript(store.g, turn.session)
   assertEquals(

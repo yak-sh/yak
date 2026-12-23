@@ -246,12 +246,8 @@ test('a repair signals status readers without sharing any request text', async (
     let request = id()
     await write([{
       entity: { eid: request },
-      operator_request: {
-        channel: 'error',
-        space,
-        person: bea.person,
-        session: beas.root,
-      },
+      operator_item: { person: bea.person },
+      operator_arrival: { channel: 'error', session: beas.root },
       doc: { body: 'Diagnostics from Bea' },
     }])
     await until(() => page.length >= 2)

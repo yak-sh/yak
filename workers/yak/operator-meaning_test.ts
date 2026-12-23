@@ -8,7 +8,7 @@ import type { Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
+import { hear, receive } from './operator-channels.ts'
 import { operatorStore } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/platform/operator-store'
 import { operatorVectors } from './operator-vectors.ts'
@@ -144,8 +144,10 @@ await chat(bea, question)
 let ownRecall = (await store.g.read('.prompt.source="operator:earlier"&*'))
   .filter((row) => JSON.stringify(row.content).includes(PERSONAL))
 // Someone outside the space, replying to a letter the Operator sent them.
-await receive(
-  store,
+await hear(
+  service.operator,
+  env,
+  (await dir.at(eid))!,
   {
     space: eid,
     person: crypto.randomUUID(),
@@ -153,6 +155,7 @@ await receive(
     address: 'cy@example.com',
   },
   'How often should my backyard veggies get a drink?',
+  { entity: { eid: crypto.randomUUID() } },
 )
 await service.drain()
 let replied = promptOf(asked.at(-1)!)

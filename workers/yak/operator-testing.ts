@@ -44,6 +44,8 @@ import {
   sentIn,
 } from './operator-host.ts'
 import type { Frame } from '@yaks/api'
+import { SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
+import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
 import {
   attachmentTools,
@@ -91,6 +93,41 @@ export let chatted = (
       new Promise<void>((done) => cancel = clock.after(25_000, done)),
     ]).finally(() => cancel())
   })
+
+/** Words given an Operator as its channels give them (operator-channels.ts
+ * `receive`), without a door: to the person's conversation, or to a task. */
+export let askOperator = async (
+  operator: Pick<Operator, 'listening' | 'tasking'>,
+  held: Parameters<Operator['listening']>[0],
+  space: Space,
+  args: { say: string; task?: string },
+  o: NonNullable<Parameters<Operator['listening']>[2]> & {
+    task?: string
+    files?: File[]
+    request?: string
+    call?: string
+  } = {},
+): Promise<{ task: string; session: string; input: string }> => {
+  let task = args.task ?? o.task ?? ''
+  let { say } = args, { files = [], request, call, channel } = o
+  let open = task
+    ? await operator.tasking(held, space, { ...o, task })
+    : await operator.listening(held, space, o)
+  let { input } = await open.give({
+    session: open.session,
+    id: request ?? crypto.randomUUID(),
+    ...request ? { item: request } : {},
+    body: say,
+    by: held.person,
+    source: '',
+    files: files.map(attachedOf),
+    ...channel
+      ? { channel: { name: channel }, system: SYSTEM_CHANNELS.has(channel) }
+      : {},
+    ...call ? { with: { operator_call: { call, asked: true } } } : {},
+  }, { files, said: say })
+  return { task, session: open.session, input }
+}
 
 export let callable = (req: Pick<Ask, 'tools' | 'turnContext'>): string[] => [
   ...req.tools.map((t) => t.name),

@@ -3,6 +3,7 @@
 // answered by it and charged at its row's price, a space's own persona may
 // name another, a model its provider retired or whose provider's account is
 // dry passes the turn to the next, and a summary is asked of the same model.
+import { askOperator } from './operator-testing.ts'
 import { identityEid, mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { assertAlmostEquals, assertEquals } from '@std/assert'
@@ -75,7 +76,7 @@ let operator = operating(store, env, {
 // thousandths of a dollar.
 let turn = async (say = 'Hello') => {
   asked.length = 0
-  let out = await operator.ask({ person: owner }, space, { say })
+  let out = await askOperator(operator, { person: owner }, space, { say })
   await drain(store)
   let entries = await transcript(store.g, out.session)
   let mine = entries.slice(entries.findIndex((b) => b.entity.eid == out.input))

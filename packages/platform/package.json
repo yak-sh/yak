@@ -58,6 +58,7 @@
     "./operator-arrival": "./operator-arrival.ts",
     "./operator-event": "./operator-event.ts",
     "./operator-item-move": "./operator-item-move.ts",
+    "./operator-request-move": "./operator-request-move.ts",
     "./provider-credits": "./provider-credits.ts",
     "./store-wake": "./store-wake.ts",
     "./store-listing": "./store-listing.ts",

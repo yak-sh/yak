@@ -19,6 +19,7 @@ import { type Effects, effects, expireDaily, type Handler } from '@yaks/effects'
 import { blobSchema, sqliteBlobs } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
 import { phoneTexts } from '@yaks/platform/phone-move'
+import { queuedRequests } from '@yaks/platform/operator-request-move'
 import { channeled, CHANNELS } from '@yaks/platform/channel-move'
 import { ESCALATIONS } from '@yaks/platform/operator-escalation-move'
 import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
@@ -372,6 +373,7 @@ export let drain = async (
     : Date.now() + Math.max(1000, upkeepWait)
   await around('phone texts', () => phoneTexts(g))
   await around('channels', () => channeled(g, marks))
+  await around('queued requests', () => queuedRequests(g))
   // A firing is the store's own write, as every other write the Operator
   // keeps of itself is. None fires until the store's wakes are in their
   // package's words (wake-move.ts), so none fires in words nothing runs,

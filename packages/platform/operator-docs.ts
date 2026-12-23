@@ -2,7 +2,7 @@
 // summary, report or transcript it makes off the chat, is a doc of its own
 // in the space's store: `doc{title, body}`, wearing `output{source}` for the
 // request it answers, which names its source (a call's notes request names
-// the line where the call began, `operator_request.about`). Notes recovered
+// the line where the call began, `operator_arrival.about`). Notes recovered
 // from an Update without a request can name that line directly. Search finds it
 // like any doc, and a line in the conversation names it
 // (./operator-event.ts).
@@ -22,6 +22,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { derivedEid } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
+import { askedOf, newestFirst } from './operator-arrival.ts'
 
 /** The doc an answer is kept as, by the answer's eid. */
 export let madeOf = (answer: string): string =>
@@ -160,14 +161,18 @@ export let callsOf = async (
   if (!began.length) return {}
   let ids = began.map((b) => b.entity.eid)
   let calls = began.map((b) => String(comp(b, 'operator_call')!.call))
-  let [lines, asked] = await Promise.all([
+  let [lines, older, arrived] = await Promise.all([
     g.read(
       line`.operator_call.call=${calls}&.fields=operator_call.call,created.at`,
     ),
     g.read(
-      line`.operator_request.channel=notes&.operator_request.about=${ids}&.order=created.at&.fields=entity.eid,operator_request.about`,
+      line`.operator_request.channel=notes&.operator_request.about=${ids}&.fields=entity.eid,operator_request.about,created.at`,
+    ),
+    g.read(
+      line`.operator_arrival.channel=notes&.operator_arrival.about=${ids}&.fields=entity.eid,operator_arrival.about,created.at`,
     ),
   ])
+  let asked = newestFirst(older, arrived)
   let sources = [...ids, ...asked.map((r) => r.entity.eid)]
   let docs = await g.read(
     line`.output.source=${sources}&.doc&.fields=doc.title,doc.body,output.source`,
@@ -178,7 +183,7 @@ export let callsOf = async (
       .map(at).filter(Number.isFinite)
     let about = new Set([
       ids[i],
-      ...asked.filter((r) => comp(r, 'operator_request')?.about == ids[i])
+      ...asked.filter((r) => askedOf(r)?.about == ids[i])
         .map((r) => r.entity.eid),
     ])
     let via = comp(b, 'operator_call')?.via

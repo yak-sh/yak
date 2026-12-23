@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -158,7 +159,7 @@ let operator = operating(
     })
   }),
 )
-let started = await operator.ask({ person: owner }, space, {
+let started = await askOperator(operator, { person: owner }, space, {
   say: 'How should I write recipe amounts?',
 })
 await drain(store)
@@ -283,7 +284,7 @@ test('an app title change reaches the Operator in turn context', async () => {
   await stamp(env, {
     entities: [{ entity: { eid }, doc: { title: 'Family recipes' } }],
   })
-  await operator.ask({ person: owner }, space, { say: 'Thanks.' })
+  await askOperator(operator, { person: owner }, space, { say: 'Thanks.' })
   await drain(store)
   let after = asked.filter((r) => r.conversation == root).at(-1)!
   assertEquals(after.instructions, rootAsk.instructions)

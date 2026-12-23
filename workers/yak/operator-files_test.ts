@@ -392,7 +392,9 @@ boxTest(
 
 // A model choice applies to file admission as well as the generated answer.
 let { operating } = await import('./operator.ts')
-let { chatted, operatorMemory } = await import('./operator-testing.ts')
+let { askOperator, chatted, operatorMemory } = await import(
+  './operator-testing.ts'
+)
 let { keepFile } = await import('./operator-channels.ts')
 let { drain } = await import('./operator-store.ts')
 let store = operatorMemory()
@@ -467,7 +469,7 @@ p.env.CLOCK = {
     return cancel
   },
 }
-await operator.ask(who, space, { say: 'Keep these files.' }, {
+await askOperator(operator, who, space, { say: 'Keep these files.' }, {
   files: [docx, note],
 })
 let keepingFiles = drain(store)
@@ -498,7 +500,7 @@ let textRun = await chatted(operator, who, space, {
 let textAsk = nativeAsks.at(-1)!
 // The picture a panel's page takes of itself, sent beside a person's words.
 let shot = await keepFile(p.env, space, 'Page snapshot.jpg', 'image/png', png)
-await operator.ask(who, space, { say: 'Is the meeting on?' }, {
+await askOperator(operator, who, space, { say: 'Is the meeting on?' }, {
   files: [{ ...shot, captured: 'Dues' }],
 })
 await drain(store)

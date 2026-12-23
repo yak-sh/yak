@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import {
   browserLine,
   pageWords,
@@ -1541,7 +1542,7 @@ test("a recorded call is the caller's conversation: their words theirs, its voic
 
   // What the Operator reads at its next turn: the caller's words as theirs,
   // and what its voice said identified as the voice, after the call's start.
-  await operator.ask({ person }, space, { say: 'Any more?' })
+  await askOperator(operator, { person }, space, { say: 'Any more?' })
   await drain(store)
   equal(asked.length, 2)
   let read = asked[1].items.flatMap((i) =>
@@ -1595,7 +1596,9 @@ test("a call whose voice spoke after the caller's last words asks the Operator w
   // As on Jeff's call of 2026-11-06: the voice asked, and the caller and the
   // voice spoke again before the Operator's turn began.
   await note('', { began: true })
-  await operator.ask({ person }, space, { say: 'Add a random recipe.' }, {
+  await askOperator(operator, { person }, space, {
+    say: 'Add a random recipe.',
+  }, {
     channel: 'voice',
     call: 'c1',
   })

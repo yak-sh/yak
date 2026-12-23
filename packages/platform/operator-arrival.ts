@@ -1,6 +1,8 @@
 /**
- * Words a person sent from a screen of yaks.app (the chat, an Update's reply,
- * an app's page or content panel, a proposal's review), by text or on a call.
+ * Words given the Operator: a person's from a screen of yaks.app (the chat, an
+ * Update's reply, an app's page or content panel, a proposal's review), by
+ * text or on a call, and yaks.app's own for them (an app's break, what an app
+ * told, a fixed bug, a call's notes, another space's handoff).
  * Their door saves them as an item of the person's and returns; the
  * `operator_arrive` effect gives them to their conversation, so a failure is
  * tried again and a space's first build can wait for its slot with the words
@@ -8,10 +10,11 @@
  *
  * The item is `operator_item{person}` with its words as its `doc`, how it came
  * (`operator_arrival`), the screen it was written on (`operator_screen`), the
- * text it arrived as (@yaks/phone `text`, and `operator_group` for a group's)
- * or the call it was said on (`operator_spoken`), and its files as
- * attachments. Items saved before are an `operator_request`; {@link askedOf}
- * reads both.
+ * text it arrived as (@yaks/phone `text`, and `operator_group` for a group's),
+ * the call it was said on (`operator_spoken`) or the space that handed it over
+ * (`operator_handed`), and its files as attachments. Items saved before are an
+ * `operator_request`; {@link askedOf} reads both. One still to be taken in, or
+ * taken in again, is given an arrival beside it ({@link arriving}).
  *
  * @module
  */
@@ -41,12 +44,11 @@ export let SCREENS: Set<string> = new Set([
   PROPOSAL_REVIEW,
 ])
 
-/** The channels whose words are saved as an arrival. */
-export let ARRIVING: Set<string> = new Set([
-  ...SCREENS,
-  'voice',
-  ...TEXTED,
-])
+// The channels that name an app by its eid, on no screen of it.
+let APPS = new Set(['error', 'app'])
+
+// The channels of a call: words said on it, and its notes.
+let CALLS = new Set(['voice', 'notes'])
 
 /** The components {@link askedOf} reads. */
 export let ASKED: string[] = [
@@ -56,12 +58,13 @@ export let ASKED: string[] = [
   'operator_item',
   'operator_spoken',
   'operator_group',
+  'operator_handed',
   'text',
 ]
 
 // Of an item, what `askedOf` reads.
 let ARRIVED =
-  line`operator_arrival,operator_screen,operator_item,operator_spoken,operator_group,text`
+  line`operator_arrival,operator_screen,operator_item,operator_spoken,operator_group,operator_handed,text`
 
 let CAME = [
   'channel',
@@ -105,7 +108,9 @@ export let arrivalOf = (
   request: { person: string; channel: string } & Comp,
   at: string = new Date().toISOString(),
 ): Record<string, Comp> => {
-  let screen = picked(request, SCREEN)
+  let { app, ...screen } = picked(request, SCREEN)
+  let named = APPS.has(request.channel)
+  if (app && !named) screen.app = app
   return {
     ...TEXTED.has(request.channel) && request.address
       ? { text: { ...ends(request), at, ...picked(request, ['via']) } }
@@ -113,11 +118,27 @@ export let arrivalOf = (
     ...request.group
       ? { operator_group: { others: request.group, ...picked(request, GROUP) } }
       : {},
-    ...request.channel == 'voice'
+    ...CALLS.has(request.channel)
       ? { operator_spoken: { ...ends(request), ...picked(request, SPOKEN) } }
       : {},
+    ...request.from_space
+      ? {
+        operator_handed: {
+          space: request.from_space,
+          slug: request.address,
+          session: request.from,
+        },
+      }
+      : {},
     operator_item: { person: request.person },
-    operator_arrival: picked(request, CAME),
+    operator_arrival: {
+      ...picked(request, CAME),
+      ...app && named ? { app } : {},
+      // A task filed on the Tasks page is what its words are about.
+      ...request.task && request.channel != 'chat'
+        ? { task: request.task }
+        : {},
+    },
     ...Object.keys(screen).length ? { operator_screen: screen } : {},
   }
 }
@@ -140,16 +161,26 @@ export let arrivalOf = (
  * equal(askedOf({ entity, ...arrivalOf(texted) }), texted)
  * let said = { person: 'ada', channel: 'voice', ...number, attested: true, call: 'c' }
  * equal(askedOf({ entity, ...arrivalOf(said) }), said)
+ * let broke = { person: 'ada', channel: 'error', app: 'a', about: 'hit' }
+ * equal(askedOf({ entity, ...arrivalOf(broke) }), broke)
+ * let from = { from: 's', from_space: 'home', address: 'home-slug' }
+ * let handed = { person: 'ada', channel: 'operator-handoff', task: 't', ...from }
+ * equal(askedOf({ entity, ...arrivalOf(handed) }), handed)
  * ```
  */
 export let askedOf = (row?: Bundle): Comp | undefined => {
-  if (row?.operator_request) return row.operator_request as Comp
   let came = row?.operator_arrival as Comp | undefined
+  if (row?.operator_request) {
+    return came
+      ? { ...row.operator_request as Comp, ...came }
+      : row.operator_request as Comp
+  }
   if (!came) return
   let { person } = (row!.operator_item ?? {}) as Comp
   let { others, ...group } = (row!.operator_group ?? {}) as Comp
   let { from, to, ...spoken } = (row!.operator_spoken ?? {}) as Comp
   let text = (row!.text ?? {}) as Comp
+  let handed = row!.operator_handed as Comp | undefined
   let address = from ?? text.from, reply_to = to ?? text.to
   return {
     ...row!.operator_screen as Comp | undefined,
@@ -157,6 +188,13 @@ export let askedOf = (row?: Bundle): Comp | undefined => {
     ...spoken,
     ...group,
     ...others ? { group: others } : {},
+    ...handed
+      ? {
+        from: handed.session,
+        from_space: handed.space,
+        address: handed.slug,
+      }
+      : {},
     ...address ? { address } : {},
     ...reply_to ? { reply_to } : {},
     ...came,
@@ -165,11 +203,32 @@ export let askedOf = (row?: Bundle): Comp | undefined => {
   }
 }
 
+/** What an older request is given beside it, all that a new item keeps, for
+ * the `operator_arrive` effect to take it in, with the failed answer it takes
+ * up again (`retry`). */
+export let arriving = (row: Bundle, retry?: string): Bundle => {
+  let came = arrivalOf(
+    row.operator_request as { person: string; channel: string } & Comp,
+    (row.created as { at?: string } | undefined)?.at,
+  )
+  return {
+    entity: row.entity,
+    ...came,
+    operator_arrival: { ...came.operator_arrival, ...retry ? { retry } : {} },
+  }
+}
+
 let at = (b: Bundle) => String((b.created as Comp | undefined)?.at ?? '')
 
-/** Rows of several reads as one, newest first. */
-export let newestFirst = (...rows: Bundle[][]): Bundle[] =>
-  rows.flat().sort((a, b) => at(b).localeCompare(at(a)))
+/** Rows of several reads as one, newest first. An older request with an
+ * arrival beside it is found by both, and is one row. */
+export let newestFirst = (...rows: Bundle[][]): Bundle[] => {
+  let held = new Map<string, Bundle>()
+  for (let b of rows.flat()) {
+    held.set(b.entity.eid, { ...held.get(b.entity.eid), ...b })
+  }
+  return [...held.values()].sort((a, b) => at(b).localeCompare(at(a)))
+}
 
 /** The newest words a session took that say how they came. Two reads, since a
  * store gathers every match of an `or` before it sorts them. */

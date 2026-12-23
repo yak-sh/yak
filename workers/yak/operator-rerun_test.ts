@@ -6,6 +6,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { ModelError } from '@yaks/model'
 import { recordStatuses, recordThread } from '@yaks/platform/operator-record'
+import { askedOf } from '@yaks/platform/operator-arrival'
 import { readyTasks } from '@yaks/platform/operator-tasks'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
@@ -142,7 +143,7 @@ test('a fixed app record turn resumes its own thread and answers the saved reque
     store.g.get([retry]),
     store.g.get([thread]),
   ])
-  assertEquals((request[0].operator_request as Comp).session, thread)
+  assertEquals((request[0].operator_arrival as Comp).session, thread)
   assertEquals((session[0].operator_session as Comp).record_app, app)
   assertEquals((session[0].operator_session as Comp).channel, 'page')
   assertStringIncludes(heard.at(-1)!, words)
@@ -189,7 +190,7 @@ test('an interrupted app repair resumes privately with the same app and error', 
   })
   assertEquals(await notices(), before)
   let [row] = await store.g.get([retry])
-  let request = row.operator_request as Comp
+  let request = row.operator_arrival as Comp
   assertEquals([request.channel, request.app, request.about, request.session], [
     'error',
     app,
@@ -275,7 +276,7 @@ test('a conversation whose words came by a channel that keeps no request is take
     return made
   })
   let [row] = await store.g.get(made)
-  let request = row.operator_request as Comp
+  let request = askedOf(row)!
   assertEquals([request.person, request.session, await stalled()], [
     person,
     stopped.session,

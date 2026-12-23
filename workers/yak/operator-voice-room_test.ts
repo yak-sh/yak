@@ -363,7 +363,7 @@ test('a voice room call with lines and a notes request yields notes when it ends
   ])
   let [asked] = await store.g.get([String((doc.output as Comp).source)])
   let [began] = await store.g.get([
-    String((asked.operator_request as Comp).about),
+    String((asked.operator_arrival as Comp).about),
   ])
   equal((began.operator_call as Comp).began, true)
   equal(await store.g.read('.notification'), [])

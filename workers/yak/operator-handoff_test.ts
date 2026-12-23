@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { assertEquals, assertMatch } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
@@ -109,7 +110,7 @@ handleChannels(receiver, env)
 let from = (await dir.at(home))!
 let withholds = { outputs: ['image' as const], why: 'Draw it on yaks.app.' }
 let ask = (say: string, held = {}) =>
-  operator.ask({ person, ...held }, from, { say })
+  askOperator(operator, { person, ...held }, from, { say })
 
 await ask('Hand off to another person.')
 await drain(source)
@@ -126,7 +127,7 @@ await drain(source)
 await drain(target)
 await drain(source)
 let requests = await target.g.read(
-  line`.operator_request.channel=${HANDOFF} ?withholds`,
+  line`.operator_arrival.channel=${HANDOFF} ?withholds`,
 )
 let sourceRoot = await rootAt(source, home, person)
 let targetRoot = await rootAt(target, away, person)
@@ -159,7 +160,7 @@ test('a handoff uses the person’s own seat and reports back after the receivin
   assertEquals(
     new Set(
       requests.map((row) =>
-        (row.operator_request as { session: string }).session
+        (row.operator_arrival as { session: string }).session
       ),
     ).size,
     1,

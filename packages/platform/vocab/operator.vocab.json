@@ -328,13 +328,13 @@
     "operator_arrival": {
       "$id": "urn:uuid:d86798c1-a7fd-4853-ad07-ec1e16d4c026",
       "component": true,
-      "description": "How a person's words, or an app page's for them, came to the Operator from a screen of yaks.app, by text or on a call, written with their item (`operator_item`) as its door saves it. The `operator_arrive` effect gives them to their conversation.",
+      "description": "How words came to the Operator, written with their item (`operator_item`) as its door saves it: a person's from a screen of yaks.app, by text or on a call, or yaks.app's own for them (an app's break, what an app told, a fixed bug, a call's notes, another space's handoff). The `operator_arrive` effect gives them to their conversation.",
       "properties": {
         "channel": {
           "$id": "urn:uuid:ced2ee1a-bbd4-49a9-a75b-bce74eadcfcb",
           "type": "string",
           "index": true,
-          "description": "The channel they came by: chat, update, page, app-content, a proposal's review, voice, text, rcs, texted (a text from someone who does not write in the space), group or signup."
+          "description": "The channel they came by: chat, update, page, app-content, a proposal's review, voice, text, rcs, texted (a text from someone who does not write in the space), group, signup, error (an app's break), app (what an app's worker told), fixed (a yaks.app bug that stopped a conversation), notes (a call's) or operator-handoff."
         },
         "writer": {
           "$id": "urn:uuid:ac4b6f96-4d51-4f1f-aaf0-e9d75078aeec",
@@ -348,7 +348,7 @@
           "type": "string",
           "ref": "entity",
           "death": "keep",
-          "description": "What the words are about: in their Updates, the update they answer; on the Tasks page, the task they filed; in an app's content panel, the app; for a review, the proposal; for a text that replies to one the Operator sent, that text.",
+          "description": "What the words are about: in their Updates, the update they answer; on the Tasks page, the task they filed; in an app's content panel, the app; for a review, the proposal; for a text that replies to one the Operator sent, that text; for a break, the error; for a fixed bug, the conversation it stopped; for a call's notes, the line where the call began.",
           "index": true
         },
         "resume": {
@@ -386,13 +386,28 @@
           "$id": "urn:uuid:30aeb699-9cd0-4f5a-bd7e-b608dab4a8b1",
           "type": "boolean",
           "description": "By text: the person's first words to yaks.app, sent to sign up."
+        },
+        "app": {
+          "$id": "urn:uuid:af0915f7-26e9-4fe3-bf31-ec29cef55f39",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The app that broke, on the error channel, or whose worker told it, on the app channel."
+        },
+        "task": {
+          "$id": "urn:uuid:7aa711cf-c993-4ae4-a009-6fa538a45e70",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "The task they carry on, where they are for no conversation of the person's: a handoff's that this follows up, or the one a fixed bug had stopped."
         }
       }
     },
     "operator_spoken": {
       "$id": "urn:uuid:44bb2c56-cbd4-4509-8b42-ef2e7d3136c3",
       "component": true,
-      "description": "Words a person said on a call, a voice call in chat or in a chat platform's voice room, on their item (`operator_item`): who said them, the call, and what vouches for the speaker.",
+      "description": "Words a person said on a call, a voice call in chat or in a chat platform's voice room, on their item (`operator_item`): who said them, the call, and what vouches for the speaker. On a call's notes, the line it was on.",
       "properties": {
         "from": {
           "$id": "urn:uuid:73c0b100-8c17-4330-acd8-cd714aebc1c6",
@@ -456,6 +471,32 @@
           "$id": "urn:uuid:e57519ff-215e-4582-bf3d-8b1bb2f848fe",
           "type": "boolean",
           "description": "Whether the words named the Operator."
+        }
+      }
+    },
+    "operator_handed": {
+      "$id": "urn:uuid:b4697a41-41aa-4670-9ef1-178961321f86",
+      "component": true,
+      "description": "Work another space's Operator handed over, on its item (`operator_item`): where its report goes back to.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:aef5342c-00e1-4494-a33e-96832cc814cf",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The space whose Operator sent it."
+        },
+        "slug": {
+          "$id": "urn:uuid:f288dd1e-f896-4a81-8d8e-907fd08276c2",
+          "type": "string",
+          "description": "That space's address as it was sent, which names its Operator to this one."
+        },
+        "session": {
+          "$id": "urn:uuid:32e9d4f8-56e1-4ecf-b916-e147c3ba6788",
+          "type": "string",
+          "ref": "session",
+          "death": "keep",
+          "description": "The conversation there that sent it."
         }
       }
     },
@@ -572,7 +613,7 @@
     "operator_request": {
       "$id": "urn:uuid:fa6fe087-2833-479b-ba26-226cd6c70776",
       "component": true,
-      "description": "A received operator request and the channel to answer it on.",
+      "description": "Retired with the `operator_receive` effect: words received and how to answer them, now an item with its `operator_arrival`. Stored ones stay readable.",
       "properties": {
         "gather": {
           "$id": "urn:uuid:d680e83c-5249-4b4e-aab4-16fdd9ff5382",
@@ -1497,15 +1538,7 @@
         "operator_arrival"
       ],
       "tries": 3,
-      "description": "Give a person's saved words to their conversation (@yaks/platform/operator-arrival), as `operator_receive` does for older requests."
-    },
-    "operator_receive": {
-      "effect": true,
-      "created": [
-        "operator_request"
-      ],
-      "tries": 3,
-      "description": "Carry out one received request through the space operator."
+      "description": "Give saved words to their conversation (@yaks/platform/operator-arrival)."
     },
     "operator_handoff_send": {
       "effect": true,
@@ -1520,7 +1553,7 @@
       "created": [
         "operator_answer"
       ],
-      "target": ".operator_answer.request.operator_request.channel=operator-handoff",
+      "target": "(.operator_answer.request.operator_arrival.channel=operator-handoff|.operator_answer.request.operator_request.channel=operator-handoff)",
       "tries": 5,
       "description": "Deliver a handoff report to the originating Operator."
     },

@@ -298,7 +298,7 @@ export let operatorApi = (
     affects: async (bundles) => {
       if (
         bundles.some((b) =>
-          (b.operator_request as { channel?: string } | undefined)?.channel ==
+          (b.operator_arrival as { channel?: string } | undefined)?.channel ==
             'error' ||
           (b.session as { ended?: boolean } | undefined)?.ended ||
           'stop' in b || 'failed' in b || 'provisional' in b
@@ -312,7 +312,7 @@ export let operatorApi = (
         return id ? [id] : []
       })
       return !!answered.length && !!(await store.g.read(
-        line`.entity.eid=${answered} .operator_request.channel=error .limit=1 .fields=entity.eid`,
+        line`.entity.eid=${answered} (.operator_arrival.channel=error|.operator_request.channel=error) .limit=1 .fields=entity.eid`,
       )).length
     },
     signals: () => true,
@@ -325,8 +325,7 @@ export let operatorApi = (
   let fixes = computed(store.g, {
     affects: (bundles) =>
       bundles.some((b) =>
-        'operator_request' in b || 'operator_arrival' in b ||
-        'operator_answer' in b || 'failed' in b
+        'operator_arrival' in b || 'operator_answer' in b || 'failed' in b
       ),
     hold,
     clock,

@@ -182,7 +182,7 @@ import { connectedClients } from '@yaks/connections/mcp'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
-import { admin, type Args, type Ctx, inSpace } from './tool.ts'
+import { admin, type Ctx, inSpace } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { transferEmail } from './app-transfer.ts'
 import { platformFault } from './unseen.ts'
@@ -2091,7 +2091,7 @@ let quoted = (words: string) => {
  * The space's Operator: @yaks/harness's runner registered on the store's
  * pool, so every step of every Operator session is a durable effect
  * (@yaks/session `running`). Words given to it land in their task's session
- * even while it works ({@link Operator.ask}); its answer is written when the
+ * even while it works ({@link Operator.tasking}); its answer is written when the
  * session ends.
  */
 export let operating = (
@@ -2816,11 +2816,16 @@ export let operating = (
     let items = await g.get([...givenRequests])
     let requests = direct ? items.filter((b) => askedOf(b)) : [
       ...items.filter((b) => b.operator_arrival),
+      // Taken in before every item kept its arrival.
       ...(await g.read(
         q`.operator_request.session=${session} .fields=entity.eid,operator_request,created.at .order=created.at`,
       ))
         .filter((r) =>
-          givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
+          !items.some((b) =>
+            b.operator_arrival && b.entity.eid == r.entity.eid
+          ) &&
+          (givenRequests.has(r.entity.eid) ||
+            given.has(inputOf(r.entity.eid)))
         ),
     ]
     let text = direct?.mark.stop ? '(listening)' : reply.text
@@ -2916,7 +2921,7 @@ export let operating = (
     }))
     let sent = (await Promise.all(
       heard.map(({ channel }, i) =>
-        came[i] && !came[i].operator_request && from &&
+        came[i] && !askedOf(came[i]) && from &&
           newest.get(room(i)) == i
           ? replyRows(env, from, channel, came[i], {
             eid: derivedEid(
@@ -4232,37 +4237,6 @@ export let operating = (
       },
     }
   }
-  // The words given, as the session bus takes them in (@yaks/session
-  // `take`): named by their request, or by `id` where none brought them, and
-  // with the files they came with, each with the words read from it where
-  // the model cannot read it as it is.
-  let words = (
-    session: string,
-    id: string,
-    body: string,
-    by: string,
-    o: Asking,
-  ): Intake => ({
-    session,
-    body,
-    by,
-    id,
-    ...o.request ? { item: o.request } : {},
-    ...o.from ? { from: o.from } : {},
-    ...o.channel ? { channel: channelOf(o.channel, o.framing) } : {},
-    files: (o.files ?? []).map(attachedOf),
-    source: '',
-    using: usingOf(o.model, o.provider, o.effort),
-    // An error the platform asks the Operator to fix, or what another of
-    // its conversations raised, is its own words, not the person's it is
-    // said for (unseen.ts).
-    system: SYSTEM_CHANNELS.has(o.channel ?? ''),
-    with: {
-      ...o.call ? { operator_call: { call: o.call, asked: true } } : {},
-      ...o.unverified ? { unverified: { number: o.unverified } } : {},
-      ...o.heard ? { heard: {} } : {},
-    },
-  })
   // What the person said before on the subject of the words they now give
   // their conversation, as a note beside those words: what its model no
   // longer has in front of it (@yaks/session `recall`). The hosted embedder
@@ -4678,105 +4652,91 @@ export let operating = (
     return true
   }
 
-  let ask: Operator['ask'] = async (held, space, args, o = {}) => {
-    let text = typeof args.say == 'string' ? args.say : ''
-    let named = typeof args.task == 'string' ? args.task : o.task
-    if (!text.trim() && !o.files?.length) {
-      throw refuse('arguments', 'say what you want done')
-    }
-    let by = o.by ?? held.person
-    let id = o.input ?? o.request ?? crypto.randomUUID()
-    let input = inputOf(id)
-    // A person's words with no task are the next input of their one
-    // conversation with the Operator.
-    if (!named) {
-      let [kept] = reached('admit_kept', await g.get([input], ['entry']))
-      let session = comp(kept, 'entry')?.session
-      if (typeof session == 'string') return { task: '', session, input }
-      let open = await listening(held, space, o)
-      await open.give(words(open.session, id, text, by, o), {
-        files: o.files,
-        said: text,
-        turn: o.request,
-        with: Promise.resolve(o.beside?.(open.session) ?? []),
-      })
-      reached('admit_taken', null)
-      return { task: '', session: open.session, input }
-    }
-    o = { ...o, ...await readying(held, space, o.model, o.provider) }
-    let task = named
+  let tasking: Operator['tasking'] = async (held, space, o) => {
+    let { task } = o
     let [old] = await g.get([task])
-    if (args.task && !old?.task) {
-      throw refuse('missing', `no operator task ${task}`)
-    }
     let newest = old ? await taskSession(g, task) : undefined
     let session = newest ?? o.session ?? crypto.randomUUID()
-    if ((await g.get([input]))[0]) return { task, session, input }
-    if (!newest) await started(session, by, space)
-    let carried = await carrying(session, held, space, o)
-    // The task, its link and its session's channel are one commit, so the
-    // task review never reads a repair as open work.
-    await g.apply([
-      old ? { entity: { eid: task }, completed: null, cancelled: null } : {
-        entity: { eid: task },
-        task: {},
-        doc: taskText(text),
-        filed: { project: space.eid },
-        $actor: { by },
-      },
-      ...newest ? [] : [{
-        entity: { eid: crypto.randomUUID() },
-        edge: { from: task, to: session },
-        contains: {},
-      }],
-      carried,
-    ], { trusted: true })
-    let [row] = await g.get([task])
-    let handoff = o.channel == HANDOFF
-    let root = handoff ? await rootAt(store, space.eid, held.person) : ''
-    if (root && !await conversed(store, root)) {
-      await started(root, held.person, space)
-      await g.apply([await carrying(root, held, space, {}, true)], {
-        trusted: true,
-      })
-    }
-    await take(
-      g,
-      words(
-        session,
-        id,
-        newest || handoff ? text : JSON.stringify({ task: row }),
-        by,
-        o,
-      ),
-      [
-        carried,
-        ...root
-          ? [
-            { entity: { eid: id }, operator_request: { session } },
-            handoffNote(
-              root,
-              id,
-              by,
-              `[Handoff from ${o.from}](${
-                chatPath(space.slug, task)
-              }).\n\n${text}`,
-            ),
-          ]
-          : [],
-        ...old
-          ? [{
-            entity: { eid: derivedEid('operator-comment|' + input) },
-            comment: { target: task },
-            doc: { body: text },
-            $actor: { by },
-          }]
-          : [],
-      ],
-      { trusted: true },
+    let using = readying(held, space, o.model, o.provider).then((m) =>
+      usingOf(m.model, m.provider)
     )
-    options.tell?.(session)
-    return { task, session, input }
+    using.catch(() => {})
+    return {
+      session,
+      using,
+      give: async (words, { files = [], with: more } = {}) => {
+        let { by, body, channel } = words
+        let id = words.id ?? words.item ?? crypto.randomUUID()
+        let input = inputOf(id)
+        if ((await g.get([input]))[0]) return { input, fresh: false }
+        let selected = await using
+        if (!newest) await started(session, by, space)
+        let carried = await carrying(session, held, space, {
+          files,
+          channel: channel?.name,
+        })
+        // The task, its link and its session's channel are one commit, so the
+        // task review never reads a repair as open work.
+        await g.apply([
+          old ? { entity: { eid: task }, completed: null, cancelled: null } : {
+            entity: { eid: task },
+            task: {},
+            doc: taskText(body),
+            filed: { project: space.eid },
+            $actor: { by },
+          },
+          ...newest ? [] : [{
+            entity: { eid: crypto.randomUUID() },
+            edge: { from: task, to: session },
+            contains: {},
+          }],
+          carried,
+        ], { trusted: true })
+        let [row] = await g.get([task])
+        let handoff = channel?.name == HANDOFF
+        let root = handoff ? await rootAt(store, space.eid, held.person) : ''
+        if (root && !await conversed(store, root)) {
+          await started(root, held.person, space)
+          await g.apply([await carrying(root, held, space, {}, true)], {
+            trusted: true,
+          })
+        }
+        let taken = await take(
+          g,
+          {
+            ...words,
+            id,
+            body: newest || handoff ? body : JSON.stringify({ task: row }),
+            using: selected,
+          },
+          [
+            carried,
+            ...await more ?? [],
+            ...root
+              ? [handoffNote(
+                root,
+                id,
+                by,
+                `[Handoff from ${words.from}](${
+                  chatPath(space.slug, task)
+                }).\n\n${body}`,
+              )]
+              : [],
+            ...old
+              ? [{
+                entity: { eid: derivedEid('operator-comment|' + input) },
+                comment: { target: task },
+                doc: { body },
+                $actor: { by },
+              }]
+              : [],
+          ],
+          { trusted: true },
+        )
+        options.tell?.(session)
+        return taken
+      },
+    }
   }
 
   // A call its talking model hears and speaks goes to the person's
@@ -5148,7 +5108,7 @@ export let operating = (
     reader,
     listening,
     begunWith,
-    ask,
+    tasking,
     conversing,
     note,
     hearing: captioning,
@@ -5189,32 +5149,15 @@ export type Listening = {
 }
 
 export type Asking = {
-  /** Rows written with the words, once the conversation that takes them is
-   * known. */
-  beside?: (session: string) => Bundle[]
   /** The directory seat already read for the person in this space. */
   seat?: Role | null
-  // Who the task and its session are by: the person asking, unless the
-  // Operator started the work itself (a break, unseen.ts `fix`).
-  by?: string
-  // The request the words came in, which makes giving them again a no-op.
-  request?: string
-  // A retry has fresh input in the same request and conversation.
-  input?: string
-  // The task the words carry on; without one they go to the person's
-  // conversation with the Operator (`rootAt`).
-  task?: string
-  // The session a new task starts, for a replay to find.
-  session?: string
   // The existing conversation whose work an answer continues.
   resume?: string
   recordApp?: string
   contentApp?: string
   proposalReview?: string
   files?: File[]
-  // The channel the words came by, and what the model is told before them
-  // of how they came (operator-channels.ts `BY`), which the conversation
-  // leaves out of the person's words.
+  // The channel the words came by.
   channel?: string
   signup?: string
   onboarding?: { email: string | null }
@@ -5222,17 +5165,6 @@ export type Asking = {
   // privileged acts wait for a tap on a link texted to it
   // (operator-approvals.ts).
   confirm?: string
-  // The number that alone vouches for the words, kept on them
-  // (operator-channels.ts `unverifiedOf`).
-  unverified?: string
-  framing?: string
-  /** Writer of injected words, independent of the person whose access applies. */
-  from?: string
-  // That the words may be someone else's (operator-schedules.ts): they are
-  // `heard`, so they steer their turn (@yaks/session `steered`).
-  heard?: boolean
-  // The call whose talking model asked in these words, for the caller.
-  call?: string
   // The model that answers these words, where not the Operator's own (a
   // call's, speech.ts `setupOf`); one its provider does not serve is
   // answered by the Operator's own.
@@ -5301,15 +5233,17 @@ export type Operator = {
     space: Space,
     lines: Bundle[],
   ) => Promise<boolean>
-  /** Words given: the next input of the person's conversation, or on a task
-   * a new task and session or the next input of the task's newest session.
-   * Answers at once with where they went (`task` is '' in a conversation). */
-  ask: (
+  /** Where words worked on as a task go, as {@link Operator.listening} for a
+   * conversation: the task's newest session, or `session` begun on it, with
+   * the task made where there is none. */
+  tasking: (
     held: Asker,
     space: Space,
-    args: Args,
-    o?: Asking,
-  ) => Promise<{ task: string; session: string; input: string }>
+    o: Pick<Asking, 'channel' | 'model' | 'provider'> & {
+      task: string
+      session?: string
+    },
+  ) => Promise<Listening>
   /** `held`'s one conversation in `space`, for a line that starts no turn:
    * where it has not begun, it is, and `fresh` is the row to write with the
    * line. */

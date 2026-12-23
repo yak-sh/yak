@@ -10,7 +10,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { owns } from './operator-access.ts'
-import { askedOf } from './operator-arrival.ts'
+import { arriving, askedOf } from './operator-arrival.ts'
 import { CONTENT_CHAT } from './operator-panel.ts'
 import { requestAnswer } from './operator-record.ts'
 import type { Retried, RetryFrom } from './operator-retry.ts'
@@ -68,7 +68,8 @@ export let retried = async (
     ? last.entity.eid
     : undefined
   if (!row.failed && !retry) return standing(row, last)
-  let kept = row.operator_arrival ? 'operator_arrival' : 'operator_request'
+  // An older request is taken in by the arrival it is given here.
+  let older = row.operator_arrival ? undefined : arriving(row, retry)
   let [told] = await store.g.get([derivedEid('operator-answer|' + id)])
   try {
     await store.g.apply([
@@ -76,17 +77,16 @@ export let retried = async (
         entity: row.entity,
         failed: null,
         content: null,
-        ...retry ? { [kept]: { retry } } : {},
+        ...older ?? (retry ? { operator_arrival: { retry } } : {}),
         $was: {
           failed: { at: token(comp(row, 'failed')?.at) },
-          [kept]: { retry: token(requested.retry) },
+          operator_arrival: older
+            ? { channel: token(null) }
+            : { retry: token(requested.retry) },
         },
       },
       ...told ? [{ entity: told.entity, $delete: true as const }] : [],
-      effectInvocation(
-        row.operator_arrival ? 'operator_arrive' : 'operator_receive',
-        id,
-      ),
+      ...older ? [] : [effectInvocation('operator_arrive', id)],
     ], { trusted: true })
   } catch (error) {
     // Another retry of it landed first.

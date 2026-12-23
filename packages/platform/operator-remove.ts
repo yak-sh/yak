@@ -27,6 +27,7 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
       ...await g.read(line`.operator_request.about=${eid}`),
       ...await g.read(line`.operator_request.task=${eid}`),
       ...await g.read(line`.operator_arrival.about=${eid}`),
+      ...await g.read(line`.operator_arrival.task=${eid}`),
       ...await g.read(line`.call.source=${eid}`),
       ...await g.read(line`.result.call=${eid}`),
       ...await g.read(line`.output.source=${eid}`),

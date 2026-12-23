@@ -887,13 +887,13 @@ export let fixesIn = async (
       q`.operator_request.person=${person}&.operator_request.channel!=error&!failed&.created.at>${since}${
         sub(RECENT)
       }`,
-      q`.operator_item.person=${person}&.operator_arrival&!failed&.created.at>${since}${
+      q`.operator_item.person=${person}&.operator_arrival.channel!=error&!failed&.created.at>${since}${
         sub(ARRIVED)
       }${sub(RECENT)}`,
     ],
   )
   return rows.flatMap((row): Fix[] =>
-    row.operator_answer || gathering(row) ? [] : [{
+    row.operator_answer ? [] : [{
       request: row.entity.eid,
       at: String(comp(row, 'created')!.at),
       working: true,
@@ -922,13 +922,9 @@ let firstLine = (request: Bundle) =>
   String(comp(request, 'doc')?.body ?? '').split('\n')[0].slice(0, 80) ||
   'A request'
 
-// One still gathering its events (operator-event.ts) has started nothing.
-let gathering = (request: Bundle) => !!cameOf(request)?.after
-
 let taken = (requests: Bundle[]) =>
   requests.filter((r) =>
-    !gathering(r) && !cameOf(r)?.session &&
-    !comp(r, 'operator_answer')?.task
+    !cameOf(r)?.session && !comp(r, 'operator_answer')?.task
   )
 
 // A conversation, a task or a request as its work is listed, standing as

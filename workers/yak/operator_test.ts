@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { line as ql } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -452,7 +453,7 @@ let steerer = operate(
     steering.push(req)
     if (steering.length == 1) {
       mid = await frameOf(steered, given!.session)
-      await steerer.ask(roundsHeld, roundsSpace, {
+      await askOperator(steerer, roundsHeld, roundsSpace, {
         task: given!.task,
         say: 'Make it Friday instead.',
       })
@@ -468,7 +469,7 @@ let steerer = operate(
     }
   }),
 )
-given = await steerer.ask(roundsHeld, roundsSpace, {
+given = await askOperator(steerer, roundsHeld, roundsSpace, {
   say: 'Post the meeting.',
 }, { task: crypto.randomUUID() })
 let before = steering.length
@@ -520,7 +521,7 @@ let painter = operate(toolSteered, roundsPlatform, {
     description: 'Paint the app in the colors given.',
     parameters: { type: 'object', properties: { colors: { type: 'string' } } },
     run: async () => {
-      await painter.ask(roundsHeld, roundsSpace, {
+      await askOperator(painter, roundsHeld, roundsSpace, {
         task: toolGiven!.task,
         say: 'No, warmer colors.',
       })
@@ -528,7 +529,7 @@ let painter = operate(toolSteered, roundsPlatform, {
     },
   }],
 })
-toolGiven = await painter.ask(roundsHeld, roundsSpace, {
+toolGiven = await askOperator(painter, roundsHeld, roundsSpace, {
   say: 'Paint the notices app.',
 }, { task: crypto.randomUUID() })
 await drain(toolSteered)
@@ -567,7 +568,7 @@ let halter = operate(
     }
   }),
 )
-begun = await halter.ask(roundsHeld, roundsSpace, {
+begun = await askOperator(halter, roundsHeld, roundsSpace, {
   say: 'Look at every app.',
 }, { task: crypto.randomUUID() })
 await drain(halted)
@@ -639,7 +640,9 @@ let dying = operate(resetting, roundsPlatform, {
   }),
   typing: (_, text) => void shown.push(text),
 })
-let cut = await dying.ask(roundsHeld, roundsSpace, { say: 'Set the icon.' })
+let cut = await askOperator(dying, roundsHeld, roundsSpace, {
+  say: 'Set the icon.',
+})
 void drain(resetting)
 await until(() => shown.length)
 let incarnation = operatorMemory(resetting.storage)
@@ -696,7 +699,7 @@ let beforeReset = operate(acknowledged, roundsPlatform, {
   ...resumeOptions,
   typing: () => seenPart.resolve(),
 })
-let originalTurn = await beforeReset.ask(roundsHeld, roundsSpace, {
+let originalTurn = await askOperator(beforeReset, roundsHeld, roundsSpace, {
   say: 'Set the icon.',
 })
 void drain(acknowledged)
@@ -752,7 +755,7 @@ let cutOff = async (finished: boolean) => {
       return new Promise(() => {})
     }),
   })
-  let stalled = await frozen.ask(roundsHeld, roundsSpace, {
+  let stalled = await askOperator(frozen, roundsHeld, roundsSpace, {
     say: 'Preview it.',
   })
   void drain(hung)
@@ -939,7 +942,9 @@ let holder = operate(
     })
   }),
 )
-let opened = await holder.ask(roundsHeld, roundsSpace, { say: 'Hello.' })
+let opened = await askOperator(holder, roundsHeld, roundsSpace, {
+  say: 'Hello.',
+})
 await drain(heldBack)
 let started = crypto.randomUUID()
 await heldBack.g.apply([
@@ -1064,7 +1069,9 @@ test('a turn that reaches a trashed space finishes without filing a defect or re
       throw new Error('the model should never be called')
     }),
   )
-  let { session } = await op.ask(held, space, { say: 'Check my apps.' })
+  let { session } = await askOperator(op, held, space, {
+    say: 'Check my apps.',
+  })
   await trashSpace(env, dir, space, held)
   let reports: unknown[] = []
   await within(

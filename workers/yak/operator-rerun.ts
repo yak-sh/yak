@@ -20,7 +20,6 @@
 import { line as q } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { enqueue } from '@yaks/effects'
 import { steered, topOf, transcript } from '@yaks/session'
 import type { Explanation } from '@yaks/tracker/resolution'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -90,7 +89,6 @@ export let rerun = async (
         title: 'Taken up again: yaks.app fixed what stopped it',
         heard: steered(lines, request.person),
       })
-      await enqueue(store.g, 'operator_receive', id)
       made.push(id)
     }
     await store.g.apply([{ entity: { eid: session }, stalled: null }], {

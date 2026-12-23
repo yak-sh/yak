@@ -17,7 +17,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { handleChannels, receive } from './operator-channels.ts'
+import { handleChannels } from './operator-channels.ts'
 import { notesOf } from './operator-calls.ts'
 import { notification } from '@yaks/platform/operator-updates'
 import { seenBy } from '@yaks/platform/operator-access'
@@ -76,7 +76,7 @@ test("a phone call's notes are a doc of the caller's, found by their search, whi
   ])
   let [asked] = await store.g.get([String(comp(doc, 'output')?.source)])
   let [began] = await store.g.get([
-    String(comp(asked, 'operator_request')?.about),
+    String(comp(asked, 'operator_arrival')?.about),
   ])
   equal(comp(began, 'operator_call'), {
     call: 'c1',
@@ -131,13 +131,14 @@ test('notes kept only as an Update are moved into a doc it points to, once', asy
   // As they were written before: the request, its answer, and the notice
   // holding the notes, a phone call's to the caller and a room's to all.
   let kept = async (to: string, title: string) => {
-    let request = await receive(store, {
-      space: space.eid,
-      person,
-      channel: 'notes',
-    }, 'Ann: The barn opens Friday.')
+    let request = crypto.randomUUID()
     let answer = crypto.randomUUID()
     await store.g.apply([
+      {
+        entity: { eid: request },
+        operator_request: { space: space.eid, person, channel: 'notes' },
+        doc: { body: 'Ann: The barn opens Friday.' },
+      },
       {
         entity: { eid: answer },
         operator_answer: { request, text: NOTES },

@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { retried } from '@yaks/platform/operator-retried'
 import { retryOf } from '@yaks/platform/operator-retry'
 import { line as ql } from '@yaks/query'
@@ -235,7 +236,7 @@ let duplicate = await receive(
 )
 await drain(f.store)
 // The intake of the same request again, as a retried effect gives it.
-await operator.ask(f.held, f.space, { say: 'Post the notice.' }, {
+await askOperator(operator, f.held, f.space, { say: 'Post the notice.' }, {
   request: id,
 })
 await drain(f.store)

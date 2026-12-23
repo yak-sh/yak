@@ -399,7 +399,7 @@ export let operatorActivity = async (
         line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
       ),
       g.read(
-        line`.operator_item.person=${person}&.operator_arrival.channel=texted&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
+        line`.operator_item.person=${person}&.operator_arrival.channel=texted,fixed&.order=-created.at&.limit=12&.fields=operator_arrival,doc,created.at,failed`,
       ),
       g.read(
         line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,

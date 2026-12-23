@@ -2,6 +2,7 @@
 // a space with a tunnel, and chose their machine, is answered by the machine
 // behind it, through a stub gateway, and everyone else in the space by the
 // hosted model.
+import { askOperator } from './operator-testing.ts'
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -171,17 +172,17 @@ let preference =
   'Ancestry profile tabs use the kit and keep keyboard navigation.'
 let familyStore = operatorMemory()
 let familyOperator = operating(familyStore, env, paid)
-await familyOperator.ask({ person: jeff }, family, { say: preference })
+await askOperator(familyOperator, { person: jeff }, family, { say: preference })
 await drain(familyStore)
 
 // One turn: what the machine and the hosted model were asked, the model its
 // input names, what it was answered, and what its entries cost the space.
 let turn = async (
   person: string,
-  o: Parameters<typeof operator.ask>[3] = {},
+  o: Parameters<typeof askOperator>[4] = {},
 ) => {
   box.length = hosted.length = 0
-  let out = await operator.ask({ person }, space, { say: 'Hello' }, o)
+  let out = await askOperator(operator, { person }, space, { say: 'Hello' }, o)
   await drain(store)
   let entries = await transcript(store.g, out.session)
   let mine = entries.slice(entries.findIndex((b) => b.entity.eid == out.input))

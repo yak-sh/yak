@@ -2,6 +2,7 @@
 // platform's base persona in the directory, with the space's own worn on it,
 // then where it is. An edit to the base reaches the turns after BASE_HELD,
 // once the turn that found it stale has read it again behind its answer.
+import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -67,7 +68,7 @@ let operator = operating(store, env, {
 })
 let held = { person: owner }
 let said = async (say: string, task?: string) => {
-  await operator.ask(held, space, { say }, { task })
+  await askOperator(operator, held, space, { say }, { task })
   await drain(store)
   return asked.at(-1)!
 }
@@ -97,7 +98,13 @@ let otherOperator = operating(otherStore, env, {
   }),
   name: 'claude-sonnet-5-5',
 })
-await otherOperator.ask({ person: otherOwner }, other, { say: 'Hi' }, {})
+await askOperator(
+  otherOperator,
+  { person: otherOwner },
+  other,
+  { say: 'Hi' },
+  {},
+)
 await drain(otherStore)
 let otherAsk = asked.at(-1)!
 await meta(env).apply([{
@@ -327,7 +334,9 @@ test("a stranger's helper opens its Reads, graph_show on one points to read_open
     }),
     name: 'claude-sonnet-5-5',
   })
-  await helper.ask({ person: crypto.randomUUID() }, space, { say: 'Hi' }, {})
+  await askOperator(helper, { person: crypto.randomUUID() }, space, {
+    say: 'Hi',
+  }, {})
   await drain(store)
   assert(seen[0].tools.some((t) => t.name == 'read_open'))
   let told = JSON.stringify(seen.at(-1)!.items)

@@ -35,9 +35,10 @@ let [
   request,
   pending,
   repair,
+  olderRepair,
   unknown,
   made,
-] = Array.from({ length: 12 }, () => crypto.randomUUID())
+] = Array.from({ length: 13 }, () => crypto.randomUUID())
 let who = (person: string): Held => ({ person, space, role: 'owner' })
 // Deliberately not rootOf(space, ada): the stored owner determines access.
 let secret = 'My private appointment'
@@ -70,6 +71,13 @@ await store.g.apply([
   })),
   {
     entity: { eid: repair },
+    operator_item: { person: ada },
+    operator_arrival: { channel: 'error' },
+    doc: { title: secret, body: secret },
+  },
+  // One kept before repairs were items.
+  {
+    entity: { eid: olderRepair },
     operator_request: { person: ada, space, channel: 'error' },
     doc: { title: secret, body: secret },
   },
@@ -161,9 +169,11 @@ for (
 
 test('a repair request stays with the Operator even when the member owns the session', async () => {
   let listed = await read(ada, 'work')
-  assertEquals(JSON.stringify(listed.body).includes(repair), false)
-  assertEquals((await read(ada, 'conversation', { open: repair })).status, 404)
-  assertEquals((await chatPage(env, at, who(ada), repair)).status, 404)
+  for (let open of [repair, olderRepair]) {
+    assertEquals(JSON.stringify(listed.body).includes(open), false)
+    assertEquals((await read(ada, 'conversation', { open })).status, 404)
+    assertEquals((await chatPage(env, at, who(ada), open)).status, 404)
+  }
 })
 
 test('a derived conversation id does not override its stored owner or space', async () => {
@@ -232,36 +242,43 @@ test('the Dashboard shows only the member’s own pending requests, excluding au
   assertEquals(await fixes(ada, unknown), [])
 })
 
-test('only a repair underway in the space counts, even for a different member', async () => {
-  let ids = [request, repair, unknown]
-  let working = async () => (await read(bea, 'repairs', { ids })).body
-  assertEquals(await working(), [])
-  let ask = crypto.randomUUID(), session = crypto.randomUUID()
-  let write = (rows: Bundle[]) => store.g.apply(rows, { trusted: true })
-  await write([
-    { entity: { eid: session }, session: {} },
-    { entity: { eid: repair }, operator_request: { session } },
-    { entity: { eid: ask }, entry: { session }, ask: {} },
-  ])
-  assertEquals(await working(), [repair])
-  await write([{
-    entity: { eid: ask },
-    provisional: { resume_on: 'funds' },
-  }])
-  assertEquals(await working(), [])
-  await write([
-    { entity: { eid: ask }, provisional: null },
-    { entity: { eid: session }, session: { ended: true } },
-  ])
-  assertEquals(await working(), [])
-  await write([{ entity: { eid: session }, session: { ended: null } }])
-  assertEquals(await working(), [repair])
-  await write([{
-    entity: { eid: crypto.randomUUID() },
-    operator_answer: { request: repair, text: secret },
-  }])
-  assertEquals(await working(), [])
-})
+for (
+  let [kept, repairing, word] of [
+    ['an item', repair, 'operator_arrival'],
+    ['an older request', olderRepair, 'operator_request'],
+  ]
+) {
+  test(`only a repair underway in the space counts, even for a different member: ${kept}`, async () => {
+    let ids = [request, repairing, unknown]
+    let working = async () => (await read(bea, 'repairs', { ids })).body
+    assertEquals(await working(), [])
+    let ask = crypto.randomUUID(), session = crypto.randomUUID()
+    let write = (rows: Bundle[]) => store.g.apply(rows, { trusted: true })
+    await write([
+      { entity: { eid: session }, session: {} },
+      { entity: { eid: repairing }, [word]: { session } },
+      { entity: { eid: ask }, entry: { session }, ask: {} },
+    ])
+    assertEquals(await working(), [repairing])
+    await write([{
+      entity: { eid: ask },
+      provisional: { resume_on: 'funds' },
+    }])
+    assertEquals(await working(), [])
+    await write([
+      { entity: { eid: ask }, provisional: null },
+      { entity: { eid: session }, session: { ended: true } },
+    ])
+    assertEquals(await working(), [])
+    await write([{ entity: { eid: session }, session: { ended: null } }])
+    assertEquals(await working(), [repairing])
+    await write([{
+      entity: { eid: crypto.randomUUID() },
+      operator_answer: { request: repairing, text: secret },
+    }])
+    assertEquals(await working(), [])
+  })
+}
 
 let draft = (
   person: string,

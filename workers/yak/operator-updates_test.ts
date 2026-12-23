@@ -244,7 +244,7 @@ test('a repair asks for help in Updates without exposing its report or linking t
     call('task_update', { status: 'done' }),
     said('Fixed print.ts; app_deploy answered 200.'),
   )
-  let request = await receive(store, {
+  await receive(store, {
     space: eid,
     person: ada,
     channel: 'error',
@@ -271,11 +271,18 @@ test('a repair asks for help in Updates without exposing its report or linking t
   let [task] = await store.g.get([breakTask(app)])
   assertEquals((task?.task as { status?: string } | undefined)?.status, 'done')
   // Older versions also wrote the entire report into Updates.
-  await store.g.apply([notification({
-    to: ada,
-    words: 'print.ts:32 Error: connection refused',
-    id: request,
-  })], { trusted: true })
+  let request = crypto.randomUUID()
+  await store.g.apply([
+    {
+      entity: { eid: request },
+      operator_request: { space: eid, person: ada, channel: 'error', app },
+    },
+    notification({
+      to: ada,
+      words: 'print.ts:32 Error: connection refused',
+      id: request,
+    }),
+  ], { trusted: true })
   let all = (await read(ada)).updates
   let help = all.find((u) => u.subject == 'Recipes needs your help')!
   assertEquals(
@@ -558,13 +565,13 @@ let cards = async (dismissed = false) => {
 }
 
 test('Updates hold only what was written to the person: no task state and no run report', async () => {
-  let report = await receive(
-    store,
-    { space: eid, person: ada, channel: 'wake' },
-    'Check the club',
-  )
-  await service.drain()
+  let report = crypto.randomUUID()
   await store.g.apply([
+    {
+      entity: { eid: report },
+      operator_request: { space: eid, person: ada, channel: 'wake' },
+      doc: { body: 'Check the club' },
+    },
     {
       entity: { eid: crypto.randomUUID() },
       task: {},

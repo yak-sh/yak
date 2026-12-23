@@ -72,7 +72,7 @@ export let intakeFailure = (
 export let intakeRuns = async (g: Graph, ids: string[]) => {
   let rows = await chatPart('intake progress', () =>
     g.read(
-      line`.effect.target=${ids}&.effect.handler=operator_receive,operator_arrive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
+      line`.effect.target=${ids}&.effect.handler=operator_arrive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
     ), [])
   return new Map(rows.map((b) => {
     let run = part(b, 'effect')!

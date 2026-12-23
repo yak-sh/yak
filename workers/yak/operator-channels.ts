@@ -25,7 +25,6 @@ import { owns } from '@yaks/platform/operator-access'
 import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
 import {
   arrivalOf,
-  ARRIVING,
   askedOf,
   PROPOSAL_REVIEW,
   TEXTED,
@@ -178,9 +177,6 @@ export let readAsText = (file: Pick<File, 'name' | 'mime'>) =>
   !file.mime.startsWith('image/') &&
   (supported(file.name, file.mime) || file.mime.startsWith('text/'))
 export type Request = {
-  /** What it gathers, and when its turn may start (operator-event.ts). */
-  gather?: string
-  after?: string
   space: string
   person: string
   channel: string
@@ -392,9 +388,9 @@ export let fileText = async (env: Env, space: Space, file: File) => {
   return 'The original is kept, but this file format cannot be read. Ask the sender for a PDF, image, or text file.'
 }
 
-/** Save words for an effect to give to their conversation: `operator_arrive`
- * where they are a person's (@yaks/platform/operator-arrival), else
- * `operator_receive`. The same `id` again saves nothing. */
+/** Save words as an item for the `operator_arrive` effect to give to their
+ * conversation (@yaks/platform/operator-arrival). The same `id` again saves
+ * nothing. */
 export let receive = async (
   store: Store,
   request: Request,
@@ -423,14 +419,12 @@ export let receive = async (
   if (!text.trim() && !request.files?.length) {
     throw refuse('arguments', 'Say what you want done or attach a document.')
   }
-  let arrives = ARRIVING.has(request.channel)
-  let kept = arrives ? 'operator_arrival' : 'operator_request'
-  if (arrives) spacedAt(store, request.space)
+  spacedAt(store, request.space)
   try {
     await store.g.apply([
       {
         entity: { eid: id },
-        ...arrives ? arrivalOf(request) : { operator_request: request },
+        ...arrivalOf(request),
         ...replyMark(options.replyTo),
         doc: {
           title: options.title ?? text.split('\n')[0].slice(0, 160),
@@ -439,7 +433,9 @@ export let receive = async (
         ...(options.mail ? { mail: options.mail } : {}),
         ...options.heard ? { heard: {} } : {},
         ...options.withholds ? { withholds: options.withholds } : {},
-        ...options.first ? { $was: { [kept]: { channel: null } } } : {},
+        ...options.first
+          ? { $was: { operator_arrival: { channel: null } } }
+          : {},
       },
       ...attachmentRows(id, (request.files ?? []).map(attachedOf)),
       ...options.also ?? [],
@@ -448,7 +444,7 @@ export let receive = async (
   } catch (error) {
     if (
       !(options.first && error instanceof Stale && error.eid == id &&
-        error.comp == kept)
+        error.comp == 'operator_arrival')
     ) throw error
   }
   return id
@@ -507,8 +503,8 @@ export let SUPPORT_CHANNEL = 'support'
  * ({@link hear}): email, a letter from someone who does not write in the
  * space, each chat platform (chat.ts), and what the person's machine and
  * yaks.app itself tell. The platform's other words are given where they arise
- * ({@link giving}); the rest keep a request that `operator_receive` takes in,
- * until each moves. */
+ * ({@link giving}); the rest are saved first ({@link receive}), for the
+ * `operator_arrive` effect to take in. */
 export let TAKING = new Set([
   'email',
   'letter',
@@ -2204,7 +2200,7 @@ let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
   if (request.channel != 'chat' || request.app || request.resume) return
   // A request, from before words were saved as they arrive, is the older.
   let [first] = await g.read(
-    line`.operator_request.channel=chat&!operator_request.app&!operator_request.resume&.order=created.at&.limit=1&.fields=operator_request,failed,build_slot`,
+    line`.operator_request.channel=chat&!operator_request.app&!operator_request.resume&.order=created.at&.limit=1&.fields=operator_request,operator_arrival,failed,build_slot`,
   )
   if (!first) {
     ;[first] = await g.read(
@@ -2255,8 +2251,8 @@ export let handleChannels = (
     ]
     return withheld.length ? { ...request, withheld } : request
   }
-  // Words saved at their door, given to their conversation: an older request,
-  // or an item that arrived, whose session is kept in its input's commit.
+  // Words saved at their door, given to their conversation, which their item
+  // keeps in the commit that takes them in.
   let takeIn = async (
     row: Bundle,
     request: Request,
@@ -2325,12 +2321,11 @@ export let handleChannels = (
         )
         return
       }
-      if (row.operator_arrival) {
-        let sent = await attachedTo(g, [row.entity.eid])
-        request = {
-          ...request,
-          files: sent.get(row.entity.eid)?.map((f) => keptOf(space, f)),
-        }
+      let sent = await attachedTo(g, [row.entity.eid])
+      request = {
+        ...request,
+        files: sent.get(row.entity.eid)?.map((f) => keptOf(space, f)) ??
+          request.files,
       }
       let role = access.administrative ? 'owner' as const : access.role ?? null
       if (request.channel == HANDOFF && role != 'owner') {
@@ -2426,6 +2421,12 @@ export let handleChannels = (
             (BY[request.channel]?.(request, row.entity.eid, subject) ?? ''),
         )
       let body = String(part<Comp>(row, 'doc')?.body ?? '')
+      if (request.channel == HANDOFF && request.task) {
+        let [held] = await g.get([request.task], ['task'])
+        if (!held?.task) {
+          throw refuse('missing', `no operator task ${request.task}`)
+        }
+      }
       let resume = await resumed(
         operator.store,
         request,
@@ -2439,45 +2440,49 @@ export let handleChannels = (
         )
       }
       let starting = Date.now()
-      let { value: given, stages } = await timed(() =>
-        operator.ask(
-          {
-            person: request.person,
-            administrative: access.administrative,
-            withholds: row.withholds as Withholds | undefined,
-          },
-          space,
-          {
-            say: body,
-            ...request.channel == HANDOFF && request.task ? { task } : {},
-          },
-          {
+      let { value: given, stages } = await timed(async () => {
+        let id = request.retry ?? row.entity.eid
+        let [kept] = reached(
+          'admit_kept',
+          await g.get([inputOf(id)], ['entry']),
+        )
+        let session = part<Comp | undefined>(kept, 'entry')?.session
+        if (typeof session == 'string') {
+          // An older request's input could go in without its session kept.
+          if (!part<Comp | undefined>(row, 'operator_arrival')?.session) {
+            await g.apply([{
+              entity: row.entity,
+              operator_arrival: { session },
+            }], { trusted: true })
+          }
+          return { session }
+        }
+        let held = {
+          person: request.person,
+          administrative: access.administrative,
+          withholds: row.withholds as Withholds | undefined,
+        }
+        let model = {
+          channel: request.channel,
+          ...request.model ? { model: request.model } : {},
+          ...request.provider ? { provider: request.provider } : {},
+        }
+        let open = task
+          ? await operator.tasking(held, space, {
+            ...model,
+            task,
+            session: derivedEid('operator-session|' + row.entity.eid),
+          })
+          : await operator.listening(held, space, {
+            ...model,
             ...person == request.person ? { seat: role } : {},
             ...access.own && !access.administrative &&
                 person == request.person &&
                 (request.signup ||
                   ['chat', 'email', 'text'].includes(request.channel)) &&
                 !request.app && !request.stepped && !request.rebuild
-              ? {
-                onboarding: { email: access.email ?? null },
-              }
+              ? { onboarding: { email: access.email ?? null } }
               : {},
-            request: row.entity.eid,
-            input: request.retry,
-            ...row.operator_arrival
-              ? {
-                beside: (session: string) => [{
-                  entity: row.entity,
-                  operator_arrival: { session },
-                  // Whom the Operator was told its answer is kept from.
-                  ...request.withheld
-                    ? { operator_group: { withheld: request.withheld } }
-                    : {},
-                }],
-              }
-              : {},
-            task,
-            session: derivedEid('operator-session|' + row.entity.eid),
             ...request.resume &&
                 (request.channel == PAGE || request.channel == 'chat' ||
                   contentApp)
@@ -2491,31 +2496,57 @@ export let handleChannels = (
               ? { resume }
               : {},
             ...contentApp ? { contentApp, proposalReview } : {},
-            files,
-            channel: request.channel,
             ...request.channel == 'signup' ? { signup: request.address } : {},
             ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
-            ...unverifiedOf(request)
-              ? { unverified: unverifiedOf(request) }
+          })
+        let from = FROM[request.channel]?.(request)
+        let unverified = unverifiedOf(request)
+        await open.give({
+          session: open.session,
+          id,
+          item: row.entity.eid,
+          body,
+          source: '',
+          // Nobody asked for a break's fix, nor raised what another
+          // conversation did: the Operator did. In a shared conversation, the
+          // input is its speaker's.
+          by: request.channel == HANDOFF
+            ? request.from_space!
+            : SYSTEM_CHANNELS.has(request.channel)
+            ? space.eid
+            : writerOf(request),
+          ...from ? { from } : {},
+          channel: channelOf(request.channel, framing),
+          files: files.map(attachedOf),
+          system: SYSTEM_CHANNELS.has(request.channel),
+          with: {
+            ...request.call
+              ? { operator_call: { call: request.call, asked: true } }
               : {},
-            framing,
-            from: FROM[request.channel]?.(request),
-            ...row.heard ? { heard: true } : {},
-            ...request.call ? { call: request.call } : {},
-            ...request.model ? { model: request.model } : {},
-            ...request.provider ? { provider: request.provider } : {},
-            // In a shared conversation, keep the input as its speaker's.
-            ...request.writer ? { by: request.writer } : {},
-            // Nobody asked for a break's fix, nor raised what another
-            // conversation did: the Operator did.
-            ...request.channel == HANDOFF
-              ? { by: request.from_space }
-              : SYSTEM_CHANNELS.has(request.channel)
-              ? { by: space.eid }
-              : {},
+            ...unverified ? { unverified: { number: unverified } } : {},
+            ...row.heard ? { heard: {} } : {},
           },
-        )
-      )
+        }, {
+          files,
+          said: body,
+          turn: row.entity.eid,
+          with: Promise.resolve([{
+            entity: row.entity,
+            // Its channel again, so whoever watches repairs hears one begin
+            // (operator-api.ts).
+            operator_arrival: {
+              channel: request.channel,
+              session: open.session,
+            },
+            // Whom the Operator was told its answer is kept from.
+            ...request.withheld
+              ? { operator_group: { withheld: request.withheld } }
+              : {},
+          }]),
+        })
+        reached('admit_taken', null)
+        return { session: open.session }
+      })
       let stored = turnAt(row)
       let turn = {
         turn: row.entity.eid,
@@ -2547,13 +2578,6 @@ export let handleChannels = (
           }]
           : [],
       )
-      // Its answers are written as its turns end (operator.ts `answered`).
-      if (request.channel != HANDOFF && !row.operator_arrival) {
-        await g.apply([{
-          entity: row.entity,
-          operator_request: { ...request, session: given.session },
-        }], { trusted: true })
-      }
     } catch (error) {
       let failure = intakeFailure(row, request, attempt, error, task)
       await g.apply(failure, { trusted: true })
@@ -2672,28 +2696,13 @@ export let handleChannels = (
       }
       await operator.scheduled(row, at)
     },
-    operator_receive: async (event, _g, _mark, attempt) => {
-      let [row] = await g.get([event.entity.eid])
-      // A gathering request waits for the rest of its events, then takes no
-      // more of them (@yaks/platform/operator-event).
-      let after = part<Request>(row, 'operator_request').after
-      if (after) {
-        let wait = Date.parse(after) - (env.CLOCK ?? system).now()
-        if (wait > 0 && attempt?.defer) return await attempt.defer(wait)
-        await g.apply([{
-          entity: row.entity,
-          operator_request: { after: null },
-        }], { trusted: true })
-        ;[row] = await g.get([event.entity.eid])
-      }
-      let request = part<Request>(row, 'operator_request')
-      await takeIn(row, request, attempt)
-    },
     operator_arrive: async (event, _g, _mark, attempt) => {
       let [row] = await g.get([event.entity.eid])
-      let space = await spaceOf(operator.store)
+      let request = askedOf(row) as Request
+      // An older request names its space; an item keeps none.
+      let space = request.space ?? await spaceOf(operator.store)
       if (!space) throw new Error('This Operator store holds no space')
-      await takeIn(row, { ...askedOf(row) as Request, space }, attempt)
+      await takeIn(row, { ...request, space }, attempt)
     },
     // The Operator's name, set on its persona by its people or itself, is
     // copied to its space's directory row, which the platform reads it off,
@@ -2741,7 +2750,10 @@ export let handleChannels = (
       if (!row?.operator_answer || row.delivered) return
       let answer = part<Answer>(row, 'operator_answer')
       let [asked] = await g.get([answer.request!])
-      let request = part<Request>(asked, 'operator_request')
+      let request = askedOf(asked) as Request
+      let space = request.space ?? await spaceOf(operator.store)
+      if (!space) throw new Error('This Operator store holds no space')
+      request = { ...request, space }
       let silent = passes(answer.text)
       let { sendHandoffReport } = await import('./operator-handoff.ts')
       await sendHandoffReport(env, request, {

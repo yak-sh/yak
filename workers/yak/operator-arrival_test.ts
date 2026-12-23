@@ -15,6 +15,7 @@ import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels, receive, type Request } from './operator-channels.ts'
 import { answering, fixesIn } from './operator-host.ts'
+import { effectInvocation } from '@yaks/effects'
 import type { Ctx } from './tools.ts'
 import { meta } from './speaks.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -96,11 +97,12 @@ await store.g.apply([{
   entity: { eid: old },
   operator_request: { space, person, channel: 'chat' },
   doc: { body: 'Queued before the deploy' },
-}], { trusted: true })
+}, effectInvocation('operator_receive', old)], { trusted: true })
 await drain(store)
 
 test('a request queued by older code is still taken in and answered', async () => {
   equal(await answerOf(old), 'Done.')
+  equal(await store.g.read('.effect.handler=operator_receive'), [])
   equal(
     (await store.g.read(line`.operator_request&.fields=entity.eid`))
       .map((b) => b.entity.eid),
@@ -234,11 +236,12 @@ for (let [channel, door] of Object.entries(DOORS)) {
 
 test('a text queued as a request by older code is still answered', async () => {
   sent = []
+  let eid = crypto.randomUUID()
   await phoned.g.apply([{
-    entity: { eid: crypto.randomUUID() },
+    entity: { eid },
     operator_request: { space, person, channel: 'text', ...came },
     doc: { body: 'Sent before the deploy' },
-  }], { trusted: true })
+  }, effectInvocation('operator_receive', eid)], { trusted: true })
   await drain(phoned)
   equal(sent.map((r) => r.address), [ANN])
 })

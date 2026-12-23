@@ -20,11 +20,11 @@ test('a drain past its slice starts nothing and answers now; the next works on',
   let ran: string[] = []
   let ask = (n: number) => ({
     entity: { eid: crypto.randomUUID() },
-    operator_request: { channel: String(n) },
+    operator_arrival: { channel: String(n) },
   })
   let store = operatorMemory()
   store.fx.handle({
-    operator_receive: async (e) => {
+    operator_arrive: async (e) => {
       let n = Number(e.comp?.channel)
       ran.push(String(n))
       if (n < 3) await store.g.apply([ask(n + 1)], { trusted: true })

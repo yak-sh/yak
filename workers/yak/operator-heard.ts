@@ -5,6 +5,7 @@ import { type Built, conjoin, line, sub, whole } from '@yaks/query'
 import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
+import { askedOf } from '@yaks/platform/operator-arrival'
 import { appNotice } from '@yaks/platform/operator-source'
 import type { Directory } from './directory.ts'
 import type { Reach } from './reach.ts'
@@ -57,11 +58,11 @@ export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
   if (!eids.length) return false
   if (worded(eids)) return true
   let rows = await g.read(
-    line`.entity.eid=${eids}&.fields=created,heard,operator_request.channel,notice,system,channel,content.body`,
+    line`.entity.eid=${eids}&.fields=created,heard,operator_request.channel,operator_arrival.channel,notice,system,channel,content.body`,
   )
   return rows.length < eids.length ||
     rows.some((b) =>
-      b.heard || (b.operator_request as Comp | undefined)?.channel == 'app' ||
+      b.heard || askedOf(b)?.channel == 'app' ||
       appNotice(b, String((b.content as Comp | undefined)?.body ?? ''))
     )
 }

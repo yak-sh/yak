@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -66,10 +67,14 @@ let id = await dir.mint(owner, 'claude', 'Claude', {
 })
 let space = (await dir.at(id))!
 let store = operatorMemory()
-let out = await operating(store, env, { model, name: SOL })
-  .ask({ person: owner }, space, {
+let out = await askOperator(
+  operating(store, env, { model, name: SOL }),
+  { person: owner },
+  space,
+  {
     say: 'The page is broken; fix it.',
-  })
+  },
+)
 await drain(store)
 let [child] = await store.g.read(line`.spawned.parent=${out.session}&*`)
 let entries = async (session: string) =>
@@ -112,7 +117,7 @@ test('a successful report can stay in Activity while a failed helper resumes its
     })
   }, { info: model.info })
   let operator = operating(store, env, { model: answering, name: SOL })
-  let { session } = await operator.ask({ person: owner }, space, {
+  let { session } = await askOperator(operator, { person: owner }, space, {
     say: 'I have work for a helper.',
   })
   let helper = () =>
@@ -272,8 +277,12 @@ let talked = async (refused: boolean) => {
         : model(req),
     { info: model.info },
   )
-  let { session } = await operating(store, env, { model: refusing, name: SOL })
-    .ask({ person: owner }, space, { say: 'The page is broken; fix it.' })
+  let { session } = await askOperator(
+    operating(store, env, { model: refusing, name: SOL }),
+    { person: owner },
+    space,
+    { say: 'The page is broken; fix it.' },
+  )
   await drain(store)
   let { html } = await conversationOf(
     store,
@@ -312,8 +321,12 @@ test("a helper's end is the Operator's step in the conversation, never the perso
 // starting, as Jeff's was under a helper two days done.
 test('a helper stepping long after its start tells its conversation nothing is starting', async () => {
   let store = operatorMemory()
-  let { session } = await operating(store, env, { model, name: SOL })
-    .ask({ person: owner }, space, { say: 'The page is broken; fix it.' })
+  let { session } = await askOperator(
+    operating(store, env, { model, name: SOL }),
+    { person: owner },
+    space,
+    { say: 'The page is broken; fix it.' },
+  )
   await drain(store)
   let [child] = await store.g.read(line`.spawned.parent=${session}&*`)
   await store.g.apply(Array.from({ length: 70 }, (_, i) => ({
@@ -383,8 +396,12 @@ test('the Operator hears helpers refused while it prepares, and answers once', a
     },
     { info: model.info },
   )
-  let { session } = await operating(store, env, { model: three, name: SOL })
-    .ask({ person: owner }, space, { say: 'Fix every app with errors.' })
+  let { session } = await askOperator(
+    operating(store, env, { model: three, name: SOL }),
+    { person: owner },
+    space,
+    { say: 'Fix every app with errors.' },
+  )
   await drain(store)
   assertEquals(
     (await transcript(store.g, session)).flatMap((b) =>

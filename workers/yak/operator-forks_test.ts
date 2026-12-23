@@ -1,3 +1,4 @@
+import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -38,9 +39,14 @@ let operator = operating(
     })
   }),
 )
-let main = await operator.ask({ ...held, administrative: true }, space, {
-  say: 'Remember the blue notebook.',
-})
+let main = await askOperator(
+  operator,
+  { ...held, administrative: true },
+  space,
+  {
+    say: 'Remember the blue notebook.',
+  },
+)
 await drain(store)
 let first = await chatted(operator, held, space, { say: 'Check my notes.' })
 let firstAsk = asked.at(-1)!

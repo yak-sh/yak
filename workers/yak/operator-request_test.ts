@@ -4,6 +4,7 @@
 // `tool_load`), so a tool the platform gains costs every ask a line, not a
 // schema. The ceiling is the estimate compaction uses: four characters a
 // token.
+import { askOperator } from './operator-testing.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Item, Request as Ask } from '@yaks/model'
@@ -183,7 +184,9 @@ test('an Operator ends a turn that keeps repeating the same refused tool call', 
     ),
   )
   let home = (await ctx.dir.at(space))!
-  let { session } = await operator.ask({ person }, home, { say: 'Look it up.' })
+  let { session } = await askOperator(operator, { person }, home, {
+    say: 'Look it up.',
+  })
   await drain(store)
   let rows = await store.g.read(
     line`.entry.session=${session} * .order=entry.seq`,
@@ -216,7 +219,9 @@ test('a new turn gets the person’s latest browser clock and relevant-zone guid
       headers: { [BROWSER_ZONE]: zone },
     })
     await connected(env, person, req)
-    await operator.ask({ person }, space, { say: 'What time is it for me?' })
+    await askOperator(operator, { person }, space, {
+      say: 'What time is it for me?',
+    })
     await drain(store)
     let context = turns.at(-1)?.turnContext?.flatMap((item) =>
       item.kind == 'instruction' && item.text.includes('current local time')

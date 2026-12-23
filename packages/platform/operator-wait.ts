@@ -1,4 +1,5 @@
 import type { Comp, Graph } from '@yaks/graph'
+import { askedOf, newestFirst } from './operator-arrival.ts'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { effectInvocation } from '@yaks/effects'
@@ -30,11 +31,18 @@ export let activeRepairs = async (
   ids: string[],
 ): Promise<string[]> => {
   if (!ids.length) return []
-  let rows = await g.read(
-    line`.entity.eid=${ids} .operator_request.space=${space} .operator_request.channel=error .operator_request.session.session.status=pending,running !failed !operator_answer .fields=operator_request.session`,
+  let rows = newestFirst(
+    ...await Promise.all([
+      g.read(
+        line`.entity.eid=${ids} .operator_request.space=${space} .operator_request.channel=error .operator_request.session.session.status=pending,running !failed !operator_answer .fields=operator_request.session`,
+      ),
+      g.read(
+        line`.entity.eid=${ids} .operator_arrival.channel=error .operator_arrival.session.session.status=pending,running !failed .fields=operator_arrival.session`,
+      ),
+    ]),
   )
   if (!rows.length) return []
-  let sessions = rows.map((b) => String((b.operator_request as Comp).session))
+  let sessions = rows.map((b) => String(askedOf(b)!.session))
   let [answers, waits] = await Promise.all([
     g.read(
       line`.operator_answer.request=${
