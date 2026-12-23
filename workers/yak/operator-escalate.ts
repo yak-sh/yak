@@ -30,6 +30,7 @@ import {
   spawnChild,
   type Tool,
   type ToolContext,
+  topOf,
 } from '@yaks/session'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { proofOf, type Request, SMS } from './operator-channels.ts'
@@ -58,6 +59,9 @@ import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'
 import type { Directory } from './directory.ts'
+import type { Env } from './env.ts'
+import type { Operator } from './operator.ts'
+import { inputOf } from '@yaks/session/intake'
 
 type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
@@ -256,6 +260,26 @@ let copyNamed = async (store: Store, id: string) => {
 let openFrom = async (store: Store, from: string) =>
   (await store.g.read(q`.operator_escalation.from=${from}&*`))
     .filter((b) => !escalationOf(b)!.answered_by && !b.cancelled)
+
+/** The request a session's conversation is answering: the one its newest words
+ * came in, whose page it may ask and whose escalation an approval it asks is
+ * part of. Words that came since by a channel that keeps no request
+ * (operator-channels.ts `hear`) answer none, though an older request is here. */
+export let answeringAt = async (
+  store: Store,
+  session: string,
+): Promise<Request | undefined> => {
+  let [input] = await store.g.read(
+    q`.entry.session=${await topOf(
+      store.g,
+      session,
+    )} .intake !notice .order=-entry.seq .limit=1 .fields=intake.item`,
+  )
+  let item = part<Comp | undefined>(input, 'intake')?.item
+  if (typeof item != 'string') return
+  let [row] = await store.g.get([item], ['operator_request'])
+  return part<Request | undefined>(row, 'operator_request')
+}
 
 let assignee = (b: Bundle) => String(part<Comp>(b, 'filed')?.assignee ?? '')
 
@@ -993,21 +1017,40 @@ let withdrawn = async (
  * it stays with those whose role allows it.
  */
 export let linkedTo = async (
-  store: Store,
-  space: string,
+  operator: Pick<Operator, 'store' | 'listening'>,
+  env: Env,
+  at: Space,
   guest: string,
   { person, role, name }: { person: string; role: Role | null; name: string },
 ) => {
+  let { store } = operator
+  let space = at.eid
   let from = await rootAt(store, space, guest)
   let open = await openFrom(store, from)
   if (!open.length) return []
   if (!allows(role, needOf())) return []
-  let { receive } = await import('./operator-channels.ts')
+  let { hear } = await import('./operator-channels.ts')
   let groups = Map.groupBy(open, (b) => escalationOf(b)!.raised)
   let back: string[] = []
   for (let [raised, copies] of groups) {
     let first = escalationOf(copies[0])!
-    let words = summaryOf(copies[0])
+    let id = derivedEid(`operator-linked|${raised}`)
+    // Given first: were it closed first and the words then failed, linking
+    // again would find nothing open to give.
+    await hear(
+      operator,
+      env,
+      at,
+      {
+        space,
+        person,
+        channel: 'linked',
+        ...first.address ? { address: first.address } : {},
+      },
+      summaryOf(copies[0]),
+      { entity: { eid: id } },
+    )
+    back.push(inputOf(id))
     await store.g.apply([
       ...copies.map((b) => ({
         entity: { eid: b.entity.eid },
@@ -1033,19 +1076,6 @@ export let linkedTo = async (
       ),
       ...await withdrawn(store, space, raised, name),
     ], { trusted: true })
-    back.push(
-      await receive(
-        store,
-        {
-          space,
-          person,
-          channel: 'linked',
-          ...first.address ? { address: first.address } : {},
-        },
-        words,
-        { id: derivedEid(`operator-linked|${raised}`) },
-      ),
-    )
   }
   return back
 }

@@ -955,6 +955,20 @@ export class Builder extends Durable {
       let { heardAt } = await import('./operator-channels.ts')
       return await heardAt(operator, this.#env, held, space, args)
     }
+    // A chat account the guest `from` spoke as is the person's now: what that
+    // guest raised is re-read as theirs (operator-escalate.ts `linkedTo`).
+    if (new URL(request.url).pathname == '/operator/linked') {
+      let { linkedTo } = await import('./operator-escalate.ts')
+      let back = await linkedTo(
+        operator,
+        this.#env,
+        space,
+        String(args.from ?? ''),
+        { person, role, name: String(args.name ?? '') || 'the person' },
+      )
+      await this.#arming
+      return Response.json({ back })
+    }
     // A conversation begun from a home-page demo (identity.ts `begun`).
     if (new URL(request.url).pathname == '/operator/stepped') {
       let begun = await operator.begunWith(

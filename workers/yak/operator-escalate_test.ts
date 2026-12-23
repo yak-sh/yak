@@ -12,6 +12,7 @@ import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { receive } from './operator-channels.ts'
 import {
+  answeringAt,
   copyOf,
   escalate,
   ESCALATION,
@@ -854,7 +855,7 @@ test('a guest who links their account to a member is served within their role, w
   // As a viewer, what they asked still waits for those whose role allows it.
   let looked = await raise('Wants the illustrated guide turned into an app.')
   equal(
-    await linkedTo(store, eid, writer, {
+    await linkedTo(service.operator, env, space, writer, {
       person: bo,
       role: 'viewer',
       name: 'Bo',
@@ -888,7 +889,7 @@ test('a guest who links their account to a member is served within their role, w
     { trusted: true },
   )
   // As an editor, it is theirs: closed for the rest, and back with them.
-  let [back] = await linkedTo(store, eid, writer, {
+  let [back] = await linkedTo(service.operator, env, space, writer, {
     person: ana,
     role: 'editor',
     name: 'Ana',
@@ -901,12 +902,12 @@ test('a guest who links their account to a member is served within their role, w
       'went through as theirs',
     ),
   )
-  let [request] = await store.g.get([back])
-  let { person: to, channel } = request.operator_request as Record<
-    string,
-    unknown
-  >
-  equal([to, channel], [ana, 'linked'])
+  let [input] = await store.g.get([back])
+  equal([
+    (input.entry as { session: string }).session,
+    (input.channel as { name: string }).name,
+    (input.intake as { item?: string }).item,
+  ], [rootOf(eid, ana), 'linked', undefined])
   await service.drain()
   assert(
     asked.some((r) =>
@@ -1004,4 +1005,46 @@ test("the platform's admin settles an escalation nobody took up with a note, clo
     (await copies()).map(() => note),
   )
   equal(await listed(admin), false)
+})
+
+test('a turn answers the request its newest words came in, and none where they kept none', async () => {
+  let session = crypto.randomUUID(), item = crypto.randomUUID()
+  let raised = crypto.randomUUID()
+  await store.g.apply([
+    {
+      entity: { eid: session },
+      session: {},
+      operator_session: { space: eid, person, channel: 'escalated' },
+    },
+    {
+      entity: { eid: item },
+      operator_request: {
+        space: eid,
+        person,
+        channel: 'escalated',
+        raised,
+        session,
+      },
+    },
+    ...intake({
+      session,
+      item,
+      by: eid,
+      body: 'She asks for Tuesday.',
+      channel: { name: 'escalated' },
+    }),
+  ], { trusted: true })
+  equal((await answeringAt(store, session))?.raised, raised)
+  await store.g.apply(
+    intake({
+      session,
+      id: crypto.randomUUID(),
+      source: '',
+      by: eid,
+      body: 'Your report is fixed.',
+      channel: { name: 'support' },
+    }),
+    { trusted: true },
+  )
+  equal(await answeringAt(store, session), undefined)
 })

@@ -346,6 +346,7 @@ export let operatorService = (
   return {
     binding,
     frames,
+    operator,
     store,
     drain: async (until?: number) => {
       // An alarm slice can end with work due. Finish those slices before

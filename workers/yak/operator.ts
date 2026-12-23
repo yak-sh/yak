@@ -252,6 +252,7 @@ import {
   keptOf,
 } from '@yaks/platform/operator-files'
 import {
+  answeringAt,
   escalate,
   escalationAnswer,
   investigatorOf,
@@ -3495,8 +3496,8 @@ export let operating = (
     // What another conversation raised, which an approval this turn asks is
     // part of (operator-escalate.ts `linkedTo`).
     let answering = asking || channel == 'chat' || channel == 'voice'
-      ? (await requestAt(store, session))?.request
-      : null
+      ? await answeringAt(store, session)
+      : undefined
     let raised = answering?.channel == 'escalated'
       ? answering.raised
       : undefined
