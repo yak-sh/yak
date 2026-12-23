@@ -21,13 +21,14 @@ import { preactImports, usesPreact } from './app-renderer.ts'
  * inherits it, so a run started from inside one refuses. */
 export let RUN = 'TASKS_TEST_RUN'
 
-// Use the same clock as the command's outer deadline, leaving time for a
-// result and cleanup when the runner can stop on its own.
+// Use the same clock as the command's outer deadline (bin/test), so the run
+// reports and exits before that wrapper kills it.
 let began = Number(Deno.env.get('TASKS_TEST_STARTED')) || Date.now()
 /** What a change's own run has from its start, in milliseconds: past the
  * first it starts nothing more, and past the second it ends what is still
- * running. With starting and closing it stays under ten seconds. */
-let OWN_MS = 6_500, END_MS = 7_800
+ * running. With starting and closing it stays under ten seconds, and its own
+ * exit comes before the wrapper's deadline (bin/test). */
+let OWN_MS = 6_500, END_MS = 7_000
 
 /// owns([]) -> true
 /// owns(['--verbose']) -> true
@@ -966,6 +967,11 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   // of them has printed its own report. A short run said each as it ended.
   let finish = () => {
     clearInterval(watch)
+    if (late) {
+      console.error(
+        'INCOMPLETE | the local deadline ended the run before every test finished; the rest is left to CI',
+      )
+    }
     if (verbose && failed.length) {
       console.error(`\n─── ${failed.length} failing platform(s) ───`)
       for (let line of failed) console.error(`  ${line}`)

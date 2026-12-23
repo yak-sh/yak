@@ -1,30 +1,65 @@
 #!/bin/sh
 # Bound the whole local test run, including dependency setup and selection.
-# Named runs and CI use the same commands without a deadline.
+# Named runs and CI run the same commands with no deadline.
+#
+# A cut run exits 1 when dependency setup had not finished, when a test failed
+# before the cut, or when a child exits 124 on its own (T-9908). A cut with
+# nothing red says INCOMPLETE and exits 0; whether that counts as green is
+# left open in T-9908.
 set -eu
 
-run='deno run -A bin/workspace-dependencies.ts || exit $?
-DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \
+limit=${TASKS_TEST_DEADLINE:-8}
+setup='deno run -A bin/workspace-dependencies.ts || exit $?'
+mark=': > "$TASKS_TEST_READY"'
+suite='DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \
   exec deno run -A bin/scratch.ts deno run -A --node-modules-dir=manual bin/test.ts "$@"'
+named="$setup
+$suite"
+bounded="$setup
+$mark
+$suite"
 
 for arg do
   case "$arg" in
-    --all|--reached|--tag=*|--from=*) exec sh -c "$run" test "$@" ;;
+    --all|--reached|--tag=*|--from=*) exec sh -c "$named" test "$@" ;;
     --*) ;;
-    *) exec sh -c "$run" test "$@" ;;
+    *) exec sh -c "$named" test "$@" ;;
   esac
 done
 
-code=0
-TASKS_TEST_STARTED=$(date +%s%N | cut -c1-13) \
-  timeout --kill-after=1s 8s sh -c "$run" test "$@" || code=$?
-case "$code" in
-  124)
-    echo 'INCOMPLETE | local test deadline reached; remaining work left to CI' >&2
-    exit 0
-    ;;
-  137)
-    echo 'INCOMPLETE | local test run was killed; remaining work left to CI' >&2
-    ;;
-esac
-exit "$code"
+ready="${TMPDIR:-/tmp}/tasks-test-ready-$$"
+log="${TMPDIR:-/tmp}/tasks-test-log-$$"
+status="${TMPDIR:-/tmp}/tasks-test-status-$$"
+start=$(date +%s%N | cut -c1-13)
+echo 0 > "$status"
+{
+  TASKS_TEST_READY="$ready" TASKS_TEST_STARTED="$start" \
+    timeout --kill-after=1s "${limit}s" sh -c "$bounded" test "$@" || echo $? > "$status"
+} 2>&1 | tee "$log"
+
+end=$(date +%s%N | cut -c1-13)
+code=$(cat "$status")
+reached=no
+if [ -e "$ready" ]; then reached=yes; fi
+red=no
+if grep -Eq 'FAILED( |[(]|$)' "$log"; then red=yes; fi
+rm -f "$ready" "$status" "$log"
+
+if [ "$code" = 0 ]; then exit 0; fi
+if [ "$code" = 137 ]; then
+  echo 'INCOMPLETE | local test run was killed; not a pass' >&2
+  exit 1
+fi
+if [ "$code" != 124 ] || [ $((end - start)) -lt $((limit * 1000 - 100)) ]; then
+  exit "$code"
+fi
+if [ "$reached" = no ]; then
+  echo 'INCOMPLETE | the local deadline ended dependency setup before any test ran; not a pass' >&2
+  exit 1
+fi
+if [ "$red" = yes ]; then
+  echo 'INCOMPLETE | the local deadline ended the run after a test failed; not a pass' >&2
+  exit 1
+fi
+echo 'INCOMPLETE | local test deadline reached; remaining work left to CI' >&2
+exit 0
