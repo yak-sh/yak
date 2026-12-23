@@ -661,6 +661,16 @@ export let notificationSend = (
         reaches: 'pending contact confirmation',
       }
     }
+    // Looking at this conversation, they are sent nothing (`alert`), and the
+    // answer says so rather than naming the way they would have been told.
+    let { seen } = await import('./whereabouts.ts')
+    let now = await seen(ctx.env, ctx.person!, space.eid)
+    if (now && reachBy(now) == 'tab') {
+      return {
+        notification: row.entity.eid,
+        reaches: 'not sent: they are looking at this conversation',
+      }
+    }
     let route = await routeFor(ctx.dir, ctx.person)
     return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
   }, only)
