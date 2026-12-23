@@ -1708,7 +1708,8 @@ resolution of the bug (`bug_settle`) hands the space those faults through the
 kernel's `Reruns` entrypoint. The space's Operator resumes each stalled
 conversation once per bug. App repairs resume on the `error` channel in the same
 app task, without sending a member an update. Other conversations resume on the
-`fixed` channel and the person learns in Updates that work resumed.
+`fixed` channel, whose turn tells the person how it ended. Nothing is posted to
+their Updates for them.
 
 The Operator's model is a row, changed live with no deploy. The directory's base
 persona (operator-persona.ts `BASE`) names it by `using{provider, model}`,
