@@ -1660,8 +1660,12 @@ let settledCase = async () => {
   ])
   return result
 }
-let report = (f: Awaited<ReturnType<typeof fixture>>, hits = 8) =>
-  put(f.tracker, [{ entity: { eid: bug }, bug: { hits } }])
+// A report the tracker took after the fixer started: its count and its time.
+let report = (
+  f: Awaited<ReturnType<typeof fixture>>,
+  hits = 8,
+  last = new Date(Date.now() + 1000).toISOString(),
+) => put(f.tracker, [{ entity: { eid: bug }, bug: { hits, last } }])
 
 let prerequisite = async (g: Graph, assignee: 'person' | 'project') => {
   let task = crypto.randomUUID()
@@ -1703,6 +1707,19 @@ test('a settled fixer stays quiet across service restarts, wakes for a new repor
   await report(f, 9)
   await f.run()
   equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+
+let counted = await settledCase()
+test('a report from before the fixer started wakes nobody when its count arrives late', async () => {
+  let { f } = counted
+  let before = await count(f.g, 'entry')
+  await report(f, 8, '2026-10-02T00:00:01.000Z')
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  await report(f, 9)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
   f.close()
 })
 

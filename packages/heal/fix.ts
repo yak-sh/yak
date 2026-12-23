@@ -110,6 +110,8 @@ export type Work = {
   task: Bundle
   bug: string
   hits: number
+  /** When the newest of those reports happened. */
+  reported?: string
   /** A person waits on it (the tracker's `bug.waited`, an Operator's
    * platform_bug report): its fixer starts past the cap too. */
   waiting?: boolean
@@ -332,7 +334,10 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     let previousDeploy = continuing ? str(seen?.deployed) : ''
     let live = await pass.deployed()
-    let report = hits > previousHits
+    // A report that happened before the fixer started was there for it to
+    // read, even where its count arrived after: it is no news to wake it for.
+    let report = hits > previousHits &&
+      !(work.reported && work.reported <= str(comp(latest, 'created')?.at))
     // A task that says what it waits on (`blocked`) or waits on a person
     // is woken by a new report, never by a deploy.
     let deploy = live > previousDeploy &&

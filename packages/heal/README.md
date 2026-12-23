@@ -195,16 +195,17 @@ Three gates precede the request; a gate refusing it still leaves the task filed:
 A native fixer remains active beyond five minutes without a process. A `settled`
 fixer with an open bug waits for another tracker report or a newer
 `deployed{live}` record from the yaks.app deploy catch-up. Heal sends the
-continuation to the same session with the default model and configured effort.
-The report count and deployment time advance in the same guarded apply that
-appends the prompt and reclaims a released task, so replays and restarts leave a
-quiet fixer waiting. A deploy wake stays pending while the bug's task is
-`blocked` or has an open `requires` prerequisite assigned to a person. New
-tracker reports can still wake the fixer, and the follower's next periodic pass
-can deliver the pending deploy wake once the prerequisite closes. No new fixer
-starts on such a task while its prerequisite is open; the first pass after it
-closes starts one. Another session takes a claim only from a holder that has
-come to rest, as a spawn does
+continuation to the same session with the default model and configured effort. A
+report is news only if it happened after the fixer started: an earlier one,
+counted late, wakes nobody. The report count and deployment time advance in the
+same guarded apply that appends the prompt and reclaims a released task, so
+replays and restarts leave a quiet fixer waiting. A deploy wake stays pending
+while the bug's task is `blocked` or has an open `requires` prerequisite
+assigned to a person. New tracker reports can still wake the fixer, and the
+follower's next periodic pass can deliver the pending deploy wake once the
+prerequisite closes. No new fixer starts on such a task while its prerequisite
+is open; the first pass after it closes starts one. Another session takes a
+claim only from a holder that has come to rest, as a spawn does
 ([@yaks/session `atRest`](../session/takeover.ts)): one at work, unknown, parked
 on a dependency, waiting on a wake, or waiting on its own helper or spawned run
 keeps it. The continuation observes the cap and `nofix`, but not cooldown, which
