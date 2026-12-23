@@ -23,6 +23,8 @@ let store = (kept: Kept | null = null) => {
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}, packs = true
+  // A tell still under way until it is let go (`hangTell`).
+  let tellGate: Promise<boolean> | null = null
   // A put still under way until it is let go (`hold`).
   let gate: Promise<void> | null = null
   let now = 0
@@ -38,7 +40,7 @@ let store = (kept: Kept | null = null) => {
         refusals-- > 0
           ? Promise.reject(new Error('put: internal error (10001)'))
           : (bytes.set(key, b), during(), gate ?? Promise.resolve()),
-      tell: (f) => (told.push(f), Promise.resolve(packs)),
+      tell: (f) => (told.push(f), tellGate ?? Promise.resolve(packs)),
       now: () => now,
       pending: () => due,
       plan: (work) => void (due = work),
@@ -61,6 +63,11 @@ let store = (kept: Kept | null = null) => {
     holds: (eid: string) => !!named() && mayHold(named()!, eid),
     reported,
     refuse: (n: number) => void (refusals = n),
+    hangTell: () => {
+      let open = (_: boolean) => {}
+      tellGate = new Promise<boolean>((r) => open = r)
+      return () => (tellGate = null, open(true))
+    },
     hold: () => {
       let open = () => {}
       gate = new Promise((r) => open = r)
@@ -314,4 +321,20 @@ test('a bounded batch can pass missing objects and records oversized filters', a
   await filterBackfill(rows, r2, write, FILL)
   assertEquals(gets[FILL].key, filterKey(filter))
   assertEquals(patches.map((p) => p.eids), [{ inline: '' }])
+})
+
+// A read's answer is not held on the directory: a filter it has outgrown, that
+// the directory has not heard, is caught up behind the answer.
+test('a read is answered while the directory has not heard a filter it outgrew', async () => {
+  let s = store()
+  s.packs(false)
+  assertEquals(await s.k.made(), false)
+  s.gain('b')
+  let release = s.hangTell()
+  let held = new Promise((r) => setTimeout(() => r('held'), 0))
+  assertEquals(
+    await Promise.race([s.k.after(false).then(() => 'answered'), held]),
+    'answered',
+  )
+  release()
 })

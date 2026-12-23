@@ -3,6 +3,7 @@
 // the directory its key (graph.ts `/eids`), with bytes for small filters. A
 // read across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
+import { within } from '@yaks/fp'
 import { mayHold, type Probe, probe } from '@yaks/reach/filter'
 import { minted } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
@@ -24,6 +25,11 @@ import {
 } from '@yaks/platform/directory-eid-filter'
 export { type Published } from '@yaks/platform/directory-eid-filter'
 
+/** How long the directory has to take a store's eid filter (`tell`). Past it
+ * the store reports the failure (eid-keeper `moved`) rather than hold its
+ * answer, which waits on the directory for a write. */
+export let EIDS_WAIT = 3_000
+
 /** The directory told which filter app `app`'s store `store` holds, or null
  * for none (graph.ts `/eids`). A store the app's row no longer names is not
  * the app's to speak for, and is told nothing. */
@@ -32,8 +38,8 @@ export let tell = async (
   app: string,
   store: string,
   filter: Published | null,
-): Promise<boolean> =>
-  await storeOf(ns, PLATFORM_STORE).consume(
+): Promise<boolean> => {
+  let call = storeOf(ns, PLATFORM_STORE).consume(
     '/eids',
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
@@ -52,6 +58,15 @@ export let tell = async (
     },
     KERNEL,
   )
+  let told = await within(call, EIDS_WAIT)
+  if (told == null) {
+    throw new DOMException(
+      `The directory did not take the eid filter in ${EIDS_WAIT} ms`,
+      'TimeoutError',
+    )
+  }
+  return told
+}
 
 /** The filter each of these apps' stores names now, by app: what the
  * directory holds as this is asked, so a read across a reach trusts what

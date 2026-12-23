@@ -59,6 +59,7 @@ import {
   objectOf,
   placed,
   SENT,
+  WAKE,
 } from '@yaks/platform/store-wake'
 import {
   opaque,
@@ -910,7 +911,16 @@ export let storeOf = (
       return storeAnswer(name, req, response, vocab, uses)
     }
     let path = new URL(req.url).pathname
-    if (!app || app.base != null || (path != '/query' && path != '/apply')) {
+    // A read is answered by GRAPH_WAIT whatever its path, the directory's
+    // included: `answer` alone waits on the Store with no bound, and only the
+    // caller's own cap ends it (bug 9e9b3e3e). A write is bounded with an app,
+    // as before. A wake or a warm keeps its own timing (store-wake.ts).
+    let read = req.method == 'GET' || req.method == 'HEAD'
+    if (
+      app?.base != null || path == WAKE || path == WARM ||
+      (path != '/query' && path != '/apply' && !read) ||
+      (path == '/apply' && !app)
+    ) {
       return answer(req)
     }
     // A queued Durable Object fetch can outlast the gateway even before the

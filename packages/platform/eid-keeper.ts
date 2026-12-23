@@ -140,6 +140,10 @@ export let keeper = (io: Keeping): Keeper => {
   let kept: Keeper = {
     after: async (wrote, remake = true) => {
       if (!wrote && current) return
+      // Only a write must have its filter heard before it answers: a read
+      // across the reach trusts what the directory names, and a read's answer
+      // is not held on the directory. A read's catch-up runs behind its answer.
+      if (!wrote) return void io.behind(() => kept.after(true, remake))
       let before = wrote ? io.kept() : null
       let withdrew = before?.told && before.at != io.added()
       // What the directory did not hear is said again behind the answer.

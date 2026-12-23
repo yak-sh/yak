@@ -2,7 +2,9 @@
 // of an Operator step, and a stalled request's pending waits.
 import { equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
-import { doorOf } from './door.ts'
+import { doorOf, type Served, storeOf } from './door.ts'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { Namespace } from '@yaks/durable-object/door'
 
 test('a traced store read names what was asked and none of the values', async () => {
   let tally: Tally = new Map()
@@ -13,4 +15,58 @@ test('a traced store read names what was asked and none of the values', async ()
   equal(spansOf(tally).map(([, , , what]) => what), [
     'yak/platform /query?q=.phone_line.number=?&.limit=1&names=?',
   ])
+})
+
+// A read no store answers is answered in time, not held for its caller's cap:
+// the directory's reads take this path too (bug 9e9b3e3e).
+test('a read no store answers is answered 504, not held', async () => {
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: () => new Promise<Response>(() => {}) }),
+  } as unknown as Namespace
+  let clock = {
+    now: () => 0,
+    after: (_ms: number, run: () => void) => {
+      let timer = setTimeout(run, 0)
+      return () => clearTimeout(timer)
+    },
+  }
+  let app = { eid: 'printbound', access: 'public' } as unknown as Served
+  let door = storeOf(
+    ns,
+    'checks/printbound.c0b772',
+    app,
+    undefined,
+    undefined,
+    clock,
+  )
+  let answer = await door('/uses')
+  equal(answer.status, 504)
+  equal(((await answer.json()) as { error: string }).error, 'StoreTimeout')
+})
+
+// The directory's own reads are bounded too: the reach asks it /eids as a query
+// begins, and a directory that does not answer held that query (bug 9e9b3e3e).
+test('a directory read no answer comes back for is answered 504', async () => {
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: () => new Promise<Response>(() => {}) }),
+  } as unknown as Namespace
+  let clock = {
+    now: () => 0,
+    after: (_ms: number, run: () => void) => {
+      let timer = setTimeout(run, 0)
+      return () => clearTimeout(timer)
+    },
+  }
+  let directory = storeOf(
+    ns,
+    PLATFORM_STORE,
+    undefined,
+    undefined,
+    undefined,
+    clock,
+  )
+  let answer = await directory('/eids?apps=printbound')
+  equal(answer.status, 504)
 })
