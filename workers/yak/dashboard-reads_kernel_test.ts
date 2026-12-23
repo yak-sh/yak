@@ -329,6 +329,9 @@ test('a Dashboard starts its Operator before the directory answers', async () =>
       label: 'the Operator wake before the directory answers',
     })
   } finally {
+    // Left ahead, the clock makes each alarm the Builder sets by its own
+    // Date.now() due at once, and it rings without end.
+    skew = 0
     held = undefined
     release()
     assertEquals(await page, 200)
