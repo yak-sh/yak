@@ -599,7 +599,7 @@ export let TOOLS: Command[] = [...own, ...appTools]
 export let main = async (
   argv: string[],
   extra: readonly Command[] = [],
-  started = performance.now(),
+  started: number = performance.now(),
 ): Promise<number> => {
   let code = 1
   try {
