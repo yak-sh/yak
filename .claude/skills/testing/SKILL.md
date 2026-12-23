@@ -183,8 +183,7 @@ lifetime. A concurrent run gets its own worktree immediately. Each checkout
 has its own Deno compiler caches and shares dependency downloads. Where the
 VM cannot be reached the run goes on
 here, having said why. `YAK_MACHINE= deno task test` runs here on purpose.
-A run here takes the box's one local check slot, and one waiting for it says
-which process holds it. While the run works on the VM your own process sits
+While the run works on the VM your own process sits
 near 0% CPU; that is not a hang.
 
 While iterating, name a source file to run its tests and every test depending
