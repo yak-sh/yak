@@ -5,8 +5,8 @@
 // changed file for itself, and tests listing a directory the change adds to or
 // removes from get priority, nearest first. That run has a deadline (`OWN_MS`),
 // its source checks beside it, on the computer it was asked on: what it does
-// not reach is counted and left to CI. Main's CI runs with `--reached`: every test the
-// push reaches, with no budget, so a consumer left out here runs there.
+// not reach is counted and left to CI. Main's CI runs with `--reached`: every
+// test the push reaches, with no budget, so a consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
 // Paths narrow an explicit run.
 
@@ -60,8 +60,8 @@ if (driver) {
       if (!(e instanceof Deno.errors.NotFound)) throw e
     },
   )
-  // Any run but a change's own goes to the machine named for it, where it can, so its 4 GB are
-  // not the box's (./elsewhere.ts). There it is this run in a copy of the
+  // Any run but a change's own goes to the machine named for it, where it
+  // can, so its 4 GB are not the box's (./elsewhere.ts). There it is this run in a copy of the
   // checkout, measured from the same commit, so it selects the same tests.
   // The files its change touches are formatted here, in the checkout that
   // keeps them, as a run here formats them. A report of past results reads

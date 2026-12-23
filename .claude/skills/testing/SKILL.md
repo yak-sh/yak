@@ -46,12 +46,13 @@ breaks live, and a failure is fixed forward.
 Run `deno task test` without paths on your finished change, then land with
 `yak land`. Changed tests and examples always enter selection. When a test
 file's setup stays the same, the run can select individual added or edited
-cases along with cases naming changed source. Direct consumers get the next
-share of the budget, including tests naming edited declarations through
-re-exports and tests reading a changed fixture. On a broad change those
-consumers can fill the remaining time. Farther consumers share a smaller
-budget, with declaration matches and changed packages first. The command
-also checks the changed files. A package-only run can miss
+cases along with cases naming changed source. Direct consumers come next,
+including tests naming edited declarations through re-exports and tests reading
+a changed fixture, then farther ones, declaration matches and changed packages
+first. The command also checks the changed files. It has a deadline and ends
+within ten seconds: what it did not reach, tests and type checks alike, it
+counts and leaves to CI. When it says it ran out of time for one of the
+change's own test files, name that file to run it. A package-only run can miss
 a consumer outside that package. Main's CI runs every test the push
 reaches after the push, with no budget (`deno task test --reached`), and the
 closing line counts the consumers left to it. There is no
@@ -146,9 +147,10 @@ package the change touches, so an export without its declared type fails the
 run (a second or so a package); every package's public API at once is main's
 CI's (`deno task check:publish`).
 Beside the tests it checks the types of source and doc comments the
-change reaches: each changed module, direct importers (including type-only
-imports), and transitive importers within its package, stopping at a module
-composing a whole platform. When every edit is inside a function body with
+change reaches: each changed module first, then direct importers (including
+type-only imports) and transitive importers within its package, stopping at a
+module composing a whole platform. It takes on the changed modules and up to 40
+in all, and says how many it left to CI. When every edit is inside a function body with
 an explicit return type, the changed modules and host entries still get
 checked and their callers keep the same types. `deno task check:types` runs
 the source checks alone, and
@@ -168,7 +170,9 @@ examples and custom `///` doctests run through the example runner. Package
 compiler libraries can differ from the Deno runtime these examples use.
 Cached passing dependencies can narrow execution further.
 
-On the box a run goes to yak-run-1, a GCE VM (the clone's `git config
+A run with no paths, and `deno task check:types` with none, runs in your
+checkout's own computer: it is over in the time a run elsewhere takes to start.
+A run naming paths, tags or `--all` goes from the box to yak-run-1, a GCE VM (the clone's `git config
 yak.machine`, bin/elsewhere.ts): your checkout as it stands is copied there, the
 run's output streams back, and its exit code is yours. Changed files are still
 formatted in your checkout, and `pnpm-lock.yaml` is brought up to its manifests
