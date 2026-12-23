@@ -1,5 +1,5 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { progress, type Run } from '@yaks/effects/progress'
 import { appendEntry, textOf } from '@yaks/session'
 import { besideCall } from '@yaks/session/conversation'
@@ -277,6 +277,32 @@ let entryFields = [
   'notice',
 ]
 
+// The newest input or scheduled turn at or before `seq`. Two reads, not one
+// `or`: the store gathers every match of an `or` before it sorts them, so
+// asking for one line read a whole transcript's inputs, about 21,000 rows a
+// call on a Builder (bug 39d70e26). Each of these stops at its first line, and
+// the second looks only past the input the first found.
+let inputBefore = async (
+  read: Graph['read'],
+  session: string,
+  seq: number,
+): Promise<Bundle | undefined> => {
+  let newest = line`&.order=-entry.seq&.limit=1&.fields=${entryFields}`
+  let [input] = await read(
+    line`.entry.session=${session}&.entry.seq<=${seq}&.intake&!system&!notice${
+      sub(newest)
+    }`,
+  )
+  let from = Number(part(input, 'entry')?.seq ?? -1)
+  if (from == seq) return input
+  let [scheduled] = await read(
+    line`.entry.session=${session}&.entry.seq<=${seq}&.entry.seq>${from}&(.channel.name=wake,subscription|.operator_channel.channel=wake,subscription)${
+      sub(newest)
+    }`,
+  )
+  return scheduled ?? input
+}
+
 let replyInputs = async (
   g: Pick<Graph, 'get'> & Partial<Pick<Graph, 'read'>>,
   byId: Map<string, Bundle>,
@@ -301,22 +327,35 @@ let replyInputs = async (
       ? [[`${e.session}:${e.seq}`, b] as const]
       : []
   }))
-  let found = await Promise.all(ends.map(async (id) => {
+  let through = new Map<string, Bundle>()
+  // The ends the held lines do not answer, by session.
+  let open = new Map<string, { id: string; seq: number }[]>()
+  for (let id of ends) {
     let { session, seq } = part(byId.get(id), 'entry') ?? {}
-    if (typeof session != 'string' || typeof seq != 'number') return
-    for (let at = seq;; at--) {
-      let b = positions.get(`${session}:${at}`)
-      if (!b) break
-      if (inputBoundary(b)) return [id, b] as const
-      if (at <= 1) return
+    if (typeof session != 'string' || typeof seq != 'number') continue
+    let at = seq, b = positions.get(`${session}:${at}`)
+    while (b && !inputBoundary(b)) b = positions.get(`${session}:${--at}`)
+    if (b) through.set(id, b)
+    else if (at > 0) {
+      open.set(session, [...open.get(session) ?? [], { id, seq }])
     }
-    if (!g.read) return
-    let [last] = await g.read(
-      line`.entry.session=${session}&.entry.seq<=${seq}&((.intake&!system&!notice)|.channel.name=wake,subscription|.operator_channel.channel=wake,subscription)&.order=-entry.seq&.limit=1&.fields=${entryFields}`,
-    )
-    return last ? [id, last] as const : undefined
-  }))
-  let through = new Map(found.flatMap((item) => item ? [item] : []))
+  }
+  if (g.read) {
+    let read = g.read.bind(g)
+    await Promise.all([...open].map(async ([session, left]) => {
+      // Newest end first. The input found answers every end from it up, so
+      // the next read starts below it and no line is walked for each ask.
+      left.sort((a, b) => b.seq - a.seq)
+      while (left.length) {
+        let last = await inputBefore(read, session, left[0].seq)
+        if (!last) return
+        let from = Number(part(last, 'entry')?.seq)
+        while (left.length && left[0].seq >= from) {
+          through.set(left.shift()!.id, last)
+        }
+      }
+    }))
+  }
   return (source: string) => {
     let end = part(byId.get(source), 'ask')?.through
     let input = typeof end == 'string' ? through.get(end) : undefined

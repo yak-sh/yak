@@ -1211,9 +1211,14 @@ export class Builder extends Durable {
           tools: attachmentTools(this.#env),
           browsers: this.#lent,
           tell: (session, caption) => {
-            void frames.tell(session, caption).catch((e) =>
-              caught(e, { request: 'operator socket' })
-            )
+            // A step's frame is drawn behind the step, outside the drain's own
+            // meter: 3.2M rows were read beside a `steps` phase that read 4,
+            // and no line named their reader or session (bug 39d70e26).
+            void this.#measured(
+              'yak operator socket work',
+              `frame ${session}`,
+              () => frames.tell(session, caption),
+            ).catch((e) => caught(e, { request: 'operator socket' }))
           },
           hearing: (session, line, text) => {
             void frames.hearing(session, line, text).catch((e) =>
