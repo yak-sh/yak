@@ -402,7 +402,7 @@
       "input": {
         "provider": {
           "type": "string",
-          "description": "deepgram, openai, elevenlabs or google"
+          "description": "deepgram, openai or google"
         },
         "model": {
           "type": "string",
