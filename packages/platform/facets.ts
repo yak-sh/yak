@@ -125,6 +125,10 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('gmail-mailbox-tool-vocab'),
     tools: at('gmail-mailbox-tool'),
   },
+  'yak/browsers': {
+    vocab: at('managed-browser-tools-vocab'),
+    tools: at('managed-browser-tools'),
+  },
   'yak/client': { routes: at('client-routes') },
 }
 

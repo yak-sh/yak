@@ -1,3 +1,5 @@
+import type { Browsed } from '@yaks/platform/managed-browser-tools'
+import { browserHost } from './managed-browser-tools.ts'
 import type { Mailboxing } from '@yaks/platform/gmail-mailbox-tool'
 import type { Operated } from '@yaks/platform/operator-tools'
 import { operatorsHost } from './operator-tools.ts'
@@ -198,6 +200,7 @@ type Reaches =
   & Befriending
   & Numbered
   & Operated
+  & Browsed
   & Mailboxing
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
@@ -273,6 +276,7 @@ export let reachOf = (
   ...domainReach(ctx),
   numbers: numberHost(ctx),
   operators: operatorsHost(ctx, workedIn),
+  browsers: browserHost(ctx),
   mailbox: {
     now: () => ctx.env.CLOCK?.now() ?? Date.now(),
     app: (space, name) => ctx.dir.findApp(space, name),

@@ -2,7 +2,6 @@ export { writesFiles } from '@yaks/platform/file-operation'
 import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
 import { errorSelection } from '@yaks/platform/app-tools-vocab'
-import { managedBrowserTools } from './managed-browser-tools.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { connectorTools } from './connector-tools.ts'
@@ -311,7 +310,6 @@ let scoped = async <T>(tool: Tool, ctx: Ctx, work: () => Promise<T>) => {
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
-  ...managedBrowserTools.map(worded),
   ...OURS.map(worded),
   ...connectorTools,
 ].map(accounted).map((tool) => ({

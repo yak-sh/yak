@@ -1,4 +1,10 @@
 import {
+  browserId,
+  browserRevision,
+  extensionLogin,
+  extensionRun,
+} from '@yaks/platform/managed-browser-identity'
+import {
   BROWSER_INCREMENT,
   BROWSER_RECEIPT_WAIT,
   managedBrowser,
@@ -16,11 +22,7 @@ import {
   type PilotProof,
   pilotSite,
 } from '@yaks/platform/managed-browser-pilot'
-import {
-  browserSite,
-  EXTENSION_ID,
-  extensionSite,
-} from '@yaks/platform/managed-browser-sites'
+import { browserSite, EXTENSION_ID } from '@yaks/platform/managed-browser-sites'
 import {
   holds,
   type Integration,
@@ -91,10 +93,6 @@ let checkpointId = (run: string) => identityEid('browser_checkpoint', [run])
 let incrementId = (run: string, number: number | undefined) =>
   number == null ? run : identityEid('browser_spend', [run, String(number)])
 let pilotId = (username: string) => identityEid('browser_pilot', [username])
-export let browserId = (s: unknown): s is string =>
-  typeof s == 'string' &&
-  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(s)
-
 let connectionRow = async (env: Env, connection: string) =>
   (await meta(env).query(
     line`.entity.eid=${connection}&.connection&?secret&?provisional&?failed`,
@@ -134,9 +132,6 @@ type Member = Pick<Lease, 'space' | 'person'>
 let ready = (row: Bundle | undefined): row is Bundle =>
   !!row && !row.provisional && !row.failed && holds(row)
 
-export let browserRevision = (connection: string, who: Member) =>
-  identityEid('browser_sign_in', [connection, who.space, who.person])
-
 let siteLogin = (
   env: Env,
   row: Bundle | undefined,
@@ -154,18 +149,6 @@ let siteLogin = (
   ) return
   return { connection: row.entity.eid, row, site, name }
 }
-
-/** An extension run is its person's in its space, apart from any connection:
- * it signs in to nothing. */
-export let extensionRun = (who: Member) =>
-  identityEid('browser_extension', [who.space, who.person])
-
-export let extensionLogin = (env: Env, who: Member) => ({
-  connection: extensionRun(who),
-  row: undefined,
-  site: extensionSite(apex(env)),
-  name: EXTENSION_ID,
-})
 
 export let browserLogin = async (env: Env, connection: string, who: Member) => {
   let at = connection == oldConnectionId(who.person, who.space)

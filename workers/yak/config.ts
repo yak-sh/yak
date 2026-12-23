@@ -561,6 +561,7 @@ export let connector: Config = {
     'yak/numbers',
     'yak/operator-tools',
     'yak/gmail-mailbox',
+    'yak/browsers',
     // TODO: delete these three at the next directory listing.
     'yak/memory',
     'yak/builders',

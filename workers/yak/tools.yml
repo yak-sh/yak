@@ -53,29 +53,3 @@ about:
     token) and until when, the tools this connector is listing right now,
     and every app you can reach: its address, what it holds, the notes it
     keeps and whatever the person has said in that space.
-browser_connections:
-  title: Browser connections
-  description: |
-    List the space’s saved sign-ins for supported websites. Pass the connection reference and the same space to browser_start. Any website joins them as data: ask for a connection with username and password fields (store_connection_need, its hosts the site's), then enroll its sign-in with integration_set browser.
-  step:
-    doing: Find browser sign-in
-    done: Listed browser sign-in
-    icon: list
-
-browser_start:
-  title: Start a managed browser
-  description: |
-    Open an isolated browser and sign in using the space’s saved connection. Pass the returned connection and run and the same space to browser_act in this conversation. The run uses the space’s registered browser machine when one is attached. Without one, the run charges the space’s budget in one-minute increments, including time spent watching or in human control. It closes after five minutes with no agent action and nobody watching or in control, or when the budget cannot fund another increment. The person can watch or take over from Connected agents in the Operator.
-  step:
-    doing: Open a managed browser
-    done: Opened a managed browser
-    icon: browse
-
-browser_act:
-  title: Use a managed browser
-  description: |
-    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), download (optional target), code (text), signIn, status or close. Use status to check whether the browser is ready. download with a link's target keeps the file it links to (a PDF receipt), and with no target the page itself as a PDF, among the space's Operator attachments, and answers its attachment id, which library_add, sandbox_write and an app command taking a file read. When the browser asks for an emailed or texted code, send it with code once the person or their mail gives it to you, or ask the person to take over in the Operator and hand the browser back. Observe again when the mode is agent.
-  step:
-    doing: Use the managed browser
-    done: Used the managed browser
-    icon: browse
