@@ -7257,7 +7257,10 @@ export class Store extends Durable {
           // An effect can call this store. Let it finish before taking the
           // exclusive visit, while the alarm holds off new effects.
           if (restore) await Promise.all(this.#effectWork)
-          leave = await this.#enter(base != null || restore)
+          leave = await elapsed(
+            'draft_wait',
+            () => this.#enter(base != null || restore),
+          )
           if (writing) {
             answer = await elapsed(
               'apply_wait',

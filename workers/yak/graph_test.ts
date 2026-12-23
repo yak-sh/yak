@@ -409,6 +409,19 @@ test('a refused action preserves the draft and its revision', () => {
   assertEquals(draftWrites.refused, 400)
   assertEquals(draftWrites.retained.draft, draftWrites.merged.draft)
 })
+// A write names the wait for the draft it takes (graph.ts `#enter`): a
+// header-carrying write holds the draft exclusively, so a slow turn says
+// whether that visit is what it stood on.
+test('a write names the draft it waited for in its answer', async () => {
+  let { store } = await recipe()
+  let wrote = await post(store, '/apply', [{
+    entity: { eid: CAKE },
+    recipe: { serves: 5 },
+  }], owner)
+  equal(wrote.status, 200)
+  let waits = wrote.headers.get('x-yak-waits') ?? ''
+  ok(/(^|,)draft_wait=\d+/.test(waits), waits)
+})
 test('an atomic draft spend keeps concurrent input beside the action', () => {
   assertEquals([draftWrites.sent, draftWrites.spent], [200, 200])
   assertEquals(draftWrites.concurrent.draft.text, ' please')
