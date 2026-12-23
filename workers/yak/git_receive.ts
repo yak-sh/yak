@@ -1,3 +1,4 @@
+import { paused } from '@yaks/platform/app-birth'
 import { releaseHost } from './release-host.ts'
 import { draftHost } from './draft-files.ts'
 import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'
@@ -26,7 +27,7 @@ import {
 } from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
-import { paused, takenBack } from './tools.ts'
+import { takenBack } from './tools.ts'
 import { type DeferredRelease, released } from '@yaks/platform/app-release'
 import { pinRelease, wroteGitDraft } from '@yaks/platform/draft-files'
 import { recordLive, recordPush } from '@yaks/platform/release-record'
@@ -158,7 +159,7 @@ let releaseSpace = async (
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await listing
   let seat = await seating
-  paused(ctx, seat.space)
+  paused(seat.space, ctx.env)
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of

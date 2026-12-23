@@ -160,6 +160,7 @@ export type Releasing = {
     | 'appWords'
     | 'coreDocs'
     | 'gone'
+    | 'grew'
     | 'lentDocs'
     | 'meant'
     | 'stated'
@@ -399,13 +400,13 @@ export let homesIn = async (
 
 /** The source files a release was made from. */
 export let versionSource = (
-  host: Releasing,
+  host: Pick<Releasing, 'git'>,
   version: Version,
 ): Promise<Files> =>
   version.tree ? atTree(host.git, version.tree) : Promise.resolve(version.files)
 
 export let releaseFiles = async (
-  host: Releasing,
+  host: Pick<Releasing, 'git' | 'raw'>,
   version: Version,
 ): Promise<Files> => {
   if (!version.tree) return version.files

@@ -1,3 +1,7 @@
+import type { Making } from './app-copies.ts'
+import { installed } from './app-install-tool.ts'
+import { made } from './app-new-tool.ts'
+import { updated } from './app-update-tool.ts'
 import { type Diagnostics, errors } from './app-errors-tool.ts'
 import { publish } from './app-publish-tool.ts'
 import { settings } from './app-settings-tool.ts'
@@ -70,10 +74,11 @@ export type AppWork = {
    * where the host's `directory` answers one snapshot */
   reacquire?: (
     space: Space,
-    app: App,
+    app: Pick<App, 'eid'>,
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
   releases: Releases
+  making: Making
   gallery: gallery.Gallery
   trash: trash.Trash
   diagnostics: Diagnostics
@@ -104,6 +109,11 @@ export let runs = (
     answer(await restore(reach, apps, argsOf(call)), apps),
   gallery_search: async (call) =>
     saying(await searched(apps.directory, argsOf(call), apps.site)),
+  app_install: async (call) =>
+    answer(await installed(reach, apps, argsOf(call)), apps),
+  app_new: async (call) => answer(await made(reach, apps, argsOf(call)), apps),
+  app_update: async (call) =>
+    answer(await updated(reach, apps, argsOf(call)), apps),
   app_publish: async (call) =>
     answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>

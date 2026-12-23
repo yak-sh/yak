@@ -1,3 +1,4 @@
+import type { SkillOffer } from './directory.ts'
 import { integrationEid } from '@yaks/connections/identity'
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -32,6 +33,8 @@ import { sampleOrder } from './visits.ts'
 /** The same acts on a shared skill, which the host keeps with a space's
  * Operator. */
 export type Skills = {
+  installed: (args: Comp, offer: SkillOffer) => Promise<Answer>
+  updated: (args: Comp) => Promise<Answer>
   published: (args: Comp) => Promise<Answer>
   unpublished: (args: Comp) => Promise<Answer>
   decided: (args: Comp, actor: Actor) => Promise<Answer>

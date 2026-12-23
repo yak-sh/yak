@@ -1,4 +1,9 @@
 import { released, versionSource } from '@yaks/platform/app-release'
+import { held, importReleases } from '@yaks/platform/git-objects'
+import { step } from './funnel.ts'
+import { previewing } from './newcomer.ts'
+import { start } from './used.ts'
+import { ledgerOf } from './visit.ts'
 import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
 import { archive, serve } from './unseen.ts'
@@ -51,6 +56,7 @@ import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import {
+  carried,
   connectionsOf,
   ctxOf,
   ownConnection,
@@ -58,7 +64,13 @@ import {
   spaceConnections,
 } from './connections.ts'
 import { addingAt, pageOf } from '@yaks/platform/connection-reads'
-import { mailbox, stamp, stamping, url as appUrl } from './directory.ts'
+import {
+  appRoleRows,
+  mailbox,
+  stamp,
+  stamping,
+  url as appUrl,
+} from './directory.ts'
 import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
 import { submission } from '@yaks/platform/gallery-review'
 import { payments } from './payments.ts'
@@ -88,6 +100,7 @@ import {
   inSpace,
   type Out,
   reacquire,
+  renew,
   retainedApp,
   runOf,
   type Shape,
@@ -389,6 +402,8 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
         (await import('./tools.ts')).call,
       ),
     skills: {
+      installed: (args, offer) => skills.installed(ctx, args, offer),
+      updated: (args) => skills.updated(ctx, args),
       published: (args) => skills.published(ctx, args),
       unpublished: (args) => skills.unpublished(ctx, args),
       decided: (args, actor) => skills.decided(ctx, args, actor),
@@ -397,6 +412,24 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
       closest: (name) => skills.closest(ctx, name),
       listing: (words) => skills.listing(ctx, words),
     },
+  },
+  making: {
+    call: ctx.call,
+    sold: ctx.sold,
+    clock: ctx.env.CLOCK,
+    release: () => lent(ctx),
+    drafting: async (dir) =>
+      (await import('./draft-files.ts')).draftHost(ctx.env, dir),
+    renew: () => renew(ctx),
+    entered: ctx.activityApp,
+    start: (store) => start(ctx.env, store),
+    previewing: (space) => previewing(space),
+    roles: (space, app) => appRoleRows(ctx.env, space, app),
+    visits: ledgerOf(ctx.env),
+    carried: (space, copy, source) => carried(ctx.env, space, copy, source),
+    imported: (app) => importReleases(ctx.env, held(meta(ctx.env)), app),
+    first: async () =>
+      step(ctx.env, 'first_app', undefined, await ctx.dir.stepper(ctx.person)),
   },
   // tools.ts loads this file, so what it still holds is asked for here.
   releases: {

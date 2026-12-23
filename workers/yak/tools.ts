@@ -1,8 +1,9 @@
 export { writesFiles } from '@yaks/platform/file-operation'
+import { paused } from '@yaks/platform/app-birth'
+import { landedIn } from '@yaks/platform/draft-files'
 import {
   closedDeployDraft,
   deployDraftCall,
-  homesIn,
   mergedSaid,
   plural,
   previewRecovery,
@@ -28,9 +29,7 @@ import {
 } from '@yaks/platform/app-tools-vocab'
 import { toolsSaid } from '@yaks/vocab/tools'
 import { token } from '@yaks/graph/sha256'
-import { fresh, slug, titled } from '@yaks/platform/address-arguments'
 import { an } from '@yaks/member/seats'
-import { appRoleRows } from './directory.ts'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
@@ -48,7 +47,6 @@ import { merges } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 import { numberTools } from './numbers.ts'
-import { rootedPrefix } from '@yaks/platform/file-root'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
 // brings graph_apply, graph_query, graph_show, graph_schema and search over
@@ -99,73 +97,29 @@ import {
   stored as streamedTo,
 } from '@yaks/blob'
 import { Untaken } from '@yaks/blob/upload'
-import { blobPrefix } from './blob-key.ts'
 import { belowFloor, uploaded } from './uploads.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { filesAt, viewOf } from '@yaks/platform/release-files'
+import { viewOf } from '@yaks/platform/release-files'
 import { CallError } from '@yaks/tools'
-import { type Bundle, derivedEid } from '@yaks/graph'
-import { appDoc, grew, meant, unsaid } from './vocab.ts'
-import { heldWords, homed } from '@yaks/platform/manifest-words'
-import { repairManifest, VOCABS, withoutJoin } from '@yaks/platform/manifest'
+import { derivedEid } from '@yaks/graph'
+import { repairManifest, VOCABS } from '@yaks/platform/manifest'
 import { mode } from '@yaks/member'
 import { mimeOf, sourceOnly, whereIn } from './files.ts'
 import { entryPages } from '@yaks/platform/files'
 import { glance, perusal, peruse } from './files_read.ts'
-import {
-  appStore,
-  clamped,
-  daysLeft,
-  handle,
-  installOf,
-  type Listing,
-  mailbox,
-  RESERVED,
-  url,
-} from './directory.ts'
-import type {
-  Access,
-  App,
-  Preview,
-  Role,
-  Space,
-} from '@yaks/platform/directory-types'
-import { previewing } from './newcomer.ts'
-import { HELD } from '@yaks/platform/site-preview'
-import {
-  access,
-  type Addressing,
-  occupiedAt,
-  taking,
-  told,
-} from '@yaks/platform/app-address'
-import {
-  copying,
-  landing,
-  next,
-  pinned,
-  reloads,
-  sandboxed,
-  taken,
-  vetted,
-} from '@yaks/platform/installs'
+import { appStore, daysLeft, type Listing, mailbox, url } from './directory.ts'
+import type { Access, App, Role, Space } from '@yaks/platform/directory-types'
 import { unbranched, watching } from './preview.ts'
-import { DEMO } from './gallery-demo.ts'
-import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from '@yaks/platform/ship'
 import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
-import { trash } from './erase.ts'
-import { meta } from './speaks.ts'
 import { subdomainBox } from './space-mail.ts'
-import { type Env } from './env.ts'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
-import { expecting, ours } from '@yaks/platform/gallery-review'
-import { reputation, reputed } from './gallery-row.ts'
+import { expecting } from '@yaks/platform/gallery-review'
 import type { Caller } from './asking.ts'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
@@ -182,29 +136,22 @@ import { platformFee, selling } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
 import { plans } from './payments.ts'
 import { billedTo } from '@yaks/platform/billing'
-import { owing, Unbought } from '@yaks/platform/purchases'
 import { perUnit } from '@yaks/platform/price'
-import { appStarter } from '@yaks/platform/app-starter'
-import { withoutKit } from '@yaks/platform/toolkit'
-import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { styleGuideRead } from '@yaks/platform/routes'
 import { fileAppMatches } from '@yaks/platform/names'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import { part, type Progress } from '@yaks/effects/progress'
 import { type Who } from './session.ts'
-import { acting, vouched } from '@yaks/platform/caller'
+import { vouched } from '@yaks/platform/caller'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { type Edit, patching } from '@yaks/platform/app-patch'
-import { type Door } from '@yaks/durable-object/door'
 import { countedIn } from './unseen.ts'
-import { scheduleUse, start } from './used.ts'
+import { scheduleUse } from './used.ts'
 import { countedSpend } from './meter.ts'
 import { count } from '@yaks/text/money'
 import {
-  appsFull,
   billing,
-  buildPaused,
   gauged,
   type Held,
   heldAloud,
@@ -223,7 +170,6 @@ import {
 } from '@yaks/platform/release-record'
 import {
   addressed,
-  crossed,
   type Files,
   noFile,
   noted,
@@ -233,10 +179,6 @@ import {
   SHA,
   type Version,
 } from '@yaks/platform/versions'
-import {
-  held as gitDirectory,
-  importReleases,
-} from '@yaks/platform/git-objects'
 import { digest } from '@yaks/graph/sha256'
 import { hashed } from '@yaks/platform/written'
 import {
@@ -288,7 +230,6 @@ import {
   type Out,
   ownSpace,
   reacquire,
-  renew,
   runOf,
   seatIn,
   type Shape,
@@ -310,18 +251,10 @@ import {
 } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
-import { carried } from './connections.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart as behind } from '@yaks/workerd/hops'
 import { step } from './funnel.ts'
-import {
-  adopt,
-  installableVisit,
-  sampleProgress,
-  unadopt,
-  type Visit,
-} from '@yaks/platform/visits'
-import { ledgerOf } from './visit.ts'
+import { sampleProgress } from '@yaks/platform/visits'
 import { Stale } from '@yaks/graph/errors'
 import { gmailMailboxTool } from './gmail-mailbox.ts'
 
@@ -498,28 +431,6 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
 let draftArg = (args: Args) =>
   args.draft == null ? null : text(args.draft, 'draft')
 
-// Where a write landed, as its answer ends: the draft's id, and the person's
-// other open drafts of the app, so a conversation goes on in the one it means
-// (D-414) and releases only its own.
-let landedIn = (
-  app: App,
-  who: Who,
-  id: string | null,
-  drafts: AppDraft[],
-) => {
-  if (!id) return ''
-  let others = drafts.filter((d) =>
-    d.eid != id && (!d.by || d.by == who.person)
-  )
-  return `\nIn draft ${id}: pass draft: '${id}' to go on in it, and to ` +
-    'app_deploy to release it.' +
-    (others.length
-      ? ` Your other open drafts of ${app.slug}: ${
-        others.map((d) => d.eid).join(', ')
-      }.`
-      : '')
-}
-
 // The answer to a write of several drafts (`fannedAt`): the files they share,
 // each draft's id with its own files, and what each next step takes.
 let fannedOut = async (
@@ -640,52 +551,7 @@ let entries = (v: unknown) => {
   })
 }
 
-// Whether a manifest can land on this app at all, asked before anything moves
-// (app_update). The same two rules a deploy holds it to, both of which throw
-// rather than answer: a word another app in the space homes keeps that home's
-// property types (vocab.ts `homed`), and this app's own properties keep the
-// types their rows were written under (`grew`). Neither writes, so a refusal
-// leaves the app exactly as it was — code included.
-let fits = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  store: Door,
-  source: string,
-  file: string,
-  accepted: string[] = [],
-) => {
-  let [{ said, homes }, mine] = await Promise.all([
-    homesIn(releaseHost(ctx), space, app.slug, app),
-    store.consume(
-      '/vocab',
-      async (r) => r.ok ? meant(await r.json()) : {},
-    ),
-  ])
-  let split = homed(
-    unsaid(
-      appDoc(source, file),
-      heldWords(said.get(app.slug), mine),
-      file,
-      accepted,
-    ),
-    homes,
-    !!app.installed,
-  )
-  grew(mine, split.mine)
-}
-
 let rowCount = (n: number | null) => n == null ? 'rows' : plural(n, 'row')
-/** Refuse building in a space whose trial is over and that pays for no
- * plan (D-476, @yaks/platform/standing `buildPaused`): a new app, an install
- * or a deploy. Its apps keep running, and saving content, rolling back and
- * taking a maker's update to an installed copy all still work: those build
- * nothing new of the space's own. */
-export let paused = (ctx: Ctx, space: Space) => {
-  let no = buildPaused(space, ctx.env)
-  if (no) throw refuse('limit', no)
-}
-
 /** Each app a refused space push put live, back at the version it served
  * before (git_receive.ts): what the push put live is in no commit on the
  * space's branch. `live` is the version the push put live, by app; an app
@@ -940,47 +806,6 @@ export let recompileRelease = async (
   )
 }
 
-// Select the publication, rather than whatever its publisher currently serves.
-// Older versions without a release source still have their pinned file bytes.
-// The release an install copies: the published one, or, for an app of the
-// demo space, an earlier one asked for. Elsewhere a release before
-// publishing was never offered, so only the published one is.
-let installing = (
-  offer: { space: Space; app: App },
-  asked: unknown,
-) => {
-  let published = offer.app.published!.version
-  if (asked == null) return published
-  let version = Number(asked)
-  if (offer.space.slug != DEMO) {
-    throw refuse(
-      'arguments',
-      'version is only for the apps of the demo space; an install takes ' +
-        'the published release',
-    )
-  }
-  if (!Number.isInteger(version) || version < 1 || version > published) {
-    throw refuse(
-      'arguments',
-      `version is a release from v1 to the published v${published}`,
-    )
-  }
-  return version
-}
-
-// One of a publisher's releases (`theirs`, directory.ts `deploys`), by its
-// version.
-let releaseAt = <V extends Version>(theirs: V[], number: number) => {
-  let version = theirs.find((v) => v.version == number)
-  if (!version) {
-    throw refuse(
-      'missing',
-      `published version ${number} has no retained release`,
-    )
-  }
-  return version
-}
-
 // Review the immutable release on offer, never the current draft or the
 // live files (which can be deployed without publishing).
 let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
@@ -1030,197 +855,6 @@ let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
         : Promise.resolve(null),
   )
   return { text: heading + '\n' + perusal(read), heard: true }
-}
-
-let copyMessage = async (
-  ctx: Ctx,
-  app: App,
-  all: Version[],
-  was: number,
-  to: number,
-  message: unknown,
-) => {
-  if (message != null) return releaseMessage(message)
-  let releases = all.filter((v) => v.version > was && v.version <= to)
-  if (releases.some((v) => !v.message?.trim())) {
-    await importReleases(ctx.env, gitDirectory(meta(ctx.env)), app.eid)
-    ctx.dir.reread()
-    releases = await ctx.dir.deploys(app, to)
-  }
-  let note = crossed(releases, was, to)
-  return note.trim() ? note : undefined
-}
-
-// The files a copy of a release takes.
-let offered = async (ctx: Ctx, version: Version) =>
-  taken(
-    version.tree
-      ? await releaseFiles(releaseHost(ctx), version)
-      : version.source
-      ? await filesAt(r2RawObjects(ctx.env.BLOBS), version.source)
-      : version.files,
-  )
-
-// Whether `space` vets each of a publisher's releases (`theirs`) to run out
-// of the sandbox (@yaks/platform/installs `vetted`, T-1857): the space's
-// members and who made each release, read once.
-let vetting = async (
-  ctx: Ctx,
-  space: Space,
-  from: { space: Space },
-  theirs: Version[],
-) => {
-  let kin = from.space.eid == space.eid || await ours(ctx.dir, from.space)
-  let [members, persons] = kin
-    ? [new Set<string>(), new Map<string, string>()]
-    : await Promise.all([
-      ctx.dir.members(space).then((m) => new Set(m)),
-      ctx.dir.authors(theirs.flatMap((v) => v.by ?? [])),
-    ])
-  return (v: Version) =>
-    vetted(
-      { reviewed: v.reviewed, author: v.by ? persons.get(v.by) : null },
-      { kin, members },
-    )
-}
-
-// The space's Operator is told for its owners that v`to` of `named` waits for
-// review before their unsandboxed copy takes it (T-1899), once per held
-// version: the notice's id names the copy and the version, so a later check
-// tells nobody again.
-let heldBack = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  named: string,
-  to: number,
-  at: number,
-) => {
-  let { tell } = await import('./build-door.ts')
-  for (let owner of await ctx.dir.owners(space)) {
-    await tell(ctx.env, space, {
-      to: owner,
-      about: app.eid,
-      subject: `${app.title || app.slug}: v${to} waits for review`,
-      words: `A newer version of ${named}, v${to}, is waiting for review: ` +
-        `${UNVETTED(space)}. ${app.title || app.slug} stays at v${at} and ` +
-        'runs like your own apps until then. To take it now, put the app in ' +
-        'the sandbox (app_set sandboxed: true) and update it; that is your ' +
-        'choice.',
-      id: `held|${app.eid}|${to}|${owner}`,
-    })
-  }
-}
-
-// What an install or an update says of a copy of a release nobody vetted.
-let UNVETTED = (space: Space) =>
-  `yaks.app has not reviewed its code and nobody in ${space.slug} made it`
-
-// A publication's source and completed build travel together, named by their
-// shas, so an install copies no bytes. The copy earns its own history, and its
-// uploaded blobs and store data stay its own. An update lands in a draft of
-// its own, which the release after it takes, so a draft the installer holds is
-// neither released with it nor written over. An install releases its files
-// with no draft, and lands here only when that release fails.
-let copied = async (
-  ctx: Ctx,
-  from: Files,
-  onto: { space: Space; app: App },
-  who: Who,
-  manifest: Change | null,
-) => {
-  let out = await modifying(
-    r2RawObjects(ctx.env.BLOBS),
-    ctx.dir,
-    onto.space,
-    onto.app,
-    who,
-    (draft) => {
-      let { changes, wrote, gone } = copying(from, draft.files)
-      if (manifest) changes.push(manifest)
-      return Promise.resolve({ changes, value: { wrote, gone } })
-    },
-    watching(ctx.env, onto.space, onto.app, who.person),
-    anew(NEW, ctx.call),
-  )
-  return {
-    ...out.value,
-    draft: out.drafts.find((d) => d.eid == out.draft) ?? null,
-  }
-}
-
-let addressing = (ctx: Ctx): Addressing => ({
-  site: ctx.env,
-  directory: ctx.dir,
-  trash: {
-    discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),
-  },
-})
-
-/**
- * An app's row as it is born, at both doors that make one — app_new and
- * app_install. The eid is minted here rather than by a `$alias` the store
- * resolves, because the handle everything the platform keeps for this app is
- * named by is made out of it (directory.ts `handle`) and there is no second
- * moment to write it in. `former` opens at the slug it is born at: the first
- * line of an address history, which is all that word is now (T-34657). An app
- * installed over a visit (@yaks/platform/visits) takes that visit's store and
- * uploads, so nothing moves.
- */
-// Born in a space the box was given a site's address for, an app is that
-// site's preview (newcomer.ts `previewing`): private, whatever was asked.
-let born = (
-  space: Space,
-  slug: string,
-  o: {
-    title: string
-    access: Access
-    kept?: Pick<Visit, 'store' | 'blobs'> | null
-    previews?: Preview | null
-  },
-): Bundle => {
-  let eid = crypto.randomUUID()
-  let files = rootedPrefix(space, { eid })
-  return {
-    entity: { eid },
-    doc: { title: o.title },
-    app: {
-      slug,
-      space: space.eid,
-      version: 0,
-      access: o.previews ? 'private' : o.access,
-      store: o.kept?.store ?? handle(space, slug, eid),
-      files,
-      blobs: o.kept?.blobs ?? blobPrefix(space, { slug, files }),
-    },
-    former: { slug },
-  }
-}
-
-/**
- * Start the object a born row names while the birth reads and writes the
- * directory (T-143307): a write sent the moment app_new answered waited on it,
- * since the store app_new asks for behind its answer was still starting. A
- * birth refused after it leaves nothing.
- */
-let warmed = (env: Env, row: Bundle) =>
-  start(env, (row.app as { store: string }).store)
-
-// The installable manifest. Joining is configured by the destination owner.
-let offeredWords = async (raw: Objects, files: Files) => {
-  let file = VOCABS.find((path) => path in files)
-  let bytes = file ? await raw.read(addressed(files[file])) : null
-  if (file && !bytes) throw refuse('missing', `no blob for ${files[file]}`)
-  if (!file || !bytes) return { file: 'vocab.json', source: null, change: null }
-  let text = decoded(bytes)
-  let source = withoutJoin(text, file)
-  if (source === text) return { file, source, change: null }
-  let clean = new TextEncoder().encode(source)
-  return {
-    file,
-    source,
-    change: { path: file, bytes: clean, sha: await digest(source) },
-  }
 }
 
 // Above the former SDK whole-file ceiling, ship puts data in the app's store.
@@ -1806,142 +1440,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
     run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
   },
   app_test: { run: tested, recover: tested },
-  app_new: {
-    run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
-      paused(ctx, space)
-      let s = fresh(args.slug, 'slug')
-      let previews = previewing(space)
-      let chosen = args.access == null ? 'private' : access(args.access)
-      if (chosen == 'friends' && who.role != 'owner') {
-        throw refuse('access', `not an owner of ${space.slug}`)
-      }
-      let row = born(space, s, {
-        title: titled(args.title),
-        access: chosen,
-        previews,
-      })
-      // What the space has. Being first claims nothing (T-33040). Until somebody says which app
-      // is the front page, the space's bare hostname lists the apps its
-      // visitor may open; which app opens there is a choice, and arrival
-      // order is not a choice anyone made. Said in the answer, because
-      // nothing else tells a person the front page is theirs to set. The
-      // active roster already carries the front page.
-      // Who made it (M-31958): an agent's row is written beside the reads.
-      let maker = acting(who)
-      let [had] = await Promise.all([
-        ctx.dir.apps(space),
-        maker.rows.length && ctx.dir.stamp({ entities: maker.rows }),
-      ])
-      let apps = had.filter((a) => !a.trashed)
-      let front = apps.find((app) => app.home)
-      let existing = apps.find((a) => a.slug == s)
-      if (existing) throw await occupiedAt(addressing(ctx), space, existing, s)
-      // The app in the trash this address last served, said in the answer:
-      // taking its slug is never silent.
-      let gone = had.find((a) => a.trashed && a.slugs.includes(s))
-      // The plan's app ceiling (T-32758). An app costs money to keep, so this
-      // is a refusal and not a warning — the warning came at 80%, on the
-      // unseen channel (unseen.ts `ceiling`).
-      let full = appsFull(space, had, ctx.env)
-      if (full) throw refuse('limit', full)
-      warmed(ctx.env, row)
-      let claims = await taking(addressing(ctx), space, s, who, undefined, had)
-      let entities: Bundle[] = [...claims, row]
-      let applied = await ctx.dir.apply({ entities }, vouched(maker.who))
-      let eid = applied.find((row) => row.app)?.entity.eid
-      if (!eid) throw new Error('app creation returned no identity')
-      // The preview mark is the platform's to write (directory-vocab.ts).
-      if (previews) {
-        await ctx.dir.stamp({
-          entities: [{ entity: { eid }, preview: previews }],
-        })
-      }
-      renew(ctx)
-      let app: App
-      if (ctx.reopen) {
-        let current = await reacquire(ctx, space, { eid }, true)
-        space = current.space
-        who = current.who
-        app = current.app!
-      } else {
-        let pair = await ctx.dir.appAt(eid)
-        if (!pair || pair.space.eid != space.eid) {
-          throw refuse('missing', 'the new app no longer exists here')
-        }
-        app = pair.app
-        ctx.activityApp?.(app)
-      }
-      // Its schema is laid now, behind the answer (T-143070), in the object
-      // started beside the directory's write: the person's first write or
-      // deploy waited most of a second on both.
-      background(
-        appStore(ctx.env.STORE, space, app, ctx.env)('/graph').then(
-          (r) => r.body?.cancel(),
-          (e) => caught(e, { tool: 'app_new', space: space.slug, app: s }),
-        ),
-      )
-      if (!apps.length) {
-        step(ctx.env, 'first_app', undefined, await stepper(ctx))
-      }
-      // `starter: false` is what older callers sent for a blank app.
-      let blank = args.blank === true || args.starter === false
-      let starter = blank ? null : await wroteAt(
-        draftHost(ctx.env),
-        space,
-        app,
-        who,
-        Object.entries(appStarter(app.title)).map(([path, content]) => ({
-          path,
-          bytes: new TextEncoder().encode(content),
-        })),
-        ctx.clock,
-        toolDraft(
-          (draft) =>
-            `app_files ${
-              JSON.stringify({ space: space.slug, app: s, op: 'list', draft })
-            }`,
-          null,
-          ctx.env.CLOCK,
-        ),
-      )
-      // No link to hand on yet (T-135905): its address serves nothing until
-      // a version is released, so the text says not to give it, and
-      // app_deploy's answer carries it once the page answers. The data keeps
-      // `url` beside `deployed: false`, as the published listing promises
-      // (T-136005).
-      return {
-        text: `app ${space.slug}/${s} (${app.eid}) is made but not deployed: ` +
-          'its address serves nothing yet, so do not tell the person it ' +
-          'exists or give them a link. app_files writes it, and app_deploy ' +
-          `releases it and answers its link. ${told(app.access)}. ${
-            previews ? HELD(previews.site) + ' ' : ''
-          }https://${spaceHost(ctx.env, space.slug)}/ ${
-            front ? `opens ${front.slug}` : "lists the space's apps"
-          } — app_set(app, home: true) makes this one the front page there${
-            gone
-              ? `. ${s} last served ${gone.title} (${gone.eid}), which is in ` +
-                `the trash; app_restore(app: '${gone.eid}') brings it back ` +
-                'at another address'
-              : ''
-          }${
-            starter
-              ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui. Its page module asks for the kit's controls (wearStock from @yaks/ui/stock). A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)." +
-                landedIn(app, who, starter.draft, starter.drafts)
-              : `\nThe app is blank, for a site built elsewhere. ${
-                withoutKit(TOOLKIT)
-              }`
-          }`,
-        space,
-        value: {
-          eid: app.eid,
-          url: url(space, app, ctx.env),
-          deployed: false,
-          ...(starter && { draft: starter.draft }),
-        },
-      }
-    },
-  },
   app_files: {
     run: shaped({
       run: fileReadAdvice(async (ctx, args) => {
@@ -3060,7 +2558,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       let message = args.message === undefined
         ? undefined
         : releaseMessage(args.message, 'message')
-      paused(ctx, space)
+      paused(space, ctx.env)
       let retry = deployDraftCall(space, app, {
         base,
         confirm: args.confirm,
@@ -3524,446 +3022,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
         space: seats.length == 1 && !('administrative' in seats[0]!)
           ? seats[0]!.space
           : undefined,
-      }
-    },
-  },
-  app_install: {
-    run: async (ctx, args) => {
-      let name = slug(args.name, 'name')
-      let visiting = args.visit != null && flag(args.visit, 'visit')
-      // `offered` may still name a trashed app by its published handle;
-      // it is not on offer until restored. Its owner-scoped slug is free.
-      let offer = ctx.sold ?? await ctx.dir.offered(name)
-      let skill = offer ? null : await ctx.dir.skillOffered({ name })
-      if (skill) return await shared.installed(ctx, args, skill.skill)
-      if (
-        !offer?.app.published ||
-        !ctx.sold && (offer.app.trashed || offer.space.trashed)
-      ) {
-        throw refuse(
-          'missing',
-          `nothing is published as ${name} — app_published lists what is on ` +
-            'offer',
-        )
-      }
-      // The store this browser was given at the published app
-      // (@yaks/platform/visits), which the copy takes over rather than starting
-      // from the seed. The directory must also name this person as its claimant.
-      let via = visiting ? ctx.who?.instrument : undefined
-      let kept = via
-        ? await installableVisit(
-          ledgerOf(ctx.env),
-          ctx.person,
-          via,
-          offer.app.eid,
-        )
-        : null
-      if (visiting && !kept) {
-        throw refuse(
-          'missing',
-          `this account has no visit to keep at ${name} in this browser — app_install ` +
-            'without visit gets a copy of its own',
-        )
-      }
-      if (kept?.adopted) {
-        let had = await ctx.dir.appAt(kept.adopted)
-        if (had && !had.app.trashed && !had.space.trashed) {
-          return {
-            text: `what this browser made at ${name} is already ` +
-              `${had.space.slug}/${had.app.slug}: ${
-                url(had.space, had.app, ctx.env)
-              }`,
-            value: {
-              app: had.app.slug,
-              url: url(had.space, had.app, ctx.env),
-              version: had.app.installed?.version ?? had.app.version,
-            },
-            space: had.space,
-          }
-        }
-        throw refuse(
-          'conflict',
-          `what this browser made at ${name} became an app that is now in ` +
-            'the trash — app_restore brings it back',
-        )
-      }
-      // The roles the copy starts with, read from the publisher's store. It can
-      // be cold, so the read goes beside everything up to the first write.
-      let roles = appRoleRows(ctx.env, offer.space, offer.app)
-      roles.catch(() => {})
-      let { space, who } = await inSpace(ctx, args, true)
-      paused(ctx, space)
-      // An installed app costs what any other does, so it is counted like any
-      // other (T-32758) — the same refusal app_new gives. A visit's store
-      // waits for an install that fits.
-      let full = appsFull(space, await ctx.dir.apps(space), ctx.env)
-      if (full) throw refuse('limit', full)
-      // A priced app is paid for before its copy is made (D-464), and only by
-      // a space that could take the copy, so nobody pays to be refused above.
-      let now = ctx.env.CLOCK?.now() ?? Date.now()
-      if ((await owing(ctx.dir, offer, [space], ctx.person!, now)).length) {
-        throw new Unbought(name, offer.app.published.price!, space, ctx.env)
-      }
-      // The address the copy takes: the source app's own slug, not the
-      // published name. An app is written at its own address — a page that
-      // names `/chores/api/client.js`, an app that reaches a sibling by name
-      // — so a copy landing at `chore-chart` is renamed out from under its
-      // own files (C-32905 items 1 and 3). The kernel's `<base>` (apps.ts)
-      // is what makes a page written relatively survive either way; this is
-      // so the address reads like the app, and so an app written the old
-      // absolute way still works. The published name is the fallback when
-      // that address is spoken for here, numbered if both are taken, and
-      // `as` is still the last word. A new app supersedes an old redirect.
-      let vacant = async (at: string) => {
-        let held = await ctx.dir.app(space, at)
-        return !RESERVED.has(at) && (!held || !!held.trashed)
-      }
-      let s = await landing(
-        offer.app.slug,
-        name,
-        vacant,
-        args.as == null ? null : fresh(args.as, 'as'),
-      )
-      // The copy's object starts as soon as its address is known, since the
-      // release waits on it longest (T-8452).
-      let previews = previewing(space)
-      let birth = born(space, s, {
-        title: clamped(offer.app.title),
-        access: offer.app.access,
-        kept,
-        previews,
-      })
-      warmed(ctx.env, birth)
-      let claims = await taking(addressing(ctx), space, s, who)
-      let version = installing(offer, args.version)
-      let theirs = await ctx.dir.deploys(offer.app)
-      let release = releaseAt(theirs, version)
-      let message = await copyMessage(
-        ctx,
-        offer.app,
-        theirs,
-        version - 1,
-        version,
-        args.message,
-      )
-      // A copy of a release the space has no reason to trust is born in the
-      // sandbox (T-1857), borrowing nothing, until its owner lets it out.
-      let [source, ok, definitions] = await Promise.all([
-        offered(ctx, release),
-        vetting(ctx, space, offer, theirs),
-        roles,
-      ])
-      let walled = !ok(release)
-      // The words the copy will declare, read off the app it is copied from,
-      // before anything is written. A release refuses a manifest it cannot
-      // read (vocab.ts `appDoc`) — and that refusal used to arrive after the
-      // app row was minted and its files copied, leaving a v0 app nobody asked
-      // for in the space, counted against its ceiling (T-37809). Nothing has
-      // happened yet here, so a refusal costs the installer nothing.
-      let said = await offeredWords(r2RawObjects(ctx.env.BLOBS), source)
-      let accepted = Object.keys(
-        appDoc(said.source ?? {}, said.file).$defs ?? {},
-      )
-      // The app row, born the way app_new writes one — its own eid, so its own
-      // handle and its own store — plus the pin that says where the code came
-      // from and which version it took. Its access is the published app's: an
-      // app written to be voted on has to stay votable, and the person can
-      // app_set it after.
-      let row: Bundle = {
-        ...birth,
-        // A visit's store was seeded from the sample, and holds what they
-        // made of it since.
-        ...pinned(
-          offer.app.eid,
-          version,
-          walled,
-          kept ? { seeded: offer.app.demo?.version ?? null } : null,
-        ),
-      }
-      // What the copy asks this space for: a needed connection for each one
-      // the app uses, read before anything is written and written with the
-      // row, so no copy is ever without them.
-      let asked = await carried(
-        ctx.env,
-        space,
-        { eid: row.entity.eid, slug: s },
-        offer.app.eid,
-      )
-      let maker = acting(who)
-      // The install is credited to the space that shared it, in the same
-      // write as the copy, so a copy is never left uncounted.
-      let took = space.eid == offer.space.eid
-        ? []
-        : [installOf(offer.app.eid, space.eid)]
-      let entities = [...maker.rows, row, ...claims, ...asked.asks, ...took]
-      // The visit is taken before the row is written, so two installs never
-      // share one store, and given back if the row could not be.
-      if (kept) {
-        await adopt(
-          ledgerOf(ctx.env),
-          ctx.person,
-          via!,
-          offer.app.eid,
-          kept.store,
-          row.entity.eid,
-        )
-          .catch(
-            (error) => {
-              if (!(error instanceof Stale)) throw error
-              throw refuse(
-                'conflict',
-                `the visit to ${name} changed while installing — try again`,
-              )
-            },
-          )
-      }
-      let applied = await ctx.dir.stamp({ entities }, vouched(maker.who)).catch(
-        async (error) => {
-          if (kept) {
-            await unadopt(
-              ledgerOf(ctx.env),
-              via!,
-              offer.app.eid,
-              row.entity.eid,
-            )
-          }
-          throw error
-        },
-      )
-      let eid = applied.find((row) => row.app)?.entity.eid
-      if (!eid) throw new Error('app creation returned no identity')
-      // The preview mark is the platform's to write (directory-vocab.ts).
-      if (previews) {
-        await ctx.dir.stamp({
-          entities: [{ entity: { eid }, preview: previews }],
-        })
-      }
-      renew(ctx)
-      let pair = await ctx.dir.appAt(eid)
-      if (!pair || pair.space.eid != space.eid) {
-        throw refuse('missing', 'the new app no longer exists here')
-      }
-      let app = pair.app
-      if (ctx.reopen) {
-        let current = await reacquire(ctx, space, app, true)
-        space = current.space
-        who = current.who
-        app = current.app!
-      }
-      let { change } = said
-      if (change) {
-        await r2RawObjects(ctx.env.BLOBS).put(
-          addressed(change.sha),
-          change.bytes,
-        )
-      }
-      let files = change ? { ...source, [change.path]: change.sha } : source
-      let wrote = own(Object.keys(files))
-      // A release of the copy, in the installer's own space: the components
-      // its vocab.json declares planted in its store, its tools listed under
-      // its slug, its worker.js uploaded as its own script.
-      let out = await released(
-        releaseHost(ctx),
-        space,
-        app,
-        who,
-        appStore(ctx.env.STORE, space, app, ctx.env),
-        {
-          preserve: true,
-          accepted,
-          message,
-          files,
-          publication: release.source ?? undefined,
-        },
-      ).catch(async (error) => {
-        // The files go straight into the release, with no draft between
-        // (T-8452). One that failed before it went live leaves them in a
-        // draft, so app_deploy can finish the copy.
-        try {
-          ctx.dir.reread()
-          let left = await ctx.dir.appAt(eid)
-          if (left && !left.app.version) {
-            await copied(ctx, source, left, who, change)
-          }
-        } catch (e) {
-          caught(e, { tool: 'app_install', space: space.slug, app: app.slug })
-        }
-        throw error
-      })
-      if (definitions.length) {
-        let rows = definitions.map((
-          { entity, app_role, app_ability, doc },
-        ) => ({
-          entity: { eid: entity.eid },
-          ...(app_role ? { app_role } : {}),
-          ...(app_ability ? { app_ability } : {}),
-          ...(doc ? { doc } : {}),
-        }))
-        await appStore(ctx.env.STORE, space, app, ctx.env).consume(
-          '/apply',
-          async (response) => {
-            if (!response.ok) {
-              throw new Error(`Copying app roles: ${await response.text()}`)
-            }
-            await response.body?.cancel()
-          },
-          {
-            method: 'POST',
-            body: JSON.stringify(rows),
-          },
-          { 'x-yak-kernel': '1' },
-        )
-      }
-      return {
-        text:
-          `installed ${name} v${version} as ${space.slug}/${s}: ${
-            url(space, app, ctx.env)
-          } — ${wrote.length} ${wrote.length == 1 ? 'file' : 'files'}, ${
-            kept
-              ? 'with everything this browser made there'
-              : 'its own store and its own data'
-          }, pinned to that version (app_update moves ` +
-          'it)' +
-          (walled
-            ? `. It runs sandboxed, in a browser origin of its own and ` +
-              `reaching only its own data: ${UNVETTED(space)}. The space ` +
-              "owner's app_set(sandboxed: false) lets it out to run like " +
-              "the space's own apps"
-            : '') +
-          asked.said + out.said +
-          (previews ? '. ' + HELD(previews.site) : '') +
-          `. What yaks.app says of ${name}: ${
-            reputed(
-              reputation(
-                offer.app,
-                await ctx.dir.uptake(offer.app.eid, offer.space.eid),
-                offer.space,
-              ),
-            ).join('; ')
-          }`,
-        value: { app: app.slug, url: url(space, app, ctx.env), version },
-        space,
-      }
-    },
-  },
-  app_update: {
-    run: async (ctx, args) => {
-      if (args.skill != null) return await shared.updated(ctx, args)
-      let { space, app, who, store } = await inApp(ctx, args, true)
-      if (!app.installed) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} was not installed from anywhere — it is ` +
-            'their own app, and app_deploy releases what you write in it',
-        )
-      }
-      let from = app.installed.of ? await ctx.dir.appAt(app.installed.of) : null
-      // What the copy moves to is what its publisher offers. An owner of the
-      // app it came from holds its code anyway, so for them a copy of one no
-      // longer published follows the version it serves: how the gallery's
-      // copy in a space of ours keeps taking a private app's releases (T-76).
-      let to = from?.app.published?.version ??
-        (from && from.app.version &&
-            (await ctx.dir.owners(from.space)).includes(ctx.person)
-          ? from.app.version
-          : null)
-      if (!from || !to) {
-        throw refuse(
-          'missing',
-          `the app ${space.slug}/${app.slug} came from is no longer ` +
-            'published — this copy keeps working, data and all, and there is ' +
-            'nothing to update it to',
-        )
-      }
-      let named = from.app.published?.name ??
-        `${from.space.slug}/${from.app.slug}`
-      let was = app.installed.version
-      if (to == was && app.version) {
-        return {
-          text:
-            `${space.slug}/${app.slug} is already at v${to} of ${named} — nothing to update`,
-          space,
-        }
-      }
-      // The publisher's words against this store's own, before a byte of code
-      // moves: a vocabulary that only grew lands through the store's own
-      // additive graft, and one that conflicts is refused here with the
-      // sentence a deploy gives (T-32728), leaving the copy as it was.
-      // A copy out of the sandbox takes only a release its space vets
-      // (T-1857): an unvetted newer one waits, and the answer says so.
-      let theirs = await ctx.dir.deploys(from.app)
-      let walled = sandboxed(app)
-      let ok = walled ? () => true : await vetting(ctx, space, from, theirs)
-      let take = next(theirs, was, to, walled, ok)
-      let waits = take == to ? '' : `v${to} of ${named} waits: ` +
-        `${UNVETTED(space)}, and ${space.slug}/${app.slug} runs out of the ` +
-        'sandbox. It moves once a review passes, or once the space ' +
-        "owner's app_set(sandboxed: true) walls it off"
-      if (waits) await heldBack(ctx, space, app, named, to, take ?? was)
-      if (take == null) {
-        return { text: `${waits}; it stays at v${was}`, space }
-      }
-      to = take
-      let message = await copyMessage(
-        ctx,
-        from.app,
-        theirs,
-        app.version ? was : to - 1,
-        to,
-        args.message,
-      )
-      let taking = releaseAt(theirs, to)
-      let source = await offered(ctx, taking)
-      let said = await offeredWords(r2RawObjects(ctx.env.BLOBS), source)
-      let accepted = Object.keys(
-        appDoc(said.source ?? {}, said.file).$defs ?? {},
-      )
-      if (said.source != null) {
-        await fits(ctx, space, app, store, said.source, said.file, accepted)
-      }
-      let reload = reloads(theirs, was, to)
-      let { wrote, gone, draft } = await copied(
-        ctx,
-        source,
-        { space, app },
-        who,
-        said.change,
-      )
-      // The asks for what the new version uses that the copy did not, before
-      // the release, which binds what the copy is connected to.
-      let asked = await carried(ctx.env, space, app, from.app.eid)
-      if (asked.asks.length) {
-        await ctx.dir.stamp({ entities: asked.asks }, vouched(who))
-      }
-      let out = await released(
-        releaseHost(ctx),
-        space,
-        app,
-        who,
-        store,
-        // What the copy gained is what the publisher's releases it crossed
-        // said they changed.
-        {
-          reload,
-          preserve: true,
-          accepted,
-          message,
-          draft,
-          publication: taking.source ?? undefined,
-        },
-      )
-      await ctx.dir.apply({
-        entities: [{ entity: { eid: app.eid }, installed: { version: to } }],
-      }, vouched(who))
-      return {
-        text:
-          `updated ${space.slug}/${app.slug} from v${was} to v${to} of ${named}: ${wrote.length} ${
-            wrote.length == 1 ? 'file' : 'files'
-          }${
-            gone.length ? `, ${gone.length} removed` : ''
-          } — everything it had saved is still there` + asked.said + out.said +
-          (waits ? `. ${waits}` : ''),
-        space,
       }
     },
   },

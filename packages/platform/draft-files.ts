@@ -1,5 +1,6 @@
 // Writing an app's files into a draft: what may land, the pictures and icon
 // checked first, the bytes kept, and the draft that names them.
+import type { AppDraft } from './written.ts'
 import { type Config, configured } from './app-worker-config.ts'
 import { type Who } from './caller.ts'
 import { type Copies } from './copy-files.ts'
@@ -528,4 +529,26 @@ export let parses = (path: string, bytes: Uint8Array): string => {
   } catch (e) {
     return `NOT valid ${json ? 'JSON' : 'YAML'} — ${(e as Error).message}`
   }
+}
+
+// Where a write landed, as its answer ends: the draft's id, and the person's
+// other open drafts of the app, so a conversation goes on in the one it means
+// (D-414) and releases only its own.
+export let landedIn = (
+  app: App,
+  who: Who,
+  id: string | null,
+  drafts: AppDraft[],
+): string => {
+  if (!id) return ''
+  let others = drafts.filter((d) =>
+    d.eid != id && (!d.by || d.by == who.person)
+  )
+  return `\nIn draft ${id}: pass draft: '${id}' to go on in it, and to ` +
+    'app_deploy to release it.' +
+    (others.length
+      ? ` Your other open drafts of ${app.slug}: ${
+        others.map((d) => d.eid).join(', ')
+      }.`
+      : '')
 }
