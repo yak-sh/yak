@@ -1,7 +1,8 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
 import { audit } from '@yaks/admin/action'
-import { stamping } from './directory.ts'
+import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
+import type { Asking, Merges } from '@yaks/platform/draft-merge'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
 import {
@@ -684,3 +685,36 @@ export let recordEvent = async (
     throw new Error(`the Operator was not told (${response.status})`)
   }
 }
+
+/** Ask a space's people a merge's questions, through its Operator's store
+ * (build.ts `/operator/ask`). */
+let askMerge = async (
+  env: Env,
+  space: Pick<Space, 'eid'>,
+  asking: Asking,
+): Promise<void> => {
+  let res = await builderOf(env, space.eid)(() =>
+    new Request('https://builder/operator/ask', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-yak-kernel': '1',
+        [SPACE]: space.eid,
+      },
+      body: JSON.stringify(asking),
+    })
+  )
+  if (!res.ok) throw new Error(`the Operator was not asked (${res.status})`)
+  await res.body?.cancel()
+}
+
+/** What merging a released draft's preview rows is lent
+ * (@yaks/platform/draft-merge). */
+export let merges = (
+  env: Env,
+  dir: Pick<Directory, 'stamp' | 'appAt'> = directoryOf(env.STORE),
+): Merges => ({
+  store: (space, app) => appStore(env.STORE, space, app, env),
+  directory: dir,
+  ask: (space, asking) => askMerge(env, space, asking),
+})

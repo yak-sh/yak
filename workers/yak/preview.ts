@@ -363,7 +363,7 @@ let previewing = (
 export let branches = (env: Env, space: Space, app: App): Branches => ({
   make: () => branching(env, space, app),
   drop: async (branch) => {
-    let { dropBranch } = await import('./draft-merge.ts')
+    let { dropBranch } = await import('@yaks/platform/draft-merge')
     await dropBranch(appStore(env.STORE, space, app, env), branch).catch((e) =>
       caught(e, { request: 'drop branch', space: space.slug, app: app.slug })
     )
@@ -425,7 +425,7 @@ export let unbranched = async (
   d: AppDraft,
 ) => {
   if (d.branch != null) {
-    let { dropBranch } = await import('./draft-merge.ts')
+    let { dropBranch } = await import('@yaks/platform/draft-merge')
     await dropBranch(appStore(env.STORE, space, app, env), d.branch)
   }
   if (hasAppAccount(env)) {

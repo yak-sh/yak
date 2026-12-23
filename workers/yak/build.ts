@@ -661,7 +661,7 @@ export class Builder extends Durable {
           // What a released draft's merge asks its person (draft-merge.ts
           // `ask`).
           if (url.pathname == '/operator/ask') {
-            let { asked } = await import('./draft-merge.ts')
+            let { asked } = await import('@yaks/platform/draft-merge')
             let { store } = await this.#stored()
             await store.g.apply(asked(await request.json()), { trusted: true })
             return Response.json({ ok: true })

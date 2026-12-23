@@ -21,18 +21,15 @@
 // about again rather than written over.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { previewRowsId } from '@yaks/platform/draft-choice'
+import { previewRowsId } from './draft-choice.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Choice, Conflict } from '@yaks/journal'
 import type { Door } from '@yaks/durable-object/door'
-import { appStore, type Directory, directoryOf } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { builderOf, SPACE } from './build-door.ts'
-import { instrumentEid } from '@yaks/platform/instrument'
-import { type Who } from './session.ts'
-import { acting, vouched } from '@yaks/platform/caller'
-import type { AppDraft } from '@yaks/platform/written'
+import type { Directory } from './directory.ts'
+import type { App, Space } from './directory-types.ts'
+import { instrumentEid } from './instrument.ts'
+import { acting, vouched, type Who } from './caller.ts'
+import type { AppDraft } from './written.ts'
 import { background, caught } from '@yaks/workerd/defects'
 
 /** Which rows a release merges (app_deploy `rows`): none, the default, or
@@ -230,26 +227,12 @@ export let picksOf = (rows: Bundle[]): Choice[] | null => {
   })
 }
 
-/** Ask a space's people a merge's questions, through its Operator's store
- * (build.ts `/operator/ask`). */
-export let ask = async (
-  env: Env,
-  space: Pick<Space, 'eid'>,
-  asking: Asking,
-) => {
-  let res = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/ask', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify(asking),
-    })
-  )
-  if (!res.ok) throw new Error(`the Operator was not asked (${res.status})`)
-  await res.body?.cancel()
+/** What a host lends a merge: an app's store, the directory, and a way to ask
+ * a space's people its questions, through their Operator. */
+export type Merges = {
+  store: (space: Space, app: App) => Door
+  directory: Pick<Directory, 'stamp' | 'appAt'>
+  ask: (space: Pick<Space, 'eid'>, asking: Asking) => Promise<void>
 }
 
 /**
@@ -261,7 +244,7 @@ export let ask = async (
  * there to ask, the branch waits.
  */
 let draftReleased = async (
-  env: Env,
+  host: Merges,
   space: Space,
   app: App,
   draft: Branched,
@@ -269,14 +252,14 @@ let draftReleased = async (
 ): Promise<Merging & { asked: string | null }> => {
   let { who } = acting(caller)
   let m = await mergeBranch(
-    appStore(env.STORE, space, app, env),
+    host.store(space, app),
     draft.branch,
     vouched(who),
   )
   let to = who.person ?? draft.by
   if (!m.conflicts.length || !to) return { ...m, asked: null }
   let by = who.actor ?? who.person
-  await ask(env, space, {
+  await host.ask(space, {
     to,
     app,
     draft: draft.eid,
@@ -295,19 +278,18 @@ let draftReleased = async (
  * or drop an empty branch. A caller that began counting passes `counted`.
  */
 export let draftKept = async (
-  env: Env,
-  dir: Directory,
+  host: Merges,
   space: Space,
   app: App,
   draft: Branched,
   caller: Who,
   counted?: Promise<number>,
 ): Promise<number> => {
-  let store = appStore(env.STORE, space, app, env)
+  let store = host.store(space, app)
   let rows = await (counted ?? rowsOn(store, draft.branch))
   let eid = previewRowsId(app.eid, draft.eid)
   if (!rows) {
-    await unkept(dir, { eid }, caller)
+    await unkept(host.directory, { eid }, caller)
     background(
       dropBranch(store, draft.branch).catch((e) =>
         caught(e, { request: 'drop branch', space: space.slug, app: app.slug })
@@ -315,7 +297,7 @@ export let draftKept = async (
     )
     return 0
   }
-  await dir.stamp({
+  await host.directory.stamp({
     entities: [{ entity: { eid }, draft_rows: { rows } }],
   }, vouched(caller))
   return rows
@@ -323,7 +305,11 @@ export let draftKept = async (
 
 /** Kept rows `kept` let go of: their row deleted, so app_deploy and a
  * discard no longer find them. */
-let unkept = (dir: Directory, kept: Pick<DraftRows, 'eid'>, caller: Who) =>
+let unkept = (
+  dir: Pick<Directory, 'stamp'>,
+  kept: Pick<DraftRows, 'eid'>,
+  caller: Who,
+) =>
   dir.stamp(
     { entities: [{ entity: { eid: kept.eid }, $delete: true }] },
     vouched(caller),
@@ -334,34 +320,32 @@ let unkept = (dir: Directory, kept: Pick<DraftRows, 'eid'>, caller: Who) =>
  * property both changed waits for the person's pick, and the row goes either
  * way, the branch being the questions' to settle from then. */
 export let keptMerged = async (
-  env: Env,
-  dir: Directory,
+  host: Merges,
   space: Space,
   app: App,
   kept: Pick<DraftRows, 'eid' | 'draft' | 'by' | 'branch'>,
   caller: Who,
-) => {
-  let m = await draftReleased(env, space, app, {
+): Promise<Merging & { asked: string | null }> => {
+  let m = await draftReleased(host, space, app, {
     eid: kept.draft,
     by: kept.by,
     branch: kept.branch,
   }, caller)
-  await unkept(dir, kept, caller)
+  await unkept(host.directory, kept, caller)
   return m
 }
 
 /** A released draft's kept rows discarded (app_files op: discard naming the
  * draft): the branch dropped with everything on it, and the row. */
 export let keptDiscarded = async (
-  env: Env,
-  dir: Directory,
+  host: Merges,
   space: Space,
   app: App,
   kept: DraftRows,
   caller: Who,
-) => {
-  await dropBranch(appStore(env.STORE, space, app, env), kept.branch)
-  await unkept(dir, kept, caller)
+): Promise<void> => {
+  await dropBranch(host.store(space, app), kept.branch)
+  await unkept(host.directory, kept, caller)
 }
 
 /**
@@ -369,7 +353,11 @@ export let keptDiscarded = async (
  * Once every question of its merge is, the merge runs with their picks, and
  * whatever the live app changed since they were asked is asked again.
  */
-export let settled = async (env: Env, g: Graph, eid: string) => {
+export let settled = async (
+  host: Pick<Merges, 'store' | 'directory'>,
+  g: Graph,
+  eid: string,
+): Promise<void> => {
   let [row] = await g.get([eid])
   let c = row?.draft_conflict as Comp | undefined
   if (!c || !row.decided) return
@@ -380,7 +368,7 @@ export let settled = async (env: Env, g: Graph, eid: string) => {
   )
   let picks = picksOf(rows)
   if (!picks) return
-  let found = await directoryOf(env.STORE).appAt(String(c.app))
+  let found = await host.directory.appAt(String(c.app))
   if (!found) return
   let writer: Writer = {
     ...c.by ? { by: String(c.by) } : {},
@@ -388,7 +376,7 @@ export let settled = async (env: Env, g: Graph, eid: string) => {
   }
   let branch = Number(c.branch)
   let m = await mergeBranch(
-    appStore(env.STORE, found.space, found.app, env),
+    host.store(found.space, found.app),
     branch,
     headOf(writer),
     picks,

@@ -6,6 +6,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { appStore } from './directory.ts'
+import { merges } from './build-door.ts'
 import type { Env } from './env.ts'
 import { tools } from './preview-tools.ts'
 import { ownedBy } from './directory-fixture.ts'
@@ -15,7 +16,7 @@ import { operatorMemory } from './operator-testing.ts'
 import { handler } from './kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { asked, type Asking, DRAFT, settled } from './draft-merge.ts'
+import { asked, type Asking, DRAFT, settled } from '@yaks/platform/draft-merge'
 
 // What the space's Operator was asked (build.ts `/operator/ask`); the rest
 // of the builder is the platform's own.
@@ -135,7 +136,7 @@ test('a property both changed waits for the person, and their pick merges the re
   )
   let store = operatorMemory()
   store.fx.handle({
-    draft_merge: (event) => settled(env, store.g, event.entity.eid),
+    draft_merge: (event) => settled(merges(env), store.g, event.entity.eid),
   })
   let [question] = await store.g.apply(asked(asks[0]), { trusted: true })
   let answer = async (q: Bundle) => {

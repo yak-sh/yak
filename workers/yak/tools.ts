@@ -24,7 +24,7 @@ import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, lanes, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
-import { tell } from './build-door.ts'
+import { merges, tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 import { numberTools } from './numbers.ts'
@@ -65,7 +65,7 @@ import { releasesPrefix, rootedPrefix } from '@yaks/platform/file-root'
 // kept, files and all, so app_rollback can put it back.
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import type { Reload } from '@yaks/platform'
-import type { Rows } from './draft-merge.ts'
+import type { Rows } from '@yaks/platform/draft-merge'
 import { deployWorker } from './deploy_worker.ts'
 import { configured } from '@yaks/platform/app-worker-config'
 import { testPaths } from '@yaks/platform/app-tests'
@@ -1661,7 +1661,7 @@ let published = async (
     // The rows a kept branch holds are counted beside the reacquire below: a
     // read, acted on only once the caller stands again.
     let counted = branched && rows != 'all'
-      ? import('./draft-merge.ts').then(({ rowsOn }) =>
+      ? import('@yaks/platform/draft-merge').then(({ rowsOn }) =>
         rowsOn(appStore(ctx.env.STORE, space, app, ctx.env), branched.branch)
       )
       : undefined
@@ -1737,8 +1737,8 @@ let published = async (
     let live = { ...app, version, declaration: pointer }
     let merging = branched && rows == 'all'
       ? await after(async () => {
-        let { keptMerged } = await import('./draft-merge.ts')
-        return await keptMerged(ctx.env, ctx.dir, space, live, {
+        let { keptMerged } = await import('@yaks/platform/draft-merge')
+        return await keptMerged(merges(ctx.env, ctx.dir), space, live, {
           ...branched,
           draft: branched.eid,
           eid: previewRowsId(app.eid, branched.eid),
@@ -1747,10 +1747,9 @@ let published = async (
       : undefined
     let left = branched && rows != 'all'
       ? await after(async () => {
-        let { draftKept } = await import('./draft-merge.ts')
+        let { draftKept } = await import('@yaks/platform/draft-merge')
         return await draftKept(
-          ctx.env,
-          ctx.dir,
+          merges(ctx.env, ctx.dir),
           space,
           live,
           branched,
@@ -4310,8 +4309,8 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
             ? await ctx.dir.draftRows(app, named)
             : null
           if (kept) {
-            let { keptDiscarded } = await import('./draft-merge.ts')
-            await keptDiscarded(ctx.env, ctx.dir, space, app, kept, who)
+            let { keptDiscarded } = await import('@yaks/platform/draft-merge')
+            await keptDiscarded(merges(ctx.env, ctx.dir), space, app, kept, who)
             return {
               text: `discarded the ${rowCount(kept.rows)} released draft ` +
                 `${named}'s preview left on its branch of ` +
@@ -5212,8 +5211,14 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
               `'all' merges ${them(kept.rows)} into the live app`,
           )
         }
-        let { keptMerged } = await import('./draft-merge.ts')
-        let m = await keptMerged(ctx.env, ctx.dir, space, app, kept, who)
+        let { keptMerged } = await import('@yaks/platform/draft-merge')
+        let m = await keptMerged(
+          merges(ctx.env, ctx.dir),
+          space,
+          app,
+          kept,
+          who,
+        )
         return {
           text: `no version of ${space.slug}/${app.slug} was released; ` +
             `of the rows released draft ${named}'s preview left on its ` +
