@@ -1130,6 +1130,8 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   let left = files.length - run.length - beyond
   let measured = await measure(suite, whole)
+  // What the deadline kept from being tested, said last: such a run is no pass.
+  let unfinished = ''
   if (until != undefined) {
     // A file the deadline stopped short of has no load time.
     let loaded = new Set(
@@ -1140,22 +1142,20 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     let own = missed.filter((f) => changed?.includes(f))
     let ran = Object.values(measured.runs).some((r) => r.tests.length)
     if (!ran && !own.length && missed.length) {
-      console.error(
+      unfinished =
         `out of time before any test ran; to run the nearest: deno task test ${
           missed.slice(0, 3).join(' ')
-        }`,
-      )
+        }`
     }
     if (own.length) {
-      console.error(
-        `out of time for the change's own ${
-          own.join(', ')
-        }: name one to run it`,
-      )
+      unfinished = `out of time for the change's own ${
+        own.join(', ')
+      }: name one to run it`
     }
   }
   await ok
   let code = await say(b, { ...measured, left, beyond }, Deno.args)
+  if (unfinished) console.error(`INCOMPLETE | ${unfinished}`)
   // The tests' line closes on their own verdict; a failed source check says
   // its own last, so the run's last line is the run's verdict.
   if (!await ok) console.error('FAILED | the source checks above failed')
