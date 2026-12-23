@@ -1,6 +1,9 @@
 import { equal, test, throws } from '@yaks/testing'
 import { slow } from './slow.ts'
 
+// A clock that reads each value in turn: the start, then the end.
+let ticks = (...at: number[]) => () => at.shift()!
+
 test('a completed command over a second reports by name and keeps its answer', async () => {
   let sent: unknown[] = []
   let tell = (name: string, ms: number) => {
@@ -9,11 +12,25 @@ test('a completed command over a second reports by name and keeps its answer', a
   }
   for (let ms of [999, 1000, 1001]) {
     equal(
-      await slow('graph_show', {}, () => Promise.resolve(0), tell, () => ms),
+      await slow('graph_show', {}, () => Promise.resolve(0), tell, ticks(5000, 5000 + ms)),
       0,
     )
   }
   equal(sent, [['graph_show', 1001]])
+})
+
+test('a command is timed from its own start, not from process start', async () => {
+  let sent: unknown[] = []
+  let tell = (name: string, ms: number) => {
+    sent.push([name, ms])
+    return Promise.resolve()
+  }
+  // The process has run for 60 s; the command takes 200 ms.
+  equal(
+    await slow('graph_show', {}, () => Promise.resolve(0), tell, ticks(60_000, 60_200)),
+    0,
+  )
+  equal(sent, [])
 })
 
 test('a reporting failure does not replace the command failure', async () => {
@@ -24,7 +41,7 @@ test('a reporting failure does not replace the command failure', async () => {
         {},
         () => Promise.reject(new Error('command failed')),
         () => Promise.reject(new Error('report failed')),
-        () => 1001,
+        ticks(0, 1001),
       ),
     'command failed',
   )
@@ -45,7 +62,7 @@ test('intentional waits complete without reporting slowness', async () => {
       ['session_send', { wait: false }],
     ] as const
   ) {
-    equal(await slow(name, args, () => Promise.resolve(7), tell, () => 1250), 7)
+    equal(await slow(name, args, () => Promise.resolve(7), tell, ticks(0, 1250)), 7)
   }
   equal(sent, ['session_peek', 'session_send'])
 })
