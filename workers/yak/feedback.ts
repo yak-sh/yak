@@ -36,7 +36,7 @@ import {
 import { apart, type Args, type Ctx, ownSpace } from './tool.ts'
 import { asCaller } from '@yaks/platform/caller'
 import { text } from '@yaks/tools/arguments'
-import { metIn } from './app-errors.ts'
+import { metIn } from '@yaks/platform/app-errors'
 import { metLines } from '@yaks/tracker/met'
 import type { Bundle } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
