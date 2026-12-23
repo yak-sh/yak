@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { operatorCalling } from '@yaks/platform/operator-calling'
 import { operatorHistory } from '@yaks/platform/operator-history'
 import { operatorSettle } from '@yaks/platform/operator-open'
 import { operatorRemove } from '@yaks/platform/operator-removing'
@@ -43,6 +44,7 @@ import {
   OWED,
   seated,
   storeApply,
+  storeCall,
   storeHistory,
   storeJoin,
   storeOpen,
@@ -1789,6 +1791,47 @@ test('the kernel reads a person their own work, and says what is missing', async
     ),
     [],
   )
+})
+
+test('the kernel calls a tool in the Operator as the person, and a browser cannot', async () => {
+  let o = await seeded()
+  o.bound()
+  let made = await storeCall(o.env, o.space, o.held, 'task_new', {
+    title: 'Paint the barn',
+  })
+  assertStringIncludes(JSON.stringify(made), 'Paint the barn')
+  let status = async (to: string, args: Record<string, unknown>) => {
+    let e = await assertRejects(() =>
+      storeCall(o.env, o.space, o.held, to, args)
+    )
+    return (e as Error & { status: number }).status
+  }
+  assertEquals(await status('no_such_tool', {}), 404)
+  assertEquals(
+    await status('operator_chat', { say: 'Hi', task: crypto.randomUUID() }),
+    404,
+  )
+  let forged = await manage(
+    new Request('https://yaks.app/manage/ada/operator/apply', {
+      method: 'POST',
+      headers: {
+        cookie: await as(ADA),
+        origin: 'https://yaks.app',
+        'content-type': 'application/json',
+        [KEPT]: '1',
+      },
+      body: JSON.stringify(
+        operatorCalling({
+          id: crypto.randomUUID(),
+          to: 'task_new',
+          args: { title: 'Forged' },
+        }),
+      ),
+    }),
+    o.env,
+  )
+  assertEquals(forged.status, 403)
+  await forged.body?.cancel()
 })
 
 test('the kernel files a support request once, settles it and removes what is theirs', async () => {

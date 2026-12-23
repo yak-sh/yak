@@ -1,0 +1,88 @@
+// A tool the kernel calls in a space's Operator (operator-api.ts `call`), run
+// as the person: a chat, a conversation, a helper, or a tool on the space's
+// tasks and goals.
+import type { Space } from '@yaks/platform/directory-types'
+import type { Calling } from '@yaks/platform/operator-calling'
+import { conversant, owns } from '@yaks/platform/operator-access'
+import { writes } from '@yaks/member'
+import { refuse } from '@yaks/tools/arguments'
+import type { Bundle } from '@yaks/graph'
+import type { Held } from './build-door.ts'
+import type { Operator } from './operator.ts'
+import { keptOf } from '@yaks/platform/operator-files'
+import { caughtUp } from './operator-host.ts'
+
+type Args = Record<string, unknown>
+type Host = {
+  store: Operator['store']
+  /** the Operator itself, made only for a tool that starts work */
+  work: () => Promise<Operator>
+  /** operator_chat, its answer waited on as the host can */
+  chat: (operator: Operator, args: Args) => Promise<unknown>
+}
+
+let READS = new Set(['conversation_read', 'conversation_recent'])
+let TALKS = new Set(['conversation_start', 'conversation_send'])
+
+let chatting = async ({ store, work, chat }: Host, held: Held, args: Args) => {
+  if (args.task && !await owns(store, String(args.task), held)) {
+    throw refuse(
+      'missing',
+      'That conversation is missing.\nCall operator_read with no task to ' +
+        'list your recent tasks and conversations in this space, and pass ' +
+        'one of their ids. A conversation started in another space is read ' +
+        'there.',
+    )
+  }
+  return chat(await work(), args)
+}
+
+let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
+  let { conversations } = await import('@yaks/harness/conversations')
+  let [said] = await conversations(conversant(store, held))[to]!({
+    entity: { eid: crypto.randomUUID() },
+    call: { to, args: { ...args, project: held.space } },
+    $actor: { by: held.person },
+  }, store.g) as Bundle[]
+  return JSON.parse(String((said.content as { body: string }).body))
+}
+
+let working = async ({ store }: Host, held: Held, to: string, args: Args) => {
+  if (
+    to == 'machine_register' && args.browser_key_hash != null &&
+    held.role != 'owner'
+  ) {
+    throw refuse(
+      'access',
+      'Only a space owner can attach a browser to the space.',
+    )
+  }
+  let tasks = await import('./operator-tasks.ts')
+  let reader = {
+    person: held.person,
+    member: writes(held.role),
+    ...held.actor ? { actor: held.actor } : {},
+  }
+  return store.readable(await tasks.working(store, reader, to, args))
+}
+
+export let calledIn = async (
+  host: Host,
+  held: Held,
+  space: Space,
+  { to, args, files = [] }: Calling,
+): Promise<unknown> => {
+  await caughtUp(host.store)
+  if (to == 'operator_chat') return chatting(host, held, args)
+  if (to == 'helper_spawn') {
+    let { spawnHelper } = await import('@yaks/platform/operator-helpers')
+    return spawnHelper(await host.work(), held, space, args)
+  }
+  if (READS.has(to)) return reading(host, held, to, args)
+  if (TALKS.has(to)) {
+    let { converse } = await import('./operator-conversations.ts')
+    let kept = files.map((f) => keptOf(space, f))
+    return converse(await host.work(), held, space, to, args, kept)
+  }
+  return working(host, held, to, args)
+}

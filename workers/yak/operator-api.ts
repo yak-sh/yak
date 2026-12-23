@@ -19,6 +19,11 @@
 // FRESH, so a notice that was lost costs that long. Once they no longer write
 // in the space it hears nothing more, and closes.
 import {
+  calledRow,
+  type Calling,
+  callingAsked,
+} from '@yaks/platform/operator-calling'
+import {
   type HistoryAsked,
   historyAsked,
   historyRow,
@@ -177,6 +182,9 @@ export type Asker = {
   /** asked by the kernel itself (build.ts `KEPT`), which alone removes and
    * settles what is here and files a support request */
   kept?: boolean
+  /** a tool of the Operator's called as theirs, on the kernel's own write
+   * alone */
+  call?: (calling: Calling) => Promise<unknown>
   /** what operator_read reads as theirs, on the kernel's own read alone */
   history?: (asked: HistoryAsked) => Promise<OperatorRead>
   /** every person's work here or what it spent, on the kernel's own read for
@@ -771,6 +779,12 @@ export let operatorApi = (
         : missing('That conversation is missing.')
     }
     if (who.contentApp) return as(who)(request)
+    let calling = who.call && callingAsked(bundles)
+    if (calling) {
+      let value = await who.call!(calling)
+      await who.arming?.()
+      return Response.json([calledRow(calling.id, value)])
+    }
     if (who.kept) {
       let answer = await keptWrite(bundles, who, administrative)
       if (answer) {

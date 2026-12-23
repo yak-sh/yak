@@ -2971,6 +2971,13 @@ export let inspectIn = async (
     }),
   }
 
+/** Every row an older release wrote moved now, for a caller that needs them. */
+export let caughtUp = async (store: Store): Promise<void> => {
+  await phoneTexts(store.g)
+  await channeled(store.g, store.marks)
+  await escalationsMoved(store)
+}
+
 /** A person's request of the Operator, answered from its store; only `stop`
  * asks the Operator itself, which its object makes for what it runs
  * (build.ts `#work`). */
@@ -2985,9 +2992,7 @@ export let operatorRequest = async (
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
-  await phoneTexts(store.g)
-  await channeled(store.g, store.marks)
-  await escalationsMoved(store)
+  await caughtUp(store)
   let access = held
   let own = (id: string) => owns(store, id, held)
   let missing = () => {
@@ -3207,9 +3212,7 @@ export let historyIn = async (
   held: OperatorReader,
   args: Record<string, unknown>,
 ): Promise<OperatorRead> => {
-  await phoneTexts(store.g)
-  await channeled(store.g, store.marks)
-  await escalationsMoved(store)
+  await caughtUp(store)
   let summary = `No operator task or conversation ${args.task} of yours ` +
     'is in this space.'
   try {

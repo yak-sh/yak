@@ -72,16 +72,11 @@ let replied = (row: Bundle): ReplyReference | undefined => {
   }
 }
 
-/** What `bundles` send, when their first row is words from a screen, or an
- * app's failure for the Operator to repair (./app-recovery.ts). A text or
- * a call comes by its own door, which knows the number it came from. */
-export let sendAsked = (bundles: Bundle[]): Sending | undefined => {
-  let [item, ...rest] = bundles
-  let came = item?.operator_arrival as Comp | undefined
-  let id = item?.entity?.eid
-  let channel = String(came?.channel)
-  if (!id || !SCREENS.has(channel) && channel != 'error') return
-  let rows = new Map(rest.flatMap((b) => b.entity ? [[b.entity.eid, b]] : []))
+/** The files `rows` attach to the entity `id`, in order. */
+export let filesIn = (id: string, attached: Bundle[]): Attached[] => {
+  let rows = new Map(
+    attached.flatMap((b) => b.entity ? [[b.entity.eid, b]] : []),
+  )
   let files: Attached[] = []
   for (let use; (use = rows.get(attachmentOf(id, files.length))?.attachment);) {
     let { artifact, message: _, ...file } = use as Comp
@@ -94,6 +89,19 @@ export let sendAsked = (bundles: Bundle[]): Sending | undefined => {
       } as Attached,
     )
   }
+  return files
+}
+
+/** What `bundles` send, when their first row is words from a screen, or an
+ * app's failure for the Operator to repair (./app-recovery.ts). A text or
+ * a call comes by its own door, which knows the number it came from. */
+export let sendAsked = (bundles: Bundle[]): Sending | undefined => {
+  let [item, ...rest] = bundles
+  let came = item?.operator_arrival as Comp | undefined
+  let id = item?.entity?.eid
+  let channel = String(came?.channel)
+  if (!id || !SCREENS.has(channel) && channel != 'error') return
+  let files = filesIn(id, rest)
   let replyTo = replied(item)
   let draft = rest.filter((b) => b.draft)
   return {

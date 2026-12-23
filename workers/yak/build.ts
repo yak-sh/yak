@@ -1,3 +1,4 @@
+import type { Calling } from '@yaks/platform/operator-calling'
 import type { HistoryAsked } from '@yaks/platform/operator-history'
 import type { Pressing } from '@yaks/platform/operator-press'
 import type { Inspecting } from '@yaks/platform/operator-inspect'
@@ -859,6 +860,30 @@ export class Builder extends Durable {
         ...request.headers.get(KEPT) == '1'
           ? {
             kept: true,
+            call: async (calling: Calling) => {
+              let [{ calledIn }, { chat, settled }] = await Promise.all([
+                import('./operator-called.ts'),
+                import('./operator-conversations.ts'),
+              ])
+              // A chat's words are worked by the store's own alarm, and its
+              // answer read once it ends or the wait does.
+              let heard = (stirred: () => void) => {
+                this.#heard.add(stirred)
+                return () => this.#heard.delete(stirred)
+              }
+              return calledIn(
+                {
+                  store: read.store,
+                  work: () => this.#work(),
+                  chat: (operator, args) =>
+                    chat(operator, held, space, args, (s) =>
+                      settled(operator.store.g, s, { heard })),
+                },
+                held,
+                space,
+                calling,
+              )
+            },
             history: async (asked: HistoryAsked) => {
               let { historyIn } = await import('./operator-host.ts')
               return historyIn(read.store, held, asked)
@@ -884,10 +909,13 @@ export class Builder extends Durable {
                 held,
                 space,
                 sending,
-                () => this.#arming,
+                () =>
+                  this.#arming,
                 threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
               )
-              if (sent?.fresh) took(sent.request)
+              if (sent?.fresh) {
+                took(sent.request)
+              }
               return sent
             },
             said: async (said: Omit<Said, 'person'>) => {

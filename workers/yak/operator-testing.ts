@@ -1,3 +1,4 @@
+import type { Calling } from '@yaks/platform/operator-calling'
 import type { HistoryAsked } from '@yaks/platform/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
@@ -381,52 +382,76 @@ export let operatorService = (
     }
     assertEquals(req.headers.get('x-yak-person'), held.person)
     if (path.startsWith('/api/')) {
-      return door.answer(req, {
-        person: held.person,
-        space: held.space,
-        contentApp: req.headers.get(CONTENT_APP) ?? undefined,
-        tasks: pageTasks(store, held, () => undefined),
-        update: (acting: Acting) =>
-          updateActing(
-            store,
-            { ...held, ...askedBy(req.headers, held.person) },
-            acting,
-          ),
-        conversation: conversing(operator, {
-          ...held,
-          ...askedBy(req.headers, held.person),
+      let asked = async () =>
+        await door.answer(req, {
+          person: held.person,
+          space: held.space,
           contentApp: req.headers.get(CONTENT_APP) ?? undefined,
-        }, req),
-        ...req.headers.get(KEPT) == '1'
-          ? {
-            kept: true,
-            history: (asked: HistoryAsked) =>
-              historyIn(store, {
-                ...held,
-                administrative: req.headers.get('x-yak-administrative') == '1',
-              }, asked),
-            repairs: (ids: string[]) => activeRepairs(store.g, held.space, ids),
-            ...req.headers.get('x-yak-administrative') == '1'
-              ? {
-                inspect: (asked: Inspecting) =>
-                  inspectIn(operator, held, asked),
-              }
-              : {},
-            send: (sending: Sending) =>
-              sentIn(
-                store,
-                {
+          tasks: pageTasks(store, held, () => undefined),
+          update: (acting: Acting) =>
+            updateActing(
+              store,
+              { ...held, ...askedBy(req.headers, held.person) },
+              acting,
+            ),
+          conversation: conversing(operator, {
+            ...held,
+            ...askedBy(req.headers, held.person),
+            contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+          }, req),
+          ...req.headers.get(KEPT) == '1'
+            ? {
+              kept: true,
+              call: async (calling: Calling) => {
+                let { calledIn } = await import('./operator-called.ts')
+                let asker = { ...held, ...askedBy(req.headers, held.person) }
+                let { space } = seatOf(req.headers)!
+                return calledIn(
+                  {
+                    store,
+                    work: () => Promise.resolve(operator),
+                    chat: (operator, args) =>
+                      chatted(operator, asker, space, args, env.CLOCK),
+                  },
+                  asker,
+                  space,
+                  calling,
+                )
+              },
+              history: (asked: HistoryAsked) =>
+                historyIn(store, {
                   ...held,
-                  ...askedBy(req.headers, held.person),
-                  contentApp: req.headers.get(CONTENT_APP) ?? undefined,
-                },
-                seatOf(req.headers)!.space,
-                sending,
-                () => undefined,
-              ),
-          }
-          : {},
-      })
+                  administrative:
+                    req.headers.get('x-yak-administrative') == '1',
+                }, asked),
+              repairs: (ids: string[]) =>
+                activeRepairs(store.g, held.space, ids),
+              ...req.headers.get('x-yak-administrative') == '1'
+                ? {
+                  inspect: (asked: Inspecting) =>
+                    inspectIn(operator, held, asked),
+                }
+                : {},
+              send: (sending: Sending) =>
+                sentIn(
+                  store,
+                  {
+                    ...held,
+                    ...askedBy(req.headers, held.person),
+                    contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+                  },
+                  seatOf(req.headers)!.space,
+                  sending,
+                  () => undefined,
+                ),
+            }
+            : {},
+        })
+      return asked().catch((e) =>
+        Response.json({ message: (e as Error).message }, {
+          status: refusing(e, { request: 'operator' }),
+        })
+      )
     }
     try {
       let args = await req.json()

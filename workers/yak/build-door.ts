@@ -1,6 +1,11 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
 import {
+  calledOf,
+  type Calling,
+  operatorCalling,
+} from '@yaks/platform/operator-calling'
+import {
   type HistoryAsked,
   historyOf,
   operatorHistory,
@@ -799,6 +804,25 @@ let storeKept = (
   storeDoor(env, space, who, 'apply', bundles, options, {
     [KEPT]: '1',
   }) as Promise<Bundle[]>
+
+/** The tool `to` called in the space's Operator as `who`, with the files kept
+ * for its words: its value. Sent once, since a chat said twice is two. */
+export let storeCall = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  to: string,
+  args: Record<string, unknown>,
+  files?: Calling['files'],
+): Promise<unknown> =>
+  calledOf(
+    await storeKept(
+      env,
+      space,
+      who,
+      operatorCalling({ id: crypto.randomUUID(), to, args, files }),
+    ),
+  )
 
 /** `ids` removed from the space's Operator with what exists only because of
  * them, where all are `who`'s: the eids removed. */
