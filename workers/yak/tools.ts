@@ -1,14 +1,10 @@
 export { writesFiles } from '@yaks/platform/file-operation'
-import { paused } from '@yaks/platform/app-birth'
+import { draftArg } from '@yaks/platform/draft-files'
 import { landedIn } from '@yaks/platform/draft-files'
 import {
-  closedDeployDraft,
-  deployDraftCall,
-  mergedSaid,
-  plural,
-  previewRecovery,
   released,
   releaseFiles,
+  rowCount,
   them,
 } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
@@ -21,7 +17,6 @@ import {
   wrotePinned,
 } from '@yaks/platform/draft-files'
 import { draftHost } from './draft-files.ts'
-import { fullAt } from './usage.ts'
 import {
   appDeclarations,
   errorSelection,
@@ -38,11 +33,9 @@ import { friendTools } from './friends.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { toBase64 } from '@yaks/fp'
-import { decodeHTML } from 'entities'
 import { tested } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, size } from '@yaks/fp'
-import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { merges } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
@@ -81,8 +74,6 @@ import { numberTools } from './numbers.ts'
 // answered at all. A deploy in v1 is a version bump, since an
 // app's files serve live from its blob store — and the version it bumps to is
 // kept, files and all, so app_rollback can put it back.
-import type { Reload } from '@yaks/platform'
-import type { Rows } from '@yaks/platform/draft-merge'
 import { configured } from '@yaks/platform/app-worker-config'
 import { type Config } from '@yaks/platform/app-worker-config'
 import { boundOf } from '@yaks/platform/app-bindings'
@@ -101,8 +92,6 @@ import { belowFloor, uploaded } from './uploads.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { viewOf } from '@yaks/platform/release-files'
 import { CallError } from '@yaks/tools'
-import { derivedEid } from '@yaks/graph'
-import { repairManifest, VOCABS } from '@yaks/platform/manifest'
 import { mode } from '@yaks/member'
 import { mimeOf, sourceOnly, whereIn } from './files.ts'
 import { entryPages } from '@yaks/platform/files'
@@ -161,13 +150,7 @@ import {
 import { monthOf, requestUnits } from '@yaks/platform/meter'
 import { holding } from './held.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
-import {
-  latest,
-  releaseMessage,
-  TURN,
-  unfenced,
-  unheld,
-} from '@yaks/platform/release-record'
+import { releaseMessage, unfenced } from '@yaks/platform/release-record'
 import {
   addressed,
   type Files,
@@ -180,7 +163,6 @@ import {
   type Version,
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { hashed } from '@yaks/platform/written'
 import {
   crossedPaths,
   draftDeleted,
@@ -205,11 +187,9 @@ import {
   modifying,
   NEW,
   ownBy,
-  releasing,
   replaced,
   restoring,
   selecting,
-  served,
   shipping,
   strangers,
   when,
@@ -241,11 +221,8 @@ import { asCaller } from '@yaks/platform/caller'
 import {
   bytesOf,
   flag,
-  integerIn,
   refuse,
   rejected,
-  SAFE_NONNEGATIVE,
-  SAFE_POSITIVE,
   str,
   text,
 } from '@yaks/tools/arguments'
@@ -253,7 +230,6 @@ import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart as behind } from '@yaks/workerd/hops'
-import { step } from './funnel.ts'
 import { sampleProgress } from '@yaks/platform/visits'
 import { Stale } from '@yaks/graph/errors'
 import { gmailMailboxTool } from './gmail-mailbox.ts'
@@ -284,10 +260,6 @@ let rostered = (ctx: Ctx) =>
 // and an app made this morning is one the agent would otherwise not know to
 // put this afternoon's recipe in.
 let said = async (ctx: Ctx) => await ctx.standing?.() ?? ''
-
-// Whom a funnel step the caller takes is for, and the campaign it counts
-// under (funnel.ts `step`).
-let stepper = (ctx: Ctx) => ctx.dir.stepper(ctx.person)
 
 // How a caller got in, said the way a person would say it (identity.ts
 // `Caller`).
@@ -427,10 +399,6 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
   },
 })
 
-// The draft a call names (written.ts `chosen`), or none for the caller's own.
-let draftArg = (args: Args) =>
-  args.draft == null ? null : text(args.draft, 'draft')
-
 // The answer to a write of several drafts (`fannedAt`): the files they share,
 // each draft's id with its own files, and what each next step takes.
 let fannedOut = async (
@@ -551,7 +519,6 @@ let entries = (v: unknown) => {
   })
 }
 
-let rowCount = (n: number | null) => n == null ? 'rows' : plural(n, 'row')
 /** Each app a refused space push put live, back at the version it served
  * before (git_receive.ts): what the push put live is in no commit on the
  * space's branch. `live` is the version the push put live, by app; an app
@@ -573,176 +540,6 @@ export let takenBack = async (
       target: want,
       expectedVersion: ours,
     })
-  }
-}
-
-// The release row is also the receipt for this invocation. Its identity is
-// fixed before work starts, but the row exists only if the release commits.
-let deployReceipt = (call: string) => derivedEid(`app-deploy:${call}`)
-
-// The name the fence of this invocation's release carries, so its recovery
-// lifts the fence a run that died left (versions.ts `unheld`).
-let deployHolder = (call: string) => derivedEid(`app-deploy-fence:${call}`)
-
-let deployedAnswer = (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  version: number,
-  draft?: string | null,
-  said = '',
-  serves?: string,
-): Out => ({
-  text:
-    `deployed ${space.slug}/${app.slug} v${version}${
-      draft ? ` from draft ${draft}` : ''
-    }: ${url(space, app, ctx.env)}` + said,
-  space,
-  value: {
-    deployed: true,
-    version,
-    ...serves && { serves },
-    ...draft && { draft },
-  },
-})
-
-let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
-  if (!await admin(ctx)) throw refuse('access', 'platform admin required')
-  let base = args.base
-  if (!integerIn(base, SAFE_POSITIVE)) {
-    throw refuse('arguments', 'base is the live version to repair')
-  }
-  let message = args.message === undefined
-    ? undefined
-    : releaseMessage(args.message, 'message')
-  let source = repairManifest(text(args.repair_vocab, 'repair_vocab'))
-  let { space, app, who, store } = await inApp(ctx, args, true, true)
-  let raw = r2RawObjects(ctx.env.BLOBS)
-  let [file] = await hashed([{
-    path: 'vocab.json',
-    bytes: new TextEncoder().encode(source),
-  }])
-  let { version, said } = await released(
-    releaseHost(ctx),
-    space,
-    app,
-    who,
-    store,
-    {
-      expectedVersion: base,
-      message,
-      patience: TURN,
-      repair: true,
-      over: async (live) => {
-        if (VOCABS.some((path) => path in live)) {
-          throw refuse(
-            'conflict',
-            'the live release already has a vocabulary file',
-          )
-        }
-        let full = await fullAt(ctx.env, space, [file])
-        if (full) throw refuse('space_full', full)
-        await raw.put(addressed(file.sha), file.bytes)
-        return { ...live, [file.path]: file.sha }
-      },
-    },
-  )
-  return {
-    text: `repaired ${space.slug}/${app.slug} v${version}${said}`,
-    space,
-    value: { deployed: true, version },
-  }
-}
-
-declare let HTMLRewriter: { new (): LinkRewriter }
-
-let cleanLinks = async (ctx: Ctx, args: Args): Promise<Out> => {
-  if (!await admin(ctx)) throw refuse('access', 'platform admin required')
-  let { space, app, who, store } = await inApp(ctx, args, true, true)
-  let base = app.version ?? 0
-  let raw = r2RawObjects(ctx.env.BLOBS)
-  let live = await served(raw, app, ctx.env)
-  let paths = own(Object.keys(live))
-  let read = async (path: string) =>
-    live[path] ? await raw.read(addressed(live[path])) : null
-  let { config } = await configured(read)
-  let mount = url(space, app, ctx.env)
-  let slug = `${app.slug}/`
-  let hosts = paths.some((p) => /\.html$/i.test(p))
-    ? await ctx.dir.hosts(space)
-    : []
-  let mounts = [
-    mount,
-    ...app.home ? [mount + slug] : [],
-    ...hosts.flatMap((host) =>
-      host.trashed || host.to
-        ? []
-        : host.serves == app.eid
-        ? [`https://${host.name}/`]
-        : host.serves == space.eid
-        ? [`https://${host.name}/${app.home ? '' : slug}`]
-        : []
-    ),
-  ]
-  let { changes, skipped } = await pageLinks(
-    paths,
-    config,
-    mounts,
-    !!app.rooted,
-    async (path) => {
-      let bytes = await read(path)
-      return bytes && decoded(bytes)
-    },
-    () => new HTMLRewriter(),
-    decodeHTML,
-  )
-  let files = changes.map(({ path, count }) => ({ path, count }))
-  let target = `${space.slug}/${app.slug}`
-  if (!files.length || args.clean_page_links == 'report') {
-    return {
-      text: `${target} v${base}: ${files.length} files with legacy page links`,
-      space,
-      value: { deployed: false, version: base, files, skipped },
-    }
-  }
-  if (args.base != base) {
-    throw refuse('stale', `v${args.base} is no longer live`)
-  }
-  let writes = await hashed(changes.map(({ path, content }) => ({
-    path,
-    bytes: new TextEncoder().encode(content),
-  })))
-  let { version, said } = await released(
-    releaseHost(ctx),
-    space,
-    app,
-    who,
-    store,
-    {
-      expectedVersion: base,
-      message: 'Use extensionless links to app pages',
-      patience: TURN,
-      repair: true,
-      over: async (current) => {
-        if (writes.some(({ path }) => current[path] != live[path])) {
-          throw refuse('stale', 'the live files changed; read the report again')
-        }
-        let full = await fullAt(ctx.env, space, writes)
-        if (full) throw refuse('space_full', full)
-        await Promise.all(
-          writes.map(({ sha, bytes }) => raw.put(addressed(sha), bytes)),
-        )
-        return {
-          ...current,
-          ...Object.fromEntries(writes.map(({ path, sha }) => [path, sha])),
-        }
-      },
-    },
-  )
-  return {
-    text: `updated ${target} v${version}${said}`,
-    space,
-    value: { deployed: true, version, files, skipped },
   }
 }
 
@@ -2487,215 +2284,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       }
     },
   },
-  app_deploy: {
-    run: async (ctx, args) => {
-      // Keep the call for recovery without allowing a resend to pick a new
-      // draft or do any of the release's writes a second time.
-      await ctx.beforeEffect?.()
-      if (args.repair_vocab != null) return await repairVocab(ctx, args)
-      if (args.clean_page_links != null) return await cleanLinks(ctx, args)
-      let c = ctx.clock ?? clock()
-      let { space, app, who, store } = await c.time(
-        'inApp',
-        () => inApp(ctx, args, true, false, 'first-deploy'),
-      )
-      let reload = args.reload as Reload | undefined
-      if (reload != null && reload != 'optional' && reload != 'required') {
-        throw refuse('invalid', 'reload must be optional or required')
-      }
-      let base = args.base
-      if (base != null && !integerIn(base, SAFE_NONNEGATIVE)) {
-        throw refuse('invalid', 'base must be a nonnegative integer version')
-      }
-      if (args.confirm != null && typeof args.confirm != 'boolean') {
-        throw refuse('invalid', 'confirm must be a boolean')
-      }
-      let rows = (args.rows ?? 'none') as Rows
-      if (rows != 'none' && rows != 'all') {
-        throw refuse('invalid', 'rows must be none or all')
-      }
-      if (args.skip_gate != null && typeof args.skip_gate != 'boolean') {
-        throw refuse('invalid', 'skip_gate must be a boolean')
-      }
-      // A released draft whose preview rows its release left on the branch
-      // is named to merge them, and nothing is released.
-      let named = draftArg(args)
-      let kept = named && named != NEW
-        ? await ctx.dir.draftRows(app, named)
-        : null
-      if (kept) {
-        if (rows != 'all') {
-          throw refuse(
-            'arguments',
-            `draft ${named} was released as v${kept.version}; the ` +
-              `${rowCount(kept.rows)} its preview wrote ` +
-              `${kept.rows == 1 ? 'stays' : 'stay'} on its branch: rows: ` +
-              `'all' merges ${them(kept.rows)} into the live app`,
-          )
-        }
-        let { keptMerged } = await import('@yaks/platform/draft-merge')
-        let m = await keptMerged(
-          merges(ctx.env, ctx.dir),
-          space,
-          app,
-          kept,
-          who,
-        )
-        return {
-          text: `no version of ${space.slug}/${app.slug} was released; ` +
-            `of the rows released draft ${named}'s preview left on its ` +
-            'branch:' +
-            (mergedSaid(m) || '\nnothing was left to merge'),
-          space,
-          value: {
-            deployed: false,
-            draft: named,
-            merged: m.merged,
-            conflicts: m.conflicts.length,
-          },
-        }
-      }
-      let message = args.message === undefined
-        ? undefined
-        : releaseMessage(args.message, 'message')
-      paused(space, ctx.env)
-      let retry = deployDraftCall(space, app, {
-        base,
-        confirm: args.confirm,
-        reload,
-        message: args.message,
-        rows: args.rows,
-      })
-      // Which draft it releases is read while the release reacquires its
-      // caller (`released`), since neither waits on the other.
-      let draft = draftsOf(ctx.dir, app).then(async (drafts) => {
-        if (
-          named && named != NEW && !drafts.some((draft) => draft.eid == named)
-        ) {
-          throw await closedDeployDraft(
-            ctx.dir,
-            app,
-            named,
-            retry,
-            drafts,
-          )
-        }
-        return releasing(app, drafts, who, retry, named, ctx.env.CLOCK)
-      })
-      draft.catch(() => {})
-      let { version, said, serves, review } = await released(
-        releaseHost(ctx),
-        space,
-        app,
-        who,
-        store,
-        {
-          reload,
-          base: base as number | undefined,
-          confirm: args.confirm as boolean | undefined,
-          message,
-          draft,
-          rows,
-          // Every run that names its call keeps a receipt, the Operator's
-          // in-process ones included: its recovery reads the receipt to know
-          // whether the release committed before a restart ended the run.
-          releaseEid: ctx.call ? deployReceipt(ctx.call) : undefined,
-          tests: { skip: args.skip_gate === true },
-          holder: ctx.call && deployHolder(ctx.call),
-          // It outlasts its caller (outlast.ts), so it can wait its turn.
-          patience: TURN,
-        },
-      )
-      if (review) {
-        return {
-          text:
-            `${space.slug}/${app.slug} is live at v${version}; base v${review.base} is behind. ` +
-            'The draft was kept; no version was deployed.' +
-            `\nWould remove: ${review.removed.join(', ') || '(none)'}` +
-            `\nWould replace: ${review.replaced.join(', ') || '(none)'}` +
-            '\nReview these files, then repeat app_deploy with the same base and confirm: true to release them.',
-          space,
-          value: { deployed: false, ...review },
-        }
-      }
-      if (version == 1) {
-        await part(
-          async () =>
-            step(ctx.env, 'first_deploy', undefined, await stepper(ctx)),
-          (e) =>
-            caught(e, {
-              request: 'first_deploy',
-              space: space.slug,
-              app: app.slug,
-            }),
-        )
-      }
-      return deployedAnswer(
-        ctx,
-        space,
-        app,
-        version,
-        (await draft)?.eid,
-        said,
-        serves,
-      )
-    },
-    recover: async (ctx, args) => {
-      let call = ctx.call
-      if (!call || args.repair_vocab != null || args.clean_page_links != null) {
-        return
-      }
-      ctx.buildApp = 'transfer'
-      let { space, app, who } = await inApp(ctx, args, true)
-      let release = await ctx.dir.deployReceipt(app, deployReceipt(call))
-      // No release committed: the run died, and a fence it held would keep
-      // the next release waiting until it is abandoned. A merge of a released
-      // draft's rows (`rows: all`) keeps no receipt, so only a release says
-      // for certain that nothing went live.
-      if (!release) {
-        await unheld(ctx.dir, space, app, deployHolder(call), who)
-        if (args.rows == 'all') return
-        let live = (await latest(ctx.dir, space, app)).version ?? 0
-        return {
-          // An update restarts every object and ends a deploy under way.
-          // Said as expected, or the Operator reports it with platform_bug.
-          text: `no version of ${space.slug}/${app.slug} was released: a ` +
-            'restart, as each yaks.app update makes, ended this deploy ' +
-            `before its release committed. v${live} is still live. Call ` +
-            'app_deploy again with the same arguments to release it. This ' +
-            'is the expected recovery, not a fault, and needs no report.',
-          space,
-          value: { deployed: false, live, interrupted: true },
-        }
-      }
-      let preview = release.draft && await part(
-        () => ctx.dir.draftRows(app, release.draft!),
-        (error) =>
-          caught(error, {
-            tool: 'app_deploy',
-            request: 'recover preview rows',
-          }),
-      )
-      return deployedAnswer(
-        ctx,
-        space,
-        app,
-        release.version,
-        release.draft,
-        '\nRecovered from the release history after a restart.' +
-          (preview && preview.ok && preview.value
-            ? previewRecovery(
-              space,
-              app,
-              preview.value.draft,
-              args.rows as Rows,
-            )
-            : args.rows == 'all'
-            ? ' The release committed, but this does not confirm the draft rows were merged.'
-            : ''),
-      )
-    },
-  },
   app_list: {
     run: async (ctx, args) => {
       // One app asked about is listed alone, in full and with its people
@@ -3125,6 +2713,24 @@ let appBuildTools = new Set([
   'sandbox_ship',
 ])
 
+// The call's ctx is its own (agent.ts `running`); its role holds for this
+// call alone, whatever else it calls. A recovery is held to its run's.
+let scoped = async <T>(tool: Tool, ctx: Ctx, work: () => Promise<T>) => {
+  let was = ctx.need, building = ctx.buildApp
+  ctx.need = tool.role
+  ctx.buildApp = appTransferTools.has(tool.name)
+    ? 'transfer'
+    : appBuildTools.has(tool.name)
+    ? 'member'
+    : undefined
+  try {
+    return await work()
+  } finally {
+    ctx.need = was
+    ctx.buildApp = building
+  }
+}
+
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
@@ -3141,22 +2747,13 @@ export let TOOLS: Tool[] = [
   ...tool,
   run: async (ctx, args) => {
     await permit(ctx, tool.name)
-    // The call's ctx is its own (agent.ts `running`); its role holds for
-    // this call alone, whatever else it calls.
-    let was = ctx.need, building = ctx.buildApp
-    ctx.need = tool.role
-    ctx.buildApp = appTransferTools.has(tool.name)
-      ? 'transfer'
-      : appBuildTools.has(tool.name)
-      ? 'member'
-      : undefined
-    try {
-      return await tool.run(ctx, args)
-    } finally {
-      ctx.need = was
-      ctx.buildApp = building
-    }
+    return await scoped(tool, ctx, () => tool.run(ctx, args))
   },
+  ...tool.recover
+    ? {
+      recover: (ctx, args) => scoped(tool, ctx, () => tool.recover!(ctx, args)),
+    }
+    : {},
 }))
 
 let declared = new Map(

@@ -1,3 +1,5 @@
+import type { Comp } from '@yaks/graph'
+import { text } from '@yaks/tools/arguments'
 // Writing an app's files into a draft: what may land, the pictures and icon
 // checked first, the bytes kept, and the draft that names them.
 import type { AppDraft } from './written.ts'
@@ -552,3 +554,7 @@ export let landedIn = (
       }.`
       : '')
 }
+
+/** The draft a call names, if it names one. */
+export let draftArg = (args: Comp): string | null =>
+  args.draft == null ? null : text(args.draft, 'draft')

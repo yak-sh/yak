@@ -594,7 +594,8 @@
         "tools"
       ],
       "outlasts": {
-        "resumable": true
+        "resumable": true,
+        "recovers": true
       },
       "input": {
         "space": {

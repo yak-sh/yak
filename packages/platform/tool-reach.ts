@@ -72,8 +72,15 @@ export type Reach = {
   /** whether the caller is the platform's admin */
   admin: () => Promise<boolean>
   /** the app `space` and `app` name; `write` asks for a writer's seat, and
-   * `over` lets the platform's admin in as its owner */
-  app: (args: Comp, write?: boolean, over?: boolean) => Promise<AppAt>
+   * `over` lets the platform's admin in as its owner. With `advice`, the
+   * refusal of an app that does not exist says the calls that make and
+   * release one */
+  app: (
+    args: Comp,
+    write?: boolean,
+    over?: boolean,
+    advice?: 'first-deploy',
+  ) => Promise<AppAt>
   /** an app as {@link Reach.app} answers it, open to its guests too: for a
    * tool that works on its data alone */
   rows: (args: Comp, write?: boolean) => Promise<AppAt>

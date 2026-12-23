@@ -538,6 +538,10 @@ export let plural = (n: number, thing: string, things = `${thing}s`): string =>
 
 export let them = (n: number | null): string => n == 1 ? 'it' : 'them'
 
+/** That many rows, or just rows where nobody counted them. */
+export let rowCount = (n: number | null): string =>
+  n == null ? 'rows' : plural(n, 'row')
+
 export let previewRecovery = (
   space: Space,
   app: App,

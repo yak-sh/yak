@@ -110,6 +110,7 @@ import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
 import { served } from '@yaks/platform/written'
+import type { LinkRewriter } from '@yaks/platform/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
 
@@ -243,8 +244,12 @@ export let reachOf = (
   ...peopleReach(ctx),
   ...domainReach(ctx),
   admin: () => admin(ctx),
-  app: async (args: Comp, write?: boolean, over?: boolean) =>
-    appAt(ctx, await inApp(ctx, args, write, over)),
+  app: async (
+    args: Comp,
+    write?: boolean,
+    over?: boolean,
+    advice?: 'first-deploy',
+  ) => appAt(ctx, await inApp(ctx, args, write, over, advice)),
   retained: async (args: Comp, over?: boolean) =>
     appAt(ctx, await retainedApp(ctx, args, over)),
   rows: async (args, write) =>
@@ -332,6 +337,9 @@ let outOf = (answer: Bundle[], space: Out['space']): Out => {
 }
 
 // tools.ts loads this file, and the release's host loads tools.ts.
+// The Workers runtime's.
+declare let HTMLRewriter: { new (): LinkRewriter }
+
 let lent = async (ctx: Ctx) =>
   (await import('./release-host.ts')).releaseHost(ctx)
 
@@ -412,6 +420,17 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
       closest: (name) => skills.closest(ctx, name),
       listing: (words) => skills.listing(ctx, words),
     },
+  },
+  deploying: {
+    beforeEffect: ctx.beforeEffect,
+    first: async () =>
+      step(
+        ctx.env,
+        'first_deploy',
+        undefined,
+        await ctx.dir.stepper(ctx.person),
+      ),
+    rewriter: () => new HTMLRewriter(),
   },
   making: {
     call: ctx.call,

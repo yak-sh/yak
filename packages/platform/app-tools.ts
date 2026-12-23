@@ -1,3 +1,4 @@
+import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
 import type { Making } from './app-copies.ts'
 import { installed } from './app-install-tool.ts'
 import { made } from './app-new-tool.ts'
@@ -79,6 +80,7 @@ export type AppWork = {
   ) => Promise<{ space: Space; app?: App; who: Who }>
   releases: Releases
   making: Making
+  deploying: Deploying
   gallery: gallery.Gallery
   trash: trash.Trash
   diagnostics: Diagnostics
@@ -103,6 +105,8 @@ export let runs = (
 ): Runs => ({
   ...trash.runs(apps, (out) => answer(out, apps)),
   ...gallery.runs(reach, apps, (out) => answer(out, apps)),
+  app_deploy: async (call) =>
+    answer(await deploy(reach, apps, argsOf(call)), apps),
   app_errors: async (call) =>
     answer(await errors(reach, apps.diagnostics, argsOf(call)), apps),
   store_restore: async (call) =>
@@ -138,5 +142,16 @@ export let runs = (
         ? { base64: toBase64(bytes) }
         : { text: attachmentText(bytes) },
     }, apps)
+  },
+})
+
+/** How an interrupted call of these tools ended, where their records say. */
+export let recovers = (
+  _: unknown,
+  { reach, apps }: { reach: Reach; apps: AppWork },
+): Runs => ({
+  app_deploy: async (call) => {
+    let said = await recovered(reach, apps, argsOf(call))
+    return said ? answer(said, apps) : []
   },
 })

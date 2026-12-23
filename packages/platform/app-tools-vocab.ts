@@ -68,6 +68,7 @@ export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
     Object.entries(doc.$defs!).filter(([name]) =>
       [
         'app_delete',
+        'app_deploy',
         'app_erase',
         'app_errors',
         'app_install',
