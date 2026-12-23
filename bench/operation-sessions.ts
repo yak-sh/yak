@@ -6,6 +6,7 @@
 import { mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import type { Model } from '@yaks/model'
+import { stdout } from '@yaks/process/system'
 import { seed } from '../packages/harness/agent.ts'
 import { local } from '../packages/harness/local.ts'
 import { hosted } from '../packages/harness/store.ts'
@@ -61,17 +62,25 @@ let catalogued = async (ask: () => Promise<string>): Promise<string> => {
   }
 }
 
-// What a listener says goes to the console.
+// What a listener says goes straight to stdout; the older code a paired run
+// compares with says it through the console.
 let heard = async (listen: () => Promise<unknown>): Promise<string> => {
+  let write = stdout.writeSync
   let log = console.log
-  let lines: string[] = []
-  console.log = (...said: unknown[]) => void lines.push(said.join(' '))
+  let decoder = new TextDecoder()
+  let said = ''
+  stdout.writeSync = (bytes) => {
+    said += decoder.decode(bytes, { stream: true })
+    return bytes.length
+  }
+  console.log = (...words: unknown[]) => void (said += words.join(' ') + '\n')
   try {
     await listen()
   } finally {
+    stdout.writeSync = write
     console.log = log
   }
-  return lines.join('\n')
+  return said
 }
 
 export async function measure(args: string[] = []) {
