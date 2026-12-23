@@ -142,7 +142,15 @@ test('an execution says where its time went: its stages, and each nested call', 
       },
     },
   )
-  equal(stages, ['compile', 'reach', 'ready', 'calls', 'command'])
+  equal(stages, [
+    'compile',
+    'reach',
+    'ready',
+    'calls',
+    'prepare',
+    'settle',
+    'command',
+  ])
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
 })
 
@@ -1056,4 +1064,66 @@ test("a nested call's standing up and recorded effects are its ready stage, not 
   equal(out.calls.length, 1)
   equal(stages.ready, 500)
   equal(stages.command, 0)
+})
+
+test("the host's work before its script runs is a prepare stage, not the script's command", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  let out = await execute(
+    'return 1',
+    one.catalog,
+    one.run,
+    one.asked,
+    async (modules, bridge, signal) => {
+      await bridge.prepare(() => Promise.resolve(at += 400))
+      return await evaluate(modules, bridge, signal)
+    },
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(out.error, undefined)
+  equal(stages.prepare, 400)
+  equal(stages.command, 0)
+})
+
+test("a code_mode execution's stages add up to its own time: a prepare, the script's command and a nested call's ready", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  let out = await execute(
+    'return await tools.yaks.echo({text: "a"})',
+    one.catalog,
+    one.run,
+    one.asked,
+    async (_modules, bridge) => {
+      await bridge.prepare(() => Promise.resolve(at += 400))
+      at += 1000
+      await bridge.call('yaks', 'echo', JSON.stringify({ text: 'a' }))
+      return JSON.stringify({ value: 1 })
+    },
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      current: () =>
+        Promise.resolve({
+          admit: (asked) => {
+            let admitted = one.run.admit(asked)
+            return admitted &&
+              { ...admitted, ensure: () => (at += 300, Promise.resolve([])) }
+          },
+        }),
+      beforeCall: () => (at += 200, Promise.resolve()),
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(out.error, undefined)
+  // One nested call, so reach and ready are the span its bridge held and
+  // calls is the time its run took; the sequential stages sum to the clock.
+  equal(
+    stages.compile + stages.reach + stages.ready + stages.prepare +
+      stages.command + stages.settle,
+    at,
+  )
 })

@@ -166,8 +166,12 @@ export let coded = <T extends Options>(
       scripts(),
       scriptRunner(),
       async (modules, bridge, signal) => {
-        let paying = ctx.env.LOADER ? await spaced() : undefined
-        if ('puppeteer.js' in modules) await retry?.before()
+        // The host's work before the script runs is `prepare`, not the
+        // script's command: its space for the bill, and a browser's retry.
+        let paying = ctx.env.LOADER ? await bridge.prepare(spaced) : undefined
+        if ('puppeteer.js' in modules) {
+          await bridge.prepare(async () => await retry?.before())
+        }
         return await evaluate(modules, bridge, signal, {
           caller,
           bill: paying

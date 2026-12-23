@@ -81,11 +81,13 @@ export type Timed = {
    * into modules), `reach` (finding the runner each nested call reaches),
    * `ready` (standing up each nested call's tool and recording its possible
    * effects before it runs), `calls` (the time at least one nested call
-   * was running), `hear` (asking
-   * `Options.hears` of the nested answers, given one) and the rest of its
-   * run, the script's own code: `command`, or `browser` for a script given
-   * `browser`, which drives the pages it opens. `reach`, `ready`, `calls` and `hear`
-   * are each the span their parallel parts cover. */
+   * was running), `hear` (asking `Options.hears` of the nested answers, given
+   * one), `prepare` (the host's work before the script runs, through the
+   * bridge's `prepare`), `settle` (waiting for nested calls the script left
+   * running when it returned), and the rest of its run, the script's own
+   * code: `command`, or `browser` for a script given `browser`, which drives
+   * the pages it opens. `reach`, `ready`, `calls`, `hear` and `settle` are
+   * each the span their parallel parts cover. */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
   call(call: Called): void
@@ -101,6 +103,10 @@ export type Evaluate = (
     call(set: string, name: string, args: string): Promise<Result>
     read(id: string): Promise<unknown>
     file?(app: string, args: string): Promise<Result>
+    /** The host's own work before the script runs (its space for a bill, a
+     * retry's reservation). It is timed as `prepare`, not as the script's
+     * `command`. */
+    prepare<T>(work: () => Promise<T>): Promise<T>
   },
   signal: AbortSignal,
 ) => Promise<string>
@@ -206,6 +212,10 @@ export let execute = async (
   // it out, and it is a stage of its own rather than unnamed time.
   let readying = spanning()
   let hearing = spanning()
+  // The host's work before the script runs, through the bridge's `prepare`.
+  let preparing = spanning()
+  // The wait after the script returns, for nested calls it left running.
+  let settling = spanning()
   let hears = async (tool: Tool, answer: Bundle[], args: unknown) => {
     if (!opts.hears) return false
     hearing.enter()
@@ -441,6 +451,14 @@ export let execute = async (
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
             read,
+            prepare: async (work) => {
+              preparing.enter()
+              try {
+                return await work()
+              } finally {
+                preparing.leave()
+              }
+            },
             ...files
               ? { file: (app, args) => call('yaks', 'app_files', args, app) }
               : {},
@@ -452,7 +470,12 @@ export let execute = async (
       timeout,
     ])
     active = false
-    await Promise.race([Promise.allSettled([...pending]), timeout])
+    settling.enter()
+    try {
+      await Promise.race([Promise.allSettled([...pending]), timeout])
+    } finally {
+      settling.leave()
+    }
     if (
       typeof text != 'string' || text.length > LIMITS.systemBytes ||
       new TextEncoder().encode(text).length > LIMITS.systemBytes
@@ -482,10 +505,13 @@ export let execute = async (
     opts.timed?.stage('ready', readying.total())
     opts.timed?.stage('calls', running.total())
     if (opts.hears) opts.timed?.stage('hear', hearing.total())
+    opts.timed?.stage('prepare', preparing.total())
+    opts.timed?.stage('settle', settling.total())
     if (evaluating != null) {
-      // The script's own code: its run, beside the nested calls it waited on.
+      // The script's own code: its run, beside the nested calls it waited on
+      // and the host's work before it.
       let ran = (evaluated || now()) - evaluating -
-        (evaluated ? beside : bridged.total())
+        (evaluated ? beside : bridged.total()) - preparing.total()
       opts.timed?.stage(browses ? 'browser' : 'command', Math.max(0, ran))
     }
   }

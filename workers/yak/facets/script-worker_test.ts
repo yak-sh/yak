@@ -18,7 +18,13 @@ test('a nested call counts on the tally of the request that made the bridge', as
     })
   let target = tallying(
     tally,
-    () => bridging({ call: seen, read: seen, file: seen }),
+    () =>
+      bridging({
+        call: seen,
+        read: seen,
+        file: seen,
+        prepare: (work) => work(),
+      }),
   )
   assertEquals(
     await Promise.all([

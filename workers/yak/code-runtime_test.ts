@@ -16,6 +16,7 @@ type Bridge = Parameters<Evaluate>[1]
 let bridge: Bridge = {
   call: () => Promise.resolve({ content: [] }),
   read: (id) => Promise.resolve({ id }),
+  prepare: (work) => work(),
 }
 let fixture = (run: (bridge: Bridge) => Promise<string>) => {
   let disposed = 0
