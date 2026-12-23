@@ -9,10 +9,10 @@ guide:
     mail at it. Connecting the domain by switching its nameservers:
     domain_connect, the one change the person makes at their registrar, DNSSEC,
     keeping their email working, checking with domain_status, following up with
-    a wake, and a domain held on another Cloudflare account. Keeping their own
-    DNS instead: domain_attach, the CNAME, ownership TXT and mail records, the
-    bare domain, provisioning status and why a domain stays pending. Buying a
-    domain, and domain_detach.
+    a wake, and a domain another company has locked. Keeping their own DNS
+    instead: domain_attach, the site, ownership and mail records, the bare
+    domain, provisioning status and why a domain stays pending. Buying a domain,
+    and domain_detach.
 ---
 
 # Custom Domains
@@ -108,9 +108,9 @@ Good help here looks like this:
 
 `domain_connect` changes nothing the domain does today, so call it as soon as
 the person names their domain. It takes the whole domain (`example.com`, or
-`www.example.com`, which it reads as `example.com`). It makes the domain's DNS
-zone on yaks.app, copies the domain's live mail, site and verification records
-into the zone, and answers:
+`www.example.com`, which it reads as `example.com`). It sets up the domain's DNS
+on yaks.app, copies the domain's live mail, site and verification records over,
+and answers:
 
 - **The registrar** the domain is at. Name it to the person ("your domain is at
   Namecheap"). Ask only when the answer says the registrar is not known, and
@@ -140,9 +140,9 @@ the nameservers only after that.
 
 ### Their email keeps working
 
-When the domain has email, its mail records are copied into the zone, so the
-mailboxes they have keep working through the switch with nothing to do. Say so
-before they ask; it is what people worry about most. Mail the site sends goes at
+When the domain has email, its mail records are copied over, so the mailboxes
+they have keep working through the switch with nothing to do. Say so before they
+ask; it is what people worry about most. Mail the site sends goes at
 `mail.<domain>` when the domain already has email, and at the domain itself when
 it has none (see "Mail at the domain" below).
 
@@ -222,15 +222,13 @@ registrar, and an authorization code from that registrar, and it takes about
 five days. The yaks.app team makes the transfer by hand. If the person wants it,
 send their request with `feedback`.
 
-### A domain held on another Cloudflare account
+### A domain another company has locked
 
-`domain_connect` can answer that the domain cannot be connected yet because it
-is on another Cloudflare account with a zone hold. That account is usually a
-company that ran the person's site before, or an employer, on Cloudflare's
-Enterprise plan. Only whoever manages that account can release the hold. Tell
-the person this, help them work out who that is and what to ask for (releasing
-the zone hold on their domain), and call `domain_connect` again once it is
-released.
+`domain_connect` can answer that the company that runs the domain now has locked
+it. That is usually a company that ran the person's site before, or an employer,
+and only they can release it. Tell the person this, help them work out who that
+is, have them ask that company to release the domain, and call `domain_connect`
+again once it has.
 
 ## Buying a domain
 
@@ -240,11 +238,11 @@ under **Find a domain**. Results show availability, the price for the first
 year, and the registrar’s yearly renewal price. An agent can search with
 `domain_search(query)` and send you to the same Domains page.
 
-You pay Cloudflare’s price for the first year with no markup. The Pro plan and
-the Plus plan billed yearly cover up to $12 per year toward one domain renewal.
-Your first purchase is the default. To change it, choose **Make included
-domain** beside another domain in the space. You pay any remainder and the
-registrar’s full price for other domains.
+You pay the registrar’s price for the first year with no markup. The Pro plan
+and the Plus plan billed yearly cover up to $12 per year toward one domain
+renewal. Your first purchase is the default. To change it, choose **Make
+included domain** beside another domain in the space. You pay any remainder and
+the registrar’s full price for other domains.
 
 When payment is due, open **Domains** to review the price and pay before the
 registration expires. A domain you bought through yaks.app can renew even after
@@ -254,7 +252,7 @@ failing.
 
 The domain belongs to your space. When it appears in **Your domains**, choose an
 app and save to attach it. You can choose another app or **Unattached** at any
-time. yaks.app sets up DNS and the certificate for you.
+time. yaks.app sets up the rest for you.
 
 To transfer a domain, open **Transfer** beside it and pick the space to receive
 it: one of your spaces, one you are a member of, or a friend's. An owner of that
@@ -272,8 +270,8 @@ name below a domain. The person adds each record where their DNS is managed.
 Offer `domain_connect` first to anybody else.
 
 - `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
-  but a `www` one, queues mail setup. It lists the CNAME and ownership TXT
-  record for the web alongside any available mail records. With `app`, the
+  but a `www` one, queues mail setup. It lists the site and ownership TXT
+  records for the web alongside any available mail records. With `app`, the
   domain is attached to that app; without it, to the space. With `to`, another
   domain already attached to the same place, this one sends every visitor there
   once it is live, instead of serving the place itself. Attaching an attached
@@ -284,9 +282,9 @@ Offer `domain_connect` first to anybody else.
   web records have been found (see "Provisioning status" below), and which of
   its mail records have arrived. Omit `hostname` to list every domain in the
   space.
-- `domain_detach(hostname)` — moves the attachment to the trash. The shared
-  hostname, certificate and mail domain stay held. The app keeps its data, files
-  and `<space>.yaks.app` address. `domain_attach` restores the attachment.
+- `domain_detach(hostname)` — moves the attachment to the trash. The name and
+  its mail stay held. The app keeps its data, files and `<space>.yaks.app`
+  address. `domain_attach` restores the attachment.
   `domain_detach(hostname, purge: true)` asks an owner to release it for good
   through the confirmation page.
 
@@ -302,17 +300,18 @@ with a permanent redirect, once `example.com` is live. Detaching
 
 Where the bare domain's DNS provider takes no record at it (GoDaddy, Namecheap
 hosting, or a provider yaks.app does not know), `example.com` attached with
-`to: 'www.example.com'` asks for no CNAME or TXT record, so web visitors to
+`to: 'www.example.com'` asks for no site or TXT record, so web visitors to
 `example.com` do not reach yaks.app: it shows what it showed before, and goes to
 www only once its nameservers change (`domain_connect`). `domain_status` gives
-only its mail records. Never add a CNAME at the bare domain there: it can delete
-the A and MX records the name already has.
+only its mail records. Never point the bare domain at yaks.app by hand there: it
+can delete the records the name already has, its mail's among them.
 
-## DNS records: CNAME and ownership TXT
+## DNS records: site and ownership
 
-The **CNAME** directs traffic to yaks.app:
+The **site record** directs traffic to yaks.app. `domain_attach` and
+`domain_status` answer it with its type, name and value:
 
-    CNAME   example.com   →   origin.saas.yaks.app
+    CNAME   www.example.com   →   origin.saas.yaks.app
 
 The **ownership TXT record** proves control of this hostname's DNS. Its name is
 `_cf-custom-hostname.<hostname>` and its value is a token unique to this
@@ -320,24 +319,23 @@ attachment. Copy the exact name and value from `domain_attach` or
 `domain_status`; a token from an earlier attachment does not verify this one.
 
 **A name already showing a site** keeps showing it until yaks.app is ready.
-While the name points somewhere else, the CNAME is not listed, and nobody should
-change that record. Two TXT records come first: the ownership one, and one at
-`_acme-challenge.<hostname>` that lets the certificate be issued early. Once
-both are found and the certificate is issued, `domain_status` lists the CNAME
-with what the name holds now. The person changes that record; a name holds one
-CNAME, so they never add a second.
+While the name points somewhere else, the site record is not listed, and nobody
+should change that record. Two TXT records come first: the ownership one, and
+one at `_acme-challenge.<hostname>` that lets yaks.app make the name secure
+early. Once both are found and the name is ready, `domain_status` lists the site
+record with what the name holds now. The person changes that record; they never
+add a second.
 
 Set the listed records where the domain's DNS is managed. For `www.example.com`,
-a panel that appends `example.com` needs `www` for the CNAME and
-`_cf-custom-hostname.www` for the TXT record. The TXT record's name is separate
-from the CNAME's, so they can coexist.
+a panel that appends `example.com` needs `www` for the site record and
+`_cf-custom-hostname.www` for the TXT record. The two names differ, so both can
+be added.
 
-The domain serves the space or app only after the TXT record is verified,
-Cloudflare accepts the hostname, and its certificate is ready. A CNAME already
-pointing to yaks.app proves where traffic goes, not who owns the hostname.
-Existing active hostnames keep serving. After ownership is verified, the TXT
-record can be removed; keep the CNAME for as long as the domain should serve on
-yaks.app.
+The domain serves the space or app only after the TXT record is verified and
+yaks.app has finished setting it up. A name already pointing to yaks.app proves
+where traffic goes, not who owns the hostname. Existing active hostnames keep
+serving. After ownership is verified, the TXT record can be removed; keep the
+site record for as long as the domain should serve on yaks.app.
 
 ## Mail at the domain
 
@@ -347,14 +345,14 @@ sets no mail up. For mail at the bare domain, also attach `example.org` (with
 `to: 'www.example.org'`, so that once live it sends its visitors to www). For
 every other name, where the mail goes depends on what the domain already has:
 
-- **An apex that takes no mail** (no MX record at `example.org`): mail is at the
-  domain itself, `clerk@example.org`.
+- **A bare domain that takes no mail** (no MX record at `example.org`): mail is
+  at the domain itself, `clerk@example.org`.
 - **A domain that already takes mail**: mail is at `mail.example.org`, so the
   mailboxes they already have keep working and nothing is forwarded. Their
   existing MX record stays as it is; never tell them to change or delete it.
-- **A name below the apex** (`shop.example.org`): mail is at
-  `mail.shop.example.org`, because the CNAME there is the only record DNS allows
-  at that name.
+- **A name below a domain** (`shop.example.org`): mail is at
+  `mail.shop.example.org`, because `shop.example.org` itself only shows the
+  site.
 
 At a space's domain, an app's name is that app's address (`recipes@example.org`)
 and any other name (`hello@`, `office@`) reaches the home app's inbox and the
@@ -364,13 +362,12 @@ address is the app's. A space owner can choose a sender address at the verified
 mail domain when asking the Operator to write a letter. Replies from the inbox
 use the address that received the original letter.
 
-Resend provides five DNS records for the mail domain. Add the DKIM TXT record at
-`resend._domainkey`, an MX and an SPF TXT record at `send`, a CNAME at `rsend`,
-and the receiving MX at the mail domain itself. If `domain_attach` says mail
-setup is pending, use `domain_status` to see the records when they're ready.
-Copy the exact names, values and MX priorities. `domain_status` also reports
-which records Resend has verified. If the mail domain has no DMARC policy, add a
-TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
+Mail needs DNS records of its own, which `domain_attach` lists beside the web
+ones. If `domain_attach` says mail setup is pending, use `domain_status` to see
+the records when they're ready. Copy the exact names, values and MX priorities.
+`domain_status` also reports which of them have arrived. If the mail domain has
+no DMARC policy, add a TXT record at `_dmarc.<mail-domain>` with
+`v=DMARC1; p=none`.
 
 ## The owners' setup step
 
@@ -400,29 +397,23 @@ your own words. Three things go wrong often enough to say:
   `www.example.com.example.com`. The person types `www`, and checks the record's
   full name after saving. For the bare domain some panels take `@` and some take
   an empty field.
-- **At Cloudflare, the CNAME's Proxy status is DNS only.** When the record is
-  proxied, Cloudflare answers with its own addresses in the person's zone and
-  the request never reaches yaks.app.
+- **The site record is not proxied.** Where a provider offers to proxy a record,
+  it is turned off for this one: a proxied record answers with the provider's
+  own addresses, and the request never reaches yaks.app.
 - **A registrar manages records only while the domain uses that registrar's
   nameservers.** If the domain's nameservers point elsewhere, the records are
   added there.
 
 ## The bare domain when they keep their own DNS
 
-DNS does not allow a CNAME at a domain's apex: the bare `example.com`, with no
-subdomain in front of it. Three ways through, best first:
+Many providers take nothing that can send a bare domain (`example.com`, with
+nothing in front) to yaks.app. `domain_connect` makes it work at every
+registrar, and the person adds no records: offer it again at this point.
 
-**Connect the domain instead.** `domain_connect` makes the bare domain work at
-every registrar, and the person adds no records. Offer it again at this point.
-
-**Use the provider's ALIAS or ANAME record.** It takes the same value as the
-CNAME, in a record type that is allowed at the apex. Porkbun has one ("ALIAS –
-CNAME flattening"), and Cloudflare's DNS takes a CNAME at the apex and flattens
-it. GoDaddy, Namecheap, Squarespace, Hover and Shopify have neither.
-
-**Serve at `www`.** `domain_attach(app, hostname: 'www.example.com')` and a
-CNAME at `www`. Then attach `example.com` with `to: 'www.example.com'` for the
-bare domain, as described under "Keeping their own DNS" above.
+If they still keep their own DNS, serve at `www`:
+`domain_attach(app, hostname: 'www.example.com')` and the records it answers for
+`www`. Then attach `example.com` with `to: 'www.example.com'` for the bare
+domain, as described under "Keeping their own DNS" above.
 
 ## Provisioning status
 
@@ -431,12 +422,11 @@ domain is live:
 
 - **TXT record** — found once DNS answers the exact name and value the tool
   gives for this attachment. Until then, the person adds it.
-- **CNAME record** — listed only when it is safe to set (see "A name already
+- **Site record** — listed only when it is safe to set (see "A name already
   showing a site" above), and found once the domain resolves to yaks.app. Until
   then, the person has not added it yet, or it has not propagated.
 - **Finishing up** — every record is found, and yaks.app is putting the domain
-  live, issuing its HTTPS certificate if it has none yet. It needs no action
-  from anybody.
+  live, with HTTPS. It needs no action from anybody.
 
 Tell the person which record is still missing, or that yaks.app is finishing up,
 in plain words. Visitors see that setup is still in progress or that the domain
@@ -450,21 +440,20 @@ the records `domain_status` answers at that moment, never ones kept from an
 earlier answer.
 
 Timing: DNS propagation usually takes minutes and can take a day, depending on
-the old record's TTL. The certificate is usually issued a few minutes after
-that. Nothing needs to be done in between; check again in five minutes rather
-than changing anything.
+the old record's TTL. The domain is usually live a few minutes after that.
+Nothing needs to be done in between; check again in five minutes rather than
+changing anything.
 
 ## Troubleshooting a domain that stays pending
 
-- **A CAA record on their domain.** A CAA record lists which certificate
-  authorities may issue certificates for the domain, and the one yaks.app uses
-  has to be on the list. Look for one when every listed record is found and an
-  hour later the domain is still not live, or its CNAME is still not listed.
-- **Another record at the same name.** DNS forbids a CNAME beside an A, AAAA or
-  another CNAME at one name. Once `domain_status` lists the CNAME, an old A
-  record at `www` is replaced by it, not left alongside. Until then it stays.
-- **The domain is in somebody else's Cloudflare account, on hold.** Only that
-  account's owner can remove the hold.
+- **A CAA record on their domain.** It says who may secure the domain for HTTPS,
+  and can shut yaks.app out. Look for one when every listed record is found and
+  an hour later the domain is still not live, or its site record is still not
+  listed; deleting it lets yaks.app through.
+- **Another record at the same name.** The site record cannot share its name
+  with another address record. Once `domain_status` lists the site record, it
+  replaces an old A record at `www`; until then the old one stays.
+- **Another company has locked the domain.** Only they can release it.
 - **An old custom hostname from a previous platform.** If they moved from
   another site builder, the hostname may still be registered there, and that
   registration keeps taking precedence. They have to remove it at the old
@@ -476,12 +465,12 @@ than changing anything.
 ## Detaching a domain
 
 `domain_detach(hostname)` puts the attachment in the trash and stops serving its
-app or space there. The hostname, certificate and mail domain remain held until
-an owner chooses to purge it. Keep its DNS records if it may be restored:
-`domain_attach` with the same hostname restores the attachment.
+app or space there. The name and its mail stay held until an owner chooses to
+purge it. Keep its DNS records if it may be restored: `domain_attach` with the
+same hostname restores the attachment.
 
 To release the shared name permanently, call `domain_detach` with `purge: true`
 for an attachment already in the trash. It emails an owner a confirmation page.
 Only their confirmation releases the hostname and removes its mail domain. After
-that, remove its CNAME, ownership TXT and mail records wherever its DNS is
+that, remove its site, ownership TXT and mail records wherever its DNS is
 managed. The app and its data remain at `<space>.yaks.app`.

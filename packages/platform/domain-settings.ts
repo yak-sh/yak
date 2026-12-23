@@ -95,6 +95,12 @@ export let unmoved = (to: string): string =>
   `Still shows its current site. It goes to ${to} only once its ` +
   'nameservers change.'
 
+/** What a row says at a bare name still waiting on its record, where many DNS
+ * providers take none: the sure way is the nameserver switch. */
+export let bareHint = (name: string): string =>
+  `To use ${name} itself, without www, ask the Operator to connect it. You ` +
+  'change only its nameservers, where you bought it.'
+
 /** A row of the Domains page as the directory holds it. A name set to send
  * its visitors on says it does only once it is live.
  *

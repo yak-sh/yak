@@ -562,8 +562,8 @@ sandbox_ship:
     with sandbox_shell. To undo: these are written through app_files, so
     each keeps the bytes it replaced; use app_files op: history, then op:
     restore. Returns the copied paths, file count and app URL. Check the
-    staged files with app_preview before app_deploy; it runs the browser on
-    Cloudflare and returns the screenshot, console messages and page errors.
+    staged files with app_preview before app_deploy; it runs the browser and
+    returns the screenshot, console messages and page errors.
     Documentation: https://yaks.app/docs/sandbox.
 app_preview:
   title: Preview an app
@@ -577,7 +577,7 @@ app_preview:
           doing: 'Opening %{app} at phone size…'
           done: 'Opened %{app} at phone size'
   description: >-
-    Open a page of the app in a browser on Cloudflare. Pass an open draft id
+    Open a page of the app in a browser on yaks.app. Pass an open draft id
     to preview that draft privately before app_deploy. Omit draft to show
     this conversation's only current draft or the app's only current draft.
     Before the first release, if several drafts are open and this conversation
@@ -627,7 +627,7 @@ app_preview:
     To read the page before choosing a step, send steps: [{wait: 0}] and
     screenshot: false. A released preview of a private
     app signs the browser in as you. Steps on a release can change live data.
-    The browser runs on Cloudflare; no local files, CLI or computer is needed.
+    The browser runs on yaks.app; no local files, CLI or computer is needed.
     A draft build or browser check still in progress after 40 seconds
     returns a pending result: call result_wait with its result_handle at
     once to get the preview.
@@ -1388,7 +1388,7 @@ domain_connect:
     The way to put a space, or one app of it, on a domain the person already
     owns. It gets the whole domain ready to have its nameservers switched to
     ours and changes nothing the domain does today: it finds the registrar,
-    makes the domain's DNS zone here and copies its live mail, site and
+    sets up the domain's DNS here and copies its live mail, site and
     verification records into it. The answer says the registrar, the two
     nameservers to set there, whether DNSSEC must be turned off first, whether
     the domain has email (which is kept as it is), and any live record that
@@ -1428,9 +1428,9 @@ domain_attach:
     response includes web DNS records and any mail DNS records already
     available, with the exact names, values and MX priorities. The first attach
     queues mail provisioning. A www name takes no mail. If mail is pending,
-    check domain_status for the mail records after provisioning. Mail uses the
-    apex if it has no MX record, and mail.<hostname> if the hostname already
-    takes mail or is below the apex. Attaching again can update the redirect, retry mail setup, or restore
+    check domain_status for the mail records after provisioning. Mail is at the
+    bare domain if it takes none yet, and at mail.<hostname> if it already
+    takes mail or is a name below a domain. Attaching again can update the redirect, retry mail setup, or restore
     a trashed attachment. Until the domain is live, the space's owners also
     have adding its records as a step in their Finish setting up card, written
     for the domain's DNS provider. Only space owners can attach domains. A space
@@ -1462,12 +1462,11 @@ domain_detach:
     done: 'Detached %{hostname}'
     icon: edit
   description: >-
-    Move a domain attachment to the trash. Its hostname, certificate and mail
-    domain stay held, and it stops serving the app or space. The app's data,
-    files and yaks.app address remain. domain_attach with the same hostname
-    restores it without reclaiming its certificate. A domain connected with
-    domain_connect keeps its DNS zone here, so its mail and other records go
-    on answering, until it is purged. With purge: true, asks
+    Move a domain attachment to the trash. The name and its mail stay held, and
+    it stops serving the app or space. The app's data, files and yaks.app
+    address remain. domain_attach with the same hostname restores it as it
+    was. A domain connected with domain_connect keeps its DNS here, so its
+    mail and other records go on answering, until it is purged. With purge: true, asks
     an owner by email to permanently release an attachment already in the
     trash. Only an owner’s confirmation page releases its shared name and
     removes the mail domain. Do not remove DNS records for a recoverable
@@ -2571,7 +2570,7 @@ browser_connections:
 browser_start:
   title: Start a managed browser
   description: |
-    Open an isolated browser and sign in using the space’s saved connection. Pass the returned connection and run and the same space to browser_act in this conversation. The run uses the space’s registered browser machine when one is attached. Cloudflare runs charge the space’s budget in one-minute increments, including time spent watching or in human control. It closes after five minutes with no agent action and nobody watching or in control, or when the budget cannot fund another increment. The person can watch or take over from Connected agents in the Operator.
+    Open an isolated browser and sign in using the space’s saved connection. Pass the returned connection and run and the same space to browser_act in this conversation. The run uses the space’s registered browser machine when one is attached. Without one, the run charges the space’s budget in one-minute increments, including time spent watching or in human control. It closes after five minutes with no agent action and nobody watching or in control, or when the budget cannot fund another increment. The person can watch or take over from Connected agents in the Operator.
   step:
     doing: Open a managed browser
     done: Opened a managed browser

@@ -1066,7 +1066,7 @@ test('a letter that never leaves is said on its own card, and reported', async (
   let first = (await page.read()).value!
   let rest = ''
   for (let part; !(part = await page.read()).done;) rest += part.value
-  let never = /never left: .*the destination address is not allowed.*told/
+  let never = /never left: something went wrong on our side\. We have been told/
   equal(
     [
       /name="code"/.test(first),

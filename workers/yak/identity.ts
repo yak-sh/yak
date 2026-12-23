@@ -191,9 +191,19 @@ export let NOT_EMAIL = 'Enter a valid email address.'
 // What the card says when the mail provider refused the address itself
 // (@yaks/mail `Undeliverable`): the person's to fix, so nobody was told.
 export let NO_MAILBOX = 'that address takes no mail. Check it and try again'
+// What a page says when the failure is ours: the words of what failed go to
+// the tracker, never to a person.
+let OUR_FAULT = 'something went wrong on our side'
+// An act that stopped partway: our own refusal as it reads, anything else
+// said plainly.
+let unfinished = (e: unknown) =>
+  `That did not finish: ${
+    e instanceof CallError ? e.message : `${OUR_FAULT}. Try again.`
+  }`
 export let NOT_ADDRESS = 'Enter a valid email address or US mobile ' +
   'number. Check it and try again.'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { CallError } from '@yaks/tools/errors'
 import { meta } from './speaks.ts'
 import { lost } from './pages.ts'
 import {
@@ -644,7 +654,7 @@ let closing = async (
     return deleted(went(d, out, env), !out.trashed, env)
   } catch (e) {
     // What could not be finished is said on the page rather than swallowed
-    // behind the soft error page: a domain Cloudflare would not give back is
+    // behind the soft error page: a domain its provider would not give back is
     // the one failure here that costs money, and asking again finishes what
     // did not go (erase.ts holds the order that makes that safe).
     caught(e, { request: 'POST /manage (delete)', space: slug })
@@ -652,7 +662,7 @@ let closing = async (
       slug,
       lines,
       forever,
-      why: `That did not finish: ${e instanceof Error ? e.message : String(e)}`,
+      why: unfinished(e),
       status: 502,
     }, env)
   }
@@ -742,7 +752,7 @@ let confirming = async (
     caught(e, { request: `POST /space/confirm/${kind}`, space: slug })
     return askConfirm({
       ...at,
-      why: `That did not finish: ${e instanceof Error ? e.message : String(e)}`,
+      why: unfinished(e),
       status: 502,
     }, env)
   }
@@ -1069,7 +1079,7 @@ let send = async (
     // had. The pool reported a bounce that was not the address's own.
     let bounced = await bounce(meta(env), letter!.entity.eid, env.CLOCK)
     return bounced && {
-      why: bounced.refused ? NO_MAILBOX : bounced.reason,
+      why: bounced.refused ? NO_MAILBOX : OUR_FAULT,
       told: !bounced.refused,
     }
   } catch (e) {
@@ -1078,7 +1088,11 @@ let send = async (
     if (told) defect(e, { request: 'POST /login' })
     if (!kept) return null
     return {
-      why: yours ? NO_MAILBOX : e instanceof Error ? e.message : `${e}`,
+      why: yours
+        ? NO_MAILBOX
+        : e instanceof Blocked || e instanceof CallError
+        ? e.message
+        : OUR_FAULT,
       told,
     }
   }

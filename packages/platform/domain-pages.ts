@@ -50,8 +50,8 @@ export type Domain = {
   records?: DnsRecord[]
   /** What is wrong, in a sentence, while it is stuck. */
   problem?: string
-  /** What to do at a bare domain, where DNS allows no CNAME, or which record
-   * to leave alone for now. */
+  /** What to do at a bare domain, in a sentence, or which record to leave
+   * alone for now. */
   hint?: string
   /** Why its mail has no records to add yet, in a sentence. */
   mail?: string
@@ -233,6 +233,11 @@ let transfer = (
 let pair = (key: string, value: ReactNode) =>
   h(Fragment, null, h(Pairs.Key, null, key), h(Pairs.Value, null, value))
 
+// What a copy button calls a record: its type, or what it does where the
+// type is a word only DNS uses.
+let called = (r: DnsRecord) =>
+  r.type != 'CNAME' ? r.type : r.mail ? 'mail' : 'site'
+
 // Each record to add, its name and value copied apart, since a registrar
 // asks for them in separate boxes.
 let dnsRecords = (all: DnsRecord[]) =>
@@ -248,8 +253,8 @@ let dnsRecords = (all: DnsRecord[]) =>
           'Type',
           r.priority == null ? r.type : `${r.type} · priority ${r.priority}`,
         ),
-        pair('Name', copyable(r.name, `the ${r.type} record’s name`)),
-        pair('Value', copyable(r.value, `the ${r.type} record’s value`)),
+        pair('Name', copyable(r.name, `the ${called(r)} record’s name`)),
+        pair('Value', copyable(r.value, `the ${called(r)} record’s value`)),
         pair('Status', r.arrived ? 'Found' : 'Not found yet'),
       )
     ),

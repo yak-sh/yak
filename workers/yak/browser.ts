@@ -62,7 +62,7 @@ export let seen = async (
   timed?: (timing: BrowserTiming) => void,
 ): Promise<Rendered> => {
   if (!env.BROWSER) {
-    throw new Error('Cloudflare Browser Rendering is not configured')
+    throw new Error('No browser is set up on this platform')
   }
   let time = env.CLOCK ?? system
   let start = time.now()
@@ -128,7 +128,7 @@ export let browseStream = async (
   progress: boolean,
 ) => {
   if (!env.BROWSER) {
-    throw new Error('Cloudflare Browser Rendering is not configured')
+    throw new Error('No browser is set up on this platform')
   }
   let transfer = visit.size != null
   let id = where.browse_id

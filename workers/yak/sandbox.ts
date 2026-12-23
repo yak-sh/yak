@@ -172,7 +172,7 @@ export let LIFE = (BUDGET + NAP) / 3600
 /** No container bound here — the workerd probes and a test run, where the
  * binding does not exist. Said as a sentence, because a model reads it. */
 export let NO_BOX =
-  'No sandbox is running here: the sandbox is a Cloudflare Container and ' +
+  'No sandbox is running here: the sandbox is a container and ' +
   'this runtime has none. Work through the other tools, and write an app ' +
   'in files a browser runs — html, css and js — so nothing needs compiling.'
 

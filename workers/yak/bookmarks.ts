@@ -40,16 +40,14 @@ export let APP_REWIND = '/restore-app'
 // one sentence covers both the method that is missing and the method that
 // throws — and a person is told the truth about their data either way.
 let NO_PITR =
-  "this store's back end does not offer point-in-time recovery — it is a " +
-  'Cloudflare production Durable Object that does, and local development does ' +
-  'not'
+  "this store's back end does not offer point-in-time recovery — the " +
+  'production store does, and local development does not'
 
 // What Cloudflare's "This database has no history." means for a moment asked
 // of `getBookmarkForTime`: nothing had been written to the store by then.
 let UNWRITTEN = (at: string) =>
-  `nothing had been written to this store by ${at} (Cloudflare: "This ` +
-  'database has no history."), so there is no earlier state to put it back ' +
-  'to; a moment after its first write can be restored'
+  `nothing had been written to this store by ${at}, so there is no earlier ` +
+  'state to put it back to; a moment after its first write can be restored'
 
 /**
  * The answer at `/restore`. `before` runs ahead of a POST's restore (an app's

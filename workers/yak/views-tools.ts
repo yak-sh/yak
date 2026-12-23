@@ -23,9 +23,8 @@ let STATS: Row[] = [
         app: APP,
         days: {
           type: 'number',
-          description:
-            'how far back, in days (default 30). Cloudflare keeps three ' +
-            'months, so anything past 90 is the same answer as 90.',
+          description: 'how far back, in days (default 30). Three months are ' +
+            'kept, so anything past 90 is the same answer as 90.',
         },
         visitor: {
           type: 'string',

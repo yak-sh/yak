@@ -26,7 +26,7 @@ export type Media = {
 
 export class PosterTooLarge extends Error {
   constructor(public size: number) {
-    super('Video exceeds Cloudflare Media Transformations’ 100 MB input limit')
+    super('This video is over 100 MB, too large for a preview picture')
   }
 }
 
@@ -113,7 +113,7 @@ export let posterFrame = (
     } catch (error) {
       if (!queue || !(beyondMedia(error) || mediaTimedOut(error))) throw error
       await queue(input)
-      throw new PosterPending('Cloudflare is preparing this poster')
+      throw new PosterPending('The preview picture is still being made')
     }
   })
 

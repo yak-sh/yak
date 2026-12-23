@@ -223,8 +223,8 @@ equal(relative('ada.com', 'ada.com'), '@')
   @yaks/cloudflare/hostnames is a provider.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
-- `apex(host)` says whether a name is a bare name, where DNS allows no CNAME,
-  and `APEX_WAYS` what to do there.
+- `apex(host)` says whether a name is a bare name, where DNS allows no CNAME.
+  `domain_attach` offers `domain_connect` there.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
@@ -291,10 +291,10 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   `forwards`. `live` needs every record found and the stage `active`; until
   both, `waiting` says which. DNS answers feed only a `purpose` (a changed
   record) and a `fix`.
-- `fix`: exactly three sentences, each from what DNS answered: the name was
-  typed in full, so the record landed at `www.<domain>.<domain>`; another record
-  still holds the name; at Cloudflare the record is proxied, so DNS answers with
-  an address (A or AAAA). Nothing else produces a fix.
+- `fix`: two sentences, each from what DNS answered: the name was typed in full,
+  so the record landed at `www.<domain>.<domain>`; or another record still holds
+  the name. At Cloudflare a proxied record answers with an address (A or AAAA),
+  so addresses there make no fix.
 
 ```ts
 import { mailChoices, planned } from '@yaks/domains/setup'
@@ -329,8 +329,8 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
 - `onlyForwards({ name, to }, host?)`: whether a bare name sent to its `www`
   name is at a DNS provider that takes no record at it. It gets no custom
   hostname and asks for no record; only its mail does.
-- `waitingOn(records)`: a sentence for each record (`{type, found}`) not found
-  yet, and none once every one is.
+- `waitingOn(records)`: a sentence for each record (`{type, name?, found?}`) not
+  found yet, and none once every one is.
 - `reading(records, live, held?)`: the same as lines an assistant can read out.
   Once every record is found, and until the domain is live, the last line is
   `FINISHING`: what is left is the platform's to do.
@@ -339,11 +339,11 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
 import { FINISHING, reading, waitingOn } from '@yaks/domains/setup'
 import { equal } from '@yaks/testing'
 equal(waitingOn([{ type: 'CNAME', found: true }, { type: 'TXT' }]), [
-  'The TXT record has not been found yet.',
+  'The ownership record has not been found yet.',
 ])
 equal(
   reading([{ type: 'CNAME', found: true }], false),
-  `✓ The CNAME record has been found.\n… ${FINISHING}`,
+  `✓ The site record has been found.\n… ${FINISHING}`,
 )
 ```
 

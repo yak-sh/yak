@@ -51,7 +51,7 @@ export let trashedTunnel: Kind<Tunnel> = {
     ...t.adopted
       ? ['The adopted tunnel and service stay with whoever made them.']
       : [
-        'The Cloudflare Tunnel and Workers VPC Service, releasing their names.',
+        'The tunnel and its private service, releasing their names.',
       ],
   ],
   press: () => 'Permanently purge tunnel',

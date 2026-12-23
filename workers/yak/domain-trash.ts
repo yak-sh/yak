@@ -16,8 +16,8 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
       vouched(who),
     )
   }
-  return `${host.name} is in the trash. Its hostname, certificate and mail domain ` +
-    'stay held so it can be restored. domain_attach with the same hostname restores it. ' +
+  return `${host.name} is in the trash. The name and its mail stay held so it ` +
+    'can be restored. domain_attach with the same hostname restores it. ' +
     'Only an owner can permanently release it, through the confirmation page ' +
     'requested by domain_detach with purge: true.'
 }
@@ -41,13 +41,12 @@ export let trashedDomain: Kind<Host> = {
     (await dir.hosts(space)).find((h) => h.eid == target) ?? null,
   typed: (h) => h.name,
   title: (h) => `Release ${h.name} for good?`,
-  until: () =>
-    'Its hostname, certificate and mail domain remain held in the trash.',
+  until: () => 'The domain and its mail stay held in the trash.',
   stop: (h) => h.trashed ? '' : 'Move this domain to the trash first.',
   lines: (_space, h) => [
-    `${h.name}'s attachment and certificate, which another space may then claim`,
-    ...h.mail ? [`its mail domain at ${h.mail.name}`] : [],
-    'the chance to restore the attachment from the trash',
+    `the hold on ${h.name}, which another space may then claim`,
+    ...h.mail ? [`its mail at ${h.mail.name}`] : [],
+    'the chance to restore it from the trash',
   ],
   press: (h) => `Release ${h.name} forever`,
   act: async (env, dir, space, h, who) => {

@@ -196,7 +196,7 @@ export let answer = async (ask: Ask): Promise<Response> => {
     return refusal(
       502,
       'unavailable',
-      'Cloudflare Realtime could not be reached; try again in a moment',
+      'The call service could not be reached; try again in a moment',
     )
   }
 }

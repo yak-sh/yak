@@ -602,7 +602,7 @@ test(
       )
       assertStringIncludes(
         gone,
-        'Its hostname, certificate and mail domain stay held',
+        'The name and its mail stay held',
       )
       let left = await agent.tool('domain_status', { space: jeff12 })
       assertStringIncludes(left, `${ourbookclub104} — in the trash`)

@@ -39,7 +39,7 @@ call, as `files: [{path, content}, ...]`), and check the private draft with
 `app_preview(app, width: 390)` and `app_preview(app, width: 2560)`. Each call
 returns a screenshot, the page's console messages and JavaScript errors, WCAG
 2.1 AA accessibility problems with their rule, element and fix, and a private
-preview URL. The browser runs on Cloudflare; use these connector tools directly
+preview URL. The browser runs on yaks.app; use these connector tools directly
 without a local checkout, shell or browser. Fix the reported accessibility
 problems and other issues, then release with `app_deploy`. Send a `message` with
 every release. In the person's terms, explain what changed, why, and what they
@@ -511,9 +511,9 @@ and gives two nameservers; the person replaces the domain's nameservers with
 them at their registrar, and yaks.app writes every record. `domain_status` says
 where the switch stands and when the domain is live. For a person who asks to
 keep managing their own DNS, `domain_attach` gives the records to set instead:
-an ownership TXT and the CNAME pointing at `origin.saas.yaks.app`. A name that
-already shows a site keeps its record until `domain_status` lists the CNAME.
-Custom domains need a paid plan.
+an ownership TXT record and the site record pointing at `origin.saas.yaks.app`.
+A name that already shows a site keeps its record until `domain_status` lists
+the site record. Custom domains need a paid plan.
 
 Deeper: <https://yaks.app/docs/domains.md> — walking a person through the
 nameserver change, DNSSEC, keeping their email working, following up, and the

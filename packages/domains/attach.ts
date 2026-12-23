@@ -57,16 +57,13 @@ export let bareOf = (host: string): string | null =>
 // writes to an address there.
 let takesMail = (host: string) => !host.startsWith('www.')
 
-/** What to do at an apex, which DNS lets hold no CNAME, best first: the
- * page says it as it is, and domain_attach adds where the guide walks
- * through each. */
-export let APEX_WAYS =
-  'This is the apex — the bare domain, with nothing in front of it — and ' +
-  'DNS does not allow a CNAME there. Three ways through, best first: move ' +
-  "the domain's DNS to Cloudflare (free, and its CNAME flattening makes the " +
-  "apex work), or use the registrar's own ALIAS/ANAME record type with the " +
-  'same value (Porkbun has one; GoDaddy, Namecheap, Squarespace and Hover ' +
-  'do not), or attach www.<domain> instead.'
+// What domain_attach says of a bare name, where many DNS providers take no
+// record: the way to it is the nameserver switch.
+let bareWay = (name: string) =>
+  `${name} has no www in front, and many DNS providers take no record there. ` +
+  `The sure way is domain_connect(hostname: '${name}'): they change only its ` +
+  'nameservers, where they bought it, and add no records. Adding records by ' +
+  'hand is only for keeping its DNS where it is.'
 
 let refuse = (code: string, message: string) => new CallError(code, message)
 
@@ -235,8 +232,6 @@ export type Opened<
   /** why the space's plan has no room for this domain, or null: `held` is
    * how many serve the space already ({@link others}) */
   gated: (held: number | null) => string | null
-  /** what to say at an apex whose site record is listed, after APEX_WAYS */
-  apexHelp: string
   /** refuse unless the provider can be reached */
   reachable: () => void
   /** whether `row` is a bare name sent to its www name whose DNS takes no
@@ -373,8 +368,7 @@ let mailboxes = (
     `such as clerk@${mail}, reaches the space's home app inbox and its Operator.`
 }
 
-// What an attach that is not serving yet says of the owners' step, which a bare
-// domain has only where its DNS provider takes a record at it
+// What an attach that is not serving yet says of the owners' step
 // (@yaks/platform/blockers).
 let STEPPED = (host: string) =>
   (apex(host)
@@ -431,7 +425,7 @@ let mailAt = (host: string, mail: string) =>
     ? ''
     : apex(host)
     ? `, beside any mail ${host} already takes, which keeps working`
-    : `: ${host} is served by its CNAME, which DNS lets hold no MX`) +
+    : `: ${host} itself only shows the site, so it takes no mail`) +
   '.'
 
 // A mail record's line in domain_status, marked as a step's reading marks it.
@@ -450,10 +444,9 @@ export let connectedText = (
 ): string => {
   let at = c.registrar ? ` at ${c.registrar}` : ''
   if (c.stands == 'held') {
-    return `${domain} cannot be connected yet: ${
-      said('held', { domain })
-    }. It is on another Cloudflare account with a zone hold. Whoever manages ` +
-      `that account releases the hold, then domain_connect again.`
+    return `${sentence(said('held', { domain }))} Ask that company, often ` +
+      'whoever made their last site or an employer, to release it, then ' +
+      'domain_connect again.'
   }
   let switched = c.stands == 'finishing' || c.stands == 'live'
   return [
@@ -506,7 +499,8 @@ export let checkedText = (
       ? `Nameservers to set: ${c.nameservers.join(', ')}. Seen now: ${
         c.seen.join(', ') || 'none'
       }.`
-      : `It has no zone here. domain_connect(hostname: '${domain}') makes it.`,
+      : 'It is no longer set up here. ' +
+        `domain_connect(hostname: '${domain}') sets it up again.`,
     ...c.site.map((s) =>
       s.answers
         ? `✓ https://${s.name}/ answers`
@@ -784,7 +778,8 @@ export let domainTools = <
                   : noMail(name)
               }\n\n` +
               (recs.length
-                ? `Its records, where ${name}'s DNS is managed:\n\n` +
+                ? (custom && apex(name) ? `${bareWay(name)}\n\n` : '') +
+                  `Its records, where ${name}'s DNS is managed:\n\n` +
                   recs.map(recordLine).join('\n') +
                   (now?.read ? `\n\n${now.read}` : '') +
                   (mail && m?.records.length ? `\n\n${dmarc(mail.name)}` : '')
@@ -850,7 +845,7 @@ export let domainTools = <
         let mailed = mail && m
           ? `${mailAt(name, mail.name)} ${
             m.records.length
-              ? `The records from ${m.records[0].name} on are its own. `
+              ? `The last ${m.records.length} records above are for mail. `
               : unready(name, mail.name, m) + ' '
           }${mailboxes(mail.name, space, app, await p.apps())}\n\n${
             m.records.length ? dmarc(mail.name) + '\n\n' : ''
@@ -862,15 +857,13 @@ export let domainTools = <
             `${name} is attached to ${place(space, app)}. ${
               serving(name, app, to, stage == 'active')
             }\n\n` +
+            (apex(name) ? `${bareWay(name)}\n\n` : '') +
             (listed.length
               ? `Set these records where ${name}'s DNS is managed:\n\n` +
                 listed.map(recordLine).join('\n')
               : 'Its records are not ready yet; domain_status lists them once ' +
                 'they are.') +
             '\n\n' +
-            (apex(name) && recs.some((r) => r.type != 'TXT')
-              ? p.apexHelp
-              : '') +
             `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
             'day. The domain is live within minutes of its last record being ' +
             `found. domain_status(hostname: '${name}') says where it is.` +
@@ -975,7 +968,7 @@ export let domainTools = <
           }
           if (row.trashed) {
             lines.push(
-              `${row.name} — in the trash. Its hostname and mail domain stay held. ` +
+              `${row.name} — in the trash. The name and its mail stay held. ` +
                 'domain_attach with the same hostname restores it; domain_detach with purge: true asks an owner to release it for good.',
             )
             continue
@@ -1015,6 +1008,7 @@ export let domainTools = <
                 ? now.read ?? 'It was detached while it was being checked.'
                 : 'Its status is unavailable right now. Try again in a few ' +
                   'minutes.',
+              ...now && !live && apex(row.name) ? [bareWay(row.name)] : [],
               ...now && !live ? now.records.map(recordLine) : [],
               await mailStatus(row.name, row.mail, app),
             ].join('\n'),
@@ -1092,7 +1086,14 @@ export let domainTools = <
       run: async (ctx: C, args: Args) => {
         let query = text(args.query, 'query').trim()
         let p = await open(ctx, args, 'owner', false)
-        let offers = await p.offers(query)
+        let offers = await p.offers(query).catch((e) => {
+          failing(p, 'domain_search')(e)
+          throw refuse(
+            'unavailable',
+            'Domain search is unavailable right now. Try again in a few ' +
+              'minutes.',
+          )
+        })
         return {
           text:
             (offers.length

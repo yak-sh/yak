@@ -1400,7 +1400,7 @@ export let ahead = async (
 // with a worker deploys its files and is told what is missing — never a 400
 // and never a half-deploy.
 export let NEEDS_TOKEN =
-  'this app has a worker.js, and the platform has no Cloudflare token to ' +
+  'this app has a worker.js, and the platform has no token to ' +
   'upload it with (CF_WORKERS_TOKEN) — the files are deployed and serving; ' +
   'the worker is not'
 

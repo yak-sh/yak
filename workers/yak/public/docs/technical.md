@@ -122,16 +122,15 @@ applies to app data, not code.
 A space, or one app in it, can use a domain you own in addition to
 `yourname.yaks.app`. On the space, the domain serves it the way that address
 does: your front page at `/` and each app at `/appname/`. On an app, that app
-answers at the root of the domain. It's a Cloudflare for SaaS custom hostname.
-Your assistant can move the domain's DNS to yaks.app, or you can keep your own
-DNS and set the records listed on the **Domains** page. If the name already
-shows a site, leave its record alone until that page lists the `CNAME` to
-`origin.saas.yaks.app`. Cloudflare issues and renews the TLS certificate.
+answers at the root of the domain. You connect it by changing its nameservers at
+the company you bought it from. yaks.app then writes the records and serves it
+over HTTPS, and your email keeps working.
 
-Your assistant can report whether the DNS record is visible, the hostname is
-accepted, and the certificate is issued. DNS standards do not allow a `CNAME` on
-a bare domain such as `ourbookclub.com`. Cloudflare's free DNS plan supports
-CNAME flattening for this case.
+Or keep your own DNS and set the records listed on the **Domains** page. If the
+name already shows a site, leave its record alone until that page lists the new
+one. Your assistant can report whether each record is found and whether the
+domain is live. For a bare domain such as `ourbookclub.com`, change its
+nameservers.
 
 ## Limits
 

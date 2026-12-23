@@ -126,7 +126,6 @@ let opened = (
     spaceHost: 'ada.yaks.app',
     manage: 'https://yaks.app/manage/ada/domains',
     gated: () => null,
-    apexHelp: '',
     reachable: () => {},
     forwardsOnly: () => Promise.resolve(false),
     custom: () => Promise.resolve(null),
@@ -308,6 +307,7 @@ test('a provider that fails is heard by the tracker in its words, and by the cal
     ...p,
     custom: fails,
     provision: fails,
+    offers: fails,
     caught: (e) => void heard.push(e),
   })
   let { text } = await down.domain_status({})
@@ -316,8 +316,12 @@ test('a provider that fails is heard by the tracker in its words, and by the cal
     () => down.domain_attach({ hostname: 'www.example.org' }),
     CallError,
   )
-  assertEquals(heard, [why, why])
-  let said = text + refused.message
+  let search = await assertRejects(
+    () => down.domain_search({ query: 'ada' }),
+    CallError,
+  )
+  assertEquals(heard, [why, why, why])
+  let said = text + refused.message + search.message
   assert(!said.includes('token refused'), said)
 })
 

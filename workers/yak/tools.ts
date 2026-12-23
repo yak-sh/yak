@@ -297,7 +297,7 @@ import {
 } from './domains.ts'
 import { find as findDomains } from '@yaks/domains'
 import { connecting, zonesOf } from './domain-zone.ts'
-import { APEX_WAYS, domainTools } from '@yaks/domains/attach'
+import { domainTools } from '@yaks/domains/attach'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import { leaveBe, reading } from '@yaks/domains/setup'
 import { placed, readMail, setUp } from './domain-mail.ts'
@@ -664,13 +664,6 @@ let whoami = async (ctx: Ctx) => {
     }` +
     `${who.until ? `, until ${new Date(who.until * 1000).toISOString()}` : ''}.`
 }
-
-// What to say when the hostname is a domain's apex, where DNS forbids a
-// CNAME. This is the step a non-technical person gives up at, so the answer
-// they need is in the answer they already have, not a page away.
-let apexHelp = (env: Env) =>
-  `${APEX_WAYS} Call guide with page domains, which walks through each ` +
-  `(${hostUrl(env, '/docs/domains.md')}).\n\n`
 
 // What an app lets someone who is not a member do with its data (T-32504).
 // The person's agent picks it from their ask, which is why the words are the
@@ -4984,7 +4977,6 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       spaceHost: spaceHost(env, space.slug),
       manage: manageAt(space.slug, 'domains', env),
       gated: (held) => domainsFull(space, held, env),
-      apexHelp: apexHelp(env),
       reachable: () => reachable(env),
       forwardsOnly: (row) => forwardsOnly(env, row),
       custom: (host) => customOf(env, host),

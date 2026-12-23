@@ -1794,7 +1794,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   if (browser && !ctx.env.BROWSER) {
     throw refuse(
       'unavailable',
-      'Cloudflare Browser Rendering is not configured',
+      'No browser is set up on this platform',
     )
   }
   // The words are read while the draft builds and the browser renders.
@@ -1846,7 +1846,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   if (!browser) {
     return {
       text:
-        `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with screenshot: true renders it on Cloudflare.`,
+        `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with screenshot: true renders it in a browser.`,
       space,
       value,
     }

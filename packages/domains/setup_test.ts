@@ -202,7 +202,7 @@ test('lovedfirst.org as it stands: the www record shows another record holds the
     value: `${TOKEN}.saas.yaks.app`,
     found: false,
     fix:
-      'Another record still holds www.lovedfirst.org, an old A or CNAME record.',
+      'Another record still holds www.lovedfirst.org: change it to this one, or delete it.',
   }])
   equal(setup.provider?.title, 'Namecheap')
   equal(setup.live, false)
@@ -255,34 +255,40 @@ test('a name typed in full shows the record landed at www.<d>.<d>', () => {
   )
 })
 
-test('a record proxied at Cloudflare shows addresses, not the name, and says so', () => {
-  let setup = setupOf({
-    platform: 'yaks.app',
-    zone: 'ada.com',
-    host: dnsHostOf(['ada.ns.cloudflare.com']),
-    hosts: [{ name: 'www.ada.com', target: TOKEN }],
-    answers: { 'www.ada.com': [answer('www.ada.com', 1, '104.21.0.1')] },
-  })
-  equal(
-    setup.records[0].fix,
-    'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).',
-  )
+test('a proxied record answers with addresses, which say nothing of another record', () => {
+  let fix = (type: number, data: string) =>
+    setupOf({
+      platform: 'yaks.app',
+      zone: 'ada.com',
+      host: dnsHostOf(['ada.ns.cloudflare.com']),
+      hosts: [{ name: 'www.ada.com', target: TOKEN }],
+      answers: { 'www.ada.com': [answer('www.ada.com', type, data)] },
+    }).records[0].fix
+  equal([fix(1, '104.21.0.1'), fix(28, '2606:4700::1')], [undefined, undefined])
 })
 
-let sought = (cname: boolean, txt: boolean) => [
-  { type: 'CNAME', found: cname },
-  { type: 'TXT', found: txt },
+let sought = (site: boolean, proof: boolean) => [
+  { type: 'CNAME', found: site },
+  { type: 'TXT', found: proof },
 ]
 
 test('what a domain waits on names each record not found yet', () => {
-  let named = (cname: boolean, txt: boolean) => {
-    let said = waitingOn(sought(cname, txt))
-    return ['CNAME', 'TXT'].filter((t) => said.some((s) => s.includes(t)))
+  let named = (site: boolean, proof: boolean) => {
+    let said = waitingOn(sought(site, proof))
+    return ['site', 'ownership'].filter((n) => said.some((s) => s.includes(n)))
   }
-  equal(named(false, false), ['CNAME', 'TXT'])
-  equal(named(true, false), ['TXT'])
-  equal(named(false, true), ['CNAME'])
+  equal(named(false, false), ['site', 'ownership'])
+  equal(named(true, false), ['ownership'])
+  equal(named(false, true), ['site'])
   equal(waitingOn(sought(true, true)), [])
+})
+
+test('the two proofs a name may ask for read as different records', () => {
+  let [theirs, secure] = waitingOn([
+    { type: 'TXT', name: '_cf-custom-hostname.www.ada.com' },
+    { type: 'TXT', name: '_acme-challenge.www.ada.com' },
+  ])
+  equal(theirs == secure, false)
 })
 
 test('the lines read out mark what is found and what is waited on', () => {
@@ -323,21 +329,7 @@ test('a lookup that fails is not read as a domain with no mail', async () => {
   equal(threw, true)
 })
 
-test('a record proxied at Cloudflare answers AAAA too, and gets the proxy fix', () => {
-  let setup = setupOf({
-    platform: 'yaks.app',
-    zone: 'ada.com',
-    host: dnsHostOf(['ada.ns.cloudflare.com']),
-    hosts: [{ name: 'www.ada.com', target: TOKEN }],
-    answers: { 'www.ada.com': [answer('www.ada.com', 28, '2606:4700::1')] },
-  })
-  equal(
-    setup.records[0].fix,
-    'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).',
-  )
-})
-
-test('live needs every record found and the hostname active; a pending certificate reads as finishing up', () => {
+test('live needs every record found and the hostname active; until then it is finishing up', () => {
   let setup = (found: boolean, active?: boolean) =>
     setupOf({
       platform: 'yaks.app',
@@ -358,10 +350,7 @@ test('live needs every record found and the hostname active; a pending certifica
     })
   let pending = setup(true, false)
   equal([pending.live, pending.records[0].found], [false, true])
-  equal(
-    pending.waiting,
-    'Finishing up: the certificate for your site is still being issued.',
-  )
+  equal(pending.waiting, FINISHING)
   equal([setup(true, true).live, setup(true, true).waiting], [true, undefined])
   equal(setup(false, true).live, false)
 })
@@ -389,7 +378,7 @@ test('a fix names the cause and never the change, which the purpose carries', ()
   })
   equal(
     setup.records[0].fix,
-    'Another record still holds www.ada.com, an old A or CNAME record.',
+    'Another record still holds www.ada.com: change it to this one, or delete it.',
   )
 })
 

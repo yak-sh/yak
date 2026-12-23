@@ -68,12 +68,12 @@ export let lineOf = (
   now?: string,
 ): string =>
   now && /^[0-9.]+$/.test(now)
-    ? `Replace the A record for ${plain(r.name)} (${now}) with this ` +
-      `${r.type} record. At Cloudflare, set Proxy status to DNS only.`
+    ? `Replace the A record for ${plain(r.name)} (${now}) with this one. ` +
+      'Where there is a Proxy status setting, choose DNS only.'
     : now
     ? `Change the record for ${plain(r.name)} from ${now} to ${r.value}.`
     : r.name.startsWith('_acme-challenge.')
-    ? `Lets ${platform} get the security certificate for ${name} before it moves.`
+    ? `Lets ${platform} make ${name} secure before it moves.`
     : purposeOf(platform, name, r.type)
 
 // The value a record's name holds where the record asks for another, out of
@@ -87,14 +87,27 @@ let heldBy = (answers: Answer[], r: Rec): string | undefined => {
   if (now && plain(now) != plain(r.value)) return now.replace(/[.]$/, '')
 }
 
-/** A record a person adds, by its type, and whether it has been found. */
-export type Sought = { type: string; found?: boolean }
+/** A record a person adds, by its type and name, and whether it has been
+ * found. */
+export type Sought = { type: string; name?: string; found?: boolean }
+
+// What a person reads it called, by what it does: a TXT record proves the
+// domain is theirs, or lets it be made secure before it moves; any other makes
+// it show their site.
+let called = (r: Sought) =>
+  `The ${
+    r.type != 'TXT'
+      ? 'site'
+      : r.name?.startsWith('_acme-challenge.')
+      ? 'security'
+      : 'ownership'
+  } record`
 
 /** What a domain still needs from its owner, in the words they read: each
  * record not found yet, and nothing once every one is. */
 export let waitingOn = (records: Sought[]): string[] =>
   records.filter((r) => !r.found)
-    .map((r) => `The ${r.type} record has not been found yet.`)
+    .map((r) => `${called(r)} has not been found yet.`)
 
 /** What its owner reads once every record is found, until the domain is live:
  * what is left is ours to do. */
@@ -111,7 +124,7 @@ export let reading = (
   let missing = waitingOn(records)
   return [
     ...records.filter((r) => r.found)
-      .map((r) => `✓ The ${r.type} record has been found.`),
+      .map((r) => `✓ ${called(r)} has been found.`),
     ...missing.map((m) => `… ${m}`),
     ...held ? [`… ${held}`] : missing.length || live ? [] : [`… ${FINISHING}`],
   ].join('\n')
@@ -251,14 +264,9 @@ export type SetupInput = {
   answers: Record<string, Answer[]>
 }
 
-// The three things a site record's DNS answers can say, when they say why the
-// record is not found. Nothing else makes a fix.
-let CLOUDFLARE_PROXY =
-  'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).'
-
 /** Why a site record is not found, from the answers DNS gave: the name was typed
- * in full, the record is proxied at Cloudflare, or another record holds the
- * name. Undefined when DNS says nothing that explains it. */
+ * in full, or another record holds the name. Nothing else makes a fix, and it
+ * is undefined when DNS says nothing that explains it. */
 let fixOf = (
   name: string,
   zone: string,
@@ -273,14 +281,12 @@ let fixOf = (
       relative(name, zone)
     } in the Name box.`
   }
-  if (
-    host?.name == 'cloudflare' && here.length &&
+  // A provider that proxies a record answers it with addresses, so at one they
+  // say nothing about another record.
+  let proxied = host?.name == 'cloudflare' &&
     here.every((a) => a.type == 1 || a.type == 28)
-  ) {
-    return CLOUDFLARE_PROXY
-  }
-  if (here.length) {
-    return `Another record still holds ${name}, an old A or CNAME record.`
+  if (here.length && !proxied) {
+    return `Another record still holds ${name}: change it to this one, or delete it.`
   }
   return undefined
 }
@@ -370,7 +376,7 @@ export let setupOf = (
     ...forwards ? { forwards } : {},
     ...live ? {} : {
       waiting: complete
-        ? 'Finishing up: the certificate for your site is still being issued.'
+        ? FINISHING
         : 'Waiting for DNS to show the records above.',
     },
     live,

@@ -25,14 +25,7 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
-import {
-  apex,
-  APEX_WAYS,
-  attaching,
-  bareOf,
-  others,
-  ready,
-} from '@yaks/domains/attach'
+import { apex, attaching, bareOf, others, ready } from '@yaks/domains/attach'
 import { type Glanced, nextStep } from '@yaks/domains/zone'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
@@ -67,6 +60,7 @@ import { ceilings, CURRENCY } from '@yaks/platform/plans'
 import { domainsFull } from '@yaks/platform/standing'
 import { sentence } from './html.ts'
 import {
+  bareHint,
   domainDetails,
   listings,
   pointed,
@@ -685,7 +679,7 @@ let statusOf = async (
       : !now || now.held
       ? { hint: leaveBe(hostApex(env), host.name) }
       : apex(host.name)
-      ? { hint: APEX_WAYS }
+      ? { hint: bareHint(host.name) }
       : {},
     ...unmailed ? { mail: unmailed } : {},
   }

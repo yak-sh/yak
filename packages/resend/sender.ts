@@ -62,7 +62,7 @@ export let resend = (
     if (response.status == 429) {
       let seconds = Number(response.headers.get('retry-after'))
       throw new Unsent(
-        'Resend has not accepted the letter (HTTP 429)',
+        'The mail service has not accepted the letter (HTTP 429)',
         seconds > 0 ? seconds * 1000 : 1000,
       )
     }
@@ -73,7 +73,7 @@ export let resend = (
     // of the key and the domain, never the letter.
     if (response.status == 401 || response.status == 403) {
       throw new Unsent(
-        `Resend refused the key (HTTP ${response.status})` +
+        `The mail service refused the key (HTTP ${response.status})` +
           (said.message ? `: ${said.message.slice(0, 200)}` : ''),
       )
     }
@@ -85,7 +85,7 @@ export let resend = (
       naming(said.message, m)
     ) {
       throw new Undeliverable(
-        `Resend refused the recipient (HTTP ${response.status}): ` +
+        `The mail service refused the recipient (HTTP ${response.status}): ` +
           said.message.slice(0, 200),
       )
     }
@@ -94,7 +94,7 @@ export let resend = (
       // in the failure that callers record in the graph; the error's name,
       // Resend's code for it, is neither.
       throw new Error(
-        `Resend send failed (HTTP ${response.status}` +
+        `The mail service did not send the letter (HTTP ${response.status}` +
           (said.name ? ` ${said.name}` : '') + ')',
       )
     }
@@ -103,7 +103,7 @@ export let resend = (
       !answer || typeof answer != 'object' || !('id' in answer) ||
       typeof answer.id != 'string' || !answer.id
     ) {
-      throw new Error('Resend accepted no email id')
+      throw new Error('The mail service accepted no email id')
     }
     return {}
   },

@@ -201,7 +201,7 @@ Five steps:
    width, WCAG 2.1 AA accessibility problems (rule, element and fix) and a
    private preview URL. Use path for another
    page. Fix the reported problems before deploying and preview again. Its writes stay on
-   the draft's branch of the app's rows, apart from the released app. The browser runs on Cloudflare:
+   the draft's branch of the app's rows, apart from the released app. The browser runs on yaks.app:
    these connector tools need no local files, CLI, computer or browser.
 4. app_deploy — release them. Send message with every release. Explain what
    changed and why in the person's terms, including what they can now do or see.

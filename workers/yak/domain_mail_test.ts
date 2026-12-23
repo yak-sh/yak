@@ -117,7 +117,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
 
     // Detached, its shared mail domain stays held for recovery.
     let gone = await agent.tool('domain_detach', { space: ada, hostname: bare })
-    assertStringIncludes(gone, 'mail domain stay held')
+    assertStringIncludes(gone, 'The name and its mail stay held')
     assert(held().includes(bare))
     await attach(bare)
     assertStringIncludes(
