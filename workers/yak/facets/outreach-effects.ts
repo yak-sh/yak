@@ -10,15 +10,17 @@ import type { Options } from './store.ts'
 import { inStore } from './directory-effects.ts'
 import { factsOf, OUTREACH } from '../outreach.ts'
 import { agents } from '../config.ts'
+import { keyed } from '../platform-keys.ts'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store
   if (!at.meta) return {}
-  let key = (name: 'ANTHROPIC_API_KEY' | 'OPENAI_OPERATOR_API_KEY') => () => {
-    let held = at.env[name]
-    if (!held) throw new Error(`outreach trials need ${name}`)
-    return held
-  }
+  let key =
+    (name: 'ANTHROPIC_API_KEY' | 'OPENAI_OPERATOR_API_KEY') => async () => {
+      let held = (await keyed(at.env))[name]
+      if (!held) throw new Error(`outreach trials need ${name}`)
+      return held
+    }
   let batches: Record<string, Batches> = {
     anthropic: anthropic({ key: key('ANTHROPIC_API_KEY') }),
     openai: openai({ key: key('OPENAI_OPERATOR_API_KEY') }),

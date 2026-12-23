@@ -16,6 +16,7 @@ import { directoryOf } from './directory.ts'
 import { blobPrefix } from './blob-key.ts'
 import { unbase64 } from './bytes.ts'
 import { metered } from './metered.ts'
+import { keyed } from './platform-keys.ts'
 import {
   isPdf,
   type PdfMetadata,
@@ -168,7 +169,9 @@ export let extractor = (
   name: string,
   mime?: string,
 ): Extractor => {
-  let ai = metered(env, () => Promise.resolve(space))
+  let ask = async (input: unknown) =>
+    await metered(await keyed(env), () => Promise.resolve(space))
+      .run(VISION, input)
   let opened = () => typeof body == 'function' ? body() : body
   let split: SplitScan = async (image) => {
     if (!env.RASTER) throw new Error('No document rasterizer bound')
@@ -200,7 +203,7 @@ export let extractor = (
     },
     ocr: (image, text) =>
       transcribe(
-        (input) => ai.run(VISION, input),
+        ask,
         image,
         text == null && mime?.startsWith('image/')
           ? (typeof body == 'function'

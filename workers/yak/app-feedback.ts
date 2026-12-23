@@ -5,6 +5,7 @@ import { operatorProviders } from './config.ts'
 import type { Env } from './env.ts'
 import { accounted } from './meter.ts'
 import { operatorChoice } from './operator.ts'
+import { keyed } from './platform-keys.ts'
 import { platform, served } from './providers.ts'
 import type { Thread } from './support.ts'
 
@@ -18,6 +19,7 @@ export let firstAnswer = async (
   message: string,
 ): Promise<string | undefined> => {
   let { instructions, text } = appAnswer(thread, app, message)
+  env = await keyed(env)
   let { provider, name } = operatorChoice(env)
   let model = served(env, () => platform(env), operatorProviders)[provider]
   let ask = accounted(

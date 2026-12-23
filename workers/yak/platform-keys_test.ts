@@ -392,6 +392,68 @@ test('platform credential import fills existing requests and serves all four key
   )
 })
 
+test('feedback titles and first answers use the Operator key held only by its connection', async () => {
+  await platformAdmin.tool('platform_connection_import', {
+    binding: 'OPENAI_OPERATOR_API_KEY',
+  })
+  let sent: { key: string | null; model: string }[] = []
+  let env = { ...importedFrom } as Env
+  for (let binding of Object.keys(workerKeys)) {
+    delete env[binding as keyof typeof workerKeys]
+  }
+  env.MODEL_FETCH = async (input, init) => {
+    let req = new Request(input, init)
+    if (req.url.endsWith('/v1/models')) {
+      return Response.json({
+        data: ['gpt-6-luna', 'gpt-6.2-sol'].map((id) => ({
+          id,
+          context_length: 400_000,
+        })),
+      })
+    }
+    let { model } = await req.json()
+    sent.push({ key: req.headers.get('authorization'), model })
+    let event = {
+      type: 'response.completed',
+      response: {
+        id: 'said',
+        model,
+        status: 'completed',
+        output: [{
+          type: 'message',
+          role: 'assistant',
+          content: [{ type: 'output_text', text: 'Board scrolls sideways' }],
+        }],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      },
+    }
+    return new Response(`data: ${JSON.stringify(event)}\n\n`, {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }
+  let { hostedFeedback } = await import('./feedback.ts')
+  let { value } = await hostedFeedback.run(
+    { env, dir: k.dir, person: k.owner.person, source: 'vault-keys' },
+    { text: 'The board scrolls sideways on a phone.' },
+  )
+  let { read } = await import('./support.ts')
+  let thread = (await read(
+    meta(env),
+    (value as { thread: string }).thread,
+  ))!
+  assertEquals(thread.title, 'Board scrolls sideways')
+  let { firstAnswer } = await import('./app-feedback.ts')
+  let space = (await k.dir.own(k.owner.person))!
+  assertEquals(
+    await firstAnswer(env, space, 'board', thread, thread.eid),
+    'Board scrolls sideways',
+  )
+  assertEquals(sent, [
+    { key: 'Bearer operator-key', model: 'gpt-6-luna' },
+    { key: 'Bearer operator-key', model: 'gpt-6.2-sol' },
+  ])
+})
+
 test('keying is idempotent: an env and its keyed env key to one object', async () => {
   let env = fresh()
   let once = await keyed(env)

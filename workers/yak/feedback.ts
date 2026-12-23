@@ -11,6 +11,7 @@ import { listPrice } from '@yaks/model'
 import { summarizeAsk } from '@yaks/platform/operator-update-title'
 import { agents, operatorProviders } from './config.ts'
 import { accounted } from './meter.ts'
+import { keyed } from './platform-keys.ts'
 import { platform, ready, served } from './providers.ts'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
@@ -127,9 +128,10 @@ let summary = async (
   ctx: Ctx,
   words: string,
 ): Promise<string | undefined> => {
-  let { env, dir, person } = ctx
+  let { dir, person } = ctx
   try {
-    // The cheap model of the first provider this Worker holds a key for.
+    let env = await keyed(ctx.env)
+    // The cheap model of the first provider yaks.app holds a key for.
     let cheap = agents.free.find((c) =>
       ready(env, c.provider, operatorProviders)
     )

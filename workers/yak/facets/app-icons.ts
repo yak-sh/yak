@@ -7,6 +7,7 @@ import { hasInstallArtwork } from '../installed-icons.ts'
 import { r2RawObjects } from '../lib/objects.ts'
 import { drawn } from '../raster.ts'
 import { agents, operatorProviders } from '../config.ts'
+import { keyed } from '../platform-keys.ts'
 import { platform, ready, served } from '../providers.ts'
 import { BASE, namedBy } from '@yaks/platform/operator-model'
 import {
@@ -27,6 +28,7 @@ let authored = (env: Env, { app, space }: OnOffer) =>
   hasInstallArtwork(env, space, app)
 
 let draw = async (env: Env, store: Stored, app: IconApp, eid: string) => {
+  env = await keyed(env)
   let models = served(env, () => platform(env), operatorProviders)
   let base = await namedBy(store.graph, BASE)
   let choices = [
