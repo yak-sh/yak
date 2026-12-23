@@ -436,7 +436,9 @@ could not connect.
 
 yaks.app checks again whenever a visitor reaches the domain, whenever somebody
 opens its Domains page or its setup step, and whenever `domain_status` is
-called. When the records stay missing for a week or more, the next check sets
+called. It also checks with nobody looking, once a day until the domain is live
+and once a week after that, so a domain whose records have arrived goes live on
+its own. When the records stay missing for a week or more, the next check sets
 the domain up again, and its TXT record can have a new value. So give the person
 the records `domain_status` answers at that moment, never ones kept from an
 earlier answer.

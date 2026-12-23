@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { live } from '@yaks/domains/sweep'
 import { knocks } from '@yaks/git/address'
 import { type Level, writes } from '@yaks/member/words'
 import { upgrading } from './app-outbound.ts'
@@ -1091,12 +1092,10 @@ export type Domain = {
   }
 }
 
-/** Whether a domain serves its place: provisioned, and shown to be its
- * owner's where Cloudflare asked for that. Anything else is answered the
- * page that says how far it has come (kernel.ts `settling`). */
-export let ready = (at: Domain | null): boolean =>
-  at?.host.stage == 'active' &&
-  (!!at.host.verified || at.host.verification == null)
+/** Whether a domain serves its place: its hostname is live (@yaks/domains/sweep
+ * `live`). Anything else is answered the page that says how far it has come
+ * (kernel.ts `settling`). */
+export let ready = (at: Domain | null): boolean => !!at && live(at.host)
 
 /** A request to a hostname that is a place of ours, a custom domain or the
  * apex's own pages (workers/yak site.ts `HOME`), carried to the address that

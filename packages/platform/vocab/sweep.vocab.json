@@ -82,6 +82,7 @@
           "enum": [
             "domains",
             "domain_zones",
+            "live_domains",
             "git",
             "kills",
             "meter",

@@ -4,8 +4,10 @@
 // attaches one (a hostname row and its custom hostname, mail beside it), and
 // the records that takes are written into the name's own zone, which is
 // ours, so the person adds none. A domain connected by its nameservers
-// (@yaks/domains/zone, ../domain-zone.ts) is kept by an hourly sweep here. Ownership needs no TXT lookup: we hold the
-// name, and the row is marked verified as it is attached.
+// (@yaks/domains/zone, ../domain-zone.ts) is kept by an hourly sweep here.
+// Ownership needs no TXT lookup: we hold the name, and the row is marked
+// verified as it is attached. Every other attached domain is looked at daily
+// until it is live and weekly after (@yaks/domains/sweep).
 //
 // A registration still running, or a call Cloudflare or Stripe failed, runs
 // again (`retry`) until it ends. An order that can't be registered is
@@ -25,11 +27,12 @@ import {
   renewalRecovered,
 } from '../domain-renewal.ts'
 import { inStore } from './directory-effects.ts'
-import type { Directory } from '../directory.ts'
+import type { Directory, Host } from '../directory.ts'
 import type { Options } from './store.ts'
 import type { Env } from '../env.ts'
-import { registrationOf, registryOf } from '../domains.ts'
+import { look, registrationOf, registryOf } from '../domains.ts'
 import { attachOwned, zonePorts } from '../domain-zone.ts'
+import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
 import { owe } from '../mail.ts'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
@@ -134,6 +137,30 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     }
     throw errors[0]
   }
+  // Every domain looked at with nobody looking (@yaks/domains/sweep), by the
+  // look every page takes. A platform with no custom hostnames has none.
+  let sweeps = !env.CF_ZONE || !env.CF_HOSTNAMES_TOKEN ? {} : sweeping<Host>({
+    hosts: async () =>
+      (await graph.read(line`.hostname&?verified&?trashed`)).map((row) => ({
+        ...row.hostname as Swept,
+        verified: row.verified,
+        trashed: row.trashed,
+      })),
+    zones: async () =>
+      (await graph.read(line`.domain_zone`)).map((row) =>
+        (row.domain_zone as { name: string }).name
+      ),
+    standing: async (name) => {
+      let at = await dir.serves(name)
+      if (!at || at.host.trashed || at.space.trashed || at.app?.trashed) {
+        return null
+      }
+      return at.host
+    },
+    look: (host) => look(env, host),
+    failed: (error, hostname) =>
+      caught(error, { request: 'sweep domains', hostname }),
+  })
   let change = async (
     space: string,
     attempt: { progressed: () => Promise<void> } | undefined,
@@ -147,6 +174,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     }
   }
   return {
+    ...sweeps,
     register_domain: async (event, _tx, _write, attempt) => {
       try {
         let done = await fulfil(p, event.entity.eid)

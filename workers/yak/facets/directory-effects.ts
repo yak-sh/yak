@@ -56,6 +56,10 @@ export let schedules: Wake[] = [{
   },
   sweep: { kind: 'domain_zones' },
 }, {
+  entity: { eid: derivedEid('live domain sweep') },
+  wake: { every: '@weekly', note: 'Look at the domains that are live' },
+  sweep: { kind: 'live_domains' },
+}, {
   entity: { eid: 'yak-git' },
   wake: { every: GIT, note: 'Commit yaks.app deploys nothing has committed' },
   sweep: { kind: 'git' },

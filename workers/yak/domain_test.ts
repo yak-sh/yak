@@ -797,6 +797,7 @@ let watched = async () => {
     host,
     slug,
     agent,
+    space,
     kept: async () =>
       (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!,
     held: async () => (await domainState(k, host)).ownership_verification!,
@@ -997,14 +998,17 @@ test('a domain stuck at its provider reads as waiting, and the tracker hears its
   )
 })
 
-// One that is live, its certificate due to be replaced.
-let renewing = await (async () => {
+// A watched domain whose records arrived, seen live by a look.
+let watchedLive = async () => {
   let domain = await watched()
   let { name, value } = await domain.held()
   await dnsTxt(domain.k, name, value)
   await domain.look.page()
   return domain
-})()
+}
+
+// One that is live, its certificate due to be replaced.
+let renewing = await watchedLive()
 
 test('a live domain keeps serving while its certificate is replaced, and the tracker hears of one refused', async () => {
   let { k, host, look } = renewing
@@ -1189,4 +1193,50 @@ test('a bare name that takes no record keeps its domain waiting until it answers
   await dnsTxt(k, given.name, given.value)
   assertEquals((await step())[0], 'done')
   assertEquals(await offered(), undefined)
+})
+
+// The directory's own sweeps of the domains (@yaks/domains/sweep), rung as
+// their wakes ring them. Each looks at every domain in the kernel, so these
+// come after the tests that each watch one.
+let ring = async (
+  k: Awaited<ReturnType<typeof kernel>>,
+  kind: 'domains' | 'live_domains',
+) => {
+  let [row] = await meta(k).query(`.sweep.kind=${kind}&.wake`)
+  await meta(k).apply([{
+    entity: { eid: row.entity.eid },
+    fired: { at: new Date().toISOString() },
+  }])
+  await k.settled()
+}
+
+let arriving = await watched()
+let forgotten = await watched()
+let binned = await watched()
+
+test('with nobody looking, the daily sweep turns a domain live once its records arrive, and sets a dropped one up again', async () => {
+  let { k } = arriving
+  let { name, value } = await arriving.held()
+  await dnsTxt(k, name, value)
+  let was = (await forgotten.kept()).verification?.value
+  await domainDropped(k, forgotten.host)
+  // One whose space is in the trash serves nothing, so it is left dropped.
+  await meta(k).apply([{ entity: { eid: binned.space }, trashed: {} }])
+  await domainDropped(k, binned.host)
+  await ring(k, 'domains')
+  assertEquals(await attached(k, binned.host), false)
+  assertEquals((await arriving.kept()).stage, 'active')
+  assert(await attached(k, forgotten.host))
+  assert((await forgotten.kept()).verification?.value != was)
+})
+
+let lapsed = await watchedLive()
+
+test('a live domain its provider dropped is set up again by the weekly sweep, not the daily one', async () => {
+  let { k, host } = lapsed
+  await domainDropped(k, host)
+  await ring(k, 'domains')
+  assertEquals(await attached(k, host), false)
+  await ring(k, 'live_domains')
+  assert(await attached(k, host))
 })

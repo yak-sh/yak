@@ -6,8 +6,8 @@ space or app it serves, and its DNS written, so the person sets nothing up; and
 it renews while the space's plan pays.
 
 The core is data and decisions. The package covers the life of an order, the DNS
-setup of a domain the person already owns, and connecting a domain by its
-nameservers.
+setup of a domain the person already owns, connecting a domain by its
+nameservers, and looking at domains with nobody looking.
 
 ## Terms
 
@@ -97,7 +97,8 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 
 The effects the vocabulary declares, which a host implements, are
 `register_domain`, `renew_domains`, `renew_transferred_domain`,
-`renew_domain_order` and `domain_renewals_due`.
+`renew_domain_order`, `domain_renewals_due`, `keep_domain_zones`,
+`sweep_waiting_domains` and `sweep_live_domains`.
 
 ## Orders, renewals and offers (`.`)
 
@@ -419,4 +420,39 @@ equal(
   said('switch', { domain: 'ada.com', registrar: 'Namecheap' }),
   'Waiting for the nameservers to change at Namecheap',
 )
+```
+
+## Looking at domains with nobody looking (`./sweep`)
+
+A hostname's setup moves forward only when something looks at it, so the host
+also sweeps every hostname on a schedule. A hostname is **live** once it is
+`active` and shown to be its owner's (`live`), which is also what a host asks
+before it serves a place there.
+
+`sweeping(ports)` gives the handlers of two effects the vocabulary declares:
+`sweep_waiting_domains` looks at each attached hostname that is not live, and
+`sweep_live_domains` at each that is. A platform runs the first daily, so a name
+whose records arrived goes live and one its provider dropped is set up again,
+and the second weekly, so a live name dropped or refused a certificate is
+noticed. A hostname of a domain connected by its nameservers waits for the
+switch (`./zone`), and one that serves nothing, or is in the trash, is left.
+
+```ts
+import { equal } from '@yaks/testing'
+import { live, sweeping } from '@yaks/domains/sweep'
+
+equal(live({ stage: 'active', verification: {} }), false)
+
+let looked: string[] = []
+await sweeping({
+  hosts: async () => [
+    { name: 'ada.com', serves: 'app', stage: 'active', verified: 'then' },
+    { name: 'www.ada.com', serves: 'app', stage: 'pending', verification: {} },
+  ],
+  zones: async () => [],
+  standing: async (name) => name,
+  look: async (name) => looked.push(name),
+  failed: () => {},
+}).sweep_waiting_domains()
+equal(looked, ['www.ada.com'])
 ```

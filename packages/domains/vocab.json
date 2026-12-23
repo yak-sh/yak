@@ -325,6 +325,28 @@
       ],
       "target": ".sweep.kind=domains",
       "description": "Refresh the price, payment and registrar settings for annual domain renewals"
+    },
+    "sweep_waiting_domains": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired"
+      ],
+      "target": ".sweep.kind=domains",
+      "description": "Look at each attached domain that is not live, so one whose records arrived goes live and one the provider dropped is set up again"
+    },
+    "sweep_live_domains": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired"
+      ],
+      "target": ".sweep.kind=live_domains",
+      "description": "Look at each live domain, so one the provider dropped is set up again and a refused certificate is reported"
     }
   }
 }
