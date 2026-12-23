@@ -63,6 +63,7 @@ import { and, every, line as query, present, whole } from '@yaks/query'
 import type { Finding } from '@yaks/tools'
 import { fault } from '@yaks/api/refuse'
 import { checked } from '@yaks/tools/check'
+import { measure, measured } from '@yaks/tools/measurements'
 import { valued } from '@yaks/tools/value'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
@@ -317,15 +318,21 @@ export let runs = (
   session_manage: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
     let session = str(args.session)
-    await (await service()).caught(graph, session)
+    let { caught } = await service()
+    await measured('caught_ms', () => caught(graph, session))
     let given = args.args
-    let body = await (await managing()).contextCall(
-      graph,
-      session,
-      str(args.call),
-      str(args.tool),
-      given && typeof given == 'object' ? given as Record<string, unknown> : {},
-    )
+    let { contextCall } = await managing()
+    let body = await measured('context_call_ms', () =>
+      contextCall(
+        graph,
+        session,
+        str(args.call),
+        str(args.tool),
+        given && typeof given == 'object'
+          ? given as Record<string, unknown>
+          : {},
+        (entries) => measure('transcript_entries', entries),
+      ))
     return [{
       entity: { eid: '$said' },
       content: { body },

@@ -1,3 +1,4 @@
+import { type Measurements, measuring } from '@yaks/tools/measurements'
 import type { Declared } from './words.ts'
 
 /** Whether a tool has a short command lifecycle and its completion is useful
@@ -44,19 +45,20 @@ export let slow = async <T>(
   name: string,
   args: Record<string, unknown>,
   run: () => Promise<T>,
-  tell: (name: string, ms: number) => Promise<void>,
+  tell: (name: string, ms: number, measurements: Measurements) => Promise<void>,
   clock: () => number = () => performance.now(),
   start?: number,
 ): Promise<T> => {
   if (waiting(name, args)) return run()
+  let measurements: Measurements = {}
   let started = start ?? clock()
   try {
-    return await run()
+    return await measuring(measurements, run)
   } finally {
     let ms = clock() - started
     if (ms > 1000) {
       try {
-        await tell(name, ms)
+        await tell(name, ms, measurements)
       } catch { /* A report must not replace the command's answer or error. */ }
     }
   }

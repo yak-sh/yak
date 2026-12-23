@@ -40,6 +40,11 @@ import { status } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { SESSION, sessionFor, speaking } from '@yaks/session'
 import { runner } from '@yaks/tools'
+import {
+  MEASUREMENTS,
+  type Measurements,
+  measuring,
+} from '@yaks/tools/measurements'
 import { type Clock, system } from '@yaks/fp'
 import {
   type Exchange,
@@ -866,8 +871,19 @@ export let mcp = (opts: MountOptions): Mount => {
       return refusing(err, request)
     }
   }
-  return Object.assign((request: Request) => handle(request), {
+  let answer = async (request: Request, from?: { message: unknown }) => {
+    if (!request.headers.has(DB) || request.headers.get(MEASUREMENTS) != '1') {
+      return handle(request, from)
+    }
+    let measurements: Measurements = {}
+    let response = await measuring(measurements, () => handle(request, from))
+    if (Object.keys(measurements).length) {
+      response.headers.set(MEASUREMENTS, JSON.stringify(measurements))
+    }
+    return response
+  }
+  return Object.assign((request: Request) => answer(request), {
     parsed: (request: Request, message: unknown) =>
-      handle(request, { message }),
+      answer(request, { message }),
   })
 }

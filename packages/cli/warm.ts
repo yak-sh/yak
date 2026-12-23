@@ -39,6 +39,11 @@ import { commandsIn, refusedBy } from './refusal.ts'
 import { uploads } from './files.ts'
 import type { Bundle } from '@yaks/graph'
 import { ailing } from '@yaks/tools/check'
+import {
+  measure,
+  MEASUREMENTS,
+  measuringCommand,
+} from '@yaks/tools/measurements'
 import { DB, served, TEXT } from '@yaks/api/address'
 import { type Config, pluginViews, used } from './config.ts'
 import type { Declared } from './words.ts'
@@ -81,6 +86,7 @@ export let warm = async (
     via: c.via,
     headers: {
       [DB]: config.db!,
+      ...measuringCommand() ? { [MEASUREMENTS]: '1' } : {},
       ...c.json || c.tty ? {} : { [TEXT]: 'drawn' },
     },
     fetch: async (request) => {
@@ -106,6 +112,7 @@ export let warm = async (
     if (error instanceof Refused && error.code == UNKNOWN) return
     throw error
   }
+  if (ours()) measured(last?.headers.get(MEASUREMENTS))
   let code = said.isError && refusedBy(said)
   if (code && c.refused) {
     if (c.json && said.structuredContent !== undefined) {
@@ -121,6 +128,17 @@ export let warm = async (
     return exit(declared, said)
   }
   return await printed(c, config, declared, said, ask)
+}
+
+// Older servers may not send measurements. An unreadable header is not a
+// reason to replace the command's answer.
+let measured = (header: string | null | undefined): void => {
+  if (!header) return
+  try {
+    for (let [name, value] of Object.entries(JSON.parse(header))) {
+      if (typeof value == 'number') measure(name, value)
+    }
+  } catch { /* No measurements to report. */ }
 }
 
 // The bundles a reply answers with, which every tool whose answer is entities

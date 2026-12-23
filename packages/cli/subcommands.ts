@@ -83,14 +83,14 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
             declared.name,
             args,
             () => run(args),
-            async (name, ms) => {
+            async (name, ms, measurements) => {
               let { reporter, revision } = await import('./report.ts')
               await reporter(config, undefined, revision())(
                 new Error(`yak ${name} took over one second`),
                 {
                   silent: true,
                   fault: `yak-slow:${name}`,
-                  tags: { command: name, ms },
+                  tags: { ...measurements, command: name, ms },
                 },
               )
             },

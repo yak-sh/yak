@@ -26,7 +26,8 @@
     "./title": "./title.ts",
     "./readable": "./readable.ts",
     "./watch": "./watch.ts",
-    "./arguments": "./arguments.ts"
+    "./arguments": "./arguments.ts",
+    "./measurements": "./measurements.ts"
   },
   "runs": {
     ".": [

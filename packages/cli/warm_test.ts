@@ -13,6 +13,8 @@ import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task'
 import { registry, toolsDoc } from '@yaks/tools'
+import { measure, measuring } from '@yaks/tools/measurements'
+import { slow } from './slow.ts'
 import { loadVocab } from '@yaks/vocab'
 import type { Ctx } from './run.ts'
 import type { Declared } from './words.ts'
@@ -154,6 +156,45 @@ test('a command-line tool declared served runs there for a command, and for no o
   equal((await rpc('tools/list')).result.tools, [])
   equal((await rpc('tools/call', { name: 'tidy' })).error.code, -32602)
   equal(ran, 1)
+})
+
+test('a warm command carries measurements back without changing the answer', async () => {
+  let door = addressed(
+    mcp({
+      graph: graph({ storage: ram(vocab), vocab }),
+      authenticate: () => null,
+      text: () => Promise.resolve('ordinary answer'),
+      registry: registry([{
+        name: 'local',
+        tools: [{
+          name: 'measured',
+          description: 'Measured',
+          readOnly: true,
+          surfaces: ['cli'],
+          served: true,
+          run: async () => {
+            await Promise.resolve()
+            measure('transcript_entries', 42)
+            return []
+          },
+        }],
+      }]),
+    }),
+    DB,
+  )
+  let declared = { name: 'measured', readOnly: true } as Declared
+  let sent: unknown[] = []
+  let at = [0, 1001]
+  let answer = await slow(
+    declared.name,
+    {},
+    () => asked((request) => measuring({}, () => door(request)), declared, {}),
+    (_name, _ms, measurements) => Promise.resolve(void sent.push(measurements)),
+    () => at.shift()!,
+  )
+  equal(answer.code, 0)
+  equal(answer.said, 'ordinary answer')
+  equal(sent, [{ transcript_entries: 42 }])
 })
 
 test('a write typed with no session, or a tool another role runs, is never sent', async () => {

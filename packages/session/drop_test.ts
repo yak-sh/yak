@@ -408,7 +408,16 @@ let harness = async (tool: string, args: Record<string, unknown>) => {
     ...lines,
     line('sum', 13, { call: { id: 'c9', name: tool } }),
   ])
-  let said = await contextCall(w, 's', 'c9', tool, args)
+  let counts: number[] = []
+  let said = await contextCall(
+    w,
+    's',
+    'c9',
+    tool,
+    args,
+    (count) => counts.push(count),
+  )
+  equal(counts, [13])
   await drop(w, 's', undefined)
   return { said, left: await archivedOf(w, 's') }
 }

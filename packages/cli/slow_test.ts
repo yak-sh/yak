@@ -1,3 +1,4 @@
+import { measure, measured } from '@yaks/tools/measurements'
 import { equal, test, throws } from '@yaks/testing'
 import { shortLived, slow } from './slow.ts'
 
@@ -30,6 +31,43 @@ test('a completed command over a second reports by name and keeps its answer', a
     )
   }
   equal(sent, [['graph_show', 1001]])
+})
+
+test('slow reports carry only their own command measurements', async () => {
+  let sent: unknown[] = []
+  let run = (entries: number) =>
+    slow(
+      'session_manage',
+      { args: { summary: 'private transcript text' } },
+      async () => {
+        await measured('caught_ms', () => Promise.resolve(), ticks(0, 125))
+        await measured('context_call_ms', async () => {
+          await Promise.resolve()
+          measure('transcript_entries', entries)
+        }, ticks(125, 900))
+        return entries
+      },
+      (name, ms, measurements) =>
+        Promise.resolve(
+          void sent.push({
+            ...measurements,
+            command: name,
+            ms,
+          }),
+        ),
+      ticks(0, 1100),
+    )
+  equal(await Promise.all([run(0), run(42)]), [0, 42])
+  equal(
+    sent,
+    [0, 42].map((transcript_entries) => ({
+      command: 'session_manage',
+      ms: 1100,
+      caught_ms: 125,
+      context_call_ms: 775,
+      transcript_entries,
+    })),
+  )
 })
 
 test('a command is timed from its own start, not from process start', async () => {

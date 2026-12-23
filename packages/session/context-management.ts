@@ -29,17 +29,20 @@ export let contextTools = (g: Graph): Tool[] => [
 /** Run one of the {@link contextTools} as `session` did, for a harness that
  * runs its own loop and names the call by its own id for it (`call.id`):
  * Claude Code, through plugins/drop (`session_manage`). The call must be read
- * into the session's transcript already. Answers what the tool says. */
+ * into the session's transcript already. Reports the number of entries read
+ * to `count`, if provided, and answers what the tool says. */
 export let contextCall = async (
   g: Graph,
   session: Eid,
   id: string,
   name: string,
   args: Record<string, unknown>,
+  count?: (entries: number) => void,
 ): Promise<string> => {
   let tool = contextTools(g).find((t) => t.name == name)
   if (!tool) throw new ToolError('tool', `${name} is no context tool`)
   let entries = await transcript(g, session)
+  count?.(entries.length)
   let call = entries.find((b) =>
     String((b.call as Comp | undefined)?.id ?? '') == id
   )
