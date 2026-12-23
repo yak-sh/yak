@@ -38,3 +38,15 @@ test('query advice describes reads without a transport-specific tool name', asyn
     equal(advice?.message.includes('graph_query'), false)
   }
 })
+
+test('Operator query advice does not embed the MCP query tool name', async () => {
+  for (let word of ['chat', 'session']) {
+    let advice = await queryRefusal(
+      new Error(`unknown prop: .${word}`),
+      `.${word}`,
+      'acme/recipes',
+    )
+    equal(advice?.message.includes('graph_query'), false)
+    equal(advice?.message.includes('self: true'), true)
+  }
+})

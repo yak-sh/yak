@@ -20,7 +20,7 @@ let PRIVATE_APPS = '.app.access=private&.fields=app.slug,app.access&.limit=20'
 export let DIRECTORY_QUERY =
   'In yak/platform, read app addresses with app.slug and app.space.space.slug. ' +
   'Filter app visibility with .app.access=private. Row visibility is applied automatically. ' +
-  `${REFUSAL_READ} Use graph_schema with app: "yak/platform" for directory fields.`
+  `${REFUSAL_READ} Read the schema for yak/platform for directory fields.`
 
 type Advice = { message: string; code?: string; corrections?: false }
 let advise = (message: string): Advice => ({ message })
@@ -298,7 +298,7 @@ export let queryRefusal = async (
     return {
       ...explain(
         'Use operator_read(space: "<space slug>") to list recent Operator conversations. ' +
-          'In that space’s Operator, use graph_query with self: true and q: ".entry&?content" for conversation entries, ' +
+          'In that space’s Operator, query with self: true and q: ".entry&?content" for conversation entries, ' +
           'or q: ".chat_message&?doc" for messages from connected chat rooms.',
       ),
       corrections: false,
@@ -472,7 +472,7 @@ export let queryRefusal = async (
   ) {
     let here = space ?? '<space>'
     let hint = `.${operator} is a component in the space's Operator store. ` +
-      `In that space’s Operator, add self: true to graph_query with q: '.${operator}'. ` +
+      `In that space’s Operator, query with self: true and q: '.${operator}'. ` +
       `Platform admins can use yak admin query ${here} '.${operator}' --operator.`
     if (!sessionProp) return advise(hint)
     let ids = at == PLATFORM_STORE
