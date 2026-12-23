@@ -418,7 +418,7 @@ export type SettlePorts = ZonePorts & {
   hosts: (domain: string) => Promise<Served[]>
   /** attach a hostname to the place it serves and answer the records its DNS
    * needs now: its proofs, mail and the site record at `origin`. While the
-   * domain still `showing`s its old site, its certificate is validated ahead
+   * name is still `showing` its old site, its certificate is validated ahead
    * of the move, and the site record is answered only once it would serve over
    * HTTPS at once */
   attach: (
@@ -435,10 +435,10 @@ export type SettlePorts = ZonePorts & {
 
 /** Put a connected domain's site on its zone, once the zone is active: each
  * hostname the domain has is attached and its proofs written, which changes
- * nothing a visitor sees. While any of them still shows its old site, none
- * moves until all would serve over HTTPS at once, since one can be an alias of
- * the other; then the name that serves moves before the one that sends to it.
- * A domain that shows nothing moves at once. `records` is what the zone holds. A
+ * nothing a visitor sees. A name that shows nothing moves at once. Of those
+ * still showing the old site, none moves until all would serve over HTTPS at
+ * once, since one can be an alias of the other; then the name that serves moves
+ * before the one that sends to it. `records` is what the zone holds. A
  * hostname whose site record already points at the origin is left alone, so
  * run again it goes on from where it was. Answers whether every hostname is in
  * place. */
@@ -457,18 +457,21 @@ export let settled = async (
     records.filter((r) =>
       SITE.includes(r.type) && plain(r.name) == host && !ours(r, host)
     )
-  let showing = hosts.some((h) => old(h.name).length)
-  let asked: { host: string; site?: Rec; old: Rec[] }[] = []
+  let moving: { site?: Rec; old: Rec[] }[] = []
   for (let h of hosts) {
     if (records.some((r) => ours(r, h.name))) continue
+    let was = old(h.name)
+    let showing = was.length > 0
     let needed = await p.attach(h.name, h.serves ?? undefined, space, showing)
-    let proofs = needed.filter((r) => !ours(r, h.name))
-    if (proofs.length) await p.zones.write(zone.id, proofs)
-    let site = needed.find((r) => ours(r, h.name))
-    asked.push({ host: h.name, site, old: old(h.name) })
+    // A name that shows nothing has nothing to keep up: all of it goes now.
+    let now = showing ? needed.filter((r) => !ours(r, h.name)) : needed
+    if (now.length) await p.zones.write(zone.id, now)
+    if (showing) {
+      moving.push({ site: needed.find((r) => ours(r, h.name)), old: was })
+    }
   }
-  if (asked.some((a) => !a.site)) return false
-  for (let { site, old } of asked) {
+  if (moving.some((a) => !a.site)) return false
+  for (let { site, old } of moving) {
     await p.zones.unwrite(zone.id, old)
     // A name left with no record answers nobody, so the old ones go back.
     await p.zones.write(zone.id, [site!]).catch(async (e) => {

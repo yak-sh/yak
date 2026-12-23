@@ -314,7 +314,7 @@ let HOSTNAME = str(
 
 let TO = str(
   'another domain of the same space or app, already attached, that this one ' +
-    'sends every visitor to once it is live, path and all: ' +
+    'sends every visitor to once both are live, path and all: ' +
     'www.herbusiness.com, so herbusiness.com opens it. Leave it out and this ' +
     'domain serves the place itself. Attaching a domain that is already ' +
     'attached sets this again',

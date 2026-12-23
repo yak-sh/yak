@@ -455,12 +455,7 @@ test('a zone still inside its 25 days is left waiting', async () => {
 test('an active zone has its site written with nobody looking', async () => {
   let k = keeping({ ...zone, active: true, made: made(40) })
   equal(await kept(k.p, about, now), 'settled')
-  equal(k.did, [
-    'unwrite ',
-    'write ada.com',
-    'unwrite ',
-    'write www.ada.com',
-  ])
+  equal(k.did, ['write ada.com', 'write www.ada.com'])
   equal(k.told, [])
 })
 
@@ -564,5 +559,41 @@ test('a domain that shows nothing moves at once', () => {
     placed: true,
     asked: [false, false],
     written: ['ada.com', 'www.ada.com'],
+  })
+})
+
+// Only the bare name has a site: www has nothing to keep up.
+let half = async () => {
+  let k = keeping({ ...zone, active: true }, { to: 'ada.com' })
+  let written: string[] = []
+  let placed = await settled(
+    {
+      ...k.p,
+      zones: {
+        ...k.p.zones,
+        write: (_id: string, records: Rec[]) =>
+          Promise.resolve(
+            void written.push(...records.map((r) => `${r.type} ${r.name}`)),
+          ),
+      },
+      attach: (name, _, __, showing) =>
+        Promise.resolve([
+          showing
+            ? { type: 'TXT', name: `_acme-challenge.${name}`, content: 'x' }
+            : { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
+        ]),
+    },
+    { name: 'ada.com', space: 'space-a' },
+    zone,
+    [{ type: 'A', name: 'ada.com', content: '203.0.113.7' }],
+  )
+  return { placed, written }
+}
+let halved = await half()
+
+test('a name that shows nothing moves while the other waits', () => {
+  equal(halved, {
+    placed: false,
+    written: ['TXT _acme-challenge.ada.com', 'CNAME www.ada.com'],
   })
 })

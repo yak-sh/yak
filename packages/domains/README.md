@@ -389,13 +389,13 @@ fills.
   a person's to decide.
 
 - `settled(ports, {name, space}, zone, records)`: once the zone is active,
-  attach each hostname the domain has and write its proofs. While either name
-  still shows the old site, neither moves until both would serve over HTTPS at
-  once, since one can be an alias of the other; their certificates are validated
-  by TXT meanwhile. Then the name that serves moves before the one that sends to
-  it: the old records come out of the zone and our CNAME goes in, the old ones
-  going back if that write fails. A domain that shows nothing moves at once. A
-  hostname whose CNAME already points at `ports.origin` is left alone.
+  attach each hostname the domain has and write its proofs. A name that shows
+  nothing moves at once. Names still showing the old site wait until all would
+  serve over HTTPS at once, since one can be an alias of the other; their
+  certificates are validated by TXT meanwhile. Then the name that serves moves
+  before the one that sends to it: the old records come out of the zone and our
+  CNAME goes in, the old ones going back if that write fails. A hostname whose
+  CNAME already points at `ports.origin` is left alone.
 - `checked(ports, {name, space})`: a look at a connected domain, which
   `domain_status` reads out: `stands` and `said`, the nameservers to set and the
   ones `seen`, whether `https://<domain>/` and `https://www.<domain>/` answer,

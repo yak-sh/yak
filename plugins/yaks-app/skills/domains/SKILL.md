@@ -288,8 +288,9 @@ one of them, attach the other with `to`:
 `domain_attach(app, hostname:
 'example.com', to: 'www.example.com')` sends every
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
-with a permanent redirect, once `example.com` is live. Detaching
-`www.example.com` makes `example.com` serve the place again.
+with a permanent redirect, once both are live; until `www.example.com` serves,
+`example.com` shows the place itself. Detaching `www.example.com` makes
+`example.com` serve the place again.
 
 Where the bare domain's DNS provider takes no record at it (GoDaddy, Namecheap
 hosting, or a provider yaks.app does not know), `example.com` attached with

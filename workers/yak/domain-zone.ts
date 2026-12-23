@@ -132,10 +132,10 @@ export let attachOwned =
     ]
   }
 
-// While a connected domain still shows its old site, a name is pointed here
-// only once its certificate is issued (@yaks/domains/zone `settled`), so it is
-// validated by TXT. A domain that shows nothing is pointed here at once, and
-// validated over HTTP, which needs no record we could miss writing.
+// While a name of a connected domain still shows its old site, it is pointed
+// here only once its certificate is issued (@yaks/domains/zone `settled`), so
+// it is validated by TXT. One that shows nothing is pointed here at once, and
+// validated over HTTP, as `refresh` (./domains.ts) would ask for it too.
 let attachMoving = (env: Env, graph: Graph) =>
 async (
   name: string,
