@@ -58,6 +58,7 @@ import type {
 import { after, each, isPromise, over } from '@yaks/fp'
 import { during, link, peek, unlink } from '@yaks/trace'
 import { asked, match, reads } from '@yaks/graph/declared'
+import { minted } from '@yaks/graph/mint'
 import { boundArgs, effectEid, invocationOf } from './invocation.ts'
 import { writers } from '@yaks/graph/provenance'
 import { filter } from '@yaks/match'
@@ -686,6 +687,35 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   let stirred = (s: Slot, seen: Event[]) =>
     seen.some((e) => s.watch?.includes(e.name))
 
+  // The entities this batch wrote a reference on that the filter holds to
+  // another entity: `.call.to=<one effect>` cannot match a call just written to
+  // another, so the store is not asked. Ids are resolved before a commit is
+  // matched, so two eids that differ name two entities; a reference the batch
+  // did not write, or anything but an eid, is still the store's to answer.
+  let elsewhere = (where: And, seen: Event[]): Set<Eid> => {
+    let out = new Set<Eid>()
+    for (let c of where.clauses) {
+      if (
+        c.kind != 'pred' || c.op != '=' || c.not || c.where ||
+        c.path.length != 2 || c.value?.kind != 'scalar' ||
+        !minted(c.value.raw) || !vocab.prop(c.path[0], c.path[1])?.ref
+      ) continue
+      let [comp, prop] = c.path, to = c.value.raw.toLowerCase()
+      let last = new Map<Eid, unknown>()
+      for (let e of seen) {
+        if (e.name == comp && e.comp && prop in e.comp) {
+          last.set(e.entity.eid, e.comp[prop])
+        }
+      }
+      for (let [eid, at] of last) {
+        if (typeof at == 'string' && minted(at) && at.toLowerCase() != to) {
+          out.add(eid)
+        }
+      }
+    }
+    return out
+  }
+
   // A pattern's bindings, narrowed to this batch: a result row is kept where
   // the batch touched any entity it bound, so a run is owed for what just
   // happened rather than for every row that has matched all along.
@@ -751,7 +781,10 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     // Asked about the entities this batch touched and no others: an index
     // lookup, not a scan with the batch picked out afterwards.
     let { filter, writes } = one[0]
-    let eids = [...touched].filter((eid) => anchors(eid, writes))
+    let other = elsewhere(filter, seen)
+    let eids = [...touched].filter((eid) =>
+      anchors(eid, writes) && !other.has(eid)
+    )
     if (!eids.length) return []
     return after(
       tx.read(filter, { eids }),

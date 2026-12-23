@@ -89,6 +89,45 @@ test('calls to a callable effect leave one result without running a graph tool',
   equal((await g.get([callRun(eid)])).length, 0)
 })
 
+test('a call asks the store only about the effect it names, as last written', async () => {
+  let other: VocabDoc = { $defs: { post: { effect: true, call: true } } }
+  let vocab = loadVocab([toolsDoc, effectDoc, effect, other])
+  let ran: string[] = [], asked: string[] = []
+  let store = ram(vocab)
+  let fx = effects(vocab, {
+    write: (b) => g.apply(b, { trusted: true }),
+    defer: true,
+  })
+  let g = graph({
+    vocab,
+    plugins: [fx],
+    storage: {
+      ...store,
+      tx: (body) =>
+        store.tx((tx) =>
+          body({
+            ...tx,
+            read: (q, o, comps) => {
+              asked.push(JSON.stringify(q))
+              return tx.read(q, o, comps)
+            },
+          })
+        ),
+    },
+  })
+  let run = (name: string) => answering(name, () => (ran.push(name), {}))
+  fx.handle({ fetch: run('fetch'), post: run('post') })
+  let about = (name: string) => asked.some((q) => q.includes(effectEid(name)))
+  let eid = mint()
+  await g.apply([
+    { entity: { eid }, call: { to: effectEid('post'), args: {} } },
+    { entity: { eid }, call: { to: effectEid('fetch') } },
+  ])
+  equal([about('fetch'), about('post')], [true, false])
+  await fx.work(g)
+  equal(ran, ['fetch'])
+})
+
 test('a declared match sends captured arguments and records a result against its subject', async () => {
   let { g, fx, observed } = fixture()
   let eid = mint()
