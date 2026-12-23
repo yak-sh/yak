@@ -1,6 +1,7 @@
 import {
   PAGE_ROUTE,
   type RegionalAnswer,
+  type RegionalDoor,
 } from '@yaks/durable-object/regional-door'
 import { type Clock, system, within } from '@yaks/fp'
 import {

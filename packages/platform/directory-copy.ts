@@ -1,3 +1,5 @@
+// Bind the directory transport to Worker request timing and reporting. The
+// decision to use an anonymous page's copy belongs to the platform.
 import {
   type Fetcher,
   gatherReads,
@@ -7,8 +9,6 @@ import { reset } from '@yaks/durable-object/door'
 import { MEND } from '@yaks/durable-object/directory-copy'
 import { PAGE_ROUTE } from './regional-route.ts'
 export { EPOCH, type ReadAnswer, READS } from '@yaks/api/read-batches'
-// Bind the directory transport to Worker request timing and reporting. The
-// decision to use an anonymous page's copy belongs to the platform.
 import {
   type Confirmed,
   type DirectoryCopies,

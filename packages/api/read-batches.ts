@@ -150,7 +150,7 @@ let refusalName = (text: string): string => {
  * identify a response that must fail and retry the entire batch. */
 export let readBatch = async (
   request: Request,
-  query: Fetcher['fetch'],
+  query: (request: Request) => Response | Promise<Response>,
   reset?: (answer: Response) => unknown | Promise<unknown>,
 ): Promise<Response> => {
   let url = new URL(request.url)

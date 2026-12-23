@@ -3,7 +3,7 @@
 import { FILED } from '@yaks/api/refuse'
 import { type Clock, sleep, system, within } from '@yaks/fp'
 import { mask } from '@yaks/query/core'
-import type { ServingCopyDoor } from './directory-copies.ts'
+import type { Filled, ServingCopyDoor } from './directory-copies.ts'
 import type { DirectoryIO } from './directory-io.ts'
 import { EPOCH, type Fetcher } from '@yaks/api/read-batches'
 import {
@@ -47,9 +47,9 @@ export type DirectoryReads = {
 }
 
 export let directoryReads = (
-  { apart, background, defect, spanned, waiting }: Pick<
+  { apart, background, defect, spanned, waiting, turn }: Pick<
     DirectoryIO,
-    'apart' | 'background' | 'defect' | 'spanned' | 'waiting'
+    'apart' | 'background' | 'defect' | 'spanned' | 'waiting' | 'turn'
   >,
   gathered: (via: Fetcher) => Fetcher,
 ): DirectoryReads => {
@@ -268,7 +268,7 @@ export let directoryReads = (
             .then(said, fail)
         }
         if (!filling.length) {
-          turn(() => {
+          void turn().then(() => {
             let held = filling.splice(0)
             void copy.publishes!(held.map((h) => h.answer)).then(
               (kept) => held.forEach((h, n) => h.said(kept[n])),
