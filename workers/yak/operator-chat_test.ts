@@ -269,13 +269,14 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   ])
   // Each step said from the person's side, as what it did for them, or
   // tried to: the step names the app and the person it acted on. The turn's
-  // steps are one line, opening on them.
+  // steps are one line, opening on them, named for the change it tried (the
+  // text) over what it read.
   assertEquals(
     text(
       '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *, .Transcript_Latest *)',
     ),
     [
-      'Tried listing the files of notices',
+      'Tried texting Jeff',
       ', and 3 more',
       'The context the Operator was given',
       'Checked what the data looks like',
