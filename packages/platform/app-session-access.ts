@@ -7,8 +7,9 @@ import {
   type ReadOpts,
 } from '@yaks/graph'
 import { actorOf } from '@yaks/graph/provenance'
-import { Denied, writes } from '@yaks/member'
+import { Denied, personalsIn, writes } from '@yaks/member'
 import { absent, and, eq, list, or, through } from '@yaks/query/core'
+import type { Vocab } from '@yaks/vocab'
 import type { Vouch } from './app-authority.ts'
 import { instrumentEid } from './instrument.ts'
 
@@ -50,96 +51,106 @@ let visible = (app: string, { person, browsers }: ReadOpts) => {
 let sessionOf = (b: Bundle) => (b.entry as Comp | undefined)?.session
 
 /** App transcripts take their audience at creation. Entries, including
- * replies and tool results, follow the transcript through graph reads. */
+ * replies and tool results, follow the transcript through graph reads. An
+ * editor's transcript is shared, unless its row wears a component the app's
+ * `vocab` declares `personal` (@yaks/member): that one is its writer's alone,
+ * lines included. */
 export let sessionAccess = (
   app: string,
   authority: (actor: Actor | null | undefined) => Vouch | undefined,
-): Plugin => ({
-  name: 'yak/session-access',
-  admission: () => true,
-  wants: (rows) => [{ eids: rows.map((b) => b.entity.eid), comps: parts }],
-  reads: ({ person, administrative }) =>
-    person !== undefined && !administrative,
-  scope: ({ opts }) =>
-    opts.person === undefined || opts.administrative
-      ? undefined
-      : visible(app, opts),
-  answer: ({ opts, tx, screened }, rows) => {
-    if (
-      screened || opts.person === undefined || opts.administrative ||
-      !rows.length
-    ) {
-      return rows
-    }
-    let ids = rows.map((b) => b.entity.eid)
-    return after(
-      tx.get(ids, [], { visibility: visible(app, opts) }),
-      (seen) => {
-        let allowed = new Set(seen.map((b) => b.entity.eid))
-        // An admitted rehearsal can return its own new rows after rollback.
-        let missing = ids.filter((eid) => !allowed.has(eid))
-        return after(missing.length ? tx.get(missing, []) : [], (held) => {
-          let hidden = new Set(held.map((b) => b.entity.eid))
-          return rows.filter((b) => !hidden.has(b.entity.eid))
-        })
-      },
-    )
-  },
-  hooks: {
-    precondition: (rows, tx, _error, context) => {
-      let actor = actorOf(rows)
-      let vouch = authority(actor)
-      let person = vouch?.person ?? actor.by ?? null
-      let via = vouch?.via ?? actor.via
-      let browser = !person && via ? instrumentEid(via) : undefined
-      let reader = writes(vouch?.level ?? null) ? app : person ?? browser
+  vocab?: Vocab,
+): Plugin => {
+  let personal = Object.entries(vocab ? personalsIn(vocab) : {})
+    .flatMap(([name, by]) => by == 'entity' ? [] : [name])
+  return {
+    name: 'yak/session-access',
+    admission: () => true,
+    wants: (rows) => [{ eids: rows.map((b) => b.entity.eid), comps: parts }],
+    reads: ({ person, administrative }) =>
+      person !== undefined && !administrative,
+    scope: ({ opts }) =>
+      opts.person === undefined || opts.administrative
+        ? undefined
+        : visible(app, opts),
+    answer: ({ opts, tx, screened }, rows) => {
+      if (
+        screened || opts.person === undefined || opts.administrative ||
+        !rows.length
+      ) {
+        return rows
+      }
       let ids = rows.map((b) => b.entity.eid)
-      return after(tx.get(ids, parts), (held) => {
-        let found = new Map(held.map((b) => [b.entity.eid, b]))
-        let stamp = () =>
-          reader
-            ? rows.map((b) =>
-              b.session && !b[access] && !b.created &&
-                !found.get(b.entity.eid)?.session &&
-                !found.get(b.entity.eid)?.[access]
+      return after(
+        tx.get(ids, [], { visibility: visible(app, opts) }),
+        (seen) => {
+          let allowed = new Set(seen.map((b) => b.entity.eid))
+          // An admitted rehearsal can return its own new rows after rollback.
+          let missing = ids.filter((eid) => !allowed.has(eid))
+          return after(missing.length ? tx.get(missing, []) : [], (held) => {
+            let hidden = new Set(held.map((b) => b.entity.eid))
+            return rows.filter((b) => !hidden.has(b.entity.eid))
+          })
+        },
+      )
+    },
+    hooks: {
+      precondition: (rows, tx, _error, context) => {
+        let actor = actorOf(rows)
+        let vouch = authority(actor)
+        let person = vouch?.person ?? actor.by ?? null
+        let via = vouch?.via ?? actor.via
+        let browser = !person && via ? instrumentEid(via) : undefined
+        let own = person ?? browser
+        let shared = writes(vouch?.level ?? null) ? app : own
+        let readerOf = (b: Bundle) =>
+          personal.some((name) => b[name]) ? own : shared
+        let ids = rows.map((b) => b.entity.eid)
+        return after(tx.get(ids, parts), (held) => {
+          let found = new Map(held.map((b) => [b.entity.eid, b]))
+          let stamp = () =>
+            rows.map((b) => {
+              let reader = readerOf(b)
+              return reader && b.session && !b[access] && !b.created &&
+                  !found.get(b.entity.eid)?.session &&
+                  !found.get(b.entity.eid)?.[access]
                 ? { ...b, [access]: { reader } }
                 : b
-            )
-            : rows
-        if (context?.trusted) return stamp()
-        // A different reader cannot detach a private line or append a turn
-        // that would run using the private conversation's authority.
-        let targets = [
-          ...new Set([
-            ...held.filter((b) => b.session || b.entry || b[access]).map((b) =>
-              b.entity.eid
-            ),
-            ...rows.map(sessionOf).filter((eid): eid is string =>
-              typeof eid == 'string'
-            ),
-          ]),
-        ]
-        if (!targets.length) return stamp()
-        let browsers = person ? vouch?.browsers : browser ? [browser] : []
-        return after(
-          tx.read(and(eq('entity.eid', list(...targets))), {
-            visibility: visible(app, { person, browsers }),
-          }, []),
-          (seen) => {
-            let allowed = new Set(seen.map((b) => b.entity.eid))
-            let missing = targets.filter((eid) => !allowed.has(eid))
-            return after(
-              missing.length ? tx.get(missing, []) : [],
-              (hidden) => {
-                if (hidden.length) {
-                  throw new Denied(person, app, 'person', 'write', 'session')
-                }
-                return stamp()
-              },
-            )
-          },
-        )
-      })
+            })
+          if (context?.trusted) return stamp()
+          // A different reader cannot detach a private line or append a turn
+          // that would run using the private conversation's authority.
+          let targets = [
+            ...new Set([
+              ...held.filter((b) => b.session || b.entry || b[access]).map((
+                b,
+              ) => b.entity.eid),
+              ...rows.map(sessionOf).filter((eid): eid is string =>
+                typeof eid == 'string'
+              ),
+            ]),
+          ]
+          if (!targets.length) return stamp()
+          let browsers = person ? vouch?.browsers : browser ? [browser] : []
+          return after(
+            tx.read(and(eq('entity.eid', list(...targets))), {
+              visibility: visible(app, { person, browsers }),
+            }, []),
+            (seen) => {
+              let allowed = new Set(seen.map((b) => b.entity.eid))
+              let missing = targets.filter((eid) => !allowed.has(eid))
+              return after(
+                missing.length ? tx.get(missing, []) : [],
+                (hidden) => {
+                  if (hidden.length) {
+                    throw new Denied(person, app, 'person', 'write', 'session')
+                  }
+                  return stamp()
+                },
+              )
+            },
+          )
+        })
+      },
     },
-  },
-})
+  }
+}

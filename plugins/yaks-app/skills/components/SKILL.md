@@ -775,6 +775,10 @@ read its own private rows with `"personal": "by"`, not other browsers' rows.
   entity, the row whose eid is the person's. Only that person writes it, and
   only they read it; the entity's other components are unaffected.
 
+On the row that starts a model transcript, a `personal` component also keeps
+every line and reply of the transcript to that person
+(<https://yaks.app/docs/models.md>, "Who may call a model").
+
 `app_deploy` refuses a `personal` that names a property that is not a reference,
 and says what to declare instead.
 

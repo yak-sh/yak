@@ -17,7 +17,7 @@ import { sessionDoc } from '@yaks/session/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { equal, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
-import { Denied } from '@yaks/member'
+import { Denied, memberDoc, memberKeywords, personal } from '@yaks/member'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { durable } from '../durable-object/testing.ts'
@@ -26,6 +26,17 @@ import type { Vouch } from './app-authority.ts'
 import { instrumentEid } from './instrument.ts'
 import apps from './vocab/apps.vocab.json' with { type: 'json' }
 
+// An app's own words: a transcript wearing `talk` is one person's.
+let mine: VocabDoc = {
+  $defs: {
+    talk: {
+      component: true,
+      type: 'object',
+      personal: 'by',
+      properties: { by: { type: 'string', ref: 'entity', death: 'keep' } },
+    },
+  },
+}
 let vocab = loadVocab([
   sessionDoc,
   toolsDoc,
@@ -33,8 +44,10 @@ let vocab = loadVocab([
   fileDoc,
   effectDoc,
   provenanceDoc,
+  memberDoc,
+  mine,
   pick(apps as VocabDoc, ['session_access']),
-])
+], [memberKeywords])
 let M = identityEid('model', ['fake'])
 
 // A transcript an app's builder ran, listed by its source to a person in the
@@ -91,7 +104,7 @@ let app = (() => {
   let g = graph({
     storage: s,
     vocab,
-    plugins: [sessionAccess('app', vouch)],
+    plugins: [personal(vocab), sessionAccess('app', vouch, vocab)],
   })
   // The people and browsers its rows are created by.
   g.apply(
@@ -158,4 +171,22 @@ test('kept transcripts are read by their creator, and a shared excerpt by anyone
   equal(seen('.entity.eid=tabbed&.session', 'other'), [])
   write('tab', [{ entity: { eid: 'excerpt' }, content: { body: 'Shared' } }])
   equal(seen('.entity.eid=excerpt', 'ada'), ['excerpt'])
+})
+
+// An editor's transcript is the app's to read, but one that wears a `personal`
+// component is theirs alone, and so are its lines.
+test("an editor's personal transcript is read by them alone", () => {
+  let { write, seen } = app
+  write('bo', [
+    { entity: { eid: 'open' }, session: {} },
+    { entity: { eid: 'aloud' }, entry: { session: 'open' } },
+    { entity: { eid: 'kept-close' }, session: {}, talk: {} },
+    { entity: { eid: 'quiet' }, entry: { session: 'kept-close' } },
+  ])
+  equal(seen('.entry.session=open', 'ada'), ['aloud'])
+  equal(seen('.entry.session=kept-close', 'bo'), ['quiet'])
+  for (let who of ['ada', 'tab']) {
+    equal(seen('.entry.session=kept-close', who), [])
+    equal(seen('.entity.eid=quiet', who), [])
+  }
 })

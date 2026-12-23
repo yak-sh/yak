@@ -855,6 +855,11 @@ that account claims. App editors do not get access to visitors’ conversations
 through their app role. An app can offer a separate way for a visitor to share
 what they choose.
 
+A transcript an editor starts is otherwise shared with everyone who reads the
+app. To keep one to the person who started it, editors included, put a
+[`personal`](https://yaks.app/docs/components.md) component on its row: its
+lines and replies are then read by that person alone.
+
 ## Models and pricing
 
 These platform models spend the space's monthly yaks.app budget:

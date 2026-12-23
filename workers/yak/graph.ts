@@ -2304,7 +2304,13 @@ export class Store extends Durable {
               ...options.plugins ?? [],
               ...catalogue,
               ...app
-                ? [sessionAccess(app, (actor) => this.#authority(actor))]
+                ? [
+                  sessionAccess(
+                    app,
+                    (actor) => this.#authority(actor),
+                    options.vocab,
+                  ),
+                ]
                 : [],
             ],
             clock: clockOf(this.#time),
@@ -2697,7 +2703,7 @@ export class Store extends Durable {
             ...(app
               ? [
                 this.#guarding(app, vocab, meant(this.#get('vocab'))),
-                sessionAccess(app, (actor) => this.#authority(actor)),
+                sessionAccess(app, (actor) => this.#authority(actor), vocab),
               ]
               : []),
             ...(!meta && app ? [this.#posting()] : []),
