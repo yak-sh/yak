@@ -303,11 +303,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   return c.counting(() => rendered(req, env, path, c))
 }
 
-// The file a variant is drawn from. The Operator's page asks for a number,
-// and until a code can be texted to one (phones.ts `textable`) its other
-// drawing asks for an email.
-export let drawn = async (env: Env, path: string) =>
-  path == OPERATOR && !await textable(env) ? `${OPERATOR}-email` : path
+// Keep this form on email until the toll-free filing names /operator (T-146796).
+export let drawn = (_env: Env, path: string) =>
+  path == OPERATOR ? `${OPERATOR}-email` : path
 
 let unconditional = (req: Request) => {
   let headers = new Headers(req.headers)

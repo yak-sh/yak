@@ -530,16 +530,15 @@ test('an unchanged site page revalidates against its new deployment', async () =
   assertEquals(validated.headers.get('x-yak-version'), wanted)
 })
 
-// The Operator's page (site/operator.tsx) asks for a number once one can be
-// texted a code, and for an email until then.
-test("the Operator's page is drawn asking for a number only where a code can be texted", async () => {
+// The Operator page asks for email until its form is named in the filing.
+test('the Operator page asks for email even when texting is enabled', async () => {
   let texting = {
     TEXT_SIGNUP: 'on',
     TELNYX_API_KEY: 'a-key',
     PHONE_SENDER: { via: 'telnyx', number: '+18885550100' },
   } as unknown as Env
   assertEquals(await site.drawn({} as Env, OPERATOR), `${OPERATOR}-email`)
-  assertEquals(await site.drawn(texting, OPERATOR), OPERATOR)
+  assertEquals(await site.drawn(texting, OPERATOR), `${OPERATOR}-email`)
   assertEquals(await site.drawn({} as Env, '/'), '/')
 })
 
