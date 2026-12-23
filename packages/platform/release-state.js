@@ -59,8 +59,11 @@ let overlays = (doc) =>
       el.matches(':popover-open')
   )
 
-let owned =
-  'yaks-badge, yaks-edit, yaks-visit, #yak-release, [data-yak-preserve]'
+// What the platform's scripts put on the page, which no release's HTML holds:
+// each element marks itself as it is made, so a new one needs no line here.
+let owned = '#yak-release, [data-yak-preserve]'
+// A snippet showing the person's draft (edit-mode.ts) keeps their words.
+let drafted = '[data-yak-changed]'
 let retain = (node, into) => {
   for (let el = node; el; el = el.parentElement) into.add(el)
 }
@@ -89,11 +92,16 @@ export let withPageState = (win, next, morph) => {
   morph({
     beforeNodeRemoved: (node) => !anchored.has(node),
     beforeNodeMorphed: (node) =>
-      !node.matches?.(owned) && !open.includes(node) && !missing.has(node) &&
+      !node.matches?.(owned) && !node.matches?.(drafted) &&
+      !open.includes(node) && !missing.has(node) &&
       !node.hasAttribute?.('contenteditable') &&
       !(sensitive(node) && node.value),
-    beforeAttributeUpdated: (attr, el) =>
-      !(el.hasAttribute('contenteditable') && attr == 'contenteditable'),
+    // The root's `data-yak-*` are the running scripts' own, edit mode's among
+    // them, and stay where the new page says nothing of them.
+    beforeAttributeUpdated: (attr, el, change) =>
+      !(el.hasAttribute('contenteditable') && attr == 'contenteditable') &&
+      !(change == 'remove' && el == doc.documentElement &&
+        attr.startsWith('data-yak-')),
   })
   let now = new Map(fields(doc))
   for (let [key, el, v] of typed) {

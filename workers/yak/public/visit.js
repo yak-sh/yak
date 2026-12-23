@@ -62,6 +62,7 @@ a:focus-visible { outline: 2px solid #4c773e; outline-offset: 2px }
   let data = document.currentScript?.dataset
   if (!data?.yakKeep) return
   let host = document.createElement('yaks-visit')
+  host.setAttribute('data-yak-preserve', '')
   let root = host.attachShadow({ mode: 'closed' })
   if ('adoptedStyleSheets' in root) {
     let sheet = new CSSStyleSheet()

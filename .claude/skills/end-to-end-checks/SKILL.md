@@ -402,7 +402,7 @@ origin. To send from it:
    `<yaks-corner>` elements, and put
    `<script>{let a=Element.prototype.attachShadow;Element.prototype.attachShadow=function(i){return a.call(this,{...i,mode:"open"})}}</script>`
    first in its `<head>`. Open the app's address with `--html` that file.
-2. `{"tap": "yaks-corner >>> yaks-edit >>> button"}` opens the panel.
+2. `{"tap": "yaks-corner >>> yaks-sidecar >>> button"}` opens the panel.
 3. A tap lands at the middle of what it names, so to reach the panel's box,
    add a 4px element with `pointer-events: none` over the box with an
    `eval` (from the frame's `getBoundingClientRect()`, about 37px above its

@@ -83,6 +83,7 @@ b { font-weight: 800 }
   // A paid space's line at the foot (`bylineOf`) rather than the badge.
   let byline = document.currentScript?.dataset.yakByline != null
   let host = document.createElement('yaks-badge')
+  host.setAttribute('data-yak-preserve', '')
   let root = shade(host, CSS)
   let link = document.createElement('a')
   link.href = opens

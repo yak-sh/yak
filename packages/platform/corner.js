@@ -132,6 +132,7 @@ export let cornerTools = () => {
 
   let corner = (page) => {
     let host = document.createElement('yaks-corner')
+    host.setAttribute('data-yak-preserve', '')
     let root = shade(
       host,
       `

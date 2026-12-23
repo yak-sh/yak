@@ -18,6 +18,7 @@ export let embedChat = (
     let { agent, share, instructions, placeholder } = tag.dataset
     let host = doc.createElement('yaks-chat')
     host.setAttribute('data-private', '')
+    host.setAttribute('data-yak-preserve', '')
     let root = host.attachShadow({ mode: 'open' })
     let style = doc.createElement('style')
     style.textContent = css

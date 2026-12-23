@@ -253,6 +253,8 @@ test('a corner holds one of each piece, however many releases run its script', (
   run()
   run()
   equal(doc.querySelectorAll('yaks-corner').length, 1)
+  // A release drawn into the open page leaves it there (release-state.js).
+  ok(doc.querySelector('yaks-corner')!.hasAttribute('data-yak-preserve'))
   equal(root.querySelectorAll('yaks-badge').length, 1)
 })
 

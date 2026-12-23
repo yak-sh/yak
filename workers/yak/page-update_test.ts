@@ -122,6 +122,28 @@ test('an updated page morphs copy and preserves an open dialog, typed fields, fo
   ])
 })
 
+test('an updated page keeps the corner and the edit mode a person has open', async () => {
+  let { doc, changes } = fixture(page(1, 'Before'), page(2, 'After'))
+  let corner = doc.createElement('yaks-corner')
+  corner.setAttribute('data-yak-preserve', '')
+  doc.documentElement.append(corner)
+  doc.documentElement.setAttribute('data-yak-editing', '')
+  equal(await changes({ version: 2, styles: false, scripts: [] }), true)
+  equal(doc.querySelector('h1')!.textContent, 'After')
+  equal(doc.querySelector('yaks-corner'), corner)
+  ok(doc.documentElement.hasAttribute('data-yak-editing'))
+})
+
+test('an updated page leaves the words of an unsaved draft showing', async () => {
+  let { doc, changes } = fixture(page(1, 'Before'), page(2, 'After'))
+  let title = doc.querySelector('h1')!
+  title.textContent = 'My draft'
+  title.setAttribute('data-yak-changed', '')
+  equal(await changes({ version: 2, styles: false, scripts: [] }), true)
+  equal(title.textContent, 'My draft')
+  ok(title.hasAttribute('data-yak-changed'))
+})
+
 test('changing a script file or an inline script leaves live markup and code alone', async () => {
   let { doc, changes, fetches } = fixture(
     page(1, 'Before', 'one', '<script>let text = "before"</script>'),

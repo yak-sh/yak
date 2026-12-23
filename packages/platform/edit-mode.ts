@@ -360,6 +360,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   // dragged to move it among its list's items.
   let handle = doc.createElement('div')
   handle.setAttribute(HANDLE, '')
+  handle.setAttribute('data-yak-preserve', '')
   handle.setAttribute('role', 'button')
   handle.setAttribute('aria-label', 'Drag to move this item')
   handle.hidden = true
