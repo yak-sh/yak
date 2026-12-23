@@ -279,7 +279,10 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`);
   the sandbox a copy can be put in (`sandboxed`, `sandboxing`), its wall
   (`SANDBOX`, `walled`), its page token's places (`tokenOf`, `bearerOf`) and its
-  page's storage (`stored`)
+  page's storage (`stored`). A copy's release takes the packages its publication
+  was compiled with (`./hashed` `Hashed.pinned`), so an install starts as
+  published whatever the @yaks packages have changed since; a publication with
+  no import map of its own is compiled by today's
 - `upstream`: `Upstream`, where something shared came from when someone outside
   the platform wrote it; `hostable(licence)`, whether its licence allows a
   hosted copy; `linked`, a listing that is only a link to its source

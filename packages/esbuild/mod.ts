@@ -40,4 +40,10 @@ export {
 } from './plan.ts'
 export { homeOf, REGISTRY, type Tarball } from './home.ts'
 export { lockfile, type Pins, pins, wanted } from './lock.ts'
-export { type Catalog, packageFor, seed, toolkitText } from './platform.ts'
+export {
+  type Catalog,
+  packageFor,
+  type Seed,
+  seed,
+  toolkitText,
+} from './platform.ts'

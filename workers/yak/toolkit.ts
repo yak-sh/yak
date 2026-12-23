@@ -14,6 +14,11 @@
 // (@yaks/esbuild `COMPILER`), so a change in what pages compile to reaches
 // every app the same way (tools.ts `recompileRelease`, apps.ts `refresh`):
 // the next page is the fixed one, and nobody recompiles anything by hand.
+//
+// A copy of a published app is left as it is: it takes the packages its
+// publication was compiled with (@yaks/platform/hashed `Hashed.pinned`), so a
+// toolkit that has changed an interface since cannot break an install. It
+// moves when it takes another publication or its owner deploys it.
 import {
   COMPILER,
   toolkitOf,
@@ -124,7 +129,10 @@ export let stale = async (
     })
   // Hashed modules carry their package digests in the import map itself.
   // They never write the bundle compiler's record.
-  let basis = files?.[IMPORTS]?.asset?.basis
+  let { basis, pinned } = files?.[IMPORTS]?.asset ?? {}
+  // A copy keeps the packages its publication was compiled with until it
+  // takes another publication or its owner deploys it.
+  if (pinned) return false
   if (basis) {
     let packages = Object.entries(pinnedToolkit(basis))
     if (!packages.length) return false

@@ -2,7 +2,8 @@ import { equal, test } from '@yaks/testing'
 import type { Toolkits } from '@yaks/esbuild/plan'
 import { within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { current } from './toolkit.ts'
+import { IMPORTS } from '@yaks/platform/fingerprint'
+import { current, stale } from './toolkit.ts'
 
 // A Store host's ASSETS: one binding for its isolate's life, answering for
 // whichever kernel serves now.
@@ -29,4 +30,24 @@ test('each invocation reads the toolkit of the kernel serving it now', async () 
   equal(await read(), one('sha256:old'))
   kit.now = one('sha256:new')
   equal(await read(), one('sha256:new'))
+})
+
+test('a release holding a publication’s packages is not made again', async () => {
+  let env = kernel({ now: one('sha256:new') })
+  let read = (pinned: boolean) => {
+    let basis = JSON.stringify([['@yaks/store@sha256:old'], null])
+    let asset = { basis, pinned }
+    let views = new Map([['app/release', { index: { [IMPORTS]: { asset } } }]])
+    return within(
+      {},
+      {},
+      () =>
+        stale(
+          { ...env, RELEASE_VIEWS: views } as unknown as Env,
+          'app/release',
+        ),
+    )
+  }
+  equal(await read(false), true)
+  equal(await read(true), false)
 })

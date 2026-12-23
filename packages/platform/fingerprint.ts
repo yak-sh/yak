@@ -31,6 +31,10 @@ export type Asset = {
   subpaths?: string[]
   /** At `IMPORTS`: the packages and aliases the map was made of. */
   basis?: string
+  /** At `IMPORTS`: its packages are another release's, as that one compiled
+   * them (./hashed.ts `Hashed.pinned`), so a toolkit that moves on leaves
+   * this release as it is. */
+  pinned?: boolean
   /** At `IMPORTS`: what each module imports statically, which a page
    * preloads: each script by `./<path>`, each package module by address. */
   graph?: Record<string, string[]>

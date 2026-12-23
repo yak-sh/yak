@@ -355,12 +355,13 @@ let withAssets = async (
   if (hashed) {
     let { imports, subpaths, basis, graph, later, linking, server, loose } =
       hashed
-    let { batches, sheets } = hashed
+    let { batches, sheets, pinned } = hashed
     files[IMPORTS] = await write(
       JSON.stringify({
         imports,
         subpaths,
         basis,
+        pinned,
         graph,
         later,
         linking,
@@ -377,6 +378,7 @@ let withAssets = async (
       imports,
       subpaths,
       basis,
+      ...pinned ? { pinned } : {},
       graph,
       ...later ? { later } : {},
       ...linking ? { linking } : {},

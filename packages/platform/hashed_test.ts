@@ -166,6 +166,69 @@ export default config + seed`,
   equal(Object.keys(two.hashed.imports).length, 2)
 })
 
+test('a copy of a release takes its packages as that release compiled them', async () => {
+  let sources: Record<string, string> = {
+    'package.json': JSON.stringify({
+      dependencies: { '@yaks/kit': 'platform' },
+    }),
+    'main.js': `import { h } from '@yaks/kit'\nh()`,
+  }
+  let kept = new Map<string, Uint8Array>()
+  let kit = async (text: string) => ({
+    '@yaks/kit': {
+      files: { 'package.json': '{}' },
+      dependencies: {},
+      version: `sha256:${await addressOf(text)}`,
+    },
+  })
+  let catalog = await kit('one')
+  let modules: Modules = {
+    compile: (_, code) => code,
+    store: {
+      read: (key) => Promise.resolve(kept.get(key) ?? null),
+      has: (key) => Promise.resolve(kept.has(key)),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: () => Promise.resolve(catalog),
+    pack: ({ version }) => {
+      let file = `${version.slice(7)}.js`
+      return Promise.resolve({
+        entries: { '@yaks/kit': file },
+        modules: { [file]: 'export let h = () => {}' },
+        imports: [],
+        links: {},
+      })
+    },
+    origin: 'https://platform.test',
+  }
+  let files = Object.fromEntries(
+    await Promise.all(
+      Object.entries(sources).map(
+        async ([path, code]) => [path, await addressOf(code)],
+      ),
+    ),
+  )
+  let release = async (previous?: Hashed) =>
+    (await hashedModules(
+      modules,
+      files,
+      (path) => Promise.resolve(sources[path]),
+      previous,
+    ))!.imports
+  let published = (await hashedModules(
+    modules,
+    files,
+    (path) => Promise.resolve(sources[path]),
+  ))!
+  let copy = { ...published, pinned: true }
+  catalog = await kit('two')
+  equal(await release(copy), published.imports)
+  ok((await release(published))['@yaks/kit'] != published.imports['@yaks/kit'])
+  // Nor does a package the platform has since dropped reach the copy.
+  catalog = {} as typeof catalog
+  equal(await release(copy), published.imports)
+})
+
 test('a script that does not parse refuses its compile as the app’s to fix', async () => {
   let modules = {
     compile: () => {

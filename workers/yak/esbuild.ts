@@ -742,7 +742,9 @@ export let hashedModules = (
  * the files `blobs` holds under `prefix`, each listed in `manifest`, beside
  * what the release before (`before`, its source) made. The lock the modules
  * were made of goes into the release where its own pinned too little. Null
- * where they cannot be made so, and the bundle compile makes the release. */
+ * where they cannot be made so, and the bundle compile makes the release.
+ * A `copy` takes `before`'s packages as that release compiled them
+ * (`Hashed.pinned`): a publication's, which it is a copy of. */
 export let hashedRelease = async (
   env: Env,
   blobs: Objects,
@@ -751,6 +753,7 @@ export let hashedRelease = async (
   main: string | null,
   before: string | null | undefined,
   time: Timer = untimed,
+  copy = false,
 ): Promise<
   { hashed: Hashed; worker?: NonNullable<Compiled['worker']> } | null
 > => {
@@ -778,11 +781,13 @@ export let hashedRelease = async (
         imports: prior[IMPORTS]?.imports ?? {},
         subpaths: prior[IMPORTS]?.subpaths ?? [],
         basis: prior[IMPORTS]?.basis ?? '',
+        pinned: copy && !!prior[IMPORTS]?.basis,
         graph: prior[IMPORTS]?.graph ?? {},
         later: prior[IMPORTS]?.later,
         linking: prior[IMPORTS]?.linking,
         loose: prior[IMPORTS]?.loose,
         batches: prior[IMPORTS]?.batches,
+        sheets: prior[IMPORTS]?.sheets,
       },
       time,
     )

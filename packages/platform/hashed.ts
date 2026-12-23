@@ -13,6 +13,7 @@ import {
   packageFor,
   packageOf,
   pins,
+  type Seed,
   seed,
   toolkitText,
   wanted as installing,
@@ -111,6 +112,10 @@ export type Hashed = {
   /** What the map was made of: each package by its key, and the renderer's
    * aliases. A release made of the same takes the map of the one before. */
   basis: string
+  /** Its packages are another release's, as that one compiled them: a
+   * publication's, taken by a copy of it. Given on the release before, this
+   * one takes them so, whatever the catalog holds now. */
+  pinned?: boolean
   /** What each module imports statically, which a page preloads: each
    * script by `./<path>` (`scriptLinks`), and each package module by its
    * address (`packageLinks`). */
@@ -423,18 +428,43 @@ export let bareIn = (files: Record<string, string>): Set<string> =>
  * it is a toolkit package. */
 export type Pinned = [name: string, version: string, toolkit?: Toolkit]
 
-/** Toolkit packages pinned in a release's import map. The basis includes
- * transitive dependencies, each recorded as a packageKey(name, version). */
-export let pinnedToolkit = (basis: string): Record<string, string> => {
+// Each package of a release's import map at its version: its `basis` names
+// every one, transitive dependencies too, as a packageKey(name, version).
+let packagesIn = (basis: string): Record<string, string> => {
   let [keys]: [string[]] = JSON.parse(basis)
-  return Object.fromEntries(
-    keys.filter((key) => key.startsWith('@yaks/'))
-      .map((key) => {
-        let at = key.lastIndexOf('@')
-        return [key.slice(0, at), key.slice(at + 1)]
-      }),
-  )
+  return Object.fromEntries(keys.map((key) => {
+    let at = key.lastIndexOf('@')
+    return [key.slice(0, at), key.slice(at + 1)]
+  }))
 }
+
+// What `seed` says of an app whose packages are taken as `basis` has them:
+// its aliases and its JSX, and nothing to install.
+let heldSetup = (basis: string, pkg: string | null): Seed => {
+  let [, aliases]: [string[], Record<string, string> | null] = JSON.parse(basis)
+  let roots = JSON.parse(pkg ?? '{}').dependencies ?? {}
+  return {
+    files: {},
+    assets: {},
+    dependencies: {},
+    platform: {},
+    notes: [],
+    aliases: aliases ?? undefined,
+    jsxImportSource: aliases || roots.preact && !roots.react
+      ? 'preact'
+      : roots.react
+      ? 'react'
+      : undefined,
+  }
+}
+
+/** Toolkit packages pinned in a release's import map. */
+export let pinnedToolkit = (basis: string): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(packagesIn(basis)).filter(([name]) =>
+      name.startsWith('@yaks/')
+    ),
+  )
 
 /** Each specifier `wanted` names that is no entry of its package (a pattern
  * export's, `three/addons/controls/OrbitControls.js`, or a file of a package
@@ -588,8 +618,13 @@ export let hashedModules = async (
     text(LOCK),
     modules.catalog(),
   ])
-  let setup = seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
-  let pinned = pins(lock)
+  // Packages taken as `held` compiled them ask neither catalog nor registry,
+  // so what has changed or gone since does not reach this release.
+  let held = previous?.pinned ? previous : null
+  let setup = held
+    ? heldSetup(held.basis, pkg)
+    : seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
+  let pinned = held ? packagesIn(held.basis) : pins(lock)
   // A package the lock does not pin, or pins outside the range package.json
   // now asks for, is pinned as an install would pin it, and what it needs
   // beside it; a pin the lock holds stands.
@@ -607,13 +642,15 @@ export let hashedModules = async (
     if (Object.keys(asked).some((name) => !pinned[name])) return null
     made = lockfile(nameOf(pkg), setup.dependencies, pinned)
   }
-  let packages: Pinned[] = [
-    ...Object.entries(pinned),
-    ...Object.entries(setup.platform).map(([name, version]) =>
-      [name, version, catalog[name]] as Pinned
-    ),
-  ]
-  let basis = JSON.stringify([
+  let packages: Pinned[] = held
+    ? Object.entries(pinned).map(([name, v]) => [name, v, catalog[name]])
+    : [
+      ...Object.entries(pinned),
+      ...Object.entries(setup.platform).map(([name, version]) =>
+        [name, version, catalog[name]] as Pinned
+      ),
+    ]
+  let basis = held?.basis ?? JSON.stringify([
     packages.map(([name, version]) => packageKey(name, version)).sort(),
     setup.aliases,
   ])
@@ -729,12 +766,16 @@ export let hashedModules = async (
         ...standing,
         modules: Object.fromEntries(named),
         imports,
-        sheets: await sheetsOf(packages, imports, modules.origin),
+        sheets: held
+          ? held.sheets
+          : await sheetsOf(packages, imports, modules.origin),
         graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
         later: { ...packagesOf(standing.later), ...ownLater },
       })
     }
   }
+  // Scripts that reach past what `held` maps: made as any release is.
+  if (held) return hashedModules(modules, files, read)
   let kept = await (keeping ?? keep())
   let subpaths = await subpathsOf(modules, packages, kept, [
     ...wanted,
@@ -794,7 +835,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
   }
   let { imports, subpaths, basis, graph, later, linking, server, loose } =
     hashed
-  let { batches, sheets } = hashed
+  let { batches, sheets, pinned } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -802,6 +843,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     imports,
     subpaths,
     basis,
+    ...pinned ? { pinned } : {},
     graph,
     ...later ? { later } : {},
     ...linking ? { linking } : {},

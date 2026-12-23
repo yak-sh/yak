@@ -1764,6 +1764,7 @@ let published = async (
   releaseEid?: string,
   tests?: Tests,
   recordWith?: (version: number, who: Who) => Bundle[],
+  publication?: string,
 ): Promise<Released> => {
   let c = ctx.clock ?? clock()
   let blobs = files.files
@@ -1903,9 +1904,10 @@ let published = async (
       prefix,
       files.manifest,
       scripted ? main : null,
-      standing.source,
+      publication ?? standing.source,
       (stage, work, of) =>
         c.time(stage, work, of ? () => JSON.stringify(of) : undefined),
+      !!publication,
     )
     : null
   let hashed = modules?.hashed ?? null
@@ -2798,6 +2800,7 @@ export let released = async (
     releaseEid,
     tests,
     recordWith,
+    publication,
   }: {
     target?: Version
     reload?: Reload
@@ -2851,6 +2854,10 @@ export let released = async (
      * says unless `skip` (app_deploy `skip_gate`). */
     tests?: Tests
     recordWith?: (version: number, who: Who) => Bundle[]
+    /** The release source of the publication these files are a copy of,
+     * whose compiled packages this release takes (esbuild.ts
+     * `hashedRelease`). */
+    publication?: string
   } = {},
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
@@ -3139,6 +3146,7 @@ export let released = async (
       releaseEid,
       tests,
       recordWith,
+      publication,
     )
     released = true
     if (deferred) {
@@ -9490,6 +9498,7 @@ let OURS: Row[] = [
           accepted,
           message,
           files,
+          publication: release.source ?? undefined,
         },
       ).catch(async (error) => {
         // The files go straight into the release, with no draft between
@@ -9645,7 +9654,8 @@ let OURS: Row[] = [
         to,
         args.message,
       )
-      let source = await offered(ctx, releaseAt(theirs, to))
+      let taking = releaseAt(theirs, to)
+      let source = await offered(ctx, taking)
       let said = await offeredWords(r2RawObjects(ctx.env.BLOBS), source)
       let accepted = Object.keys(
         appDoc(said.source ?? {}, said.file).$defs ?? {},
@@ -9681,6 +9691,7 @@ let OURS: Row[] = [
           accepted,
           message,
           draft,
+          publication: taking.source ?? undefined,
         },
       )
       await ctx.dir.apply({

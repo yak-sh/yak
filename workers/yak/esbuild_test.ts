@@ -1961,6 +1961,61 @@ test('a hashed page refreshes once when its toolkit gains a new export', async (
   assertEquals(await s.seconds(), paid)
 })
 
+test('a copy keeps the toolkit its publication was compiled with', async () => {
+  let was = 'sha256:' + 'a'.repeat(64), next = 'sha256:' + 'b'.repeat(64)
+  let kit = structuredClone(catalog)
+  let client = kit['@yaks/client']
+  client.version = was
+  client.files['package.json'] = '{}'
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+    ESBUILD: {
+      fetch: async (req: Request) => {
+        let { package: job } = await req.json()
+        if (!job) return new Response(null, { status: UNKNOWN })
+        let file = job.version.slice(7) + '.js'
+        return Response.json({
+          entries: { [job.name]: file },
+          modules: { [file]: 'export let query = () => []' },
+          imports: [],
+          links: { [file]: [] },
+          tarballs: {},
+        })
+      },
+      strip,
+      compiled,
+    },
+  } as Partial<Env>)
+  let assets = s.env.ASSETS
+  s.env.ASSETS = before(assets, kit)
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': "import '@yaks/client'",
+    'package.json': '{"dependencies":{"@yaks/client":"platform"}}',
+  })
+  await s.tool('app_deploy')
+  await s.tool('app_publish', { name: 'pinned-cookbook' })
+  let mapped = async () => {
+    let page = await (await apps.fetch(visit('/copy/'), s.env)).text()
+    return JSON.parse(
+      /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+    ).imports['@yaks/client']
+  }
+  client.version = next
+  s.env.ASSETS = before(assets, kit)
+  await s.tool('app_install', { name: 'pinned-cookbook', as: 'copy' })
+  assertStringIncludes(await mapped(), was.slice(7))
+  let space = (await s.dir.space('ada'))!
+  await apps.refresh(s.env, space, (await s.dir.app(space, 'copy'))!)
+  assertEquals(await meta(s.env).query('.release_remake'), [])
+  // The publisher's next publication brings the toolkit it was made with.
+  await s.write({ 'main.ts': "import '@yaks/client'\nlet n = 2" })
+  await s.tool('app_deploy')
+  await s.tool('app_publish', { name: 'pinned-cookbook' })
+  await s.tool('app_update', { app: 'copy' })
+  assertStringIncludes(await mapped(), next.slice(7))
+})
+
 test('a hashed deploy refuses an npm dependency declared as platform and keeps serving the last release', async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',
