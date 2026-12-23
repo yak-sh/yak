@@ -1,3 +1,62 @@
+import {
+  type HostStage,
+  newcomerIs,
+  type Rec,
+  type Row,
+} from '@yaks/platform/directory-row'
+import {
+  addresses,
+  META_STORE,
+  slugOf,
+  slugsOf,
+} from '@yaks/platform/directory-names'
+import {
+  decisions,
+  type Seat,
+  type Seating,
+  seatMatch,
+  seatsOf,
+} from '@yaks/platform/directory-decisions'
+import {
+  LAST_OWNER,
+  mailOf,
+  type MeteredSpace,
+  meteredSpaceOf,
+  previewOf,
+  spaceOf,
+  trashedOf,
+} from '@yaks/platform/directory-space'
+import { SEED_DIRECTORY } from '@yaks/platform/directory-seed'
+export {
+  type HostStage,
+  newcomerIs,
+  type Row,
+} from '@yaks/platform/directory-row'
+export {
+  addresses,
+  handle,
+  META,
+  META_STORE,
+  RESERVED,
+  slugFor,
+  slugsOf,
+  spaceHandle,
+  unspaced,
+} from '@yaks/platform/directory-names'
+export {
+  decisions,
+  inside,
+  ownOf,
+  type Seat,
+  seatsLine,
+  seatsOf,
+} from '@yaks/platform/directory-decisions'
+export {
+  LAST_OWNER,
+  type MeteredSpace,
+  spaceOf,
+} from '@yaks/platform/directory-space'
+export { directorySeed, SEED_DIRECTORY } from '@yaks/platform/directory-seed'
 export { appUrl as url } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
@@ -19,11 +78,8 @@ import type {
   MailDomain,
   Offer,
   Panes,
-  Plan,
-  Preview,
   Reach,
   Role,
-  Seller,
   Space,
   Trashed,
 } from '@yaks/platform/directory-types'
@@ -53,7 +109,7 @@ import {
   sub,
   whole,
 } from '@yaks/query'
-import { after, system, together } from '@yaks/fp'
+import { system } from '@yaks/fp'
 import { DRAFT, refAt } from '@yaks/git'
 import { changingRoutes, routesOf } from '@yaks/platform/route-memory'
 import {
@@ -63,8 +119,6 @@ import {
   regionOf,
 } from '@yaks/platform/regional-route'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
-import { christened, named, pick } from '@yaks/persona/name'
-import { calledOf } from '@yaks/platform/operator-name'
 import type { RecordedReferral as Referral } from '@yaks/platform/referral'
 export type { RecordedReferral as Referral } from '@yaks/platform/referral'
 import type { DeclarationStorage } from './declaration.ts'
@@ -120,8 +174,6 @@ import {
 } from '@yaks/platform/budget'
 import {
   free,
-  type Metered,
-  meteredOf,
   meterOf,
   monthOf,
   topUp,
@@ -137,10 +189,9 @@ import { inTrial } from '@yaks/platform/trial'
 import { priceOf } from '@yaks/platform/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/platform/dashboard'
-import type { Tunnel } from '@yaks/tunnel/hosted'
-import { type Host as HostEnv } from '@yaks/platform/host'
+import type { Host as HostEnv } from '@yaks/platform/host'
 import { type Upstream, upstreamOf } from '@yaks/platform/upstream'
-import { type Actor, type Bundle, mint, type Tx } from '@yaks/graph'
+import { type Actor, type Bundle } from '@yaks/graph'
 import {
   type Catalog,
   type Listed,
@@ -158,15 +209,7 @@ import {
   type Namespace,
   received,
 } from '@yaks/durable-object/door'
-import {
-  PLATFORM_SPACE,
-  PLATFORM_STORE,
-  platformSpace,
-  RESERVED as KEPT,
-  ROOT,
-  SLUG,
-  storeName,
-} from '@yaks/platform/names'
+import { PLATFORM_SPACE, platformSpace, storeName } from '@yaks/platform/names'
 import { ADMIN, isFleetAddress, seenBy, testIs } from '@yaks/platform/bots'
 import {
   ambient,
@@ -192,14 +235,12 @@ import { directoryStore, meta as metaStore } from './speaks.ts'
 import { waiting } from '@yaks/workerd/waits'
 import { background, caught, refusing } from '@yaks/workerd/defects'
 import { mailFrom } from '@yaks/platform/host'
-import { payments } from './config.ts'
+
 import { firstOf } from '@yaks/platform/routes'
 import { nameOf } from './names.ts'
 import type { Texting } from './operator-texts.ts'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
-import type { HostStage, Rec, Row } from '@yaks/platform/directory-row'
-import { newcomerIs } from '@yaks/platform/directory-row'
 import type { Census, CensusFields } from '@yaks/platform/census'
 import { principals, type Stamp, stampOf, writers } from '@yaks/platform/stamps'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
@@ -208,39 +249,6 @@ import type { Payment } from '@yaks/platform/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-choice'
 import { sharing } from './lib/shared.ts'
 import type { BrowserSession } from './browser-sessions.ts'
-
-// The slugs no space or app may take (@yaks/platform/names `RESERVED`), and
-// the payment provider's name beside them: its doors' prefix (config.ts
-// `payments`, payment-doors.ts), so a space by that name would read as the
-// provider.
-export let RESERVED: Set<string> = new Set([payments.via, ...KEPT])
-/** Whether no space may be named `slug`: a name no space or app takes, or one
- * the apex serves a page at, where a space's own address would stand
- * (@yaks/platform/names `ROOT`). */
-export let unspaced = (slug: string): boolean =>
-  RESERVED.has(slug) || ROOT.has(slug)
-
-export let META = { space: 'yak', app: 'platform' }
-// The directory's immutable app handle (door.ts).
-export { storeName }
-export let META_STORE = PLATFORM_STORE
-
-let previewOf = (r: Row): Preview | null =>
-  r.preview?.site ? { site: r.preview.site, at: r.preview.at ?? '' } : null
-
-export let LAST_OWNER =
-  'Add or promote another owner on the People page first. ' +
-  'If you invite someone new, wait for them to accept.'
-
-/** A person's place in a space: the space, what they are in it, the seat's
- * eid and whether it is their default space (`member.own`, {@link directory}'s
- * `own`). */
-export type Seat = {
-  space: Space
-  role: Role
-  seat: string
-  own: boolean
-}
 
 /** One app a person is a guest of, and what the grant lets them do. */
 export type Granted = { space: Space; app: App; access: Role }
@@ -273,11 +281,6 @@ export type InviteLink = {
 }
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
 export { MODES }
-
-/** Every address an app answered at: the slug it wears now, then the ones a
- * rename left behind (`former.slugs`, space-separated). */
-export let slugsOf = (a?: { slug?: string | null; slugs?: string | null }) =>
-  a?.slug ? [a.slug, ...(a.slugs?.split(/\s+/).filter(Boolean) ?? [])] : []
 
 /** Anything one space shares with the whole platform, as the gallery's
  * verbs read it: an app, a skill. Its offer, and where the gallery stands. */
@@ -387,7 +390,7 @@ export type Host = {
 
 // A reference property as a read hands it back, and the id the directory
 // wants of it either way (@yaks/platform/listing).
-export { type Id, idOf }
+export { type Id, idOf, storeName }
 export { testIs }
 
 /** That `space` installed `of`, something another space shared (T-131912):
@@ -534,16 +537,6 @@ export let seatsOfPerson = (person: string): Pick<Walk, 'path'> => ({
   path: line`.members_space.member.person=${person}`,
 })
 
-// A person's address as a hostname label: the local part, lowercased, with
-// anything that is not a slug character folded to a dash. `jeff@yak.sh`
-// becomes `jeff`; an address that leaves nothing usable becomes `space`,
-// and `own()` below numbers it until the name is free.
-export let slugFor = (email: string) => {
-  let name = email.split('@')[0].toLowerCase().replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '').slice(0, 40)
-  return SLUG.test(name) ? name : 'space'
-}
-
 /**
  * The most characters a space's or an app's title may be (T-37885). A title is
  * a name: it heads the app on every agent's roster (standing.ts `entry`), on
@@ -598,8 +591,6 @@ let cleared = (store: Meta) => {
 // so cold isolates can each ask without racing to create duplicate rows.
 let seeded = new WeakMap<Meta, void>()
 
-export let SEED_DIRECTORY = '$seedDirectory'
-
 /** Ask the directory to complete its platform rows before the first write. */
 export let seeding = (store: Meta) =>
   sharing(seeded, store, async () => {
@@ -609,79 +600,6 @@ export let seeding = (store: Meta) =>
         [SEED_DIRECTORY]: {},
       }], KERNEL))
   })
-
-/** The directory's own rows, filling only what the current transaction lacks. */
-export let directorySeed = ({ read }: Pick<Tx, 'read'>) =>
-  after(
-    together([
-      read(line`.space.store=${PLATFORM_SPACE}`),
-      read(line`.person&.email.address=${ADMIN}`),
-    ]),
-    ([[space], [admin]]) => {
-      let seat = space && admin
-        ? read(
-          line`.member.space=${space.entity.eid}&.member.person=${admin.entity.eid}`,
-        )
-        : []
-      return after(seat, (seats) => seedRows(space, admin, !!seats.length))
-    },
-  )
-
-let seedRows = (
-  space: Bundle | undefined,
-  admin: Bundle | undefined,
-  seat: boolean,
-): Bundle[] => {
-  let bundles: Bundle[] = []
-  let spaceId = space?.entity.eid ?? mint()
-  let adminId = admin?.entity.eid ?? mint()
-  if (!space) {
-    bundles.push({
-      entity: { eid: spaceId },
-      doc: { title: META.space },
-      // Its handle is the bare slug, as every space from before handles
-      // wears its original slug as its handle (925e91572).
-      space: { slug: META.space, store: PLATFORM_SPACE },
-      operator: { name: pick(META.space) },
-    }, {
-      entity: { eid: mint() },
-      doc: { title: META.app },
-      // The one app whose handle is not minted (`handle`): the meta store is
-      // the object this very row is being written into, and it has been called
-      // `yak/platform` since the platform's first day. Said outright rather
-      // than left to the backfill, which would only ever arrive at the same
-      // string by a longer road. Private, as every app is born with its mode
-      // said (`appOf` reports one without) and as the live one stands.
-      app: {
-        slug: META.app,
-        space: spaceId,
-        store: META_STORE,
-        access: 'private',
-      },
-    })
-  }
-  if (!admin) {
-    bundles.push({
-      entity: { eid: adminId },
-      person: {},
-      email: { address: ADMIN },
-    })
-  }
-  if (!seat) {
-    bundles.push({
-      entity: { eid: mint() },
-      // Owner: the gate on every platform act is a seat in `yak` and the role
-      // it names — the fee is set by an owner of it (sell.ts `fees`), and the
-      // meter and a sale answer to the same authority.
-      member: {
-        space: spaceId,
-        person: adminId,
-        role: 'owner',
-      },
-    })
-  }
-  return bundles
-}
 
 let notFound = () => new Response('not found', { status: 404 })
 
@@ -1024,33 +942,6 @@ let DOMAIN_FIELDS = [
   'hostname.serves.app.space.space.slug',
 ]
 
-// The plan as a whole row, however little of it is written: a property nobody
-// has filled reads empty, the way `meterOf` does, so nothing downstream tests
-// for null twice.
-let planOf = (r: Row): Plan | null =>
-  r.plan
-    ? {
-      tier: r.plan.tier ?? 'free',
-      per: r.plan.per ?? null,
-      customer: r.plan.customer ?? '',
-      subscription: r.plan.subscription ?? '',
-      status: r.plan.status ?? '',
-      from: r.plan.from ?? null,
-      until: r.plan.until ?? null,
-      ending: r.plan.ending ?? null,
-      method: r.plan.method ?? null,
-      at: r.plan.at ?? '',
-    }
-    : null
-
-// The trash mark as both rows wear it (erase.ts): one reader, because an app
-// and a space are in the trash the same way and are counted the same way out
-// of it.
-let trashedOf = (r: Row) =>
-  r.trashed
-    ? { at: r.trashed.at ?? '', by: r.trashed.by ? idOf(r.trashed.by) : '' }
-    : null
-
 export let lineOf = (r: Row): PhoneLine => {
   let l = r.phone_line!
   return {
@@ -1126,122 +1017,12 @@ let referralOf = (r: Row): Referral[] =>
     }]
     : []
 
-// The seller's row, or null where nothing has ever connected. An account with
-// neither answer yet — minted a second ago, the webhook not in — reads false
-// on both, which is the truth: nothing may be sold through it until its
-// provider says so. The house has no account of its own.
-let sellerOf = (r: Row): Seller | null =>
-  r.seller?.account || r.seller?.house
-    ? {
-      via: r.seller.via ?? '',
-      account: r.seller.account ?? '',
-      ready: !!r.seller.ready,
-      submitted: !!r.seller.submitted,
-      ...(r.seller.bankDebit ? { bankDebit: true } : {}),
-      ...(r.seller.house ? { house: true } : {}),
-      ...(r.seller.due?.length ? { due: r.seller.due } : {}),
-    }
-    : null
-
-// The tunnel, or null where no machine is: a row missing either id names
-// nothing a worker could bind to.
-let tunnelOf = (r: Row): Tunnel | null =>
-  r.tunnel?.id && r.tunnel.service
-    ? {
-      id: r.tunnel.id,
-      service: r.tunnel.service,
-      adopted: !!r.tunnel.adopted,
-    }
-    : null
-
-/** The space fields the hourly meter and trial sweeps need. */
-export type MeteredSpace =
-  & Metered
-  & Pick<Space, 'eid' | 'store' | 'operator' | 'trashed'>
-
-let meteredSpaceOf = (r: Row): MeteredSpace => ({
-  ...meteredOf(r),
-  eid: r.entity.eid,
-  store: r.space!.store ?? unrooted(r.entity.eid, r.space!.slug),
-  operator: calledOf(r),
-  trashed: trashedOf(r),
-})
-
-export let spaceOf = (r: Row): Space => ({
-  ...meteredSpaceOf(r),
-  title: r.doc?.title || r.space!.slug,
-  voice: r.operator?.voice ?? null,
-  voice_speed: r.operator?.voice_speed ?? null,
-  voice_model: r.operator?.voice_model ?? null,
-  voice_backend: r.operator?.voice_backend ?? null,
-  cache_retention: r.operator?.cache_retention ?? null,
-  logo: r.space_logo?.sha
-    ? { sha: r.space_logo.sha, type: r.space_logo.type ?? '' }
-    : null,
-  ...(r.featured ? { featured: true } : {}),
-  ...(r.byline ? { byline: true } : {}),
-  ...(r.badge_hidden ? { badgeHidden: true } : {}),
-  ...(r.face_recognition
-    ? {
-      faceRecognition: {
-        ...r.face_recognition,
-        by: idOf(r.face_recognition.by),
-      },
-    }
-    : {}),
-  ...(r.sender
-    ? {
-      sender: { ...r.sender, ...(r.phone ? { number: r.phone.number } : {}) },
-    }
-    : {}),
-  plan: planOf(r),
-  domainChoice: r.domain_choice ? idOf(r.domain_choice.order) : null,
-  domainCreditUsed: r.domain_credit_used
-    ? {
-      order: idOf(r.domain_credit_used.order),
-      expires: r.domain_credit_used.expires,
-    }
-    : null,
-  comped: r.comped?.until ?? null,
-  ...(r.comp ? { comp: { ...r.comp, by: idOf(r.comp.by) } } : {}),
-  seller: sellerOf(r),
-  mail: mailOf(r),
-  fee: r.fee?.bps ?? null,
-  preview: previewOf(r),
-  told: r.notified != null,
-  news: r.platform_news?.body ?? null,
-  slugs: slugsOf(r.former),
-  tunnel: tunnelOf(r),
-  tunnelTrashed: r.tunnel_trashed?.at ?? null,
-})
-
-// A space row with no handle: nothing writes one (every space has worn one
-// since 925e91572 backfilled them), so it is a failure to report. It is read
-// as its slug, the handle the backfill gave every space from before the word,
-// which is where the bytes of a space that never moved are.
-let unrooted = (space: string, slug: string) => {
-  caught(new Error(`space ${space} has no handle; read as ${slug}`), {
-    request: 'space handle',
-    space,
-  })
-  return slug
-}
-
 // Every way in writes the person before asking for their space (signin.ts
 // `personOf`, identity.ts `textedIn`), so a credential naming nobody outlived
 // an account that was erased. Minting for it would bring the row back as a
 // bare `person{}` (T-144468).
 let erased = () =>
   new CallError('access', 'This account was erased. Sign in again.')
-
-// What a person's own space is named for: their address. One with no address
-// (who signed up by text) has nothing to name it after, so it is named at
-// random until they rename it: one name for all of them would number its way
-// past every space already holding it, a read each.
-let slugOf = (row: Row) =>
-  row.email?.address
-    ? slugFor(row.email.address)
-    : `space-${crypto.randomUUID().slice(0, 6)}`
 
 // Which of the unmarked spaces a person owns is theirs, where one is: the
 // one their address names, else the only one.
@@ -1482,12 +1263,6 @@ let hostOf = (r: Row): Host => ({
   mail: mailOf(r),
 })
 
-// Where a hostname's or a space's mail is, or null where it has none.
-let mailOf = (r: Row): MailDomain | null =>
-  r.mail_domain?.name
-    ? { name: r.mail_domain.name, via: r.mail_domain.via }
-    : null
-
 // A deploy of an app, as versions.ts reads one: the manifest parsed, since
 // the store holds it as the text it is. A row whose manifest cannot be read
 // is a version nothing can restore, so it answers no files rather than
@@ -1633,38 +1408,6 @@ export let restoreOf = (r: Row) => ({
  * connections included (connections.ts `rebind`), is bound here. */
 export let scriptOf = (space: Space, app: App) =>
   app.script ?? storeName(space, app)
-
-/**
- * The handle app_new writes, and what a rename — of the app or of its space —
- * must therefore leave alone: the address it was born at, plus a short key off
- * its eid so the string is the app's and not the address's (T-34657).
- *
- * The key is a suffix because the dashboard sorts by the string: `ada/cookbook
- * .1f7c` still reads as ada's cookbook and still sits beside her other apps,
- * which is the whole reason the handle is legible at all rather than a bare
- * eid. Jeff: "i *do* like being able to see these names in the cloudflare
- * dashboard".
- *
- * Six hex off the eid's tail (a uuid v4's last twelve are random), which is
- * unique enough that there is no collision branch here — the unique index on
- * `app.store` is what decides it if the impossible happens, the way every other
- * race in this directory is decided.
- */
-export let handle = (space: Pick<Space, 'slug'>, slug: string, eid: string) =>
-  tagged(`${space.slug}/${slug}`, eid)
-
-/**
- * A space's handle, made the same way one level up: the slug it is born at and
- * the same six hex off its eid, `ada.1f7c3e`. It roots every key the space
- * keeps in the bucket (D-131924), so the bucket still reads as ada's, and a
- * space born later at `ada` — after this one has moved — roots at a handle of
- * its own. A slug is a hostname label with no dot in it, so no handle is ever
- * a slug, the bare ones the backfill wrote included.
- */
-export let spaceHandle = (slug: string, eid: string) => tagged(slug, eid)
-
-let tagged = (name: string, eid: string) =>
-  `${name}.${eid.replaceAll('-', '').slice(-6)}`
 
 // The door onto one app's store, told which app it holds and what this
 // directory says its access mode is (T-33813). A store keeps both (graph.ts
@@ -1946,21 +1689,6 @@ export let homing = (
     : []),
 ]
 
-/**
- * An address history as the two properties that hold it: the head in `slug`,
- * the rest in `slugs`, oldest first — `former` written the way types.ts
- * `slugsOf` reads it. An app wears one and so does a space (T-34658).
- *
- * The whole record every time rather than a patch of one property, because a
- * single call may both leave an address and forget another (T-34659), and two
- * patches of one history disagree about what the history is. A history that has
- * emptied clears both properties, which is a row that redirects from nowhere.
- */
-export let addresses = (had: string[]) => ({
-  slug: had[0] ?? null,
-  slugs: had.slice(1).join(' ') || null,
-})
-
 /** The address history a call leaves behind: the one it had, minus an
  * address forgotten, plus the address a move is leaving. Null when neither
  * happened, which is a call that must not write the property at all.
@@ -2167,26 +1895,6 @@ let grantNames = (rows: Row[]): Map<string, string[]> => {
   return names
 }
 
-// A person's seats and their spaces, or the same read bounded to named spaces.
-let seatMatch = (person: string, spaces?: string[]) => {
-  if (spaces) {
-    return line`(.member.person=${person}&.member.space=${spaces})|(.entity.eid=${spaces}&.space)`
-  }
-  let mine = line`.members_space.member.person=${person}`
-  return line`(.member.person=${person})|(.space&${sub(mine)})`
-}
-
-// Which of a person's seats a line reads: those in `spaces`, else those of
-// one `role`, else every one. A line may read more; `seatsOf` keeps these.
-type Seating = { spaces?: string[]; role?: Role }
-
-/** Read the person's seats and their spaces during a write, including
- * sign-in (`seatsOf`), or only their seats in `spaces`. A write's own reads
- * bring back nothing a `.fields` path reaches, so one role's seats are read
- * among all of them. */
-export let seatsLine = (person: string, { spaces }: Seating = {}) =>
-  line`${sub(seatMatch(person, spaces))}&*`
-
 // What a seat's space is read with (`spaceOf`).
 let SEAT_SPACE = ['space.slug', 'space.store', ...SPACE_PARTS]
 
@@ -2201,31 +1909,6 @@ let pickedSeatsLine = (person: string, { spaces, role }: Seating = {}) =>
       ...SEAT_SPACE.map((f) => `member.space.${f}`),
     ]}`
     : line`${sub(seatMatch(person, spaces))}&?member&?space&${sub(SPACE_ABOUT)}`
-
-/** A person's seats among the rows `seatsLine` read. */
-export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
-  let seats = rows.filter((r) => r.member)
-  let held = new Map(
-    seats.filter((r) => idOf(r.member!.person) == person)
-      .map((r) => [idOf(r.member!.space), r]),
-  )
-  return rows.flatMap((r) => {
-    let seat = r.space && held.get(r.entity.eid)
-    if (!seat || role && seat.member!.role != role) return []
-    return [{
-      space: spaceOf(r),
-      role: seat.member!.role as Role,
-      seat: seat.entity.eid,
-      own: !!seat.member!.own,
-    }]
-  })
-}
-
-/** The space marked a person's own (`own`) among the rows `seatsLine`
- * read, if one is. */
-export let ownOf = (rows: Row[], person: string): Space | undefined =>
-  seatsOf(rows, person, 'owner')
-    .find((s) => s.own && !platformSpace(s.space))?.space
 
 // Each seat, grant and invitation among the rows, as `held` answers them.
 let heldOf = (rows: ReadRow[]) =>
@@ -2601,194 +2284,6 @@ let keep = (
       apps: apps.filter((app) => app.space == space),
     })
   }
-}
-
-/** The directory's decisions over a write's own transaction, for a hook
- * deciding inside it (facets/directory-graph.ts, facets/signin-graph.ts): its
- * reads are the write's, and it writes nothing itself. Over a synchronous
- * store they answer synchronously, so the write stays inside the transaction
- * its storage holds open only until the body returns (a Durable Object's
- * `transactionSync`). An `async` step here commits the write half way, and a
- * write that then lost its serving fence kept what it had done: a new
- * person's sign-in was spent by the try that lost, and refused the code on
- * the try that won (T-316). */
-export let inside = (tx: Tx) =>
-  decisions((q) => tx.read(q) as Row[] | Promise<Row[]>)
-
-/** What minting a person their space decides, over `read`: each answer is a
- * promise only when a read it took was one (@yaks/fp `after`). The
- * directory's client asks them over its own reads (`directoryRows`), and a
- * write's hook over the write's (`inside`). */
-export let decisions = (
-  read: (q: Line) => Row[] | Promise<Row[]>,
-  seatQuery = seatsLine,
-  held: (q: Line) => Row[] | Promise<Row[]> | undefined = () => undefined,
-) => {
-  let one = (q: Line) => after(read(q), (rows) => rows[0])
-  // Some of a person's seats: out of every seat of theirs where the reader
-  // already holds them (a page that read them all ahead asks no more), else
-  // read as `which` says.
-  let seating = (person: string, which: Seating, role?: Role) =>
-    after(
-      held(seatQuery(person)) ?? read(seatQuery(person, which)),
-      (rows) =>
-        seatsOf(rows, person, role).filter((s) =>
-          !which.spaces || which.spaces.includes(s.space.eid)
-        ),
-    )
-  let claimOwn = (
-    person: string,
-    seats: Seat[],
-    row?: Row,
-    want?: string,
-  ): Bundle[] | Promise<Bundle[]> => {
-    if (!row || seats.some((s) => s.role == 'owner')) return []
-    let chosen = !!want && SLUG.test(want) && !unspaced(want)
-    return after(
-      chosen ? self.space(want!) : null,
-      (taken) =>
-        after(
-          chosen && !taken ? want! : self.free(slugOf(row)),
-          (slug) =>
-            after(
-              self.minting(person, slug, slug, { own: true }, seats),
-              (minted) => minted.entities,
-            ),
-        ),
-    )
-  }
-  let self = {
-    // An empty query operand matches absence. A missing slug names no space.
-    space: (slug: string) =>
-      slug
-        ? after(
-          one(line`.space.slug=${slug}&${sub(SPACE_ABOUT)}`),
-          (row) => row ? spaceOf(row) : null,
-        )
-        : null,
-    // The space that left `slug` and still answers there.
-    formerly: (slug: string) =>
-      after(
-        read(line`.former&.space&${sub(SPACE_ABOUT)}`),
-        (rows) =>
-          rows.map(spaceOf)
-            .find((s) => s.slug != slug && s.slugs.includes(slug)) ?? null,
-      ),
-    claimed: (slug: string, by?: string) =>
-      after(
-        self.formerly(slug),
-        (was): Bundle[] =>
-          !was || was.eid == by ? [] : [{
-            entity: { eid: was.eid },
-            former: addresses(was.slugs.filter((s) => s != slug)),
-          }],
-      ),
-    // A person's seats, or those of one `role`.
-    seated: (person: string, role?: Role): Seat[] | Promise<Seat[]> =>
-      !person ? [] : seating(person, { role }, role),
-    // A person's seats in `spaces`, read by key.
-    seatedIn: (
-      person: string,
-      spaces: string[],
-      role?: Role,
-    ): Seat[] | Promise<Seat[]> =>
-      !person || !spaces.length ? [] : seating(person, { spaces }, role),
-    seats: (person: string, role?: Role) =>
-      after(
-        self.seated(person, role),
-        (seats) => seats.filter((s) => !platformSpace(s.space)),
-      ),
-    // The name itself, else numbered until nothing answers to it.
-    free: (base: string, n = 2, slug = base): string | Promise<string> =>
-      unspaced(slug) ? self.free(base, n + 1, `${base}${n}`) : after(
-        self.space(slug),
-        (taken) => taken ? self.free(base, n + 1, `${base}${n}`) : slug,
-      ),
-    // `operator` is the name its Operator was given (space_new `operator`),
-    // else one is picked clear of the Operators they already reach.
-    minting: (
-      person: string,
-      slug: string,
-      title: string,
-      { own = false, operator }: { own?: boolean; operator?: string } = {},
-      seats?: Seat[],
-    ) => {
-      let eid = crypto.randomUUID()
-      return after(
-        together([
-          self.claimed(slug),
-          seats ?? self.seats(person),
-          one(line`.entity.eid=${person}&?started`),
-        ]),
-        ([claims, seats, row]) => {
-          let others = seats.map((s) => ({
-            eid: s.space.eid,
-            name: s.space.operator,
-          }))
-          let name = operator
-            ? named(operator, others)
-            : christened(eid, others)
-          let first = !row?.started && !seats.some((s) => s.role == 'owner')
-          return {
-            eid,
-            entities: [
-              {
-                entity: { eid: person },
-                person: {},
-                ...(first ? { started: { space: eid } } : {}),
-              },
-              {
-                entity: { eid },
-                doc: { title },
-                space: { slug, store: spaceHandle(slug, eid) },
-                operator: { name },
-                ...(first ? {} : { starter: { dollars: 0 } }),
-              },
-              // Its eid chosen here too, not a `$seat` the store resolves: a
-              // batch decided inside a write (`owning`) is past resolving one.
-              {
-                entity: { eid: crypto.randomUUID() },
-                member: {
-                  space: eid,
-                  person,
-                  role: 'owner',
-                  ...(own ? { own } : {}),
-                },
-              },
-              ...claims,
-            ] as Bundle[],
-          }
-        },
-      )
-    },
-    owning: (
-      person: string,
-      want?: string,
-      as?: Row,
-    ): Bundle[] | Promise<Bundle[]> =>
-      after(
-        together([self.seats(person), as ?? one(line`.entity.eid=${person}`)]),
-        ([seats, row]) => claimOwn(person, seats, row, want),
-      ),
-    // A sign-in can say where an existing seat lands, or mint a new person's
-    // space in the same transaction. Both use the seats already read here.
-    // `mint` false is an app's sign-in (T-9173): an existing space still
-    // lands, and nothing is minted.
-    landing: (
-      person: string,
-      as?: Row,
-      mint = true,
-    ): Bundle[] | Promise<Bundle[]> =>
-      after(self.seats(person), (seats) => {
-        let own = seats.find((s) => s.role == 'owner' && s.own)?.space
-        return own
-          ? [{ entity: { eid: own.eid }, space: { slug: own.slug } }]
-          : mint
-          ? claimOwn(person, seats, as)
-          : []
-      }),
-  }
-  return self
 }
 
 // How many rows one page of a read of every space or app holds (`inPages`):
@@ -5680,7 +5175,7 @@ export let directoryRows = (rows: {
     // rather than handed the inviter's (T-33142).
     //
     // The mint is the request `$own`, decided inside the write that makes it
-    // (facets/directory-graph.ts, by `owning` below), so two doors asking at
+    // (@yaks/platform/directory-graph, by `owning` below), so two doors asking at
     // once (a sign-in settling behind its answer and the first page it sent
     // them to) mint one space between them, and the later finds the earlier's.
     //
@@ -5723,7 +5218,7 @@ export let directoryRows = (rows: {
     // space nobody has named is known by the name it answers to, which is
     // what its settings page writes when one is chosen there too. `as` is the
     // person as the same write makes them, for a write that mints them too
-    // (facets/signin-graph.ts `landing`), whose row is not stored yet.
+    // (@yaks/platform/signin-graph `landing`), whose row is not stored yet.
     owning: async (
       person: string,
       want?: string,

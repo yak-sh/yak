@@ -1,7 +1,7 @@
 // Unreferenced bucket keys remain in recoverable trash until a person purges them.
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
-import { addressed } from '@yaks/platform/versions'
+
 import { type Line, line } from '@yaks/query'
 import type { Directory } from './directory.ts'
 import type { Objects } from '@yaks/blob'
@@ -95,17 +95,4 @@ export let purgedPrefix = async (
   await blobs.delete(keys)
   await reclaimed(graph, keys)
   return keys
-}
-
-/** Hashes in a written row or release manifest, including the file replaced. */
-export let referenced = (row: Bundle): string[] => {
-  let write = row.written as { sha?: string; was?: string } | undefined
-  let deploy = row.deploy as { files?: string } | undefined
-  return [
-    write?.sha,
-    write?.was,
-    ...Object.values(JSON.parse(deploy?.files ?? '{}')),
-  ]
-    .filter((sha): sha is string => typeof sha == 'string' && !!sha)
-    .map(addressed)
 }

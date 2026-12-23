@@ -4,7 +4,7 @@
 // replies (T-134538). The Operator answers by text as one of its channels
 // (operator-channels.ts).
 import { bodyOf } from '@yaks/blob'
-import { type Bundle, type Comp } from '@yaks/graph'
+import { type Comp } from '@yaks/graph'
 import type { Handler } from '@yaks/effects'
 import { waitForSender } from '@yaks/mail/delivery'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
@@ -51,8 +51,7 @@ import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
 import { wholeLine } from './text-whole.ts'
 
-export { CONSENT } from '@yaks/platform/consent'
-import { CONSENT } from '@yaks/platform/consent'
+export { CONSENT, texts } from '@yaks/platform/consent'
 
 /** The campaign's words (T-134538): the text sent when someone agrees on the
  * Operator page, and the answers to START, STOP and HELP. */
@@ -80,55 +79,6 @@ export type Texting = {
   consent: string
   at: string
   space?: string
-}
-
-/**
- * The directory rows that agree to texts at `number` from the Operator of
- * `space`: the person's `phone{number}` and their `sms_consent`. A number
- * that is empty or not a US mobile is refused; only `stopping` stops texts.
- *
- * ```ts
- * import { equal, throws } from '@yaks/testing'
- * import { texts } from './operator-texts.ts'
- * let [phone] = texts('ana', '(269) 555-0142', true, '2026-11-04T00:00:00Z')
- * equal(phone, { entity: { eid: 'ana' }, phone: { number: '+12695550142' } })
- * throws(() => texts('ana', '555-0142', true))
- * throws(() => texts('ana', '', true))
- * throws(() => texts('ana', '269-555-0142', false))
- * ```
- */
-export let texts = (
-  person: string,
-  number: string,
-  agreed: boolean,
-  at = new Date().toISOString(),
-  space?: string,
-): Bundle[] => {
-  let e164 = mobile(number)
-  if (!e164) {
-    throw refuse(
-      'arguments',
-      'Enter a US mobile number with its area code, like 269-555-0142.',
-    )
-  }
-  if (!agreed) {
-    throw refuse(
-      'arguments',
-      'Tick the box to agree to texts.',
-    )
-  }
-  return [
-    { entity: { eid: person }, phone: { number: e164 } },
-    {
-      entity: { eid: consentEid(person) },
-      sms_consent: {
-        person,
-        consent: CONSENT,
-        at,
-        ...(space ? { space } : {}),
-      },
-    },
-  ]
 }
 
 /** The directory row that stops texts to `person`, who keeps their number. */

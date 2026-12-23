@@ -1,3 +1,4 @@
+import { linkedAccounts } from '@yaks/platform/chat-accounts'
 // yaks.app's chat platforms (D-465): the platforms it loads, as data
 // the chatters that post the Operator's answers; socket and webhook intake;
 // and routing messages to the space that connected the platform.
@@ -27,8 +28,8 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import { type Line, line } from '@yaks/query'
-import { after, type Clock, system } from '@yaks/fp'
+import { line } from '@yaks/query'
+import { type Clock, system } from '@yaks/fp'
 import { recall } from '@yaks/workerd/hops'
 import {
   type Answer,
@@ -707,30 +708,6 @@ export let linkedAll = (
   ids: string[],
 ): Promise<Map<string, string>> =>
   Promise.resolve(linkedAccounts((q) => read(env, q), platform.user, ids))
-
-/** Linked people read through either the directory door or its transaction. */
-export let linkedAccounts = (
-  read: (q: Line) => Bundle[] | Promise<Bundle[]>,
-  integration: string | undefined,
-  ids: string[],
-) => {
-  if (!integration || !ids.length) return new Map<string, string>()
-  return after(
-    read(
-      line`.${CONNECTION}.integration=${integration}&.${CONNECTION}.account=${ids}&.secret.value&.${CONNECTION}.owner.person&*`,
-    ),
-    (rows) => {
-      let found = new Map<string, string>()
-      for (let b of rows) {
-        let { owner, account } = comp(b, CONNECTION)
-        if (owner && !found.has(String(account))) {
-          found.set(String(account), String(owner))
-        }
-      }
-      return found
-    },
-  )
-}
 
 /** Where the Operator of a space writes to one of its people alone on a
  * platform: the platform (`via`), the space's connection whose bot speaks

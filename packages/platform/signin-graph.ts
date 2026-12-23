@@ -24,15 +24,14 @@
 // stand by the hooks that ask what a delete takes (graph.ts's serving fence,
 // pages-graph.ts `quietened`), and its counts are checked by the core's
 // `$was` like any caller's.
-import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import { type Line, line } from '@yaks/query'
-import { instrumentEid } from '@yaks/platform/instrument'
-import { suppliedName } from '@yaks/platform/named'
+import { instrumentEid } from './instrument.ts'
+import { suppliedName } from './named.ts'
 import type { Bundle, Plugin, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
 import { after, each } from '@yaks/fp'
-import type { Options } from './store.ts'
+import type { Options } from './lent.ts'
 import {
   type Arrival,
   arriving,
@@ -50,11 +49,13 @@ import {
   signinLine,
   stamped,
   type Via,
-} from '../signin.ts'
-import { texts } from '../operator-texts.ts'
+} from './signin-rules.ts'
+import { texts } from './consent.ts'
 import { consentEid } from '@yaks/phone'
-import { idOf, inside } from '../directory.ts'
-import { ended, sessionRow, type SessionSeed } from '../browser-sessions.ts'
+import { idOf } from './listing.ts'
+import { inside } from './directory-decisions.ts'
+import { newcomerIs, type Row } from './directory-row.ts'
+import { ended, sessionRow, type SessionSeed } from './browser-session-rows.ts'
 
 type Guess = {
   browser?: string
@@ -228,7 +229,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
       ) {
         throw new Refused('only the platform signs anybody in')
       }
-      let now = options.store.now()
+      let now = (options.store.now ?? Date.now)()
       let decide = (b: Bundle): Bundle[] | Promise<Bundle[]> => {
         let mail = b.$signinMail as { letters?: Bundle[] } | undefined
         if (

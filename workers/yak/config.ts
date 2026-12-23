@@ -1,3 +1,4 @@
+import { PAYMENT_PREFIX } from '@yaks/platform/directory-names'
 // The packages and Worker domains each kind of store composes. Chosen words
 // preserve the vocabulary each store already holds. An app's store composes
 // @yaks/platform/config's `appConfig`.
@@ -463,7 +464,7 @@ export let payments: Config & {
   bankDebit?: string
   methods?: string
 } = {
-  via: 'stripe',
+  via: PAYMENT_PREFIX,
   title: 'Stripe',
   bankDebit: 'ACH Direct Debit',
   methods: 'https://dashboard.stripe.com/settings/payment_methods',
@@ -842,7 +843,6 @@ export let domains = beside({
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/app': { effects: './facets/app-effects.ts' },
   'yak/directory': {
-    graph: './facets/directory-graph.ts',
     effects: './facets/directory-effects.ts',
   },
   'yak/trash': { effects: './facets/trash-effects.ts' },
@@ -864,5 +864,4 @@ export let domains = beside({
     vocab: './facets/git-vocab.ts',
     effects: './facets/git-effects.ts',
   },
-  'yak/signin': { graph: './facets/signin-graph.ts' },
 })

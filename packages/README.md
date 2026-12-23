@@ -707,7 +707,8 @@ grouped approximately by function, **not** by dependency order.
   apps it serves: `space`, `app`, `deploy`, `published`, `hostname`,
   `installed`, `plan`, `meter`, `signin` and `report`, and the names and rules
   the kernel and `yak admin` share: `./names`, `./cookie`, `./bots`, `./budget`
-  and `./mover`. Membership of a space is [@yaks/member](./member)'s `member`,
+  and `./mover`. It owns the directory read model and the directory and sign-in
+  graph facets. Membership of a space is [@yaks/member](./member)'s `member`,
   and the access level on top of it is its `grant` — two separate facts, not one
   enum. It reads uploaded documents into cited pages (`./document-*`) and a CSV
   into rows (`./csv`).

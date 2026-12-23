@@ -1,9 +1,11 @@
+import type { Letter } from './directory-letter.ts'
+import type { Host } from './host.ts'
 // What a host lends an app store's own graph facets: the work a committed
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
 // graph.ts `Stored`); another host lends what it has.
 import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
-import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
+import type { Bound, Bundle, Comp, Graph, Plugin, Tx } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './documents.ts'
 import type { Converter } from './document-index.ts'
@@ -15,6 +17,22 @@ export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
   name: string
   now?: () => number
+  /** Deployment addresses and post-commit delivery for the directory. */
+  directory?: {
+    host?: Host
+    chat?: {
+      user: (via: string) => string | undefined
+      admit: (
+        tx: Tx,
+        row: Bundle,
+        now: number,
+        seated: (dm: Comp) => boolean | Promise<boolean>,
+      ) => Bundle | null | Promise<Bundle | null>
+    }
+    letters?: (letters: Letter[]) => Promise<unknown>
+    ownersLeft?: (space: string, seats: string[]) => Promise<void>
+    reseated?: (space: string) => Promise<void>
+  }
   /** what an app holds, told to whoever meters it once a write has committed */
   weigh: (bundles: Bundle[]) => Bundle[]
   /** the sleeping wakes a committed write makes hold, roused */

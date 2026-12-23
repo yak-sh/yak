@@ -16,7 +16,11 @@ export let facets: Record<string, Specifiers> = {
     graph: at('app-graph'),
     effects: at('app-effects'),
   },
-  'yak/directory': { vocab: at('directory-vocab') },
+  'yak/directory': {
+    vocab: at('directory-vocab'),
+    graph: at('directory-graph'),
+  },
+  'yak/signin': { graph: at('signin-graph') },
   'yak/authorship': { graph: at('authorship-graph') },
   'yak/trash': { vocab: at('trash-vocab'), graph: at('trash-graph') },
   'yak/meter': { vocab: at('meter-vocab'), graph: at('meter-graph') },

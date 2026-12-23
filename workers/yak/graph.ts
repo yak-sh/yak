@@ -445,6 +445,7 @@ import { load } from './load.ts'
 import { metering } from './metered.ts'
 import { appTexter } from './app-texts.ts'
 import { appChatters } from './chat.ts'
+import { directoryDelivery } from './directory-delivery.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
 import { heldBy, mailTags, outgoing, platformPost } from './post.ts'
 import { appAddress, sendsFrom } from './mail-sender.ts'
@@ -1190,13 +1191,13 @@ installContext({
 // writes until it runs, so what it will decide is foreseen first, by a read
 // of committed state outside any transaction (@yaks/graph `foreseen`): a
 // guess that opens writes the person signing in only when it mints or names
-// them (facets/signin-graph.ts), and a wrong one writes nothing but sign-in
+// them (@yaks/platform/signin-graph), and a wrong one writes nothing but sign-in
 // rows. One foreseen to name what a copied line does takes its fence before
 // it writes. Trying it under no fence instead would cost the fence a wait:
 // a transaction rolled back still holds the object's output until storage
 // confirms the commit it opened, the fence's `begin` included (workerd
 // `transactionSync` notes a write before its savepoint). `$own` mints a
-// person's space and seat (facets/directory-graph.ts) whenever it is asked,
+// person's space and seat (@yaks/platform/directory-graph) whenever it is asked,
 // so it fences from the start.
 let DECIDED = ['$own', '$appTransfer', '$domainTransfer', SEED_DIRECTORY]
 let CORE = new Set(REQUESTS)
@@ -4182,6 +4183,9 @@ export class Store extends Durable {
     context: this.#expires?.context,
     env: this.#bind,
     meta: this.#get('name') == PLATFORM_STORE,
+    ...(this.#get('name') == PLATFORM_STORE
+      ? { directory: directoryDelivery(this.#bind) }
+      : {}),
     app: this.#get('app'),
     mail: () => this.#get('mail'),
     graph: this.#kernelGraph(g),

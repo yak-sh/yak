@@ -588,7 +588,7 @@ await proof(
 // when it is minted or named, beside the space minted them then (T-151251):
 // someone the directory already holds, named, signs in under none, and the
 // space they land on is said as it stands, which writes nothing
-// (facets/signin-graph.ts `landing`). A guess that fences
+// (@yaks/platform/signin-graph `landing`). A guess that fences
 // raises its fence before it opens any transaction: one rolled back would
 // hold the fence's ask until storage confirmed it (graph.ts `foreseeing`).
 await proof(
@@ -674,7 +674,7 @@ await proof(
 )
 
 // A person's own space is decided inside the write that mints it
-// (facets/directory-graph.ts), so the batch carries none of the space and seat
+// (@yaks/platform/directory-graph), so the batch carries none of the space and seat
 // a copied line names, and it fences as they would.
 await proof("minting a person's own space fences serving checks", async () => {
   let f = await fixture()

@@ -282,7 +282,7 @@ let branchRefused = results.at(-1)!
 
 // The space's seats, read and watched as the person reads them: the
 // directory tells the Operator of each seat written in the space
-// (facets/directory-graph.ts `seatsHeard`).
+// (@yaks/platform/directory-graph `seatsHeard`).
 await ask('Who is in the space?')
 let members = JSON.parse(results.at(-1)!.split('\n')[1])
 let mattSees = await seatsAs(dir, space, matt, 'editor')

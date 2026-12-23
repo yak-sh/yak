@@ -1587,7 +1587,7 @@ test("a new person's first page works right after the code", async () => {
 })
 
 // Somebody lands on their own space by the code's one trip: the write that
-// spends it says where (facets/signin-graph.ts `landing`), new, back, or
+// spends it says where (@yaks/platform/signin-graph `landing`), new, back, or
 // renamed, minting a new person theirs.
 test('a code lands somebody on their own space in one trip', async () => {
   let k = await kernel()

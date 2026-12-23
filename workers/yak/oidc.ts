@@ -1,3 +1,4 @@
+import type { SigninProvider } from '@yaks/platform/signin-rules'
 // Signing in with an account somewhere else, "Continue with Google" or with
 // Apple: the OpenID Connect authorization-code flow (@yaks/oauth `client`,
 // `identity`) over each provider given as data in PROVIDERS. Nothing here
@@ -102,7 +103,7 @@ export let PROVIDERS = {
     named: 'user',
     client: 'apple-signin',
   },
-} satisfies Record<string, Oidc>
+} satisfies Record<SigninProvider, Oidc>
 
 /** A provider's name, which is also how a person who used it got in
  * (signin.ts `Via`) and where their name came from: a new provider's name

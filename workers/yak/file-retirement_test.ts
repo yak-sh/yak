@@ -9,7 +9,6 @@ import type { Directory } from './directory.ts'
 import {
   purgedPrefix,
   reclaimed,
-  referenced,
   retired,
   retiring,
   retiringPrefix,
@@ -17,7 +16,7 @@ import {
 import { pruned } from './written.ts'
 import { GRACE } from './versions.ts'
 import { spineDoc } from '@yaks/kernel/vocab'
-import { reclaimFiles } from './file-retirement-graph.ts'
+import { reclaimFiles, referenced } from '@yaks/platform/file-retirement-graph'
 import { WINDOW } from './recover.ts'
 
 let vocab = loadVocab([

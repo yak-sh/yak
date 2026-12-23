@@ -663,6 +663,12 @@ its callers use. Three documents only point at another package's words:
   `yak/directory`, `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and
   `yak/refusals` plugins' vocab facets; `pages-vocab`, the `yak/pages` plugin's
   owed edge purge (`page_purge`, `purge_pages`)
+- `directory-row`, `directory-space`, `directory-decisions`: the directory's
+  read model, space projection, and seat and landing decisions. `inside(tx)`
+  uses the write's transaction and stays synchronous with synchronous storage.
+- `directory-graph`, `signin-graph`: the `yak/directory` and `yak/signin` graph
+  facets. The host lends post-commit delivery for directory changes; it supplies
+  payment, support, and sweep effects separately.
 - `app-words`: an app store's refusal of a word its app does not declare, in the
   app's own words, and where the platform keeps a word callers guess (`.timing`,
   `._tx`)

@@ -1,5 +1,4 @@
-import { type Row } from '@yaks/platform/directory-row'
-import { directoryIndex } from '@yaks/platform/directory-index'
+import { directoryIndex } from './directory-index.ts'
 // A person's own space minted inside the write that mints it (T-148852): the
 // request `$own{person, want?}` becomes the batch directory.ts `owning`
 // decides over this transaction's own reads, so it reads the person's seats,
@@ -34,40 +33,31 @@ import { line } from '@yaks/query'
 import { detachedBindings } from '@yaks/connections/graph'
 import { sharing } from '@yaks/connections/mcp'
 import { orphans, retirement, retiring } from '@yaks/connections/mcp-retirement'
-import { spaceHost } from '@yaks/platform/host'
-import { admitDirect } from '@yaks/chat'
-import { linkedAccounts, PLATFORMS } from '../chat.ts'
-import { mcpUnshared } from '@yaks/platform/letters'
+import { type Host, spaceHost } from './host.ts'
+import { linkedAccounts } from './chat-accounts.ts'
+import { mcpUnshared } from './letters.ts'
 import {
   decide as decideAppTransfer,
   type Request as AppTransfer,
-} from '@yaks/platform/app-transfer'
+} from './app-transfer.ts'
 import {
   decide as decideDomainTransfer,
   type Request as DomainTransfer,
-} from '@yaks/platform/domain-transfer'
-import { friendsPlugin } from '@yaks/platform/friends'
-import {
-  countBuild,
-  dayOf,
-  NEWCOMER_BUILD,
-} from '@yaks/platform/newcomer-builds'
-import {
-  directorySeed,
-  idOf,
-  inside,
-  LAST_OWNER,
-  SEED_DIRECTORY,
-} from '../directory.ts'
-import { reclaimFiles } from '../file-retirement-graph.ts'
+} from './domain-transfer.ts'
+import { friendsPlugin } from './friends.ts'
+import { countBuild, dayOf, NEWCOMER_BUILD } from './newcomer-builds.ts'
+import { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
+import { idOf } from './listing.ts'
+import { inside } from './directory-decisions.ts'
+import { LAST_OWNER } from './directory-space.ts'
+import type { Row } from './directory-row.ts'
+import { reclaimFiles } from './file-retirement-graph.ts'
 import { caught } from '@yaks/workerd/defects'
-import type { Env } from '../env.ts'
-import { type Letter, letterRows } from '../mail.ts'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta as directoryStore } from '../speaks.ts'
-import { legacySeat, ownerSeats } from '../number-voice.ts'
-import type { Options } from './store.ts'
-import { BOOK_BUILD, bookBuild } from '@yaks/platform/build-queue'
+import type { Letter } from './directory-letter.ts'
+import { legacySeat, ownerSeats } from './owner-seats.ts'
+import { PLATFORM_STORE } from './names.ts'
+import type { Options } from './lent.ts'
+import { BOOK_BUILD, bookBuild } from './build-queue.ts'
 
 type Own = { person: string; want?: string }
 
@@ -168,7 +158,7 @@ let addressing = (tx: Tx, servers: Sharing[]) => {
   })
 }
 
-let unshared = (tx: Tx, env: Env, before: Connector[], killed: Set<string>) =>
+let unshared = (tx: Tx, host: Host, before: Connector[], killed: Set<string>) =>
   each(
     before,
     [] as Letter[],
@@ -178,9 +168,9 @@ let unshared = (tx: Tx, env: Env, before: Connector[], killed: Set<string>) =>
         ([held]: Row[]) => {
           let seat = held?.member?.role ?? null
           if (seat == 'owner') return letters
-          let host = spaceHost(env, slug)
+          let address = spaceHost(host, slug)
           letters.push({
-            ...mcpUnshared({ title, host }, names, seat, false),
+            ...mcpUnshared({ title, host: address }, names, seat, false),
             to: email,
             about: space,
           })
@@ -192,7 +182,7 @@ let unshared = (tx: Tx, env: Env, before: Connector[], killed: Set<string>) =>
 let erasedMcp = (
   tx: Tx,
   graph: Graph,
-  env: Env,
+  host: Host,
   killed: string[],
   connectors: Connector[],
   bundles: Bundle[],
@@ -222,7 +212,7 @@ let erasedMcp = (
                   .map((s) => s.name).sort()
               return {
                 ...mcpUnshared(
-                  { title, host: spaceHost(env, slug) },
+                  { title, host: spaceHost(host, slug) },
                   names,
                   null,
                   {
@@ -243,13 +233,7 @@ let erasedMcp = (
 /** Each space whose seats a commit wrote or took away, told to its Operator
  * (build-door.ts `reseated`). An owner who shared MCP servers is told what
  * stopped being shared. Read those names before a delete can cascade. */
-export let seatsHeard = (
-  { store }: Options,
-  tell = async (env: Env, space: string) => {
-    let { reseated } = await import('../build-door.ts')
-    await reseated(env, space)
-  },
-): Plugin => {
+let seatsHeard = ({ store }: Options): Plugin => {
   let keys = ['member', '$delete', TOMBSTONE, '$retireMcp']
   let before = new WeakMap<
     object,
@@ -261,7 +245,7 @@ export let seatsHeard = (
     }
   >()
   let leaving = hook(keys, (bundles, tx, _err, context) => {
-    if (!context?.transaction || !store.meta) return bundles
+    if (!context?.transaction || store.name != PLATFORM_STORE) return bundles
     let at = context.transaction
     let graph = context.graph as Graph
     let candidates = bundles.filter((b) => b.$retireMcp).map((b) =>
@@ -295,7 +279,7 @@ export let seatsHeard = (
               erasedMcp(
                 tx,
                 graph,
-                store.env as Env,
+                store.directory?.host ?? {},
                 killed,
                 connectors,
                 bundles,
@@ -333,7 +317,7 @@ export let seatsHeard = (
           throw new Refused(LAST_OWNER)
         }
         return after(
-          unshared(tx, store.env as Env, prior.connectors, killed),
+          unshared(tx, store.directory?.host ?? {}, prior.connectors, killed),
           (letters) => {
             if (letters.length) prior.letters = letters
             return applied
@@ -343,31 +327,27 @@ export let seatsHeard = (
     )
   })
   let effect = hook(keys, async (applied, tx, _err, context) => {
-    let env = store.env as Env
     let at = context?.transaction
     let prior = at && before.get(at)
-    let leaving = prior?.owners.length
-      ? (async (removed) => {
-        let { ownersLeft } = await import('../number-voice.ts')
-        await Promise.all(
-          [...new Set(removed.map((s) => s.space))].map((space) =>
-            ownersLeft(
-              env,
-              space,
-              removed.filter((s) => s.space == space).map((s) => s.eid),
-            )
-              .catch((e) =>
-                caught(e, { request: 'revoke softphone sign-in', space })
-              )
-          ),
+    let delivery = store.directory
+    let removed = prior?.owners ?? []
+    let revoke = delivery?.ownersLeft
+    let leaving = revoke && Promise.all(
+      [...new Set(removed.map((s) => s.space))].map((space) =>
+        revoke(
+          space,
+          removed.filter((s) => s.space == space).map((s) => s.eid),
         )
-      })(prior.owners)
-      : undefined
+          .catch((e) =>
+            caught(e, { request: 'revoke softphone sign-in', space })
+          )
+      ),
+    )
     let due = prior?.letters
-    let notify = due && directoryStore(env)
-      .apply(due.flatMap((l) => letterRows(l, env)), KERNEL)
+    let notify = due && delivery?.letters?.(due)
       .catch((e) => caught(e, { request: 'tell former MCP owners' }))
-    if (!store.meta || !env.BUILDER) {
+    let tell = delivery?.reseated
+    if (store.name != PLATFORM_STORE || !tell) {
       await Promise.all([notify, leaving])
       return applied
     }
@@ -386,9 +366,7 @@ export let seatsHeard = (
       notify,
       leaving,
       ...[...spaces].map((space) =>
-        tell(env, space).catch((e) =>
-          caught(e, { request: 'tell seats', space })
-        )
+        tell(space).catch((e) => caught(e, { request: 'tell seats', space }))
       ),
     ])
     return applied
@@ -405,9 +383,8 @@ export let seatsHeard = (
   }
 }
 
-let directSeat = (tx: Tx, { via, account }: Comp) => {
+let directSeat = (tx: Tx, { account }: Comp, user?: string) => {
   let id = String(account)
-  let user = PLATFORMS.get(String(via))?.user
   return after(
     linkedAccounts(tx.read, user, [id]),
     (linked) =>
@@ -428,12 +405,17 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
       (bundles, tx, _err, context) =>
         each(bundles, [] as Bundle[], (out, b) => {
           if (!b[BOOK_BUILD]) return [...out, b]
-          if (!context?.trusted || !options.store.meta) {
+          if (!context?.trusted || options.store.name != PLATFORM_STORE) {
             throw new Refused('only the platform schedules first builds')
           }
           let { interval } = b[BOOK_BUILD] as { interval?: number }
           return after(
-            bookBuild(tx, b.entity.eid, options.store.now(), interval),
+            bookBuild(
+              tx,
+              b.entity.eid,
+              (options.store.now ?? Date.now)(),
+              interval,
+            ),
             (wrote) => [...out, ...wrote],
           )
         }),
@@ -476,7 +458,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
       if (!context?.trusted) {
         throw new Refused('only the platform counts newcomer builds')
       }
-      let day = dayOf(new Date(options.store.now()))
+      let day = dayOf(new Date((options.store.now ?? Date.now)()))
       return each(bundles, [] as Bundle[], (out, b) => {
         if (!b[NEWCOMER_BUILD]) return [...out, b]
         let { source } = b[NEWCOMER_BUILD] as { source: string }
@@ -490,13 +472,26 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
   {
     name: 'yak/direct-intake',
     authorize: hook(['chat_dm'], (bundles, tx, _err, context) => {
-      if (!context?.trusted || !options.store.meta) return bundles
+      let chat = options.store.directory?.chat
+      if (!context?.trusted || options.store.name != PLATFORM_STORE || !chat) {
+        return bundles
+      }
       return each(bundles, [] as Bundle[], (out, row) => {
         if (!row.chat_dm || row.$was?.chat_dm?.via !== null) {
           return [...out, row]
         }
         return after(
-          admitDirect(tx, row, options.store.now(), (dm) => directSeat(tx, dm)),
+          chat.admit(
+            tx,
+            row,
+            (options.store.now ?? Date.now)(),
+            (dm) =>
+              directSeat(
+                tx,
+                dm,
+                chat.user(String(dm.via)),
+              ),
+          ),
           (queued) => queued ? [...out, queued] : out,
         )
       })

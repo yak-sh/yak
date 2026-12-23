@@ -1,3 +1,5 @@
+import type { Letter } from '@yaks/platform/directory-letter'
+export type { Letter } from '@yaks/platform/directory-letter'
 // Platform letters are rows, as every letter is (@yaks/mail): `mail` writes
 // each address its own letter into the directory (mail-config.ts
 // `toPlatform`), and the directory's pool sends it once the write commits,
@@ -22,22 +24,6 @@ import { meta } from './speaks.ts'
 import { type Delivery, transport } from './post.ts'
 import { posts } from './config.ts'
 export { FROM, INTERNAL, REPLY_TO } from './mail-config.ts'
-
-export type Letter = {
-  to: string | string[]
-  subject: string
-  body: string
-  replyTo?: string
-  // Who the reader sees it from, where not the platform (signin.ts
-  // `codeLetter`, the Operator's).
-  name?: string
-  // The address it leaves from, where not the platform's: a space's own,
-  // whose Operator it is from (@yaks/platform/letters `envelope`). A reply
-  // goes there unless `replyTo` says otherwise.
-  from?: string
-  /** the entity it concerns */
-  about?: string
-}
 
 type Posting = Pick<Env, 'STORE'> & Partial<Pick<Env, 'META' | 'APEX'>>
 

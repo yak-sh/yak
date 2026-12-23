@@ -1,45 +1,30 @@
-import { identityEid } from '@yaks/graph/identity'
-import { instrumentEid } from '@yaks/platform/instrument'
+import {
+  type BrowserSession,
+  ended,
+  ending,
+  prior,
+  sessionRow,
+} from '@yaks/platform/browser-session-rows'
+export {
+  type BrowserSession,
+  ended,
+  prior,
+  sessionRow,
+  type SessionSeed,
+} from '@yaks/platform/browser-session-rows'
+
 import { placeOf, type Whereabouts } from '@yaks/platform/place'
 import { type Directory, directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Claims } from '@yaks/platform/token'
-import type { Bundle } from '@yaks/graph'
-import { background, caught } from '@yaks/workerd/defects'
 
-export type BrowserSession = {
-  eid: string
-  person: string
-  via: string
-  until: string
-  agent: string
-  /** Where its network placed it, when it said. */
-  place?: string
-  /** When it signed in. */
-  at?: string
-}
-export type SessionSeed = Omit<BrowserSession, 'person' | 'at'>
+import { background, caught } from '@yaks/workerd/defects'
 
 /** What a request says of the browser that sent it. */
 export let seen = (req: Request & { cf?: Whereabouts }) => ({
   agent: (req.headers.get('user-agent') ?? 'Browser').slice(0, 300),
   place: placeOf(req.cf ?? {}),
 })
-
-export let sessionRow = (seed: SessionSeed, person: string): Bundle => ({
-  entity: { eid: seed.eid },
-  browser_session: {
-    person,
-    via: instrumentEid(seed.via),
-    until: seed.until,
-    agent: seed.agent,
-    ...seed.place ? { place: seed.place } : {},
-  },
-})
-
-/** Old cookies and page tokens find the same session before they name a row. */
-export let prior = (person: string, via: string) =>
-  identityEid('browser_session', [person, instrumentEid(via)])
 
 export let sessionId = (claims: Claims & { via: string }) =>
   claims.session ?? prior(claims.person, claims.via)
@@ -112,32 +97,11 @@ export let keep = async (
   })
 }
 
-/** Keep the cancellation until every pre-migration copy could have expired. */
-let ending = (session: BrowserSession): Bundle[] => {
-  let ids = new Set([session.eid, prior(session.person, session.via)])
-  return [...ids].map((eid) => ({
-    entity: { eid },
-    browser_session: {
-      person: session.person,
-      via: session.via,
-      until: session.until,
-      agent: session.agent,
-    },
-    cancelled: {},
-  }))
-}
-
 export let end = (env: Env, session: BrowserSession) =>
   directoryAt(env).stamp({ entities: ending(session) })
 
 export let browsers = (env: Env, person: string) =>
   directoryAt(env).browserSessions(person)
-
-/** Cancel every held browser and all rowless legacy copies in one write. */
-export let ended = (person: string, all: BrowserSession[]): Bundle[] => [
-  { entity: { eid: person }, sessions_ended: {} },
-  ...all.flatMap(ending),
-]
 
 export let endAll = async (env: Env, person: string) => {
   await directoryAt(env).stamp({

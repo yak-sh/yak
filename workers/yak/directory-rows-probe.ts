@@ -1,4 +1,5 @@
 import { type Row } from '@yaks/platform/directory-row'
+import { directoryDelivery } from './directory-delivery.ts'
 import { trashDoor } from './graph-trash.ts'
 // Directory decisions over rows in memory. App Stores stay behind their own
 // namespace, so a test of a route need not install the platform's Store.
@@ -22,10 +23,10 @@ import { plugins as trash } from '@yaks/platform/trash-graph'
 import { plugins as meter } from '@yaks/platform/meter-graph'
 import { plugins as trials } from '@yaks/platform/plan-trial-graph'
 import { pageWhereabouts } from '@yaks/notify/whereabouts'
-import { plugins as signin } from './facets/signin-graph.ts'
-import { plugins as owning } from './facets/directory-graph.ts'
+import { plugins as signin } from '@yaks/platform/signin-graph'
+import { plugins as owning } from '@yaks/platform/directory-graph'
 import { vaultOf } from '@yaks/platform/vault'
-import type { Options } from './facets/store.ts'
+import { bare } from '@yaks/platform/lent'
 import { ram } from '@yaks/ram'
 import { directoryComputed } from '@yaks/platform/directory-derived'
 import { refusal } from '@yaks/api'
@@ -79,7 +80,7 @@ export let rows = (
   g.use(
     secrets(vaultOf(env), (rows) => g.apply(rows, { trusted: true }), vocab),
   )
-  let options = { store: { meta: false } } as Options
+  let options = { store: bare(PLATFORM_STORE, {}) }
   for (
     let plugin of [
       ...trash(undefined, options),
@@ -88,9 +89,13 @@ export let rows = (
       // The directory's own, which tells a space's Operator of its seats
       // through whatever BUILDER the env holds when it commits.
       ...owning(undefined, {
-        store: { meta: true, env, now: () => env.CLOCK?.now() ?? Date.now() },
-      } as Options),
-      ...signin(undefined, { store: { now: () => Date.now() } } as Options),
+        store: {
+          ...options.store,
+          directory: directoryDelivery(env),
+          now: () => env.CLOCK?.now() ?? Date.now(),
+        },
+      }),
+      ...signin(undefined, options),
     ]
   ) g.use(plugin)
   let failures: unknown[] = []

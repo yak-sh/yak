@@ -1,7 +1,7 @@
 // Directory reads through its cache and the serving app roster that must be
 // fresh and coherent across apps in one request.
 import type { Row } from '@yaks/platform/directory-row'
-import type { Options } from './facets/store.ts'
+import { bare } from '@yaks/platform/lent'
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
@@ -11,7 +11,7 @@ import { ram } from '@yaks/ram'
 import { matcher, rows as projected } from '@yaks/match'
 import type { Bundle, Taken, Tx } from '@yaks/graph'
 import { platformVocab } from './vocab.ts'
-import { plugins } from './facets/directory-graph.ts'
+import { plugins } from '@yaks/platform/directory-graph'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -676,7 +676,7 @@ let held = () => {
   }
   // A request the directory decides inside the write (`$own`) is decided by
   // its own hook, over these rows.
-  let decides = plugins(undefined, { store: {} } as Options)
+  let decides = plugins(undefined, { store: bare(PLATFORM_STORE, {}) })
     .find((plugin) => plugin.requests?.includes('$own'))!
   let tx = { read: (q: string) => answer(`?q=${encodeURIComponent(q)}`) }
   let apply = async (body: string) => {
@@ -865,7 +865,7 @@ test('signing in asks the directory a bounded number of questions', async () => 
   // (a seat from before `member.own` is marked at the space their address
   // names), the write that mints their space, which reads whether its address
   // is free and still redirects for a space that left it (D-131924) where it
-  // writes (facets/directory-graph.ts), and their seat read back afterwards.
+  // writes (@yaks/platform/directory-graph), and their seat read back afterwards.
   let them = crypto.randomUUID()
   m.put(them, { person: {}, email: { address: 'dana@yaks.app' } })
   m.hops.length = 0

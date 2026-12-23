@@ -1,7 +1,9 @@
+import { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
+export { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
 // The directory's owner seats are the authority for softphone sign-ins.
 // The carrier keeps the passwords. Only the signed-in reveal page reads them.
 import { type Row } from '@yaks/platform/directory-row'
-import { type Bundle, token } from '@yaks/graph'
+import { token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Login, Voice, Ways } from '@yaks/phone'
@@ -14,11 +16,6 @@ import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { spaceNow } from './model-spend.ts'
 import { phoneNamed } from './phones.ts'
-
-export let ownerSeats = (space: string) =>
-  q`.member.space=${space}&.member.role=owner&?created&.order=created.at`
-
-export let legacySeat = (rows: Bundle[]) => rows[0]?.entity.eid ?? ''
 
 export let voiceOf = (trashed: boolean, space: Space, now: Date): Ways => {
   let open = !trashed && !space.trashed

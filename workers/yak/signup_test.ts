@@ -164,7 +164,7 @@ for (
   )
 }
 // The Operators the letters made, beside the platform's own space's, which a
-// seat written there tells (facets/directory-graph.ts `seatsHeard`).
+// seat written there tells (@yaks/platform/directory-graph `seatsHeard`).
 let platformSpace = (await dir.space(META.space))?.eid
 let operators = [...services.keys()].filter((s) => s != platformSpace).length
 let danaInvited = await dir.referral(person)

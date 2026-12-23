@@ -3,8 +3,21 @@ import { after } from '@yaks/fp'
 import { type Bundle, dead, type Plugin } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { line } from '@yaks/query'
-import { idOf } from '@yaks/platform/listing'
-import { referenced } from './file-retirement.ts'
+import { idOf } from './listing.ts'
+import { addressed } from './versions.ts'
+
+/** Hashes in a written row or release manifest, including the file replaced. */
+export let referenced = (row: Bundle): string[] => {
+  let write = row.written as { sha?: string; was?: string } | undefined
+  let deploy = row.deploy as { files?: string } | undefined
+  return [
+    write?.sha,
+    write?.was,
+    ...Object.values(JSON.parse(deploy?.files ?? '{}')),
+  ]
+    .filter((sha): sha is string => typeof sha == 'string' && !!sha)
+    .map(addressed)
+}
 
 export let reclaimFiles = (): Plugin => ({
   name: 'yak/file-retirement',
