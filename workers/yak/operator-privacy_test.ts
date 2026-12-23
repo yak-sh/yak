@@ -156,7 +156,7 @@ test('a repair request stays with the Operator even when the member owns the ses
   let listed = await read(ada, 'work')
   assertEquals(JSON.stringify(listed.body).includes(repair), false)
   assertEquals((await read(ada, 'conversation', { open: repair })).status, 404)
-  assertEquals((await read(ada, 'owns', { open: repair })).body.allowed, false)
+  assertEquals((await chatPage(env, at, who(ada), repair)).status, 404)
 })
 
 test('a derived conversation id does not override its stored owner or space', async () => {

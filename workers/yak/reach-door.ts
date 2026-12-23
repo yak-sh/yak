@@ -117,7 +117,6 @@ import { inReach } from './declared.ts'
 import {
   builderOf,
   carried,
-  operatorDoor,
   seated,
   settingsAt,
   SPACE,
@@ -441,16 +440,8 @@ export let reachDoor = async (
       }
       let seat = await seatIn(link.space)
       if (!seat) return absent()
-      let space = seat.space
-      let { allowed } = await operatorDoor(
-        env,
-        space,
-        { ...who, role: seat.role },
-        'owns',
-        { open: link.task },
-      ) as { allowed: boolean }
-      if (!allowed) return absent()
-      return go(chatPath(space.slug, link.task))
+      // The chat page answers 404 for a conversation that is not theirs.
+      return go(chatPath(seat.space.slug, link.task))
     }
     if (door == '/query' && req.method == 'GET') {
       let q = new URL(req.url).searchParams
