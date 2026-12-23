@@ -431,6 +431,10 @@ equal(reply.cost, 0.03005)
 - **Settings** in `Request.input` are `size`, `quality`, `background`,
   `output_format`, `output_compression`, `moderation` and `complexity`. Anything
   else is refused as `bad_request`. One image is made.
+- **Retries.** A refusal that may pass (429, 5xx and capacity codes) is asked
+  again twice, after one second and then four, or longer where `Retry-After`
+  asks. A dropped connection is not, since its image may have been made, and
+  supplying `onSubmit` prevents every retry.
 - **Recovery.** The answer is saved as a media receipt before its bytes are
   stored, so `recover(call)` delivers it again without buying it twice.
 - **Quote.** `quote(req, remaining)` reserves twice what OpenAI's cost

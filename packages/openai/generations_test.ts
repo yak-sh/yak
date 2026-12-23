@@ -17,7 +17,12 @@ import {
   modelReads,
   type Request,
 } from '@yaks/model'
-import { imageCost, imageQuote, imageTokens } from './generations.ts'
+import {
+  generations,
+  imageCost,
+  imageQuote,
+  imageTokens,
+} from './generations.ts'
 import { providers } from './provider.ts'
 
 const png =
@@ -278,4 +283,82 @@ test('invalid references refuse before submission instead of generating without 
   let failure = await assertRejects(() => h.model(req), ModelError)
   assertEquals(failure.code, 'bad_request')
   assertEquals(h.sent.length, 0)
+})
+
+// The Image API answering each of `answers` in turn, then images, on a clock
+// that jumps to the end of every wait.
+let refusing = async (
+  answers: (() => Response)[],
+  extra: Partial<Request> = {},
+) => {
+  let now = 0, sent: { at: number; body: string }[] = []
+  let model = generations({
+    clock: {
+      now: () => now,
+      after: (ms, wake) => {
+        now += ms
+        wake()
+        return () => {}
+      },
+    },
+    credential: () => Promise.resolve({ token: 'k', base: 'https://o.test' }),
+    fetch: async (url, init) => {
+      let body = await new globalThis.Request(url, init).text()
+      sent.push({ at: now, body })
+      return (answers[sent.length - 1] ?? ok)()
+    },
+    media: {
+      store: (bytes, media_type) =>
+        Promise.resolve({ address: 'a1', media_type, size: bytes.length }),
+    },
+  })
+  let req = ask('gpt-image-2.6-flare')
+  let got = await model({ ...req, ...extra }).catch((e) => e as ModelError)
+  return { got, sent, at: sent.map((s) => s.at) }
+}
+let failing = (status: number, error = {}, headers = {}) => () =>
+  Response.json({ error }, { status, headers })
+
+test('a refusal that may pass is asked again, its references sent whole', async () => {
+  let broken = failing(500, { type: 'server_error', message: 'Sorry' })
+  let image = {
+    kind: 'image' as const,
+    mediaType: 'image/png',
+    label: 'Sheet',
+    bytes: Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
+  }
+  let items = [image, ...ask('').items]
+  let { got, sent, at } = await refusing([broken, broken], { items })
+  assert(!(got instanceof Error))
+  assertEquals(at, [0, 1000, 5000])
+  let sizes = sent.map((s) => s.body.length)
+  assert(sizes[0] > 0)
+  assertEquals(sizes, [sizes[0], sizes[0], sizes[0]])
+
+  let slow = failing(429, {}, { 'retry-after': '20' })
+  assertEquals((await refusing([slow])).at, [0, 20_000])
+})
+
+test('a refusal that stays, or that a caller guards, is thrown', async () => {
+  let broken = failing(500, { message: 'Sorry' })
+  let out = await refusing([broken, broken, broken])
+  assertEquals(out.at.length, 3)
+  assert(out.got instanceof ModelError)
+  assertEquals([out.got.code, out.got.retry], ['http_500', { after: 0 }])
+
+  let guarded = await refusing([broken], {
+    onSubmit: () => Promise.resolve(),
+  })
+  assert(guarded.got instanceof ModelError)
+  assertEquals(guarded.at, [0])
+
+  let quota = await refusing([failing(429, { code: 'insufficient_quota' })])
+  assert(quota.got instanceof ModelError)
+  assertEquals([quota.at, quota.got.retry], [[0], undefined])
+
+  let dropped = await refusing([() => {
+    throw new TypeError('reset')
+  }])
+  assert(dropped.got instanceof ModelError)
+  assertEquals([dropped.at, dropped.got.code], [[0], 'transport'])
 })

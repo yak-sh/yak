@@ -17,8 +17,10 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
+import { type Clock, sleep, system } from '@yaks/fp'
 import { encode, fixed, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { CODEX, type Credential } from './credential.ts'
+import { backoff, transient, waitOf } from './retry.ts'
 
 // Each family's output tokens per quality at a square of 2,000,000 pixels'
 // weight, and GPT Image 2.6's own scale on them: OpenAI's cost calculator
@@ -30,6 +32,8 @@ let PRICE: Price = { input: 5, image_input: 8, output: 30 }
 // The largest image either family makes: 8,294,400 pixels, square.
 let LARGEST = 2880
 let FORMATS = ['png', 'jpeg', 'webp']
+// How often a refusal that may pass is asked again.
+let RETRIES = 2
 let MAX_REFERENCE = 14 * 1024 * 1024
 let OPTIONS = [
   'size',
@@ -260,6 +264,8 @@ export type Generations = {
   fetch?: typeof fetch
   media?: MediaStore
   receipts?: MediaReceipts
+  /** the time a retry's wait keeps; default the runtime's */
+  clock?: Clock
 }
 
 type Answer = {
@@ -293,7 +299,9 @@ let deliver = async (
   }
 }
 
-type Refusal = { error?: { code?: string; param?: string; message?: string } }
+type Refusal = {
+  error?: { code?: string; type?: string; param?: string; message?: string }
+}
 
 /** OpenAI's refusal in its own words: the status, its code, the parameter it
  * names and its message, so a caller can fix its request. */
@@ -308,6 +316,75 @@ let refusal = (status: number, body: unknown) => {
  * its references, and `req.input` its settings. The answer is kept as a private
  * receipt before its bytes are stored, so a stored image is never bought twice. */
 export let generations = (options: Generations) => {
+  // One POST, its upload built afresh since a sent stream is spent.
+  let post = async (
+    req: Request,
+    body: Record<string, unknown>,
+    images: ReturnType<typeof references>,
+    credential: Credential,
+  ): Promise<Response> => {
+    let upload = images.length ? edits(body, images) : undefined
+    let init = {
+      method: 'POST',
+      headers: {
+        ...options.headers,
+        ...credential.token
+          ? { authorization: 'Bearer ' + credential.token }
+          : {},
+        'content-type': upload?.type ?? 'application/json',
+      },
+      body: upload?.body ?? JSON.stringify(body),
+      ...upload ? { duplex: 'half' as const, redirect: 'manual' as const } : {},
+      signal: req.signal,
+    }
+    try {
+      return await (options.fetch ?? fetch)(
+        credential.base +
+          (upload ? '/images/edits' : '/images/generations'),
+        init,
+      )
+    } catch (error) {
+      if (req.signal?.aborted) throw error
+      throw new ModelError('transport', 'OpenAI image connection failed')
+    } finally {
+      await upload?.cancel()
+    }
+  }
+  // The answer to a request, asked again where OpenAI refused it for a reason
+  // that may pass: a refusal made no image. A dropped connection may have made
+  // one, so it is not repeated, nor is a submission its caller guards.
+  let answered = async (
+    ...asked: Parameters<typeof post>
+  ): Promise<Response> => {
+    let [req] = asked
+    let clock = options.clock ?? system
+    for (let failures = 0;; failures++) {
+      let res = await post(...asked)
+      if (res.ok) return res
+      let { status } = res
+      let said = await res.json().catch(() => undefined)
+      let { code, type, message } = (said as Refusal)?.error ?? {}
+      let passes = transient({
+        kind: 'http_' + status,
+        status,
+        code: code ?? type,
+      })
+      let after = waitOf(
+        res.headers.get('retry-after'),
+        message ?? '',
+        clock.now(),
+      )
+      if (!passes || req.onSubmit || failures >= RETRIES) {
+        throw new ModelError(
+          status == 400 ? 'bad_request' : 'http_' + status,
+          refusal(status, said),
+          passes ? { after } : undefined,
+        )
+      }
+      await sleep(Math.max(backoff(failures), after), req.signal, clock)
+      req.signal?.throwIfAborted()
+    }
+  }
   let ask = async (req: Request): Promise<Reply> => {
     if (!options.media) {
       throw new ModelError(
@@ -334,40 +411,7 @@ export let generations = (options: Generations) => {
     }
     await mediaRoom(options.media)
     await submitted(req)
-    let upload = images.length ? edits(body, images) : undefined
-    let init = {
-      method: 'POST',
-      headers: {
-        ...options.headers,
-        ...credential.token
-          ? { authorization: 'Bearer ' + credential.token }
-          : {},
-        'content-type': upload?.type ?? 'application/json',
-      },
-      body: upload?.body ?? JSON.stringify(body),
-      ...upload ? { duplex: 'half' as const, redirect: 'manual' as const } : {},
-      signal: req.signal,
-    }
-    let res: Response
-    try {
-      res = await (options.fetch ?? fetch)(
-        credential.base +
-          (upload ? '/images/edits' : '/images/generations'),
-        init,
-      )
-    } catch (error) {
-      if (req.signal?.aborted) throw error
-      throw new ModelError('transport', 'OpenAI image connection failed')
-    } finally {
-      await upload?.cancel()
-    }
-    if (!res.ok) {
-      throw new ModelError(
-        res.status == 400 ? 'bad_request' : 'http_' + res.status,
-        refusal(res.status, await res.json().catch(() => undefined)),
-        res.status == 429 || res.status >= 500 ? { after: 0 } : undefined,
-      )
-    }
+    let res = await answered(req, body, images, credential)
     let answer = await res.json() as Answer
     let id = req.call ?? crypto.randomUUID()
     await acknowledged(req, { openai: { response_id: id } })

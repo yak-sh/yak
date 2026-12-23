@@ -5,6 +5,7 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import { CODEX, type Credential as ProviderCredential } from './credential.ts'
 import { jsonFrames } from '@yaks/model/sse'
 import { STALL_TIMEOUT, watchdog } from '@yaks/model/stall'
+import { backoff, limited, transient, waitOf } from './retry.ts'
 import { responsesSocket } from './socket.ts'
 
 /** A bearer; omitted base uses the public API (or the transport's base). */
@@ -206,81 +207,6 @@ let fault = (
   fields: Omit<ResponseFault, keyof Error> = {},
 ): ResponseError => Object.assign(new ResponseError(kind, message), fields)
 
-// Capacity is answered as a code at least as often as a status: a 200 stream
-// can end in `response.failed` carrying error.code=server_is_overloaded, and a
-// refusal body can name server_error with no 5xx of its own. Both are the
-// backend asking us to come back, so they retry like a dropped connection.
-let busy = new Set([
-  'server_is_overloaded',
-  'server_error',
-  'overloaded',
-  'overloaded_error',
-  'rate_limit_exceeded',
-])
-
-// A spent allowance also answers 429, but it is the provider's no: the Codex
-// backend's plan window, the API's billing quota and a project's spend limit
-// stay spent for hours, so asking again in seconds meets the same limit. A
-// request the model cannot take (too long, malformed, refused) fails the same
-// way however often it is sent.
-let spent = new Set([
-  'usage_limit_reached',
-  'insufficient_quota',
-  'project_spend_limit_exceeded',
-  'billing_hard_limit_reached',
-])
-let final = new Set([
-  ...spent,
-  'usage_not_included',
-  'context_length_exceeded',
-  'invalid_prompt',
-  'invalid_request_error',
-])
-
-// Final provider failures and malformed events are not network failures.
-// A stall is a network failure: a connection that was established and then went
-// silent told us nothing about this request, so the next attempt starts as
-// cleanly as it would after a dropped connection
-// (T-37332 — two stalls ended a session that had retries left). A stream that
-// ends in `response.failed` or an `error` event is the provider failing this
-// request — the Codex backend says `unknown` or `server_error` — and is asked
-// again unless its code says the request itself cannot succeed, as the Codex
-// CLI does (T-62140).
-let transient = (error: ResponseError) =>
-  !(error.code != null && final.has(error.code)) && (
-    error.kind == 'transport' || error.kind == 'disconnected' ||
-    error.kind == 'stalled' || error.kind == 'failed' ||
-    error.kind == 'error' ||
-    error.kind == 'no_stream' || error.status == 429 ||
-    (error.status != null && error.status >= 500 && error.status < 600) ||
-    (error.code != null && busy.has(error.code))
-  )
-
-// A rate limit: a request refused for coming too fast, which passes, unlike a
-// spent allowance, which does not.
-let limited = (status?: number, code?: string) =>
-  !(code != null && spent.has(code)) &&
-  (status == 429 || code == 'rate_limit_exceeded')
-
-// The wait a rate limit asks for in its prose: "Please try again in 1.898s".
-let waitIn = (text: string) => {
-  let m = /try again in\s*(\d+(?:\.\d+)?)\s*(ms|s|seconds?)\b/i.exec(text)
-  return m ? Number(m[1]) * (m[2].toLowerCase() == 'ms' ? 1 : 1000) : 0
-}
-
-/** How long the provider asked to wait before the next attempt, in
- * milliseconds, up to a minute, as of `now`: a Retry-After header, or a rate
- * limit's "try again in". */
-let waitOf = (kept: RateLimits, text: string, now: number) => {
-  let value = kept['retry-after']
-  let ms = !value
-    ? waitIn(text)
-    : /^\d+(\.\d+)?$/.test(value)
-    ? Number(value) * 1000
-    : Date.parse(value) - now
-  return Number.isFinite(ms) ? Math.min(60_000, Math.max(0, ms)) : 0
-}
-
 // A failure's line, in the provider's own words: what ended the request, then
 // its code and its message, and for a rate limit (`limit`, the wait it asked
 // for) that it is one.
@@ -295,7 +221,7 @@ let said = (what: string, detail: (string | undefined)[], limit?: number) => {
 }
 
 // Stop is prompt even during backoff, and never starts another HTTP attempt.
-let backoff = (
+let waiting = (
   ms: number,
   clock: Clock,
   signal?: AbortSignal,
@@ -555,7 +481,7 @@ let terminal = async (
     let answered = frame?.response
     let used = record(answered) ? answered.usage : frame?.usage
     let kept = limits(headers)
-    let wait = waitOf(kept, reason ?? '', clock.now())
+    let wait = waitOf(kept['retry-after'], reason ?? '', clock.now())
     let rate = limited(200, code) ? wait : undefined
     return fault(kind, said(kind, [code, reason], rate), {
       ...typeof frame?.status == 'number' ? { status: frame.status } : {},
@@ -926,7 +852,7 @@ export let transport = (options: ResponseOptions): {
             }
           }
           let kept = limits(response.headers)
-          let wait = waitOf(kept, reason ?? '', clock.now())
+          let wait = waitOf(kept['retry-after'], reason ?? '', clock.now())
           let rate = limited(status, code) ? wait : undefined
           throw fault(
             `http_${status}`,
@@ -975,11 +901,11 @@ export let transport = (options: ResponseOptions): {
         // correlation id; only a complete exchange may reach the runner.
         dog.close()
         let wait = Math.max(
-          Math.min(1000 * 4 ** failures++, 60_000),
+          backoff(failures++),
           fail.wait,
         )
         waited += wait
-        await backoff(wait, clock, run.signal, options.pause)
+        await waiting(wait, clock, run.signal, options.pause)
       } finally {
         dog.close()
       }
