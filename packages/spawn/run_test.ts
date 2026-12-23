@@ -1181,11 +1181,14 @@ test('when no Claude account has room, Codex continues the same session from its
         await Deno.mkdir(`${codexHome}/sessions/2026/11/15`, {
           recursive: true,
         })
+        let started = Date.now()
+        await Deno.writeTextFile(`${dir}/S1.started`, String(started))
         await Deno.writeTextFile(
           `${codexHome}/sessions/2026/11/15/rollout-1-${codexThread}.jsonl`,
           [[10, 1], [20, 2]].map(([input_tokens, output_tokens], i) =>
             JSON.stringify({
               type: 'token_usage_record',
+              timestamp: new Date(started + i).toISOString(),
               payload: {
                 response_id: `r${i}`,
                 usage: { input_tokens, output_tokens },

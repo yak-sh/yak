@@ -196,6 +196,7 @@ let codexUsage = (raw: unknown): Comps => {
     count(u.output_tokens),
     count(u.cached_input_tokens),
     {
+      total_tokens: count(u.total_tokens),
       cache_write_tokens: count(u.cache_write_input_tokens),
       reasoning_tokens: count(u.reasoning_output_tokens),
     },
@@ -488,7 +489,7 @@ export let codex: Reader = (e) => {
       result(it.id, answered(it), failed(it)),
     ]
     : e.type == 'turn.completed'
-    ? [{ stop: {}, ...codexUsage(e.usage) }]
+    ? [{ stop: {} }]
     : e.type == 'turn.failed'
     ? [{
       refusal: { code: turnFailed(str(obj(e.error).message)) },
@@ -793,6 +794,15 @@ let rolloutItem = (it: Event): Comps[] =>
     ? [result(it.call_id, rolloutText(it.output), false)]
     : []
 
+// Only `usage` belongs to the named response. The adjacent turn and
+// thread counters are aggregates, even on the first exec of a thread.
+let codexRequest = (raw: unknown, id: string, model: string): Comps[] => {
+  let used = codexUsage(raw)
+  return id && used.usage
+    ? [{ ask: { id, ...(model ? { to: model } : {}) }, ...used }]
+    : []
+}
+
 /** Codex's on-disk rollout format. Read messages from response_item so the
  * event_msg mirrors never duplicate them. A using names the CLI runner and
  * model; the importer resolves those names into graph identities. */
@@ -816,12 +826,7 @@ export let codexRollout: Reader = (e) => {
     : e.type == 'event_msg' && it.type == 'turn_aborted'
     ? [{ stop: {} }]
     : e.type == 'token_usage_record'
-    ? Object.keys(codexUsage(it.usage)).length
-      ? [{
-        ask: { id: str(it.response_id) || str(it.turn_id) },
-        ...codexUsage(it.usage),
-      }]
-      : []
+    ? codexRequest(it.usage, str(it.response_id), str(it.model))
     : e.type == 'compacted'
     ? said(str(it.message), { checkpoint: {}, notice: {} })
     : []
@@ -1013,5 +1018,36 @@ export let antigravity: Reader = (e) => {
       ? [{ using: { provider: 'antigravity' }, notice: {} }, ...entries]
       : entries,
     ...(str(e.created_at) ? { at: str(e.created_at) } : {}),
+  }
+}
+
+/** Read a rollout in order. Older Codex releases have only `token_count`.
+ * Their rate-limit samples repeat the cumulative counter; only a changed
+ * total with positive last-call counts describes another model request. */
+export let codexRolloutReader = (): Reader => {
+  let named = false, previous: number | undefined, model = '', turn = ''
+  return (e) => {
+    let said = codexRollout(e)
+    let p = obj(e.payload)
+    if (e.type == 'turn_context') model = str(p.model)
+    if (e.type == 'token_usage_record') named ||= said.entries.length > 0
+    if (e.type != 'event_msg') return said
+    if (p.type == 'task_started') turn = str(p.turn_id)
+    if (p.type != 'token_count') return said
+    let info = obj(p.info)
+    let total = count(obj(info.total_token_usage).total_tokens)
+    let was = previous
+    previous = total ?? previous
+    let last = obj(info.last_token_usage)
+    if (
+      named || total == null || was == total ||
+      !(Number(last.input_tokens) > 0 || Number(last.output_tokens) > 0)
+    ) {
+      return said
+    }
+    return {
+      ...said,
+      entries: codexRequest(last, `codex ${turn} ${said.at ?? total}`, model),
+    }
   }
 }

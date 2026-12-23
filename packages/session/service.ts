@@ -53,7 +53,7 @@ import {
   accounted,
   antigravity,
   claude,
-  codexRollout,
+  codexRolloutReader,
   grok,
   type Reader,
   subagent,
@@ -86,6 +86,7 @@ import {
   transcriptsOf,
   versionOf,
 } from './files.ts'
+export { codexRequests } from './codex-usage.ts'
 export {
   type Found,
   held,
@@ -339,29 +340,35 @@ let opened = async (
   })
 }
 
-// How a transcript's lines read: a subagent's are all side conversations.
-let format = (f: Found, t: Pick<Tail, 'operator'> = {}): Reader =>
-  f.runner == 'grok'
-    ? accounted(grok, f.account)
-    : f.runner == 'antigravity'
-    ? accounted(antigravity, f.account)
-    : f.runner == 'codex'
-    ? (e: Parameters<typeof codexRollout>[0]) => {
-      let said = accounted(codexRollout, f.account)(e)
-      if (
-        e.type == 'session_meta' &&
-        (e.payload as { id?: string })?.id != f.id
-      ) return { entries: [] }
-      if (f.parent || t.operator === false) {
-        said.entries = said.entries.map((c) =>
-          c.content && !c.output && !c.result ? { ...c, notice: {} } : c
-        )
-      }
-      return said
+// A rollout reader belongs to one tail, including across bounded pulls.
+let rolloutReaders = new WeakMap<Tail, Reader>()
+
+let rollout = (f: Found, t?: Pick<Tail, 'operator'>): Reader => {
+  let read = accounted(codexRolloutReader(), f.account)
+  return (e) => {
+    if (
+      e.type == 'session_meta' &&
+      (e.payload as { id?: string })?.id != f.id
+    ) return { entries: [] }
+    let said = read(e)
+    if (f.parent || t?.operator === false) {
+      said.entries = said.entries.map((c) =>
+        c.content && !c.output && !c.result ? { ...c, notice: {} } : c
+      )
     }
-    : f.parent
-    ? subagent
-    : claude
+    return said
+  }
+}
+
+let format = (f: Found, t?: Tail): Reader => {
+  if (f.runner == 'grok') return accounted(grok, f.account)
+  if (f.runner == 'antigravity') return accounted(antigravity, f.account)
+  if (f.runner != 'codex') return f.parent ? subagent : claude
+  if (!t) return rollout(f)
+  let read = rolloutReaders.get(t) ?? rollout(f, t)
+  rolloutReaders.set(t, read)
+  return read
+}
 
 let stat = async (path: string) => {
   try {
@@ -584,14 +591,16 @@ let STRIPPED = [
   'refusal',
   'exception',
   'stop',
-  'usage',
 ]
 let stripped = (g: Graph): Built => {
   let kept = STRIPPED.filter((c) => g.vocab.comp(c))
     .reduce<Built>((q, c) => line`${sub(q)}|.${c}`, line`!content`)
-  return g.vocab.comp('cost')
-    ? line`.lines&!using&!cost&(${sub(kept)})`
-    : line`.lines&!using&(${sub(kept)})`
+  let charges = g.vocab.comp('usage') ? line`!usage` : line``
+  let receipt = g.vocab.comp('ask') ? line`(!stop | !ask.through)` : line``
+  let cost = g.vocab.comp('cost') ? line`!cost` : line``
+  return line`.lines !using ${sub(cost)} ${sub(charges)} ${sub(receipt)} (${
+    sub(kept)
+  })`
 }
 
 /**
@@ -922,7 +931,7 @@ export let recounted = async (
     wrote += await recount(
       g,
       f.path,
-      format(f, { operator }),
+      f.runner == 'codex' ? rollout(f, { operator }) : format(f),
       { session: String(session), person: o.person, signal: o.signal },
     )
   }
@@ -950,6 +959,7 @@ export let kept = async (
       .map((f): [string, Copy] => [f.id, {
         path: f.path,
         read: format(f),
+        runner: f.runner,
         ...f.path.endsWith('.zst')
           ? { stream: (signal) => archive(f.path, signal) }
           : {},
@@ -962,6 +972,7 @@ export type Copy = {
   path: string
   read: Reader
   stream?: (signal?: AbortSignal) => Chunks
+  runner?: Found['runner']
 }
 
 // What each request of the graph's own sessions carried (./parts.ts), walked

@@ -98,7 +98,7 @@ import {
   signingIn,
 } from '@yaks/model'
 import { cached } from '@yaks/session/usage'
-import { kept } from '@yaks/session/service'
+import { codexRequests, kept } from '@yaks/session/service'
 import {
   clean,
   EXIT,
@@ -578,7 +578,9 @@ let answering = (read: Reader, ask: Comp): Reader => (e) => {
   return {
     ...said,
     entries: said.entries.map((c) =>
-      c.usage ? { ...c, ask: { ...ask, ...c.ask } } : c
+      c.usage || c.stop && e.type == 'turn.completed'
+        ? { ...c, ask: { ...ask, ...c.ask } }
+        : c
     ),
   }
 }
@@ -667,7 +669,7 @@ export let follow = async (
         // once each pull files from under the other.
         let watcher = proc(now)?.watcher
         if (watcher != null && watcher != selfEid()) return
-        await rolloutRequests(g, session, o).catch(told(o))
+        await countCodex(g, session, o, run.through)
         let well = await finish(g, session, o, run.through)
         if (well != null) {
           let reboot = comp(now, EXIT)?.reason == 'reboot'
@@ -692,56 +694,50 @@ type Used = { window: number; used: number; resets?: string; model?: string }
 // The rollout file of each Codex thread a run is on, once found.
 let rolloutOf = new Map<string, string>()
 
-// The rollout Codex keeps of the thread a session is on, in its home `dir`.
-let rolloutFor = async (
-  g: Graph,
-  session: string,
-  dir: string,
-): Promise<string | undefined> => {
-  let thread = comp((await g.get([session], [SESSION]))[0], SESSION)?.id
-  if (typeof thread != 'string') return
-  let path = rolloutOf.get(thread) ??
+let rolloutPath = async (thread: string, dir: string) => {
+  let key = `${dir}:${thread}`
+  let path = rolloutOf.get(key) ??
     (await rollouts(transcriptsOf({ runner: 'codex', dir })))
       .find((f) => f.id == thread)?.path
-  if (path) rolloutOf.set(thread, path)
+  if (path && !path.endsWith('.zst')) rolloutOf.set(key, path)
   return path
 }
 
-// Codex ends each run's stream with the usage of its whole thread so far, so
-// a thread's runs added together count its first requests once a run. Its
-// rollout holds each request's own usage: once a run is over its requests are
-// counted from there, which takes the totals off the runs' endings.
-let rolloutRequests = async (
+// Read after the process closes its rollout, before the next attempt starts.
+// The thread includes earlier attempts, so begin at this process's launch.
+let countCodex = async (
   g: Graph,
   session: string,
   o: Opts,
-): Promise<void> => {
+  through?: string,
+) => {
   let job = await launchedJob(g, session)
+  if (job?.speaks != 'codex' || job.recorded) return
   let adapter = adapterOf(job, o)
-  if (!job || job.recorded || adapter?.account != 'codex') return
-  let env = runEnv(adapter, job, o)
-  let dir = signedIn('codex', { get: (name) => env[name] })
-  let path = dir && await rolloutFor(g, session, dir)
-  if (!dir || !path) return
-  await recount(
-    g,
-    path,
-    accounted(metered(codexRollout, job), accountEid(dir)),
-    { session, signal: o.signal },
-  )
+  let dir = adapter && loginOf(adapter, job, o)
+  let thread = comp((await g.get([session], [SESSION]))[0], SESSION)?.id
+  let started = Number(await text(paths(session, o).started))
+  if (!dir || typeof thread != 'string' || !(started > 0)) return
+  let path = await rolloutPath(thread, dir)
+  if (!path) return
+  await codexRequests(g, session, path, {
+    since: new Date(started).toISOString(),
+    signal: o.signal,
+    ask: { ...job.ask, ...(through ? { through } : {}) },
+  })
 }
 
-// Codex's CLI says its plan's limits only in the rollout it keeps of the
-// thread, never on the stream a run prints, so a Codex run's newest reading
-// is read from there and kept as its account's.
+// Codex reports its plan's limits in the rollout, not on stdout.
 let rolloutLimits = async (
   g: Graph,
   session: string,
   job: Asked,
   dir: string,
 ): Promise<void> => {
-  let path = await rolloutFor(g, session, dir)
-  if (!path) return
+  let thread = comp((await g.get([session], [SESSION]))[0], SESSION)?.id
+  if (typeof thread != 'string') return
+  let path = await rolloutPath(thread, dir)
+  if (!path || path.endsWith('.zst')) return
   let text = disk.tailTextSync(path, 256 * 1024)?.text ?? ''
   let read = accounted(metered(codexRollout, job), accountEid(dir))
   for (let l of text.split('\n').reverse()) {
@@ -1867,6 +1863,11 @@ export let recounted = async (
     if (o.signal?.aborted) break
     let session = b.entity.eid
     let copy = copies.get(String(comp(b, SESSION)?.id ?? session))
+    // Codex requests are read at the boundary of each managed attempt.
+    // Recounting its whole thread here would detach those request boundaries.
+    if (
+      copy?.runner == 'codex' || /^codex exec\b/.test(proc(b)?.command ?? '')
+    ) continue
     let log = copy ?? await own(g, session, o)
     if (!log || (await mtime(log.path) ?? 0) < after) continue
     wrote += await recount(g, log.path, log.read, {

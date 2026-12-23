@@ -255,7 +255,7 @@ test('codex: what it said, what it ran, and the turn it closed', () => {
     ],
     [
       { type: 'turn.completed', usage: { cached_input_tokens: 7 } },
-      [{ stop: {}, usage: { cached_tokens: 7 } }],
+      [{ stop: {} }],
     ],
     [
       { type: 'turn.failed', error: { message: 'nope' } },
