@@ -402,7 +402,8 @@ fills.
   removed, unless the domain names its nameservers by now, with `domain_zone`
   taken off its row and the space's owners told (`putAway`). Where the provider
   no longer has the zone, `domain_zone` comes off and the owners are told that
-  (`dropped`).
+  (`dropped`). Either way, hostnames still pending that nobody was asked to
+  prove are deleted with it; any other stays, and the note names it.
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
   rows `planned` gives: `www.<domain>` serving and the bare name sending to it.
   Where the account takes no more zones, the caller is told so and the host's

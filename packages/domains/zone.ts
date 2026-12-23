@@ -381,8 +381,17 @@ export let connected = async (
   }
 }
 
-/** A hostname of a connected domain, and the place it serves. */
-export type Served = { name: string; serves?: string | null }
+/** A hostname of a connected domain: its row, the place it serves, how far it
+ * has come, and the proof of ownership it was asked for (`verification`) or
+ * gave (`verified`). */
+export type Served = {
+  eid: string
+  name: string
+  serves?: string | null
+  stage?: string | null
+  verification?: { value?: string } | null
+  verified?: unknown
+}
 
 /** What looking after a connected domain reaches beyond preparing it. */
 export type SettlePorts = ZonePorts & {
@@ -516,26 +525,34 @@ export let checked = async (
 /** What a space's owners are told when a domain's setup is put away. */
 export type Note = { subject: string; body: string }
 
+// What a note says of the domain's hostnames: `left` names the ones that stay.
+let listed = (left: string[]) =>
+  left.length
+    ? `${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still on your ` +
+      'Domains page, where you can see what is needed there or remove ' +
+      `${left.length > 1 ? 'them' : 'it'}.`
+    : 'Nothing of that setup is left waiting on your Domains page.'
+
 /** The note for a domain whose nameservers never changed. */
-export let putAway = (domain: string): Note => ({
+export let putAway = (domain: string, left: string[]): Note => ({
   subject: `${domain} was not connected`,
   body: `We got ${domain} ready to move to us 25 days ago, and its ` +
     'nameservers have not been changed to ours, so we have put that setup ' +
-    `away. That changes nothing about ${domain}: it works as it did.\n\n` +
-    `To connect it, reply to this email or ask your Operator to connect ` +
-    `${domain} again.`,
+    `away. That changes nothing about ${domain}: it works as it did. ` +
+    `${listed(left)}\n\nTo connect it, reply to this email or ask your ` +
+    `Operator to connect ${domain} again.`,
 })
 
 /** The note for a domain whose zone the provider no longer has. A zone that
  * moved away and one never switched to are both dropped, and nothing here
  * tells them apart, so it says neither. */
-export let dropped = (domain: string): Note => ({
+export let dropped = (domain: string, left: string[]): Note => ({
   subject: `${domain} is no longer connected`,
   body: `The DNS setup we had for ${domain} is gone, so it is no longer ` +
     'connected. That usually follows a while without the domain using our ' +
-    'nameservers.\n\nTo connect it again, reply to this email or ask your ' +
-    `Operator to connect ${domain}. Set the nameservers you are given then, ` +
-    'which may not be the ones from before.',
+    `nameservers. ${listed(left)}\n\nTo connect it again, reply to this ` +
+    `email or ask your Operator to connect ${domain}. Set the nameservers ` +
+    'you are given then, which may not be the ones from before.',
 })
 
 /** Keep one connected domain with nobody looking, at `now` (ms): put its site
@@ -543,7 +560,10 @@ export let dropped = (domain: string): Note => ({
  * days for its nameservers is removed, unless the domain names them by now.
  * One that has been active is left for its provider to keep or drop. Once a
  * zone is gone, removed here or by its provider, take `domain_zone` off the
- * row and `tell` the space's owners. Answers what it did. */
+ * row and `tell` the space's owners. Where every hostname is still pending and
+ * none has been asked to prove it is theirs, they are only what
+ * {@link connected}'s caller wrote, so they are deleted too; otherwise they
+ * stay and the note names them. Answers what it did. */
 export let kept = async (
   p: SettlePorts & { tell: (space: string, note: Note) => Promise<void> },
   { eid, name, space }: { eid: string; name: string; space: string },
@@ -570,7 +590,16 @@ export let kept = async (
     if (named || ![0, 3].includes(ns.Status)) return 'waiting'
     await p.zones.remove(zone.id)
   }
-  await p.graph.apply([{ entity: { eid }, domain_zone: null }])
-  await p.tell(space, zone ? putAway(domain) : dropped(domain))
+  let hosts = await p.hosts(domain)
+  let unasked = hosts.every((h) =>
+    h.stage == 'pending' && !h.verified && !h.verification?.value
+  )
+  let gone = unasked ? hosts.map((h) => h.eid) : []
+  await p.graph.apply([
+    ...gone.includes(eid) ? [] : [{ entity: { eid }, domain_zone: null }],
+    ...gone.map((eid) => ({ entity: { eid }, tombstone: {} })),
+  ])
+  let left = unasked ? [] : hosts.map((h) => h.name)
+  await p.tell(space, (zone ? putAway : dropped)(domain, left))
   return 'removed'
 }

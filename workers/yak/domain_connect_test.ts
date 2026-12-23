@@ -18,8 +18,12 @@ import {
   zoneRecords,
   zoneState,
 } from './probe.ts'
+import { stamp } from './directory.ts'
+import type { Env } from './env.ts'
+import { derivedEid } from '@yaks/graph/identity'
 
-let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' })
+let env!: Env
+let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
 let slug = unique('zoned')
 let domain = `${slug}.com`
 let owner = await seed(k, [{ slug, apps: [] }])
@@ -52,6 +56,31 @@ await dnsNs(k, domain, 'ada.ns.cloudflare.com.')
 let live = await agent.tool('domain_status', { space: slug, hostname: domain })
 let written = (await zoneRecords(k)).filter((r) => r.includes(domain))
 let after = await pages()
+
+// A second domain nobody switches, found by the sweep past its 25 days.
+let idle = `${unique('idle')}.com`
+await dnsNs(k, idle, 'dns1.registrar-servers.com.')
+await agent.tool('domain_connect', { space: slug, hostname: idle })
+await zoneState(k, idle, {
+  created_on: new Date(Date.now() - 26 * 86_400_000).toISOString(),
+})
+await stamp(env, {
+  entities: [{
+    entity: { eid: derivedEid('domain zone sweep') },
+    sweep: { kind: 'domain_zones' },
+    fired: { at: new Date().toISOString() },
+  }],
+})
+await k.settled()
+let putAway = {
+  zone: await zoneState(k, idle),
+  hosts: (await k.dir.hosts({ eid: eids[slug] }))
+    .filter((h) => h.name.endsWith(idle)),
+}
+// And asks for it again, as the note says to.
+await agent.tool('domain_connect', { space: slug, hostname: idle })
+let again = (await k.dir.hosts({ eid: eids[slug] }))
+  .filter((h) => h.name.endsWith(idle)).map((h) => h.name).sort()
 
 test('connecting a domain answers its registrar and nameservers, and copies its mail', () => {
   ok(connect.includes('Registrar: namecheap, inc.'), connect)
@@ -131,6 +160,14 @@ test('once live, the domain is one done step and its rows ask for nothing', () =
     after.domains.map((d) => [d.name, d.stage, d.records]),
     [[domain, 'active', undefined]],
   )
+})
+
+test('a setup put away leaves no zone and no hostname waiting', () => {
+  equal(putAway, { zone: null, hosts: [] })
+})
+
+test('a setup put away can be connected again', () => {
+  equal(again, [idle, `www.${idle}`])
 })
 
 test('detaching leaves the zone, and the domain is no longer connected', async () => {

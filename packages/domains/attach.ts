@@ -132,7 +132,7 @@ export type Attached = {
   stage: string | null
   /** the ownership challenge its custom hostname was given; a name never given
    * one has none */
-  verification?: Partial<Rec> | null
+  verification?: { value?: string } | null
   trashed?: unknown
   mail: MailDomain | null
 }

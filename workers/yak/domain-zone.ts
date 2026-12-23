@@ -142,13 +142,25 @@ export let connecting = (
   hosts: async (domain) =>
     (await Promise.all(
       [domain, `www.${domain}`].map((n) =>
-        graph.read(line`.hostname.name=${n}&?trashed`)
+        graph.read(line`.hostname.name=${n}&?verified&?trashed`)
       ),
     )).flat()
       .filter((b: Bundle) => b.hostname && !b.trashed)
       .map((b) => {
-        let h = b.hostname as { name: string; serves?: unknown }
-        return { name: h.name, serves: idOf(h.serves) ?? null }
+        let h = b.hostname as {
+          name: string
+          serves?: unknown
+          stage?: string | null
+          verification?: { value?: string } | null
+        }
+        return {
+          eid: b.entity.eid,
+          name: h.name,
+          serves: idOf(h.serves) ?? null,
+          stage: h.stage,
+          verification: h.verification,
+          verified: b.verified,
+        }
       }),
   attach: attachOwned(env, graph),
   answers: async (url) => {

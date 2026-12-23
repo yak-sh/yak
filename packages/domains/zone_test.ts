@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import type { Answer, Resolve } from './doh.ts'
@@ -10,6 +10,7 @@ import {
   lacking,
   nextStep,
   said,
+  type Served,
   type Standing,
   stands,
   surveyed,
@@ -325,13 +326,15 @@ test('a domain another space connected is refused', async () => {
 
 // A connected domain kept with nobody looking: its zone as the provider has
 // it, one hostname at the bare name, and what was told.
-let keeping = (zone?: Standing) => {
+let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
   let { p, rows, did } = world(dns(...ada))
   let told: string[] = []
+  let notes: string[] = []
   rows.push({ entity: { eid: 'row' }, domain_zone: { name: 'ada.com' } })
   return {
     did,
     told,
+    notes,
     rows,
     p: {
       ...p,
@@ -349,26 +352,57 @@ let keeping = (zone?: Standing) => {
           ),
       },
       origin: 'origin.saas.yaks.app',
-      hosts: () => Promise.resolve([{ name: 'ada.com', serves: 'app' }]),
+      hosts: () =>
+        Promise.resolve([
+          { eid: 'row', name: 'ada.com', serves: 'app', stage: 'pending' },
+          {
+            eid: 'www',
+            name: 'www.ada.com',
+            serves: 'app',
+            stage: 'pending',
+            ...www,
+          },
+        ]),
       attach: (name: string) =>
         Promise.resolve([
           { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
         ]),
       answers: () => Promise.resolve(false),
-      tell: (space: string, note: { subject: string }) =>
-        Promise.resolve(void told.push(`${space}: ${note.subject}`)),
+      tell: (space: string, note: { subject: string; body: string }) => {
+        notes.push(note.body)
+        return Promise.resolve(void told.push(`${space}: ${note.subject}`))
+      },
     },
   }
 }
 let about = { eid: 'row', name: 'ada.com', space: 'space-a' }
 let made = (days: number) => new Date(now - days * DAY).toISOString()
 
-test('a zone pending 25 days is removed, and the owners told', async () => {
+// The hostnames `connected`'s caller wrote go with the setup: nobody proved
+// them or was asked to.
+let cleared = ['row', 'www'].map((eid) => ({ entity: { eid }, tombstone: {} }))
+
+test('a zone pending 25 days is removed with its hostnames, and the owners told', async () => {
   let k = keeping({ ...zone, made: made(26) })
   equal(await kept(k.p, about, now), 'removed')
   equal(k.did, ['remove z'])
   equal(k.told, ['space-a: ada.com was not connected'])
-  equal(k.rows.at(-1), { entity: { eid: 'row' }, domain_zone: null })
+  equal(k.rows.slice(1), cleared)
+  ok(k.notes[0].includes('Nothing of that setup is left waiting'), k.notes[0])
+})
+
+// Set up before this zone was: asked to prove itself, or live from before
+// anyone was asked.
+test('a hostname set up before stays, and the note names it', async () => {
+  for (let was of [{ verification: { value: 'proof' } }, { stage: 'active' }]) {
+    let k = keeping({ ...zone, made: made(26) }, was)
+    equal(await kept(k.p, about, now), 'removed')
+    equal(k.rows.slice(1), [{ entity: { eid: 'row' }, domain_zone: null }])
+    ok(
+      k.notes[0].includes('ada.com and www.ada.com are still on your Domains'),
+      k.notes[0],
+    )
+  }
 })
 
 test('a zone that was live and moved away is left, however old', async () => {
@@ -382,7 +416,7 @@ test('a zone the provider dropped is not called one never switched', async () =>
   equal(await kept(k.p, about, now), 'removed')
   equal(k.did, [])
   equal(k.told, ['space-a: ada.com is no longer connected'])
-  equal(k.rows.at(-1), { entity: { eid: 'row' }, domain_zone: null })
+  equal(k.rows.slice(1), cleared)
 })
 
 test('a zone the domain already names is not removed under it', async () => {
@@ -412,6 +446,11 @@ test('a zone still inside its 25 days is left waiting', async () => {
 test('an active zone has its site written with nobody looking', async () => {
   let k = keeping({ ...zone, active: true, made: made(40) })
   equal(await kept(k.p, about, now), 'settled')
-  equal(k.did, ['unwrite ', 'write ada.com'])
+  equal(k.did, [
+    'unwrite ',
+    'write ada.com',
+    'unwrite ',
+    'write www.ada.com',
+  ])
   equal(k.told, [])
 })

@@ -224,8 +224,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     renew_domains: async (event, _tx, _write, attempt) =>
       await change(event.entity.eid, attempt),
     // Each connected domain, hourly: its site put on its zone once the
-    // nameservers have changed, and a zone left pending 25 days put away,
-    // its space's owners told by their Operator.
+    // nameservers have changed, and a zone left pending 25 days put away
+    // with the hostnames its setup wrote, its space's owners told.
     keep_domain_zones: async () => {
       let rows = await graph.read(line`.domain_zone`)
       if (!rows.length) return
