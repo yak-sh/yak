@@ -65,6 +65,24 @@ test("a page's reference to a pack's file stays at the app's root", () => {
   )
 })
 
+// A page's loads are moved after its map and preloads are written, so what
+// they already name passes through again.
+test('a compiled module is named once, whichever script shares its name', () => {
+  let [ts, js] = ['a', 'b'].map((c) => c.repeat(64))
+  let both: Assets = {
+    'main.ts': { ...a, module: ts },
+    'main.js': { ...a, module: js },
+    [IMPORTS]: { ...a, imports: {} },
+  }
+  let at = (ref: string) =>
+    assetUrl(ref, '/', '/', 'r', () => false, '/', () => true, both)
+  equal([at('./main.ts'), at('./main.js')], [
+    `/main.js?v=${ts}`,
+    `/main.js?v=${js}`,
+  ])
+  equal(at(at('./main.ts')), at('./main.ts'))
+})
+
 test('a pack refused, or none, leaves the page on its modules', () => {
   for (let pack of [null, { refused: 'computes an import' }]) {
     let html = assetMaps(
@@ -78,8 +96,8 @@ test('a pack refused, or none, leaves the page on its modules', () => {
       () => true,
       withPack(assets, pack),
     )
-    equal(mapOf(html)['/box/main.ts'], '/box/main.ts?v=m')
-    ok(html.includes('href="/box/lib/n.ts?v=n"'), html)
+    equal(mapOf(html)['/box/main.ts'], '/box/main.js?v=m')
+    ok(html.includes('href="/box/lib/n.js?v=n"'), html)
   }
 })
 

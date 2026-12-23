@@ -21,7 +21,6 @@ import type { Toolkit } from '@yaks/esbuild/compile'
 import {
   addressOf,
   APP_MODULES,
-  type AppModule,
   appModules,
   bareMap,
   type Compile,
@@ -34,6 +33,7 @@ import {
   type KeptPackage,
   keptPackage,
   looseImports,
+  moduleHref,
   moduleQuery,
   MODULES,
   MODULES_AT,
@@ -831,26 +831,28 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
  *     imports: {}, subpaths: [], basis: '', graph: {},
  *   }),
  *   {
- *     'main.ts': `export * from "./main.ts?v=${a}&in=${c}"\n`,
+ *     'main.ts': `export * from "./main.js?v=${a}&in=${c}"\n`,
  *     'w/grow.ts': `import "./grow.ts?v=${c}"\n`,
  *   },
  * )
  * ```
  */
 export let ownAddresses = (hashed: Hashed): Record<string, string> => {
-  let at = (path: string, module: AppModule) =>
-    JSON.stringify(`./${path.split('/').pop()}${moduleQuery(module)}`)
+  let beside = (path: string) => `./${path.split('/').pop()}`
   return {
     ...Object.fromEntries(
       Object.entries(hashed.modules).map(([path, name]) => [
         path,
-        `export * from ${at(path, heldIn(hashed.batches, name))}\n`,
+        `export * from ${
+          JSON.stringify(moduleHref(beside(path), heldIn(hashed.batches, name)))
+        }\n`,
       ]),
     ),
     ...Object.fromEntries(
       Object.entries(hashed.linking?.workers ?? {}).map(([path, name]) => [
         path,
-        `import ${at(path, { name })}\n`,
+        // As linked modules name each other (@yaks/esbuild/link).
+        `import ${JSON.stringify(beside(path) + moduleQuery({ name }))}\n`,
       ]),
     ),
   }

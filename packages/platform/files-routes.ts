@@ -15,9 +15,10 @@
 // Where the host lends `modules` (./lent.ts), the release's scripts are
 // modules of their own, as a space trying them on yaks.app releases them
 // (./hashed.ts): each page carries the import map and the preloads yaks.app
-// gives it (./asset-url.ts `assetMaps`), its module scripts load at their
-// own paths with `?v=` naming the compiled module, answered immutable, and
-// package modules answer at `/__m/` (@yaks/esbuild/file `servedModule`).
+// gives it (./asset-url.ts `assetMaps`), its module scripts load beside their
+// own paths, as `.js` with `?v=` naming the compiled module
+// (@yaks/esbuild/file `moduleHref`), answered immutable, and package modules
+// answer at `/__m/` (@yaks/esbuild/file `servedModule`).
 import type { Loaded } from '@yaks/blob'
 import { mimeOf } from '@yaks/blob'
 import {
@@ -85,9 +86,9 @@ let MODULE_TAG = /<script\b[^>]*\btype\s*=\s*["']?module\b[^>]*>/gi
 let SRC = /(\ssrc\s*=\s*)(["']?)([^"'\s>]+)\2/i
 
 /** A page's module scripts and import map as yaks.app sends a release of
- * modules (./asset-url.ts `assetMaps`): each script `assets` names loads at
- * its own path as its compiled module, and the map names every script and
- * package module its scripts import, each preloaded. */
+ * modules (./asset-url.ts `assetMaps`): each script `assets` names loads as
+ * its compiled module (@yaks/esbuild/file `moduleHref`), and the map names
+ * every script and package module its scripts import, each preloaded. */
 export let moduled = (page: string, base: string, assets: Assets): string => {
   let release = String(RELEASE)
   let holds = (path: string) => !!assets[path]?.module

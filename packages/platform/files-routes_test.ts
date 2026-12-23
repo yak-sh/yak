@@ -22,8 +22,8 @@ test('a page names each of its modules by its compiled name, and preloads what i
     /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
   ).imports
   let main = map['/main.ts'], lib = map['/lib/n.ts']
-  match(main, /^\/main\.ts\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
-  match(lib, /^\/lib\/n\.ts\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
+  match(main, /^\/main\.js\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
+  match(lib, /^\/lib\/n\.js\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
   ok(page.includes(`src="${main}"`), page)
   ok(
     page.includes(
@@ -31,8 +31,10 @@ test('a page names each of its modules by its compiled name, and preloads what i
     ),
     page,
   )
-  // A module answers at its own path, its imports as written, immutable.
+  // A module answers there, its imports as written, immutable, and at the
+  // path it was written at, which pages already open still name.
   let got = await get(lib)
+  equal((await get(lib.replace('.js?', '.ts?'))).status, 200)
   equal(
     [got.headers.get('cache-control'), await got.text()],
     ['public, max-age=31536000, immutable', 'export let n = 1\n'],

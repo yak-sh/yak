@@ -1,4 +1,4 @@
-import { heldIn, moduleQuery } from '@yaks/esbuild/file'
+import { heldIn, moduleHref } from '@yaks/esbuild/file'
 import { type Asset, type Assets, IMPORTS } from './fingerprint.ts'
 import { otherThanAsset } from './asset-response.ts'
 import { type appFile, fileTiming, media } from './app-file.ts'
@@ -19,9 +19,9 @@ export let releaseAsset = (assets: Assets, path: string) => {
 }
 
 /** Where a release keeps the file at `path` in `assets` for good: a script
- * at its own path with `?v=` naming its compiled module (@yaks/esbuild/file
- * `moduleQuery`), whose imports a page's map resolves as every page's
- * reference to it does, and any other file under its bytes' address.
+ * where its compiled module loads (@yaks/esbuild/file `moduleHref`), whose
+ * imports a page's map resolves as every page's reference to it does, and any
+ * other file under its bytes' address.
  * Readable by any origin: a module script follows a redirect under CORS, and
  * a walled page's opaque origin makes every load at its host cross-origin,
  * so the move is refused without the mark (`moduleServed`). It names only
@@ -37,9 +37,10 @@ export let assetRedirect = (
     status: 307,
     headers: {
       location: asset.module
-        ? `${mount}${path.slice(1)}${
-          moduleQuery(heldIn(assets[IMPORTS]?.batches, asset.module))
-        }`
+        ? moduleHref(
+          mount + path.slice(1),
+          heldIn(assets[IMPORTS]?.batches, asset.module),
+        )
         : `${mount}api/assets/${asset.sha}${path}${new URL(req.url).search}`,
       'access-control-allow-origin': '*',
     },

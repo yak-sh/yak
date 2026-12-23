@@ -11,7 +11,8 @@ import {
 import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
-import { heldIn, moduleQuery } from '@yaks/esbuild/file'
+import { heldIn, moduleHref, queried } from '@yaks/esbuild/file'
+import { script } from './files.ts'
 import { parse as lex } from 'es-module-lexer/js'
 
 /** Where a release asset's reference to the app's API belongs. A release
@@ -67,10 +68,10 @@ export let withPack = (assets: Assets, pack: Packing | null): Assets =>
     ? { ...assets, [IMPORTS]: { ...assets[IMPORTS], pack } }
     : assets
 
-// Where the script at `path` loads as its compiled module, at `at`, its own
-// address: named, with the batch its release keeps it in.
-let moduleHref = (at: string, path: string, assets: Assets) =>
-  at + moduleQuery(heldIn(assets[IMPORTS]?.batches, assets[path].module!))
+// Where the script at `path`, whose own address is `at`, loads as its
+// compiled module: named, with the batch its release keeps it in.
+let compiledAt = (at: string, path: string, assets: Assets) =>
+  moduleHref(at, heldIn(assets[IMPORTS]?.batches, assets[path].module!))
 
 // Where the page's pack (fingerprint.ts `Pack`) serves the script at
 // `path`, or null where it holds none: a file at the app's root, named.
@@ -87,19 +88,24 @@ let versioned = (
   assets: Assets = {},
 ) => {
   let { path, url } = found
+  // An address naming its compiled module (`compiledAt`) is where it loads:
+  // its path is no file of the release, or another script's.
+  if (
+    assets[IMPORTS] && script.test(decoded(path)) && queried(url.searchParams)
+  ) return url.pathname + url.search + url.hash
   // A pack's file is served at the app's root, under its own name.
   let pack = assets[IMPORTS]?.pack
   if (pack && Object.hasOwn(pack.files, decoded(path))) {
     return `${mount}${path}?v=${pack.files[decoded(path)]}${url.hash}`
   }
   let asset = Object.hasOwn(assets, decoded(path)) && assets[decoded(path)]
-  // A compiled module loads at its own path, so what it imports as written
+  // A compiled module loads beside its own path, so what it imports as written
   // resolves beside it, and the page's map names each (`imported`), unless
   // the page's pack holds it.
   if (asset && asset.module) {
     return `${
       packedAt(mount, decoded(path), assets) ??
-        moduleHref(`${mount}${path}`, decoded(path), assets)
+        compiledAt(`${mount}${path}`, decoded(path), assets)
     }${url.hash}`
   }
   let sha = asset && asset.sha
@@ -349,7 +355,7 @@ let imported = (
   // bare specifier its modules import at its package's module.
   let moduleAt = (path: string) =>
     packedAt(mount, path, assets) ??
-      moduleHref(`${mount}${encoded(path)}`, path, assets)
+      compiledAt(`${mount}${encoded(path)}`, path, assets)
   for (let [path, asset] of Object.entries(assets)) {
     if (path == IMPORTS) {
       for (let [spec, to] of Object.entries(asset.imports ?? {})) {
@@ -564,7 +570,7 @@ let reaches = (
     let href = !node.startsWith('./')
       ? node
       : assets[path]?.module
-      ? moduleHref(`${mount}${encoded(path)}`, path, assets)
+      ? compiledAt(`${mount}${encoded(path)}`, path, assets)
       : null
     return href ? [`<link rel="modulepreload" href="${esc(href)}">`] : []
   }).join('')

@@ -151,7 +151,8 @@ and an app serves its own behind its access. An `AppModule` is a module's name
 and the batch holding it, or none for one kept alone under its name (every
 module from before batches, and every linked worker module); `appModules(store)`
 reads them for one piece of work, each batch once, and `servedAppModule` answers
-one. A page loads a script at its own path with `moduleQuery`, naming both, so a
+one. A page loads a script at `moduleHref`, beside its own path and ending in
+`.js` (a filter on media refuses `.ts`, a video extension), naming both, so a
 page open before a later release still finds every module it names. yaks.app
 keeps them in its bucket and compiles through its compiler Worker
 (@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).

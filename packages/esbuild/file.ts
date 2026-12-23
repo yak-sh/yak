@@ -312,6 +312,17 @@ export let heldIn = (
 export let moduleQuery = ({ name, batch }: AppModule): string =>
   `?v=${name}${batch ? `&in=${batch}` : ''}`
 
+/** Where a page loads the script at `at` as its compiled module: beside it,
+ * under a name ending in `.js`, since what it loads is JavaScript. `.ts` is a
+ * video format's extension too, and a browser or proxy that blocks media by
+ * extension refuses a script named so. The query alone says which module it
+ * is (`queried`), so the address a script was written at answers as well. */
+/// moduleHref('/box/main.ts', { name: 'ab' }) -> '/box/main.js?v=ab'
+/// moduleHref('./view.tsx', { name: 'ab', batch: 'cd' }) -> './view.js?v=ab&in=cd'
+/// moduleHref('/plain.mjs', { name: 'ab' }) -> '/plain.mjs?v=ab'
+export let moduleHref = (at: string, module: AppModule): string =>
+  at.replace(/\.(?:ts|tsx|jsx|mts)$/, '.js') + moduleQuery(module)
+
 /** The app's compiled module a script's query names (`moduleQuery`), or
  * null where it names none. */
 export let queried = (search: URLSearchParams): AppModule | null => {

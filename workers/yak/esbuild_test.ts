@@ -1873,13 +1873,16 @@ test('a space trying modules releases each script as its own, named in the page 
   let main = map['/cookbook/main.ts'], lib = map['/cookbook/lib/n.ts']
   // Each named with the batch its release kept both in.
   let named =
-    /^\/cookbook\/(?:main|lib\/n)\.ts\?v=[a-f0-9]{64}&in=([a-f0-9]{64})$/
+    /^\/cookbook\/(?:main|lib\/n)\.js\?v=[a-f0-9]{64}&in=([a-f0-9]{64})$/
   assert(named.test(main), main)
   assert(named.test(lib), lib)
   assertEquals(named.exec(main)![1], named.exec(lib)![1])
   assertStringIncludes(page, `src="${main}"`)
   // What main.ts imports is asked for beside it, not after it arrives.
-  assertStringIncludes(page, `<link rel="modulepreload" href="${lib}">`)
+  assertStringIncludes(
+    page,
+    `<link rel="modulepreload" href="${lib.replace('&', '&amp;')}">`,
+  )
   // A module answers at its own path, its imports as written.
   let got = await s.response(lib.slice('/cookbook/'.length))
   assertEquals(
@@ -2077,7 +2080,9 @@ test('a hashed page loads a script imported with no extension where its bundle f
   assertEquals(map['/cookbook/ui'], map['/cookbook/ui/index.ts'])
   assertStringIncludes(
     page,
-    `<link rel="modulepreload" href="${map['/cookbook/lib/n.ts']}">`,
+    `<link rel="modulepreload" href="${
+      map['/cookbook/lib/n.ts'].replace('&', '&amp;')
+    }">`,
   )
 })
 

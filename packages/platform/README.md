@@ -680,8 +680,8 @@ its callers use. Three documents only point at another package's words:
   (`Lent.file`), its pages dressed by `./woven` with their base and the
   tracker's page reporter, whose `./api/report` it answers, and, where the host
   lends `modules` (`Lent.modules`), with the import map and preloads of the
-  release's modules, each script at its own path with `?v=` and each package
-  module at `/__m/`; a host that lends no `file` gets no route
+  release's modules, each script beside its own path as `.js` with `?v=` and
+  each package module at `/__m/`; a host that lends no `file` gets no route
 - `publishing-graph`: the `yak/publishing` graph facet: the paths an app
   published files at, kept on its row as `publishing{paths}` in the transaction
   that writes its `public_file` rows (`pathsOf`)
@@ -881,15 +881,15 @@ alone with sucrase and each package its lock pins with native esbuild
 (`folder`; `.yak/modules` in the directory unless `--modules` names one that
 releases share), and reads the directory's scripts again on each page
 (`sourcesIn`), compiling only what changed. Each page gets the same import map
-and preloads a page on yaks.app gets, its module scripts load at their own paths
-with `?v=` naming the compiled module, and package modules answer at `/__m/`,
-here on the page's own origin. A release whose lock does not pin every package
-it names loads its scripts as written, as does one naming a @yaks package
-without `--catalog`, the toolkit catalog bin/compiler-packages.ts writes. An npm
-package's own files (its home under `__packages/`) are not served here. A page's
-own modules are packed (`packFor`) the first time the page is asked for, which
-it waits for, and it loads the pack from then on; on yaks.app the page loads its
-modules until the pack made behind it is kept.
+and preloads a page on yaks.app gets, its module scripts load beside their own
+paths, as `.js` with `?v=` naming the compiled module, and package modules
+answer at `/__m/`, here on the page's own origin. A release whose lock does not
+pin every package it names loads its scripts as written, as does one naming a
+@yaks package without `--catalog`, the toolkit catalog bin/compiler-packages.ts
+writes. An npm package's own files (its home under `__packages/`) are not served
+here. A page's own modules are packed (`packFor`) the first time the page is
+asked for, which it waits for, and it loads the pack from then on; on yaks.app
+the page loads its modules until the pack made behind it is kept.
 
 ```ts
 import { release } from '@yaks/platform/released'
