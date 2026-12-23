@@ -7,7 +7,6 @@ import {
   compare,
   type Judgement,
   linkDependencies,
-  reached,
   staged,
   STAGES,
   WORST,
@@ -338,21 +337,35 @@ test('a resumed group remeasures insufficient CPU observations', async () => {
   equal(resumed.verdict, 'same')
 })
 
-test('a reference that cannot run the bench gives way to the last change to it', async () => {
-  let asked: (string | undefined)[] = []
-  let answer = (unrunnable: boolean): Judgement => ({
-    verdict: 'inconclusive',
-    slower: [],
-    comparisons: [],
-    unrunnable,
+test('only a group whose reference cannot run the bench gives way to the last change to it', async () => {
+  let plan = ['old', 'broken'].map((reference): Collection => ({
+    suite: 'fixture',
+    reference,
+    revision: 'now',
+    names: [`bench at ${reference}`],
+    rounds: 30,
+    driver: 'driver',
+    runtime: 'test',
+    cpu: 'test',
+    protocol: 'paired-cpu-1',
+  }))
+  let asked: string[] = []
+  let found = await collectGroups(plan, ({ reference }) => {
+    asked.push(reference)
+    let answer: Judgement = {
+      verdict: 'inconclusive',
+      slower: [],
+      comparisons: [],
+      unrunnable: reference == 'broken',
+    }
+    return Promise.resolve(answer)
+  }, { fallback: () => Promise.resolve('changed') })
+  equal(asked, ['old', 'broken', 'changed'])
+  equal(found.references, {
+    'bench at old': 'old',
+    'bench at broken': 'changed',
   })
-  for (let old of [true, false]) {
-    await reached((reference) => {
-      asked.push(reference)
-      return Promise.resolve(answer(old && !reference))
-    }, () => Promise.resolve('changed'))
-  }
-  equal(asked, [undefined, 'changed', undefined])
+  equal(found.plan!.map((at) => at.reference), ['old', 'changed'])
 })
 
 // pnpm keeps a package's own dependencies beside it, so a copy of an older

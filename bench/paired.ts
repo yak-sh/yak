@@ -170,6 +170,10 @@ export type Collection = {
 export type Checkpoint = {
   resume?: Judgement
   checkpoint?: (evidence: Judgement) => Promise<void>
+  /** The commit a group is compared with where its own reference cannot run
+   * today's bench. The other groups keep theirs: a newer commit may already
+   * hold the slowdown they are asked about. */
+  fallback?: () => Promise<string>
 }
 let completeGroup = (group: Judgement, at: Collection) =>
   !group.error && group.verdict != 'failed' &&
@@ -196,8 +200,17 @@ export let collectGroups = async (
   measure: (collection: Collection) => Promise<Judgement>,
   options: Checkpoint = {},
 ): Promise<Judgement> => {
+  plan = [...plan]
   let groups: Judgement[] = []
   let names = plan.flatMap((group) => group.names)
+  let observe = async (at: Collection): Promise<Judgement> => ({
+    ...await measure(at),
+    collection: at,
+    references: Object.fromEntries(at.names.map((name) => [
+      name,
+      at.reference,
+    ])),
+  })
   let previous = options.resume?.groups ??
     (options.resume ? [options.resume] : [])
   let result = (error?: unknown): Judgement => {
@@ -222,20 +235,17 @@ export let collectGroups = async (
         : {},
     }
   }
-  for (let at of plan) {
+  for (let [i, at] of plan.entries()) {
     let retained = previous.find((group) =>
       completeGroup(group, at) &&
       ![group.before!, group.current!, group.after!].some(insufficient)
     )
     let group: Judgement
     try {
-      group = retained ?? {
-        ...await measure(at),
-        collection: at,
-        references: Object.fromEntries(at.names.map((name) => [
-          name,
-          at.reference,
-        ])),
+      group = retained ?? await observe(at)
+      if (group.unrunnable && options.fallback) {
+        plan[i] = { ...at, reference: await options.fallback() }
+        group = await observe(plan[i])
       }
     } catch (error) {
       let evidence = result(error)
@@ -356,21 +366,9 @@ export let staged = async (
   return evidence
 }
 
-/** A comparison against the banked reference or, where that code cannot run
- * today's bench, against the code as it was when the bench last changed, which
- * ran it then. A suite whose benches outgrew their reference is still judged,
- * over a shorter reach. */
-export let reached = async (
-  measure: (reference?: string) => Promise<Judgement>,
-  changed: () => Promise<string>,
-): Promise<Judgement> => {
-  let evidence = await measure()
-  return (evidence.groups ?? [evidence]).some((group) => group.unrunnable)
-    ? await measure(await changed())
-    : evidence
-}
-
-/** The commit that last changed the suite's benches. */
+/** The commit that last changed the suite's benches, which ran them then: what
+ * a bench that outgrew its banked reference is judged against, over a shorter
+ * reach. */
 export let changed = async (root: string, suite: string): Promise<string> =>
   text.decode(
     await command(root, 'git', [
@@ -880,17 +878,14 @@ if (import.meta.main) {
   try {
     let root = new URL('..', import.meta.url).pathname
     evidence = await staged((rounds, names, current) => {
-      let against = (reference?: string) =>
-        collect(suite, root, {
-          reference,
-          current: current ?? flag('current'),
-          rounds,
-          names,
-        })
-      let asked = flag('reference')
-      return asked
-        ? against(asked)
-        : reached(against, () => changed(root, suite))
+      let reference = flag('reference')
+      return collect(suite, root, {
+        reference,
+        current: current ?? flag('current'),
+        rounds,
+        names,
+        fallback: reference ? undefined : () => changed(root, suite),
+      })
     })
   } catch (error) {
     // The current code's bench failed, or the judge itself did.
