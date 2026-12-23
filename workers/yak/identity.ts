@@ -1,6 +1,6 @@
 import { ledgerOf } from './visit.ts'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
-import { trashedCredential } from './credential-trash.ts'
+import { trashedCredential } from '@yaks/platform/credential-trash'
 import { trashedDomain } from './domain-trash.ts'
 import { linked } from './preview-route.ts'
 import { mode, reads } from '@yaks/member'

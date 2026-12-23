@@ -1,6 +1,6 @@
 import { checksum, validateListing } from '@yaks/platform/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
-import { integrationDirectory } from './catalog.ts'
+import { integrationDirectory } from '@yaks/platform/connection-catalog'
 import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
 import { copyOf } from '@yaks/platform/directory-copy'
 // The pages the Site entrypoint keeps in Cloudflare's cache (wrangler.toml):

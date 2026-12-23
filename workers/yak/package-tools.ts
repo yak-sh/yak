@@ -1,4 +1,4 @@
-import { discoverIcon, suppliedIcon } from './integration-icons.ts'
+import { discoverIcon, suppliedIcon } from '@yaks/platform/connection-icons'
 import { INTEGRATION, known } from '@yaks/connections'
 import { ctxOf } from './connections.ts'
 // Package declarations are the connector's fixed store-tool roster. The host
@@ -15,7 +15,7 @@ import { toolsIn } from '@yaks/vocab/tools'
 import { worker } from './config.ts'
 import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
-import { storeOf } from './speaks.ts'
+import { meta, storeOf } from './speaks.ts'
 import { type Door } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { mailbox } from './directory.ts'
@@ -246,7 +246,8 @@ export let invokePackage = async (
       throw refuse('access', 'Only the owner can set an integration icon.')
     }
     input.image = await suppliedIcon(
-      ctx.env,
+      ctx.env.BLOBS,
+      meta(ctx.env),
       integration,
       String(input.owner),
       String(input.image),
@@ -260,7 +261,7 @@ export let invokePackage = async (
   if (read && !earlier?.built && input.site != null && input.image == null) {
     let current = await known(read, integration)
     if (current?.site && current.site != earlier?.site) {
-      let image = await discoverIcon(ctx.env, current)
+      let image = await discoverIcon(ctx.env.BLOBS, meta(ctx.env), current)
       let row = made.find((b) => b[INTEGRATION])
       if (image && row) {
         row[INTEGRATION] = { ...(row[INTEGRATION] as Comp), image }

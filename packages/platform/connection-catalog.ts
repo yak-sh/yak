@@ -1,4 +1,4 @@
-import { catalogIcon, storedIcon } from '@yaks/platform/integration-icons'
+import { catalogIcon, storedIcon } from './integration-icons.ts'
 // The catalog the connections page offers (@yaks/connections `catalogue`):
 // the built integrations, and every service Nango lists that a connection
 // here can use. The person sees each service, never who brokers it.
@@ -43,23 +43,26 @@ import {
   type Offer,
   seeds,
 } from '@yaks/connections'
-import { patient } from '@yaks/blob'
-import { LOGOS } from '@yaks/platform/routes'
-import { background, caught } from '@yaks/workerd/defects'
-import { inFlight } from './lib/shared.ts'
+import { type Bucket, patient } from '@yaks/blob'
+import { LOGOS } from './routes.ts'
+import { background, caught, invocationKey } from '@yaks/workerd/defects'
 import { apart, elapsed } from '@yaks/workerd/hops'
-import { running } from '@yaks/platform/running'
-import { within } from '@yaks/fp'
+import { running } from './running.ts'
+import { singleFlight, within } from '@yaks/fp'
 import type { ListingQuery } from '@yaks/connections/integrations'
 import type { Directory } from './directory.ts'
-import type { Env } from './env.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
+import { vaulted, type Vaulting, vaultOf } from './vault.ts'
+import { KERNEL, type Meta } from './meta.ts'
+
+/** What the catalog takes from a host: the bucket its list and logos are kept
+ * in, its vault, and the directory binding its rows are held by. */
+export type CatalogEnv = Vaulting & { BLOBS: Bucket; DIRECTORY?: object }
+
+let inFlight = singleFlight(invocationKey, background)
 
 /** The broker whose catalog is offered. */
-export let BROKER = 'nango'
+export let BROKER: string = 'nango'
 
 // Where the list and its logos are kept, how long the list stands before it
 // is asked again, the most of a logo the bucket keeps, and the most an
@@ -90,7 +93,7 @@ let held = new WeakMap<object, Kept>()
 let refreshing = new WeakMap<object, number>()
 let REFRESHING = 60_000
 
-let keep = async (env: Env, kept: Kept) => {
+let keep = async (env: CatalogEnv, kept: Kept) => {
   let text = JSON.stringify(kept)
   await patient(() => env.BLOBS.put(KEPT, text))
   held.set(env.BLOBS, kept)
@@ -99,11 +102,17 @@ let keep = async (env: Env, kept: Kept) => {
 
 /** Keep `listings` as the broker's list, asked now: what a deploy without
  * the broker's key, or a test, offers. */
-export let keepListings = (env: Env, listings: Listing[]) =>
+export let keepListings = (
+  env: CatalogEnv,
+  listings: Listing[],
+): Promise<Kept> =>
   keep(env, { at: Date.now(), listings, closed: [], v: VERSION })
 
 // The list asked of the broker and kept, or none while its key is not.
-let asked = async (env: Env, previous?: Kept): Promise<Kept | undefined> => {
+let asked = async (
+  env: CatalogEnv,
+  previous?: Kept,
+): Promise<Kept | undefined> => {
   if (!vaulted(env)) return undefined
   let broker = await brokerOf(vaultOf(env), BROKER)
   if (!broker) return undefined
@@ -114,7 +123,7 @@ let asked = async (env: Env, previous?: Kept): Promise<Kept | undefined> => {
   return keep(env, { at: Date.now(), listings, closed, v: VERSION })
 }
 
-let stored = async (env: Env): Promise<Kept | undefined> => {
+let stored = async (env: CatalogEnv): Promise<Kept | undefined> => {
   let b = await patient(() => env.BLOBS.get(KEPT))
   return b
     ? JSON.parse(new TextDecoder().decode(await b.arrayBuffer())) as Kept
@@ -126,19 +135,19 @@ let fresh = (kept: Kept | undefined) =>
 
 // One read at a time in a request: a page drawn while it is under way waits
 // on the same one (lib/shared.ts).
-let once = (env: Env, read: () => Promise<Kept | undefined>) =>
+let once = (env: CatalogEnv, read: () => Promise<Kept | undefined>) =>
   inFlight(held, env.BLOBS, () =>
     read().then((kept) => {
       if (kept) held.set(env.BLOBS, kept)
       return kept
     }))
 
-let readKept = (env: Env) => once(env, () => stored(env))
+let readKept = (env: CatalogEnv) => once(env, () => stored(env))
 
 /** The broker's list: this isolate's copy, else the one kept, else asked of
  * the broker; none where its key is not kept or nothing could be read, which
  * is ours to hear about. */
-export let listingsOf = async (env: Env): Promise<Kept | undefined> => {
+export let listingsOf = async (env: CatalogEnv): Promise<Kept | undefined> => {
   if (!held.has(env.BLOBS)) {
     try {
       if (!await readKept(env)) await once(env, () => asked(env))
@@ -174,7 +183,7 @@ export let listingsOf = async (env: Env): Promise<Kept | undefined> => {
 // catalog has not moved since: reading the whole is a thousand integrations,
 // which held a cold Connections page 650 ms (T-3901).
 let catalogs = new WeakMap<object, ReturnType<typeof catalogHeld>>()
-export let catalogOf = (env: Env) => {
+export let catalogOf = (env: CatalogEnv): ReturnType<typeof catalogHeld> => {
   let key = env.DIRECTORY ?? env
   let held = catalogs.get(key)
   if (!held) catalogs.set(key, held = catalogHeld(keptCatalog()))
@@ -219,7 +228,7 @@ let keptCatalog = (): CatalogKept | undefined => {
 /** The integration's written steps, or a link from the catalog for a key
  * integration that has none. */
 export let instructionsOf = async (
-  env: Env,
+  env: CatalogEnv,
   i?: Integration,
 ): Promise<string> =>
   keyHelp(i) ||
@@ -231,7 +240,7 @@ export let instructionsOf = async (
 
 /** Every offer, given the built integrations the directory holds. */
 export let offersOf = async (
-  env: Env,
+  env: CatalogEnv,
   built: Integration[],
 ): Promise<Offer[]> => {
   let kept = await listingsOf(env)
@@ -249,7 +258,7 @@ export let offersOf = async (
  * page; with `words`, those holding every word (@yaks/connections
  * `listing`). */
 export let integrationDirectory = async (
-  env: Env,
+  env: CatalogEnv,
   dir: Pick<Directory, 'integrations'>,
   words?: ListingQuery,
 ): Promise<Listed[]> => {
@@ -298,7 +307,7 @@ let fetched = async (sources: string[], fetcher: Fetch) => {
  * from the first address that answers one and kept. None where it names no
  * logo, or none answered one, which is ours to hear about. */
 export let logoOf = async (
-  env: Env,
+  env: CatalogEnv,
   l: Pick<Listing, 'name' | 'logo'>,
   fetcher: Fetch = fetch,
 ): Promise<string | undefined> => {
@@ -335,7 +344,8 @@ export let logoOf = async (
  * the person told it can't be connected yet.
  */
 export let adopting = async (
-  env: Env,
+  env: CatalogEnv,
+  graph: Pick<Meta, 'apply'>,
   offers: Offer[],
   name: string,
 ): Promise<Integration | undefined> => {
@@ -358,7 +368,7 @@ export let adopting = async (
   }
   let svg = o.image ? await logoOf(env, { name, logo: o.image }) : undefined
   let i = adopted(o, svg && svg.length <= ROW_ROOM ? svg : undefined)
-  await meta(env).apply([{
+  await graph.apply([{
     entity: { eid: integrationEid(name) },
     [INTEGRATION]: i,
     // Refused, rather than written over, where one was made meanwhile.
@@ -369,7 +379,7 @@ export let adopting = async (
 
 // The page refreshes the catalog. Its fan-out of images only reads it.
 let logoListing = async (
-  env: Env,
+  env: CatalogEnv,
   name: string,
 ): Promise<Listing | undefined> => {
   try {
@@ -385,10 +395,10 @@ let logoListing = async (
 /** A card's logo from the shipped integrations or catalog, with an initial
  * when artwork is missing. Null for paths outside the logo door. */
 export let logoDoor = async (
-  env: Env,
+  env: CatalogEnv,
   path: string,
   fetcher: Fetch = fetch,
-) => {
+): Promise<Response | null> => {
   if (!path.startsWith(LOGOS)) return null
   let stored = await storedIcon(env.BLOBS, path)
   if (stored) return stored

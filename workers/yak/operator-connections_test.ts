@@ -5,7 +5,7 @@ import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { connectionsOf, ctxOf } from './connections.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { keepListings } from './catalog.ts'
+import { keepListings } from '@yaks/platform/connection-catalog'
 import { operating } from './operator.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 

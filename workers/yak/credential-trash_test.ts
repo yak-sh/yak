@@ -10,7 +10,7 @@ import {
   restoreCredential,
   retainedCredentials,
   trashedCredential,
-} from './credential-trash.ts'
+} from '@yaks/platform/credential-trash'
 import { vaultOf } from '@yaks/platform/vault'
 
 let setup = async (refused = false) => {

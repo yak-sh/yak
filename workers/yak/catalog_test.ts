@@ -8,7 +8,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { platform } from './serving-probe.ts'
-import { logoDoor } from './catalog.ts'
+import { logoDoor } from '@yaks/platform/connection-catalog'
 
 let SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>'
 let PAGE = '<!doctype html><html><body><svg></svg></body></html>'

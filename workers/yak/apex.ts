@@ -40,7 +40,7 @@ import { sprite } from '@yaks/platform/icons'
 import { copying, lost, page } from './pages.ts'
 import { sessionReading } from './session.ts'
 import { callback } from './connections.ts'
-import { logoDoor } from './catalog.ts'
+import { logoDoor } from '@yaks/platform/connection-catalog'
 import { answer as seo } from './seo.ts'
 import {
   adminPath,

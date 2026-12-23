@@ -40,7 +40,7 @@ import { edgeEid } from '@yaks/edge'
 import { heard, LAST } from '@yaks/memory'
 import { invokePackage } from './package-tools.ts'
 import { apex } from '@yaks/platform/host'
-import { instructionsOf } from './catalog.ts'
+import { instructionsOf } from '@yaks/platform/connection-catalog'
 
 /** The Claude connector directory's listing: what `tools/list` answered when
  * it was submitted on 2026-09-22, with main at aa4e26e6. */

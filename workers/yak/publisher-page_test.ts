@@ -4,7 +4,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { addresses, answer, listedPages } from './publisher-page.ts'
-import { keepListings } from './catalog.ts'
+import { keepListings } from '@yaks/platform/connection-catalog'
 import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

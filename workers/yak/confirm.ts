@@ -21,47 +21,14 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { mail } from './mail.ts'
-import type { Who } from './session.ts'
 import { refuse } from '@yaks/tools/arguments'
 
+import type { Kind as Confirmed } from '@yaks/platform/confirm-kind'
 import { LIFE } from '@yaks/platform/erase'
 export { LIFE }
 
-/** One act a person confirms, on a target found again at the door. */
-export type Kind<T> = {
-  /** The name its door and ticket carry. */
-  kind: string
-  /** Whether this press keeps the target recoverable in the trash. */
-  reversible?: boolean
-  /** The target, if this space or its authenticated owner still holds it. */
-  find: (
-    dir: Directory,
-    space: Space,
-    target: string,
-    env: Env,
-    person?: string,
-  ) => Promise<T | null>
-  /** What the person types back when they came without the ticket. */
-  typed: (t: T) => string
-  /** The letter's subject and the page's title: a question. */
-  title: (t: T) => string
-  /** Where things stand until they press. */
-  until: (t: T) => string
-  /** Why it cannot be done now, or nothing. */
-  stop?: (t: T) => string
-  /** What it destroys, in the words the letter and the page both say. */
-  lines: (space: Space, t: T, env: Host) => string[]
-  /** The button's words. */
-  press: (t: T) => string
-  /** The act, answering what was done. */
-  act: (
-    env: Env,
-    dir: Directory,
-    space: Space,
-    t: T,
-    who: Who,
-  ) => Promise<string>
-}
+/** One act a person confirms here (@yaks/platform/confirm-kind). */
+export type Kind<T> = Confirmed<T, Env>
 
 /** What the letter carries: which act, on what, in which space, for whom,
  * and the unix second it dies. The kernel signs it; nobody else can mint

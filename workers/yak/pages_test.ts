@@ -19,7 +19,7 @@ import type {
   Shown,
   Using,
 } from '@yaks/platform/connections-page'
-import { drawn as theirs } from './theirs.ts'
+import { drawn as theirs } from '@yaks/platform/theirs'
 import { STARTER } from '@yaks/platform/plans'
 
 let env = { APEX: 'yaks.fyi' }
@@ -405,7 +405,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
 })
 
 // A service this space added, saying how to get its key, as the page is handed
-// it: the instructions already drawn (theirs.ts), and what they were written as.
+// it: the instructions already drawn (@yaks/platform/theirs), and what they were written as.
 let HOW =
   '<p>Sign up at <a href="https://weather.test" rel="nofollow ugc">weather.test</a>.</p>'
 let added = (held: Held, listed = false) => ({

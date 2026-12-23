@@ -1,3 +1,4 @@
+// A custom integration's icon: the one its owner supplies, or its site's.
 import {
   INTEGRATION,
   type Integration,
@@ -11,22 +12,22 @@ import {
   keepIcon,
   remoteIcon,
   siteIcon,
-} from '@yaks/platform/integration-icons'
-import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
-import { meta } from './speaks.ts'
+} from './integration-icons.ts'
+import type { Bucket } from '@yaks/blob'
+import { KERNEL, type Meta } from './meta.ts'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/tools/arguments'
 
 /** Store an explicitly provided icon after checking who may change it. */
 export let suppliedIcon = async (
-  env: Env,
+  bucket: Bucket,
+  graph: Pick<Meta, 'query'>,
   name: string,
   owner: string,
   value: string | File,
-) => {
+): Promise<string> => {
   let i = await known(
-    (q) => typeof q == 'string' ? meta(env).query(q as Line) : [],
+    (q) => typeof q == 'string' ? graph.query(q as Line) : [],
     name,
   )
   if (i && (i.built || i.owner != owner)) {
@@ -39,7 +40,7 @@ export let suppliedIcon = async (
     throw refuse('image', 'Choose an icon under 1 MB.')
   }
   return await keepIcon(
-    env.BLOBS,
+    bucket,
     typeof value == 'string'
       ? await remoteIcon(value)
       : new Uint8Array(await value.arrayBuffer()),
@@ -47,15 +48,18 @@ export let suppliedIcon = async (
 }
 
 /** Fill an empty icon from its site. A concurrent site edit or explicit icon wins. */
-export let discoverIcon = async (env: Env, i: Integration) => {
+export let discoverIcon = async (
+  bucket: Bucket,
+  graph: Pick<Meta, 'query' | 'apply'>,
+  i: Integration,
+): Promise<string | undefined> => {
   if (i.built || !i.site || i.image || i.logo || i.categories && !i.owner) {
     return
   }
   try {
     let bytes = await siteIcon(i.site)
     if (!bytes) return
-    let image = await keepIcon(env.BLOBS, bytes)
-    let graph = meta(env)
+    let image = await keepIcon(bucket, bytes)
     let latest = await known(
       (q) => typeof q == 'string' ? graph.query(q as Line) : [],
       i.name,

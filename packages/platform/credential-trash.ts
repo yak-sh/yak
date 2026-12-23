@@ -5,13 +5,11 @@ import { connectionHistory } from '@yaks/connections'
 import { purgingCredential } from '@yaks/connections/effects'
 import type { Trashed } from '@yaks/secrets'
 import { line } from '@yaks/query'
-import type { Kind } from './confirm.ts'
+import type { Kind } from './confirm-kind.ts'
 import { type Directory, idOf } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import type { Space } from './directory-types.ts'
+import { vouched, type Who } from './caller.ts'
+import { vaulted, type Vaulting, vaultOf } from './vault.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 export type Credential = Trashed & {
@@ -28,14 +26,14 @@ export let personalSpace = async (
   dir: Directory,
   space: Space,
   person: string,
-) =>
+): Promise<boolean> =>
   (await dir.seats(person, 'owner')).some((s) =>
     s.own && s.space.eid == space.eid
   )
 
 /** Metadata only. Current ownership wins over historical ownership. */
 export let retainedCredentials = async (
-  env: Env,
+  env: Vaulting,
   dir: Directory,
   space: Space,
   personal?: string,
@@ -66,12 +64,12 @@ export let retainedCredentials = async (
 }
 
 export let credentialAt = async (
-  env: Env,
+  env: Vaulting,
   dir: Directory,
   space: Space,
   person: string,
   id: string,
-) =>
+): Promise<Credential | null> =>
   (await retainedCredentials(
     env,
     dir,
@@ -81,11 +79,11 @@ export let credentialAt = async (
 
 /** Restore its connection and chosen value without disturbing later app bindings. */
 export let restoreCredential = (
-  env: Env,
+  env: Vaulting,
   dir: Directory,
   one: Credential,
   who: Who,
-) =>
+): Promise<string> =>
   vaultOf(env).lock(one.eid, async () => {
     let saved = await vaultOf(env).past(one.id)
     if (!saved) {
@@ -107,7 +105,7 @@ export let restoreCredential = (
     return `${one.integration}'s saved credential is restored. Its connection is available on this page; choose which apps use it.`
   })
 
-export let trashedCredential: Kind<Credential> = {
+export let trashedCredential: Kind<Credential, Vaulting> = {
   kind: 'credentialerase',
   find: (dir, space, target, env, person) =>
     credentialAt(env, dir, space, person ?? '', target),

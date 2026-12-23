@@ -1,7 +1,8 @@
 // What yaks.app lends the integration tools (@yaks/connections/space-tools), and
 // what a turn's approvals ask of the connections a call names.
-import { discoverIcon, suppliedIcon } from './integration-icons.ts'
-import { integrationDirectory } from './catalog.ts'
+import { meta } from './speaks.ts'
+import { discoverIcon, suppliedIcon } from '@yaks/platform/connection-icons'
+import { integrationDirectory } from '@yaks/platform/connection-catalog'
 import { url } from '@yaks/platform/host'
 import { type Ctx, inApp, inSpace } from './tool.ts'
 import { text } from '@yaks/tools/arguments'
@@ -33,8 +34,9 @@ export let integrationsReach = (ctx: Ctx): Reach['integrations'] => ({
     }))
   },
   icons: {
-    supplied: (name, owner, at) => suppliedIcon(ctx.env, name, owner, at),
-    discover: (i) => discoverIcon(ctx.env, i),
+    supplied: (name, owner, at) =>
+      suppliedIcon(ctx.env.BLOBS, meta(ctx.env), name, owner, at),
+    discover: (i) => discoverIcon(ctx.env.BLOBS, meta(ctx.env), i),
   },
 })
 

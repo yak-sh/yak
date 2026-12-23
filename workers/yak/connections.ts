@@ -1,12 +1,12 @@
 import { accessOf, whyOf } from '@yaks/connections/why'
 import { appReads } from '@yaks/platform/app-authority'
-import { discoverIcon, suppliedIcon } from './integration-icons.ts'
+import { discoverIcon, suppliedIcon } from '@yaks/platform/connection-icons'
 import {
   credentialAt,
   personalSpace,
   restoreCredential,
   retainedCredentials,
-} from './credential-trash.ts'
+} from '@yaks/platform/credential-trash'
 import { type Built, line, sub } from '@yaks/query'
 import { decodedPath } from './request-path.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -169,7 +169,7 @@ import { EID, refuse } from '@yaks/tools/arguments'
 export { EID }
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { hold, take, waiting } from './attempts.ts'
-import { drawn } from './theirs.ts'
+import { drawn } from '@yaks/platform/theirs'
 import { type Clock, clock } from './timing.ts'
 import {
   adopting,
@@ -177,7 +177,7 @@ import {
   catalogOf,
   instructionsOf,
   offersOf,
-} from './catalog.ts'
+} from '@yaks/platform/connection-catalog'
 
 type Reading = Partial<Env> & Pick<Env, 'STORE'>
 let reads = connectionReads<Reading>({
@@ -1239,6 +1239,7 @@ export let connecting = async (
       if (!hosts.length && (!i || pending)) {
         await adopting(
           env,
+          meta(env),
           await offersOf(env, await catalogued(c.graph.read)),
           name,
         )
@@ -1345,7 +1346,13 @@ export let connecting = async (
         return no('Choose an icon.')
       }
       let integration = integrationOf(b)
-      let image = await suppliedIcon(env, integration, String(owner), file)
+      let image = await suppliedIcon(
+        env.BLOBS,
+        meta(env),
+        integration,
+        String(owner),
+        file,
+      )
       let bundles = await set(c.graph.read, {
         owner: String(owner),
         integration,
@@ -1378,7 +1385,7 @@ export let connecting = async (
       if (bundles.length) await c.graph.apply(bundles)
       if (act == 'about' && field('site') && field('site') != before?.site) {
         let current = await known(c.graph.read, integrationOf(b))
-        if (current) await discoverIcon(env, current)
+        if (current) await discoverIcon(env.BLOBS, meta(env), current)
       }
       return {
         say: act == 'about'

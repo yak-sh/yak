@@ -68,9 +68,12 @@ import type { Asked } from './apps.ts'
 import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
 import { vaultOf } from '@yaks/platform/vault'
-import { retainedCredentials, trashedCredential } from './credential-trash.ts'
+import {
+  retainedCredentials,
+  trashedCredential,
+} from '@yaks/platform/credential-trash'
 import { refused as theirs, within } from '@yaks/workerd/defects'
-import { logoDoor } from './catalog.ts'
+import { logoDoor } from '@yaks/platform/connection-catalog'
 import { tallying } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
 import { parseHTML } from 'linkedom'

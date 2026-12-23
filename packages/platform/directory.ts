@@ -3216,7 +3216,7 @@ export let directoryRows = (rows: {
     // The integration directory (T-132636): every built integration and every
     // custom one its owner listed, which anyone may read, signed in or not
     // (integrations.ts); with `words`, those holding them, the catalog's
-    // rows found in what `catalog` holds of it (catalog.ts `catalogOf`).
+    // rows found in what `catalog` holds of it (connection-catalog.ts `catalogOf`).
     integrations: (
       words?: ListingQuery,
       catalog?: Catalog,

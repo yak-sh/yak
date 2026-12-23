@@ -510,7 +510,7 @@ export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
 export let PICTURES = '/gallery/image/'
 
 /** Where the connections page serves the logos it does not keep as SVG
- * (workers/yak catalog.ts `logoDoor`), by the integration's name. */
+ * (connection-catalog.ts `logoDoor`), by the integration's name. */
 export let LOGOS = '/connections/logo/'
 export let STORED_LOGOS: string = `${LOGOS}file/`
 export let ICON_LIMIT = 1024 * 1024
