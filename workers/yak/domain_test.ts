@@ -18,7 +18,9 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
-import { unmoved } from '@yaks/platform/domain-settings'
+import { onward } from '@yaks/platform/domain-settings'
+import { blockersSteps } from '@yaks/platform/blockers-view'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {
   attach,
@@ -825,6 +827,39 @@ let watched = async () => {
   }
 }
 
+// The line the setup card and the `name` row of Domains each draw. Neither
+// uses a word only DNS does, and the card gives no reasons.
+let drawn = async (
+  look: Awaited<ReturnType<typeof watched>>['look'],
+  name: string,
+) => {
+  let html = renderToStaticMarkup(blockersSteps([await look.step()], true))
+  let card = parseHTML(`<html><body>${html}</body></html>`).document.body
+  let row = await look.row(name)
+  assertEquals(card.querySelector('.Reason'), null)
+  let lines = [
+    card.querySelector('.Setup_Directions')!.textContent,
+    row.querySelector('[data-domain-standing]')!.textContent,
+  ]
+  let words = () => card.textContent! + row.textContent
+  // A record's type, name and value are what a person types at their own DNS
+  // provider: data, not a line.
+  for (let key of row.querySelectorAll('[data-domain-records] dt')) {
+    if (['Type', 'Name', 'Value'].includes(key.textContent!)) {
+      key.nextElementSibling!.remove()
+    }
+  }
+  assert(
+    !/ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/i
+      .test(words()),
+    words(),
+  )
+  // Only that escape hatch names DNS.
+  row.querySelector('[data-domain-self]')?.remove()
+  assert(!/DNS/.test(words()), words())
+  return lines
+}
+
 let inUse = await watched()
 
 test('a name showing a site elsewhere keeps its record until its certificate is issued, then is changed', async () => {
@@ -1143,6 +1178,8 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
   let { k, bare, answers, held, look } = unanswered
   let before = await look.step()
   assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
+  let line = onward(`www.${bare}`)
+  assertEquals(await drawn(look, bare), [line, line])
   // The www name's record has arrived, so the next look finds it live, on the
   // same read that cannot learn who keeps the bare name's DNS.
   let { name, value } = await held()
@@ -1183,11 +1220,14 @@ test('a bare name that takes no record keeps its domain waiting until it answers
     (await look.row(bare)).querySelector('[data-domain-continue]')?.textContent
   // The www name's record arrives. The read that finds it live holds both
   // names, and the next holds only the bare one.
+  let unsent = onward(www, { forwards: true })
+  assertEquals(await drawn(look, bare), [unsent, unsent])
   let { name, value } = await held()
   await dnsTxt(k, name, value)
-  let switching = ['unpointed', unmoved(www)]
+  let switching = ['unpointed', onward(www, { forwards: true })]
   assertEquals(await step(), switching)
   assertEquals(await step(), switching)
+  assertEquals(await drawn(look, bare), [unsent, unsent])
   assertEquals(await offered(), 'Continue with the Operator')
   // Its nameservers change, it is given its record, and that arrives.
   await dnsNs(k, bare, 'ada.ns.cloudflare.com')
@@ -1215,9 +1255,8 @@ test('a domain whose bare name goes live first keeps its step until www is live 
   assertEquals(await step(), before)
   assertEquals(await step(), before)
   // What it says is still to open is www, not the name that already does.
-  let { directions, why } = await look.step()
+  let { directions } = await look.step()
   assertStringIncludes(directions!, www)
-  assertStringIncludes(why![0].skipped!, www)
   let stages = (await k.dir.hosts({ eid: space })).map((h) => [h.name, h.stage])
   assertEquals(Object.fromEntries(stages), {
     [bare]: 'active',

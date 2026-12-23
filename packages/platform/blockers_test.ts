@@ -629,12 +629,6 @@ test('a domain is a step until it is live: one plain line and the way to the Ope
     address: '/grove?blocker=h',
     title: 'Connect www.grove.org',
     unblocks: ['Give'],
-    why: [{
-      does: 'Makes Give open at www.grove.org.',
-      who: 'Someone who can sign in where www.grove.org was bought.',
-      skipped:
-        'www.grove.org won’t open Give. Its yaks.app address keeps working.',
-    }],
     state: 'unpointed',
     directions: 'Not live yet.',
     go: 'Continue with the Operator',
@@ -811,7 +805,7 @@ test('a connection step says why in the asker’s words, and what access is aske
   )
 })
 
-test('every step yaks.app knows how to tell is done says why', () => {
+test('every need and connection yaks.app can tell is done says why', () => {
   let all = blockersOf(asked({
     needs: grove,
     connections: [gmail('unheld')],

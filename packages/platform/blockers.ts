@@ -15,12 +15,14 @@
  *   yaks.app that nothing can tell is done, done once a person in the space
  *   marks it so (`done`), that mark being the record;
  * - a `hostname` serving the space or one of its apps whose stage is not
- *   `active`, one step each, read live (`Pointing`): where it stands in one
- *   plain line, and the way to the Operator's conversation, which connects
- *   it. One connected by its nameservers says the one thing left to do, the
- *   switch, as does a bare name that takes no record, once its domain waits
- *   on nothing else. A name bought here, or under one, is no step, since the
- *   platform holds its DNS, nor is a name on the platform's own zone.
+ *   `active`, read live (`Pointing`), a domain's bare name and `www` one step
+ *   where they open one place: where it stands in one plain line, and the way
+ *   to the Operator's conversation, which connects it. While a bare name sent
+ *   to its `www` name waits, its step says the line its Domains row says
+ *   (./domain-settings.ts `onward`). One connected by its nameservers says the
+ *   one thing left to do, the switch. A name bought here, or under one, is no
+ *   step, since the platform holds its DNS, nor is a name on the platform's
+ *   own zone.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
@@ -30,11 +32,12 @@
  * where), never pointing at a control, since the step's own button does its
  * action.
  *
- * Every step says why (`why`): what it is for, who should do it and what
- * happens if it is skipped, in the words of the `why{does, who, skipped}` its
- * asker left on the app's `uses` link or the need, and for each part left out
- * what holds of any step of its kind. A connection's says what access it asks
- * for too, read off the scopes requested (@yaks/connections/why).
+ * Every step but a domain's, which says only where it stands, says why
+ * (`why`): what it is for, who should do it and what happens if it is skipped,
+ * in the words of the `why{does, who, skipped}` its asker left on the app's
+ * `uses` link or the need, and for each part left out what holds of any step of
+ * its kind. A connection's says what access it asks for too, read off the
+ * scopes requested (@yaks/connections/why).
  *
  * Each step's state is computed from those rows each time (`blockersOf`), so
  * a step is done the moment what fulfils it arrives, and a request is never
@@ -127,7 +130,7 @@ export type Blocker = {
 }
 
 /** A domain as it stands live: its name, the app it serves (none for the
- * space), whether it serves (`live`), where it stands in one plain sentence
+ * space), whether it serves (`live`), where it stands in one plain line
  * (`said`), and for one connected by its nameservers (`connected`,
  * @yaks/domains/zone) what its owner does next, as Markdown (`directions`).
  * No record to add is part of it: those are on Domains, for a person who
@@ -139,8 +142,6 @@ export type Pointing = {
   said: string
   connected?: boolean
   directions?: string
-  /** the name still to open, where `name` itself already does */
-  waits?: string
 }
 
 /** A connection as the space holds it. */
@@ -393,20 +394,12 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     step(needs[0].of as Of, needs)
   )
   let pointing = [...asked.domains ?? []].map(([eid, d]): Blocker => {
-    let place = d.app && live.get(d.app) || here
     // One being connected goes back to its conversation; any other begins
     // one, asking for it by name.
     let chat = chatPath(slug)
     return {
       request: eid,
       of: 'domain',
-      why: [{
-        does: `Makes ${place} open at ${d.name}.`,
-        who: `Someone who can sign in where ${d.name} was bought.`,
-        skipped: `${
-          d.waits ?? d.name
-        } won’t open ${place}. Its yaks.app address keeps working.`,
-      }],
       address: blockersPath(slug, eid),
       unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
       title: `Connect ${d.name}`,

@@ -63,9 +63,9 @@ import {
   bareHint,
   domainDetails,
   listings,
+  onward,
   pointed,
   renewal,
-  unmoved,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
 import { running } from '@yaks/platform/running'
@@ -355,20 +355,20 @@ export let pointings = async (
           glance && !h.verified ? null : await standing(env, h)
         ),
       )
-      let left = stood.filter((now) => now?.stage != 'active')
-      let live = !left.length
-      // Where the step's own name already opens, what is left is named.
       let shut = of.filter((_, i) => stood[i]?.stage != 'active')
         .map((h) => h.name)
+      let live = !shut.length
+      // Where the step's own name already opens, what is left is named.
       let waits = glance || shut.includes(name) ? undefined : shut[0]
-      // A name that takes no record (`forwards`) is a bare one sent to www,
-      // and answers here only once its nameservers change.
+      // While a bare name sent on is not serving, the step says what its
+      // Domains row says.
+      let sent = of.findIndex((h) => h.name == domain && h.to)
       let said = live
         ? 'Live.'
         : waits
         ? `${waits} is not live yet.`
-        : left.every((now) => now?.forwards)
-        ? unmoved(`www.${domain}`)
+        : sent >= 0 && stood[sent]?.stage != 'active'
+        ? onward(of[sent].to!, { forwards: stood[sent]?.forwards })
         : 'Not live yet.'
       let pointing: Pointing = glance
         ? {
@@ -378,7 +378,7 @@ export let pointings = async (
           said: live ? 'Live.' : glance.said,
           ...live ? {} : { directions: nextStep(glance, domain) },
         }
-        : { ...base, live, said, waits }
+        : { ...base, live, said }
       return [named.eid, pointing] as const
     }))).filter((p) => !!p),
   )
@@ -712,7 +712,7 @@ let statusOf = async (
   return {
     stage: live ? 'active' : 'pending',
     // A name that takes no record redirects nobody, whatever its row is set to.
-    ...now?.forwards ? { status: unmoved(host.to!) } : {},
+    ...now?.forwards ? { status: onward(host.to!, { forwards: true }) } : {},
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
     ...now?.forwards || live
       ? {}

@@ -367,17 +367,18 @@ no DMARC policy, add a TXT record at `_dmarc.<mail-domain>` with
 
 A domain that is not serving yet is also a step for the space's owners in
 **Finish setting up**, the card on their space's pages, and a row on their
-Domains page. Both say where it stands in one plain line and link to their
-conversation with you. A domain connected with `domain_connect` says the one
-thing left to do: the two nameservers to set, and where. The step checks itself
-off once the domain is live, so a person who connects a domain for someone else
-can leave the change to them. A domain and its `www` are one step, or two when
-they open different places. Where the bare domain's provider takes no record at
-it, the step stays open, `www` live or not, until the nameservers change. No
-record appears in the step. A person who keeps their own DNS finds every record
-on Domains, under **Set it up myself** on the domain's row. A domain bought on
-yaks.app has no step, since its records are written for the buyer, and neither
-does a name under one, whose DNS yaks.app holds.
+Domains page. Both say where it stands in one plain line, the same on both while
+a bare name sent to `www` is not live, and link to their conversation with you.
+A domain connected with `domain_connect` says the one thing left to do: the two
+nameservers to set, and where. The step checks itself off once the domain is
+live, so a person who connects a domain for someone else can leave the change to
+them. A domain and its `www` are one step, or two when they open different
+places. Where the bare domain's provider takes no record at it, the step stays
+open, `www` live or not, until the nameservers change. No record appears in the
+step. A person who keeps their own DNS finds every record on Domains, under
+**Set it up myself** on the domain's row. A domain bought on yaks.app has no
+step, since its records are written for the buyer, and neither does a name under
+one, whose DNS yaks.app holds.
 
 On Domains, **Use a domain you own** is one field. What the person types arrives
 in your conversation as "Connect <domain> to this space": answer it with

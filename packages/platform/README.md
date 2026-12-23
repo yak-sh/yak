@@ -508,13 +508,14 @@ leaves yaks.app:
 ```
 
 A `domain` blocker is filed by nobody: every `hostname` serving the space or one
-of its apps is a blocker until its stage is `active`. A name bought here, or
-under one, is none, since the platform holds its DNS, nor is a name on the
-platform's own zone, nor a bare domain unless its DNS provider is known to take
-a record at it, since a CNAME would cost the person the records the name already
-has. While it is not live it says so in one plain line and leads to the space's
-Operator. The records are on the Domains page, under Set it up myself. Reading
-the blocker asks Cloudflare, so it turns done on its own.
+of its apps is one until its stage is `active`, a domain's bare name and its
+`www` together where they open one place. A name bought here, or under one, is
+none, since the platform holds its DNS, nor is a name on the platform's own
+zone. While it is not live it says where it stands in one plain line and leads
+to the space's Operator, with no reasons beside it. While a bare name sent to
+its `www` name waits, its step says the line its row on the Domains page says.
+The records are on that page, under Set it up myself. Reading the blocker asks
+Cloudflare, so it turns done on its own.
 
 Done blockers stay in the card, checked, so a person sees how far they are; the
 next blocker that can be done opens by itself, and the card goes once every

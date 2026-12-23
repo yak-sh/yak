@@ -81,19 +81,21 @@ export let listings = <H extends Hostname, O extends Order>(
   }))
 }
 
-/** What a visitor to a name set to send them on to `to` gets now. A name is
- * redirected only once it is live. */
-let onward = (to: string, live: boolean): string =>
-  live
+/** The line a name set to send its visitors on to `to` says, on its Domains
+ * row and, while it waits, in its setup step. It sends them only once it is
+ * live. One that takes no record where its DNS is managed (`forwards`,
+ * @yaks/domains/setup `onlyForwards`) has no request reach us, so nothing
+ * sends its visitors anywhere until its nameservers change. */
+export let onward = (
+  to: string,
+  { live, forwards }: { live?: boolean; forwards?: boolean } = {},
+): string =>
+  forwards
+    ? `Still shows its current site. It goes to ${to} only once its ` +
+      'nameservers change.'
+    : live
     ? `Sends visitors to ${to}.`
     : `Not live yet. Once it is, it sends visitors to ${to}.`
-
-/** The line for a name that takes no record where its DNS is managed
- * (@yaks/domains/setup `onlyForwards`): no request to it reaches us, so
- * nothing sends its visitors anywhere. */
-export let unmoved = (to: string): string =>
-  `Still shows its current site. It goes to ${to} only once its ` +
-  'nameservers change.'
 
 /** What a row says at a bare name still waiting on its record, where many DNS
  * providers take none: the sure way is the nameserver switch. */
@@ -158,7 +160,7 @@ export let domainDetails = (
     status: host?.trashed
       ? 'Removed. Restore the domain from Trash.'
       : destination && host?.to
-      ? onward(host.to, host.stage == 'active')
+      ? onward(host.to, { live: host.stage == 'active' })
       : undefined,
     canPoint: !!host && !host.trashed && (included || !!destination),
   }
