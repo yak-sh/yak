@@ -81,6 +81,14 @@ test('a new run takes the task of a helper that came to rest', async () => {
   assertEquals(await rested.holder(), 'next')
 })
 
+let exited = await taken(
+  { entity: { eid: 'held' }, native: null, exit: { code: 0 } },
+)
+test('a new run takes the task of an outside run that exited', async () => {
+  await exited.take()
+  assertEquals(await exited.holder(), 'next')
+})
+
 let kept: [string, Bundle[]][] = [
   ['still at work', [{
     entity: { eid: 'more' },

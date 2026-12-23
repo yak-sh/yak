@@ -139,9 +139,9 @@ the bug's task is claimed for it, so no fixer starts beside it while it is at
 work or its next run is asked for. A new bug from an ended fixer waits for its
 own fixer slot. A session that cannot be started again (one never given a
 `using`, an outside harness's own) leaves the knock to the home project and the
-work to a fixer. Once it ends, its claim no longer holds the task, and a fixer
-may take the work. An existing task linked by an `about` edge is reused, the
-open one first, so a letter's task that names the bug
+work to a fixer. Once it comes to rest, its claim no longer holds the task, and
+a fixer may take the work. An existing task linked by an `about` edge is reused,
+the open one first, so a letter's task that names the bug
 ([@yaks/mail](../mail/README.md#a-letter-to-a-project-is-work)) is the bug's
 work too and no second fix starts; its fixer is told to answer the letter as
 well. A letter's task cancelled leaves the bug to a task of its own. A replay or
@@ -203,16 +203,17 @@ quiet fixer waiting. A deploy wake stays pending while the bug's task is
 tracker reports can still wake the fixer, and the follower's next periodic pass
 can deliver the pending deploy wake once the prerequisite closes. No new fixer
 starts on such a task while its prerequisite is open; the first pass after it
-closes starts one. A claim held by another session is reclaimed only with
-terminal evidence (`exit`, an explicit stop/end, or a terminal transcript
-status); a live or unknown holder keeps its claim. The continuation observes the
-cap and `nofix`, but not cooldown, which limits new fixer starts. Stopped,
-failed or explicitly ended native sessions are not resumed. An open bug gets a
-replacement after cooldown only if its report count grew since the last fixer or
-the tracker reopened it. A deploy alone does not start a replacement. The same
-applies to a managed fixer that exited or never started. An old fixer without a
-recorded report count takes the current count as its baseline without starting a
-run.
+closes starts one. Another session takes a claim only from a holder that has
+come to rest, as a spawn does
+([@yaks/session `atRest`](../session/takeover.ts)): one at work, unknown, parked
+on a dependency, waiting on a wake, or waiting on its own helper or spawned run
+keeps it. The continuation observes the cap and `nofix`, but not cooldown, which
+limits new fixer starts. Stopped, failed or explicitly ended native sessions are
+not resumed. An open bug gets a replacement after cooldown only if its report
+count grew since the last fixer or the tracker reopened it. A deploy alone does
+not start a replacement. The same applies to a managed fixer that exited or
+never started. An old fixer without a recorded report count takes the current
+count as its baseline without starting a run.
 
 A fixer handles other open bugs with the same confirmed cause in the same
 session. If the evidence runs out on a possible product failure, the fixer marks

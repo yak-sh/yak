@@ -26,6 +26,7 @@ import { mailDoc } from '@yaks/mail/vocab'
 import { notifyDoc } from '@yaks/notify/vocab'
 import { accountEid, limitRows, modelDoc } from '@yaks/model'
 import { processDoc } from '@yaks/process'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { adminDoc } from '../admin/vocab.ts'
 import { watches } from '@yaks/client'
 import { api, subscriptions } from '@yaks/api'
@@ -85,6 +86,7 @@ let vocab = loadVocab([
   pick(healDoc, 'fixer', 'nofix'),
   pick(adminDoc, 'deployed'),
   pick(notifyDoc, 'knock'),
+  pick(wakeDoc, 'wake'),
 ], [kernelKeywords, edgeKeywords])
 
 let trackerVocab = loadVocab([
@@ -529,6 +531,24 @@ test('a tracker regression starts a new fixer on its completed task', async () =
   let held = (await regressed.g.get([String(comp(task, 'claim').session)]))[0]
   equal(comp(held, 'fixer').bug, bug)
   regressed.close()
+})
+
+let dozing = await regression()
+await put(dozing.g, [{
+  entity: { eid: 'nap' },
+  wake: {
+    at: '2030-01-01T00:00:00Z',
+    target: (await rows(dozing.g, 'fixer'))[0].entity.eid,
+  },
+}, {
+  entity: (await rows(dozing.g, 'fixer'))[0].entity,
+  exit: null,
+  stop: {},
+}])
+test('a regression starts no fixer beside one waiting for a wake', async () => {
+  await dozing.replay()
+  equal(await count(dozing.g, 'fixer'), 1)
+  dozing.close()
 })
 
 let restarted = await regression()
@@ -2173,6 +2193,53 @@ for (let managed of [false, true]) {
     })
   }
 }
+
+// A holder that has answered is still not at rest while something is to resume
+// it (@yaks/session `atRest`), so the bug's fixer leaves it the claim.
+let waitingOn: [string, (holder: string) => Bundle[]][] = [
+  ['parked on a dependency', () => [
+    { entity: { eid: 'first' }, task: {} },
+    link(taskEid(bug), 'requires', 'first'),
+  ]],
+  ['waiting for a wake', (holder) => [{
+    entity: { eid: 'later' },
+    wake: { at: '2030-01-01T00:00:00Z', target: holder },
+  }]],
+]
+for (let [why, rows] of waitingOn) {
+  let { f } = await settledCase()
+  await report(f)
+  await put(f.g, [
+    { entity: { eid: 'foreign' }, session: {}, native: {} },
+    { entity: { eid: 'answer' }, entry: { session: 'foreign' }, output: {} },
+    { entity: { eid: taskEid(bug) }, claim: { session: 'foreign' } },
+    ...rows('foreign'),
+  ])
+  test(`a fixer leaves the claim of a holder ${why}`, async () => {
+    await f.replay()
+    let [task] = await f.g.get([taskEid(bug)])
+    equal(comp(task, 'claim').session, 'foreign')
+    f.close()
+  })
+}
+
+let neverRan = await settledCase()
+await report(neverRan.f)
+await put(neverRan.f.g, [
+  {
+    entity: { eid: neverRan.holder },
+    native: null,
+    created: { at: '2026-01-01T00:00:00.000Z' },
+  },
+  { entity: { eid: taskEid(bug) }, claim: { session: neverRan.holder } },
+])
+test('a managed fixer that never started is replaced on its claimed task', async () => {
+  let { f, holder } = neverRan
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 2)
+  ok(comp((await f.g.get([taskEid(bug)]))[0], 'claim').session != holder)
+  f.close()
+})
 
 for (let closed of ['resolved', 'archived']) {
   let { f, holder } = await settledCase()

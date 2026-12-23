@@ -17,7 +17,8 @@ let OVER = ['settled', 'failed', 'stopped']
 
 // Whether a transcript is at work, or is one somebody else goes on with: a
 // process still up, an outside harness between turns, a person's or a standing
-// conversation. One the graph does not show has given no sign it is over.
+// conversation. An `exit` says it is over, with a process or without one. One
+// the graph does not show has given no sign it is over.
 let occupied = async (g: Graph, session: Eid): Promise<boolean> => {
   // The fields alone: a session read whole computes its status and its cost.
   let [s] = await g.rows(
@@ -28,7 +29,8 @@ let occupied = async (g: Graph, session: Eid): Promise<boolean> => {
     [session],
     ['native', 'process', 'exit'].filter((c) => g.vocab.comp(c)),
   )
-  if (row?.process) return !row.exit
+  if (row?.exit) return false
+  if (row?.process) return true
   if (s['session.ended'] === true) return false
   return !row?.native || !!s['session.operator'] || !!s['session.standing'] ||
     !OVER.includes(await entryStatus(g, session))

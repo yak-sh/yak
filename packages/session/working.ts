@@ -12,11 +12,15 @@ export let children = (
   session: Eid,
   since?: string,
 ): Promise<Bundle[]> =>
-  Promise.resolve(g.read(
-    since == null
-      ? line`.spawned.parent=${session}&*`
-      : line`.spawned.parent=${session}&.created.at>=${since}&*`,
-  ))
+  Promise.resolve(
+    g.vocab.comp('spawned')
+      ? g.read(
+        since == null
+          ? line`.spawned.parent=${session}&*`
+          : line`.spawned.parent=${session}&.created.at>=${since}&*`,
+      )
+      : [],
+  )
 
 /** Whether a helper of `session` is still working, or a helper of one; with
  * `repliesOnly`, only those whose reply the session is owed. */

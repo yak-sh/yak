@@ -18,7 +18,7 @@ import {
   order,
   present,
 } from '@yaks/query'
-import { lastUsing, requested } from '@yaks/session'
+import { atRest, lastUsing } from '@yaks/session'
 import { accountFull } from '@yaks/session/accounts'
 import { cheaply } from '@yaks/session/low-risk'
 
@@ -154,23 +154,15 @@ export let active = (fixer: Bundle, now = Date.now()): boolean => {
 }
 
 /** Whether a session is still at work: its process is up, or its turn goes
- * on. The follower takes no claim from one, and sends it the bugs its own
- * work raised. Only terminal evidence (`exit`, `session.ended`, a stop or a
- * settled, stopped or failed transcript without a process) says otherwise. */
+ * on. The follower hands it the bugs its own work raised. Only terminal
+ * evidence (`exit`, `session.ended`, a stop or a settled, stopped or failed
+ * transcript without a process) says otherwise. */
 export let live = (session: Bundle): boolean =>
   !session.exit && !comp(session, 'session')?.ended &&
   (!!session.process || !session.stop &&
       !['settled', 'stopped', 'failed'].includes(
         str(comp(session, 'session')?.status),
       ))
-
-/** Whether the session `eid` is at work: {@link live}, or asked for its next
- * run or turn, which it has not begun (@yaks/session `requested`). */
-export let atWork = async (g: Graph, eid: string): Promise<boolean> => {
-  let session = await one(g, eid)
-  if (!session) return false
-  return live(session) || !!g.vocab.comp('using') && await requested(g, eid)
-}
 
 /** What one pass's decisions share, each read once. */
 type Pass = {
@@ -304,15 +296,6 @@ export let fixing = (g: Graph, options: Options = {}) => {
         str(comp(b, 'created')?.at).localeCompare(str(comp(a, 'created')?.at))
       )[0]
     let holder = comp(task, 'claim')?.session
-    // Keep a settled fixer's context until its bug is resolved. A released
-    // or terminal claim can be reclaimed, and a live worker keeps its own.
-    // A claim is stale only with terminal evidence. Unknown or empty foreign
-    // sessions are held conservatively, including a managed start in flight.
-    if (holder && holder != latest?.entity.eid) {
-      if (!await one(g, str(holder)) || await atWork(g, str(holder))) {
-        return none
-      }
-    }
     if (history.some((f) => active(f))) return none
     let status = comp(latest, 'session')?.status
     let retry = latest && status == 'failed' && g.vocab.comp('refusal') &&
@@ -389,6 +372,15 @@ export let fixing = (g: Graph, options: Options = {}) => {
       woke && !deploy && !retry &&
       young(woke, options.cooldown ?? 30 * 60_000, now)
     ) {
+      return none
+    }
+    // Another session takes the claim only as a spawn would, from a holder at
+    // rest (@yaks/session `atRest`): one parked, waiting or unknown keeps it.
+    // A continued fixer's own claim stays where it is. A managed fixer that
+    // never ran shows no sign it is over, and `active` has given up on it.
+    let kept = !!latest && holder == latest.entity.eid &&
+      (continuing || !latest.native && !latest.process && !latest.exit)
+    if (holder && !kept && !await atRest(g, str(holder))) {
       return none
     }
     let held = await blocked(work, continuing ? [] : history, pass)
