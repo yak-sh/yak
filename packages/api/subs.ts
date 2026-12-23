@@ -68,7 +68,7 @@ import {
   projection,
   reduced,
 } from '@yaks/graph/read'
-import { comps } from '@yaks/graph/bundle'
+import { comps, reserved } from '@yaks/graph/bundle'
 import { Refused } from '@yaks/graph/errors'
 import { matcher, net, rows as matchRows } from '@yaks/match'
 import {
@@ -1166,25 +1166,22 @@ export let subscriptions = (graph: Graph, opts: {
   const rememberFields = (sub: Sub, bundles: Bundle[]) => {
     let vocab = sub.view?.vocab ?? graph.vocab
     for (const b of bundles) {
-      let to = comps(b).flatMap(([comp, value]) =>
-        Object.entries(value ?? {}).flatMap(([prop, v]) =>
-          vocab.prop(comp, prop)?.category != 'ref'
-            ? []
-            : [v].flat().filter((e): e is Eid => typeof e == 'string')
-        )
-      )
+      let to: Eid[] = []
+      let fields = new Set<string>()
+      for (let comp of Object.keys(b)) {
+        let value = b[comp]
+        if (!value || typeof value != 'object') continue
+        for (let [prop, v] of Object.entries(value)) {
+          fields.add(comp + '.' + prop)
+          if (reserved(comp) || vocab.prop(comp, prop)?.category != 'ref') {
+            continue
+          }
+          for (let e of [v].flat()) if (typeof e == 'string') to.push(e)
+        }
+      }
       if (to.length) sub.targets.set(b.entity.eid, to)
       else sub.targets.delete(b.entity.eid)
-      sub.fields.set(
-        b.entity.eid,
-        new Set(
-          Object.entries(b).flatMap(([comp, value]) =>
-            value && typeof value == 'object'
-              ? Object.keys(value).map((prop) => comp + '.' + prop)
-              : []
-          ),
-        ),
-      )
+      sub.fields.set(b.entity.eid, fields)
     }
   }
   const visible = (sub: Sub, f: TransientFrame) =>
@@ -1823,12 +1820,14 @@ export let subscriptions = (graph: Graph, opts: {
     if (ending.signal.aborted) return
     flush()
     let applied = txs.flat()
-    let wrote = new Set(applied.map((b) => b.entity.eid))
-    let named = new Set(applied.flatMap((b) => Object.keys(b)))
-    for (let [key, link] of backlinks) {
-      if (
-        named.has(link.comp) || link.rows.some((b) => wrote.has(b.entity.eid))
-      ) backlinks.delete(key)
+    if (backlinks.size) {
+      let wrote = new Set(applied.map((b) => b.entity.eid))
+      let named = new Set(applied.flatMap((b) => Object.keys(b)))
+      for (let [key, link] of backlinks) {
+        if (
+          named.has(link.comp) || link.rows.some((b) => wrote.has(b.entity.eid))
+        ) backlinks.delete(key)
+      }
     }
     for (let [key, held] of durableCandidates) {
       if (
@@ -1875,10 +1874,17 @@ export let subscriptions = (graph: Graph, opts: {
         s.opts,
       )
     }
-    let noticedBy = new Map(queries.map((s) => [
-      s,
-      new Set(applied.filter((b) => notices(s, b)).map((b) => b.entity.eid)),
-    ]))
+    let noticedBy = new Map<Sub, Set<Eid>>()
+    let noticed = new Set<Eid>()
+    for (let s of queries) {
+      let ids = new Set<Eid>()
+      for (let b of applied) {
+        if (!notices(s, b)) continue
+        ids.add(b.entity.eid)
+        noticed.add(b.entity.eid)
+      }
+      noticedBy.set(s, ids)
+    }
     let relevant = new Set(
       queries.filter((s) => invalidated.has(s) || noticedBy.get(s)!.size),
     )
@@ -1887,7 +1893,7 @@ export let subscriptions = (graph: Graph, opts: {
       ...new Set(
         applied.filter((b) =>
           peerRows.has(b.entity.eid) || invalidated.size ||
-          [...noticedBy.values()].some((ids) => ids.has(b.entity.eid))
+          noticed.has(b.entity.eid)
         ).map((b) => b.entity.eid),
       ),
     ]
@@ -1917,11 +1923,13 @@ export let subscriptions = (graph: Graph, opts: {
         }
       }
       if (!queries.length) return
-      let touch = touches(applied, now)
-      return after(routeAll(now, touched, false), (durable) =>
+      // Only an answer the network could not route asks what each patch named.
+      let touching: Touch | undefined
+      let touch = () => touching ??= touches(applied, now)
+      return after(routeAll(() => now, touched, false), (durable) =>
         after(
           routeAll(
-            overlay(now.map(stored), peers.values(touched)),
+            () => overlay(now.map(stored), peers.values(touched)),
             touched,
             true,
           ),
@@ -1959,7 +1967,7 @@ export let subscriptions = (graph: Graph, opts: {
                   ) {
                     let local = affected(
                       { ...s, reads: { ...s.reads, whole: false } },
-                      touch,
+                      touch(),
                       noticedBy.get(s)!,
                     )
                     if (local === undefined) return
@@ -2001,7 +2009,7 @@ export let subscriptions = (graph: Graph, opts: {
                       })
                     }
                   }
-                  let scope = affected(s, touch, noticedBy.get(s)!)
+                  let scope = affected(s, touch(), noticedBy.get(s)!)
                   if (scope === undefined) {
                     return
                   }
@@ -2057,8 +2065,9 @@ export let subscriptions = (graph: Graph, opts: {
 
   // Each caller context routes only mandatory-policy-filtered canonical rows.
   // Its network and shared answers never contain another person's aspects.
+  // `rows` is asked only when some subscription routes there.
   let routeAll = (
-    rows: Bundle[],
+    rows: () => Bundle[],
     touched: Eid[],
     peer: boolean,
     joinsOnly = false,
@@ -2068,10 +2077,12 @@ export let subscriptions = (graph: Graph, opts: {
       if (sub.routed && sub.peer === peer) groups.set(network(sub), sub.opts)
     }
     let out = new Map<Sub, Moved>()
+    if (!groups.size) return out
+    let found = rows()
     return after(
       over([...groups], ([routing, readOpts]) =>
         after(
-          graph.answer(rows, { ...readOpts, native: true }),
+          graph.answer(found, { ...readOpts, native: true }),
           (visible) => {
             for (
               let [sub, moved] of route(visible, touched, routing, joinsOnly)
@@ -2497,7 +2508,7 @@ export let subscriptions = (graph: Graph, opts: {
     let batchSources = new Map<string, Bundle[] | Promise<Bundle[]>>()
     return after(durableRows(touched), (rows) => {
       return after(
-        routeAll(overlay(rows, values), touched, true, true),
+        routeAll(() => overlay(rows, values), touched, true, true),
         (routing) => {
           release()
           return after(

@@ -7,10 +7,10 @@ import { syncOf, type Vocab } from '@yaks/vocab'
  * retain their values, including server-owned stamps and deletion markers.
  * This projection never changes the graph's stored or applied bundles. */
 export let published = (vocab: Vocab, bundles: Bundle[]): Bundle[] =>
-  bundles.map((b) =>
-    Object.fromEntries(
-      Object.entries(b).filter(([name]) =>
-        reserved(name) || syncOf(vocab, name) != 'none'
-      ),
-    ) as Bundle
-  )
+  bundles.map((b) => {
+    let out = { ...b }
+    for (let name in b) {
+      if (!reserved(name) && syncOf(vocab, name) == 'none') delete out[name]
+    }
+    return out
+  })
