@@ -80,7 +80,7 @@ import {
   invitableRows,
   invitableSpace,
 } from '@yaks/platform/people-rows'
-import { ranked } from './people.ts'
+import { ranked } from '@yaks/platform/space-people'
 import { offerRows, offersSpace } from '@yaks/platform/update-rows'
 import { updatesDesk } from './updates.ts'
 import { offersIn } from '@yaks/platform/updates-across'

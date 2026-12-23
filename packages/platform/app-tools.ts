@@ -13,6 +13,7 @@ import type { App } from './directory-types.ts'
 import { type Releases, rollback } from './app-rollback-tool.ts'
 import * as gallery from './gallery-tools.ts'
 import * as trash from './app-trash-tools.ts'
+import { list, type Listings } from './app-list-tool.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
@@ -59,8 +60,12 @@ export type AppWork = {
       | 'former'
       | 'galleryListings'
       | 'home'
+      | 'listing'
+      | 'listingIn'
       | 'nameAt'
+      | 'own'
       | 'restores'
+      | 'sampleRuns'
     >
   operatorRecovery: (space: string) => Restorable
   recordRestore: (rows: Bundle[]) => Promise<void>
@@ -79,6 +84,7 @@ export type AppWork = {
     app: Pick<App, 'eid'>,
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
+  listings: Listings
   sandbox: Sandboxed
   releases: Releases
   making: Making
@@ -117,6 +123,7 @@ export let runs = (
     saying(await searched(apps.directory, argsOf(call), apps.site)),
   app_install: async (call) =>
     answer(await installed(reach, apps, argsOf(call)), apps),
+  app_list: async (call) => answer(await list(reach, apps, argsOf(call)), apps),
   app_new: async (call) => answer(await made(reach, apps, argsOf(call)), apps),
   app_update: async (call) =>
     answer(await updated(reach, apps, argsOf(call)), apps),

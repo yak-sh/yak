@@ -1,8 +1,4 @@
-import {
-  declarationsPrefix,
-  ownedPrefix,
-  releasesPrefix,
-} from '@yaks/platform/file-root'
+import { declarationsPrefix, ownedPrefix, releasesPrefix } from './file-root.ts'
 // What a space holds and how it divides across its apps (T-124320): the two
 // stored ceilings a plan sets, app data and photos and files, for the space
 // whole and for each app. Every reader takes it from here: the hourly sweep
@@ -21,8 +17,8 @@ import {
 // (`prefixes`). A key under no app's prefix still counts for the space, so the
 // apps' files can sum to less than the space's. The shapes, `Held` and
 // `Holding`, are @yaks/platform/standing's.
-import type { App, Space } from '@yaks/platform/directory-types'
-import type { Held, Holding } from '@yaks/platform/standing'
+import type { App, Space } from './directory-types.ts'
+import type { Held, Holding } from './standing.ts'
 
 let sum = (ns: Iterable<number>) => [...ns].reduce((a, b) => a + b, 0)
 
@@ -32,7 +28,7 @@ type Owner = Pick<App, 'eid' | 'slug' | 'files' | 'blobs'>
  * they lie outside it.
  *
  * ```ts
- * import { prefixes } from './held.ts'
+ * import { prefixes } from './space-held.ts'
  * import { assertEquals } from '@std/assert'
  * let jeff = { store: 'jeff' }
  * assertEquals(prefixes(jeff, { slug: 'notes', files: 'jeff/.apps/n', blobs: 'jeff/.apps/n/blobs/' }), ['jeff/.apps/n/'])
@@ -42,13 +38,16 @@ type Owner = Pick<App, 'eid' | 'slug' | 'files' | 'blobs'>
 export let prefixes = (
   space: Pick<Space, 'store'>,
   app: Pick<App, 'slug' | 'files' | 'blobs'>,
-) => {
+): string[] => {
   let own = ownedPrefix(space, app) + '/'
   return app.blobs && !app.blobs.startsWith(own) ? [own, app.blobs] : [own]
 }
 
 /** All app-owned roots, including the release and declaration history. */
-export let storagePrefixes = (space: Pick<Space, 'store'>, app: Owner) => [
+export let storagePrefixes = (
+  space: Pick<Space, 'store'>,
+  app: Owner,
+): string[] => [
   ...prefixes(space, app),
   releasesPrefix(space, app),
   declarationsPrefix(space, app),
@@ -61,7 +60,7 @@ export let storagePrefixes = (space: Pick<Space, 'store'>, app: Owner) => [
  * inside the directory, which answers nobody while it computes.
  *
  * ```ts
- * import { holders } from './held.ts'
+ * import { holders } from './space-held.ts'
  * import { assertEquals } from '@std/assert'
  * let whose = holders({ store: 'jeff' }, [
  *   { eid: 'n', slug: 'notes', files: null, blobs: '.visits/v/blobs/' },
@@ -73,7 +72,10 @@ export let storagePrefixes = (space: Pick<Space, 'store'>, app: Owner) => [
  * assertEquals([...whose('jeff/notesy/a')], [])
  * ```
  */
-export let holders = (space: Pick<Space, 'store'>, apps: Owner[]) => {
+export let holders = (
+  space: Pick<Space, 'store'>,
+  apps: Owner[],
+): (key: string) => Set<string> => {
   let by = new Map<string, Set<string>>()
   for (let app of apps) {
     for (let root of storagePrefixes(space, app)) {
@@ -93,7 +95,7 @@ export let holders = (space: Pick<Space, 'store'>, apps: Owner[]) => {
 
 /** The prefixes outside the space's own that its apps keep bytes under, which
  * a listing of `<handle>/` does not reach (usage.ts `fileSizes`). */
-export let outside = (space: Pick<Space, 'store'>, apps: Owner[]) =>
+export let outside = (space: Pick<Space, 'store'>, apps: Owner[]): string[] =>
   apps.flatMap((app) => storagePrefixes(space, app))
     .filter((p) => !p.startsWith(`${space.store}/`))
 
@@ -104,7 +106,7 @@ export let outside = (space: Pick<Space, 'store'>, apps: Owner[]) =>
 export let split = (
   space: Pick<Space, 'store'>,
   sizes: Map<string, number>,
-) => {
+): Map<string, number> => {
   let by = new Map<string, number>()
   let prefix = `${space.store}/`
   for (let [key, n] of sizes) {

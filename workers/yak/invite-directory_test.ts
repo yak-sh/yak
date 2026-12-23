@@ -13,7 +13,12 @@ import { invitedHere, refusedSaid, shut, waiting } from './apps.ts'
 import { shared } from './side.ts'
 import { type Offer } from './pages.ts'
 import { invited as invitationPage } from './signin-pages.ts'
-import { aloud, peopleOwned, type Person, shown } from './people.ts'
+import {
+  aloud,
+  peopleOwned,
+  type Person,
+  shown,
+} from '@yaks/platform/space-people'
 import {
   type Directory,
   directoryRows,

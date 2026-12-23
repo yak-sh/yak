@@ -139,7 +139,7 @@ import {
   type Watch,
   watched,
 } from '@yaks/tools'
-import { ranked, seatsAs } from './people.ts'
+import { ranked, seatsAs } from '@yaks/platform/space-people'
 import { friendsOf } from './friend-reads.ts'
 import { withSelection } from '@yaks/platform/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
@@ -948,7 +948,7 @@ let MEMBERS = 'members'
 // member_list's query, as a reading tool declares one (@yaks/tools `watched`).
 let SEATS = ['.member', '.member.person=%{person}', '.member.role=%{role}']
 
-/** Who is in the space and as what, as `person` reads it (people.ts
+/** Who is in the space and as what, as `person` reads it (@yaks/platform/space-people
  * `seatsAs`): a subscription to it watches the seats live. */
 export let memberList = (
   dir: Pick<Directory, 'read' | 'persons'>,

@@ -38,7 +38,7 @@ import { meta } from './speaks.ts'
 import { divided, gauged, level } from '@yaks/platform/standing'
 import { unmeasured } from '@yaks/platform/budget'
 import { monthOf } from '@yaks/platform/meter'
-import { holding } from './held.ts'
+import { holding } from '@yaks/platform/space-held'
 import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
 import { scheduleMark } from './used.ts'
@@ -379,7 +379,7 @@ export let news = async (env: Env, space: Space) => {
 // here on the space itself, cleared by the hourly sweep when the standing moves
 // (usage.ts). So the agent hears a line when it is news, and not on every reply
 // after. Nothing is said while a space is under 80% of every ceiling. Near a
-// stored one, it also says what each app holds of it (held.ts), since what to
+// stored one, it also says what each app holds of it (@yaks/platform/space-held), since what to
 // delete is the agent's next question. An app in the trash counts against no
 // app ceiling (tools.ts `app_new`), but its data and files count until it is
 // erased. The space's apps out of the trash are read unless the caller has

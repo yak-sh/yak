@@ -333,3 +333,9 @@ export let restoredAddress = (previous: string, slug: string): string =>
   previous == slug
     ? ''
     : ` Its previous address was /${previous}/; it is now /${slug}/.`
+
+/** How a space in the trash comes back, to someone who can or cannot do it. */
+export let spaceRestoreHint = (slug: string, canRestore: boolean): string =>
+  canRestore
+    ? `space_restore(space: '${slug}') brings it back`
+    : 'ask an owner of the space to restore it'

@@ -42,7 +42,7 @@ import {
   WARN,
 } from '@yaks/platform/plans'
 import { fileSizes, full, fullFiles, hourOf, measured, sweep } from './usage.ts'
-import { holding } from './held.ts'
+import { holding } from '@yaks/platform/space-held'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { platform } from './directory-rows-probe.ts'

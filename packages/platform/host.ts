@@ -112,3 +112,17 @@ export let subdomainMail = (
   let name = spaceHost(env, space.slug)
   return space.mail?.name == name ? name : null
 }
+
+/** An app's address at its space's subdomain, once mail is set up there:
+ * its name, and every other name too for the front page, which the space's
+ * own mailbox reaches for anyone not asking its Operator. */
+export let subdomainBox = (
+  env: Host,
+  space: Parameters<typeof subdomainMail>[1],
+  app: { slug: string; home: boolean },
+): string | null => {
+  let name = subdomainMail(env, space)
+  if (!name) return null
+  return `${app.slug}@${name}` +
+    (app.home ? ` and any other name at ${name}` : '')
+}

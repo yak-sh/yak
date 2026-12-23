@@ -72,6 +72,7 @@ export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
         'app_erase',
         'app_errors',
         'app_install',
+        'app_list',
         'app_new',
         'app_publish',
         'app_published',

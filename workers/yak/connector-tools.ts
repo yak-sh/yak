@@ -6,7 +6,8 @@ import { start } from './used.ts'
 import { ledgerOf } from './visit.ts'
 import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
-import { archive, serve } from './unseen.ts'
+import { platformFee } from './sell.ts'
+import { archive, countedIn, serve } from './unseen.ts'
 import { unwritten } from '@yaks/platform/manifest-words'
 import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // The connector's declared tools (config.ts `connector`), each bound to the
@@ -73,7 +74,7 @@ import {
 } from './directory.ts'
 import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
 import { submission } from '@yaks/platform/gallery-review'
-import { payments } from './payments.ts'
+import { payments, plans } from './payments.ts'
 import { demonstrate } from './gallery-demo.ts'
 import { letterRows } from './mail.ts'
 import * as skills from './shared-skill.ts'
@@ -98,11 +99,14 @@ import {
   inAppRows,
   inBin,
   inSpace,
+  noApp,
   type Out,
+  ownSpace,
   reacquire,
   renew,
   retainedApp,
   runOf,
+  seatIn,
   type Shape,
   type Tool,
 } from './tool.ts'
@@ -357,6 +361,15 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   reacquire: ctx.reopen
     ? (space, app, over) => reacquire(ctx, space, app, true, over)
     : undefined,
+  listings: {
+    seats: (slug, seats) => seatIn(ctx, slug, seats),
+    holding: (app, holding) => ownSpace(ctx, app, holding),
+    missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
+    broken: (space, role) => countedIn(ctx.env, space, asCaller(ctx, role)),
+    tracker: ctx.env.TRACKER,
+    plans: () => plans(ctx.env),
+    fee: () => platformFee(ctx.env),
+  },
   operatorRecovery: (space) => operatorRecovery(ctx.env, space),
   recordRestore: async (entities) => {
     await stamp(ctx.env, { entities })

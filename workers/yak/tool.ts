@@ -29,6 +29,7 @@ import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
 import * as AIM from '@yaks/platform/aim'
 import { addressOf } from '@yaks/platform/query-line'
+import { spaceRestoreHint } from '@yaks/platform/erase'
 import {
   appList,
   closestApps,
@@ -953,11 +954,6 @@ let callerIn = async (
   }
   return who
 }
-
-export let spaceRestoreHint = (slug: string, canRestore: boolean) =>
-  canRestore
-    ? `space_restore(space: '${slug}') brings it back`
-    : 'ask an owner of the space to restore it'
 
 // Something in the trash (erase.ts) is asleep: its store answers nothing
 // (graph.ts `#sleep`) and its addresses serve nothing, so a door that names

@@ -18,13 +18,13 @@ import {
   call,
   type Ctx,
   edits,
-  type Listed,
   opOf,
   type Out,
   recover,
   sri,
   TOOLS,
 } from './tools.ts'
+import type { Listed } from '@yaks/platform/app-list-tool'
 import { parses, pinning, stored } from '@yaks/platform/draft-files'
 import { patching } from '@yaks/platform/app-patch'
 import { digest } from '@yaks/graph/sha256'

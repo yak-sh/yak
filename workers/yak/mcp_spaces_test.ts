@@ -20,7 +20,7 @@ import {
   unique,
   vocabFile,
 } from './probe.ts'
-import type { Listed } from './tools.ts'
+import type { Listed } from '@yaks/platform/app-list-tool'
 import { renamed } from './space_rename_fixture.ts'
 import { stamp } from './directory.ts'
 

@@ -22,7 +22,7 @@ import type { DomainRecord } from '@yaks/host/senders'
 import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, directoryOf, stamp } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'
@@ -32,20 +32,6 @@ import { unwritten, written, type Zone, zoneWaiting } from './zone.ts'
 type Bound = Partial<Env> & Zone
 
 export { subdomainMail }
-
-/** An app's address at its space's subdomain, once mail is set up there:
- * its name, and every other name too for the front page, which the space's
- * own mailbox reaches for anyone not asking its Operator. */
-export let subdomainBox = (
-  env: Bound,
-  space: Space,
-  app: Pick<App, 'slug' | 'home'>,
-) => {
-  let name = subdomainMail(env, space)
-  if (!name) return null
-  return `${app.slug}@${name}` +
-    (app.home ? ` and any other name at ${name}` : '')
-}
 
 // The provider's records as the zone writes them, and the space's own AAAA
 // record, as the wildcard's. Each must be at or under the subdomain: a record

@@ -5,13 +5,13 @@
 // owner's alone: an invitation names an address the owner typed, and that is
 // nobody else's to read.
 import { type Directory, type Held, type Listing } from './directory.ts'
-import { seenBy } from '@yaks/platform/bots'
-import type { App, Role, Space } from '@yaks/platform/directory-types'
-import type { Host } from '@yaks/platform/host'
+import { seenBy } from './bots.ts'
+import type { App, Role, Space } from './directory-types.ts'
+import type { Host } from './host.ts'
 import type { Bundle } from '@yaks/graph'
 import { conjoin, line, whole } from '@yaks/query'
-import { manageAt } from '@yaks/platform/routes'
-import { joinLink } from '@yaks/platform/referral'
+import { manageAt } from './routes.ts'
+import { joinLink } from './referral.ts'
 
 /** One person here: where they stand, what to call them, and where
  * their letters go. */
@@ -108,9 +108,20 @@ let who = (p: Person) =>
     ? p.email
     : `${p.name} <${p.email}>`
 
+/** Someone in a space or an app, as a listing answers them. */
+export type Someone = {
+  name: string
+  email: string | null
+  role: string
+  phone?: string
+  sent?: string | null
+  invite?: string
+  link?: string
+}
+
 /** One person as data: what to call them, where their letters go, where they
  * stand, and for an invitation the day its latest letter went. */
-export let shown = (p: Person, env: Host = {}) => ({
+export let shown = (p: Person, env: Host = {}): Someone => ({
   name: p.name,
   email: p.email,
   role: p.role,
