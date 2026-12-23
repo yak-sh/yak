@@ -349,6 +349,20 @@ test('parallel invocation tags remain isolated and escaping failures reach track
   ])
 })
 
+test('a report its queue never takes holds the answer for 10 s, not for good', async () => {
+  let { time, env } = recorded()
+  let stuck = { ...env, ERRORS: { send: () => new Promise<void>(() => {}) } }
+  let got: string | undefined
+  let answer = within(stuck, {}, () => {
+    caught(storm, { request: 'stuck queue' })
+    return Promise.resolve('answered')
+  }, time).then((answer) => got = answer)
+  await time.advance(9_000)
+  equal(got, undefined)
+  await time.advance(1_000)
+  equal(await answer, 'answered')
+})
+
 test('an internal buffered response keeps native cache clone cancellation', async () => {
   let answer = await responding(
     () => Promise.resolve(new Response('not found', { status: 404 })),

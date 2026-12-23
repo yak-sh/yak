@@ -696,6 +696,10 @@ a door's catch-all: `refusing(error, tags)` returns the status a refusal keeps
 and throws on anything else, and `responding(run, tags)` answers a failure as a
 JSON response.
 
+An invocation answers once its reports are sent. A send the queue has not taken
+in 10 s (`QUEUE_WAITS`, `@yaks/durable-object/binding-waits`) is given up: the
+report is written to the console and the answer goes out.
+
 ```ts
 import { caught, within } from '@yaks/workerd/defects'
 import type { Bundle } from '@yaks/graph'

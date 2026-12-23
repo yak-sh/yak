@@ -181,6 +181,45 @@ test('a queued graph read gives up while an unconfirmed write keeps its receipt'
   assertEquals(arrived.length, 2)
 })
 
+for (
+  let [what, path, init, app] of [
+    ['a command', '/restart', { method: 'POST' }, true],
+    ["the platform's own write", '/apply', { method: 'POST' }, false],
+    ['a wake', '/wake', {}, true],
+    ['an upgrade', '/ws', { headers: { upgrade: 'websocket' } }, true],
+  ] as const
+) {
+  test(`${what} no Store answers is answered 504 after a minute, and never cancelled`, async () => {
+    let time = clock(), arrived: Request[] = []
+    let store = door(
+      {
+        idFromName: (name) => name,
+        get: () => ({
+          fetch: (req) => {
+            arrived.push(req)
+            return new Promise<Response>(() => {})
+          },
+        }),
+      },
+      'ada/cookbook',
+      app ? { eid: 'app', access: 'private' } : undefined,
+      undefined,
+      undefined,
+      time,
+    )
+    let status: number | undefined
+    let asked = store(path, init).then(async (answer) => {
+      status = answer.status
+      return (await answer.json()).message.includes('not confirmed the write')
+    })
+    await time.advance(59_000)
+    assertEquals(status, undefined)
+    await time.advance(1_000)
+    assertEquals([await asked, status], ['method' in init, 504])
+    assertEquals(arrived.map((req) => req.signal.aborted), [false])
+  })
+}
+
 test('a write its Store commits after a restart answers with its receipt', async () => {
   let time = clock()
   let late = Promise.withResolvers<Response>()

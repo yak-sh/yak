@@ -17,11 +17,14 @@ import {
   type origin,
   queue,
   refused as refusal,
+  type Sink,
   trail,
   type WindowClock,
 } from '@yaks/tracker/report'
 import { Pending } from '@yaks/api/log'
-import { killed, moved } from '@yaks/durable-object/resets'
+import { fenced, killed, moved } from '@yaks/durable-object/resets'
+import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
+import { type Clock, system } from '@yaks/fp'
 import { stopped } from '@yaks/durable-object/ceiling'
 
 export type Hit = { id: string; account: 'person' | 'test' }
@@ -75,8 +78,41 @@ export let invocationKey = (): object | undefined => context.getStore()
 export let background = (work: Promise<void>): void =>
   context.getStore()?.retain?.(work)
 
+// A window's clock as a fence reads it.
+let ticking = (time?: WindowClock): Clock =>
+  time
+    ? {
+      now: time.now,
+      after: (ms, run) => time.after(ms, () => Promise.resolve(run())),
+    }
+    : system
+
+// The tracker's queue, where a send that never answers fails at its wait. An
+// invocation answers only once its reports are sent (`within`), so a stuck
+// queue would hold a person's answer. The report then goes to the console
+// (@yaks/tracker/report `coalesce`). A Durable Object is not restarted for it:
+// a restart would cut the calls in flight and send the report no sooner.
+let tracker = (
+  binding: NonNullable<Bindings['ERRORS']>,
+  clock?: WindowClock,
+): Sink =>
+  queue(fenced(
+    binding,
+    QUEUE_WAITS,
+    ticking(clock),
+    (call) =>
+      console.warn(
+        'yak report stalled',
+        JSON.stringify({
+          ...context.getStore()?.tags,
+          call: `ERRORS.${call}`,
+        }),
+      ),
+    (call) => new Error(`ERRORS.${call} did not answer`),
+  ))
+
 export let delivery = (env: Bindings, clock?: WindowClock): Coalesced =>
-  coalesce(env.ERRORS ? queue(env.ERRORS) : () => {}, {
+  coalesce(env.ERRORS ? tracker(env.ERRORS, clock) : () => {}, {
     window: 10_000,
     clock,
   })
@@ -383,7 +419,7 @@ export let deliverDefect = async (
 ): Promise<void> => {
   let invocation = context.getStore()
   if (!invocation?.env.ERRORS) throw Error('tracker queue unavailable')
-  let sink = queue(invocation.env.ERRORS)
+  let sink = tracker(invocation.env.ERRORS, invocation.clock)
   await sink(captured(invocation, error, tags, details, sink, details.eid))
 }
 

@@ -451,6 +451,12 @@ export let GRAPH_WAIT = 10_000
  * says nothing was confirmed. */
 let WRITE_WAIT = 30_000
 
+/** How long any other call waits for a store's headers: a command, the
+ * platform's own write, a wake or a socket's upgrade. A store answers every
+ * request itself within 50 s, if only to say it timed out (defects-runtime.ts
+ * `observed`), so a call past this met an object that is not running. */
+let CALL_WAIT = 60_000
+
 /** What a request waiting on an app's store waits as (`doorOf`), with what it
  * asked: `<store> <path>`. */
 let STORE_WAIT = 'store_wait'
@@ -917,23 +923,22 @@ export let storeOf = (
       return storeAnswer(name, req, response, vocab, uses)
     }
     let path = new URL(req.url).pathname
-    // A read is answered by GRAPH_WAIT whatever its path, the directory's
-    // included: `answer` alone waits on the Store with no bound, and only the
-    // caller's own cap ends it (bug 9e9b3e3e). A write is bounded with an app,
-    // as before. A wake or a warm keeps its own timing (store-wake.ts).
-    let read = req.method == 'GET' || req.method == 'HEAD'
+    // Every call is answered by a deadline: a read by GRAPH_WAIT whatever its
+    // path, the directory's included, an app's write by WRITE_WAIT, and all
+    // else by CALL_WAIT, past any wait of its own (store-wake.ts).
     let upgrade = req.headers.has('upgrade')
-    if (
-      path == WAKE || path == WARM || upgrade ||
-      (path != '/query' && path != '/apply' && !read) ||
-      (path == '/apply' && !app)
-    ) {
-      return answer(req)
-    }
+    let asks = req.method == 'GET' || req.method == 'HEAD'
+    let read = !upgrade && (path == '/query' ||
+      asks && ![WAKE, WARM, '/apply'].includes(path))
     // A queued Durable Object fetch can outlast the gateway even before the
-    // object starts. Cancel a late read. A write still owns its receipt and
-    // may commit after this answer, so keep its one send alive.
-    let write = path == '/apply'
+    // object starts. Cancel a late read. Any other call may still commit after
+    // this answer, so keep its one send alive.
+    let write = !read
+    let wait = read
+      ? GRAPH_WAIT
+      : path == '/apply' && app
+      ? WRITE_WAIT
+      : CALL_WAIT
     let cancelled = (req: Request, signal: AbortSignal) => {
       let read = new Request(req, { signal })
       read.headers.set(DEADLINE, String(Date.now() + GRAPH_WAIT))
@@ -951,7 +956,7 @@ export let storeOf = (
           })
           return sent
         },
-        write ? WRITE_WAIT : GRAPH_WAIT,
+        wait,
         (ms) => {
           let error = Error(
             'The Store did not answer its graph request in time',
@@ -987,7 +992,7 @@ export let storeOf = (
           }
           return Response.json({
             error: 'StoreTimeout',
-            message: write
+            message: write && !asks
               ? 'The Store has not confirmed the write. Check its state before trying again.'
               : 'The Store is taking longer than usual. Try again shortly.',
           }, {
