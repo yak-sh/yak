@@ -5,8 +5,10 @@
 // outputs.json the command writes answers the call the way a tool's answer
 // does (./answer.ts). A failure of any step fails the build with
 // `failed{reason}`: its cause, then the last lines the workspace printed. A
-// cut-off run fails no build. Nothing here knows a container, an account or a
-// meter: the host lends a workspace for as long as one job runs.
+// cut-off run fails no build, and effects.ts asks it again (`shelling`). A newer
+// attempt of the build stops the processes its older attempts left running.
+// Nothing here knows a container, an account or a meter: the host lends a
+// workspace for as long as one job runs.
 //
 // A failure is reported unless it is a CallError (M-37965). The job's own
 // outcome answers its binding: a nonzero exit, a timeout, or an outputs.json
@@ -14,6 +16,7 @@
 // setup serves no one binding, and a workspace that loses a process, cannot
 // learn an exit code or cannot read a tail is at fault: those are reported.
 
+import { line } from '@yaks/query'
 import type { Binding, Bundle, Comp, Graph, Tool } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
@@ -27,6 +30,9 @@ import { Malformed, parse, type Wiring } from './answer.ts'
 import { render } from './model.ts'
 
 export let SHELL = 'builder_shell'
+// The code of a run a restart cut off before its process started: nothing was
+// bought, so effects.ts asks it again free of the ASKS tries (CUTS instead).
+export let UNSTARTED = 'unstarted'
 let definition = toolsSaid(doc).find((tool) => tool.name == SHELL)!
 
 // A newline as a value, so a script's lines join without an escape.
@@ -184,6 +190,55 @@ let failed = async (
   }]
 }
 
+// Whether the build still waits on this call. A newer revision, or a cut-off
+// run's re-ask, takes its place, and a call it has left runs nothing.
+let current = async (call: Bundle, graph: Graph): Promise<boolean> => {
+  let [run] = await graph.get([str(comp(call, 'call')?.source)])
+  return str(comp(run, BUILD)?.call) == call.entity.eid
+}
+
+// What a cut-off run is told. A cut before its process started bought nothing,
+// so it says so (`UNSTARTED`), and effects.ts asks it again free of the ASKS
+// tries. The process started once the workspace has a receipt for the
+// attempt's key; a workspace with no receipts cannot say, so its cut counts as
+// started.
+let cutOff = async (
+  ws: Workspace,
+  call: Bundle,
+  err: unknown,
+): Promise<unknown> => {
+  if (!(err instanceof Interrupted) || !ws.receipt) return err
+  let attempt = str((comp(call, 'call')?.args as Args | undefined)?.key)
+  if (await ws.receipt?.(attempt)) return err
+  return new Interrupted(err.message, UNSTARTED)
+}
+
+// A newer revision of the build stops the processes its older attempts left
+// running, so one runs for the build (agent.ts `superseded`). The build's key
+// names the attempt it keeps, read here rather than taken from the caller: a
+// call a newer one has overtaken must not stop the newer attempt's process.
+let superseded = async (
+  ws: Workspace,
+  graph: Graph,
+  build: string,
+): Promise<void> => {
+  let [run] = await graph.get([build])
+  let kept = str(comp(run, BUILD)?.key)
+  if (!kept) return
+  let calls = await graph.read(line`.call.source=${build}&*`)
+  let older = new Set(
+    calls
+      .map((c) => (comp(c, 'call')?.args as Args | undefined)?.key)
+      .filter((key): key is string => !!key && key != kept),
+  )
+  for (let key of older) {
+    let id = await ws.receipt?.(key)
+    if (!id) continue
+    let proc = await ws.look(id)
+    if (proc && !proc.exit) await ws.kill(id, 'SIGKILL')
+  }
+}
+
 /** The shell tool. A builder's call runs its job in the workspace `use` lends.
  * `clock` times the waits (a test gives a virtual one). `report` hears a fault
  * of ours or of the workspace's, never a CallError: a refused input or the
@@ -201,6 +256,7 @@ export let shellTool = (
     graph: Graph,
   ): Promise<Bundle[]> => {
     let callEid = call.entity.eid
+    let build = str(comp(call, 'call')?.source)
     let args = comp(call, 'call')?.args as Args
     let job = args.shell_job
     if (!job?.command) {
@@ -251,6 +307,11 @@ export let shellTool = (
         }
       }
     }
+    // A revision that landed while the setup ran has taken the build: this call
+    // starts nothing, and the older attempts' processes are stopped before the
+    // one that is current starts its own.
+    if (!await current(call, graph)) return []
+    await superseded(ws, graph, build)
     let ran = await execute(ws, job.command, dir, attempt, seconds, clock)
     if (ran.why) {
       throw new CallError(
@@ -272,8 +333,16 @@ export let shellTool = (
   return {
     ...definition,
     run: async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
+      // A call its build has moved on from runs nothing, and lends no workspace.
+      if (!await current(call, graph)) return []
       try {
-        return await use(call, graph, (ws) => work(ws, call, graph))
+        return await use(call, graph, async (ws) => {
+          try {
+            return await work(ws, call, graph)
+          } catch (err) {
+            throw await cutOff(ws, call, err)
+          }
+        })
       } catch (err) {
         // A cut-off run fails no build; the runner records it as interrupted.
         if (err instanceof Interrupted) throw err

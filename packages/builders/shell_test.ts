@@ -7,6 +7,7 @@ import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
 import { type Runner, toolEid } from '@yaks/tools'
 import { Busy, CallError, Interrupted } from '@yaks/tools/errors'
 import { type Lend, SHELL, shellTool } from './shell.ts'
+import { ASKS, CUTS } from './effects.ts'
 import { shop } from './testing.ts'
 
 let comp = (b: Bundle, name: string) => b[name] as Comp
@@ -42,6 +43,11 @@ type Ran = {
   tail?: string[]
   running?: boolean
   tailFails?: boolean
+  cuts?: number
+  // Job starts a restart cuts off before the process starts, as many as this says.
+  unstarted?: number
+  // Runs as the next setup starts, as a revision that lands meanwhile does.
+  during?: () => unknown
   output?: (source: string) => string | undefined
 }
 
@@ -50,15 +56,27 @@ type Ran = {
 // source. A start under a receipt names its process, as a real one does.
 let fake = (ran: Ran = {}) => {
   let files = new Map<string, string>()
-  let starts: { command: string; cwd?: string; call?: string }[] = []
+  let starts: {
+    command: string
+    cwd?: string
+    call?: string
+    alive: number
+  }[] = []
+  let jobs = new Set<string>()
   let kills: string[] = []
   let procs = new Map<string, Proc>()
   let tails = new Map<string, string[]>()
   let receipts = new Map<string, string>()
   let ws: Workspace = {
-    start: (command, cwd, call) => {
+    start: async (command, cwd, call) => {
+      if (cwd && ran.unstarted) {
+        ran.unstarted--
+        throw new Interrupted('The process restarted')
+      }
       let id = `proc-${starts.length + 1}`
-      starts.push({ command, cwd, call })
+      let alive = [...procs.values()].filter((p) => !p.exit).length
+      starts.push({ command, cwd, call, alive })
+      if (cwd) jobs.add(id)
       if (call) receipts.set(call, id)
       if (!cwd) {
         // A setup runs in the workspace root; its marker is the command's last
@@ -67,6 +85,9 @@ let fake = (ran: Ran = {}) => {
         if (code == 0) files.set(command.split(' ').at(-1)!, '')
         tails.set(id, code == 0 ? [] : ['Could not fetch the toolchain'])
         procs.set(id, { pid: 1, exit: { code } })
+        let during = ran.during
+        ran.during = undefined
+        await during?.()
       } else if (ran.running) {
         procs.set(id, { pid: 1 })
       } else {
@@ -81,16 +102,26 @@ let fake = (ran: Ran = {}) => {
           exit: { code: ran.exit === undefined ? 0 : ran.exit },
         })
       }
-      return Promise.resolve(id)
+      return id
     },
     receipt: (call) => Promise.resolve(receipts.get(call)),
-    look: (id) => Promise.resolve(procs.get(id) ?? null),
+    look: (id) => {
+      // A restart cuts a job's wait short, as many times as `cuts` says; the
+      // process itself goes on in the workspace.
+      if (ran.cuts && jobs.has(id)) {
+        ran.cuts--
+        return Promise.reject(new Interrupted('The process restarted'))
+      }
+      return Promise.resolve(procs.get(id) ?? null)
+    },
     tail: (id, n) =>
       ran.tailFails
         ? Promise.reject(new Error('The tail was lost'))
         : Promise.resolve((tails.get(id) ?? []).slice(-n)),
     kill: (id) => {
       kills.push(id)
+      let p = procs.get(id)
+      if (p && !p.exit) procs.set(id, { ...p, exit: { code: 137 } })
       return Promise.resolve()
     },
     read: (path) => {
@@ -385,17 +416,147 @@ test('a sandbox with no free slot fails its build with that reason, and is repor
   assertEquals(made.failed, [])
 })
 
-test('a call asked again under the same key finds the process the first one started', async () => {
-  let { g, runner, starts } = await setUp({ output: answer })
-  let [first] = await g.read(line`.call.to=${toolEid(SHELL)}&*`)
-  let asked = comp(first, 'call')
-  await g.apply([{
-    entity: { eid: 'again' },
-    call: { to: toolEid(SHELL), source: asked.source, args: asked.args },
-  }])
-  await runner.due('again')
-  assertEquals((await g.read('.result.call=again&*')).length, 1)
+// The call the build waits on now: the one a revision or a cut-off re-ask took.
+let latest = async (g: Graph): Promise<string> => {
+  let [build] = await g.read('.build.builder=compile&*')
+  return String(comp(build, 'build').call)
+}
+let calls = async (g: Graph) => await g.read(line`.call.to=${toolEid(SHELL)}&*`)
+// A clock whose waits pass only when the test says so: `slept` resolves once a
+// run is waiting on its process, and `pass` lets every wait go on.
+let held = () => {
+  let waits: (() => void)[] = []
+  let asleep: () => void = () => {}
+  let slept = new Promise<void>((resolve) => {
+    asleep = () => resolve()
+  })
+  let clock: Clock = {
+    now: () => 0,
+    after: (_ms, callback) => {
+      waits.push(callback)
+      asleep()
+      return () => {}
+    },
+  }
+  return {
+    clock,
+    slept,
+    pass: () => {
+      for (let wait of waits.splice(0)) wait()
+    },
+  }
+}
+
+test('a run cut off after its process started asks again under the same key, and finds that process', async () => {
+  let { g, runner, starts, failed } = await setUp({ output: answer, cuts: 1 })
+  assertEquals((await calls(g)).length, 2)
+  assertEquals((await g.read('.build&.failed&*')).length, 0)
+  await runner.due(await latest(g))
+  assertEquals(
+    (await g.read('.built.current=true&*')).map((b) => comp(b, 'doc').body),
+    ['var a'],
+  )
   assertEquals(starts.filter((s) => s.cwd).length, 1)
+  assertEquals(failed, [])
+})
+
+test('a newer revision stops the older process, and the older run ending cannot fail the newer call', async () => {
+  let ran: Ran = { output: answer, running: true }
+  let w = fake(ran)
+  let wait = held()
+  let made = await shop({}, [], [shellTool(lent(w.ws), { clock: wait.clock })])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [older] = await calls(made.g)
+  let first = made.runner.due(older.entity.eid)
+  await wait.slept
+  ran.running = false
+  await made.g.apply([input('a', 'module Next exposing (..)')])
+  await made.runner.due(await latest(made.g))
+  // The setup is proc-1 and the older job proc-2. The newer job starts only
+  // after the older one is stopped, so no other process is running then.
+  assertEquals(w.kills, ['proc-2'])
+  assertEquals(w.starts.filter((s) => s.cwd).at(-1)?.alive, 0)
+  wait.pass()
+  await first
+  assertEquals((await made.g.read('.build&.failed&*')).length, 0)
+  assertEquals(
+    (await made.g.read('.built.current=true&*')).map((b) =>
+      comp(b, 'doc').body
+    ),
+    ['var a'],
+  )
+})
+
+test('a call a newer revision has taken starts no process', async () => {
+  let w = fake({ output: answer })
+  let made = await shop({}, [], [shellTool(lent(w.ws), { clock: virtual() })])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [older] = await calls(made.g)
+  await made.g.apply([input('a', 'module Next exposing (..)')])
+  await made.runner.due(older.entity.eid)
+  assertEquals(w.starts.length, 0)
+  await made.runner.due(await latest(made.g))
+  assertEquals(w.starts.filter((s) => s.cwd).length, 1)
+  assertEquals(
+    (await made.g.read('.built.current=true&*')).map((b) =>
+      comp(b, 'doc').body
+    ),
+    ['var a'],
+  )
+})
+
+test('a revision that lands while a run is in its setup starts no job of its own', async () => {
+  let ran: Ran = { output: answer }
+  let w = fake(ran)
+  let made = await shop({}, [], [shellTool(lent(w.ws), { clock: virtual() })])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [first] = await calls(made.g)
+  ran.during = () => made.g.apply([input('a', 'module Next exposing (..)')])
+  await made.runner.due(first.entity.eid)
+  assertEquals(w.starts.filter((s) => s.cwd).length, 0)
+  await made.runner.due(await latest(made.g))
+  assertEquals(w.starts.filter((s) => s.cwd).length, 1)
+  assertEquals(
+    (await made.g.read('.built.current=true&*')).map((b) =>
+      comp(b, 'doc').body
+    ),
+    ['var a'],
+  )
+})
+
+test('a restart that cuts a job off before its process starts uses up none of its tries', async () => {
+  let { g, runner, failed } = await setUp({
+    output: answer,
+    unstarted: ASKS + 1,
+  })
+  for (let n = 1; n <= ASKS; n++) await runner.due(await latest(g))
+  assertEquals((await g.read('.build&.failed&*')).length, 0)
+  await runner.due(await latest(g))
+  assertEquals(
+    (await g.read('.built.current=true&*')).map((b) => comp(b, 'doc').body),
+    ['var a'],
+  )
+  assertEquals(failed, [])
+})
+
+test('a restart that cuts every start off fails its build after CUTS tries, not ASKS', async () => {
+  let { g, runner } = await setUp({ output: answer, unstarted: Infinity })
+  // setUp made the first cut; each of these asks again until the CUTSth fails.
+  for (let n = 2; n < CUTS; n++) await runner.due(await latest(g))
+  assertEquals((await g.read('.build&.failed&*')).length, 0)
+  await runner.due(await latest(g))
+  let [build] = await g.read('.build&.failed&*')
+  assertStringIncludes(String(comp(build, 'failed').reason), `${CUTS} times`)
+  assertEquals((await calls(g)).length, CUTS)
+})
+
+test('a run cut off on every try fails its build after ASKS tries, and says so', async () => {
+  let { g, runner, failed } = await setUp({ output: answer, cuts: Infinity })
+  for (let n = 1; n < ASKS; n++) await runner.due(await latest(g))
+  let [build] = await g.read('.build&.failed&*')
+  assertStringIncludes(String(comp(build, 'failed').reason), `${ASKS} times`)
+  assertEquals((await calls(g)).length, ASKS)
+  assertEquals(failed, [])
 })
 
 test('work cut off while it runs fails no build', async () => {

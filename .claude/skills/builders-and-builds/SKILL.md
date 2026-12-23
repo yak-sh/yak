@@ -161,7 +161,7 @@ of it does.
 ## When it runs
 
 Its automatic doors are effects (`builder_open`, `builder_edit`,
-`builder_ring`), owed, retried and swept as `effects-and-rules` describes. Every
+`builder_ring`, `builder_shell_cut`), owed, retried and swept as `effects-and-rules` describes. Every
 builder reconciles when it's created, when its definition is edited (query,
 `to`, `immediate`, template, `using`, `sending`, wiring), when `floor` is moved,
 when a wake fires on it (`wake{target}`), each time a process starts working the

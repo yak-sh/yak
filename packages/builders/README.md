@@ -270,6 +270,14 @@ minute and doubles to an hour (`AGAIN`):
   have been paid for the lost answer; a second generation costs less than a
   failed build.
 
+A shell job's run that a restart or deploy cuts off is asked again the same way:
+under the same key, in a new call after the same waits (`AGAIN`), and its
+process is found by receipt, so a run that had started resumes that process
+rather than starting a second one. A cut before the process started bought
+nothing and counts toward `CUTS`; a cut after it counts toward `ASKS`, as a
+model request that was sent does. A newer revision of the build stops the
+processes its older attempts left running.
+
 A model turn that ends any other way without an answer fails its build at once,
 and `failed{reason}` says why in the session's own words: a refusal's code and
 message (`limit: What is left of the budget…`), or the error that was thrown.

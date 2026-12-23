@@ -20,6 +20,7 @@ import { answer, Malformed, spent } from './answer.ts'
 import { textOf } from '@yaks/session'
 import { adapted, modelToolEid } from './model.ts'
 import { STEP, stepOf } from './agent.ts'
+import { SHELL, UNSTARTED } from './shell.ts'
 import { preserve } from './preserve.ts'
 import { type Runner, toolEid } from '@yaks/tools'
 import { refusalText } from '@yaks/tools/errors'
@@ -287,12 +288,65 @@ export let answering = (vocab: Vocab): Handler => async (event, tx, write) => {
   }
 }
 
+/** A shell call a restart or deploy cut off is asked again under its key, as a
+ * model call is (D-525): the same work in a new call after a wait (AGAIN), and
+ * its process is found by receipt, so a run that had started resumes it. A cut
+ * before its process started bought nothing (`UNSTARTED`) and counts toward
+ * CUTS; any other cut counts toward ASKS. Only the build's current call asks
+ * again. */
+export let shelling =
+  (o: Pick<Options, 'vocab' | 'now'>): Handler => async (event, tx, write) => {
+    let call = event.entity.eid
+    let [asked] = await tx.get([call])
+    let job = comp(asked, 'call')
+    if (!asked?.interrupted || !job || job.to != toolEid(SHELL)) return
+    let [build] = await tx.get([str(job, 'source')])
+    if (
+      !build?.[BUILD] || str(comp(build, BUILD), 'call') != call || build.failed
+    ) return
+    let key = (job.args as { key?: string } | undefined)?.key
+    let tries = (await tx.read(line`.call.source=${build.entity.eid}&*`))
+      .filter(
+        (c) =>
+          (comp(c, 'call')?.args as { key?: string } | undefined)?.key == key,
+      )
+    let early = (c: Bundle | undefined) =>
+      comp(c, 'interrupted')?.code == UNSTARTED
+    let free = early(asked)
+    let before = tries.filter((c) => early(c)).length
+    let n = free ? before : tries.length - before
+    let was = { [BUILD]: { call: token(call) } }
+    if (n >= (free ? CUTS : ASKS)) {
+      return await write([{
+        entity: build.entity,
+        failed: {
+          reason:
+            `The shell job was cut off by a restart or deploy ${n} times and did not finish`,
+        },
+        $was: was,
+      }])
+    }
+    let again = mint()
+    let wait = AGAIN[Math.min(n, AGAIN.length) - 1]
+    let at = new Date(Date.parse((o.now ?? clock)()) + wait).toISOString()
+    return await write([{
+      entity: build.entity,
+      [BUILD]: { call: again },
+      $was: was,
+    }, {
+      entity: { eid: again },
+      call: { to: job.to, source: job.source, args: job.args },
+      ...o.vocab.comp(WAKE) ? { [WAKE]: { at } } : {},
+    }])
+  }
+
 export let watches = (o: Options): Handlers => ({
   builder_open: opening(o),
   builder_edit: editing(o),
   builder_ring: ringing(o),
   builder_model_answer: modeling(o),
   builder_answer: answering(o.vocab),
+  builder_shell_cut: shelling(o),
 })
 
 export let effects = (

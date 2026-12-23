@@ -671,6 +671,13 @@
       ],
       "description": "a wake fired on a builder: check whether it is due"
     },
+    "builder_shell_cut": {
+      "effect": true,
+      "created": [
+        "interrupted"
+      ],
+      "description": "a shell call a restart or deploy cut off: its build asks again under the same key after a wait; a cut before its process started counts toward CUTS, any other toward ASKS"
+    },
     "builder_answer": {
       "effect": true,
       "created": [
