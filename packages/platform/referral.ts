@@ -1,7 +1,6 @@
 /** Personal invites, public share links and sign-up attribution.
  * @module
  */
-import { apart } from '@yaks/workerd/hops'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -180,12 +179,13 @@ let fill = (dir: Writes, person: string, held: Codes) =>
   ])
 
 /** Prepare the codes while a person is elsewhere in their account. The first
- * read travels with the page's own; the rest is no part of the page's request,
- * whose readings a write counted on it would forget (@yaks/workerd/hops
- * `recall`). */
+ * read travels with the page's own; the rest runs `apart` from the page's
+ * request, whose readings a write counted on it would forget. The host lends
+ * `apart` (@yaks/workerd/hops), since browser scripts bundle this module. */
 export let codeAhead = async (
   dir: CodeDirectory & { hasPerson(person: string): Promise<boolean> },
   person: string,
+  apart: (work: () => Promise<void>) => Promise<void>,
 ): Promise<void> => {
   let held = await dir.referralCodes(person)
   if (held.code && held.share) return

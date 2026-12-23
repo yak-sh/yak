@@ -105,7 +105,7 @@ import {
   visitsRows,
 } from './side.ts'
 import { warmApp, warmApps } from './app-warm.ts'
-import { reached } from '@yaks/workerd/hops'
+import { apart, reached } from '@yaks/workerd/hops'
 import { background, caught, within as tagged } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
 import { codeAhead } from '@yaks/platform/referral'
@@ -1023,7 +1023,9 @@ let foresee = (
   // The invite's code, minted while the person is anywhere on the dashboard,
   // so Invite only reads it.
   background(
-    codeAhead(dir, person).catch((e) => caught(e, { request: 'invite code' })),
+    codeAhead(dir, person, apart).catch((e) =>
+      caught(e, { request: 'invite code' })
+    ),
   )
   void Promise.allSettled([
     dir.nameAt(person),

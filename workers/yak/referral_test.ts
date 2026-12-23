@@ -11,7 +11,7 @@ import {
   referralEid,
 } from '@yaks/platform/referral'
 import { invitation } from './referral.ts'
-import { tallying } from '@yaks/workerd/hops'
+import { apart, tallying } from '@yaks/workerd/hops'
 
 let { dir } = rows()
 let person = async (name: string) => {
@@ -45,9 +45,9 @@ let raced = await Promise.all([
   codeOf(dir, bo, () => 'bbbbb'),
 ])
 let cy = await person('Cy')
-await codeAhead(dir, cy)
+await codeAhead(dir, cy, apart)
 let nobody = crypto.randomUUID()
-await codeAhead(dir, nobody)
+await codeAhead(dir, nobody, apart)
 let mailOnly = await invitation({} as Env, dir, jeff)
 let signupOff = await invitation(
   { ...texting, TEXT_SIGNUP: undefined },
@@ -75,7 +75,7 @@ test("two pages minting a person's code at once both answer the one kept", async
 test('minting ahead counts no write on the page that asked, so its readings stand', async () => {
   let dee = await person('Dee')
   let tally = new Map<string, number>()
-  await tallying(tally, () => codeAhead(dir, dee))
+  await tallying(tally, () => codeAhead(dir, dee, apart))
   equal([...tally.keys()].filter((k) => k.startsWith('wrote:')), [])
   equal((await dir.referralCodes(dee)).code?.length, LENGTH)
 })
