@@ -29,7 +29,7 @@ export let LOAD = 'tool_load'
 export let LOADER: Pick<Tool, 'name' | 'title' | 'step' | 'description'> = {
   name: LOAD,
   title: 'Load tools',
-  step: { doing: 'Getting ready…', done: 'Got ready', icon: 'tool' },
+  step: { doing: 'Getting ready…', done: 'Got ready', icon: 'steps' },
   description:
     'Load tools you are not sent yet by name. Their schemas are sent with your next turn. Load every one a task needs in one call.',
 }
