@@ -1,6 +1,6 @@
 ---
 name: domains
-description: 'Custom Domains (yaks.app). Serving a space or one of its apps at a domain the person already owns, and mail at it. Connecting the domain by switching its nameservers: domain_connect, the one change the person makes at their registrar, DNSSEC, keeping their email working, checking with domain_status, following up with a wake, and a domain another company has locked. Keeping their own DNS for a name below a domain: domain_attach, the site, ownership and mail records, provisioning status and why a domain stays pending. Buying a domain, and domain_detach.'
+description: 'Custom Domains (yaks.app). Serving a space or one of its apps at a domain the person already owns, and mail at it. Connecting the domain by switching its nameservers: domain_connect, the one change the person makes at their registrar, DNSSEC, keeping their email working, checking with domain_status, following up with a wake, and a domain another company has locked. Keeping their own DNS: domain_attach, the site, ownership and mail records, provisioning status and why a domain stays pending. Buying a domain, and domain_detach.'
 ---
 
 # Custom Domains
@@ -31,10 +31,10 @@ There are two ways to put a domain the person owns on yaks.app:
 - **Connect it** with `domain_connect`. yaks.app answers the domain's DNS and
   writes every record. The person makes one change at their registrar: the
   domain's nameservers. This is the default, and the first half of this page.
-- **Keep their own DNS** with `domain_attach`, for a name below a domain
-  (`www.example.com`, `shop.example.com`). The person adds that name's records
-  themselves. A bare domain (`example.com`, with nothing in front) is given no
-  record to add: it connects by its nameservers.
+- **Keep their own DNS** with `domain_attach`. The person adds each record
+  themselves. That works for a name below a domain (`www.example.com`,
+  `shop.example.com`), and for a bare domain (`example.com`, with nothing in
+  front) only where its DNS provider takes a record there.
 
 Back to the map: <https://yaks.app/docs.md>
 
@@ -266,24 +266,24 @@ A paid order that cannot be registered is refunded in full.
 ## Keeping their own DNS: `domain_attach`
 
 This section and the ones after it, through "Troubleshooting a domain that stays
-pending", are for a name below a domain, such as `www.example.com`, whose DNS
-the person keeps managing. They add its records where that DNS is. Offer
-`domain_connect` first to anybody else.
+pending", are for a person who keeps managing their own DNS: they add the
+records where that DNS is. Offer `domain_connect` first to anybody else.
 
 - `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
-  but a `www` one, queues mail setup. For a name below a domain it lists the
-  site and ownership TXT records for the web alongside any available mail
-  records. With `app`, the domain is attached to that app; without it, to the
-  space. With `to`, another domain already attached to the same place, this one
-  sends every visitor there once both are live, instead of serving the place
-  itself. Attaching an attached domain again sets `to`, finishes its mail if
-  that could not be set up before, and restores an attachment from the trash, as
-  Restore on the space's **Trash** page does. Only an owner may attach a domain.
+  but a `www` one, queues mail setup. It lists the site and ownership TXT
+  records for the web alongside any available mail records; for a bare domain,
+  only where its DNS provider takes a record there. With `app`, the domain is
+  attached to that app; without it, to the space. With `to`, another domain
+  already attached to the same place, this one sends every visitor there once
+  both are live, instead of serving the place itself. Attaching an attached
+  domain again sets `to`, finishes its mail if that could not be set up before,
+  and restores an attachment from the trash, as Restore on the space's **Trash**
+  page does. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   web records have been found (see "Provisioning status" below), and which of
-  its mail records have arrived. A bare domain has no record listed; while it
-  waits, the answer says its nameservers are the one change. Omit `hostname` to
-  list every domain in the space.
+  its mail records have arrived. While a bare domain waits, the answer gives the
+  nameserver change first, and lists records only where its DNS provider takes
+  one there. Omit `hostname` to list every domain in the space.
 - `domain_detach(hostname)` — moves the attachment to the trash. The name and
   its mail stay held. The app keeps its data, files and `<space>.yaks.app`
   address. `domain_attach` restores the attachment.
@@ -299,13 +299,14 @@ one of them, attach the other with `to`:
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
 with a permanent redirect, once both are live; until `www.example.com` serves,
 `example.com` shows the place itself. Detaching `www.example.com` makes
-`example.com` serve the place again. No record is asked for at `example.com`, so
-while its DNS is elsewhere it goes on showing what it showed before, and goes to
-www only once its nameservers change (`domain_connect`).
+`example.com` serve the place again. Where its DNS provider takes no record at
+`example.com`, none is asked for: it goes on showing what it showed before, and
+goes to www only once its nameservers change (`domain_connect`).
 
 ## DNS records: site and ownership
 
-A name below a domain needs these records. A bare domain is asked for none.
+A name below a domain needs these records. So does a bare domain whose DNS
+provider takes a record there; any other bare domain is asked for none.
 
 The **site record** directs traffic to yaks.app. `domain_attach` and
 `domain_status` answer it with its type, name and value:
@@ -341,8 +342,8 @@ site record for as long as the domain should serve on yaks.app.
 An attached domain takes mail for the place it serves, so a township can have
 `clerk@example.org`. A `www` name (`www.example.org`) takes none: attaching it
 sets no mail up. Mail at the bare domain comes with connecting it by its
-nameservers (`domain_connect`). Where the mail goes depends on what the domain
-already has:
+nameservers (`domain_connect`), or with its records where those are listed.
+Where the mail goes depends on what the domain already has:
 
 - **A bare domain that takes no mail** (no MX record at `example.org`): mail is
   at the domain itself, `clerk@example.org`.
@@ -361,12 +362,12 @@ address is the app's. A space owner can choose a sender address at the verified
 mail domain when asking the Operator to write a letter. Replies from the inbox
 use the address that received the original letter.
 
-Mail needs DNS records of its own. For a name below a domain, `domain_attach`
-lists them beside the web ones. If `domain_attach` says mail setup is pending,
-use `domain_status` to see the records when they're ready. Copy the exact names,
-values and MX priorities. `domain_status` also reports which of them have
-arrived. If the mail domain has no DMARC policy, add a TXT record at
-`_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
+Mail needs DNS records of its own. `domain_attach` lists them beside the web
+ones. If `domain_attach` says mail setup is pending, use `domain_status` to see
+the records when they're ready. Copy the exact names, values and MX priorities.
+`domain_status` also reports which of them have arrived. If the mail domain has
+no DMARC policy, add a TXT record at `_dmarc.<mail-domain>` with
+`v=DMARC1; p=none`.
 
 ## The owners' setup step
 
@@ -379,10 +380,11 @@ nameservers to set, and where. The step checks itself off once the domain is
 live, so a person who connects a domain for someone else can leave the change to
 them. A domain and its `www` are one step, or two when they open different
 places. A bare domain's step stays open until it is live, and says its owner
-changes its nameservers. No record appears in the step. The records of a name
-below a domain are on Domains, under **Set it up myself** on its row. A domain
-bought on yaks.app has no step, since its records are written for the buyer, and
-neither does a name under one, whose DNS yaks.app holds.
+changes its nameservers. No record appears in the step. The records to add are
+on Domains, under **Set it up myself** on the domain's row: a name below a
+domain has them, and a bare domain only where its DNS provider takes one there.
+A domain bought on yaks.app has no step, since its records are written for the
+buyer, and neither does a name under one, whose DNS yaks.app holds.
 
 On Domains, **Use a domain you own** is one field. What the person types arrives
 in your conversation as "Connect <domain> to this space": answer it with
@@ -406,21 +408,24 @@ your own words. Three things go wrong often enough to say:
 
 ## The bare domain
 
-yaks.app asks for no record at a bare domain (`example.com`, with nothing in
-front): not every DNS provider takes one there. `domain_attach` and
-`domain_status` list none for it, and say the one change the person makes: its
-nameservers, at their registrar (`domain_connect`). Never point a bare domain at
-yaks.app by hand: it can delete the records the name already has, its mail's
-among them.
+The easy way to serve a bare domain (`example.com`, with nothing in front) is
+one change: its nameservers, at their registrar (`domain_connect`).
+`domain_attach` and `domain_status` give that first.
 
-If they will not change the nameservers, serve at `www`:
+Some DNS providers also take a record at the bare domain. For one of those, both
+tools list its records, and so does **Set it up myself** on its row in Domains,
+for a person who asks to keep their DNS. Everywhere else no record is listed,
+and don't suggest one: a record there by hand can delete what the name already
+has, its mail's among them.
+
+If they will not change the nameservers and no record is listed, serve at `www`:
 `domain_attach(app, hostname: 'www.example.com')`. The bare domain goes on
 showing what it showed before.
 
 ## Provisioning status
 
-For a name below a domain, `domain_status` says which of its web records have
-been found, and whether it is live:
+For a domain whose DNS they manage, `domain_status` says which of its web
+records have been found, and whether it is live:
 
 - **TXT record** — found once DNS answers the exact name and value the tool
   gives for this attachment. Until then, the person adds it.

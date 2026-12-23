@@ -12,6 +12,7 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
+import { foundWords, MAIL_TOO } from '@yaks/domains/setup'
 import { copyable, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
@@ -44,9 +45,11 @@ export type Domain = {
   canTransfer?: boolean
   /** How far its setup has come: serving, waiting on a step, or stuck. */
   stage?: 'active' | 'pending' | 'error'
-  /** For a name below a domain whose owner keeps its DNS, the records left to
-   * add where that DNS is managed, until it serves and its mail flows. A bare
-   * name, and one connected by its nameservers, has none. */
+  /** For a domain whose owner keeps its DNS, the records left to add where
+   * that DNS is managed, until it serves and its mail flows
+   * (@yaks/domains/setup `toAdd`). A bare name has them only where its DNS
+   * provider takes a record at it, and one connected by its nameservers has
+   * none. */
   records?: DnsRecord[]
   /** What is wrong, in a sentence, while it is stuck. */
   problem?: string
@@ -235,7 +238,11 @@ let pair = (key: string, value: ReactNode) =>
 // What a copy button calls a record: its type, or what it does where the
 // type is a word only DNS uses.
 let called = (r: DnsRecord) =>
-  r.type != 'CNAME' ? r.type : r.mail ? 'mail' : 'site'
+  !['CNAME', 'ALIAS', 'ANAME'].includes(r.type)
+    ? r.type
+    : r.mail
+    ? 'mail'
+    : 'site'
 
 // Each record to add, its name and value copied apart, since a registrar
 // asks for them in separate boxes.
@@ -254,7 +261,7 @@ let dnsRecords = (all: DnsRecord[]) =>
         ),
         pair('Name', copyable(r.name, `the ${called(r)} record’s name`)),
         pair('Value', copyable(r.value, `the ${called(r)} record’s value`)),
-        pair('Status', r.arrived ? 'Found' : 'Not found yet'),
+        pair('Status', foundWords(r.arrived)),
       )
     ),
   )
@@ -274,11 +281,7 @@ let setup = (domain: Domain) => [
   ),
   domain.hint && h(Rows.Meta, null, domain.hint),
   web(domain).length > 0 && dnsRecords(web(domain)),
-  mailed(domain).length > 0 && h(
-    Rows.Meta,
-    null,
-    'To send and receive mail at this domain, add these records too.',
-  ),
+  mailed(domain).length > 0 && h(Rows.Meta, null, MAIL_TOO),
   mailed(domain).length > 0 && dnsRecords(mailed(domain)),
   domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
 ]

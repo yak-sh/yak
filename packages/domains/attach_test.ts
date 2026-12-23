@@ -150,6 +150,8 @@ let opened = (
     reachable: () => {},
     forwardsOnly: () => Promise.resolve(false),
     bought: () => Promise.resolve(false),
+    platform: 'yaks.app',
+    bareType: () => Promise.resolve(undefined),
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),

@@ -15,7 +15,6 @@
  * @module
  */
 
-import { apex } from './attach.ts'
 import { type DnsHost, dnsHostOf, type Rec, relative } from './dns-hosts.ts'
 import {
   type Answer,
@@ -25,6 +24,20 @@ import {
   plain,
   type Resolve,
 } from './doh.ts'
+
+// A registry's own second level, for the apex hint below. Not a public
+// suffix list (a list is a thing to forget), just the handful that make
+// `herbusiness.co.uk` three labels and still an apex.
+let SECOND = /^(?:co|com|net|org|edu|gov|ac|or|ne|nom|sch|ltd|plc|firm|gen)$/
+
+/** Whether `host` looks like a bare name, a domain with nothing in front of
+ * it. Such a name is asked for no record: it connects by its nameservers. A
+ * guess from its labels. */
+export let apex = (host: string): boolean => {
+  let l = host.split('.')
+  return l.length == 2 ||
+    (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
+}
 
 /** What a record a person adds is for, in one plain sentence. A TXT record
  * lets `platform` confirm that the person controls `name`; any other record
@@ -111,6 +124,87 @@ let heldBy = (answers: Answer[], r: Rec): string | undefined => {
     ?.data
   // Without the dot DNS ends a name in, which no provider's form shows.
   if (now && plain(now) != plain(r.value)) return now.replace(/[.]$/, '')
+}
+
+/** One record a person adds where their domain's DNS is managed, as its records
+ * view lists it: the Domains page's and the tools'. */
+export type ToAdd = {
+  type: string
+  name: string
+  value: string
+  priority?: number
+  arrived: boolean
+  /** what it is for, or the change to make, in one sentence */
+  purpose: string
+  /** one of the records its mail needs, which the web does not */
+  mail?: boolean
+}
+
+/** Whether a record is there yet, as its records view says it. */
+export let foundWords = (arrived?: boolean): string =>
+  arrived ? 'Found' : 'Not found yet'
+
+/** What a records view says above its mail records. */
+export let MAIL_TOO: string =
+  'To send and receive mail at this domain, add these records too.'
+
+/** The records view of `name`, for an owner who keeps its DNS: each record of
+ * its web (`web`, none once it is live) and of its mail (`mail`, until every one
+ * has arrived), with what it is for; which record to leave alone while it is
+ * `held`; and why there are no mail records yet. At a bare name, `bare` is the
+ * type its provider takes there (`./dns-hosts`), which its site record then
+ * has.
+ *
+ * ```ts
+ * import { toAdd } from '@yaks/domains/setup'
+ * import { equal } from '@yaks/testing'
+ *
+ * let web = [{ type: 'CNAME', name: 'ada.com', value: 'origin.saas.x.test' }]
+ * equal(toAdd('x.test', 'ada.com', { web, bare: 'ALIAS' }).records, [{
+ *   type: 'ALIAS',
+ *   name: 'ada.com',
+ *   value: 'origin.saas.x.test',
+ *   arrived: false,
+ *   purpose: 'Makes ada.com show your x.test site.',
+ * }])
+ * ```
+ */
+export let toAdd = (
+  platform: string,
+  name: string,
+  { web, mail, held, bare }: {
+    web: (Rec & { found?: boolean; now?: string })[]
+    mail?: {
+      name: string
+      records: (Rec & { priority?: number; arrived?: boolean })[]
+    } | null
+    held?: boolean
+    bare?: string
+  },
+): { records?: ToAdd[]; hint?: string; mail?: string } => {
+  let site = web.map(({ found, now, ...r }): ToAdd => ({
+    ...r,
+    type: bare && r.type == 'CNAME' && r.name == name ? bare : r.type,
+    arrived: !!found,
+    purpose: lineOf(platform, name, r, now),
+  }))
+  let sent = (mail?.records ?? []).map((r): ToAdd => ({
+    ...r,
+    arrived: !!r.arrived,
+    mail: true,
+    purpose: mailPurposeOf(platform, mail!.name, r),
+  }))
+  let records = [...site, ...sent]
+  return {
+    ...records.length ? { records } : {},
+    ...held ? { hint: leaveBe(platform, name) } : {},
+    ...mail && !mail.records.length
+      ? {
+        mail:
+          `Mail at ${mail.name} is being set up; the records it needs appear here when they are ready.`,
+      }
+      : {},
+  }
 }
 
 /** A record a person adds, by its type and name, and whether it has been

@@ -425,15 +425,13 @@ test('domain guidance directs unpaid users to settings, not checkout', () => {
   assert(tool.description.includes('returns no checkout link'))
 })
 
-test('what the domain tools say of themselves asks a bare name for no record', () => {
+test('no domain tool describes itself in words only DNS uses', () => {
   for (let t of TOOLS.filter((t) => t.name.startsWith('domain_'))) {
     assert(
       !/apex|CNAME|flatten|\bALIAS\b|ANAME|certificate/i.test(t.description),
       t.name,
     )
   }
-  let attach = TOOLS.find((t) => t.name == 'domain_attach')!
-  assert(/bare domain is given no record/i.test(attach.description))
 })
 
 // A copied storage declaration has to pass the same storable profile as an

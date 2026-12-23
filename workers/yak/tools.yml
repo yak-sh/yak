@@ -1407,8 +1407,8 @@ domain_connect:
     until ours is ready at both names.
     Calling it again is safe and answers where things stand. A setup left
     waiting 25 days is put away and the owners are told; connecting again
-    remakes it. A bare domain connects only this way; use domain_attach only
-    for one name below a domain. Only space owners can
+    remakes it. Use domain_attach for one name below a domain, or for a person
+    who asks to keep managing their own DNS. Only space owners can
     connect a domain, and the space needs the Plus plan or an exemption.
     Documentation: https://yaks.app/docs/domains.
 domain_attach:
@@ -1418,18 +1418,18 @@ domain_attach:
     done: 'Attached %{hostname} to %{app}'
     icon: edit
   description: >-
-    For one name below a domain, such as www.example.com or shop.example.com,
-    whose DNS the person keeps managing: they add that name's records where its
-    DNS is. A bare domain is given no record to add: it connects with
-    domain_connect, where the person changes only its nameservers. Use
-    domain_connect for a bare domain, and for a www name unless they ask to
-    keep managing their own DNS.
+    For a person who keeps managing their own DNS, and for one name below a
+    domain, such as www.example.com or shop.example.com: they add each record
+    where that DNS is. A bare domain is given records only where its DNS
+    provider takes one there; anywhere else it connects with domain_connect,
+    where the person changes only its nameservers. Use domain_connect for a
+    bare domain or a www name unless they ask to keep managing their own DNS.
     Attach a hostname the space owner controls. Set app to serve that app at
     the hostname root, or omit app to serve the whole space. Use the to argument
     to send visitors on to another hostname that serves the same space or app.
-    They are sent on only once this name is live; a bare domain keeps showing
-    its current site until its nameservers change. For a name below a domain,
-    the response includes web DNS records and any mail DNS records already
+    They are sent on only once this name is live; a bare domain given no
+    records keeps showing its current site until its nameservers change. The
+    response includes web DNS records and any mail DNS records already
     available, with the exact names, values and MX priorities. The first attach
     queues mail provisioning. A www name takes no mail. If mail is pending,
     check domain_status for the mail records after provisioning. Mail is at the
@@ -1452,9 +1452,10 @@ domain_status:
     Check where a hostname points, which of its DNS records have been found, and
     whether it is live. Also see whether mail provisioning is
     pending, which mail records are available, and which mail records the
-    provider has verified. A bare domain lists no record to add: while it
-    waits, the answer says the one thing its owner does, the nameserver
-    change. For a domain connected with domain_connect it says
+    provider has verified. While a bare domain waits, the answer says the one
+    thing its owner does, the nameserver change, and lists records only where
+    its DNS provider takes one there, for an owner who keeps that DNS. For a
+    domain connected with domain_connect it says
     where the nameserver switch stands in one sentence, the nameservers to set
     and the ones seen now, whether https://<domain>/ and https://www.<domain>/
     answer, and whether each mail record the domain had still answers as

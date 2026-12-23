@@ -287,6 +287,7 @@ import {
   untrashSpace,
 } from './erase.ts'
 import {
+  bareType,
   customOf,
   forwardsOnly,
   lookup as lookupDns,
@@ -4994,6 +4995,8 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       bought: async (name) =>
         (await ctx.dir.domainOrders(space))
           .some((o) => o.order.name == name && !o.refused),
+      platform: platformHost(env),
+      bareType: (name) => bareType(env, name),
       custom: (host) => customOf(env, host),
       provision: (host) => provision(env, host),
       challenge: (custom) => custom.ownership_verification ?? {},
@@ -5007,6 +5010,7 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
           ),
           stage,
           records,
+          held,
         }
       },
       mail: {

@@ -19,6 +19,7 @@ import {
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/platform/blockers'
 import { onward, unswitched } from '@yaks/platform/domain-settings'
+import { MAIL_TOO } from '@yaks/domains/setup'
 import { blockersSteps } from '@yaks/platform/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
@@ -829,8 +830,8 @@ let watched = async () => {
 }
 
 // The line the setup card and the `name` row of Domains each draw for a bare
-// name. Neither gives a record to add or uses a word only DNS does, and the
-// card gives no reasons.
+// name. Neither uses a word only DNS does outside the records view, the row's
+// escape hatch, and the card gives no reasons.
 let drawn = async (
   look: Awaited<ReturnType<typeof watched>>['look'],
   name: string,
@@ -839,7 +840,7 @@ let drawn = async (
   let card = parseHTML(`<html><body>${html}</body></html>`).document.body
   let row = await look.row(name)
   assertEquals(card.querySelector('.Reason'), null)
-  assertEquals(row.querySelector('[data-domain-self]'), null)
+  row.querySelector('[data-domain-self]')?.remove()
   let words = card.textContent! + row.textContent
   assert(
     !/DNS|ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/
@@ -1160,8 +1161,8 @@ let paired = async (ns = ['ada.ns.cloudflare.com']) => {
       to: host,
     })
   await answers()
-  await attach()
-  return { ...domain, bare, answers, attach }
+  let first = await attach()
+  return { ...domain, bare, answers, attach, first }
 }
 let unanswered = await paired()
 let reattached = await paired()
@@ -1376,4 +1377,110 @@ test('a live domain its provider dropped is set up again by the weekly sweep, no
   assertEquals(await attached(k, host), false)
   await ring(k, 'live_domains')
   assert(await attached(k, host))
+})
+
+// Each record the records view of a domain's row lists: what it says under
+// each key.
+let listedIn = (row: Element) =>
+  [...row.querySelectorAll('[data-domain-self] [data-domain-records] > *')]
+    .map((record) =>
+      Object.fromEntries(
+        [...record.querySelectorAll('dt')].map((key) => {
+          let value = key.nextElementSibling!
+          let said = value.querySelector('.Copy_Text') ?? value
+          return [key.textContent!, said.textContent!]
+        }),
+      )
+    )
+
+// The lines of a tool's answer that give a record: its type first, indented.
+let recordLines = (said: string) =>
+  said.split('\n').filter((line) => /^ {2}[A-Z]+ {2}/.test(line))
+
+// A bare name sent to www, its DNS at Namecheap's registrar, which takes a
+// record there, and one at Namecheap's hosting, which takes none.
+let taking = await paired([
+  'dns1.registrar-servers.com.',
+  'dns2.registrar-servers.com.',
+])
+let takingNone = await paired([
+  'dns1.namecheaphosting.com.',
+  'dns2.namecheaphosting.com.',
+])
+
+test('a bare name whose DNS provider takes a record there lists its records under Set it up myself', async () => {
+  let { look, bare } = taking
+  let row = await look.row(bare)
+  assertEquals(
+    row.querySelector('[data-domain-standing]')!.textContent,
+    unswitched(`www.${bare}`),
+  )
+  // The stand-in's Cloudflare sees the name here; its TXT is not in DNS yet.
+  assertEquals(
+    listedIn(row).slice(0, 2).map((r) => [r.Type, r.Name, r.Value, r.Status]),
+    [
+      ['ALIAS', bare, 'origin.saas.yaks.app', 'Found'],
+      [
+        'TXT',
+        `_cf-custom-hostname.${bare}`,
+        listedIn(row)[1].Value,
+        'Not found yet',
+      ],
+    ],
+  )
+  // A record's type, name and value are data. No sentence around them names
+  // one, nor a company.
+  for (let key of row.querySelectorAll('[data-domain-records] dt')) {
+    if (['Type', 'Name', 'Value'].includes(key.textContent!)) {
+      key.nextElementSibling!.remove()
+    }
+  }
+  assert(
+    !/apex|flatten|ALIAS|ANAME|CNAME|Namecheap|Cloudflare|Resend/i
+      .test(row.textContent!),
+    row.textContent!,
+  )
+})
+
+test('a bare name whose DNS provider takes no record there is given the nameserver switch only', async () => {
+  let rows = async ({ look, bare }: typeof takingNone) =>
+    listedIn(await look.row(bare)).length
+  assert(await rows(taking))
+  assertEquals(await rows(takingNone), 0)
+  let { agent, slug, host, bare, attach, first, look } = takingNone
+  assertEquals(
+    (await look.row(bare)).querySelector('[data-domain-standing]')!.textContent,
+    unswitched(host),
+  )
+  let status = await agent.tool('domain_status', {
+    space: slug,
+    hostname: bare,
+  })
+  for (let said of [first, await attach(), status]) {
+    assert(!recordLines(said).length, said)
+    assertStringIncludes(said, `domain_connect(hostname: '${bare}')`)
+  }
+})
+
+test('domain_attach and domain_status give a bare name the records its page lists, in the same words', async () => {
+  let { look, agent, slug, bare, attach, first } = taking
+  let records = listedIn(await look.row(bare))
+  assert(records.length)
+  let status = await agent.tool('domain_status', {
+    space: slug,
+    hostname: bare,
+  })
+  for (let said of [first, await attach(), status]) {
+    for (let r of records) {
+      let [type, priority] = r.Type.split(' · priority ')
+      let after = priority ? `  (priority ${priority})` : ''
+      assertStringIncludes(
+        said,
+        `  ${type}  ${r.Name}  →  ${r.Value}${after}  — ${r.Status}\n    ${r.For}`,
+      )
+    }
+    assertEquals(recordLines(said).length, records.length, said)
+    assertStringIncludes(said, MAIL_TOO)
+    assert(!/apex|flatten|Namecheap|Cloudflare/i.test(said), said)
+  }
 })

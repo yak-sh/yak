@@ -76,13 +76,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import {
-  elsewhere,
-  leaveBe,
-  lineOf,
-  mailPurposeOf,
-  onlyForwards,
-} from '@yaks/domains/setup'
+import { elsewhere, onlyForwards, toAdd } from '@yaks/domains/setup'
 import {
   answered,
   doh,
@@ -272,6 +266,15 @@ export let forwardsOnly = async (
       return !txt(row.verification)
     },
   )
+}
+
+/** The type of record the DNS provider of the bare name `name` takes at it
+ * (@yaks/domains/dns-hosts `bare`), or undefined where it takes none, is not
+ * known, or DNS cannot say who it is. */
+export let bareType = async (env: Env, name: string) => {
+  let where = await zoneOf(env, name)
+    .catch((e) => report(e, 'look up nameservers', name))
+  return where ? dnsHostOf(where.ns)?.bare : undefined
 }
 
 /** How a hostname stands: its stage, the records to set now, whether its site
@@ -701,9 +704,10 @@ export let included = (space: Space) =>
 
 // Where a domain's setup stands, as its row on the Domains page says it:
 // whether it serves, and until it does, the records to add where its DNS is
-// managed, each marked once it has arrived; its mail's too, until every one
-// has. A bare name has no record, only the line of the one thing its owner
-// does. The rest is what domain_status reads out, as fields. Reading it is a
+// managed (@yaks/domains/setup `toAdd`), each marked once it has arrived; its
+// mail's too, until every one has. A bare name says the one thing its owner
+// does, and lists records only where its DNS provider takes one there, for an
+// owner who keeps that DNS. It is what domain_status reads out. Reading it is a
 // look that advances it (`refresh`); a waiting one nobody reads is looked at
 // by the sweep (@yaks/domains/sweep). One stuck on our side is still setting
 // up to the people it belongs to: the tracker has why.
@@ -724,8 +728,9 @@ let statusOf = async (
       ? { stage: 'active' }
       : { stage: 'pending', status: glance.said }
   }
-  // Read for a bare name too, which lists none of these records: the read is
-  // what asks its mail provider to check them.
+  let bare = apex(host.name)
+  // Its mail is read for a bare name that lists no record too: the read is what
+  // asks its mail provider to check them.
   let [now, mail] = await Promise.all([
     standing(env, host, recall),
     host.mail
@@ -733,36 +738,26 @@ let statusOf = async (
       : null,
   ])
   let live = (now?.stage ?? host.stage) == 'active'
-  // A bare name is asked for no record: its owner changes its nameservers,
-  // which sets up its site and its mail. One bought here is ours to finish.
-  if (apex(host.name)) {
-    return live ? { stage: 'active' } : {
-      stage: 'pending',
-      ...bought || !host.serves ? {} : { status: unswitched(host.to) },
-    }
-  }
-  let web = live ? [] : sought(env, host, now).map(({ found, now, ...r }) => ({
-    ...r,
-    arrived: !!found,
-    purpose: lineOf(hostApex(env), host.name, r, now),
-  }))
-  let mailed = mail && !ready(mail)
-    ? mail.records.map((r) => ({
-      ...r,
-      mail: true,
-      purpose: mailPurposeOf(hostApex(env), host.mail!.name, r),
-    }))
-    : []
-  let unmailed = mail && !ready(mail) && !mail.records.length && host.mail
-    ? `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`
-    : null
+  // DNS is asked who a bare name's provider is only while something may be
+  // left to add.
+  let type = bare && !bought && (!live || (mail && !ready(mail)))
+    ? await recall(`bare:${host.name}`, () => bareType(env, host.name))
+    : undefined
   return {
     stage: live ? 'active' : 'pending',
-    ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
-    ...!live && (!now || now.held)
-      ? { hint: leaveBe(hostApex(env), host.name) }
+    // A bare name's owner changes its nameservers, which sets up its site and
+    // its mail. One bought here is ours to finish.
+    ...bare && !live && !bought && host.serves
+      ? { status: unswitched(host.to) }
       : {},
-    ...unmailed ? { mail: unmailed } : {},
+    ...bare && !type ? {} : toAdd(hostApex(env), host.name, {
+      web: live ? [] : sought(env, host, now),
+      mail: mail && !ready(mail)
+        ? { name: host.mail!.name, records: mail.records }
+        : null,
+      held: !live && (!now || !!now.held),
+      bare: type,
+    }),
   }
 }
 

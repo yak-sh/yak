@@ -225,13 +225,15 @@ equal(relative('ada.com', 'ada.com'), '@')
   space (and app) the caller named at the standing the tool needs, its
   `hostname` rows, the custom hostname at the provider (`custom`, `provision`,
   `refresh`), its mail (`mail.place`, `mail.setUp`, `mail.read`), the registry's
-  `offers`, and the platform's words (`ours`, `gated`, `manage`).
+  `offers`, the record type a bare name's DNS provider takes (`bareType`), and
+  the platform's words (`ours`, `platform`, `gated`, `manage`).
   @yaks/cloudflare/hostnames is a provider.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
-- `apex(host)` says whether a name is a bare name. `domain_attach` and
-  `domain_status` list no record for one: it connects by its nameservers
-  (`domain_connect`).
+- `apex(host)` says whether a name is a bare name. One connects by its
+  nameservers (`domain_connect`). `domain_attach` and `domain_status` also list
+  its records where its DNS provider takes one there, for an owner who keeps
+  that DNS.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
@@ -280,6 +282,12 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
 
 ## What a person sets up (`./setup`)
 
+- `toAdd(platform, name, { web, mail, held, bare })`: the records view of a name
+  whose owner keeps its DNS, as the Domains page lists it and the tools read it
+  out: each record with whether it has `arrived` and its `purpose`, the `hint`
+  to leave one alone, and why there is no `mail` record yet. `bare` is the type
+  the provider takes at a bare name. `foundWords` and `MAIL_TOO` are the words
+  it is shown with.
 - `lookedUp(resolve, typed)`: what DNS says about a typed name: its `domain`,
   the `zone` that holds its DNS, the provider `host` when it is known, and
   whether the domain takes mail (`email`).
