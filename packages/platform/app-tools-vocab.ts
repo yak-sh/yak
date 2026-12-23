@@ -87,6 +87,7 @@ export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
         'gallery_feature',
         'gallery_review',
         'gallery_search',
+        'sandbox_ship',
         'store_restore',
       ]
         .includes(name)

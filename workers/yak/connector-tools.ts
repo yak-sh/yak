@@ -451,6 +451,11 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
       step(ctx.env, 'first_app', undefined, await ctx.dir.stepper(ctx.person)),
   },
   // tools.ts loads this file, so what it still holds is asked for here.
+  sandbox: {
+    open: async (space, body) =>
+      await (await import('./tools.ts')).bench(ctx, space, body),
+    doing: ctx.doing,
+  },
   releases: {
     recovering: ctx.rollbackApp,
     activate: async ({ space, app, who, store }, target, expectedVersion) =>

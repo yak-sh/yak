@@ -1,3 +1,4 @@
+import { type Sandboxed, ship } from './app-ship-tool.ts'
 import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
 import type { Making } from './app-copies.ts'
 import { installed } from './app-install-tool.ts'
@@ -78,6 +79,7 @@ export type AppWork = {
     app: Pick<App, 'eid'>,
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
+  sandbox: Sandboxed
   releases: Releases
   making: Making
   deploying: Deploying
@@ -122,6 +124,8 @@ export let runs = (
     answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>
     answer(await settings(reach, apps, argsOf(call)), apps),
+  sandbox_ship: async (call) =>
+    answer(await ship(reach, apps, argsOf(call)), apps),
   app_rollback: async (call) =>
     answer(await rollback(reach, apps, argsOf(call)), apps),
   app_versions: async (call) =>

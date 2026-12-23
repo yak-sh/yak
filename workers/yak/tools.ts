@@ -11,7 +11,6 @@ import { releaseHost } from './release-host.ts'
 import {
   drafted,
   fannedAt,
-  pinning,
   stored,
   wroteAt,
   wrotePinned,
@@ -35,7 +34,7 @@ import { hostedFeedback } from './feedback.ts'
 import { toBase64 } from '@yaks/fp'
 import { tested } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
-import { groupBy, size } from '@yaks/fp'
+import { size } from '@yaks/fp'
 import { merges } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
@@ -84,11 +83,8 @@ import {
   type Objects,
   PIECE,
   prefixed,
-  type Put,
   stored as streamedTo,
 } from '@yaks/blob'
-import { Untaken } from '@yaks/blob/upload'
-import { belowFloor, uploaded } from './uploads.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { viewOf } from '@yaks/platform/release-files'
 import { CallError } from '@yaks/tools'
@@ -100,8 +96,6 @@ import { appStore, daysLeft, type Listing, mailbox, url } from './directory.ts'
 import type { Access, App, Role, Space } from '@yaks/platform/directory-types'
 import { unbranched, watching } from './preview.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
-import { appFolder, landed, listing, sandboxPath } from '@yaks/platform/ship'
-import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
@@ -174,7 +168,6 @@ import {
 import {
   anew,
   type AppDraft,
-  type Change,
   deleting,
   discarded,
   type Draft,
@@ -190,7 +183,6 @@ import {
   replaced,
   restoring,
   selecting,
-  shipping,
   strangers,
   when,
   whichDraft,
@@ -201,7 +193,6 @@ import {
   admin,
   apart,
   type Args,
-  byCaller,
   type Ctx,
   inApp,
   inAppFiles,
@@ -218,14 +209,7 @@ import {
   type Tool,
 } from './tool.ts'
 import { asCaller } from '@yaks/platform/caller'
-import {
-  bytesOf,
-  flag,
-  refuse,
-  rejected,
-  str,
-  text,
-} from '@yaks/tools/arguments'
+import { bytesOf, flag, refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
 import { background, caught } from '@yaks/workerd/defects'
@@ -654,38 +638,6 @@ let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
   return { text: heading + '\n' + perusal(read), heard: true }
 }
 
-// Above the former SDK whole-file ceiling, ship puts data in the app's store.
-let SHIP_DRAFT_LIMIT = 32 * 1024 * 1024
-
-let shipBlob = async (
-  ctx: Ctx,
-  { space, app, who, store }: Awaited<ReturnType<typeof inApp>>,
-) => {
-  let denied = await belowFloor(ctx.env, space, app, who)
-  if (denied) throw refuse('access', denied.message)
-  let graph = metaOf(store, await byCaller(ctx, who))
-  return async (bytes: Put, path: string) => {
-    try {
-      let file = await uploaded(ctx.env, space, app, graph, bytes, {
-        mime: mimeOf(path),
-        name: path.split('/').at(-1)!,
-      })
-      return {
-        url: `${url(space, app, ctx.env)}api/blob/${file.path}`,
-        eid: file.sha,
-        bytes: file.bytes,
-      }
-    } catch (e) {
-      if (e instanceof Untaken) throw refuse(e.code, `${path}: ${e.message}`)
-      let status = (e as { status?: number })?.status
-      if (status && status < 500 && !(e instanceof CallError)) {
-        throw rejected(status, (e as Error).message)
-      }
-      throw e
-    }
-  }
-}
-
 /**
  * How big the bytes a path's history names are, as a history says it
  * ("4213 B, "): what the write that left them recorded, and where none did,
@@ -879,7 +831,7 @@ export let discardOpen = async (
  * build has held so far; then, in `workbench`, whether other members already
  * hold as many sandboxes awake in this space as its plan allows.
  */
-let bench = async <T>(
+export let bench = async <T>(
   ctx: Ctx,
   space: Space,
   body: (bench: Awaited<ReturnType<typeof workbench>>) => Promise<T>,
@@ -2155,134 +2107,6 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
         }
       }),
     }).run,
-  },
-  sandbox_ship: {
-    run: async (ctx, args) => {
-      let destination = await inApp(ctx, args, true)
-      let { space, app, who } = destination
-      let asked = list(args.paths, 'paths').map(sandboxPath)
-      if (!asked.length) {
-        throw refuse('arguments', 'paths: at least one file to copy in')
-      }
-      let into = args.into == null ? '' : appFolder(text(args.into, 'into'))
-      let replace = args.replace === true
-      if (replace && !into) {
-        throw refuse(
-          'arguments',
-          'replace: needs into, the folder of the app the build replaces',
-        )
-      }
-      let c = ctx.clock ?? clock()
-      let named = anew(draftArg(args), ctx.call)
-      let target = await shipping(
-        ctx.dir,
-        app,
-        await draftsOf(ctx.dir, app),
-        who,
-        named,
-      )
-      let { files, blobs } = await bench(
-        ctx,
-        space,
-        async ({ provider, ref }) => {
-          ctx.doing?.('the sandbox is exporting files')
-          // One listing expands every glob and walks every folder at once, so
-          // a whole build costs one command rather than one per path.
-          let found = await provider.exec(ref, listing(asked))
-          let landings = landed(asked, found.stdout, into)
-          if (!landings.length) {
-            throw refuse(
-              'missing',
-              `nothing in the sandbox matches ${asked.join(', ')} — ` +
-                'sandbox_shell `ls` to see what the commands left',
-            )
-          }
-          let pins = pinning(r2RawObjects(ctx.env.BLOBS), PIECE, true)
-          let files: Change[] = []
-          let blobs = []
-          let upload: ReturnType<typeof shipBlob> | undefined
-          // A file two paths both named is read once and lands at each.
-          for (let [from, to] of groupBy(landings, (l) => l.from)) {
-            let bytes = await provider.open(ref, from)
-            let path = to[0].to
-            try {
-              if (bytes.size > SHIP_DRAFT_LIMIT) {
-                let put = await (upload ??= shipBlob(ctx, destination))
-                let blob = await put(bytes, path)
-                blobs.push(...to.map(({ to: path }) => ({ path, ...blob })))
-              } else {
-                let held = await heldUpTo(bytes, SHIP_DRAFT_LIMIT)
-                if (!(held instanceof Uint8Array)) {
-                  await held.stream.cancel()
-                  throw new Error(`sandbox file grew during export: ${from}`)
-                }
-                if (held.byteLength != bytes.size) {
-                  throw new Error(
-                    `sandbox file changed length during export: ${from}`,
-                  )
-                }
-                let pinned = await pins.pin({ path, bytes: held })
-                files.push(...to.map(({ to: path }) => ({ ...pinned, path })))
-              }
-            } finally {
-              if (!bytes.stream.locked) {
-                await bytes.stream.cancel().catch(
-                  () => {},
-                )
-              }
-            }
-          }
-          await pins.pinned()
-          return { files, blobs }
-        },
-      )
-      let kept = blobs.map(({ path, bytes, url }) =>
-        `${path} (${size(bytes)}) → ${url}`
-      )
-      let stored = kept.length
-        ? `Stored in the app's blob storage (over 32 MiB): ${kept.join(', ')}.`
-        : ''
-      if (!files.length && !replace) {
-        return {
-          text: stored,
-          value: { draft: target?.eid ?? null, blobs },
-          space,
-        }
-      }
-      ctx.doing?.('the files are being staged in the app draft')
-      let { paths, already, draft, drafts, gone } = await wrotePinned(
-        draftHost(ctx.env),
-        space,
-        app,
-        who,
-        files,
-        c,
-        target?.eid ?? named,
-        replace ? into : undefined,
-      )
-      // A ship cut off and sent again puts up only what had not landed, and
-      // says so.
-      return {
-        text:
-          `shipped ${paths.length} ${paths.length == 1 ? 'file' : 'files'} → ${
-            url(space, app, ctx.env)
-          }: ${paths.join(', ')}${
-            already.length
-              ? `; ${already.length} of them the draft already held as built, ` +
-                `so they did not go up again: ${already.join(', ')}`
-              : ''
-          }${
-            gone.length
-              ? `; deleted ${gone.length} the build no longer makes: ${
-                gone.join(', ')
-              }`
-              : ''
-          }; staged for app_deploy` + landedIn(app, who, draft, drafts) +
-          (stored ? `\n${stored}` : ''),
-        value: { draft, ...blobs.length ? { blobs } : {} },
-        space,
-      }
-    },
   },
   app_list: {
     run: async (ctx, args) => {

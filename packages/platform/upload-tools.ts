@@ -49,9 +49,15 @@ export let save = async (
   }
 }
 
-// A store's no as the call's refusal; anything else is ours, thrown on.
-let refusal = (error: unknown) => {
-  if (error instanceof Untaken) return refuse(error.code, error.message)
+/** A store's no as the call's refusal, naming the file at `path` where a call
+ * sends several; anything else is ours, thrown on. */
+export let refusal = (error: unknown, path?: string): unknown => {
+  if (error instanceof Untaken) {
+    return refuse(
+      error.code,
+      path ? `${path}: ${error.message}` : error.message,
+    )
+  }
   let status = (error as { status?: number } | null)?.status
   return status && status < 500 && !(error instanceof CallError)
     ? rejected(status, (error as Error).message)
