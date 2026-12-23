@@ -16,6 +16,8 @@ export let publicTextModules = (
   catalog: Catalog,
   files: Files,
   read: (path: string) => Promise<string | null>,
+  /** what the release before's map names, whose texts are kept already */
+  before: Readonly<Record<string, string>> = {},
 ) => {
   let within = resolver(new Set(Object.keys(files)), {})
   let publicFiles = async () => {
@@ -61,6 +63,7 @@ export let publicTextModules = (
     let imports: Record<string, string> = {}
     let graph: Record<string, string[]> = {}
     await Promise.all([...values].map(async ([name, code]) => {
+      if (Object.hasOwn(before, TEXT + name)) return
       if (!await store.has(name)) await store.put(name, code)
     }))
     for (let name of [...values.keys()].sort()) {

@@ -243,3 +243,101 @@ test('a script that does not parse refuses its compile as the app’s to fix', a
   )
   ok(no instanceof CallError && no.code == 'arguments')
 })
+
+test('a server upload asks for every module at once, and an edit reads no kept text again', async () => {
+  let sources: Record<string, string> = {
+    'package.json': JSON.stringify({
+      dependencies: { '@yaks/kit': 'platform' },
+    }),
+    'wrangler.jsonc': JSON.stringify({ assets: { public: ['style.css'] } }),
+    'worker.js': `import style from './style.css' with { type: 'text' }
+import secret from './private.txt' with { type: 'text' }
+export default () => import('./late.js').then(() => style + secret)`,
+    'late.js': `import '@yaks/kit'`,
+    'style.css': 'p { color: orange }',
+    'private.txt': 'only the worker reads this',
+  }
+  let kept = new Map<string, Uint8Array>()
+  let log: string[] = [], looked: string[] = [], read: string[] = []
+  let modules: Modules = {
+    compile: (_, code) => code,
+    store: {
+      read: async (key) => {
+        log.push(`ask ${key}`)
+        await Promise.resolve()
+        log.push(`answer ${key}`)
+        return kept.get(key) ?? null
+      },
+      has: (key) => (looked.push(key), Promise.resolve(kept.has(key))),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: async () => ({
+      '@yaks/kit': {
+        files: { 'package.json': '{}' },
+        dependencies: {},
+        version: `sha256:${await addressOf('kit')}`,
+      },
+    }),
+    pack: () =>
+      Promise.resolve({
+        entries: { '@yaks/kit': 'a.js' },
+        modules: {
+          'a.js': `import './b.js'`,
+          'b.js': `import './c.js'`,
+          'c.js': 'export {}',
+        },
+        imports: [],
+        links: { 'a.js': ['./b.js'], 'b.js': ['./c.js'], 'c.js': [] },
+      }),
+    origin: 'https://platform.test',
+  }
+  let source = (path: string) => (read.push(path), sources[path])
+  let release = async (previous?: Hashed, server?: string) => {
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(sources).map(
+          async ([path, code]) => [path, await addressOf(code)],
+        ),
+      ),
+    )
+    let hashed = (await hashedModules(
+      modules,
+      files,
+      (path) => Promise.resolve(sources[path] ?? null),
+      previous,
+    ))!
+    log.length = 0
+    let upload = (await serverModules(
+      modules,
+      hashed,
+      'worker.js',
+      files,
+      (path) => Promise.resolve(source(path)),
+      server,
+    ))!
+    return { hashed, upload }
+  }
+  let one = await release()
+  let packaged = log.filter((line) => line.includes(` ${MODULES}`))
+  // The kit's three modules, a level apart, and the public file's text.
+  equal(packaged.map((line) => line.split(' ')[0]), [
+    ...Array(4).fill('ask'),
+    ...Array(4).fill('answer'),
+  ])
+  equal(read, ['private.txt'])
+  looked.length = read.length = 0
+  sources['worker.js'] += '\n// edited'
+  let two = await release(one.hashed, one.upload.server)
+  equal(looked, [])
+  equal(read, [])
+  equal(log.filter((line) => line.startsWith(`ask ${MODULES}`)), [])
+  equal(
+    two.upload.modules.map((module) => module.code).filter((code) =>
+      code.startsWith('export default "')
+    ).sort(),
+    [
+      'export default "only the worker reads this"',
+      'export default "p { color: orange }"',
+    ],
+  )
+})

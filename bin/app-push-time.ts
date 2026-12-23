@@ -116,15 +116,22 @@ let script = (html: string) =>
   /<script[^>]*type=["']?module["']?[^>]*src=["']?\.?\/?([^"' >]+)/i.exec(html)
     ?.[1] ?? null
 
-let url = (slug: string) => `https://${space}.${host}/${slug}/`
+// The page a push marks, and where the app answers it, for an app whose
+// worker answers its pages from files of other names.
+let pages: Record<string, { file: string; at: string }> = {
+  crayonbloom: { file: 'studio.html', at: 'studio' },
+}
+let pageOf = (name: string) => pages[name] ?? { file: 'index.html', at: '' }
 
-let live = async (slug: string, marker: string, t0: number) => {
+let url = (slug: string, at = '') => `https://${space}.${host}/${slug}/${at}`
+
+let live = async (at: string, marker: string, t0: number) => {
   let until = performance.now() + 120_000
   for (;;) {
-    let res = await fetch(url(slug), { cache: 'no-store' })
+    let res = await fetch(at, { cache: 'no-store' })
     let body = await res.text()
     if (res.ok && body.includes(marker)) return performance.now() - t0
-    if (performance.now() > until) throw new Error(`not live: ${slug}`)
+    if (performance.now() > until) throw new Error(`not live: ${at}`)
     await new Promise((r) => setTimeout(r, 25))
   }
 }
@@ -134,6 +141,7 @@ let push = async (
   repo: string,
   env: Record<string, string>,
   slug: string,
+  at: string,
   marker: string,
   message: string,
 ) => {
@@ -143,7 +151,7 @@ let push = async (
     let t0 = performance.now()
     // A release goes live before the push answers (D-499), so the page is
     // asked for from the start.
-    let going = live(slug, marker, t0)
+    let going = live(at, marker, t0)
     going.catch(() => {})
     try {
       // The clone's hooks belong to whoever runs the bench
@@ -219,11 +227,20 @@ let measure = async (
       } else await Deno.copyFile(join(root, path), to)
       bytes += (await Deno.stat(to)).size
     }
-    let page = join(dir, 'index.html')
+    let { file, at } = pageOf(name)
+    let address = url(slug, at)
+    let page = join(dir, file)
     let html = await Deno.readTextFile(page)
     let m = `ship-${tag}`
     await Deno.writeTextFile(page, mark(html, m))
-    let ship = await push(repo, env, slug, m, `Ship ${name} for push timing`)
+    let ship = await push(
+      repo,
+      env,
+      slug,
+      address,
+      m,
+      `Ship ${name} for push timing`,
+    )
     console.log(
       `${name}: ship push ${Math.round(ship.push)} live ${
         Math.round(ship.live)
@@ -235,11 +252,18 @@ let measure = async (
       let e = `edit${i}-${tag}`
       if (entry) {
         let src = join(dir, entry.replace(/\.js$/, '.ts'))
-        let at = await Deno.stat(src).then(() => src, () => join(dir, entry))
-        await Deno.writeTextFile(at, `\n// ${e}\n`, { append: true })
+        let to = await Deno.stat(src).then(() => src, () => join(dir, entry))
+        await Deno.writeTextFile(to, `\n// ${e}\n`, { append: true })
       }
       await Deno.writeTextFile(page, mark(await Deno.readTextFile(page), e))
-      let one = await push(repo, env, slug, e, `Edit ${name} for push timing`)
+      let one = await push(
+        repo,
+        env,
+        slug,
+        address,
+        e,
+        `Edit ${name} for push timing`,
+      )
       console.log(
         `${name}: edit push ${Math.round(one.push)} live ${
           Math.round(one.live)
@@ -263,7 +287,7 @@ let measure = async (
       heaviest: edits.at(-1)?.heaviest ?? ship.heaviest,
     }
   } finally {
-    if (keep) console.log(`kept ${url(slug)}`)
+    if (keep) console.log(`kept ${url(slug, pageOf(name).at)}`)
     else {
       await call('app_delete', { app: slug, space }).catch((e) =>
         console.error(`app_delete failed for ${space}/${slug}: ${e}`)

@@ -220,6 +220,10 @@ let moduleTexts = (
 /** Where a server upload's modules are kept together (`Hashed.server`). */
 export let SERVER_UPLOADS = 'server-uploads/'
 
+// What names a file the upload holds as its value (a stylesheet or JSON its
+// source imports with its type) in that pack: the address of its bytes.
+let SOURCES = 'sources/'
+
 // The modules an upload read, kept as one. A key names one text forever, so
 // a pack is never stale, only short of what a later release reaches. One
 // read of it stands in for hundreds of reads of a module at a time, each a
@@ -297,15 +301,41 @@ export let serverModules = async (
   let pack = await packAt(modules, previous)
   let text = moduleTexts(modules, hashed.batches)
   let used: Record<string, string> = {}
+  let asked = new Map<string, Promise<string>>()
+  let once = (key: string, get: () => Promise<string>) => {
+    let got = asked.get(key)
+    if (!got) {
+      got = Object.hasOwn(pack, key) ? Promise.resolve(pack[key]) : get()
+      got.catch(() => {})
+      asked.set(key, got)
+    }
+    return got
+  }
+  let module = (node: string, name: string) =>
+    once(moduleKey(node, name), () => text(node, name))
+  // The release's graph says what the source reaches, so its modules are
+  // asked for at once. The walk below learns of each only from the module
+  // importing it, a round trip a level. An upload carries what the app's own
+  // scripts load by `import()` too.
+  let links = { ...hashed.graph }
+  for (let [node, later] of Object.entries(hashed.later ?? {})) {
+    if (node.startsWith('./')) links[node] = [...links[node] ?? [], ...later]
+  }
+  for (let node of reached(links, hashed.imports, [`./${main}`])) {
+    let own = node.startsWith('./')
+    let name = own ? hashed.modules[node.slice(2)] : ''
+    if (own ? name : node.includes(MODULES_AT)) module(node, name)
+  }
   let upload = await serverUpload(
     main,
     hashed,
     new Set(own(Object.keys(files))),
-    async (node, name) => {
-      let key = moduleKey(node, name)
-      return used[key] = pack[key] ?? await text(node, name)
+    async (node, name) =>
+      used[moduleKey(node, name)] = await module(node, name),
+    async (path) => {
+      let key = `${SOURCES}${files[path]}`
+      return used[key] = await once(key, () => read(path))
     },
-    read,
     async (spec) => toolkitText(await modules.catalog(), spec),
   )
   if (!upload) return upload
@@ -668,6 +698,7 @@ export let hashedModules = async (
     ),
     files,
     text,
+    previous?.imports,
   )
   let { names: named, fresh: output, batches } = await compiledModules(
     modules,
