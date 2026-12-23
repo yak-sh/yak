@@ -279,8 +279,8 @@ Offer `domain_connect` first to anybody else.
   and restores an attachment from the trash, as Restore on the space's **Trash**
   page does. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
-  two web records have been found (see "Provisioning status" below), and which
-  of its mail records have arrived. Omit `hostname` to list every domain in the
+  web records have been found (see "Provisioning status" below), and which of
+  its mail records have arrived. Omit `hostname` to list every domain in the
   space.
 - `domain_detach(hostname)` — moves the attachment to the trash. The shared
   hostname, certificate and mail domain stay held. The app keeps its data, files
@@ -456,11 +456,11 @@ than changing anything.
 
 - **A CAA record on their domain.** A CAA record lists which certificate
   authorities may issue certificates for the domain, and the one yaks.app uses
-  has to be on the list. Look for one when both records are found and the domain
-  is still not live an hour later.
+  has to be on the list. Look for one when every listed record is found and an
+  hour later the domain is still not live, or its CNAME is still not listed.
 - **Another record at the same name.** DNS forbids a CNAME beside an A, AAAA or
-  another CNAME at one name. An old A record at `www` pointing at a site they
-  replaced years ago has to be deleted, not left alongside.
+  another CNAME at one name. Once `domain_status` lists the CNAME, an old A
+  record at `www` is replaced by it, not left alongside. Until then it stays.
 - **The domain is in somebody else's Cloudflare account, on hold.** Only that
   account's owner can remove the hold.
 - **An old custom hostname from a previous platform.** If they moved from
