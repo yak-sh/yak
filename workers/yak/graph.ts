@@ -233,7 +233,7 @@ import {
   type Timer,
   writeOptions,
 } from '@yaks/api'
-import { blobRead, sqliteBlobs } from '@yaks/blob'
+import { blobRead, sqliteBlobs, turns } from '@yaks/blob'
 import {
   answer as faceAnswer,
   forget,
@@ -286,7 +286,12 @@ import {
   sockets,
   type Wire,
 } from '@yaks/durable-object'
-import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
+import {
+  fencedBindings,
+  type Renewing,
+  STALLED,
+  unserved,
+} from '@yaks/durable-object/resets'
 import type { Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -711,9 +716,10 @@ let bodyWaits = ({ size = 0 }: { size?: number }) => {
 }
 // A put that lands can be slow: one took 13 s in a Store, and ones queued
 // behind others in the `yak` Worker 22 s (December 2026). So it has 30 s, and
-// the time its bytes take. One whose body is a stream has no wait of its own:
-// a source read from the bucket has one for each chunk (`bodyWaits`), and a
-// bucket that stops taking bytes has none.
+// the time its bytes take. One whose body is a stream has 30 s for each chunk,
+// the first of which can queue as a put does, and 30 s to answer once the
+// source has ended. The time a source takes to bring a chunk is not counted:
+// one read from the bucket has a wait of its own (`bodyWaits`).
 //
 // A restart can cut a put or delete whose bytes land anyway, or never do. Each
 // one the Store makes is safe to make again, and its rows say it is owed:
@@ -723,9 +729,18 @@ let bodyWaits = ({ size = 0 }: { size?: number }) => {
 // - an erase drops bytes while the trash still names them;
 // - an upload's or a drawing's bytes are kept before any row names them, so
 //   what is left names nothing missing: an effect that was keeping them runs
-//   again, and a call or request that was fails to its caller, who holds them.
-let putWait = (_key: unknown, value: unknown) => {
-  if (value instanceof ReadableStream) return
+//   again, and a call or request that was fails to its caller, who holds them;
+// - a hosted model call's frozen request is kept before its ask names it, and
+//   is put only where none is kept.
+let putWait = (
+  _key: unknown,
+  value: unknown,
+): number | Renewing | undefined => {
+  if (value instanceof ReadableStream) {
+    let follow = turns(value)
+    return follow &&
+      ((wait) => follow((turn) => wait(turn == 'source' ? undefined : 30_000)))
+  }
   let size = typeof value == 'string'
     ? value.length
     : (value as ArrayBuffer | ArrayBufferView).byteLength
@@ -1624,7 +1639,11 @@ export class Store extends Durable {
     // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is fenced.
     bind = fencedBindings(
       bind,
-      { BLOBS: BUCKET_WAITS, ERRORS: QUEUE_WAITS },
+      {
+        BLOBS: BUCKET_WAITS,
+        MODEL_RECEIPTS: BUCKET_WAITS,
+        ERRORS: QUEUE_WAITS,
+      },
       clockOf(time),
       (binding) => (call, key, error) =>
         this.#stall(`${binding}.${call}`, key, error),

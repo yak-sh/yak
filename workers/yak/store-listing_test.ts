@@ -5,7 +5,7 @@ import { keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { type Bundle, mint } from '@yaks/graph'
 import type { Load } from '@yaks/host'
-import { memoryMultipart, PIECE } from '@yaks/blob'
+import { memoryMultipart, objectBlobs, PIECE } from '@yaks/blob'
 import { memoryBucket } from '@yaks/blob/memory'
 import { STALLED } from '@yaks/durable-object/resets'
 import { resolvers } from '@yaks/fp'
@@ -14,6 +14,7 @@ import { ACROSS, BRANCH, STORE_STALL, WAKE, WHOLE } from '@yaks/platform/door'
 import { within } from '@yaks/workerd/defects'
 import { EPOCH } from '@yaks/platform/directory-copy'
 import { Store, type Stored } from './graph.ts'
+import { lending, RELEASE } from './inference.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { load } from './load.ts'
 import { KV, slotsOf } from './store-schema.ts'
@@ -471,6 +472,75 @@ test('an upload that keeps arriving, however slowly, restarts nothing', async ()
   await next()
 })
 
+// A Store owing one effect, `work`, run from its alarm over `buckets`, and the
+// fresh Store that starts on what its restart leaves and makes the work again.
+let owing = async (work: (at: Stored) => Promise<unknown>, buckets: object) => {
+  let { ctx, request, expected, owner } = await cookbook()
+  let time = clock(Date.now()), errors = tracker()
+  let working: Load = async (plugin, facet) =>
+    plugin == 'yak/app' && facet == 'effects'
+      ? {
+        effects: (_host: unknown, options: unknown) => ({
+          delete_upload: () => work((options as { store: Stored }).store),
+        }),
+      }
+      : await load(plugin, facet)
+  let start = (on: typeof ctx, buckets: object) =>
+    new Store(
+      on,
+      {
+        ...testVersion('listing'),
+        CLOCK: time,
+        ERRORS: errors.ERRORS,
+        STORE: namespace(() =>
+          Response.json([], { headers: { [EPOCH]: '1' } })
+        ),
+        ...buckets,
+      } as unknown as ReturnType<typeof testVersion>,
+      undefined,
+      undefined,
+      working,
+    )
+  let store = start(ctx, buckets)
+  let owed = await store.fetch(
+    request('/apply', { 'x-yak-kernel': '1' }, [{
+      entity: { eid: mint() },
+      effect: {
+        handler: 'delete_upload',
+        kind: 'removed',
+        comp: 'blob',
+        state: 'pending',
+        at: new Date(time.now()).toISOString(),
+      },
+    }]),
+  )
+  equal(owed.status, 200, await owed.text())
+  await ctx.settled()
+  let left: ReturnType<typeof ctx.storage.checkpoint> | undefined
+  ctx.abort = () => {
+    ctx.pitr.aborts++
+    left ??= ctx.storage.checkpoint()
+  }
+  await ctx.storage.deleteAlarm()
+  let rung = errors.run(() => store.alarm())
+  let next = async (buckets: object) => {
+    let after = state(name, left)
+    using _after = after.storage
+    let fresh = start(after, buckets)
+    let answer = await fresh.fetch(request(listing, owner))
+    equal([answer.status, await answer.text()], [200, expected])
+    await after.settled()
+    // One alarm finds the run its restart cut, the next makes it again.
+    for (let _ of [1, 2]) {
+      await time.advance(10 * 60_000)
+      await fresh.alarm()
+      await after.settled()
+    }
+    equal([after.pitr.aborts, errors.filed().length], [0, 1])
+  }
+  return { ctx, time, errors, rung, next }
+}
+
 // An effect that keeps a file too large for one put, its bucket never
 // answering `hangs`: how long it is waited on, and what a fresh Store does.
 for (
@@ -482,28 +552,16 @@ for (
   ] as const
 ) {
   test(`a large upload whose ${hangs} hangs is reported once and restarts the store, which makes it again`, async () => {
-    let { ctx, request, expected, owner } = await cookbook()
-    using _db = ctx.storage
-    let time = clock(Date.now()), errors = tracker()
     let asked = resolvers<void>(), key = 'staging/film'
     let { bucket, held } = memoryBucket(),
       multipart = memoryMultipart(bucket.put)
-    let bound = (over: Partial<typeof multipart> = {}) =>
-      ({
-        ...testVersion('listing'),
-        CLOCK: time,
-        ERRORS: errors.ERRORS,
-        STORE: namespace(() =>
-          Response.json([], { headers: { [EPOCH]: '1' } })
-        ),
-        BLOBS: { ...bucket, ...multipart, ...over },
-      }) as unknown as ReturnType<typeof testVersion>
     let hang = () => {
       asked.resolve()
       return new Promise<never>(() => {})
     }
-    let stuck = bound(
-      hangs == 'createMultipartUpload' ? { [hangs]: hang } : {
+    let stuck: Partial<typeof multipart> = hangs == 'createMultipartUpload'
+      ? { [hangs]: hang }
+      : {
         resumeMultipartUpload: (key, id) => {
           let up = multipart.resumeMultipartUpload(key, id)
           return {
@@ -515,44 +573,14 @@ for (
             },
           }
         },
-      },
+      }
+    let { ctx, time, errors, rung, next } = await owing(
+      (at) =>
+        r2RawObjects(at.env.BLOBS!)
+          .put(key, { stream: new Blob([film]).stream() }),
+      { BLOBS: { ...bucket, ...multipart, ...stuck } },
     )
-    let keeping: Load = async (plugin, facet) =>
-      plugin == 'yak/app' && facet == 'effects'
-        ? {
-          effects: (_host: unknown, options: unknown) => ({
-            delete_upload: () =>
-              r2RawObjects((options as { store: Stored }).store.env.BLOBS!)
-                .put(key, { stream: new Blob([film]).stream() }),
-          }),
-        }
-        : await load(plugin, facet)
-    let start = (on: typeof ctx, env: ReturnType<typeof testVersion>) =>
-      new Store(on, env, undefined, undefined, keeping)
-    let store = start(ctx, stuck)
-    let owed = await store.fetch(
-      request('/apply', { 'x-yak-kernel': '1' }, [{
-        entity: { eid: mint() },
-        effect: {
-          handler: 'delete_upload',
-          kind: 'removed',
-          comp: 'blob',
-          state: 'pending',
-          at: new Date(time.now()).toISOString(),
-        },
-      }]),
-    )
-    equal(owed.status, 200, await owed.text())
-    await ctx.settled()
-
-    // The storage as it stood at the abort, as the put above.
-    let left: ReturnType<typeof ctx.storage.checkpoint> | undefined
-    ctx.abort = () => {
-      ctx.pitr.aborts++
-      left ??= ctx.storage.checkpoint()
-    }
-    await ctx.storage.deleteAlarm()
-    let rung = errors.run(() => store.alarm())
+    using _db = ctx.storage
     await asked.promise
     await time.advance(wait - 1_000)
     equal([ctx.pitr.aborts, errors.filed()], [0, []])
@@ -566,23 +594,244 @@ for (
       { fault: STORE_STALL, store: name, call: `BLOBS.${call}`, key },
     ])
     equal(held.has(key), false)
-
-    let after = state(name, left)
-    using _after = after.storage
-    let fresh = start(after, bound())
-    let answer = await fresh.fetch(request(listing, owner))
-    equal([answer.status, await answer.text()], [200, expected])
-    await after.settled()
-    // One alarm finds the run its restart cut, the next makes it again.
-    for (let _ of [1, 2]) {
-      await time.advance(10 * 60_000)
-      await fresh.alarm()
-      await after.settled()
-    }
+    await next({ BLOBS: { ...bucket, ...multipart } })
     equal(held.get(key)?.length, film.length)
-    equal([after.pitr.aborts, errors.filed().length], [0, 1])
   })
 }
+
+// A bucket's put of a stream, taking a chunk each time `take` is called and
+// answering at `answer`; its other puts land at once.
+let taking = () => {
+  let { bucket, held } = memoryBucket()
+  let reader = resolvers<ReadableStreamDefaultReader<Uint8Array>>()
+  let answered = resolvers<null>()
+  let put = (key: string, value: Uint8Array | ReadableStream<Uint8Array>) => {
+    if (!(value instanceof ReadableStream)) return bucket.put(key, value)
+    reader.resolve(value.getReader())
+    return answered.promise
+  }
+  return {
+    bucket,
+    held,
+    stuck: { ...bucket, put },
+    asked: reader.promise,
+    take: async () => (await (await reader.promise).read()).done,
+    answer: () => answered.resolve(null),
+  }
+}
+
+let page = 'staging/page'
+let paging = (at: Stored) =>
+  r2RawObjects(at.env.BLOBS!).put(page, {
+    stream: new ReadableStream({
+      start: (controller) => {
+        for (let n of [1, 2, 3]) controller.enqueue(new Uint8Array([n]))
+        controller.close()
+      },
+    }),
+    size: 3,
+  })
+
+for (let taken of [0, 1, 3]) {
+  let when = taken == 3 ? 'never answers for' : `takes ${taken} chunks of`
+  test(`a bucket that ${when} a streamed put is reported once and restarts the store, which puts it again`, async () => {
+    let { bucket, held, stuck, asked, take } = taking()
+    let { ctx, time, errors, rung, next } = await owing(paging, {
+      BLOBS: stuck,
+    })
+    using _db = ctx.storage
+    await asked
+    // Each chunk taken in time gives the bucket its whole wait again.
+    for (let n = 0; n < taken; n++) {
+      await time.advance(29_000)
+      equal(await take(), false)
+    }
+    if (taken == 3) equal(await take(), true)
+    await time.advance(29_000)
+    equal([ctx.pitr.aborts, errors.filed()], [0, []])
+    await time.advance(1_000)
+    await rung
+    equal(ctx.pitr.aborts, 1)
+    equal(errors.filed(), [
+      { fault: STORE_STALL, store: name, call: 'BLOBS.put', key: page },
+    ])
+    await next({ BLOBS: bucket })
+    equal(held.get(page), new Uint8Array([1, 2, 3]))
+  })
+}
+
+test('a bucket slow to take a streamed put, but never past its bound, restarts nothing', async () => {
+  let { stuck, take, asked, answer } = taking()
+  let { ctx, time, errors, rung } = await owing(paging, { BLOBS: stuck })
+  using _db = ctx.storage
+  await asked
+  for (let n = 0; n < 3; n++) {
+    await time.advance(29_000)
+    equal(await take(), false)
+  }
+  equal(await take(), true)
+  await time.advance(29_000)
+  answer()
+  await rung
+  await ctx.settled()
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+})
+
+test('a source slow to bring a streamed put its chunks is no stall of the bucket', async () => {
+  let feed!: ReadableStreamDefaultController<Uint8Array>
+  let stream = new ReadableStream<Uint8Array>({
+    start: (controller) => void (feed = controller),
+  })
+  let { stuck, take, asked, answer } = taking()
+  let { ctx, time, errors, rung } = await owing(
+    (at) => r2RawObjects(at.env.BLOBS!).put(page, { stream, size: 3 }),
+    { BLOBS: stuck },
+  )
+  using _db = ctx.storage
+  await asked
+  for (let n = 0; n < 3; n++) {
+    let taken = take()
+    await time.advance(60_000)
+    feed.enqueue(new Uint8Array([n]))
+    equal(await taken, false)
+  }
+  let ended = take()
+  await time.advance(60_000)
+  feed.close()
+  equal(await ended, true)
+  answer()
+  await rung
+  await ctx.settled()
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+})
+
+// A finished call's receipt, read as the Store resumes the call.
+let call = mint()
+let resuming = async (at: Stored) => {
+  let executor = await lending(
+    {
+      ...at,
+      graph: { get: () => [{ inference: { executor: RELEASE } }] },
+    } as unknown as Stored,
+    'openrouter',
+  )
+  await executor!.resume!(call)
+}
+// A finished artifact, streamed into the app's files as its delivery does.
+let film3 = new Uint8Array([1, 2, 3])
+let copying = async (at: Stored) => {
+  let source = await objectBlobs(at.env.MODEL_RECEIPTS!, 'artifacts/').open!(
+    'film',
+  )
+  await r2RawObjects(at.env.BLOBS!).put(page, {
+    stream: await source!.read(),
+    size: source!.size,
+  })
+}
+
+test('a model receipt whose read hangs is reported once and restarts the store, which reads it again', async () => {
+  let asked = resolvers<string>(), { bucket } = memoryBucket()
+  let { ctx, time, errors, rung, next } = await owing(resuming, {
+    BLOBS: bucket,
+    MODEL_RECEIPTS: {
+      ...bucket,
+      get: (key: string) => {
+        asked.resolve(key)
+        return new Promise(() => {})
+      },
+    },
+  })
+  using _db = ctx.storage
+  let key = await asked.promise
+  await time.advance(9_000)
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  await time.advance(1_000)
+  await rung
+  equal(ctx.pitr.aborts, 1)
+  equal(errors.filed(), [
+    { fault: STORE_STALL, store: name, call: 'MODEL_RECEIPTS.get', key },
+  ])
+  let read: string[] = []
+  await next({
+    BLOBS: bucket,
+    MODEL_RECEIPTS: {
+      ...bucket,
+      get: (key: string) => (read.push(key), Promise.resolve(null)),
+    },
+  })
+  equal([...new Set(read)], [key])
+})
+
+// The receipts bucket holding one film, whose bytes come as `feed` sends them.
+let filming = () => {
+  let feed = resolvers<ReadableStreamDefaultController<Uint8Array>>()
+  let { bucket, held } = memoryBucket(), files = memoryBucket()
+  let object = { size: film3.length, etag: 'one' }
+  return {
+    feed: feed.promise,
+    files,
+    bucket,
+    held,
+    buckets: {
+      BLOBS: files.bucket,
+      MODEL_RECEIPTS: {
+        ...bucket,
+        head: () => Promise.resolve(object),
+        get: () =>
+          Promise.resolve({
+            ...object,
+            body: new ReadableStream({ start: feed.resolve }),
+          }),
+      },
+    },
+  }
+}
+
+test('a model artifact whose bytes stop arriving is reported once and restarts the store, which copies it again', async () => {
+  let { feed, files, bucket, held, buckets } = filming()
+  let { ctx, time, errors, rung, next } = await owing(copying, buckets)
+  using _db = ctx.storage
+  let bytes = await feed
+  bytes.enqueue(film3.subarray(0, 1))
+  await time.advance(9_000)
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  await time.advance(1_000)
+  await rung
+  equal(ctx.pitr.aborts, 1)
+  equal(errors.filed(), [{
+    fault: STORE_STALL,
+    store: name,
+    call: 'MODEL_RECEIPTS.get body',
+    key: 'artifacts/film',
+  }])
+  held.set('artifacts/film', film3)
+  await next({ BLOBS: files.bucket, MODEL_RECEIPTS: bucket })
+  equal(files.held.get(page), film3)
+})
+
+test('a model artifact slow to arrive is no stall of either bucket', async () => {
+  let { feed, files, buckets } = filming()
+  let { ctx, time, errors, rung } = await owing(copying, {
+    ...buckets,
+    MODEL_RECEIPTS: {
+      ...buckets.MODEL_RECEIPTS,
+      head: () => Promise.resolve({ size: 10, etag: 'one' }),
+      get: () => buckets.MODEL_RECEIPTS.get().then((o) => ({ ...o, size: 10 })),
+    },
+  })
+  using _db = ctx.storage
+  let bytes = await feed
+  // 90 s in all, past the 30 s the bucket taking them has for each.
+  for (let n = 0; n < 10; n++) {
+    await time.advance(9_000)
+    bytes.enqueue(new Uint8Array([n]))
+  }
+  bytes.close()
+  await rung
+  await ctx.settled()
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  equal(files.held.get(page)?.length, 10)
+})
 
 test('a stalled store restarts though the report of it hangs too', async () => {
   let errors = tracker(() => new Promise(() => {}))

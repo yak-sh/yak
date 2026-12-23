@@ -1,14 +1,38 @@
+/** Whose move a body from {@link fixed} waits on: the `source`'s, to bring a
+ * chunk; the `taker`'s, to take the one it brought; or, once the source has
+ * `ended`, the taker's, to take what is left and answer. */
+export type Turn = 'source' | 'taker' | 'ended'
+
+type Follow = (hear: (turn: Turn) => void) => void
+
+let followed = new WeakMap<ReadableStream, Follow>()
+
+/** Hears whose move `body` waits on, now and at each change, where `body` came
+ * from {@link fixed}. The body itself can't be wrapped to learn this: a
+ * wrapper would lose the length the runtime reads off it. */
+export let turns = (body: ReadableStream): Follow | undefined =>
+  followed.get(body)
+
 // Own the reader behind the stream given to R2. The binding may still have
 // that stream locked when it rejects, so cleanup acts on our reader directly.
 let owned = (source: ReadableStream<Uint8Array>) => {
   let reader = source.getReader()
   let cancelled = false
   let cancel = (reason?: unknown) => reader.cancel(reason)
+  let turn: Turn = 'source', hear = (_turn: Turn) => {}
+  let pass = (to: Turn) => hear(turn = to)
+  let follow: Follow = (heard) => (hear = heard)(turn)
   return {
+    follow,
     body: new ReadableStream<Uint8Array>({
       pull: async (controller) => {
-        let got = await reader.read()
+        pass('source')
+        let got = await reader.read().catch((error) => {
+          pass('ended')
+          throw error
+        })
         if (cancelled) return
+        pass(got.done ? 'ended' : 'taker')
         if (got.done) controller.close()
         else controller.enqueue(got.value)
       },
@@ -47,8 +71,9 @@ export let fixed = (
   done: Promise<void>
   cancel: (reason?: unknown) => Promise<void>
 } => {
-  let input = owned(stream)
+  let { follow, ...input } = owned(stream)
   let exact = make(length)
+  followed.set(exact?.readable ?? input.body, follow)
   if (!exact) return { ...input, done: Promise.resolve() }
   let abort = new AbortController()
   let done = input.body.pipeTo(exact.writable, { signal: abort.signal })

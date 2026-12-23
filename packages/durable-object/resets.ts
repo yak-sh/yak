@@ -280,9 +280,14 @@ export let STALLED = 'Durable Object reset because its start stalled'
  */
 export let stalled = (e: unknown): boolean => says(e, [STALLED])
 
+/** A wait that moves with a call's progress: it calls `wait` with the ms the
+ * call has from now, and with none while the call waits on something else. */
+export type Renewing = (wait: (ms?: number) => void) => void
+
 /** How long each named call may take, in ms. `answer` may be worked out from
- * the call's arguments, so a large write is given longer than a small one, and
- * a call it gives no number has no limit. `body` bounds the calls made on what
+ * the call's arguments, so a large write is given longer than a small one, a
+ * write of a stream has a wait for each chunk ({@link Renewing}), and a call it
+ * gives nothing has no limit. `body` bounds the calls made on what
  * a call answers, such as reading a stored object's bytes, told the answer. A
  * name there that holds a stream bounds each read of it, not the whole.
  * A call with only a `body` answers as it did, at once where it did: a bucket
@@ -293,7 +298,7 @@ export let stalled = (e: unknown): boolean => says(e, [STALLED])
 export type Waits = Record<
   string,
   number | {
-    answer?: number | ((...args: unknown[]) => number | undefined)
+    answer?: number | ((...args: unknown[]) => number | Renewing | undefined)
     body?: (answer: { size?: number }) => Waits
     hedged?: boolean
   }
@@ -426,11 +431,24 @@ export let fenced = <T extends object>(
           let key = `${call} ${String(of)}`
           let started = clock.now()
           return new Promise((ok, fail) => {
-            let cancel = () => {}
+            let cancel = () => {}, over = false
+            let end = () => {
+              over = true
+              cancel()
+            }
             // Followed as a promise: a `then` runs in its caller's async
             // context, which a clock's own callback need not.
             new Promise<void>((due) => {
-              cancel = clock.after(ms, due)
+              let wait = (ms?: number) => {
+                if (over) return
+                cancel()
+                cancel = ms == null ? () => {} : clock.after(ms, () => {
+                  over = true
+                  due()
+                })
+              }
+              if (typeof ms == 'number') wait(ms)
+              else ms(wait)
             }).then(async () => {
               if (hedged && (answered.get(key) ?? -Infinity) > started) return
               let error = new Error(STALLED)
@@ -439,12 +457,12 @@ export let fenced = <T extends object>(
             }).catch(fail)
             new Promise((held) => held(method.apply(binding, args))).then(
               (value) => {
-                cancel()
+                end()
                 if (hedged) note(key)
                 ok(answers(value))
               },
               (error) => {
-                cancel()
+                end()
                 fail(error)
               },
             )

@@ -135,6 +135,45 @@ test("a call's wait can come from its arguments, and none is no limit", async ()
   equal(lapsed, ['small', 'large'])
 })
 
+test('a wait that moves is counted from its last move, and not while it is off', async () => {
+  let time = clock(0), lapsed: unknown[][] = []
+  let wait!: (ms?: number) => void
+  let bucket = fenced(
+    { put: (_key: string) => new Promise<string>(() => {}) },
+    { put: { answer: () => (moved) => void (wait = moved)(100) } },
+    time,
+    (call, key) => void lapsed.push([call, key]),
+  )
+  let answer = bucket.put('k').catch((e: Error) => e.message)
+  await time.advance(99)
+  wait(100)
+  await time.advance(99)
+  wait()
+  await time.advance(1_000)
+  wait(100)
+  await time.advance(99)
+  equal(lapsed, [])
+  await time.advance(1)
+  equal([await answer, lapsed], [STALLED, [['put', 'k']]])
+  wait(100)
+  equal(time.pending(), 0)
+})
+
+test('a call that answered is never a stall, though its wait moves again', async () => {
+  let time = clock(0), wait!: (ms?: number) => void
+  let bucket = fenced(
+    { put: (_key: string) => Promise.resolve('kept') },
+    { put: { answer: () => (moved) => void (wait = moved)(100) } },
+    time,
+    () => {
+      throw new Error('lapsed')
+    },
+  )
+  equal(await bucket.put('k'), 'kept')
+  wait(100)
+  equal(time.pending(), 0)
+})
+
 test('a call on an answer given at once is bounded by its own arguments', async () => {
   let time = clock(0), lapsed: unknown[][] = []
   let bucket = fenced(
