@@ -18,7 +18,7 @@ import { message } from '@yaks/model'
 import { kindOf, ordered, source, textOf } from '@yaks/session'
 import type { Comp } from '@yaks/graph'
 import type { Tool } from '@yaks/session'
-import { inputSource } from './operator-provenance.ts'
+import { inputSource } from '@yaks/platform/operator-source'
 
 type Store = OperatorStore
 

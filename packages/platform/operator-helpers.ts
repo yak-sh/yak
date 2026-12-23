@@ -5,31 +5,62 @@
 // one a space's tunnel goes to (`machine`, as `mcp_server.machine` names
 // one). Either way it is a child session of the chat, so its report reaches
 // the chat as every helper's does (@yaks/session `deliverChild`). On a
-// machine nothing here runs it (@yaks/platform/operator-machine-helper).
-import { workingAt } from '@yaks/platform/operator-working'
+// machine nothing here runs it (./operator-machine-helper.ts).
+import { workingAt } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   calledIn,
+  type ChildLimits,
   noticeParent,
   raiseNotice,
   spawnChild,
   type ToolContext,
 } from '@yaks/session'
-import { owns } from '@yaks/platform/operator-access'
-import type { Held } from './build-door.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
-import { type Args } from './tool.ts'
+import { owns } from './operator-access.ts'
+import type { OperatorStore } from './operator-store.ts'
 import { refuse } from '@yaks/tools/arguments'
-import type { Operator } from './operator.ts'
-import type { Space } from '@yaks/platform/directory-types'
+import type { Withholds } from '@yaks/model'
+import type { Space } from './directory-types.ts'
 
+/** Who asks for a helper, and what their agent withholds. */
+export type Asker = {
+  person: string
+  administrative?: boolean
+  withholds?: Withholds
+}
+
+/** What the host's Operator gives a helper it starts: its store, the model
+ * for a name (refused where no provider lists it), the design route, the
+ * person's machine, and what every child starts with. */
+export type Helping = {
+  store: OperatorStore
+  choose: (
+    held: Asker,
+    space: Space,
+    model?: string,
+  ) => Promise<{ provider: string; model: string }>
+  design: (
+    session: string,
+    source: string,
+    text: string,
+  ) => Promise<Comp | undefined>
+  machine: (
+    held: Asker,
+    space: Space,
+    session: string,
+  ) => Promise<typeof fetch | null>
+  children: ChildLimits
+}
+
+/** The caller's private chat that `open` names, by its task or its session:
+ * refused where it is not theirs, or is no private chat. */
 export let helperParent = async (
   store: OperatorStore,
-  who: Pick<Held, 'person' | 'space'>,
+  who: { person: string; space: string },
   open: string,
-) => {
+): Promise<string> => {
   if (!open || !await owns(store, open, who)) {
     throw refuse('missing', 'That chat is missing.')
   }
@@ -62,14 +93,11 @@ export let helperParent = async (
  * names a machine (`children`), answered at once; its report reaches the chat
  * as the session tools' helpers' do (@yaks/session `spawnChild`). */
 export let spawnHelper = async (
-  { store, choose, design, machine, children }: Pick<
-    Operator,
-    'store' | 'choose' | 'design' | 'machine' | 'children'
-  >,
-  held: Pick<Held, 'person' | 'administrative' | 'withholds'>,
+  { store, choose, design, machine, children }: Helping,
+  held: Asker,
   space: Space,
-  args: Args,
-) => {
+  args: Record<string, unknown>,
+): Promise<{ session: string; parent: string; text: string }> => {
   let parent = await helperParent(
     store,
     { ...held, space: space.eid },
@@ -112,7 +140,7 @@ export let spawnHelper = async (
     routed = await design(parent, source, brief)
     if (!routed) {
       let { helperOnMachine } = await import(
-        '@yaks/platform/operator-machine-helper'
+        './operator-machine-helper.ts'
       )
       let run = await helperOnMachine(store, reached, {
         brief,
@@ -179,11 +207,13 @@ let called = async (store: OperatorStore, session: string) => {
   return row ? calledIn(store.g, row) : session
 }
 
+/** Tell the conversation above a helper, passively, that the helper asked the
+ * person `question`. */
 export let questionNotice = async (
   store: OperatorStore,
   context: ToolContext | undefined,
   question: string,
-) => {
+): Promise<void> => {
   if (
     !context || await noticeParent(store.g, context.session) == context.session
   ) return

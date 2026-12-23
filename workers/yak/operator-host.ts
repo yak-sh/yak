@@ -74,7 +74,7 @@ import {
   seenBy,
 } from '@yaks/platform/operator-access'
 import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
-import type { Copy } from './operator-skills.ts'
+import type { Copy } from '@yaks/platform/operator-skills'
 import type { Operator } from './operator.ts'
 import { scheduledText, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import type { Request } from './operator-channels.ts'
@@ -3054,7 +3054,7 @@ export let operatorRequest = async (
   // A shared skill kept as a copy, to install or update it
   // (shared-skill.ts): a write, an editor's.
   if (path == '/operator/skill/keep') {
-    let { keepCopy } = await import('./operator-skills.ts')
+    let { keepCopy } = await import('@yaks/platform/operator-skills')
     let { CallError } = await import('@yaks/tools/errors')
     if (!writes(held.role)) {
       return Response.json({

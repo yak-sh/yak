@@ -1,32 +1,22 @@
 // The skills a space keeps (D-160631): @yaks/persona's `skill{…}` rows with
 // `doc{title, body}` and `content{body}`, in the space's Operator store beside
-// its persona (operator-persona.ts). Its Operator is offered them as any
-// session is (@yaks/harness `skillItems`, `skillRead`). A person's connected
-// Claude is offered those of every space they write in, through @yaks/mcp's
-// skills extension, beside the guide's pages.
-import { line } from '@yaks/query'
+// its persona. Its Operator is offered them as any session is (@yaks/harness
+// `skillItems`, `skillRead`). A person's connected Claude is offered those of
+// every space they write in, through @yaks/mcp's skills extension, beside the
+// guide's pages. The host lends the read of a space's store.
 import type { Bundle, Graph } from '@yaks/graph'
 import type { SkillFiles } from '@yaks/mcp/skills'
 import { writes } from '@yaks/member'
-import { repoSkills, SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
+import { repoSkills } from '@yaks/persona/skills'
 import { renderSkill } from '@yaks/persona/skill-text'
-import { gather } from '@yaks/trial/round'
-import { type Measured, measured } from '@yaks/trial/measured'
-import { builderOf, SPACE, storeQuery } from './build-door.ts'
 import { caught } from '@yaks/workerd/defects'
-import { type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
-import { type Ctx } from './tool.ts'
-import { asCaller } from '@yaks/platform/caller'
 import { refuse } from '@yaks/tools/arguments'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Upstream } from '@yaks/platform/upstream'
+import type { Role, Space } from './directory-types.ts'
+import type { Upstream } from './upstream.ts'
 
-/** The Builder's route keeping a copy of a shared skill ({@link keepCopy}). */
+/** The Operator store's route keeping a copy of a shared skill
+ * ({@link keepCopy}). */
 export let KEEP = '/operator/skill/keep'
-/** The Builder's route answering what a skill's rounds measured
- * ({@link results}), the kernel's to ask for its public page. */
-export let RESULTS = '/skill/results'
 
 // A skill's name as the Agent Skills format takes it, as @yaks/mcp checks
 // it: one row that is not is left out of the listing rather than refusing
@@ -48,30 +38,22 @@ export let kept = (skills: Bundle[]): Record<string, string> =>
     }),
   )
 
-// The skills a space keeps, as the caller reads its Operator's store.
-let skillsOf = async (ctx: Ctx, space: Space, role: Who['role']) =>
-  skillsIn(
-    await storeQuery(
-      ctx.env,
-      space,
-      asCaller(ctx, role),
-      SKILL_ROWS,
-    ) as Bundle[],
-  )
-
 let encoder = new TextEncoder()
 
 /**
- * The skills of every space the caller writes in, as one snapshot for
- * @yaks/mcp `attachSkills`: `.claude/skills/<space>/<title>/SKILL.md`. A space
- * whose Operator cannot answer is reported and left out.
+ * The skills of every space among `seats` its holder writes in, as one
+ * snapshot for @yaks/mcp `attachSkills`:
+ * `.claude/skills/<space>/<title>/SKILL.md`. `skills` reads a space's as the
+ * caller; a space whose Operator cannot answer is reported and left out.
  */
-export let spaceSkills = async (ctx: Ctx): Promise<SkillFiles> => {
-  let seats = (await ctx.dir.seats(ctx.person!))
-    .filter((s) => writes(s.role) && !s.space.trashed)
-  let each = await Promise.all(seats.map(async ({ space, role }) => {
+export let spaceSkills = async (
+  seats: { space: Space; role: Role }[],
+  skills: (space: Space, role: Role) => Promise<Bundle[]>,
+): Promise<SkillFiles> => {
+  let theirs = seats.filter((s) => writes(s.role) && !s.space.trashed)
+  let each = await Promise.all(theirs.map(async ({ space, role }) => {
     try {
-      let files = kept(await skillsOf(ctx, space, role))
+      let files = kept(await skills(space, role))
       return Object.entries(files).map(([path, text]) =>
         [`.claude/skills/${space.slug}/${path}`, encoder.encode(text)] as const
       )
@@ -102,8 +84,18 @@ let textOf = (b: Bundle): SkillText => ({
 let skillNamed = (skills: Bundle[], title: string): Bundle | undefined =>
   skills.find((b) => (b.doc as { title?: string }).title == title)
 
+/** A skill a space keeps, with the offer it was copied from, if any. */
+export type KeptSkill = SkillText & {
+  eid: string
+  installed: { of?: string; version?: number } | null
+  upstream: Upstream | null
+}
+
 /** The text of the skill called `title` among `skills`, or null. */
-export let skillText = (skills: Bundle[], title: string) => {
+export let skillText = (
+  skills: Bundle[],
+  title: string,
+): KeptSkill | null => {
   let b = skillNamed(skills, title)
   return b
     ? {
@@ -117,15 +109,10 @@ export let skillText = (skills: Bundle[], title: string) => {
     : null
 }
 
-/** The skill `space` keeps under `title`, as the caller reads it there;
- * refused where it keeps none. */
-export let skillAt = async (
-  ctx: Ctx,
-  space: Space,
-  role: Who['role'],
-  title: string,
-) => {
-  let found = skillText(await skillsOf(ctx, space, role), title)
+/** The skill called `title` among a space's `skills`; refused where it keeps
+ * none. */
+export let skillAt = (skills: Bundle[], title: string): KeptSkill => {
+  let found = skillText(skills, title)
   if (!found) {
     throw refuse('missing', `this space keeps no skill called ${title}`)
   }
@@ -175,26 +162,14 @@ export let keepCopy = async (
   return { eid, was: held ? textOf(held) : null }
 }
 
-/** Keep `copy` in a space ({@link keepCopy}), as the caller with the role they
- * hold there. A refusal there is the caller's refusal. */
+/** Keep `copy` in a space ({@link keepCopy}) through `ask`, which posts to its
+ * Operator store's {@link KEEP} as the caller. A refusal there is the caller's
+ * refusal. */
 export let keepIn = async (
-  ctx: Ctx,
-  space: Space,
-  role: Who['role'],
+  ask: (path: string, body: object) => Promise<Response>,
   copy: Copy,
 ): Promise<{ eid: string; was: SkillText | null }> => {
-  let answer = await builderOf(ctx.env, space.eid)(
-    () =>
-      new Request('https://builder' + KEEP, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          [SPACE]: space.eid,
-          ...vouched(asCaller(ctx, role)),
-        },
-        body: JSON.stringify({ copy }),
-      }),
-  )
+  let answer = await ask(KEEP, { copy })
   let said = await answer.json().catch(() => ({})) as
     & { eid: string; was: SkillText | null }
     & { code?: string; message?: string }
@@ -203,25 +178,4 @@ export let keepIn = async (
     throw new Error(`${KEEP} answered ${answer.status}`)
   }
   return said
-}
-
-/**
- * What the rounds of the store's skill `skill` measured, oldest round first
- * (@yaks/trial/measured). Only the platform's own runs count: an attempt a
- * model wrote is one the space wrote (`created.by`, as the Operator writes
- * its own rows), never a row a person or their agent wrote in.
- */
-export let results = async (
-  g: Graph,
-  skill: string,
-  space: string,
-): Promise<Measured[]> => {
-  let rounds = await g.read(line`.round.skill=${skill} ?created`)
-  let at = (b: Bundle) => String((b.created as { at?: string })?.at ?? '')
-  let ran = (b: Bundle) => (b.created as { by?: string })?.by == space
-  return await Promise.all(
-    rounds.sort((a, b) => at(a).localeCompare(at(b))).map(async (r) =>
-      measured(await gather(g, r.entity.eid), ran)
-    ),
-  )
 }

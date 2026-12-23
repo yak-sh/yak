@@ -11,7 +11,7 @@ import { platform } from './directory-rows-probe.ts'
 import { operating } from './operator.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { CHAT_QUIET, chatFork } from './operator-chat.ts'
+import { CHAT_QUIET, chatFork } from '@yaks/platform/operator-chat-fork'
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-chat')

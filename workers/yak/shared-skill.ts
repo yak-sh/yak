@@ -1,7 +1,7 @@
 import { score } from '@yaks/names'
 // A skill one space shares with the whole platform (D-160631, T-161782): the
 // gallery's verbs, said of a skill. A space keeps its skills in its Operator
-// store (operator-skills.ts); publishing one writes its text, at the version
+// store (@yaks/platform/operator-skills); publishing one writes its text, at the version
 // on offer, to a directory row of the same eid wearing `published`, where a
 // platform-wide name finds it as it finds an app.
 //
@@ -60,7 +60,8 @@ import {
   keepIn,
   skillAt,
   type SkillText,
-} from './operator-skills.ts'
+} from '@yaks/platform/operator-skills'
+import { storePost, storeSkills } from './build-door.ts'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
 import type { Who } from './session.ts'
@@ -144,8 +145,12 @@ export let actorOf = (ctx: Ctx): Actor => ({
 })
 
 /** A space's skill, by title, as `who` reads it there. */
-export let keptIn = (ctx: Ctx, space: Space, who: Who, title: string) =>
-  skillAt(ctx, space, who.role, title)
+export let keptIn = async (
+  ctx: Ctx,
+  space: Space,
+  who: Who,
+  title: string,
+) => skillAt(await storeSkills(ctx, space, who.role), title)
 
 /**
  * Offer `title`, a skill `space` keeps, under a platform-wide name. The first
@@ -241,7 +246,7 @@ export let installSkill = async (
     )
   }
   listedOnly(offer)
-  return await keepIn(ctx, space, who.role, copyOf(offer, title))
+  return await keepIn(storePost(ctx, space, who.role), copyOf(offer, title))
 }
 
 /** A copy refused for the version on offer unless yaks.app listed it. */
@@ -581,7 +586,7 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
     }
   }
   let copy = copyOf(at.skill, kept.title)
-  await keepIn(ctx, space, who.role, copy)
+  await keepIn(storePost(ctx, space, who.role), copy)
   let moved = changes(kept, copy)
   return {
     text: `updated ${kept.title} from v${was} to v${to} of ${name}` +

@@ -11,8 +11,8 @@ import { directoryOf } from './directory.ts'
 import { asking, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { spaceSkills } from './operator-skills.ts'
-import { SPACE } from './build-door.ts'
+import { spaceSkills } from '@yaks/platform/operator-skills'
+import { SPACE, storeSkills } from './build-door.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import type { Ctx } from './tools.ts'
 
@@ -103,6 +103,12 @@ test("the Operator's skill_read loads a skill's instructions", () => {
   assert(said(asked.at(-1)!).includes('Lead with what the reader gets'))
 })
 
+let offered = async (ctx: Ctx) =>
+  spaceSkills(
+    await ctx.dir.seats(ctx.person),
+    (space, role) => storeSkills(ctx, space, role),
+  )
+
 // What @yaks/mcp registers for a snapshot, kept to be asked.
 let served = async () => {
   let handlers = new Map<string, (params: object) => unknown>()
@@ -115,7 +121,7 @@ let served = async () => {
     template: () => {},
     prompt: (name: string) => prompts.push(name),
   } as unknown as Parameters<typeof attachSkills>[0]
-  await attachSkills(server, () => spaceSkills(ctx), { method: 'skills/list' })
+  await attachSkills(server, () => offered(ctx), { method: 'skills/list' })
   let { skills } = await handlers.get('skills/list')!({}) as {
     skills: { uri: string }[]
   }
@@ -133,7 +139,7 @@ test("a writer's connected Claude is offered each space's skills, by space", asy
 
 test('someone who writes in no space is asked of no Operator', async () => {
   let before = requests.length
-  let none = await spaceSkills({ ...ctx, person: crypto.randomUUID() })
+  let none = await offered({ ...ctx, person: crypto.randomUUID() })
   equal(none.files.size, 0)
   equal(requests.length, before)
 })

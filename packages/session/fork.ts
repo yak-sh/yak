@@ -1,10 +1,11 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { given, said } from './answer.ts'
 import { overheard } from './child-notice.ts'
 import { context, lines } from './compact.ts'
 import { elide, elidedBefore } from './pruning.ts'
+import { openOf } from './reach.ts'
 import type { Step } from './react.ts'
 import { pastCache, seqOf, textOf } from './state.ts'
 
@@ -156,3 +157,26 @@ export let forkReceipt = async (
   ...await overheard(g, child) ? { heard: {} } : {},
   $actor: { by, via: child },
 })
+
+/** The last entry of `session` before a response still being written or a
+ * call not yet answered: a fork from it inherits a prefix nothing changes.
+ * Nothing where the session has no such entry. */
+export let settledEntry = async (
+  g: Graph,
+  session: Eid,
+): Promise<Bundle | undefined> => {
+  let [active] = await g.read(
+    line`.entry.session=${session}&.attempt.by&.order=entry.seq&.limit=1&.fields=entry.seq`,
+  )
+  let calls = await openOf(g, session)
+  let sources = [...new Set(calls.map((b) => String(part(b, 'call')?.source)))]
+  let asks = await g.get(sources, ['entry'])
+  let floor = Math.min(...[...asks, ...active ? [active] : []].map(seqOf))
+  let before = Number.isFinite(floor) ? line`&.entry.seq<${floor}` : line``
+  let [entry] = await g.read(
+    line`.entry.session=${session}${
+      sub(before)
+    }&.order=-entry.seq&.limit=1&.fields=entity.eid`,
+  )
+  return entry
+}

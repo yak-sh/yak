@@ -69,7 +69,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
 import { type Who } from './session.ts'
-import { acting, vouched } from '@yaks/platform/caller'
+import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'
+import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { operatorCall } from '@yaks/platform/operator-door'
@@ -568,6 +569,37 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** The skills `space` keeps, as the caller reads its Operator's store. */
+export let storeSkills = async (
+  ctx: Calls & { env: Env },
+  space: Space,
+  role: Who['role'],
+): Promise<Bundle[]> =>
+  skillsIn(
+    await storeQuery(
+      ctx.env,
+      space,
+      asCaller(ctx, role),
+      SKILL_ROWS,
+    ) as Bundle[],
+  )
+
+/** Post to a route of `space`'s Operator store, as the caller. */
+export let storePost =
+  (ctx: Calls & { env: Env }, space: Space, role: Who['role']) =>
+  (path: string, body: object): Promise<Response> =>
+    builderOf(ctx.env, space.eid)(() =>
+      new Request('https://builder' + path, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [SPACE]: space.eid,
+          ...vouched(asCaller(ctx, role)),
+        },
+        body: JSON.stringify(body),
+      })
+    )
 
 /** Which of the repairs `ids` the space's Operator is working on, whoever
  * they run for (@yaks/platform/operator-repairs). */

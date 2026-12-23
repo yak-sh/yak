@@ -433,10 +433,12 @@ export class Builder extends Durable {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let space = request.headers.get(SPACE)
       if (!space) return no(403, NOBODY)
-      let { results } = await import('./operator-skills.ts')
+      let { roundsMeasured } = await import('@yaks/trial/round')
       let { store } = await this.#stored()
       let { skill } = await request.json() as { skill?: unknown }
-      return Response.json(await results(store.g, String(skill ?? ''), space))
+      return Response.json(
+        await roundsMeasured(store.g, String(skill ?? ''), space),
+      )
     }
     if (url.pathname.startsWith('/result/')) {
       if (
@@ -1043,7 +1045,7 @@ export class Builder extends Durable {
       return await heardAt(operator, this.#env, held, space, args)
     }
     if (new URL(request.url).pathname == '/operator/helper') {
-      let { spawnHelper } = await import('./operator-helpers.ts')
+      let { spawnHelper } = await import('@yaks/platform/operator-helpers')
       return Response.json(await spawnHelper(operator, held, space, args))
     }
     if (new URL(request.url).pathname == '/operator/talk') {

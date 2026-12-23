@@ -805,12 +805,17 @@ let serving = async (
     security: SIGNIN,
     extend: (server: Server, exchange?: Exchange) =>
       c.time('extend', () => extend(ctx, stood)(server, exchange)),
-    // The skills each space the person writes in keeps (operator-skills.ts),
+    // The skills each space the person writes in keeps (@yaks/platform/operator-skills),
     // listed beside the guide's pages.
     skills: async (server: Server, exchange?: Exchange) => {
       let { attachSkills } = await import('@yaks/mcp/skills')
-      let { spaceSkills } = await import('./operator-skills.ts')
-      await attachSkills(server, () => spaceSkills(ctx), exchange)
+      let { spaceSkills } = await import('@yaks/platform/operator-skills')
+      let { storeSkills } = await import('./build-door.ts')
+      await attachSkills(server, async () =>
+        spaceSkills(
+          await ctx.dir.seats(ctx.person!),
+          (space, role) => storeSkills(ctx, space, role),
+        ), exchange)
     },
   }
   let shared = coded(opts, ctx, undefined, () => connectedTools(ctx))

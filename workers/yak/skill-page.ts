@@ -10,7 +10,7 @@
 // so several skills tried on the same cases can be found and compared.
 //
 // The results are read from the publishing space's Operator store, where the
-// skill and its rounds are kept (operator-skills.ts `results`). The store
+// skill and its rounds are kept (@yaks/trial/round `roundsMeasured`). The store
 // counts only the platform's own runs, and a round shows as measured only
 // once a person has picked between two of its outputs. Publishing a skill
 // makes the cases and outputs of its rounds public with it.
@@ -31,7 +31,6 @@ import {
   standing,
 } from './gallery-row.ts'
 import { builderOf, SPACE } from './build-door.ts'
-import { RESULTS } from './operator-skills.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'
 import { detailRow } from '@yaks/platform/page-parts'
@@ -40,6 +39,10 @@ import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 import { type Measured, versions } from '@yaks/trial/measured'
 import { linked } from '@yaks/platform/upstream'
+
+/** The Builder's route answering what a skill's rounds measured, the kernel's
+ * to ask for its public page. */
+export let RESULTS = '/skill/results'
 
 /** Where a skill's page is, under its platform-wide name. */
 export let PATH = '/skills/'

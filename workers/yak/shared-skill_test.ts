@@ -12,7 +12,8 @@ import { directoryOf, META } from './directory.ts'
 import { asking, operatorMemory, unwatched } from './operator-testing.ts'
 import { operatorRequest } from './operator-host.ts'
 import { repoSkills } from '@yaks/persona/skills'
-import { RESULTS, results, skillText } from './operator-skills.ts'
+import { skillText } from '@yaks/platform/operator-skills'
+import { roundsMeasured } from '@yaks/trial/round'
 import * as skillPage from './skill-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { publisherAt } from '@yaks/platform/routes'
@@ -38,9 +39,9 @@ let { env, settled } = platform('shared-skill', {
         if (signalled) return signalled
         let space = request.headers.get(SPACE) ?? String(id)
         let store = storeOf(space)
-        if (new URL(request.url).pathname == RESULTS) {
+        if (new URL(request.url).pathname == skillPage.RESULTS) {
           let { skill } = await request.json()
-          return Response.json(await results(store.g, skill, space))
+          return Response.json(await roundsMeasured(store.g, skill, space))
         }
         if (new URL(request.url).pathname == '/api/query') {
           let { q } = await request.json()

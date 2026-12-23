@@ -32,14 +32,14 @@ import { operatorRefusal } from '@yaks/platform/refusal-loop'
 import { startingContext } from '@yaks/platform/operator-start'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
-import { inputSource } from './operator-provenance.ts'
 import {
   inputBody,
+  inputSource,
   SYSTEM_CHANNELS,
   UNASKED,
 } from '@yaks/platform/operator-source'
-import { chatFork } from './operator-chat.ts'
-import { questionNotice } from './operator-helpers.ts'
+import { chatFork } from '@yaks/platform/operator-chat-fork'
+import { questionNotice } from '@yaks/platform/operator-helpers'
 import {
   type Bundle,
   type Comp,

@@ -10,6 +10,7 @@ import { line, sub } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { Refused } from '@yaks/graph/errors'
+import { type Measured, measured } from './measured.ts'
 import { named, type RoundFile, rows } from './skill.ts'
 
 let comps = (b: Bundle | undefined, name: string) =>
@@ -329,4 +330,22 @@ export let drop = async (g: Graph, round: Eid): Promise<number> => {
   }
   if (unused.length) await g.apply(unused)
   return all.length
+}
+
+/** What the rounds of the skill `skill` measured, oldest round first
+ * ({@link measured}), counting only the attempts `by` wrote: a host's own
+ * runs, never a row a person or their agent wrote in. */
+export let roundsMeasured = async (
+  g: Graph,
+  skill: Eid,
+  by: Eid,
+): Promise<Measured[]> => {
+  let rounds = await g.read(line`.round.skill=${skill} ?created`)
+  let made = (b: Bundle) => b.created as { at?: string; by?: Eid } | undefined
+  let at = (b: Bundle) => made(b)?.at ?? ''
+  return await Promise.all(
+    rounds.sort((a, b) => at(a).localeCompare(at(b))).map(async (r) =>
+      measured(await gather(g, r.entity.eid), (b) => made(b)?.by == by)
+    ),
+  )
 }

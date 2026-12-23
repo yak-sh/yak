@@ -464,7 +464,7 @@ export let operatorService = (
           return await heardAt(operator, env, asker, space, args)
         }
         if (path == '/operator/helper') {
-          let { spawnHelper } = await import('./operator-helpers.ts')
+          let { spawnHelper } = await import('@yaks/platform/operator-helpers')
           return Response.json(await spawnHelper(operator, asker, space, args))
         }
         if (path == '/operator/talk') {

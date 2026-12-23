@@ -1,32 +1,20 @@
 // Connector conversations use the harness's ordinary fork boundary, anchored
 // before a response still being written so their inherited prefix is immutable.
-import { line, sub } from '@yaks/query'
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { openOf } from '@yaks/session'
+import { settledEntry } from '@yaks/session'
 
 /** Five minutes without another caller input closes a settled outside chat. */
-export let CHAT_QUIET = 5 * 60_000
+export let CHAT_QUIET: number = 5 * 60_000
 
+/** The rows that begin `session`, an outside agent's chat, as a passive fork
+ * of the person's conversation `parent`. */
 export let chatFork = async (
   g: Graph,
   parent: string,
   session: string,
 ): Promise<Bundle[]> => {
-  let [active] = await g.read(
-    line`.entry.session=${parent}&.attempt.by&.order=entry.seq&.limit=1&.fields=entry.seq`,
-  )
-  let calls = await openOf(g, parent)
-  let sources = [...new Set(calls.map((b) => String((b.call as Comp).source)))]
-  let asks = await g.get(sources, ['entry'])
-  let floor = Math.min(...[...asks, ...active ? [active] : []]
-    .map((b) => Number((b.entry as Comp).seq)))
-  let before = Number.isFinite(floor) ? line`&.entry.seq<${floor}` : line``
-  let [anchor] = await g.read(
-    line`.entry.session=${parent}${
-      sub(before)
-    }&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-  )
+  let anchor = await settledEntry(g, parent)
   // A conversation begun by a connector has no words yet. An instruction
   // anchors its empty prefix without inventing an input from the person.
   let empty: Bundle = {
