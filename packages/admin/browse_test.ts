@@ -1,6 +1,6 @@
 import * as fs from '@yaks/file/io'
 import { streamingFetch } from '@yaks/process/http'
-import { BROWSE_REPLY, type BrowseFrame } from '@yaks/platform/browser-visit'
+import { type BrowseFrame, browseReply } from '@yaks/platform/browser-visit'
 import { mockupAssets, mockupPath } from '@yaks/platform/browser-mockup'
 import {
   BROWSE_BEAT,
@@ -19,6 +19,12 @@ import { visit } from './browse.ts'
 import { CallError } from '@yaks/tools/errors'
 
 let asked = { url: 'https://yaks.app/manage' }
+// A visit that takes one action, and how long its reply is waited for.
+let tapping = { ...asked, view: { wait: 0 }, steps: [{ tap: 'button' }] }
+let replyWait = 15_000 + browseReply({
+  ...tapping,
+  view: { width: 390, height: 844, wait: 0 },
+})
 let shot = (name: string, size: number) =>
   header({ kind: 'shot', name } satisfies BrowseFrame, size)
 let end = header(
@@ -241,11 +247,7 @@ test('a deadline that cuts off the original connection can still return the same
       }
       let result = visit(
         'session',
-        {
-          ...asked,
-          view: { wait: 0 },
-          steps: [{ tap: 'button' }],
-        },
+        tapping,
         dir,
         undefined,
         send,
@@ -253,7 +255,7 @@ test('a deadline that cuts off the original connection can still return the same
         time,
       ).catch((e: Error) => e)
       await posted.promise
-      await time.advance(15_000 + BROWSE_REPLY)
+      await time.advance(replyWait)
       // Without recovery, the POST's deadline would be the tool's result.
       let recovering = await Promise.race([
         asking.promise.then(() => true),
@@ -301,7 +303,7 @@ test('the recovery deadline also ends a stalled kept reply without replaying act
     }
     let result = visit(
       'session',
-      { ...asked, view: { wait: 0 }, steps: [{ tap: 'button' }] },
+      tapping,
       dir,
       undefined,
       send,
@@ -309,7 +311,7 @@ test('the recovery deadline also ends a stalled kept reply without replaying act
       time,
     ).catch((e: Error) => e)
     await reading.promise
-    await time.advance(15_000 + BROWSE_REPLY)
+    await time.advance(replyWait)
     let failure = await result
     equal(
       failure instanceof Error && failure.message.includes(
