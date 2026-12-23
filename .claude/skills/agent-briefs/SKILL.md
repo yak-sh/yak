@@ -135,6 +135,14 @@ SIGTERM beside a native session already working it. Give a running session’s
 task to that session; `session spawn` takes the claim atomically, so an occupied
 task refuses before a second run starts.
 
+The harness's own `spawn` and `fork` claim it too when you name `task`; put your
+brief in `prompt` beside it. A task id written only inside a prompt claims
+nothing, which is how two routers once started fixers on the same bugs. Leave a
+claim in place unless its session has ended and nothing is waiting to resume it.
+When you disagree with how another agent finished a task or resolved its bug,
+comment on the task with your evidence; its owner decides, and the work isn't
+reopened under them.
+
 **What comes back.** Ask for a few lines on what changed, checks and
 measurements, relevant operating costs, decisions only he can make, and
 follow-ups the agent filed.

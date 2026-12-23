@@ -93,8 +93,7 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
   assertEquals((await h.g.read('.model.name=orphan&*')).length, 0)
   for (
     let args of [{ task: 'missing' }, { task: 'p' }, { task: '' }, {
-      task: 'work',
-      prompt: 'both',
+      prompt: '',
     }, {}]
   ) {
     await assertRejects(() =>
@@ -103,6 +102,28 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
       )
     )
   }
+  h.close()
+})
+
+test('a spawn with a task and a prompt claims the task and carries both', async () => {
+  let { h, ctx, spawn } = await setup()
+  let child = await spawn.run({ task: 'work', prompt: 'Look here' }, ctx)
+  let [task] = await h.g.read('.task&*')
+  assertEquals((task.claim as Comp).session, child)
+  assertEquals(
+    textOf((await transcript(h.g, String(child)))[0]),
+    'Title\n\nBody\n\nLook here',
+  )
+  await assertRejects(
+    () =>
+      Promise.resolve(spawn.run({ task: 'work', prompt: 'Me too' }, {
+        ...ctx,
+        call: { entity: { eid: 'other-call' } },
+      })),
+    Error,
+    'already claimed',
+  )
+  assertEquals((await h.g.read('.spawned&*')).length, 1)
   h.close()
 })
 

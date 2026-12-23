@@ -233,7 +233,9 @@ rerun is not resolved: it stays open until an agent finds its cause, fixes it
 and sees the fix live. A fixer resolves its bug as its last step
 ([heal](../heal/README.md)). A bug resolved without its cause fixed is reopened,
 which takes the resolution back and leaves the bug open, with its occurrences
-and thread as they were; a bug whose opening was told is not told again:
+and thread as they were; a bug whose opening was told is not told again. The
+session that holds or finished the bug's task owns the bug, so an agent that
+disagrees with its resolution comments on the task rather than reopening it:
 
 ```sh
 yak bug reopen <bug>

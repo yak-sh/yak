@@ -796,9 +796,11 @@ is how T-161675 measured 80 of them.
   its explanation once its fix is live, as the last step of every fix: `broke`,
   `cause`, `since`, `fix`, `recur`, a commit by a short sha as Git reads it; on
   the CLI a long `--broke`, `--cause` or `--recur` reads a file as `@path`. A
-  bug that only stopped is not fixed and stays open; `bug_reopen` takes back a
-  resolution whose cause was never fixed, and `bug_archive` hides one that needs
-  no fix.
+  bug that only stopped is not fixed and stays open; `bug_reopen` takes back
+  your own resolution when its cause was never fixed. A bug has one owner, the
+  session holding its task's claim or the one that finished it: to disagree with
+  another agent's resolution, comment on that task. `bug_archive`
+  hides one that needs no fix.
 - A tool's refusal is never a bug. Every one a hosted tool gives (the
   connector's, the Operator's, code mode's, and the MCP door's own before any
   tool runs) is heard through @yaks/tools `refused` and kept in the platform

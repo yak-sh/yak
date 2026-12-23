@@ -846,9 +846,11 @@ notice. Failures also send one passive notice to the main thread above that
 chain. `noticeParent(g, child)` finds that thread;
 `raiseNotice(g, child, body,
 eid)` builds a passive notice bundle for
-exceptional work needing it. `spawnChild(g, parent, {prompt, model?})` submits
-work for a child through the same admission path as the model's spawn tool,
-without inventing a model call in the parent's transcript.
+exceptional work needing it. `spawnChild(g, parent, {prompt?, task?, model?})`
+submits work for a child through the same admission path as the model's spawn
+tool, without inventing a model call in the parent's transcript. With a `task`,
+the child claims it in the same write and reads its title and body, then the
+`prompt`; a task another session holds starts no child.
 
 A host can start a child without a model call:
 

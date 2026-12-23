@@ -296,8 +296,8 @@ let delegation = (
   description: fork == 'latest'
     ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction. When the person has more than one ask waiting, fork once for each one that needs the work, naming it with ask.'
     : fork
-    ? 'Fork your transcript before this tool turn with a prompt OR atomically claimed task (original title/body). Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
-    : 'Start a fresh subagent with a prompt OR a task id. A task is claimed atomically and its title/body become the input. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
+    ? 'Fork your transcript before this tool turn with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task another session holds starts nothing, so send its holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
+    : 'Start a fresh subagent with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task another session holds starts nothing, so send its holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
   parameters: {
     type: 'object',
     properties: {
@@ -361,11 +361,11 @@ let delegation = (
       }
     }
     if (
-      !latest && (args.task != null) == (args.prompt != null)
+      !latest && args.task == null && args.prompt == null
     ) {
       throw new ToolError(
         'spawn',
-        'name exactly one prompt or task',
+        'name a prompt, a task, or both',
       )
     }
     if (
@@ -374,7 +374,7 @@ let delegation = (
       throw new ToolError('task', 'a nonempty task id is required')
     }
     if (
-      !latest && args.task == null &&
+      !latest && args.prompt != null &&
       (typeof args.prompt != 'string' || !args.prompt.trim())
     ) {
       throw new ToolError('prompt', 'a nonempty prompt is required')
@@ -418,7 +418,7 @@ let delegation = (
         : minted
         ? doc?.body || doc?.title || ''
         : task
-        ? [doc?.title, doc?.body].filter(Boolean).join('\n\n')
+        ? [doc?.title, doc?.body, args.prompt].filter(Boolean).join('\n\n')
         : args.prompt
       if (minted && limits.taskDefaults) {
         args = { ...await limits.taskDefaults(ctx.session, eid), ...args }

@@ -672,7 +672,7 @@
       "noun": "bug",
       "verb": "reopen",
       "title": "Reopen bugs",
-      "description": "Take a bug's resolution back, so it is open again until an agent fixes its cause: for one resolved without a fix, such as one that only stopped. Its occurrences and its thread stay as they are, and a bug whose opening was told is not told again. Box marks reach the configured remote tracker before the local mark; yaks.app marks the platform tracker, or the space tracker its scope names.",
+      "description": "Take a bug's resolution back, so it is open again until an agent fixes its cause: for one you resolved yourself without a fix, or whose task you hold. When you disagree with another agent's resolution, comment on the bug's task with your evidence instead: whoever holds or finished that task owns the bug, and decides. Its occurrences and its thread stay as they are, and a bug whose opening was told is not told again. Box marks reach the configured remote tracker before the local mark; yaks.app marks the platform tracker, or the space tracker its scope names.",
       "input": {
         "bug": {
           "type": "string",
