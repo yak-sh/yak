@@ -7,7 +7,7 @@ import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { connectionsDoc } from '@yaks/connections'
 import { memberDoc } from '@yaks/member/vocab'
-import { connectionAccess } from './connection-access.ts'
+import { connectionAccess } from './access.ts'
 
 let vocab = loadVocab([kernelDoc, edgeDoc, connectionsDoc, memberDoc, {
   $defs: {
@@ -27,7 +27,7 @@ let setup = async (direct = false, owner = 'space') => {
     storage: ram(vocab),
     plugins: [
       edges(vocab),
-      connectionAccess((a) => a.by == 'agent' ? 'owner' : a.by ?? null),
+      connectionAccess((a) => a.by == 'agent' ? 'owner' : a.by ?? null, 'yak'),
     ],
   })
   let l = { ...link('app', 'uses', 'key'), uses: { binding: 'KEY', direct } }

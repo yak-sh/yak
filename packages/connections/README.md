@@ -1189,9 +1189,22 @@ from `connection_need` and `connection_list` because they need a `Reach`
 the `reach` option: the space a call names, the caller's own connections and the
 page where one is added. yaks.app lists them as the plugin `yak/connections`.
 
+- `connection_attach` lets an app use a connection its space or the caller
+  keeps, and `connection_lend` lends one to the app's installed copies.
+- `secret_set`, `secret_list` and `secret_remove` keep a key an app's worker
+  reads as itself, under the name given.
 - `search_stats`, `search_inspect` and `search_sitemap` read a site's Google
   Search numbers, ask whether a page is indexed and submit a sitemap, through
   the caller's `google-search-console` connection.
+
+`holdOf(read, {space, person}, connection, app)` (`@yaks/connections/hold`) says
+what a person acting for a space holds of a connection and an app's link to it,
+and `barred(act, hold)` why they may not do an act with it, or nothing.
+
+`connectionAccess(person, admins)` (`@yaks/connections/access`) is the graph
+plugin that lets only a connection's owner change whether an app receives its
+key directly. `person` answers who is behind a writer, and `admins` names the
+store of the space whose owners act on every space.
 
 `askGoogle(ctx, connection, url, init)` (`@yaks/connections/google`) calls any
 Google API through a connection. It says a refusal in Google's words, and names

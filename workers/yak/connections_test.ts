@@ -35,10 +35,10 @@ import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
+import { barred, type Hold } from '@yaks/connections/hold'
 import {
   APPROVE,
   backTo,
-  barred,
   CALLBACK,
   callback,
   CLIENT,
@@ -48,7 +48,6 @@ import {
   connectionsOf,
   connectionsRow,
   ctxOf,
-  type Hold,
   hook as receiveHook,
   outsiders,
   own,

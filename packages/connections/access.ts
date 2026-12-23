@@ -7,7 +7,6 @@ import { writers } from '@yaks/graph/provenance'
 import { Refused } from '@yaks/graph/errors'
 import { hook } from '@yaks/graph/plugin'
 import { line } from '@yaks/query'
-import { PLATFORM_SPACE } from '@yaks/platform/names'
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -30,11 +29,16 @@ let patches = (bundles: Bundle[]): Bundle[] => {
 }
 
 // Whether `person` owns the connection: it is theirs, or they own the space
-// it belongs to, or they own the platform's space, whose admin acts on any
-// space as its owner (tool.ts `roleIn`).
-let owned = (tx: Tx, person: string | null, owner: unknown) =>
+// it belongs to, or they own the space kept in the store `admins`, whose owners
+// act on any space as its owner.
+let owned = (
+  tx: Tx,
+  person: string | null,
+  owner: unknown,
+  admins: string,
+) =>
   typeof owner != 'string' || !person ? false : owner == person ? true : after(
-    tx.read(line`.space.store=${PLATFORM_SPACE}`),
+    tx.read(line`.space.store=${admins}`),
     (meta) =>
       after(
         tx.read(
@@ -47,9 +51,13 @@ let owned = (tx: Tx, person: string | null, owner: unknown) =>
       ),
   )
 
-/** The authenticated person behind a writer, independent of its byline. */
+/** Refuse a write that changes whether an app receives a key itself, unless the
+ * connection's owner makes it. `person` answers the authenticated person behind
+ * a writer, independent of its byline; `admins` is the store of the space whose
+ * owners stand as an owner of every space. */
 export let connectionAccess = (
   person: (actor: Actor) => string | null,
+  admins: string,
 ): Plugin => ({
   name: 'yak/connections',
   hooks: {
@@ -91,6 +99,7 @@ export let connectionAccess = (
                     tx,
                     person(actor),
                     comp(connection, 'connection').owner,
+                    admins,
                   ),
                   (yes) => {
                     if (!yes) {

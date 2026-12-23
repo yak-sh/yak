@@ -4146,6 +4146,7 @@
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/mcp-client@0.2.43",
+            "npm:@yaks/member@0.2.43",
             "npm:@yaks/oauth@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/process@0.2.43",

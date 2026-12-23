@@ -9,6 +9,7 @@ import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { aimed } from '@yaks/platform/aim'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { vaulted } from '@yaks/platform/vault'
 import { refuse } from '@yaks/tools/arguments'
 import type { Image } from '@yaks/tools/value'
 import {
@@ -18,7 +19,7 @@ import {
 } from '@yaks/vocab/tools'
 import { openedAttachment } from './attachments.ts'
 import { connector } from './config.ts'
-import { addingAt, ctxOf, ownConnection } from './connections.ts'
+import { addingAt, ctxOf, ownConnection, ownersOf } from './connections.ts'
 import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
@@ -55,6 +56,7 @@ export let reachOf = (ctx: Ctx): Reach & Connecting => ({
       app,
       who,
       graph,
+      acting: ctxOf(ctx.env, who),
       uploads: async () => {
         let denied = await belowFloor(ctx.env, space, app, who)
         if (denied) throw refuse('access', denied.message)
@@ -72,6 +74,8 @@ export let reachOf = (ctx: Ctx): Reach & Connecting => ({
   },
   connections: {
     ctx: ctxOf(ctx.env),
+    keeps: vaulted(ctx.env),
+    owners: ownersOf(ctx.env),
     own: (space, integration) =>
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),

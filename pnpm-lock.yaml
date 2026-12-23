@@ -1619,6 +1619,9 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

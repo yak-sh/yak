@@ -5,6 +5,168 @@
   },
   "title": "connections across spaces",
   "$defs": {
+    "connection_attach": {
+      "tool": true,
+      "role": "owner",
+      "destructive": false,
+      "idempotent": true,
+      "title": "Let an app use an existing connection",
+      "step": {
+        "doing": "Letting %{app} use a connection…",
+        "done": "Let %{app} use a connection"
+      },
+      "description": "Give an app access to one connected connection its space already owns. A connection the space holds is the space's to use: look with store_connection_list before asking the person for a new key, and attach it. Only an owner of the space may do this. The app receives a sentinel rather than the credential, and reads it by binding (the name its code reads, env.NAME in worker.js and from ./api/env in a page): the one given, else any it already asked for, else the service's name in capitals. Attaching a connection the app already uses, with a new binding, renames it. It reaches the running app at once. A link with no visitor setting follows the integration's default. Google Maps, Mapbox, AccuWeather, OpenWeatherMap and WeatherAPI default to visitor access. Set anyone to true to allow visitors where the integration permits it, or false to restrict access to app members. Say in why what the app needs it for, in the person's terms (\"to save your reading plan to a sheet\"): where the person is asked to approve, that is how the question ends. An app answering another app's service operation already calls out through its own connections for every caller, and needs neither. Find the connection id with store_connection_list. No key or token passes through this tool or its answer. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "connection": {
+          "type": "string",
+          "description": "the id of a connected connection owned by this space, from store_connection_list"
+        },
+        "binding": {
+          "type": "string",
+          "description": "the name the app reads it as, env.NAME in worker.js and from ./api/env in a page; omit for the service's name in capitals"
+        },
+        "why": {
+          "type": "string",
+          "description": "what the app needs it for, as the person reads it when asked to approve: \"to save your reading plan to a sheet\""
+        },
+        "anyone": {
+          "type": "boolean",
+          "description": "true lets anyone using the app call out through it, as a public page serving everybody needs; false keeps it to the app's members; omit to leave a link as it is, or, for a new one, to take the integration's default"
+        }
+      },
+      "required": [
+        "app",
+        "connection"
+      ]
+    },
+    "connection_lend": {
+      "tool": true,
+      "role": "owner",
+      "destructive": false,
+      "idempotent": true,
+      "title": "Lend a connection to installed copies",
+      "step": {
+        "doing": "Sharing a connection with copies of %{app}…",
+        "done": "Shared a connection with copies of %{app}"
+      },
+      "description": "Lend a shared connection this app uses to copies installed from it. Only an owner of the app’s space may lend its own connection. Each copy gets a sentinel and a cap of calls per month, never the key or the source app's data. A new cap also changes copies already borrowing it. cap: null stops lending and gives every copy borrowing through this app a connection needing its own key. A copy may replace a borrowed connection with its own using connection_attach. A direct key, a connection each person connects, and a borrowed connection cannot be lent. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "integration": {
+          "type": "string",
+          "description": "the integration of a shared connection this app uses"
+        },
+        "binding": {
+          "type": "string",
+          "description": "the binding of the connection to lend"
+        },
+        "cap": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "the calls per month each installed copy may make; null stops lending and recalls outstanding loans from this app"
+        }
+      },
+      "required": [
+        "app",
+        "integration",
+        "cap"
+      ]
+    },
+    "secret_set": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Set a worker secret",
+      "step": {
+        "doing": "Saving a secret key for %{app}…",
+        "done": "Saved a secret key for %{app}"
+      },
+      "description": "Give the app's worker a key it reads as env.NAME. The value becomes a connection the app uses directly (connection_list shows it), kept in the vault, and no tool reads it back. Setting a name again replaces its value and keeps the previous one in private vault trash. Its owner can restore it on their Connections page, or erase that saved version through the confirmation page. New work uses connection_need, where the person pastes the key on their connections page rather than in this chat. Returns the name and a confirmation, never the value. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "the name worker.js reads as env.NAME, e.g. WEATHER_KEY; letters, digits and underscores, not starting with a digit"
+        },
+        "value": {
+          "type": "string",
+          "description": "the secret itself; it is never returned by any tool",
+          "secret": true
+        }
+      },
+      "required": [
+        "app",
+        "name",
+        "value"
+      ]
+    },
+    "secret_list": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List worker secrets",
+      "step": {
+        "doing": "Checking the secret keys of %{app}…",
+        "done": "Checked the secret keys of %{app}"
+      },
+      "description": "The names the app's worker reads as env.NAME from a connected key. Values are never returned, by this tool or any other. connection_list says the same with each connection's service and how it stands. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "secret_remove": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Remove a worker secret",
+      "step": {
+        "doing": "Removing a secret key from %{app}…",
+        "done": "Removed a secret key from %{app}"
+      },
+      "description": "Stop the app's worker reading env.NAME. Only the app's use of the key goes: the key itself stays the space's connection (connection_list shows it), connection_attach hands it back, and only the person forgets it, on their connections page. Pass the name, not its value. Returns a removal confirmation. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "the secret name to remove, e.g. WEATHER_KEY; not its value"
+        }
+      },
+      "required": [
+        "app",
+        "name"
+      ]
+    },
     "search_stats": {
       "tool": true,
       "readOnly": true,

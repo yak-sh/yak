@@ -518,7 +518,7 @@ import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/platform/running'
@@ -629,7 +629,7 @@ import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { admits, commandReply, runsAs } from '@yaks/platform/app-command'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
-import { connectionAccess } from './connection-access.ts'
+import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
@@ -2758,8 +2758,9 @@ export class Store extends Durable {
             ...(meta
               ? [
                 using(() => !this.#useScope.getStore()?.administrative),
-                connectionAccess((actor) =>
-                  this.#authority(actor)?.person ?? actor.by ?? null
+                connectionAccess(
+                  (actor) => this.#authority(actor)?.person ?? actor.by ?? null,
+                  PLATFORM_SPACE,
                 ),
               ]
               : []),

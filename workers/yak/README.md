@@ -482,14 +482,15 @@ platform’s admin, an owner of `yak`, stands as an owner in every space without
 being a member of it: at every tool door (tool.ts `roleIn`), on a space’s
 Connections page and the page graph’s door (reach-door.ts `standing`), in an app
 store’s commands, scheduled ones included (graph.ts `#standing`), and in the
-directory’s connection guard (connection-access.ts). So `--as
-admin@bot.yak.sh`
-changes an app’s settings, releases it, reads and repairs its store and asks for
-its connections in any space, each act recorded as the admin through the call’s
-session. Nobody joins a person’s space to help in it, and no bot account is
-added as a member. Only a space’s own owners delete or restore the space itself.
-A key for a space’s connection is asked for with `store_connection_need`, then
-saved from 1Password as the Connections page saves a pasted one:
+directory’s connection guard (@yaks/connections/access). So
+`--as
+admin@bot.yak.sh` changes an app’s settings, releases it, reads and
+repairs its store and asks for its connections in any space, each act recorded
+as the admin through the call’s session. Nobody joins a person’s space to help
+in it, and no bot account is added as a member. Only a space’s own owners delete
+or restore the space itself. A key for a space’s connection is asked for with
+`store_connection_need`, then saved from 1Password as the Connections page saves
+a pasted one:
 
 ```sh
 yak command store_connection_list --space <space> --as admin@bot.yak.sh

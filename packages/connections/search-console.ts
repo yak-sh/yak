@@ -10,7 +10,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { askGoogle } from './google.ts'
 import { known } from './integrations.ts'
 import type { Ctx } from './connections.ts'
-import type { Reach } from './reach.ts'
+import { type Reach, saying } from './reach.ts'
 
 /** The integration a person's Search Console connects through. */
 export let SEARCH_CONSOLE: string = 'google-search-console'
@@ -191,11 +191,6 @@ let sites = async (c: Ctx, connection: Bundle) => {
     ? list.map((s) => `${s.siteUrl} (${s.permissionLevel})`).join('\n')
     : 'This Google account holds no property in Search Console.'
 }
-
-let saying = (body: string): Bundle[] => [{
-  entity: { eid: '$said' },
-  content: { body },
-}]
 
 /** The implementations of the `search_*` tools ./space.vocab.json declares. */
 export let searchRuns = (reach: Reach): Runs => {
