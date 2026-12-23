@@ -4297,12 +4297,18 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/match':
+        specifier: 0.2.43
+        version: link:../match
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
 
   packages/oauth:
     dependencies:

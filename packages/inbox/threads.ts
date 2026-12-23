@@ -1,5 +1,5 @@
 import { addressed, type Reader, type Row } from './reader.ts'
-import { threadOf } from '@yaks/notify'
+import { activityAt, messageAt, newest, stateAt, threadOf } from '@yaks/notify'
 
 export const lanes = ['Needs you', 'Replies', 'Updates', 'Recent'] as const
 export type Lane = typeof lanes[number]
@@ -34,34 +34,8 @@ export type Thread<R extends Row = Row> = {
 }
 
 let str = (v: unknown): string => String(v ?? '')
-let newest = (...times: unknown[]) => {
-  let latest = ''
-  for (let time of times) {
-    let value = str(time)
-    if (value > latest) latest = value
-  }
-  return latest
-}
 let closed = (r: Row) => !!(r.comps.completed || r.comps.cancelled)
-let states = [
-  'completed',
-  'cancelled',
-  'failed',
-  'blocked',
-  'broken',
-  'resolved',
-  'regressed',
-  'decided',
-  'exit',
-]
-export let stateAt = (r: Row): string =>
-  newest(r.comps.blocked?.since, ...states.map((s) => r.comps[s]?.at))
-export let messageAt = (r: Row): string =>
-  newest(r.comps.created?.at, r.comps.mail?.at, r.comps.commit?.at)
-/** Reading, archiving, delivery and arbitrary edits are not new activity. */
-export let activityAt = (r: Row): string =>
-  newest(messageAt(r), stateAt(r), r.comps.bug?.last, r.comps.bug?.first)
-export { threadOf } from '@yaks/notify'
+export { activityAt, messageAt, stateAt, threadOf } from '@yaks/notify'
 
 export let saidBy = (who: Reader, r: Row, byId?: Map<string, Row>): boolean => {
   if (r.comps.mail) return !!who.addrs?.has(str(r.comps.mail.from))

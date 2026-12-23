@@ -24,8 +24,13 @@ export type Offer = {
  * first line is `label`, wearing `icon` and what waits there. */
 export type Home =
   & Pick<Item, 'label' | 'icon'>
-  & Pick<Offer, 'waiting'>
   & {
+    /** `Offer.waiting`, leaving out what the owner has put away. */
+    waiting?: (
+      e: Bundle,
+      io: Io,
+      away?: Set<string>,
+    ) => number | undefined
     view?: string
     /** A hook: none while the store has not answered. */
     updates?: (owner: string, io: Io) => Update[] | undefined
@@ -36,12 +41,13 @@ export type Home =
  * conversation: a hook, called as the sidebar paints. */
 export type Pinned = (io: Io) => Item[]
 
-/** What puts an Update out of sight, where the configured packages can
- * (@yaks/inbox `./views`): without it, no card offers to. */
+/** What puts an Update out of sight, where a configured package can
+ * (@yaks/notify `./views`): without it, no card offers to. */
 export type Aside = {
-  /** A person's rows for `targets`, saying which are away. A hook. */
-  held: (io: Io, actor: string, targets: string[]) => Bundle[]
-  away: (held: Bundle[], now: number) => Set<string>
+  /** A person's row for each of `targets` they have one for. A hook. */
+  held: (io: Io, actor: string, targets: string[]) => Map<string, string>
+  /** What is out of their sight, undefined until it is read. A hook. */
+  away: (io: Io, actor: string, now: number) => Set<string> | undefined
   archive: (actor: string, target: string, had?: string) => Bundle[]
   snooze: (
     actor: string,

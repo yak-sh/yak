@@ -147,14 +147,15 @@ equal(subjectOf('x'.repeat(80)).length, 60)
 
 ## Exports and attention
 
-| export                     | provides                                      |
-| -------------------------- | --------------------------------------------- |
-| `@yaks/notify`             | `notifyDoc`, `threadOf`, `attention`          |
-| `@yaks/notify/vocab`       | `notifyDoc`, and `docs` for plugin loaders    |
-| `@yaks/notify/attention`   | `markAttention`, `onSubscription`, `ancestry` |
-| `@yaks/notify/whereabouts` | [whereabouts](#whereabouts)                   |
-| `@yaks/notify/tab`         | a page's tab, said                            |
-| `@yaks/notify/alerts`      | [alerts](#alerts)                             |
+| export                     | provides                                           |
+| -------------------------- | -------------------------------------------------- |
+| `@yaks/notify`             | `notifyDoc`, `threadOf`, `attention`, `activityAt` |
+| `@yaks/notify/views`       | [`aside`](#putting-an-update-away)                 |
+| `@yaks/notify/vocab`       | `notifyDoc`, and `docs` for plugin loaders         |
+| `@yaks/notify/attention`   | `markAttention`, `onSubscription`, `ancestry`      |
+| `@yaks/notify/whereabouts` | [whereabouts](#whereabouts)                        |
+| `@yaks/notify/tab`         | a page's tab, said                                 |
+| `@yaks/notify/alerts`      | [alerts](#alerts)                                  |
 
 `markAttention(graph, actor, target, mark)` reuses the actor and target's
 subscription, or makes one, keeps its watch or mute mode, and returns patches
@@ -182,6 +183,14 @@ equal(
   'release',
 )
 ```
+
+## Putting an Update away
+
+`@yaks/notify/views` offers a browsing app `aside`, which puts a card's Archive
+and Snooze on the person's subscription. A snoozed one stays away until its
+time. An archived one comes back on new activity: a comment, a knock, a change
+of state or the end of a snooze (`activityAt`, the rule [@yaks/inbox](../inbox)
+files threads by).
 
 ## Limits
 

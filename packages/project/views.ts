@@ -111,8 +111,13 @@ export let home = {
       ? rows.map((r) => update(r, blocks.get(r.entity.eid)))
       : undefined
   },
-  waiting: (e: Bundle, io: Io): number | undefined => {
-    let got = io.ask({ asks: `${asked(e.entity.eid)}&.count` }).asks
+  waiting: (
+    e: Bundle,
+    io: Io,
+    away?: Set<string>,
+  ): number | undefined => {
+    let but = away?.size ? `&.entity.eid!=${[...away].join(',')}` : ''
+    let got = io.ask({ asks: `${asked(e.entity.eid)}${but}&.count` }).asks
     return got?.ready && !got.error ? got.count : undefined
   },
 }

@@ -8,13 +8,17 @@
     "./attention": "./attention.ts",
     "./whereabouts": "./whereabouts.ts",
     "./tab": "./tab.ts",
-    "./alerts": "./alerts.ts"
+    "./alerts": "./alerts.ts",
+    "./views": "./views.ts"
   },
   "runs": {
     ".": [
       "browser"
     ],
     "./vocab": [
+      "browser"
+    ],
+    "./views": [
       "browser"
     ]
   },
@@ -31,6 +35,8 @@
   "devDependencies": {
     "@yaks/kernel": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "@yaks/match": "0.2.43",
+    "@yaks/wake": "0.2.43"
   }
 }

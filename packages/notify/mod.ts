@@ -38,6 +38,37 @@ export let threadOf = (
     r.eid
 }
 
+/** The latest of some stamps, or '' where there is none. */
+export let newest = (...times: unknown[]): string => {
+  let latest = ''
+  for (let time of times) {
+    let value = str(time)
+    if (value > latest) latest = value
+  }
+  return latest
+}
+
+let states = [
+  'completed',
+  'cancelled',
+  'failed',
+  'blocked',
+  'broken',
+  'resolved',
+  'regressed',
+  'decided',
+  'exit',
+]
+/** When a row's state last changed. */
+export let stateAt = (r: ThreadRow): string =>
+  newest(r.comps.blocked?.since, ...states.map((s) => r.comps[s]?.at))
+/** When a row's words were said. */
+export let messageAt = (r: ThreadRow): string =>
+  newest(r.comps.created?.at, r.comps.mail?.at, r.comps.commit?.at)
+/** Reading, archiving, delivery and arbitrary edits are not new activity. */
+export let activityAt = (r: ThreadRow): string =>
+  newest(messageAt(r), stateAt(r), r.comps.bug?.last, r.comps.bug?.first)
+
 type ThreadRow = { eid: string; comps: Record<string, Record<string, unknown>> }
 type ThreadReader = { actor?: string; session?: string; scope?: string }
 let str = (v: unknown): string => String(v ?? '')

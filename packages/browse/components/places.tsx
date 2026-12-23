@@ -36,7 +36,12 @@ import { vocab } from '../types.ts'
 import { droppedSearch } from '../boards.ts'
 import { useDerived } from './read.ts'
 import { follow, route } from './nav.tsx'
-import { destinationOffers, homeOffer, pinnedOffers } from './offers.ts'
+import {
+  asideOffer,
+  destinationOffers,
+  homeOffer,
+  pinnedOffers,
+} from './offers.ts'
 import { inspectIo, Waiting } from './inspect.tsx'
 import { save } from './views/Results.tsx'
 
@@ -202,7 +207,18 @@ export let AppSidebar = () => {
   }
   return home && actor
     ? (
-      <Waiting offer={home} eid={actor} always>
+      <Waiting
+        offer={{
+          waiting: (e, io) =>
+            home.waiting?.(
+              e,
+              io,
+              asideOffer()?.away(io, actor, Date.now()),
+            ),
+        }}
+        eid={actor}
+        always
+      >
         {side}
       </Waiting>
     )

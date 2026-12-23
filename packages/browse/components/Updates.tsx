@@ -16,7 +16,7 @@ import { Empty, Loading } from '@yaks/ui'
 import { type Snooze, snoozeUntil } from '@yaks/wake/snooze'
 import { pagePath } from '../hosting.ts'
 import { apply } from '../live.ts'
-import type { Aside, Home } from './offers.ts'
+import type { Home } from './offers.ts'
 import { asideOffer } from './offers.ts'
 import { inspectIo, pathOf } from './inspect.tsx'
 import { follow } from './nav.tsx'
@@ -29,34 +29,22 @@ let cards = {
   },
 }
 
-// What the person has put away: none where no package offers to.
-let useAway = (aside: Aside | undefined, actor: string, ids: string[]) => {
-  let held = aside?.held(inspectIo, actor, ids) ?? []
-  return { held, away: aside?.away(held, Date.now()) ?? new Set<string>() }
-}
-
 export let Updates = ({ home, actor }: { home: Home; actor: string }) => {
   let aside = asideOffer()
   // Offered before the first paint, so the hooks in them keep their order.
   let found = home.updates!(actor, inspectIo)
-  let { held, away } = useAway(
-    aside,
-    actor,
-    (found ?? []).map((u) => u.eid),
-  )
+  let held = aside?.held(inspectIo, actor, (found ?? []).map((u) => u.eid))
+  let away = aside?.away(inspectIo, actor, Date.now())
   let [failed, setFailed] = useState('')
   // The button a press was on: a submit a script raises names none.
   let pressed = useRef<HTMLButtonElement | null>(null)
   let box = useRef<HTMLDivElement>(null)
   useEffect(() => setFailed(''), [actor])
-  if (!found) return <Loading />
+  // A card put away must not show while that is still being read.
+  if (!found || aside && !away) return <Loading />
   let space = { eid: actor, slug: '' }
-  let updates: Placed[] = found.filter((u) => !away.has(u.eid))
+  let updates: Placed[] = found.filter((u) => !away?.has(u.eid))
     .map((u) => ({ ...u, space }))
-  let had = (target: string) =>
-    held.find((b) =>
-      (b.subscription as { target?: string } | undefined)?.target == target
-    )?.entity.eid
   let send = (bundles: Parameters<typeof apply>[0]) => {
     setFailed('')
     apply(bundles).catch((error) => setFailed((error as Error).message))
@@ -84,7 +72,7 @@ export let Updates = ({ home, actor }: { home: Home; actor: string }) => {
       let choice = said('choice').trim()
       if (choice) send(answer(eid, choice))
     } else if (kind == 'dismiss') {
-      if (aside) send(aside.archive(actor, eid, had(eid)))
+      if (aside) send(aside.archive(actor, eid, held?.get(eid)))
     } else if (kind == 'snooze') {
       let until = snoozeUntil(
         said('until') as Snooze,
@@ -92,7 +80,7 @@ export let Updates = ({ home, actor }: { home: Home; actor: string }) => {
         Intl.DateTimeFormat().resolvedOptions().timeZone,
         field('date') ?? '',
       )
-      if (aside && until) send(aside.snooze(actor, eid, until, had(eid)))
+      if (aside && until) send(aside.snooze(actor, eid, until, held?.get(eid)))
     }
   }
   return (

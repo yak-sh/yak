@@ -21,11 +21,13 @@ type Views = {
   tabs?: unknown[]
   pinned?: unknown
   ranking?: unknown
+  aside?: unknown
 }
 
 let draws = (facet: Views | null) =>
   !!(facet?.views || facet?.inspectViews || facet?.places ||
-    facet?.home || facet?.tabs || facet?.pinned || facet?.ranking)
+    facet?.home || facet?.tabs || facet?.pinned || facet?.ranking ||
+    facet?.aside)
 
 /** What the canvas of `plugins` is made of, and the entry it bundles. */
 export let canvas = async (
