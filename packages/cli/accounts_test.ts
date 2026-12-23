@@ -5,9 +5,8 @@ import {
   accountCredential,
   connectionsDoc,
   integrationEid,
-  pick,
 } from '@yaks/connections'
-import type { Bundle, Comp, Eid } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { reader } from '@yaks/graph/read'
 import { ram } from '@yaks/ram'
 import { ramVault, secretEid, secretsDoc } from '@yaks/secrets'
@@ -174,6 +173,7 @@ let memoryAccounts = () => {
   }
   let files = new Map([[personalPath('/memory'), config]])
   let opened = 0
+  let callers = new Map<string, string | undefined>()
   let lookup = accounts({
     config: (path) => files.get(path),
     reader: (_, plugins) => {
@@ -189,7 +189,9 @@ let memoryAccounts = () => {
       return Promise.resolve({ config, graph: g, vault, close: () => {} })
     },
     credential: accountCredential,
-    pick: (graph, owner, ...rest) => pick(graph.read, owner as Eid, ...rest),
+    caller: (host, asked) => callers.get(`${host} ${asked}`),
+    called: (host, asked, account) =>
+      void callers.set(`${host} ${asked}`, account),
   })
   let name = (host = 'yaks.app', opts: AccountOptions = {}) =>
     lookup.name(host, '/memory', { env: () => undefined, ...opts })
@@ -268,13 +270,17 @@ test('a prefixed owner resolves with its configured kind vocabulary', async () =
   await a.close()
 })
 
-test('the account a host is called as is read without opening a writer', async () => {
+test('a heading names the account the last call to a host was made as', async () => {
   let a = memoryAccounts()
   equal(await a.name(), undefined)
   a.connected('grant', 'probe@example.test')
   a.connected('other', 'second@example.test', '2026-02-01T00:00:00Z')
+  equal(await a.name(), undefined)
+  equal(a.opened(), 0)
+  await a.token()
+  await a.token('yaks.app', { as: 'second' })
   equal(await a.name(), 'probe@example.test')
   equal(await a.name('yaks.app', { as: 'second' }), 'second@example.test')
-  equal(a.opened(), 0)
+  equal(await a.name('https://public.example.test'), undefined)
   await a.close()
 })

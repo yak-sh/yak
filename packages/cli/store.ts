@@ -82,6 +82,16 @@ export type Rosters = {
   cached: (host: string, dir?: string) => Promise<Roster | null>
   remember: (host: string, roster: Roster, dir?: string) => Promise<void>
   forget: (host: string, dir?: string) => Promise<void>
+  /** The account the last call to a host was made as, for the same config and
+   * `--as` (`asked`): what a heading says without opening a graph. */
+  caller: (host: string, asked: string, dir?: string) => string | undefined
+  /** Keep it, or drop it where the call had no account. */
+  called: (
+    host: string,
+    asked: string,
+    account: string | undefined,
+    dir?: string,
+  ) => void
 }
 
 export let rosters = (files: RosterFiles = disk): Rosters => {
@@ -92,7 +102,8 @@ export let rosters = (files: RosterFiles = disk): Rosters => {
       return {}
     }
   }
-  let write = (dir: string, path: string, body: unknown) => {
+  let write = (path: string, body: unknown) => {
+    let dir = path.slice(0, path.lastIndexOf('/'))
     files.mkdirSync(dir, { recursive: true, mode: 0o700 })
     files.writeTextFileSync(path, JSON.stringify(body, null, 2) + '\n', {
       mode: 0o644,
@@ -111,10 +122,10 @@ export let rosters = (files: RosterFiles = disk): Rosters => {
       if (!(e instanceof disk.errors.NotFound)) throw e
     }
   }
-  let saved = (dir: string, path: string, roster: unknown, fresh = false) => {
+  let saved = (path: string, body: unknown, fresh = false) => {
     let temp = `${path}.${crypto.randomUUID()}`
     try {
-      write(`${dir}/tools`, temp, roster)
+      write(temp, body)
       if (!fresh) files.renameSync(temp, path)
       else {
         try {
@@ -143,7 +154,7 @@ export let rosters = (files: RosterFiles = disk): Rosters => {
         files.statSync(path)
       } catch (e) {
         if (!(e instanceof disk.errors.NotFound)) throw e
-        saved(dir, path, roster, true)
+        saved(path, roster, true)
       }
     }
     try {
@@ -170,7 +181,7 @@ export let rosters = (files: RosterFiles = disk): Rosters => {
     dir: string = stateDir(),
   ): Promise<void> => {
     await migrated(dir)
-    saved(dir, rosterPath(host, dir), roster)
+    saved(rosterPath(host, dir), roster)
   }
 
   /** Drop one — the tool list changed, so the next command calls `tools/list`
@@ -186,7 +197,20 @@ export let rosters = (files: RosterFiles = disk): Rosters => {
       if (!(e instanceof disk.errors.NotFound)) throw e
     }
   }
-  return { cached, remember, forget }
+
+  let callerPath = (host: string, dir: string): string =>
+    `${dir}/signed-in/${sha256(host)}.json`
+  let caller: Rosters['caller'] = (host, asked, dir = stateDir()) => {
+    let said = read(callerPath(host, dir))[asked]
+    return typeof said == 'string' ? said : undefined
+  }
+  let called: Rosters['called'] = (host, asked, account, dir = stateDir()) => {
+    let path = callerPath(host, dir)
+    let { [asked]: before, ...rest } = read(path)
+    if (before == account) return
+    saved(path, account ? { ...rest, [asked]: account } : rest)
+  }
+  return { cached, remember, forget, caller, called }
 }
 
 export { accountToken as tokenFor } from './accounts.ts'
@@ -194,3 +218,5 @@ let roster: Rosters = rosters()
 export let cached: Rosters['cached'] = roster.cached
 export let remember: Rosters['remember'] = roster.remember
 export let forget: Rosters['forget'] = roster.forget
+export let caller: Rosters['caller'] = roster.caller
+export let called: Rosters['called'] = roster.called

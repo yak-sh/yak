@@ -67,3 +67,16 @@ test('an interrupted roster move preserves newer destinations on retry', async (
   equal(await cached('example.test/a', dir), two)
   equal(await cached('example.test/b', dir), one)
 })
+test('the account a host was called as is kept per host and per account asked for', () => {
+  let { caller, called } = memoryFiles()
+  let dir = '/memory'
+  equal(caller('example.test/a', 'mine', dir), undefined)
+  called('example.test/a', 'mine', 'one@example.test', dir)
+  called('example.test/a', 'other', 'two@example.test', dir)
+  equal(caller('example.test/a', 'mine', dir), 'one@example.test')
+  equal(caller('example.test/a', 'other', dir), 'two@example.test')
+  equal(caller('example.test/b', 'mine', dir), undefined)
+  called('example.test/a', 'mine', undefined, dir)
+  equal(caller('example.test/a', 'mine', dir), undefined)
+  equal(caller('example.test/a', 'other', dir), 'two@example.test')
+})

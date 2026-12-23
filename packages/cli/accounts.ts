@@ -15,7 +15,7 @@ import {
   used,
 } from './config.ts'
 import type { Reader } from './reader.ts'
-import { type Env, stateDir } from './store.ts'
+import { called, caller, type Env, type Rosters, stateDir } from './store.ts'
 import { ADMIN_ACCOUNT, adminForward, boxAccount } from './account-forward.ts'
 
 export let personalPath = (state: string): string => `${state}/accounts.json`
@@ -72,16 +72,9 @@ type Credential = (
   owner: string,
   integration: string,
   as?: string,
-) => Promise<{ bearer: string } | undefined>
-
-// @yaks/connections' pick over a graph that only reads, loaded by name like
-// the credential.
-type Chosen = (
-  graph: Reader['graph'],
-  owner: string,
-  integration: string,
-  as?: string,
-) => Promise<Record<string, unknown> | undefined>
+) => Promise<
+  { bearer: string; connection?: Record<string, unknown> } | undefined
+>
 
 /** The doors account selection needs: configuration, a read-only graph,
  * and a writable host opened only for a matching connection. */
@@ -90,9 +83,7 @@ export type AccountDoors<H extends AccountHost = AccountHost> = {
   reader: (config: Config, plugins: string[]) => Promise<Reader>
   host: (path: string) => Promise<H>
   credential: Credential
-  /** @yaks/connections' pick: the connection a call would be made with. */
-  pick?: Chosen
-}
+} & Pick<Rosters, 'caller' | 'called'>
 
 /** One command's account handles. Only handles are kept; each lookup reads
  * current connections and credentials, including ones added after a miss. */
@@ -105,14 +96,17 @@ export type Accounts<H> = {
     state?: string,
     opts?: AccountOptions,
   ) => Promise<string | null>
-  /** The account a host's calls are made as, read without opening a writer
-   * or asking the host. Nothing where nobody is signed in. */
+  /** The account a host's calls are made as: the one the command names, else
+   * the one its last call was made as. Opens no graph and asks no host. */
   name: (
     hostName: string,
     state?: string,
     opts?: AccountOptions,
   ) => Promise<string | undefined>
 }
+
+// What picks the account of a call: the config, and the account asked for.
+let askedAs = (path: string, as = ''): string => `${path} ${as}`
 
 export let accounts = <H extends AccountHost>(
   doors: AccountDoors<H>,
@@ -168,6 +162,17 @@ export let accounts = <H extends AccountHost>(
     let plugins = (config.plugins ?? []).map(used)
     if (!plugins.includes('@yaks/connections')) return null
     let integration = url.hostname == 'yaks.app' ? 'yaks.app' : url.href
+    // Every call says who it was made as, so a heading (`name`) need not look.
+    let made = (account?: unknown) => {
+      try {
+        doors.called(
+          hostName,
+          askedAs(path, as),
+          typeof account == 'string' && account ? account : undefined,
+          state,
+        )
+      } catch { /* A heading without a name never fails the call. */ }
+    }
     let direct =
       /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(config.person) ||
       /^(?:[a-z]+-)?[0-9]+$/i.test(config.person)
@@ -192,17 +197,22 @@ export let accounts = <H extends AccountHost>(
       let found = await r.graph.read(
         line`.connection.owner=${owner} .connection.integration=${integration} .fields=entity.eid .limit=1`,
       )
-      if (!found.length) return null
+      if (!found.length) {
+        made()
+        return null
+      }
     }
     let h = await host(path)
     let owner = await person(h)
     if (!owner) return null
-    return (await doors.credential(
+    let found = await doors.credential(
       { graph: h.graph, vault: h.vault },
       owner,
       integration,
       as,
-    ))?.bearer ?? null
+    )
+    made((found?.connection?.connection as { account?: unknown })?.account)
+    return found?.bearer ?? null
   }
   let name = async (
     hostName: string,
@@ -219,17 +229,7 @@ export let accounts = <H extends AccountHost>(
       : opts.as
     if (as?.includes('@')) return as
     if (adminForward(config, as)) return ADMIN_ACCOUNT
-    let plugins = (config.plugins ?? []).map(used)
-    if (
-      !config.person || !doors.pick || !plugins.includes('@yaks/connections')
-    ) return undefined
-    let r = await accountReader(config, plugins)
-    let owner = await person({ config, graph: r.graph })
-    if (!owner) return undefined
-    let integration = url.hostname == 'yaks.app' ? 'yaks.app' : url.href
-    let found = await doors.pick(r.graph, owner, integration, as)
-    let said = (found?.connection as { account?: unknown } | undefined)?.account
-    return typeof said == 'string' && said ? said : undefined
+    return doors.caller(hostName, askedAs(path, as), state)
   }
   return { host, close, token, name }
 }
@@ -256,12 +256,8 @@ let command: Accounts<Served> = accounts({
     )
     return accountCredential(...args)
   },
-  pick: async (graph, ...args) => {
-    let { pick } = await importing(
-      import.meta.resolve(located('@yaks/connections')),
-    )
-    return pick(graph.read, ...args)
-  },
+  caller: (...args) => caller(...args),
+  called: (...args) => called(...args),
 })
 
 /** Account graphs are opened once per command and closed by the CLI's final

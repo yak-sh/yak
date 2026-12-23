@@ -1,39 +1,16 @@
-// Terminal command declarations. Authorization loads only when one runs.
+// Terminal command declarations. What a command does is imported inside its
+// `run`: the CLI's memo of these declarations (@yaks/cli memo.ts) follows every
+// other import here, and would hold the whole of what it reaches.
 // `yak secret set <name>` and `yak auth <name> --key` are the same code
 // (./auth_command.ts `keep`). Given `--app <space/app>`, a `secret` verb keeps
 // the key for that app on the host instead, by calling the host's tool of the
 // same name.
 import type { CliCommand } from '@yaks/cli/host'
 
-type Context = Parameters<CliCommand['run']>[2]
-
 let APP = {
   type: 'string',
   description:
     "keep it for this app on the host (<space>/<app>) rather than in this box's vault",
-}
-
-// The host's tool of the same name, called with the words this command was
-// given. A value already read here is handed on as the host schema's own
-// `secret: true` read, so it is never a word on any line.
-let onHost = async (
-  context: Context,
-  name: string,
-  args: Record<string, unknown>,
-): Promise<number> => {
-  let { toolCall, printed } = await import('@yaks/cli')
-  let { app, value, ...rest } = args
-  let words = Object.entries(rest).map(([k, v]) => `--${k}=${v}`)
-  let reads = value == null ? context.reads : {
-    ...context.reads,
-    hidden: undefined,
-    stdin: () => String(value),
-  }
-  let answer = await toolCall(context.ask, name, words, {
-    app: String(app),
-    reads,
-  })
-  return printed(context, null, name, answer)
 }
 
 export let commands: CliCommand[] = [{
@@ -76,7 +53,9 @@ export let commands: CliCommand[] = [{
   },
   positional: ['name'],
   run: async (args, host, context) => {
-    if (args.app) return onHost(context, 'secret_set', args)
+    if (args.app) {
+      return (await import('./on_host.ts')).onHost(context, 'secret_set', args)
+    }
     let { keep } = await import('./auth_command.ts')
     await keep(host, context, String(args.name), context.as, String(args.value))
     context.out(
@@ -96,7 +75,9 @@ export let commands: CliCommand[] = [{
     properties: { app: APP },
   },
   run: async (args, host, context) => {
-    if (args.app) return onHost(context, 'secret_list', args)
+    if (args.app) {
+      return (await import('./on_host.ts')).onHost(context, 'secret_list', args)
+    }
     let names = await (await import('./auth_command.ts')).kept(host)
     context.out(
       names.length ? names.join('\n') : "Nothing is kept in this box's vault.",
@@ -120,7 +101,13 @@ export let commands: CliCommand[] = [{
   },
   positional: ['name'],
   run: async (args, host, context) => {
-    if (args.app) return onHost(context, 'secret_remove', args)
+    if (args.app) {
+      return (await import('./on_host.ts')).onHost(
+        context,
+        'secret_remove',
+        args,
+      )
+    }
     let { remove } = await import('./auth_command.ts')
     let n = await remove(host, String(args.name), context.as)
     context.out(
