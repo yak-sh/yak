@@ -129,4 +129,40 @@ export let commands: CliCommand[] = [{
     )
     return 0
   },
+}, {
+  name: 'connection_request',
+  noun: 'connection',
+  verb: 'request',
+  description:
+    'Send an HTTPS request through a connection this box keeps and print the answer. The key is added on the way, and goes only to the hosts the integration names.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['integration', 'url'],
+    properties: {
+      integration: { type: 'string', description: 'its name or title' },
+      url: { type: 'string', description: 'an https URL on one of its hosts' },
+      method: { type: 'string', description: 'GET if omitted' },
+      body: { type: 'string', description: 'sent as JSON' },
+    },
+  },
+  positional: ['integration', 'url'],
+  run: async (args, host, context) => {
+    let { send } = await import('./auth_command.ts')
+    let body = args.body == null ? undefined : String(args.body)
+    let res = await send(
+      host,
+      String(args.integration),
+      new Request(String(args.url), {
+        method: String(args.method ?? 'GET').toUpperCase(),
+        headers: body ? { 'content-type': 'application/json' } : {},
+        body,
+      }),
+      context.as,
+    )
+    context.out(await res.text())
+    if (res.ok) return 0
+    context.note(`The service answered ${res.status}.`)
+    return 1
+  },
 }]

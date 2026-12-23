@@ -8,7 +8,8 @@ import { Refused } from '@yaks/graph/errors'
 import type { Bundle, Comp } from '@yaks/graph'
 import { holds } from './answers.ts'
 import { CONNECTION } from './identity.ts'
-import { connect, disconnect, list, need, pick } from './connections.ts'
+import { call, connect, disconnect, list, need, pick } from './connections.ts'
+import type { Integration } from './integrations.ts'
 import { authIO, authorizeCLI } from './authorize_cli.ts'
 import { installGitCredential } from './git-config.ts'
 
@@ -36,6 +37,18 @@ let owning = async (host: Host) => {
   return owner
 }
 
+// The integration a person means by `typed`, however they capitalize its name
+// or title; else what they typed, a new one's name.
+let meant = async (host: Host, typed: string): Promise<string> => {
+  let all = (await host.graph.read('.integration'))
+    .map((b) => b.integration as Integration)
+  let same = (a?: string) => a?.toLowerCase() == typed.toLowerCase()
+  let found = all.find((i) => i.name == typed) ??
+    all.find((i) => i.title == typed) ??
+    all.find((i) => same(i.name)) ?? all.find((i) => same(i.title))
+  return found?.name ?? typed
+}
+
 /** Keep a key in this box's vault as the person's connection named `name`:
  * what `yak auth <name> --key` and `yak secret set <name>` both run. Without
  * `key` it is pasted at a hidden prompt. `as` names the account whose
@@ -49,6 +62,7 @@ export let keep = async (
 ): Promise<void> => {
   if (!name) throw new Refused('name the integration for the pasted key')
   let owner = await owning(host)
+  name = await meant(host, name)
   if (name == 'yaks.app') await yaksApp(host).prepare!(name, as)
   // Whatever could refuse is asked before the paste, so a key pasted is
   // never thrown away. A name no integration holds is kept as a key of its
@@ -99,6 +113,7 @@ export let remove = async (
   as?: string,
 ): Promise<number> => {
   let owner = await owning(host)
+  name = await meant(host, name)
   let named = (await held(host)).filter((b) =>
     connection(b).integration == name
   )
@@ -116,6 +131,28 @@ export let remove = async (
     await disconnect({ graph: host.graph, vault: host.vault }, b.entity.eid)
   }
   return going.length
+}
+
+/** Send a request through the person's connection to `name`, the account `as`
+ * names among several, its credential added on the way (`call`). */
+export let send = async (
+  host: Host,
+  name: string,
+  req: Request,
+  as?: string,
+  fetch?: typeof globalThis.fetch,
+): Promise<Response> => {
+  let owner = await owning(host)
+  let integration = await meant(host, name)
+  let b = as
+    ? await pick(host.graph.read, owner, integration, as)
+    : (await held(host)).find((b) => connection(b).integration == integration)
+  if (!b) throw new Refused(`no key is kept as ${name}`)
+  return call(
+    { graph: host.graph, vault: host.vault, fetch },
+    b.entity.eid,
+    req,
+  )
 }
 
 export let auth: CliCommand['run'] = async (args, host, context) => {

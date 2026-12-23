@@ -811,6 +811,18 @@ yak secret list
 yak secret remove openrouter
 ```
 
+A name is matched to an integration however it is capitalized, by its name or
+its title, so `yak auth Mercury --key` fills `mercury`.
+
+`yak connection request <integration> <url>` sends a request through the
+connection kept under that name (`send`), its credential added on the way and
+sent only to the integration's hosts. `--method` and `--body` shape it, and
+`--as <account>` picks one of several.
+
+```sh
+yak connection request mercury https://api.mercury.com/api/v1/accounts
+```
+
 Given `--app <space/app>`, the same three verbs keep the key for that app on
 yaks.app instead, by calling the host's `secret_set`, `secret_list` and
 `secret_remove` tools. The app's worker reads it as `env.NAME`.

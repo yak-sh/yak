@@ -6,6 +6,8 @@ import { revealOf } from '@yaks/secrets'
 import { equal, match, ok, test } from '@yaks/testing'
 import { commands } from './cli.ts'
 import { authIO } from './authorize_cli.ts'
+import { send } from './auth_command.ts'
+import { integrationEid } from './identity.ts'
 
 let open = (person: string) =>
   compose({
@@ -146,4 +148,34 @@ test('secret verbs given --app call the host tool of the same name, the value ne
     arguments: { app: 'ada/notes', name: 'WEATHER_KEY', value: 'sk-w' },
   }, { name: 'secret_list', arguments: { app: 'ada/notes' } }])
   equal(said, ['done', 'done'])
+})
+
+test('a key kept under a title fills that integration and sends to its hosts alone', async () => {
+  let person = mint()
+  let host = await open(person)
+  try {
+    await host.graph.apply([{
+      entity: { eid: integrationEid('bank') },
+      integration: {
+        name: 'bank',
+        title: 'Bank',
+        hosts: ['api.bank.test'],
+        owner: person,
+      },
+    }])
+    await run(host, 'secret set', { name: 'BANK', value: 'sk-bank' })
+    equal(await run(host, 'secret list'), 'bank')
+    let sent: (string | null)[] = []
+    let fetch = (_url: unknown, init?: RequestInit) => {
+      sent.push(new Headers(init?.headers).get('authorization'))
+      return Promise.resolve(new Response('ok'))
+    }
+    let to = (url: string) =>
+      send(host, 'Bank', new Request(url), undefined, fetch)
+    equal(await (await to('https://api.bank.test/accounts')).text(), 'ok')
+    ok(await to('https://elsewhere.test/').catch((e) => e) instanceof Error)
+    equal(sent, ['Bearer sk-bank'])
+  } finally {
+    await host.close()
+  }
 })
