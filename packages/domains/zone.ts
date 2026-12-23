@@ -706,20 +706,58 @@ export let kept = async (
   return 'removed'
 }
 
-/** Remove the zone made for `space` for `name`, and its `domain_zone`, as the
- * space releases the domain for good: the zone first, so a run cut off
- * finishes on the next. Any other zone is left: another space's, one no row
- * names, and a bought domain's, which is the registry's to keep. */
+/** The zone made for `space` that `name` is in, and whether another hostname
+ * still uses it (`used`): any other at the domain or below it, whichever space
+ * holds it, and one in the trash too, since it can be restored. Null where no
+ * zone here was made for `space`, and for a bought domain, whose zone is the
+ * registry's to keep. */
+export let zoneAt = async (
+  graph: ZonePorts['graph'],
+  { name, space }: { name: string; space: string },
+): Promise<{ eid: string; domain: string; used: boolean } | null> => {
+  let host = plain(name)
+  let labels = host.split('.')
+  // The name and each one above it, down to two labels.
+  let above = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
+  let [row] = (await graph.read(
+    line`.domain_zone.name=${above}&.domain_zone.space=${space}&?trashed`,
+  )).map((b) => ({
+    eid: b.entity.eid,
+    domain: plain((b.domain_zone as { name: string }).name),
+  })).sort((a, b) => b.domain.length - a.domain.length)
+  if (!row || (await buyers(graph, row.domain)).length) return null
+  let held = await graph.read(line`.hostname.name~=${row.domain}&?trashed`)
+  let used = held.some((b) => {
+    let other = plain((b.hostname as { name: string }).name)
+    return other != host &&
+      (other == row.domain || other.endsWith(`.${row.domain}`))
+  })
+  return { ...row, used }
+}
+
+/** Take `name` out of the zone made for `space` as the space releases it for
+ * good. While another hostname uses the zone ({@link zoneAt}) it stays, and
+ * only `records`, the ones `name` was given, are removed: left behind, they
+ * would point the name at whoever attached it next. With the last name goes
+ * the zone and then its `domain_zone`, so a run cut off finishes on the next.
+ * Any other zone is left. Answers the domain and whether its zone is gone. */
 export let unzoned = async (
   p: Pick<ZonePorts, 'zones' | 'graph'>,
-  { name, space }: { name: string; space: string },
-): Promise<void> => {
-  let domain = plain(name)
-  let [row] = await p.graph.read(
-    line`.domain_zone.name=${domain}&.domain_zone.space=${space}&?trashed`,
-  )
-  if (!row || (await buyers(p.graph, domain)).length) return
+  { name, space, records }: { name: string; space: string; records: Rec[] },
+): Promise<{ domain: string; gone: boolean } | null> => {
+  let at = await zoneAt(p.graph, { name, space })
+  if (!at) return null
+  let { domain, eid, used } = at
   let zone = await p.zones.standing(domain)
+  if (used) {
+    let given = new Set(records.map(same))
+    let old = zone
+      ? (await p.zones.list(zone.id)).filter((r) => given.has(same(r)))
+      : []
+    if (old.length) await p.zones.unwrite(zone!.id, old)
+    return { domain, gone: false }
+  }
   if (zone) await p.zones.remove(zone.id)
-  await p.graph.apply([{ entity: { eid: row.entity.eid }, domain_zone: null }])
+  await p.graph.apply([{ entity: { eid }, domain_zone: null }])
+  return { domain, gone: true }
 }

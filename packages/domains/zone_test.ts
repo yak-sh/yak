@@ -19,6 +19,7 @@ import {
   type Standing,
   stands,
   surveyed,
+  unzoned,
   type ZonePorts,
 } from './zone.ts'
 
@@ -216,7 +217,16 @@ test('a glance says where a domain stands and the one thing its owner does next'
 // The directory's words a connected domain is kept in, and the trash.
 let vocab = loadVocab([
   domainsDoc,
-  { $defs: { trashed: { component: true, type: 'object' } } },
+  {
+    $defs: {
+      trashed: { component: true, type: 'object' },
+      hostname: {
+        component: true,
+        type: 'object',
+        properties: { name: { type: 'string' } },
+      },
+    },
+  },
 ])
 
 // Each bundle written onto the row of its eid, as a store patches one.
@@ -689,4 +699,39 @@ test('a name that shows nothing moves while the other waits', () => {
     placed: false,
     written: ['TXT _acme-challenge.ada.com', 'CNAME www.ada.com'],
   })
+})
+
+// `name` released from a connected ada.com while `others` are still held.
+let releasing = async (name: string, ...others: string[]) => {
+  let k = world(dns(...ada))
+  await connected(k.p, { name: 'ada.com', space: 'space-a' })
+  let site = { type: 'CNAME', name, content: 'origin.saas.yaks.app' }
+  k.zones.get('ada.com')!.records.push(site)
+  k.rows.push(...[name, ...others].map((name) => ({
+    entity: { eid: name },
+    hostname: { name },
+  })))
+  k.did.length = 0
+  let got = await unzoned(k.p, { name, space: 'space-a', records: [site] })
+  return { got, did: k.did, zoned: k.rows.some((b) => b.domain_zone) }
+}
+
+test('a released name takes only its own records while another uses the zone', async () => {
+  for (let other of ['www.ada.com', 'shop.ada.com']) {
+    equal(await releasing('ada.com', other), {
+      got: { domain: 'ada.com', gone: false },
+      did: ['unwrite CNAME ada.com'],
+      zoned: true,
+    })
+  }
+})
+
+test('the last name released takes the zone, whichever name it is', async () => {
+  for (let name of ['ada.com', 'www.ada.com']) {
+    equal(await releasing(name, 'nevada.com'), {
+      got: { domain: 'ada.com', gone: true },
+      did: ['remove ada.com'],
+      zoned: false,
+    })
+  }
 })

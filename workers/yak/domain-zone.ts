@@ -9,6 +9,7 @@ import { pause } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
 import type { Rec } from '@yaks/domains'
+import type { Mail } from '@yaks/domains/attach'
 import {
   type Glanced,
   glanced,
@@ -16,13 +17,14 @@ import {
   sentence,
   type SettlePorts,
   unzoned,
+  zoneAt,
   type Zones,
 } from '@yaks/domains/zone'
 import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
 import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { hostsAt, stamp } from './directory.ts'
+import { type Host, hostsAt, stamp } from './directory.ts'
 import { meta } from './speaks.ts'
 import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
 import {
@@ -33,7 +35,7 @@ import {
   records,
   unsetSetting,
 } from './domains.ts'
-import { placed, setUp } from './domain-mail.ts'
+import { placed, readMail, setUp } from './domain-mail.ts'
 
 type Graph = SettlePorts['graph']
 
@@ -72,6 +74,28 @@ export let graphOf = (env: Env): Graph => ({
 
 let idOf = (v: unknown): string | undefined =>
   typeof v == 'string' ? v : (v as { eid?: string } | null)?.eid ?? undefined
+
+// The records a zone holds for a hostname of ours: its site, its proof of
+// ownership and its mail.
+let given = (
+  env: Env,
+  name: string,
+  verification: Host['verification'],
+  mail: Pick<Mail, 'records'>,
+): Rec[] => [
+  ...records(name, env, verification).map((r): Rec => ({
+    type: r.type,
+    name: r.name,
+    content: r.value,
+    ...r.type == 'CNAME' ? { proxied: false } : {},
+  })),
+  ...mail.records.map((r): Rec => ({
+    type: r.type,
+    name: r.name,
+    content: r.value,
+    ...r.priority == null ? {} : { priority: r.priority },
+  })),
+]
 
 /** A name whose DNS is ours attached to its place, and every record that
  * takes: a `hostname` row and its custom hostname, marked verified since we
@@ -117,20 +141,7 @@ export let attachOwned =
       ...held && mail && !had ? { mail_domain: mail } : {},
     }])
     let m = mail ? await setUp(env, mail) : { records: [] }
-    return [
-      ...records(name, env, verification).map((r): Rec => ({
-        type: r.type,
-        name: r.name,
-        content: r.value,
-        ...r.type == 'CNAME' ? { proxied: false } : {},
-      })),
-      ...m.records.map((r): Rec => ({
-        type: r.type,
-        name: r.name,
-        content: r.value,
-        ...r.priority == null ? {} : { priority: r.priority },
-      })),
-    ]
+    return given(env, name, verification, m)
   }
 
 // While a name of a connected domain still shows its old site, it is pointed
@@ -229,12 +240,25 @@ export let zonePorts = (env: Env, graph?: Graph): SettlePorts => ({
   resolve: (name, type) => lookup(env, name, type),
 })
 
-/** Remove the zone made for `space` for the domain `name`, as it is released
- * for good (@yaks/domains/zone `unzoned`). A platform with no zones has
- * none. */
-export let releaseZone = async (env: Env, space: string, name: string) => {
-  if (!env.CF_REGISTRAR_TOKEN) return
-  await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, { name, space })
+/** The zone made for `space` that `name` is in, and whether another name still
+ * uses it (@yaks/domains/zone `zoneAt`), or null where there is none. */
+export let zoneHeld = async (env: Env, space: string, name: string) => {
+  if (!env.CF_REGISTRAR_TOKEN) return null
+  return await zoneAt(graphOf(env), { name, space })
+}
+
+/** Take a hostname out of the zone made for `space`, as it is released for
+ * good, and the zone too once no other name uses it (@yaks/domains/zone
+ * `unzoned`). It reads the mail domain's records, so it runs before the mail
+ * domain is removed. A platform with no zones has none. */
+export let releaseZone = async (env: Env, space: string, h: Host) => {
+  if (!env.CF_REGISTRAR_TOKEN) return null
+  let mail = h.mail ? await readMail(env, h.mail) : { records: [] }
+  return await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, {
+    name: h.name,
+    space,
+    records: given(env, h.name, h.verification, mail),
+  })
 }
 
 /** Each domain `space` connected by its nameservers, at a glance

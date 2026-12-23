@@ -242,12 +242,16 @@ await dnsMx(k, bought, '10 mx.fastmail.com.')
 let claims = (name: string, space: string) =>
   meta(k).query(`.domain_zone.name=${name}&.domain_zone.space=${space}`)
 // `mine`'s owner confirms the release of a hostname in its trash.
+// Answers what the page said would go, and what it said once done.
 let purged = async (name: string) => {
   let hosts = await k.dir.hosts((await k.dir.space(mine))!)
   let { eid } = hosts.find((h) => h.name == name)!
+  let path = `/space/${mine}/confirm/domainerase/${eid}`
+  let asked = await k.at('yaks.app', path, { headers: { cookie: us.cookie } })
+  let page = await asked.text()
   let pressed = await k.at(
     'yaks.app',
-    `/space/${mine}/confirm/domainerase/${eid}`,
+    path,
     {
       method: 'POST',
       headers: {
@@ -258,7 +262,9 @@ let purged = async (name: string) => {
       body: new URLSearchParams({ confirm: name }),
     },
   )
-  ok((await pressed.text()).includes('permanently released'))
+  let done = await pressed.text()
+  ok(done.includes('permanently released'), done)
+  return { page, done }
 }
 // Attach a name to `mine`, put it in the trash and release it for good.
 let released = async (name: string) => {
@@ -321,12 +327,30 @@ test('a connected domain takes its zone along as it moves space', async () => {
   equal((await claims(name, them.eids[neighbor])).length, 1)
 })
 
-test('a confirmed purge removes the zone made for that space', async () => {
+test('a purge of the bare name leaves www and mail answering, and the last name takes the zone', async () => {
   let name = `${unique('own')}.com`
+  let www = `www.${name}`
+  await dnsMx(k, name, '10 mx.fastmail.com.')
   await ours.tool('domain_connect', { space: mine, hostname: name })
-  ok(await zoneState(k, name))
+  await zoneState(k, name, { status: 'active' })
+  await ours.tool('domain_status', { space: mine, hostname: name })
+  let held = async () => (await zoneRecords(k)).filter((r) => r.includes(name))
+  ok((await held()).includes(`CNAME ${name} origin.saas.yaks.app`))
+
   await ours.tool('domain_detach', { space: mine, hostname: name })
-  await purged(name)
+  let first = await purged(name)
+  ok(!first.page.includes('every DNS record'), first.page)
+  ok(first.page.includes('stays until the last name'), first.page)
+  ok(first.done.includes('stays here'), first.done)
+  ok(await zoneState(k, name))
+  let left = await held()
+  ok(left.includes(`CNAME ${www} origin.saas.yaks.app`), left.join('\n'))
+  ok(left.includes(`MX ${name} mx.fastmail.com`), left.join('\n'))
+  ok(!left.includes(`CNAME ${name} origin.saas.yaks.app`), left.join('\n'))
+
+  await ours.tool('domain_detach', { space: mine, hostname: www })
+  let last = await purged(www)
+  ok(last.page.includes(`every DNS record we hold for ${name}`), last.page)
   equal(await zoneState(k, name), null)
   equal(await claims(name, us.eids[mine]), [])
   // The name is free to connect again.

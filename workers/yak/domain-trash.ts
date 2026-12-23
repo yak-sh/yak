@@ -4,7 +4,7 @@ import type { Directory, Host } from './directory.ts'
 import { release } from './domains.ts'
 import { unmail } from './domain-mail.ts'
 import type { Who } from './session.ts'
-import { releaseZone } from './domain-zone.ts'
+import { releaseZone, zoneHeld } from './domain-zone.ts'
 import { vouched } from './session.ts'
 
 export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
@@ -20,10 +20,15 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
     'requested by domain_detach with purge: true.'
 }
 
-export let trashedDomain: Kind<Host> = {
+/** A hostname to release, and the zone here that holds its DNS, if any. */
+export type Releasing = Host & { zone: Awaited<ReturnType<typeof zoneHeld>> }
+
+export let trashedDomain: Kind<Releasing> = {
   kind: 'domainerase',
-  find: async (dir, space, target) =>
-    (await dir.hosts(space)).find((h) => h.eid == target) ?? null,
+  find: async (dir, space, target, env) => {
+    let h = (await dir.hosts(space)).find((h) => h.eid == target)
+    return h ? { ...h, zone: await zoneHeld(env, space.eid, h.name) } : null
+  },
   typed: (h) => h.name,
   title: (h) => `Release ${h.name} for good?`,
   until: () => 'The domain and its mail stay held in the trash.',
@@ -31,13 +36,28 @@ export let trashedDomain: Kind<Host> = {
   lines: (_space, h) => [
     `the hold on ${h.name}, which another space may then claim`,
     ...h.mail ? [`its mail at ${h.mail.name}`] : [],
+    // Said while another name uses it too: that one may be released before
+    // this page is pressed.
+    ...h.zone?.used
+      ? [
+        `the DNS records ${h.name} has here. The rest of the DNS for ` +
+        `${h.zone.domain}, its mail records included, stays until the last ` +
+        'name there is released, and then goes too',
+      ]
+      : h.zone
+      ? [
+        `every DNS record we hold for ${h.zone.domain}, its mail records included. ` +
+        `Until its nameservers are changed where it was bought, no site or ` +
+        `email at ${h.zone.domain} works, even one hosted elsewhere`,
+      ]
+      : [],
     'the chance to restore it from the trash',
   ],
   press: (h) => `Release ${h.name} forever`,
   act: async (env, dir, space, h, who) => {
     await release(env, h.name)
+    let dns = await releaseZone(env, space.eid, h)
     await unmail(env, h.mail)
-    await releaseZone(env, space.eid, h.name)
     let senders = (await dir.hosts(space)).filter((s) => s.to == h.name)
     await dir.apply({
       entities: [
@@ -49,6 +69,14 @@ export let trashedDomain: Kind<Host> = {
       ],
     }, vouched(who))
     await dir.purgeTrashEntities([h.eid])
-    return `${h.name} is permanently released. Remove its DNS records wherever its DNS is managed.`
+    return `${h.name} is permanently released. ` + (
+      !dns
+        ? 'Remove its DNS records wherever its DNS is managed.'
+        : dns.gone
+        ? `The DNS we held for ${dns.domain} is gone too. To use it ` +
+          'elsewhere, change its nameservers where it was bought.'
+        : `The rest of the DNS for ${dns.domain} stays here, because another ` +
+          'name there still uses it.'
+    )
   },
 }

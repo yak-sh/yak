@@ -420,9 +420,13 @@ fills.
   space held a name of the domain. One written in the last hour with no zone yet
   is left. A detached domain's (`trashed`) is left while its zone stands, then
   removed with nobody told.
-- `unzoned(ports, {name, space})`: as `space` releases a domain for good, remove
-  the zone made for it and its `domain_zone`. Any other zone is left: another
-  space's, one no row names, and a bought domain's.
+- `zoneAt(graph, {name, space})`: the zone made for `space` that `name` is in,
+  and whether another hostname at the domain, attached or in the trash, still
+  uses it.
+- `unzoned(ports, {name, space, records})`: as `space` releases a name for good,
+  remove its `records` from the zone made for the space. Once no other hostname
+  uses the zone, remove the zone and its `domain_zone` instead. Any other zone
+  is left: another space's, one no row names, and a bought domain's.
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
   rows: `www.<domain>` serving and the bare name sending to it, or the other way
   round where `https://www.<domain>/` redirects to the bare name today, since a

@@ -1468,7 +1468,8 @@ domain_detach:
     it stops serving the app or space. The app's data, files and yaks.app
     address remain. domain_attach with the same hostname restores it as it
     was. A domain connected with domain_connect keeps its DNS here, so its
-    mail and other records go on answering, until it is purged. With purge: true, asks
+    mail and other records go on answering, until the last of its names is
+    purged. With purge: true, asks
     an owner by email to permanently release an attachment already in the
     trash. Only an owner’s confirmation page releases its shared name and
     removes the mail domain. Do not remove DNS records for a recoverable

@@ -4979,8 +4979,12 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
         await ctx.dir.apply({ entities }, vouched(who))
       },
       trash: (row) => binnedDomain(ctx.dir, row, who),
-      purge: (row) =>
-        requested(env, ctx.dir, space, ctx.person, trashedDomain, row.eid, row),
+      purge: async (row) => {
+        let k = trashedDomain
+        let t = await k.find(ctx.dir, space, row.eid, env)
+        if (!t) throw refuse('missing', `${row.name} is already released`)
+        return await requested(env, ctx.dir, space, ctx.person, k, row.eid, t)
+      },
       ours: (host) => foreign(host, env) ? null : platformHost(env),
       spaceHost: spaceHost(env, space.slug),
       manage: manageAt(space.slug, 'domains', env),
