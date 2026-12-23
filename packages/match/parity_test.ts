@@ -25,7 +25,14 @@ import {
   type Vocab,
   type VocabDoc,
 } from '@yaks/vocab'
-import { and, batch, bundles as bundlesOf, count, parse } from '@yaks/query'
+import {
+  and,
+  batch,
+  bundles as bundlesOf,
+  count,
+  parse,
+  WALK_LIMIT,
+} from '@yaks/query'
 import { matcher, rows } from './match.ts'
 import { bundles, corpus, DEAD, NOW, QUERIES, shop } from './testing.ts'
 
@@ -558,6 +565,46 @@ test('a chain with a hop that is no reference is declined by both', () => {
     assertThrows(() => s.read(q), Error, 'cannot compile', q)
     assertThrows(() => matcher(q, forked), Error, 'cannot compile', q)
   }
+})
+
+// ---- the walk's valve, both evaluators --------------------------------------
+//
+// A chain of parents longer than WALK_LIMIT, and one leaf beside its start. The
+// valve counts the parents, so the walk answers WALK_LIMIT of the chain and the
+// leaf besides. Ids only, so the fixture loads quickly.
+
+let nested: Vocab = loadVocab([{
+  $defs: {
+    entity: { component: true, type: 'object', wire: false, properties: {} },
+    node: {
+      component: true,
+      type: 'object',
+      properties: {
+        up: { type: 'string', ref: 'entity', death: 'detach', index: true },
+      },
+    },
+  },
+}])
+
+let under = (eid: string, up?: string): Bundle => ({
+  entity: { eid },
+  node: up ? { up } : {},
+})
+let long = [
+  under('c0'),
+  under('leaf', 'c0'),
+  ...Array.from(
+    { length: WALK_LIMIT + 1 },
+    (_, i) => under(`c${i + 1}`, `c${i}`),
+  ),
+]
+let longStore = loaded(nested, long)
+
+test('a walk goes on from at most WALK_LIMIT entities, leaves uncounted', () => {
+  let q = '.node.up->c0'
+  let mine = eids(matcher(q, nested)(long))
+  assertEquals(mine.length, WALK_LIMIT + 1)
+  assertEquals(mine.sort(), eids(fromSql(longStore, q)).sort())
 })
 
 // ---- a task's status, one ladder, both evaluators

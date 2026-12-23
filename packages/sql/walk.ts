@@ -3,9 +3,12 @@
 // every step is an index seek on the step relation's own endpoint column rather
 // than a scan. The default union deduplicates on id alone, so cycles terminate
 // and a node reachable by two paths of different lengths is never expanded
-// twice. A walk answers every entity it reaches: a row limit here would drop
-// members before the query's other filters see them. Only an explicit depth cap
-// in the query adds a depth column; its arithmetic then bounds the recursion.
+// twice. The valve: the recursion holds only the entities something leads to,
+// the ones a walk can go on from, and stops at the nearest WALK_LIMIT of them,
+// the seed included. The answer is everything one hop from those. An entity
+// nothing leads to is not counted, so a project's list keeps every task however
+// many are filed. Only an explicit depth cap in the query adds a depth column;
+// its arithmetic then bounds the recursion.
 //
 // The only difference between the two kinds of walk is the step: the relation
 // of `"from"`/`"to"` integer id pairs that one hop follows. For an edge-typed
@@ -17,7 +20,7 @@
 //   ->  the candidate reaches the target: seed the target, follow `to` → `from`
 //   <-  the target reaches the candidate: seed the target, follow `from` → `to`
 
-import type { Walk } from '@yaks/query/core'
+import { type Walk, WALK_LIMIT } from '@yaks/query/core'
 import {
   among,
   col,
@@ -53,26 +56,36 @@ let seed = (target: string): Frag => {
 }
 
 // The set of reachable entities as a relation of one `id` column, with the
-// seed resolved, cycles handled and the explicit hop cap. `step` projects
-// `"from"`/`"to"` integer owner ids.
+// seed resolved, cycles handled, the explicit hop cap and the default valve.
+// `step` projects `"from"`/`"to"` integer owner ids.
 let reached = (c: Walk, step: Frag): Frag => {
   let [here, there] = c.dir == '->' ? ['to', 'from'] : ['from', 'to']
   let s = seed(c.target)
   let bounded = c.depth != null
+  // One hop from what the walk holds, as `"d"`. The `cross join` keeps the walk
+  // the outer loop, so each hop is a seek and never a scan of the whole step.
+  let hop = ` from "__walk" cross join (${step.sql}) as "d"` +
+    ` on "d"."${here}" = "__walk"."id"`
+  let goesOn = `exists (select 1 from (${step.sql}) as "n"` +
+    ` where "n"."${here}" = "d"."${there}")`
   return {
     sql: `with recursive "__walk"("id"${bounded ? ', "depth"' : ''}) as (` +
       ` select "id"${bounded ? ', 0' : ''} from "entity" where ${s.sql}` +
       ` union select "d"."${there}"${bounded ? ', "__walk"."depth" + 1' : ''}` +
-      ` from (${step.sql}) as "d"` +
-      ` join "__walk" on "d"."${here}" = "__walk"."id"` +
-      (bounded ? ` where "__walk"."depth" < ?` : '') +
-      `) select "id" from "__walk" where ` +
+      hop +
       (bounded
-        ? `"depth" > 0`
-        : `"id" != (select "id" from "entity" where ${s.sql})`),
-    params: c.depth != null
-      ? [...s.params, ...step.params, c.depth]
-      : [...s.params, ...step.params, ...s.params],
+        ? ` where "__walk"."depth" < ?) select "id" from "__walk"` +
+          ` where "depth" > 0`
+        : ` where ${goesOn} limit ${WALK_LIMIT}) select "d"."${there}" as "id"` +
+          hop +
+          ` where "d"."${there}" != (select "id" from "entity" where ${s.sql})`),
+    params: bounded ? [...s.params, ...step.params, c.depth!] : [
+      ...s.params,
+      ...step.params,
+      ...step.params,
+      ...step.params,
+      ...s.params,
+    ],
   }
 }
 

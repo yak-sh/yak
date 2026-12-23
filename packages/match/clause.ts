@@ -21,6 +21,7 @@ import {
   type Refs,
   type Value,
   type Walk,
+  WALK_LIMIT,
 } from '@yaks/query/core'
 import { holds, identity, literals, Unsupported } from '@yaks/sql/operands'
 import { type Assoc, type Hop, jsonValued, type Vocab } from '@yaks/vocab'
@@ -399,13 +400,15 @@ let walk = (ctx: Ctx, w: Walk): Test => {
         if (!next) adj.set(p[here], next = [])
         next.push(p[there])
       }
+      // Only an entity something leads to is queued, and WALK_LIMIT bounds the
+      // queue, never the answer (@yaks/sql's walk).
       let queue = [t.entity.eid]
       let seen = new Set(queue)
-      for (let i = 0; i < queue.length; i++) {
+      for (let i = 0; i < queue.length && i < WALK_LIMIT; i++) {
         for (let e of adj.get(queue[i]) ?? []) {
           if (seen.has(e)) continue
           seen.add(e)
-          queue.push(e)
+          if (adj.has(e)) queue.push(e)
           out.add(e)
         }
       }
