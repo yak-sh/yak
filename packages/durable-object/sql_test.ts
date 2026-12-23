@@ -228,6 +228,43 @@ test('an engine refusal names the statement it refused, without its values', () 
   }
 })
 
+test('a long refused statement shows its length, its start and its end', () => {
+  let sent = ''
+  let refusing: DurableStorage = {
+    sql: {
+      exec: (sql) => {
+        if (sql.startsWith('pragma')) return durable().sql.exec(sql)
+        sent = sql
+        throw new Error('statement too long: SQLITE_TOOBIG')
+      },
+    },
+    transactionSync: (run) => run(),
+  }
+  let said = console.error, lines: unknown[][] = []
+  console.error = (...line) => void lines.push(line)
+  try {
+    let names = Array.from({ length: 200 }, (_, i) => `column_${i}_`)
+    let e = assertThrows(() =>
+      driver(refusing).query(
+        select({
+          from: table('book'),
+          where: and(...names.map((name) => eq(col(name), lit('secret')))),
+        }),
+      )
+    ) as Error
+    let line = String(lines[0][2])
+    equal(line, JSON.stringify(e.cause))
+    ok(line.startsWith(`{"length":${sent.length},"statement":"select * from`))
+    ok(line.includes('column_199_'))
+    ok(!line.includes('column_100_'))
+    ok(!line.includes('secret'))
+    // The tracker keeps this much of a cause's JSON.
+    ok(line.length <= 1_000)
+  } finally {
+    console.error = said
+  }
+})
+
 // Workerd's SQLite (3.54.1) refuses to name a common table expression once a
 // statement holds 100 cursors, wherever they are: here a hundred subqueries in
 // the WHERE before the one naming.

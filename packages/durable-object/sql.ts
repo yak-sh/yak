@@ -138,11 +138,6 @@ let unbind = (row: Row): Row => {
   return row
 }
 
-// The engine's refusal, with the statement it refused as its cause: the
-// engine's message says what was wrong and never which statement, and a store
-// sends hundreds. The statement is its shape, so no value rides along, and
-// the first SHOWN characters of it, where its `with` list is. It is said on
-// the console too, since the Workers log is read when the tracker cannot be.
 // Workerd keeps each prepared statement by its text (SqlStorage's
 // StatementCache), so every collection binds as one JSON array: a read's text
 // is the same whatever ids it names, and is prepared once. Workerd refuses to
@@ -171,11 +166,24 @@ export let clearStorage = async (
 }
 
 let SHOWN = 12_000
+
+// Each end of a refused statement that is shown. The tracker keeps 1,000
+// characters of a cause's JSON, where each quote around a name is escaped.
+let END = 300
+let ends = (sql: string) =>
+  sql.length <= 2 * END ? sql : `${sql.slice(0, END)} … ${sql.slice(-END)}`
+
+// The engine's refusal, with the statement it refused as its cause: the
+// engine's message says what was wrong and never which statement, and a store
+// sends hundreds. The statement is its shape, so no value rides along. Its
+// length comes first and a long one loses its middle, so that both ends survive
+// where Workers Logs and the tracker cut text off. It is said on the console
+// too, since the Workers log is read when the tracker cannot be.
 let refused = (e: unknown, rendered: Raw) => {
   if (!(e instanceof Error) || e.cause != null) return e
   e.cause = {
-    statement: shape(rendered, SHOWN),
     length: rendered.sql.length,
+    statement: ends(shape(rendered)),
   }
   console.error('sql refused', e.message, JSON.stringify(e.cause))
   return e
