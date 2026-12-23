@@ -31,7 +31,7 @@ export type Sidebar = {
   label: string
   personal?: Section
   /** A side drawn again in the browser as the person's spaces and apps
-   * change (@yaks/platform/side-browser), and what it needs to. */
+   * change (the host's browser code), and what it needs to. */
   view?: { person: string }
   space?: { picker: ReactNode; sections: Section[] }
   sections?: Section[]
