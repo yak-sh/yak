@@ -468,7 +468,58 @@ export type ToolDefinition = {
    * being alternatives (@yaks/tools `watched`). A subscription to the tool
    * watches this query live. */
   watch?: (string | string[])[]
+  /** names callers reach for this tool under, which no tool has: a call to one
+   * is told this tool's name */
+  guessed?: string[]
+  /** who may call it, where that is not what its door asks of every tool:
+   * `noauth` anybody, `oauth2` somebody signed in, both for a tool that
+   * answers a stranger and more to a member. The door says the scopes. */
+  security?: ('noauth' | 'oauth2')[]
+  /** it may take longer than a client waits, so a door that can finishes the
+   * run after the call has answered ({@link Outlasts}) */
+  outlasts?: Outlasts
+  /** the `{{name}}` holes in its description, which the host fills
+   * ({@link slotted}) */
+  slots?: string[]
 }
+
+/** How a call that outlasts its caller runs. */
+export type Outlasts = {
+  /** the arguments that name the run, so a call repeating them joins it;
+   * every argument when absent */
+  by?: string[]
+  /** what a caller is told while it still runs */
+  progress?: string
+  /** a run interrupted before its first effect may start over */
+  resumable?: boolean
+}
+
+/**
+ * A declaration with the holes its `slots` name filled in its description. A
+ * hole the host gives no value for throws, so it is never listed unfilled.
+ *
+ * ```ts
+ * import { assertEquals, assertThrows } from '@std/assert'
+ * let tool = { description: 'Up to {{most}} seconds.', slots: ['most'] }
+ * assertEquals(slotted(tool, { most: '60' }).description, 'Up to 60 seconds.')
+ * assertThrows(() => slotted(tool, {}))
+ * ```
+ */
+export let slotted = <T extends Pick<ToolDefinition, 'description' | 'slots'>>(
+  tool: T,
+  values: Record<string, string>,
+): T =>
+  tool.slots?.length
+    ? {
+      ...tool,
+      description: tool.slots.reduce((text, name) => {
+        if (!Object.hasOwn(values, name)) {
+          throw new Error(`No value for the {{${name}}} in a tool description`)
+        }
+        return text.replaceAll(`{{${name}}}`, () => values[name])
+      }, tool.description),
+    }
+    : tool
 
 /** A role a process serves over a graph (@yaks/cli `ROLES`). */
 export type Role = 'graph' | 'web' | 'effects'
@@ -488,6 +539,8 @@ let ROLES = {
   uniqueItems: true,
   items: { enum: ['graph', 'web', 'effects'] },
 }
+
+let NAMES = { type: 'array', uniqueItems: true, items: { type: 'string' } }
 
 let GRAMMAR = {
   type: 'object',
@@ -561,6 +614,23 @@ export const toolDefinitionSchema: Record<string, unknown> = {
         ],
       },
     },
+    guessed: NAMES,
+    security: {
+      type: 'array',
+      minItems: 1,
+      uniqueItems: true,
+      items: { enum: ['noauth', 'oauth2'] },
+    },
+    outlasts: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        by: NAMES,
+        progress: { type: 'string' },
+        resumable: { type: 'boolean' },
+      },
+    },
+    slots: NAMES,
   },
 }
 
@@ -699,6 +769,10 @@ let HINTS = [
   'roles',
   'scope',
   'watch',
+  'guessed',
+  'security',
+  'outlasts',
+  'slots',
 ] as const
 
 /**

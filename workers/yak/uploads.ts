@@ -4,7 +4,7 @@
 // the bucket the app keeps its bytes, the room its space has, what the
 // release serving the app takes, whom its rows are written as, and Files'
 // cache of what it serves. Bytes arrive by many doors (`blobDoor`, a page's
-// `./api/blob`; inbox.ts, a letter's attachments; library-tools.ts, a fetched
+// `./api/blob`; inbox.ts, a letter's attachments; connector-tools.ts, a fetched
 // document), and each keeps them through here.
 
 import { type Line } from '@yaks/query'
@@ -150,7 +150,7 @@ export let belowFloor = async (
  * One whole upload, as whoever `graph` writes as: the bytes kept and the rows
  * that name them applied, so the app's rules (extraction among them) run on
  * it. What the connector's library tools do with a document they fetched or
- * were handed (library-tools.ts). Bytes the app does not take, or a space
+ * were handed (connector-tools.ts). Bytes the app does not take, or a space
  * with no room, throw `Untaken`; a store's refusal of the rows throws as it
  * answered. A write the store's log keeps (`Pending`) lands when the app
  * recovers, so it is no failure here. `source` is the web address the file

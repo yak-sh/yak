@@ -1,41 +1,29 @@
-// An app's library (public/docs/library.md): the documents uploaded into its
-// store, whose text is extracted into `document_page` rows that search and
-// `./api/documents/ask` read. These tools add a document from a web address,
-// from what the person attached in a conversation with their Operator, or from
-// bytes sent along; list the library with each document's extraction; read a
-// document's text; and remove one. Every upload is the caller's own, through
-// the same write `POST ./api/blob` makes (uploads.ts `uploaded`), so the app's
-// `blob` floor and limits hold and extraction runs as it does for a page's.
+// An app's library: the documents uploaded into its store, whose text is
+// extracted into `document_page` rows that search and `./api/documents/ask`
+// read. These tools add a document from a web address, from what the person
+// attached in a conversation, or from bytes sent along; list the library with
+// each document's extraction; read a document's text; and remove one. Every
+// upload is the caller's own, through the app's own uploads (./tool-reach.ts
+// `Keep`), so its `blob` floor and limits hold and extraction runs as it does
+// for a page's.
 import { line, sub } from '@yaks/query'
 import { bodyOf, mimeOf, type Put, type Seen } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import type { App, Space } from '@yaks/platform/directory-types'
-import { DOCUMENTS, supported } from '@yaks/platform/documents'
-import { openedAttachment } from './attachments.ts'
-import { metaOf } from '@yaks/platform/meta'
-import { allowed, uncopyable } from './robots.ts'
-import { vouched, type Who } from './session.ts'
-import { APP, type Args, byCaller, type Ctx, inApp, SPACE } from './tool.ts'
-import {
-  bytesOf,
-  integerIn,
-  refuse,
-  rejected,
-  SAFE_POSITIVE,
-  str,
-  text,
-} from '@yaks/tools/arguments'
-import { type Row } from './tool-words.ts'
-import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
+import { argsOf } from '@yaks/graph/call'
+import type { Runs } from '@yaks/graph/tools'
+import { bytesOf, refuse, rejected, text } from '@yaks/tools/arguments'
 import { Untaken, type UploadName } from '@yaks/blob/upload'
+import type { Space } from './directory-types.ts'
+import { DOCUMENTS, supported } from './documents.ts'
+import { allowed, uncopyable } from './robots.ts'
+import { type AppAt, type Reach, type Reaching, saying } from './tool-reach.ts'
 
 // What the library sends as itself, and the token a robots.txt group names
 // it by.
 export let AGENT = 'yaks.app-library/1.0 (+https://yaks.app/docs/library)'
 let TOKEN = 'yaks.app'
-// How many documents one call adds, and how many it fetches at once.
-let MANY = 20
+// How many documents one call fetches at once.
 let AT_ONCE = 4
 // Select complete pages up to this size; a larger first page is kept whole.
 let READ = 60_000
@@ -272,10 +260,15 @@ let labelOf = (asked: Asked) =>
   String(asked.url ?? asked.name ?? asked.attachment ?? 'document')
 
 /** The bytes of a file the person attached in a conversation with their
- * Operator (operator-channels.ts `keepFile`), which it reads as
+ * Operator which it reads as
  * `attachment <sha>`. */
-let fromChat = async (ctx: Ctx, space: Space, sha: string, name: string) => {
-  let bytes = await openedAttachment(ctx.env, space, sha)
+let fromChat = async (
+  reach: Reach,
+  space: Space,
+  sha: string,
+  name: string,
+) => {
+  let bytes = await reach.attachment(space, sha)
   if (!bytes) throw new Skipped('no such attachment in this space')
   try {
     let got = named({ bytes, mime: mimeOf(name), name })
@@ -294,24 +287,10 @@ let fromChat = async (ctx: Ctx, space: Space, sha: string, name: string) => {
   }
 }
 
-let documentsOf = (args: Args): Asked[] => {
-  let list = args.documents == null
-    ? [{
-      url: args.url,
-      attachment: args.attachment,
-      base64: args.base64,
-      name: args.name,
-      replaces: args.replaces,
-    }]
-    : args.documents
-  if (!Array.isArray(list) || !list.length) {
+let documentsOf = (args: Comp): Asked[] => {
+  let list = args.documents as Asked[]
+  if (!list.length) {
     throw refuse('arguments', 'documents: one or more documents to add')
-  }
-  if (list.length > MANY) {
-    throw refuse(
-      'arguments',
-      `documents: at most ${MANY} in one call, not ${list.length}`,
-    )
   }
   list.forEach((d: Asked, i) => {
     let from = [d.url, d.attachment, d.base64].filter((v) => v != null)
@@ -331,10 +310,6 @@ let documentsOf = (args: Args): Asked[] => {
 // A document's rows: the file, and its extraction or why it failed.
 let SHELF = line`.attachment&?document_text&?failed`
 
-// The library's rows as the caller reads them.
-let shelf = (store: Parameters<typeof metaOf>[0], who: Who) =>
-  metaOf(store, vouched(who))
-
 // Every result of `each` over `list`, `n` at a time, in order.
 let pooled = async <T, R>(list: T[], n: number, each: (t: T) => Promise<R>) => {
   let out: R[] = new Array(list.length)
@@ -351,7 +326,7 @@ let pooled = async <T, R>(list: T[], n: number, each: (t: T) => Promise<R>) => {
 }
 
 /** A document's removal: its content row, which takes its bytes, its
- * attachment and its extracted pages with it (facets/app-vocab.ts). */
+ * attachment and its extracted pages with it (./app-vocab.ts). */
 let removal = (row: Bundle): Bundle[] => {
   let blob = (row.attachment as Comp | undefined)?.blob
   return [
@@ -361,7 +336,7 @@ let removal = (row: Bundle): Bundle[] => {
 }
 
 let attachmentsAt = async (
-  graph: ReturnType<typeof metaOf>,
+  graph: AppAt['graph'],
   eids: string[],
 ) => {
   let rows = eids.length
@@ -399,17 +374,11 @@ let stateOf = (row: Bundle) => {
 }
 
 let added = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  store: Parameters<typeof metaOf>[0],
+  reach: Reach,
+  { space, graph, uploads }: AppAt,
   list: Asked[],
 ) => {
-  let denied = await belowFloor(ctx.env, space, app, who)
-  if (denied) throw refuse('access', denied.message)
-  let accepts = await acceptsOf(ctx.env, space, app)
-  let graph = metaOf(store, await byCaller(ctx, who))
+  let keep = await uploads()
   let mayRead = robotsOf(fetch)
   return await pooled(list, AT_ONCE, async (asked) => {
     let label = labelOf(asked)
@@ -422,7 +391,7 @@ let added = async (
         ? await fromWeb(text(asked.url, 'url'), mayRead)
         : asked.attachment != null
         ? await fromChat(
-          ctx,
+          reach,
           space,
           text(asked.attachment, 'attachment'),
           text(asked.name, 'name'),
@@ -436,13 +405,12 @@ let added = async (
       let override = asked.url != null && typeof asked.name == 'string'
         ? asked.name
         : undefined
-      let file = await uploaded(ctx.env, space, app, graph, got.bytes, {
+      let file = await keep(got.bytes, {
         mime: got.mime,
         name: (seen) => {
           let called = typeof name == 'function' ? name(seen) : name
           return override || called
         },
-        accepts,
         ...asked.url != null ? { source: String(asked.url) } : {},
       })
       let replaced = old && old.entity.eid != file.use
@@ -471,233 +439,144 @@ let added = async (
 
 let flat = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-export let libraryTools: Row[] = [
-  {
-    name: 'library_add',
-    destructive: false,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        documents: {
-          type: 'array',
-          maxItems: MANY,
-          items: {
-            type: 'object',
-            properties: {
-              url: str(
-                'the web address of a PDF, Word or OpenDocument file, a ' +
-                  'spreadsheet, a web page or a plain text file',
-              ),
-              attachment: str(
-                "the id of a file the person attached in a conversation with you, as their message names it ('attachment <id>')",
-              ),
-              base64: str("the file's bytes, base64, with name"),
-              name: str(
-                "the document's name, which an answer cites: required with " +
-                  "attachment and base64; with url, in place of the page's " +
-                  'title or the file name the site gives',
-              ),
-              replaces: str(
-                'the eid of a document in the library this one replaces, ' +
-                  'which is removed once this one is added',
-              ),
-            },
-          },
-          description:
-            `up to ${MANY} documents, each one of url, attachment or base64`,
-        },
+/** The implementations of the tools ./vocab/library.vocab.json declares. */
+export let runs = (_host: unknown, { reach }: Reaching): Runs => ({
+  library_add: async (call) => {
+    let args = argsOf(call)
+    let at = await reach.app(args)
+    let { space, app } = at
+    let list = documentsOf(args)
+    let results = await added(reach, at, list)
+    let ok = results.filter((r) => r.ok)
+    let skipped = results.filter((r) => !r.ok)
+    return saying(
+      [
+        `${ok.length} of ${results.length} added to ${space.slug}/${app.slug}` +
+        (ok.length
+          ? '; their text is being read, and library_list says when each is searchable'
+          : ''),
+        ...results.map((r) =>
+          r.ok
+            ? `- added ${r.name} (${r.eid})${
+              r.label != r.name ? ` from ${r.label}` : ''
+            }${r.replaced ? `, replacing ${r.replaced}` : ''}`
+            : `- skipped ${r.label}: ${flat(r.reason)}`
+        ),
+      ].join('\n'),
+      {
+        added: ok.map(({ ok: _, label, ...r }) => ({ ...r, from: label })),
+        skipped: skipped.map((r) => ({
+          from: r.label,
+          reason: r.ok ? '' : r.reason,
+        })),
       },
-      required: ['app', 'documents'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, who, store } = await inApp(ctx, args)
-      let list = documentsOf(args)
-      let results = await added(ctx, space, app, who, store, list)
-      let ok = results.filter((r) => r.ok)
-      let skipped = results.filter((r) => !r.ok)
-      return {
-        text: [
-          `${ok.length} of ${results.length} added to ${space.slug}/${app.slug}` +
-          (ok.length
-            ? '; their text is being read, and library_list says when each is searchable'
-            : ''),
-          ...results.map((r) =>
-            r.ok
-              ? `- added ${r.name} (${r.eid})${
-                r.label != r.name ? ` from ${r.label}` : ''
-              }${r.replaced ? `, replacing ${r.replaced}` : ''}`
-              : `- skipped ${r.label}: ${flat(r.reason)}`
-          ),
-        ].join('\n'),
-        space,
-        // A page named by the title its site gives says its site's words
-        // (T-1883).
-        ...list.some((d) => d.url != null && !d.name) ? { heard: true } : {},
-        value: {
-          added: ok.map(({ ok: _, label, ...r }) => ({ ...r, from: label })),
-          skipped: skipped.map((r) => ({
-            from: r.label,
-            reason: r.ok ? '' : r.reason,
-          })),
-        },
-      }
-    },
+      // A page named by the title its site gives says its site's words
+      // (T-1883).
+      list.some((d) => d.url != null && !d.name),
+    )
   },
-  {
-    name: 'library_list',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP },
-      required: ['app'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, who, store } = await inApp(ctx, args)
-      let rows = (await shelf(store, who).query(SHELF)).filter((r) => {
-        let a = r.attachment as Comp
-        return supported(String(a.name ?? ''), String(a.mime ?? ''))
-      })
-      let documents = rows.map((r) => {
-        let a = r.attachment as Comp
-        return {
+
+  library_list: async (call) => {
+    let { space, app, graph } = await reach.app(argsOf(call))
+    let documents = (await graph.query(SHELF)).flatMap((r) => {
+      let a = r.attachment as Comp
+      let name = String(a.name ?? ''), mime = String(a.mime ?? '')
+      return supported(name, mime)
+        ? [{
           eid: r.entity.eid,
-          name: String(a.name ?? ''),
-          mime: String(a.mime ?? ''),
+          name,
+          mime,
           ...a.source ? { source: String(a.source) } : {},
           ...stateOf(r),
-        }
-      })
-      return {
-        text: documents.length
-          ? [
-            `${documents.length} document${
-              documents.length == 1 ? '' : 's'
-            } in ${space.slug}/${app.slug}:`,
-            ...documents.map((d) =>
-              `- ${d.name || '(no name)'} (${d.eid}) — ${
-                d.state == 'failed'
-                  ? `could not be read: ${d.reason}`
-                  : d.state == 'searchable'
-                  ? `${d.pages} page${d.pages == 1 ? '' : 's'} searchable`
-                  : 'reading…'
-              }${d.source ? `, from ${d.source}` : ''}`
-            ),
-          ].join('\n')
-          : `${space.slug}/${app.slug} has no documents; library_add adds them`,
-        space,
-        value: { documents },
-      }
-    },
-  },
-  {
-    name: 'library_read',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        document: str('the eid of the document, from library_list'),
-        page: {
-          ...SAFE_POSITIVE,
-          description: 'the page to start at, counting from 1 (1 if left out)',
-        },
-      },
-      required: ['app', 'document'],
-    },
-    run: async (ctx, args) => {
-      let { space, who, store } = await inApp(ctx, args)
-      let eid = text(args.document, 'document')
-      let graph = shelf(store, who)
-      let [row] = await attachmentsAt(graph, [eid])
-      let from = args.page == null ? 1 : Number(args.page)
-      if (!integerIn(from, SAFE_POSITIVE)) {
-        throw refuse('arguments', `page: ${args.page} — a whole number from 1`)
-      }
-      let state = stateOf(row)
-      if (state.state != 'searchable') {
-        throw refuse(
-          'conflict',
-          state.state == 'failed'
-            ? `${eid} could not be read: ${state.reason}`
-            : `${eid} is still being read; library_list says when it is searchable`,
-        )
-      }
-      let pages = (await graph.query(line`.document_page.document=${eid}`))
-        .map((b) => b.document_page as Comp)
-        .sort((a, b) => Number(a.page) - Number(b.page))
-        .filter((p) => Number(p.page) >= from)
-      let out: string[] = [], size = 0, last = from - 1
-      for (let p of pages) {
-        let said = `## ${p.location}\n\n${p.text}`
-        if (out.length && size + said.length > READ) break
-        out.push(said)
-        size += said.length
-        last = Number(p.page)
-      }
-      let count = Number(state.pages)
-      let more = last < count
-      return {
-        text: out.join('\n\n') +
-          (more
-            ? `\n\n(pages ${from}–${last} of ${count}; page: ${
-              last + 1
-            } reads on)`
-            : ''),
-        space,
-        value: {
-          document: eid,
-          pages: count,
-          from,
-          to: last,
-          ...more ? { next: last + 1 } : {},
-        },
-      }
-    },
-  },
-  {
-    name: 'library_remove',
-    destructive: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        documents: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'the eids of the documents to remove, from library_list',
-        },
-      },
-      required: ['app', 'documents'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, who, store } = await inApp(ctx, args, true)
-      let eids = Array.isArray(args.documents)
-        ? args.documents.map((d, i) => text(d, `documents[${i}]`))
+        }]
         : []
-      if (!eids.length) {
-        throw refuse('arguments', 'documents: the eids of documents to remove')
-      }
-      let graph = metaOf(store, await byCaller(ctx, who))
-      let rows = await attachmentsAt(graph, eids)
-      await graph.apply(rows.flatMap(removal)).catch((e) => {
-        throw refusal(e)
-      })
-      return {
-        text:
-          `removed ${
-            rows.map((r) => `${(r.attachment as Comp).name} (${r.entity.eid})`)
-              .join(', ')
-          } from ${space.slug}/${app.slug}, with its extracted text. Its ` +
-          'rows and original file stay recoverable in the trash. ' +
-          'store_restore can also bring them back within its history window',
-        space,
-        value: { removed: eids },
-      }
-    },
+    })
+    return saying(
+      documents.length
+        ? [
+          `${documents.length} document${
+            documents.length == 1 ? '' : 's'
+          } in ${space.slug}/${app.slug}:`,
+          ...documents.map((d) =>
+            `- ${d.name || '(no name)'} (${d.eid}) — ${
+              d.state == 'failed'
+                ? `could not be read: ${d.reason}`
+                : d.state == 'searchable'
+                ? `${d.pages} page${d.pages == 1 ? '' : 's'} searchable`
+                : 'reading…'
+            }${d.source ? `, from ${d.source}` : ''}`
+          ),
+        ].join('\n')
+        : `${space.slug}/${app.slug} has no documents; library_add adds them`,
+      { documents },
+    )
   },
-]
+
+  library_read: async (call) => {
+    let args = argsOf(call)
+    let { graph } = await reach.app(args)
+    let eid = text(args.document, 'document')
+    let [row] = await attachmentsAt(graph, [eid])
+    let from = Number(args.page ?? 1)
+    let state = stateOf(row)
+    if (state.state != 'searchable') {
+      throw refuse(
+        'conflict',
+        state.state == 'failed'
+          ? `${eid} could not be read: ${state.reason}`
+          : `${eid} is still being read; library_list says when it is searchable`,
+      )
+    }
+    let pages = (await graph.query(line`.document_page.document=${eid}`))
+      .map((b) => b.document_page as Comp)
+      .sort((a, b) => Number(a.page) - Number(b.page))
+      .filter((p) => Number(p.page) >= from)
+    let out: string[] = [], size = 0, last = from - 1
+    for (let p of pages) {
+      let said = `## ${p.location}\n\n${p.text}`
+      if (out.length && size + said.length > READ) break
+      out.push(said)
+      size += said.length
+      last = Number(p.page)
+    }
+    let count = Number(state.pages)
+    let more = last < count
+    return saying(
+      out.join('\n\n') +
+        (more
+          ? `\n\n(pages ${from}–${last} of ${count}; page: ${
+            last + 1
+          } reads on)`
+          : ''),
+      {
+        document: eid,
+        pages: count,
+        from,
+        to: last,
+        ...more ? { next: last + 1 } : {},
+      },
+    )
+  },
+
+  library_remove: async (call) => {
+    let args = argsOf(call)
+    let { space, app, graph } = await reach.app(args, true)
+    let eids = args.documents as string[]
+    if (!eids.length) {
+      throw refuse('arguments', 'documents: the eids of documents to remove')
+    }
+    let rows = await attachmentsAt(graph, eids)
+    await graph.apply(rows.flatMap(removal)).catch((e) => {
+      throw refusal(e)
+    })
+    return saying(
+      `removed ${
+        rows.map((r) => `${(r.attachment as Comp).name} (${r.entity.eid})`)
+          .join(', ')
+      } from ${space.slug}/${app.slug}, with its extracted text. Its ` +
+        'rows and original file stay recoverable in the trash. ' +
+        'store_restore can also bring them back within its history window',
+      { removed: eids },
+    )
+  },
+})

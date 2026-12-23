@@ -40,6 +40,7 @@ import { contentIdentity } from './content-identity.ts'
 import { fileURLToPath } from 'node:url'
 import { members } from '@yaks/cli/dependencies'
 import {
+  connector,
   domains,
   embedding,
   mailDomains,
@@ -479,7 +480,7 @@ await put(
   loader(
     [
       ...new Set([
-        ...imports([...stores, ...transport], manifests),
+        ...imports([...stores, connector, ...transport], manifests),
         ...vocabs(manifests),
       ]),
     ],
@@ -510,7 +511,7 @@ await put(
 await put(
   GATEWAY,
   loader([
-    ...imports(stores, manifests, ['tools']),
+    ...imports([...stores, connector], manifests, ['tools']),
     ...imports(transport, manifests, ['graph']),
   ], local),
 )

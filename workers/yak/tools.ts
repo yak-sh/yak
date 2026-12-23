@@ -39,7 +39,7 @@ import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { leftWith } from './operator-reach.ts'
 import { mcpConnect, mcpRemove } from './connected-mcp.ts'
-import { libraryTools } from './library-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 import { uploadTools } from './upload-tools.ts'
 import { numberTools } from './numbers.ts'
 import { searchConsoleTools } from './search-console.ts'
@@ -10155,7 +10155,7 @@ export let TOOLS: Tool[] = [
   ...roleTools.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
-  ...libraryTools.map(worded),
+  ...connectorTools,
   ...uploadTools.map(worded),
   ...viewsTools,
   ...connectionTools,

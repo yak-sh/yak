@@ -1,5 +1,5 @@
 // What a site says about being copied, read as RFC 9309 reads robots.txt and
-// as search engines read `noarchive`: the library tools (library-tools.ts)
+// as search engines read `noarchive`: the library tools (./library-tools.ts)
 // skip what a site forbids rather than working around it.
 
 /**

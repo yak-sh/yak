@@ -286,6 +286,11 @@ export type Tool<R = Bundle[]> = {
    * one, its `%{name}` holes filled from the arguments (@yaks/tools
    * `watched`): a subscription to the tool watches it live */
   watch?: readonly (string | readonly string[])[]
+  /** who may call it, where that is not what its door asks of every tool
+   * ({@link ToolDefinition}) */
+  security?: ToolDefinition['security']
+  /** it may take longer than a client waits, and how its run is joined */
+  outlasts?: ToolDefinition['outlasts']
   /** what the tool answers as data, as JSON Schema, when its answer is not
    * entities: it answers text for a person in `content{body}` and the value
    * in this shape in `output{value}` (@yaks/tools `structured`). A tool that

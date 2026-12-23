@@ -771,6 +771,12 @@ export let worker = {
   },
 } satisfies Config
 
+/** The plugins whose tools the connector offers across a person's spaces
+ * (connector-tools.ts), each lent the caller's reach
+ * (@yaks/platform/tool-reach). A tool that works inside one store is its
+ * store's instead (`worker.stores`). */
+export let connector: Config = { plugins: ['yak/library'] }
+
 /** The mail providers the kernel Worker itself lends to its layers: letters
  * it sends (post.ts), the notices a provider posts about them
  * (mail-receipts.ts) and the letters that arrive (inbox.ts). An option names

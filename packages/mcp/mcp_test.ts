@@ -819,6 +819,11 @@ test('every tool says how a client signs in for it', async () => {
         content: { body: 'shelved' },
         output: { source: call.entity.eid },
       }],
+    }, {
+      name: 'browse',
+      description: 'look along the shelves',
+      security: ['noauth', 'oauth2'],
+      run: () => [],
     }],
   })
   let client = await connect({
@@ -836,6 +841,11 @@ test('every tool says how a client signs in for it', async () => {
     scopes: ['shop'],
   }])
   assertEquals(said.get('about')?.securitySchemes, [{ type: 'noauth' }])
+  // A declared tool says who; the server says with which scopes.
+  assertEquals(said.get('browse')?.securitySchemes, [
+    { type: 'noauth' },
+    { type: 'oauth2', scopes: ['shop'] },
+  ])
   // The schemes join what the tool already said; they never replace it.
   assertEquals(said.get('shelve')?.ui, { resourceUri: 'ui://shelf' })
   assertEquals(said.get('shelve')?.securitySchemes, [{

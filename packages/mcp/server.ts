@@ -456,7 +456,14 @@ let metaOf = (
   tool: NamedTool,
   security: Options['security'],
 ): Record<string, unknown> | undefined => {
-  let says = typeof security == 'function' ? security(tool) : security
+  let door = typeof security == 'function' ? security(tool) : security
+  // A tool says who may call it; the door says with what scopes.
+  let says =
+    tool.security?.map((type): Security =>
+      type == 'noauth'
+        ? { type }
+        : door?.find((s) => s.type == 'oauth2') ?? { type }
+    ) ?? door
   let meta = {
     ...tool.meta,
     ...spelling(tool),

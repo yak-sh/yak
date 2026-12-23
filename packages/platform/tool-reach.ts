@@ -1,0 +1,53 @@
+// What a host lends the tools that work across a person's spaces rather than
+// inside one store: a way to the space or app a call names, admitted as the
+// caller. A plugin's `./tools` takes it as the `reach` option, so the tool
+// never learns how the host finds a store, keeps bytes or checks a seat.
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Put } from '@yaks/blob'
+import type { File, UploadName } from '@yaks/blob/upload'
+import type { Who } from './caller.ts'
+import type { App, Space } from './directory-types.ts'
+import type { Meta } from './meta.ts'
+
+/** Keep one file among an app's uploads, as the caller: the bytes, and the
+ * rows naming them. `source` is the web address it came from. */
+export type Keep = (
+  bytes: Put,
+  o: { mime: string; name: UploadName; source?: string },
+) => Promise<File & { url: string }>
+
+/** An app a call named, once its caller was admitted. */
+export type AppAt = {
+  space: Space
+  app: App
+  who: Who
+  /** the app's store, read and written as the caller */
+  graph: Pick<Meta, 'query' | 'apply'>
+  /** the app's uploads, refused where the caller is below its floor */
+  uploads: () => Promise<Keep>
+}
+
+/** One caller's way to what they may use. */
+export type Reach = {
+  /** the app `space` and `app` name; `write` asks for a writer's seat */
+  app: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** the bytes of a file attached in a conversation in this space */
+  attachment: (space: Space, id: string) => Promise<
+    | { sha: string; size: number; stream: ReadableStream<Uint8Array> }
+    | null
+    | undefined
+  >
+}
+
+/** The options a plugin's `./tools` is given where a host lends a reach. */
+export type Reaching = { reach: Reach }
+
+/** A tool's answer: words for a person, and the same answer as data. `heard`
+ * marks words nobody verified, such as a web page's own title. */
+/// saying('hi', { n: 1 })[0].output -> { value: { n: 1 } }
+export let saying = (body: string, value?: Comp, heard = false): Bundle[] => [{
+  entity: { eid: '$said' },
+  content: { body },
+  ...value ? { output: { value } } : {},
+  ...heard ? { heard: {} } : {},
+}]

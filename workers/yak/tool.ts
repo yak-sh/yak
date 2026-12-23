@@ -24,6 +24,7 @@ import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
+import * as AIM from '@yaks/platform/aim'
 import { addressOf } from '@yaks/platform/query-line'
 import {
   appList,
@@ -568,16 +569,8 @@ export let noApp = async (
 
 // The two arguments nearly every tool takes, so each word here is sent once
 // per tool on every listing.
-export let SPACE = str(
-  'the space slug, as in <space>.yaks.app: one of the spaces you own or ' +
-    'hold a seat in, as app_list names them, or an address it moved from. ' +
-    'If omitted: the space holding the app (app may also be ' +
-    "'<space>/<app>'), else an Operator's own space, else your own space",
-)
-
-export let APP = str(
-  'the app slug, eid or short hex id, optionally prefixed with <space>/',
-)
+export let SPACE = str(AIM.SPACE)
+export let APP = str(AIM.APP)
 
 // The head a write into an app's store wears when the platform makes it for
 // somebody: the caller vouched for, and their name, so the rows carry their

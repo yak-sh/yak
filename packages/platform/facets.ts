@@ -50,6 +50,7 @@ export let facets: Record<string, Specifiers> = {
   'yak/publishing': { graph: at('publishing-graph') },
   'yak/operator': { vocab: at('operator-vocab'), graph: at('operator-graph') },
   'yak/admin': { vocab: at('admin-vocab'), tools: at('admin-tools') },
+  'yak/library': { vocab: at('library-vocab'), tools: at('library-tools') },
   'yak/client': { routes: at('client-routes') },
 }
 

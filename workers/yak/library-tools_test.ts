@@ -1,4 +1,4 @@
-// The library tools (library-tools.ts) as an agent building a Document Q&A
+// The library tools (@yaks/platform/library-tools) as an agent building a Document Q&A
 // app calls them: a PDF and a web page added by address become extracted,
 // searched documents that keep where they came from, what a site forbids is
 // skipped and said, a file attached in chat and bytes sent along are added
@@ -11,7 +11,7 @@ import { embeds } from './testing.ts'
 import { connector, fresh, meta, seed, signIn } from './probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
-import { libraryTools } from './library-tools.ts'
+import { TOOLS } from './tools.ts'
 
 let SITE = 'https://library.test'
 let ROBOTS = 'User-agent: *\nDisallow: /private\n'
@@ -248,7 +248,7 @@ let wideLibrary = await (async () => {
 
 test('library_read preserves a page larger than its page selection budget', async () => {
   try {
-    let read = await libraryTools.find((t) => t.name == 'library_read')!.run(
+    let read = await TOOLS.find((t) => t.name == 'library_read')!.run(
       wideLibrary.ctx,
       wideLibrary.args,
     )

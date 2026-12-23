@@ -1,0 +1,144 @@
+{
+  "$id": "urn:uuid:b37f29ab-092b-48ea-9221-b4c29defa908",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Library tools",
+  "$defs": {
+    "library_add": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "title": "Add documents to an app's library",
+      "step": {
+        "doing": "Adding documents to %{app}…",
+        "done": "Added documents to %{app}"
+      },
+      "description": "Add documents to an app's library, its uploaded files whose text is extracted, searched and cited by ./api/documents/search and ./api/documents/ask (https://yaks.app/docs/library). documents: up to 20, each one of url (a PDF, Word, OpenDocument or spreadsheet file, a web page, or plain text, fetched from the web), attachment (the id of a file the person attached in their conversation with you, which their message names as \"attachment <id>\"), or base64 with name (the file's bytes). A fetched document keeps its address as attachment.source, and a web page is kept as its article alone, without scripts, menus, headers or footers, and named by its title. name sets the name an answer cites; replaces names the eid of a document this one takes the place of, which is removed once this one is added. The upload is the caller's, held to the app's \"blob\" floor and limits like a page's POST ./api/blob. A site that refuses, whose robots.txt does not let yaks.app read the address, or that asks not to be copied (noarchive) is skipped and said, never worked around; check a site's terms before copying from it. Answers each document added, with its eid, and each skipped, with why. Extraction runs after the call: library_list says when each document is searchable, or why it could not be read.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "the web address of a PDF, Word or OpenDocument file, a spreadsheet, a web page or a plain text file"
+              },
+              "attachment": {
+                "type": "string",
+                "description": "the id of a file the person attached in a conversation with you, as their message names it ('attachment <id>')"
+              },
+              "base64": {
+                "type": "string",
+                "description": "the file's bytes, base64, with name"
+              },
+              "name": {
+                "type": "string",
+                "description": "the document's name, which an answer cites: required with attachment and base64; with url, in place of the page's title or the file name the site gives"
+              },
+              "replaces": {
+                "type": "string",
+                "description": "the eid of a document in the library this one replaces, which is removed once this one is added"
+              }
+            }
+          },
+          "description": "up to 20 documents, each one of url, attachment or base64"
+        }
+      },
+      "required": [
+        "app",
+        "documents"
+      ]
+    },
+    "library_list": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List an app's library",
+      "step": {
+        "doing": "Looking through the documents of %{app}…",
+        "done": "Looked through the documents of %{app}"
+      },
+      "description": "List the documents in an app's library: each one's eid, name, type, the web address it came from (attachment.source), and its extraction: reading, searchable with its page count, or failed with the reason it could not be read. Documents are the uploads the library reads (PDF, Word, OpenDocument, spreadsheets, CSV, web pages, plain text); other uploads, such as photos, are not listed.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "library_read": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read a document from an app's library",
+      "step": {
+        "doing": "Reading a document of %{app}…",
+        "done": "Read a document of %{app}"
+      },
+      "description": "Read the text extracted from one document in an app's library, page by page, as search reads it: document is its eid from library_list. Answers up to about 60,000 characters from page (1 if left out), and the page to read on from when there is more.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string",
+          "description": "the eid of the document, from library_list"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "the page to start at, counting from 1 (1 if left out)"
+        }
+      },
+      "required": [
+        "app",
+        "document"
+      ]
+    },
+    "library_remove": {
+      "tool": true,
+      "destructive": true,
+      "title": "Remove documents from an app's library",
+      "step": {
+        "doing": "Removing documents from %{app}…",
+        "done": "Removed documents from %{app}"
+      },
+      "description": "Remove documents from an app's library by their eids, from library_list: each one's row and extracted text leave search and answers, and remain in recoverable graph trash. Its original file stays in the app's storage until an owner confirms a purge. store_restore to a moment before removal also brings the document back within the store's history window. To replace a document with a newer copy, library_add with replaces instead.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the eids of the documents to remove, from library_list"
+        }
+      },
+      "required": [
+        "app",
+        "documents"
+      ]
+    }
+  }
+}

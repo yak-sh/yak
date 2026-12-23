@@ -12,6 +12,7 @@ import { assert, assertEquals } from '@std/assert'
 import { annotated, core } from '@yaks/mcp'
 import { stepOf } from '@yaks/tools/title'
 import { read } from '@yaks/yaml'
+import { connectorTools } from './connector-tools.ts'
 import { WORDS } from './content.ts'
 import { UNDO } from './guide.ts'
 import { PUBLISHED } from './published.ts'
@@ -25,6 +26,9 @@ let sorted = (names: string[]) => [...names].sort()
 // The connector's roster: the platform's tools, and the names a directory
 // listed that they answer under still (published.ts).
 let ROSTER = [...TOOLS, ...PUBLISHED]
+// A declared tool's words are its package's vocabulary's (connector-tools.ts).
+let DECLARED = new Set(connectorTools.map((t) => t.name))
+let WORDED = ROSTER.filter((t) => !DECLARED.has(t.name))
 
 // The words are the file's (tools.yml, M-34605), and this is the pair of
 // checks that keeps the file and the roster one list: a row whose name the
@@ -38,13 +42,13 @@ test('the tool words are the file, and the file is the roster', () => {
   assertEquals(sorted(Object.keys(yml)), sorted(Object.keys(WORDS)))
   assertEquals(
     sorted(Object.keys(yml)),
-    sorted(ROSTER.map((t) => t.name)),
+    sorted(WORDED.map((t) => t.name)),
     'tools.yml and the roster name different tools',
   )
   // And what a row wears is what its entry says — the one row with a slot
   // (`guide`) says the pages there are, so its description grows from the
   // file rather than matching it.
-  for (let t of ROSTER) {
+  for (let t of WORDED) {
     assertEquals(t.title, yml[t.name].title, t.name)
     let said = yml[t.name].description
     let hole = said.indexOf('{{')

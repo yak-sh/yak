@@ -112,6 +112,24 @@ and cites each page from the current attachment. `@yaks/platform/document-door`
 answers `/documents/search`, `/documents/ask` and `/pdf` with the store, models
 and rasterizer its host lends.
 
+The `library_*` tools (plugin `yak/library`) add, list, read and remove those
+documents. They skip what a site's robots.txt or `noarchive` forbids.
+
+## Tools across a person's spaces
+
+A tool that works in one store is that store's plugin's. One that finds its
+space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
+`reach` option. The host makes one for each caller:
+
+| `Reach`                 | what it answers                                                             |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `app(args, write)`      | the app `space` and `app` name, admitted, with its store read as the caller |
+| `app(…).uploads()`      | how to keep a file among that app's uploads, refused below its upload floor |
+| `attachment(space, id)` | the bytes of a file attached in a conversation there                        |
+
+`@yaks/platform/aim` describes the `space` and `app` arguments once, for every
+declaration that names them.
+
 ## Rows from a CSV
 
 `sheet(file, text, {as, props, map})` (`@yaks/platform/csv`) reads a CSV as one

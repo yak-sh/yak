@@ -1,0 +1,140 @@
+// The connector's declared tools (config.ts `connector`), each bound to the
+// person calling: its words and schema are its package's declaration, its code
+// is that package's `./tools`, and what it reaches is lent here as the caller.
+import { mint } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Host } from '@yaks/host'
+import { facetsOf, given, used } from '@yaks/host/config'
+import type { Reach } from '@yaks/platform/tool-reach'
+import { metaOf } from '@yaks/platform/meta'
+import { refuse } from '@yaks/tools/arguments'
+import type { Image } from '@yaks/tools/value'
+import {
+  type ToolDefinition,
+  toolsSaid,
+  validateToolInput,
+} from '@yaks/vocab/tools'
+import { openedAttachment } from './attachments.ts'
+import { connector } from './config.ts'
+import { load } from './gateway-load.ts'
+import { vocabFacets } from './load.ts'
+import { NOAUTH, SIGNIN } from './preauth.ts'
+import { titling, vouched } from './session.ts'
+import {
+  type Ctx,
+  inApp,
+  type Out,
+  runOf,
+  type Shape,
+  type Tool,
+} from './tool.ts'
+import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
+
+/** What a call's tools reach, as its caller. */
+export let reachOf = (ctx: Ctx): Reach => ({
+  app: async (args, write) => {
+    let { space, app, who, store } = await inApp(ctx, args, write)
+    let door = metaOf(store, vouched(who))
+    // Rows wear the caller's name, which only a write has to read.
+    let graph: typeof door = {
+      ...door,
+      apply: async (bundles, headers, opts) =>
+        await door.apply(
+          bundles,
+          { ...await titling(ctx.dir, who.person), ...headers },
+          opts,
+        ),
+    }
+    return {
+      space,
+      app,
+      who,
+      graph,
+      uploads: async () => {
+        let denied = await belowFloor(ctx.env, space, app, who)
+        if (denied) throw refuse('access', denied.message)
+        let accepts = await acceptsOf(ctx.env, space, app)
+        return (bytes, o) =>
+          uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
+      },
+    }
+  },
+  attachment: (space, id) => openedAttachment(ctx.env, space, id),
+})
+
+// A tool's answer as the connector's own: its words, its value, and the space
+// the call was admitted to, whose news rides beside it.
+let outOf = (ctx: Ctx, answer: Bundle[]): Out => {
+  let [said] = answer
+  let output = said?.output as { value?: Comp; images?: Image[] } | undefined
+  return {
+    text: String((said?.content as Comp | undefined)?.body ?? ''),
+    ...output?.value ? { value: output.value } : {},
+    ...output?.images ? { images: output.images } : {},
+    ...said?.heard ? { heard: true } : {},
+    ...ctx.entered ? { space: ctx.entered.space } : {},
+  }
+}
+
+let bound = (
+  plugin: string,
+  options: Record<string, unknown>,
+  { inputSchema, security, outlasts, ...definition }: ToolDefinition,
+): Tool => {
+  let name = definition.name!
+  // The published schema says nothing of arguments it does not know.
+  let { additionalProperties: _, ...input } = inputSchema as
+    & Record<string, unknown>
+    & Shape
+  return {
+    ...definition,
+    name,
+    title: definition.title ?? name,
+    input,
+    ...security
+      ? {
+        security: security.flatMap((s) => s == 'noauth' ? NOAUTH : SIGNIN),
+      }
+      : {},
+    ...outlasts
+      ? {
+        outlasts: (args, ctx) => ({
+          key: runOf(args, ctx, outlasts.by?.map((k) => args[k])),
+          progress: outlasts.progress,
+        }),
+        ...outlasts.resumable ? { resumablePreparation: true as const } : {},
+      }
+      : {},
+    run: async (ctx, args) => {
+      let checked = validateToolInput(
+        { inputSchema: input },
+        args,
+        (message) => refuse('arguments', message),
+      )
+      let facet = await load(plugin, 'tools')
+      // The tool takes its graphs from the reach: the connector is a door over
+      // many stores and has no host or graph of its own.
+      let run = facet?.runs?.({} as Host, {
+        ...options,
+        reach: reachOf(ctx),
+      })[name]
+      if (!run) throw new Error(`${plugin} declares ${name} and runs nothing`)
+      return outOf(
+        ctx,
+        await run({
+          entity: { eid: ctx.call ?? mint() },
+          call: { args: checked },
+          $actor: { by: ctx.person },
+        }, undefined as unknown as Graph),
+      )
+    },
+  }
+}
+
+/** Every declared tool the connector offers beside its stores' own. */
+export let connectorTools: Tool[] = (connector.plugins ?? []).flatMap((p) => {
+  let plugin = used(p), facets = facetsOf(p)
+  if (facets && !facets.includes('tools')) return []
+  return toolsSaid(vocabFacets[plugin]?.docs ?? [])
+    .map((definition) => bound(plugin, given(p), definition))
+})

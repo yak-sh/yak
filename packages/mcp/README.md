@@ -1040,8 +1040,9 @@ those entities. A text result uses `content: { body: '…' }` and
 Tool `meta` is sent as MCP `_meta`; the adapter also adds declared command
 metadata under `COMMAND` (`yak.sh/command`). The `security` option supplies
 advertised security schemes globally or per tool, unless the tool defines its
-own. These schemes describe authentication to clients; the application enforces
-it.
+own. A tool's declared `security` (`noauth`, `oauth2`) selects its schemes, and
+`oauth2` takes the scopes the server's option gives. These schemes describe
+authentication to clients; the application enforces it.
 
 ## Resources, prompts and methods
 

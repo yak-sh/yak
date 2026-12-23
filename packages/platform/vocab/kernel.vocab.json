@@ -204,7 +204,7 @@
           "$id": "urn:uuid:36353ce9-8f0e-4d11-9315-a0f4d4f9ec8f",
           "type": "string",
           "description": "The web address the file was fetched from.",
-          "$comment": "library-tools.ts"
+          "$comment": "library-tools.ts `library_add`"
         },
         "group": {
           "$id": "urn:uuid:ac31cc0b-06bc-4209-86b8-1e244f9304e8",
