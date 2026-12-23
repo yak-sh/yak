@@ -1,4 +1,6 @@
-// App release notices reach the space's people through the Updates page.
+// A person's release is told to the Operator of each other member, and what an
+// Operator posts is read on the Updates page.
+import { begun, events, posted } from './operator-event-probe.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -21,7 +23,6 @@ import type { Space } from '@yaks/platform/directory-types'
 import { updates } from './updates.ts'
 import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
 import type { Telling } from '@yaks/platform/operator-updates'
-import { SPACE } from './build-door.ts'
 import { updatesAt } from '@yaks/platform/updates-view'
 
 let k = await kernel()
@@ -39,16 +40,9 @@ await k.dir.apply({
   })),
 }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
 
-let said = async (as: string) => {
-  let page = await k.at('yaks.app', talkPath('updates', slug), {
-    headers: { cookie: as },
-  })
-  return [
-    ...parseHTML(await page.text()).document.querySelectorAll(
-      '.Update:not(.Update-day) .Update_Words',
-    ),
-  ].map((p) => p.textContent)
-}
+for (let who of [person, other.person]) await begun(k, eids[slug], who)
+
+let said = async (who: string) => (await events(k, eids[slug], who)).lines
 
 let deploy = async (
   caller: ReturnType<typeof connector>,
@@ -64,7 +58,7 @@ let deploy = async (
   let release = await caller.answer('app_deploy', { ...app, message })
   assertEquals(release.value?.deployed, true)
   await k.settled()
-  return await said(other.cookie)
+  return await said(other.person)
 }
 
 let agent = connector(k, undefined, await bearerFor(k, cookie))
@@ -86,7 +80,7 @@ let generated = await hand.call('tools/call', {
   arguments: { space: slug, app: 'notes' },
 })
 await k.settled()
-let afterGenerated = await said(other.cookie)
+let afterGenerated = await said(other.person)
 let fileSummary = 'Changed index.html.'
 let summary = 'Add the meeting notes.'
 let described = await deploy(
@@ -96,16 +90,20 @@ let described = await deploy(
   'meetings',
 )
 
-test('releases by an agent and by the fleet admin make no Update', () => {
+test('releases by an agent and by the fleet admin are told to nobody', () => {
   assertEquals(byAgent, [])
   assertEquals(byBot, [])
 })
 
 test('a person’s release tells other members what changed with or without a message', async () => {
   assert(!generated.isError, generated.content[0].text)
-  assertEquals(afterGenerated, [fileSummary])
-  assertEquals(described.sort(), [summary, fileSummary])
-  assertEquals(await said(cookie), [])
+  assertEquals(afterGenerated, [`notes\n\n${fileSummary}`])
+  assertEquals(described.sort(), [
+    `meetings\n\n${summary}`,
+    `notes\n\n${fileSummary}`,
+  ])
+  assertEquals((await events(k, eids[slug])).updates, [])
+  assertEquals(await said(person), [])
 })
 
 test('an update’s words, and a question that needs the person, are drawn from their Markdown', () => {
@@ -189,22 +187,7 @@ let across = async () => {
     }
     return said()
   }
-  // The Operator telling them, as the kernel brings it (updates.ts `tell`).
-  let tell = async (space: Space, telling: Telling) => {
-    let res = await k.builder(space.eid).fetch(
-      new Request('https://builder/operator/tell', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          [SPACE]: space.eid,
-        },
-        body: JSON.stringify(telling),
-      }),
-    )
-    assertEquals(res.ok, true)
-    await res.body?.cancel()
-  }
+  let tell = (space: Space, telling: Telling) => posted(k, space.eid, telling)
   return { own, club, get, waiting, badge, tell }
 }
 

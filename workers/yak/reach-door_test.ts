@@ -1,6 +1,7 @@
 // The page graph's door (reach-door.ts): a signed-in tab reads and writes
 // across every store its person reaches, as its own session, and a tab drawn
 // for someone else writes nothing.
+import { posted } from './operator-event-probe.ts'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
@@ -113,8 +114,7 @@ import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
 import { pageGraph, WHO } from './reach-door.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
-import { KERNEL } from '@yaks/platform/meta'
-import { SEAT, seated, seatOf, SPACE } from './build-door.ts'
+import { SEAT, seated, seatOf } from './build-door.ts'
 import {
   connector,
   dnsTxt,
@@ -293,20 +293,8 @@ test('a friend asked from a tab is on its friends line at once, pending until th
 
 // The Operator of the space `space` tells `to` of something, in their
 // Updates.
-let tellIn = async (space: string, to: string) => {
-  let res = await k.builder(space).fetch(
-    new Request('https://builder/operator/tell', {
-      method: 'POST',
-      headers: {
-        ...KERNEL,
-        [SPACE]: space,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ to, words: 'An update' }),
-    }),
-  )
-  equal(res.ok, true, await res.text())
-}
+let tellIn = (space: string, to: string) =>
+  posted(k, space, { to, words: 'An update' })
 
 test('a tab reads its person’s Updates in a space: a friend’s request from the directory, and the Operator’s, in nobody else’s', async () => {
   let cy = await signIn(k)
@@ -1323,20 +1311,8 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
       }),
       env,
     )
-  let tell = async (space: string, to: string) => {
-    let res = await runtime.builder(space).fetch(
-      new Request('https://builder/operator/tell', {
-        method: 'POST',
-        headers: {
-          ...KERNEL,
-          [SPACE]: space,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ to, words: 'An update' }),
-      }),
-    )
-    equal(res.ok, true, await res.text())
-  }
+  let tell = (space: string, to: string) =>
+    posted(runtime, space, { to, words: 'An update' })
   await tell(club, friend)
   await tell(home.eid, ADA)
   let undo = installPair()

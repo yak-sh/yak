@@ -2,6 +2,7 @@
 // `email.received` posted at `/mail/resend` (mail-receipts.ts), read in full
 // on the box with the full-access key, and filed by the path
 // a letter from Email Routing takes (inbox.ts `arrived`).
+import { events } from './operator-event-probe.ts'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { cleanup, clock, test, until } from '@yaks/testing'
 import { MailPending } from '@yaks/resend/box-queue'
@@ -163,8 +164,8 @@ test('a letter Resend received files once in the app its address named, attachme
 })
 
 // A letter its domain vouches for is the guest helper's to answer (inbox.ts
-// `guestMail`); one nobody answers is the owner's Update.
-test('a space’s custom alias reaches the home inbox, and an unanswered letter the Operator’s Updates', async () => {
+// `guestMail`); one nobody answers is told to the owner's Operator.
+test('a space’s custom alias reaches the home inbox, and an unanswered letter is told to the Operator', async () => {
   let slug = unique('shared-mail')
   let app = 'front'
   let them = await seed(k, [{ slug, apps: [app] }])
@@ -190,11 +191,9 @@ test('a space’s custom alias reaches the home inbox, and an unanswered letter 
     }[]
   assertEquals(letter.mail?.to, to)
   assertEquals(letter.doc?.body, 'Is this the right address?')
-  let updates = await k.at(k.host, `/${slug}/updates`, {
-    headers: { cookie: them.cookie },
-  })
-  assertEquals(updates.status, 200)
-  assertStringIncludes(await updates.text(), 'New inbox email')
+  let { lines, updates } = await events(k, them.eids[slug], them.person)
+  assertEquals([lines.length, updates.length], [1, 0])
+  assertStringIncludes(lines[0], 'New inbox email')
   let [row] = await meta(k).query(`.entity.eid=${them.eids[slug]}&?meter`)
   assertEquals((row?.meter as { emails?: number }).emails, 1)
 })

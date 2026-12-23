@@ -4,6 +4,7 @@
 // letter and the home page's box, and a person's invite link (T-3445)
 // followed to the sign-in page and to the box, then one read listing them
 // since a time.
+import { events } from './operator-event-probe.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { cameSays, type Funnel } from '@yaks/platform/funnel'
@@ -240,19 +241,10 @@ test('a published app badge credits its own space when the referred account buil
   equal((await k.dir.referral(person))?.rewarded, given)
   equal((await k.dir.at(source.eid))?.comped, given.until)
 
-  let updates =
-    parseHTML(await (await page(`/${space}/updates`, owner.cookie)).text())
-      .document
-  let notices = [...updates.querySelectorAll('.Update')].filter((card) =>
-    card.querySelector('.Card_Title')?.textContent ==
-      'Your app earned a free month'
-  )
-  equal(notices.length, 1)
-  ok(
-    notices[0].querySelector('.Update_Words')?.textContent.includes(
-      'the family-recipes badge',
-    ),
-  )
+  let { lines, updates } = await events(k, source.eid, owner.person)
+  equal([lines.length, updates.length], [1, 0])
+  ok(lines[0].startsWith('Your app earned a free month'))
+  ok(lines[0].includes('the family-recipes badge'))
 
   let platform = new URL(
     appPage.querySelector('#platform')!.getAttribute('href')!,

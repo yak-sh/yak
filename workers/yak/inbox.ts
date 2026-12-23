@@ -220,8 +220,8 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
   requested ??= await guestMail(mail, env, space, false)
   let [owner] = shared && !requested ? await dir.owners(space) : []
   if (owner) {
-    let { recordUpdate } = await import('./build-door.ts')
-    await recordUpdate(env, space.eid, {
+    let { recordEvent } = await import('./build-door.ts')
+    await recordEvent(env, space.eid, {
       id,
       to: owner,
       subject: 'New inbox email',

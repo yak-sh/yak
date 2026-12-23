@@ -3,7 +3,7 @@
 // press Join; nobody else is offered anything.
 import { equal, ok, test } from '@yaks/testing'
 import { connector, kernel, reviewed, unique } from './probe.ts'
-import { updatesOf } from './updates.ts'
+import { begun, events } from './operator-event-probe.ts'
 
 let k = await kernel()
 let owner = await k.account()
@@ -110,7 +110,7 @@ test('a row taken away stops its person joining', async () => {
   equal(asked.status, 403)
 })
 
-test('a person who joins is in the space’s Updates, and a bot never is', async () => {
+test('the Operator is told who joined in each conversation that exists, and never of a bot', async () => {
   let space = (await k.dir.space(owner.email.split('@')[0]))!
   let joins = async (who: Awaited<ReturnType<typeof k.account>>) => {
     await listing(who.email)
@@ -120,15 +120,17 @@ test('a person who joins is in the space’s Updates, and a bot never is', async
   }
   let fay = await k.account(`${unique('fay')}@example.com`)
   let probe = await person()
+  // Nobody talks with the Operator yet, so there is nowhere to say it.
+  await joins(await k.account(`${unique('early')}@example.com`))
+  equal((await events(k, space.eid)).lines, [])
+  await begun(k, space.eid, owner.person)
   await joins(fay)
   await joins(probe)
-  let { updates } = await updatesOf(k.env, space, {
-    person: owner.person,
-    role: 'owner',
+  equal(await events(k, space.eid), {
+    lines: [`${fay.name} joined Directory.`],
+    asks: [],
+    updates: [],
   })
-  let said = updates.map((u) => u.words)
-  ok(said.includes(`${fay.name} joined Directory.`), String(said))
-  ok(!said.some((w) => w.includes(probe.name)), String(said))
 })
 
 test('an address at the domain joins without a row', async () => {

@@ -527,16 +527,19 @@ export class Builder extends Durable {
             }
             return no(400, 'Choose a handoff request, report or overview.')
           }
-          // What happened in the space, for its people's Updates
-          // (build-door.ts `tell`).
+          // What happened in the space, for its Operator to weigh
+          // (build-door.ts `tell`, @yaks/platform/operator-event).
           if (url.pathname == '/operator/tell') {
-            let { notification } = await import(
-              '@yaks/platform/operator-updates'
-            )
+            let { told } = await import('./operator-channels.ts')
             let { store } = await this.#stored()
-            await store.g.apply([notification(await request.json(), space)], {
-              trusted: true,
-            })
+            await told(
+              store,
+              this.#env,
+              space,
+              await request.json(),
+              () => this.#work(),
+            )
+            await this.#arming
             return Response.json({ ok: true })
           }
           // A letter yaks.app owes a person, written by the space's Operator

@@ -119,6 +119,7 @@ import {
   waitForFunds,
 } from '@yaks/platform/operator-wait'
 import { activitySource } from '@yaks/platform/operator-activity'
+import { EVENT } from '@yaks/platform/operator-event'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -2069,6 +2070,11 @@ let WATCHED = new Set(['chat', CONTENT_CHAT, 'update'])
 // instructions were read added 675 ms to a context already at 1982 ms
 // (bug 52444713).
 let NOTES_WAIT = 800
+
+// The channels whose turn waits for funds where the space has none left, as
+// routine news does (`unasked`): nobody is there to read a refusal, and the
+// break or the event is still to be seen to.
+let FUNDED = new Set(['error', EVENT])
 // What a promise settles to within `ms`, else `otherwise`.
 let within = <T>(work: Promise<T>, ms: number, otherwise: T): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -2674,7 +2680,9 @@ export let operating = (
           if (
             error instanceof BudgetError && session &&
             (await unasked(String(session)) ||
-              (await workingOf(store, String(session)))?.channel == 'error')
+              FUNDED.has(
+                String((await workingOf(store, String(session)))?.channel),
+              ))
           ) {
             throw waitForFunds(error)
           }
@@ -5130,7 +5138,7 @@ export let operating = (
 
   // The person's one conversation, begun where it has not been: `fresh` is
   // then what it carries on with, for the caller's write to apply.
-  let conversing = async (held: Asker, space: Space) => {
+  let conversing: Operator['conversing'] = async (held, space) => {
     let session = await rootAt(store, space.eid, held.person)
     if (await conversed(store, session)) return { session }
     await readying(held, space)
@@ -5433,6 +5441,7 @@ export let operating = (
     listening,
     begunWith,
     ask,
+    conversing,
     note,
     hearing: captioning,
     tools,
@@ -5590,6 +5599,13 @@ export type Operator = {
     args: Args,
     o?: Asking,
   ) => Promise<{ task: string; session: string; input: string }>
+  /** `held`'s one conversation in `space`, for a line that starts no turn:
+   * where it has not begun, it is, and `fresh` is the row to write with the
+   * line. */
+  conversing: (
+    held: Asker,
+    space: Space,
+  ) => Promise<{ session: string; fresh?: Bundle }>
   /** A line of a call its talking model hears and speaks: the caller's
    * words, its talking model's (`said`), that the call began (`began`), or
    * that notes of it were asked for (`notes`), kept in the person's

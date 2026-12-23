@@ -453,8 +453,8 @@ published, instead of its sample); on a `public` app, where they can already
 read, `me()` returns `join` with the role pressing Join would give them (else
 `null`), so the page can offer it. Pressing it posts to the app's `api/join` and
 makes them a guest of that app at that role, exactly as an accepted
-`member_add(email, app, role)` would, and the space's people are told in their
-Updates. Everyone else is offered nothing, and their `api/join` is refused. The
+`member_add(email, app, role)` would, and the space's Operator is told who
+joined. Everyone else is offered nothing, and their `api/join` is refused. The
 address or number is always the one the person signed in with, which the sign-in
 code proved is theirs.
 
@@ -985,8 +985,8 @@ A copy running out of the sandbox takes only a release its space has reason to
 trust (see "How an installed app runs, and the sandbox"): the newest reviewed
 one, or the newest one somebody in the space made. A newer release that is
 neither waits until it is reviewed, and the answer says which version waits. The
-space's owners hear of it in their Updates, once per version that waits. A
-sandboxed copy takes whatever is published.
+space's Operator is told of it, once per version that waits, and tells its
+owners when it matters to them. A sandboxed copy takes whatever is published.
 
 Four cases where `app_update` does not update:
 

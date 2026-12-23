@@ -2,8 +2,8 @@ import type { Directory } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 
-/** Pressing Join: the grant written, and the space's people told who joined,
- * in their Updates, as an accepted invitation tells them. */
+/** Pressing Join: the grant written, and the space's Operator told who joined,
+ * as an accepted invitation tells it. */
 export let join = async (
   env: Env,
   dir: Directory,

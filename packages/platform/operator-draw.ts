@@ -148,6 +148,7 @@ export let VIA: Record<string, [IconName, string]> = {
   escalation: ['message-circle', 'From another conversation'],
   'operator-handoff': ['message-circle', 'Between Operators'],
   support: ['message-circle', 'From yaks.app, answering feedback'],
+  event: ['bell', 'From yaks.app'],
   // What the person said to their own assistant outside yaks.app, which it
   // passed on with a connector call (./person-said.ts `CONNECTOR`).
   connector: ['bot', 'Said to your assistant outside yaks.app'],

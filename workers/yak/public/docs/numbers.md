@@ -126,8 +126,8 @@ are answered in the number's own words, whoever sends them.
 
 A number connected from a person's own voip.ms account knows its senders only by
 their number, and any of them may be its owner, so a text there that is no group
-text and signs nobody up is told to the space's owners in their Updates and the
-way they chose to be alerted, and nobody answers it.
+text and signs nobody up is told to the space's Operator, which tells the owners
+when it matters to them, and nobody answers it.
 
 ## Texting from an app's number
 

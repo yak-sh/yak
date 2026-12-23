@@ -115,6 +115,13 @@ import {
 import { cue, passes } from '@yaks/session/turn'
 import type { Routed } from './operator-route.ts'
 import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
+import {
+  EVENT,
+  eventWords,
+  type Happened,
+  happened,
+  NEEDS,
+} from '@yaks/platform/operator-event'
 
 /** What a person reads when the Operator could not start on their request
  * for a reason that is not theirs to fix. */
@@ -435,6 +442,36 @@ export let receive = async (
   return id
 }
 
+/** What happened in `space`, told to its Operator (build.ts `/operator/tell`,
+ * @yaks/platform/operator-event): a line that waits in the conversation of
+ * whoever it concerns, or, where it may need them, a request whose turn
+ * decides whether they hear of it. `work` is the Operator, asked for only to
+ * begin a conversation. */
+export let told = (
+  store: Store,
+  env: Env,
+  space: string,
+  event: Happened,
+  work: () => Promise<Pick<Operator, 'conversing'>>,
+) => {
+  let dir = directoryOf(env.STORE)
+  return happened(store, space, event, {
+    members: () => dir.members({ eid: space }),
+    conversing: async (person) => {
+      let at = await dir.at(space)
+      if (!at) throw new Error('that space is gone')
+      return (await work()).conversing({ person }, at)
+    },
+    ask: (person, id, { about, heard, ...said }) =>
+      receive(
+        store,
+        { space, person, channel: EVENT, ...about ? { about } : {} },
+        eventWords(said),
+        { id, heard },
+      ),
+  })
+}
+
 /** The channels whose doors take their words in themselves ({@link hear}):
  * email and each chat platform (chat.ts); the rest keep a request that
  * `operator_receive` takes in, until each moves. */
@@ -484,6 +521,7 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
   error: () => 'the system',
   fixed: () => 'the system',
   [PLATFORM]: () => 'the system (yaks.app changed)',
+  [EVENT]: () => 'the system (yaks.app)',
   [NOTES]: () => "the system (a call's notes)",
   machine: () => 'the system (their machine)',
   app: () => 'the system (an app in the space)',
@@ -1399,6 +1437,8 @@ let BY: Record<
       possessive(r.address!)
     } Operator for the same person you work for. Do the work in this space with their permissions. Your reply goes back to the Operator that asked. Give the outcome, including anything still open. If you delegate to a helper, wait for the result before reporting completion.\n\n`,
   fixed: () => FIXED,
+  [EVENT]: (request) =>
+    request.about ? `${NEEDS}(about ${request.about}) ` : NEEDS,
   [NOTES]: (request) =>
     `Notes of a call were asked for${
       roomOf(request) ? ` in a ${roomOf(request)!.title} voice room` : ''
@@ -1578,6 +1618,8 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     [SUPPORT_CHANNEL]: () => Promise.resolve({}),
     // Platform news is private work whose answer stays in the Operator record.
     [PLATFORM]: () => Promise.resolve({}),
+    // An event's turn tells its person itself, when they need to know.
+    [EVENT]: () => Promise.resolve({}),
     // Someone replying to the Operator's text is answered from the number
     // they texted, signed as it was (operator-line.ts `phoneSend`).
     texted: async (request, answer, _, sent) => {
@@ -1870,6 +1912,7 @@ export let UNTOLD = new Set([
   'subscription',
   'escalated',
   'error',
+  EVENT,
   THREAD,
 ])
 
@@ -1899,9 +1942,10 @@ export let HEARSAY = new Set(['subscription', 'error', THREAD, PAGE])
 
 /** The channels whose words are someone else's ask, carried to the person:
  * what a stranger's conversation raised (`escalated`), what another space's
- * Operator handed over, what an app's code or the person's machine told, and
- * every channel of `HEARSAY`. A privileged act of a turn they start waits for
- * the person's tap (operator-approvals.ts `steering`). */
+ * Operator handed over, what an app's code or the person's machine told, an
+ * event in the space (a buyer's name and address can be in it), and every
+ * channel of `HEARSAY`. A privileged act of a turn they start waits for the
+ * person's tap (operator-approvals.ts `steering`). */
 export let RELAYED = new Set([
   SUPPORT_CHANNEL,
   'tasks',
@@ -1909,6 +1953,7 @@ export let RELAYED = new Set([
   HANDOFF,
   'app',
   'machine',
+  EVENT,
   ...HEARSAY,
 ])
 

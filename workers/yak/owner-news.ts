@@ -1,7 +1,7 @@
 // yaks.app's owners told of people (@yaks/platform/owner-news): a sign-up,
-// a friend invited, an invitation accepted, each one Update for every owner
-// of the `yak` space, in that space's Updates (build-door.ts `tell`), which
-// reaches them the way they chose (operator-alerts.ts). The people it is
+// a friend invited, an invitation accepted, each one line for every owner of
+// the `yak` space, in their conversation with its Operator (build-door.ts
+// `tell`), which decides what they hear of. The people it is
 // about are read first, and news of a bot account is nobody's: nothing is
 // told. Nor is an owner told what they did themselves. A failure is
 // reported, and never fails what it tells of. Someone paying is told the
@@ -12,18 +12,18 @@ import { anybodys, type News, type Row } from '@yaks/platform/owner-news'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
-import type { Telling } from '@yaks/platform/operator-updates'
+import type { Happened } from '@yaks/platform/operator-event'
 import type { Space } from '@yaks/platform/directory-types'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { tell } from './build-door.ts'
 
-/** How an Update reaches a space: `tell`, unless a test says otherwise. */
+/** How news reaches a space's Operator: `tell`, unless a test says otherwise. */
 export type Tell = (
   env: Env,
   space: Pick<Space, 'eid' | 'slug'>,
-  telling: Telling,
+  telling: Happened,
 ) => Promise<unknown>
 
 let rowsOf = async (env: Env, eids: string[]) =>

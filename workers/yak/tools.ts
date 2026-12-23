@@ -3524,7 +3524,7 @@ let vetting = async (
     )
 }
 
-// The space's owners hear in their Updates that v`to` of `named` waits for
+// The space's Operator is told for its owners that v`to` of `named` waits for
 // review before their unsandboxed copy takes it (T-1899), once per held
 // version: the notice's id names the copy and the version, so a later check
 // tells nobody again.

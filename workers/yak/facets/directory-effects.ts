@@ -305,7 +305,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           if (!row?.badge_referral || !row.rewarded) return
           let space = idOf(row.rewarded.space)
           let directory = dir()
-          let [where, origin, { recordUpdate }] = await Promise.all([
+          let [where, origin, { recordEvent }] = await Promise.all([
             directory.at(space),
             directory.appAt(idOf(row.badge_referral.app)),
             import('../build-door.ts'),
@@ -313,7 +313,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           if (!where || where.trashed) return
           let owners = await directory.owners(where)
           await Promise.all(owners.map((to) =>
-            recordUpdate(at.env as Env, space, {
+            recordEvent(at.env as Env, space, {
               id: `badge-referral|${entity.eid}|${to}`,
               to,
               subject: 'Your app earned a free month',

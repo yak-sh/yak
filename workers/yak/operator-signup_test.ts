@@ -472,4 +472,5 @@ test("in a space with no form, a stranger's text to its own number is the guest 
   equal([guest.channel, guest.address], ['texted', '+12695478045'])
   equal(bareAsked[3][1].to, bareOwner)
   equal(bareAsked[3][1].words, 'Looks good')
+  equal(bareAsked[3][1].heard, true)
 })

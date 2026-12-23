@@ -1,6 +1,7 @@
 // Buying a priced app through the whole kernel (install.ts, sell.ts, D-464):
 // the agent's link, the checkout on the maker's account, and the copy made
 // when the buyer comes back, whichever of the return and the webhook is first.
+import { events } from './operator-event-probe.ts'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -11,7 +12,6 @@ import {
 import { stub } from '@std/testing/mock'
 import { delivered } from '@yaks/stripe/testing'
 import { line } from '@yaks/query'
-import { talkPath } from '@yaks/platform/routes'
 import {
   apexPost,
   connector,
@@ -188,11 +188,11 @@ test('a second payment for one copy is told to the maker, once', async () => {
   assertStringIncludes(await hook(paid('cs_two')), 'paid twice')
   assertStringIncludes(await hook(paid('cs_two')), 'paid twice')
   await k.deliveries()
-  let page = await (await go(talkPath('updates', maker.name), maker.cookie))
-    .text()
-  assertStringIncludes(page, `${buyer.email} paid twice`)
-  assertStringIncludes(page, 'pi_cs_two')
-  assert(!page.includes('pi_cs_one'))
+  let shop = (await k.dir.space(maker.name))!
+  let { asks, updates } = await events(k, shop.eid, maker.person)
+  assertEquals([asks.length, updates.length], [1, 0])
+  assertStringIncludes(asks[0], `${buyer.email} paid twice`)
+  assertStringIncludes(asks[0], 'pi_cs_two')
 })
 
 test('the space that sells an app installs it without paying', async () => {
@@ -329,8 +329,7 @@ test('a buyer still gets what they paid for once the offer is renamed, withdrawn
   let gone = await go(late.back, late.buyer.cookie)
   assertEquals(gone.status, 404)
   assertStringIncludes(await gone.text(), 'owes you a refund')
-  let updates = await k.at(k.host, talkPath('updates', maker.name), {
-    headers: { cookie: maker.cookie },
-  })
-  assertStringIncludes(await updates.text(), 'cs_late')
+  let { asks, updates } = await events(k, shop.eid, maker.person)
+  assert(asks.some((words) => words.includes('cs_late')))
+  assertEquals(updates, [])
 })

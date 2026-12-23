@@ -4,9 +4,8 @@
 // cookie and borrows the space's words. Sandboxed, its page is walled, its API
 // hears its page token and never the cookie, one app's token opens no other, it
 // keeps its words to itself, and it keeps a page's storage.
+import { events } from './operator-event-probe.ts'
 import { test } from '@yaks/testing'
-import { talkPath } from '@yaks/platform/routes'
-import { parseHTML } from 'linkedom'
 import {
   assert,
   assertEquals,
@@ -419,18 +418,15 @@ test("a stranger's unreviewed release installs sandboxed, a reviewed one does no
       await installer.tool('app_update', { app: 'kept' }),
       `v2 of ${offer} waits`,
     )
-    // Its owner hears of it in their Updates, once however often it is asked.
+    // Its owner's Operator is told, once however often it is asked.
     await installer.tool('app_update', { app: 'kept' })
-    let { document } = parseHTML(
-      await (await k.at(
-        'yaks.app',
-        talkPath('updates', space),
-        { headers: { cookie: them.cookie } },
-      )).text(),
+    let { lines, updates } = await events(
+      k,
+      (await k.dir.space(space))!.eid,
+      them.person,
     )
-    let cards = [...document.querySelectorAll('[data-key]')]
-      .filter((c) => c.textContent?.includes('v2 waits for review'))
-    assertEquals(cards.length, 1)
+    assertEquals([lines.length, updates.length], [1, 0])
+    assertStringIncludes(lines[0], 'v2 waits for review')
     assertStringIncludes(
       await installer.tool('app_update', { app: 'raw' }),
       'from v1 to v2',

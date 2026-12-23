@@ -116,7 +116,7 @@ export let tellLimits = async <S extends Metered & { eid: string }>(
     owners: (space: S) => Promise<string[]>
     tell: (
       space: S,
-      telling: { to: string; words: string; id: string },
+      telling: { to: string; words: string; id: string; needs: true },
     ) => Promise<void>
     failed: (error: unknown, space: S) => void
   },
@@ -134,6 +134,7 @@ export let tellLimits = async <S extends Metered & { eid: string }>(
             to: owner,
             words,
             id: `limit|${space.eid}|${what}|${monthOf(now)}|${owner}`,
+            needs: true,
           })
         }
       }

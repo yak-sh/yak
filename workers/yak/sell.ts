@@ -111,7 +111,7 @@ import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
 import { priced, type Product, syncTerm } from '@yaks/platform/sales'
 import { boughtCopy, paidTwice, renew } from '@yaks/platform/purchases'
-import { recordUpdate } from './build-door.ts'
+import { recordEvent } from './build-door.ts'
 import { heard as told } from './owner-news.ts'
 import * as news from '@yaks/platform/owner-news'
 import { Stale } from '@yaks/graph/errors'
@@ -1080,11 +1080,12 @@ let toldTwice = async (env: Env, dir: Directory, maker: Space, sale: Paid) => {
     provider: name,
   })
   for (let to of owners) {
-    await recordUpdate(env, maker.eid, {
+    await recordEvent(env, maker.eid, {
       ...said,
       to,
       about: sale.tags.purchase,
       id: `${id}|${to}`,
+      needs: true,
     })
   }
 }

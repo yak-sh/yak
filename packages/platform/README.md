@@ -720,6 +720,10 @@ its callers use. Three documents only point at another package's words:
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
   batch on the Operator's own model and keep its letters with what each Operator
   was told
+- `operator-event`: what happened in a space, told to its Operator as input,
+  never an Update (`happened`): a line that waits in the conversation of whoever
+  it concerns, or, where it may need them (`needs`), a turn that decides whether
+  they hear of it
 - `platform-news`: what yaks.app changed that bears on one space's apps, told to
   that space: `newsBrief` for its Operator on the `platform` channel,
   `newsBlock` for the next write of its connected agent, and `newsDoor`, the

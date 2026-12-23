@@ -333,9 +333,9 @@ export let spaceArrived = async (
 /**
  * A stranger's text to a line connected from someone's own account, in a
  * space with nothing to sign up for: kept with the line's texts
- * (`controlText`), and told to each of the space's owners in their Updates
- * and the way they chose to be alerted (operator-alerts.ts `alert`), once
- * however often its provider brings it. Nobody answers it, since its sender,
+ * (`controlText`), and told to the Operator of each of the space's owners
+ * (build-door.ts `tell`), who hears of it from the Operator, once however
+ * often its provider brings it. Nobody answers it, since its sender,
  * known only by a number scoped to the line, may be the line's owner or
  * someone writing to them, and it counts against the space's budget as any
  * text that arrives does.
@@ -353,7 +353,7 @@ export let ownersTold = async (
       to: owner,
       subject: `Text to ${shown(arrival.to) || arrival.to} from ${from}`,
       words: arrival.text,
-      by: space.eid,
+      heard: true,
       id: `text|${arrival.via}:${arrival.id}|${owner}`,
     })
   }

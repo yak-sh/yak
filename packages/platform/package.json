@@ -44,6 +44,7 @@
     "./names": "./names.ts",
     "./platform-credentials": "./platform-credentials.ts",
     "./platform-news": "./platform-news.ts",
+    "./operator-event": "./operator-event.ts",
     "./provider-credits": "./provider-credits.ts",
     "./store-wake": "./store-wake.ts",
     "./store-listing": "./store-listing.ts",

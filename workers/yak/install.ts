@@ -45,7 +45,7 @@ import { referred } from './arrival.ts'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeName } from '@yaks/platform/names'
 import { wake } from './used.ts'
-import { recordUpdate } from './build-door.ts'
+import { recordEvent } from './build-door.ts'
 
 export { INSTALL as PATH, installAt as at } from '@yaks/platform/routes'
 
@@ -175,7 +175,7 @@ let onOffer = (offer: Offered | null) =>
     ? offer
     : null
 
-// Ask the maker's owners, in their Updates, to refund a copy that cannot be
+// Have the maker's Operator ask its owners to refund a copy that cannot be
 // made. Opening the return address again tells them nothing new.
 let refundDue = async (
   env: Env,
@@ -187,7 +187,7 @@ let refundDue = async (
 ) => {
   await Promise.all(
     (await dir.owners(maker)).map((owner) =>
-      recordUpdate(env, maker.eid, {
+      recordEvent(env, maker.eid, {
         to: owner,
         subject: `${buyer} is due a refund`,
         words: `${buyer} paid for a copy of ${what}, and it could not be ` +
@@ -195,6 +195,7 @@ let refundDue = async (
           'them in your Stripe dashboard, and cancel the subscription if ' +
           `they started one. The checkout is ${checkout}.`,
         id: `refund-due|${checkout}|${owner}`,
+        needs: true,
       })
     ),
   )

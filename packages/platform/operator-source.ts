@@ -103,6 +103,7 @@ export let SYSTEM_CHANNELS = new Set([
   'app',
   'fixed',
   'platform',
+  'event',
   'operator-handoff',
   'decision',
   'thread',

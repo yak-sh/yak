@@ -488,9 +488,8 @@ export let capNotice = (space: MeteredSpace, now: Date, env: Host = {}) => {
   }
 }
 
-// Each line told to the space's owners, in their Updates and the way each
-// chose to be alerted (build-door.ts `tell`, which reports its own
-// failures).
+// Each line told to the space's Operator for each of its owners, whom it
+// tells or asks (build-door.ts `tell`, which reports its own failures).
 let capsTold = async (
   env: Env,
   dir: Dir,
@@ -506,12 +505,13 @@ let capsTold = async (
         to: owner,
         words: notice.words,
         id: notice.id(owner),
+        needs: true,
       })
     }
   }
 }
 
-// Each limit a space has reached, told to its owners in their Updates, and
+// Each limit a space has reached, told to its Operator for its owners, and
 // marked on the space once it has been (@yaks/platform/limit-notices).
 let limitsTold = async (
   env: Env,
@@ -519,12 +519,12 @@ let limitsTold = async (
   read: Read<Space | MeteredSpace>[],
   now: Date,
 ) => {
-  let { recordUpdate } = await import('./build-door.ts')
+  let { recordEvent } = await import('./build-door.ts')
   let marks = await tellLimits(read, {
     now,
     env,
     owners: (space) => dir.owners(space),
-    tell: (space, telling) => recordUpdate(env, space.eid, telling),
+    tell: (space, telling) => recordEvent(env, space.eid, telling),
     failed: (e, space) =>
       caught(e, { request: 'tell limits', space: space.slug }),
   })

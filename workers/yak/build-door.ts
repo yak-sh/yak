@@ -25,7 +25,7 @@ import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { rejected } from '@yaks/tools/arguments'
-import type { Telling } from '@yaks/platform/operator-updates'
+import type { Happened } from '@yaks/platform/operator-event'
 
 /** What a socket remembers about itself across a hibernation: who is on the
  * other end, and which space they opened it in. The attachment is the only
@@ -533,25 +533,30 @@ export let resultDoor = async (
   return response.json()
 }
 
-/** Tell a space's people something, through its Operator's store: the
- * kernel's to bring (build.ts `/operator/tell`), for nobody in particular.
- * A failure is reported, and never fails what it tells of. */
+/** Tell a space's Operator what happened there, as input for the people it
+ * concerns (@yaks/platform/operator-event): the kernel's to bring (build.ts
+ * `/operator/tell`). A failure is reported, and never fails what it tells
+ * of. */
 export let tell = async (
   env: Env,
   space: Pick<Space, 'eid' | 'slug'>,
-  telling: Telling,
+  telling: Happened,
 ) => {
   try {
-    await recordUpdate(env, space.eid, telling)
+    await recordEvent(env, space.eid, telling)
   } catch (e) {
     caught(e, { request: 'operator tell', space: space.slug })
   }
 }
 
-/** Store an Update, surfacing delivery errors to a caller that retries. What
+/** {@link tell}, surfacing delivery errors to a caller that retries. What
  * a bot did (@yaks/platform/bots `seenBy`), told to everyone in the space, is
  * told to nobody: people never see a bot join, leave or change anything. */
-export let recordUpdate = async (env: Env, space: string, telling: Telling) => {
+export let recordEvent = async (
+  env: Env,
+  space: string,
+  telling: Happened,
+) => {
   if (telling.to == space && telling.by && telling.by != space) {
     let [{ directory, fetch }, { bound }] = await Promise.all([
       import('./directory.ts'),

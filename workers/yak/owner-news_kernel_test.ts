@@ -1,6 +1,6 @@
 // yaks.app's owners hear of people: a sign-up, an invitation sent and one
 // accepted, a friend asked and one accepted, a plan paid for, renewed and
-// ended (owner-news.ts), each in the `yak` space's Updates; and of a bot
+// ended (owner-news.ts), each told to the `yak` space's Operator; and of a bot
 // account, nothing.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -19,16 +19,15 @@ import {
   WEBHOOK_SECRET,
 } from './probe.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
-import { talkPath } from '@yaks/platform/routes'
+import { events } from './operator-event-probe.ts'
 
 let k = await kernel()
 let heard = async (k: Kernel) => {
   let platform = (await k.dir.platform())!
   await k.deliveries()
-  let r = await k.at(k.host, talkPath('updates', platform.slug), {
-    headers: { cookie: k.owner.cookie },
-  })
-  return await r.text()
+  let { lines, updates } = await events(k, platform.eid, k.owner.person)
+  assertEquals(updates, [])
+  return lines.join('\n')
 }
 let tool = (p: { cookie: string }, name: string, args = {}) =>
   connector(k, p.cookie).tool(name, args)
