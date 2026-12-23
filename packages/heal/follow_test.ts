@@ -1381,7 +1381,7 @@ test('a held history read does not delay a new open bug’s task', async () => {
       return watch
     },
     wait: (ms) =>
-      ms == 1000
+      ms <= 1000
         ? Promise.resolve()
         : new Promise<void>((resolve) =>
           stop.signal.addEventListener('abort', () => resolve(), { once: true })

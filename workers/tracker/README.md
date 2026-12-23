@@ -125,8 +125,11 @@ nothing. A space's alarm publishes its bug tag and whether it holds any bugs
 after draining writes, and keeps the acknowledged tag in `server_meta`. Failed
 publication leaves it owed for the alarm's next attempt, including after
 hibernation. The platform includes its own current bug tag as it answers the
-feed. Thus the heal follower asks one object every 30 seconds, then reads only
-the trackers whose bugs moved.
+feed. A WebSocket upgrade at the same address, under the same ticket, follows
+the feed: the object sends `{"changed":true}` as the index moves, publishing the
+platform's own tag on its alarm while anybody follows, and the follower reads
+the feed then. Thus the heal follower asks one object as it hears and every 30
+seconds, then reads only the trackers whose bugs moved.
 
 `GET /bugs?query=<bug-query>&limit=50&app=<global-eid>` returns bug bundles,
 filtered and ordered before its 1–100 limit. Without `query` it includes all bug

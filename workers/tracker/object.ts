@@ -119,6 +119,8 @@ export type Settings = {
 } & Mailbox
 
 let TRACE_READY = 'trace-archetypes-v2'
+// The tag of the sockets that follow the change feed.
+let FOLLOWING = 'changes'
 let ddl = schema(vocab, options.derived)
 // The tracker follows its vocabulary through its print, as the box and every
 // yaks.app store do (@yaks/sqlite `follow`): its storage's own, with nothing
@@ -474,12 +476,29 @@ export class Tracker extends Durable {
       this.ctx.storage,
       async () => [platform, ...await this.#scopes()],
     )
+  // Every move of the index is told to the sockets following it, which read
+  // the feed then. One that cannot be told finds the move at its next poll.
+  #move = async (scope: string, tag?: string, populated?: boolean) => {
+    if (!await this.#changes().move(scope, tag, populated)) return
+    for (let ws of this.ctx.getWebSockets(FOLLOWING)) {
+      try {
+        ws.send('{"changed":true}')
+      } catch { /* closing; its follower connects again */ }
+    }
+  }
   // The bug tag is committed with the graph. Until acknowledged here it owes
   // publication on the alarm, including after a restart or failed RPC.
   #publish = async () => {
-    if (this.scope == platform || !this.env.TRACKERS || !this.tracker) {
+    if (!this.tracker) return null
+    if (this.scope == platform) {
+      // The feed reads the platform's own tag as it answers, so its moves are
+      // written ahead of a read only for somebody to hear them.
+      if (this.ctx.getWebSockets(FOLLOWING).length) {
+        await this.#move(platform, this.tracker.tag())
+      }
       return null
     }
+    if (!this.env.TRACKERS) return null
     let tag = this.tracker.tag(), kept = this.#traceMeta()
     if (
       kept.get('scope-published') == tag && kept.get('scope-populated') != null
@@ -512,13 +531,13 @@ export class Tracker extends Durable {
   }
   changed = (scope: string, tag: string, populated?: boolean): Promise<void> =>
     this.scope == platform
-      ? this.#changes().move(scope, tag, populated)
+      ? this.#move(scope, tag, populated)
       : Promise.resolve()
   // Reached only by the Worker, never HTTP: a space tracker it routed to
   // joins the platform's list of them (`/scopes`), once.
   enroll = async (scope: string): Promise<void> => {
     if (this.scope != platform || scope == platform) return
-    await this.#changes().move(scope)
+    await this.#move(scope)
   }
   // Reached only by the platform tracker's `bug_settle`, never HTTP.
   settle = (
@@ -698,8 +717,15 @@ export class Tracker extends Durable {
           return json({ error: 'platform only' }, 403)
         }
         if (request.method != 'GET') return json({ error: 'read only' }, 405)
+        if (request.headers.get('upgrade')?.toLowerCase() == 'websocket') {
+          await this.open()
+          return this.accept(request, undefined, undefined, {
+            tags: [FOLLOWING],
+            opened: () => {},
+          })
+        }
         let tracker = await this.boot()
-        await this.#changes().move(platform, tracker.tag())
+        await this.#move(platform, tracker.tag())
         let held = request.headers.get('if-none-match')
         let answer = await this.#changes().read(held)
         let unchanged = held?.replace(/^W\//, '') == answer.tag

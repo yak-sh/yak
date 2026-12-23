@@ -147,6 +147,75 @@ test('idle trackers share one feed read per interval, and only moved scopes read
   }
 })
 
+test('a move the tracker tells of is read at once, one heard during a read included', async () => {
+  let time = clock(), revision = 0, feeds = 0, tell = () => {}
+  let gate: Promise<void> | undefined
+  let doors: Doors = {
+    changes: async () => {
+      feeds++
+      let tag = String(revision)
+      await gate
+      return { ok: true, tag, value: { scopes: [{ scope: platform, tag }] } }
+    },
+    bugs: () => Promise.resolve({ ok: true, value: [], tag: 'bugs' }),
+    mark: () => Promise.resolve(),
+    follow: (heard, signal) => {
+      tell = heard
+      return new Promise((done) =>
+        signal.addEventListener('abort', () => done())
+      )
+    },
+  }
+  let feed = changes(doors, { clock: time })
+  let open = poll({}, '.bug', {
+    doors,
+    version: feed.version,
+    moved: feed.subscribe,
+    clock: time,
+  })
+  try {
+    await heard(open)
+    equal(feeds, 1)
+    revision++
+    let done = heard(open)
+    tell()
+    await done
+    equal([feeds, await feed.version()], [2, '1'])
+    let held = Promise.withResolvers<void>()
+    gate = held.promise
+    let first = heard(open)
+    tell()
+    await Promise.resolve()
+    revision++
+    tell()
+    gate = undefined
+    held.resolve()
+    await first
+    await heard(open)
+    equal(await feed.version(), '2')
+  } finally {
+    open.close()
+    feed.close()
+  }
+})
+
+test('a line that ends is opened again, and one down for long is reported once', async () => {
+  let time = clock(), opened = 0, reports: unknown[] = []
+  let feed = changes({
+    bugs: () => Promise.resolve({ ok: true, value: [] }),
+    mark: () => Promise.resolve(),
+    follow: () => {
+      opened++
+      return Promise.reject(Error('closed'))
+    },
+  }, { clock: time, report: (error) => reports.push(error) })
+  await time.advance(1000)
+  equal(opened, 2)
+  for (let i = 0; i < 20; i++) await time.advance(30_000)
+  equal(reports.length, 1)
+  feed.close()
+})
+
 test('a failed scope read retries the same feed version before acknowledging it', async () => {
   let time = clock(), reads = 0
   let open = poll({}, '.bug', {

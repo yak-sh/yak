@@ -9,10 +9,12 @@
 // `using`, so the run is started the way any is: by whatever answers a
 // `using` (@yaks/spawn for a command-line provider).
 //
-// One helper is at work at a time, and it takes everything waiting, so a
-// storm of bugs is one helper's batch. Knocks that come while it works wait
-// for its `exit`, which asks again, and the helper is over from then on, so
-// nothing it was told of wakes it again. Two workers racing to start one read the
+// A helper takes everything waiting, so a storm of bugs is one helper's
+// batch. Knocks that come while one works wait for its `exit`, which asks
+// again, and the helper is over from then on, so nothing it was told of wakes
+// it again. A letter has somebody waiting on its answer, so it never waits
+// behind a helper at work: another starts on the letters alone, while fewer
+// than {@link MOST} are at work. Two workers racing to start one read the
 // same waiting knocks, and the guard on each knock's `notified` lets one
 // write through.
 //
@@ -71,6 +73,10 @@ export let LIMIT = 30 * 60_000
 /** How long a helper may say nothing, its transcript gaining no entry, before
  * the next routine item stops it and starts another (ms). */
 export let QUIET = 5 * 60_000
+
+/** The most helpers of one project at work at once, all but the first of them
+ * on letters. */
+export let MOST = 4
 
 /** How long a helper may wait for an account with room before what it took,
  * and what waits behind it, goes back to the operator (ms). */
@@ -277,19 +283,19 @@ let release = (g: G, items: Bundle[]) =>
     { trusted: true },
   )
 
-// Whether a helper is at work for the project. One owed a turn nothing has
+// How many helpers are at work for the project. One owed a turn nothing has
 // begun, its first or any after, waits for an account with room (./react.ts
 // `ROOM_WAIT`) and keeps what it took for up to `ROOM`. One that waited that
 // long, said nothing for `quiet`, or has worked past the limit, is asked
 // to stop and handed up with its last words, and does not count: what waits
 // behind it would otherwise wait for good.
-let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
+let atWork = async (g: G, project: Eid, o: Opts): Promise<number> => {
   let now = (o.now ?? Date.now)()
   let limit = o.limit ?? LIMIT, quiet = o.quiet ?? QUIET
   let since = (b: Bundle | undefined) =>
     now - Date.parse(str(comp(b, 'created').at))
   let min = (ms: number) => Math.round(ms / 60_000)
-  let busy = false
+  let busy = 0
   for (let b of await going(g, project)) {
     let waits = !b.process && comp(b, SESSION).status == 'pending'
     let ms = waits ? undefined : await worked(g, b.entity.eid, now)
@@ -300,15 +306,16 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
         ? !(since(last) >= ROOM)
         : ms == null || !over && since(last) < quiet
     ) {
-      busy = true
+      busy++
       continue
     }
     // Given back first: its ending then has nothing of theirs to tell.
     let gave = await giveBack(g, b.entity.eid)
-    // Nothing is left to start another on, and it would wait on the same plans.
+    // Nothing is left to start another on, a letter included, and it would wait
+    // on the same plans.
     if (waits) {
       await release(g, await waiting(g, project))
-      busy = true
+      busy = Infinity
     }
     // The mark stops a process; the entry stops a native transcript, whose
     // next step would otherwise go on with the items given back.
@@ -357,9 +364,9 @@ let brief = (g: G, home: Bundle, owed: Owed[]): string => {
   ].join('\n\n')
 }
 
-/** Start the project's helper on everything waiting for it, unless one is at
- * work or nothing waits. A project whose helper has no model selection gives
- * what waits back to its operator. */
+/** Start the project's helper on everything waiting for it, or on the letters
+ * alone where one is at work already. A project whose helper has no model
+ * selection gives what waits back to its operator. */
 export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
   // Read what waits before asking who is at work: two workers that both find
   // nobody at work then hold a knock in common, and its guard lets one write.
@@ -376,7 +383,9 @@ export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
     await release(g, knocks)
     return
   }
-  if (await atWork(g, project, o)) return
+  let busy = await atWork(g, project, o)
+  if (busy) knocks = busy < MOST ? knocks.filter((b) => b.mail) : []
+  if (!knocks.length) return
   let owed = await owing(g, knocks)
   let session = mint()
   let by = persona ? { by: str(persona) } : {}

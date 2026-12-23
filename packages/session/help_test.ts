@@ -30,7 +30,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
-import { help, LIMIT, QUIET, ROOM } from './help.ts'
+import { help, LIMIT, MOST, QUIET, ROOM } from './help.ts'
 import { hear } from './listen.ts'
 import { reported, targets, watch } from './watch.ts'
 import { runs } from './tools.ts'
@@ -292,6 +292,18 @@ test('a storm is one helper’s batch, and what comes while it works waits for i
     ['bug d', 'bug e'],
   ])
   equal(await o.heard(), [])
+})
+
+test('a letter starts a helper of its own beside one at work, up to the most', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  await o.knock('bug b')
+  let letters = Array.from({ length: MOST }, (_, i) => `feedback ${i}`)
+  for (let title of letters) await o.letter('a@example.com', title)
+  equal((await o.helpers()).map((h) => h.told), [
+    ['bug a'],
+    ...letters.slice(0, MOST - 1).map((title) => [title]),
+  ])
 })
 
 test('a native helper’s ending is its exit: what came while it worked starts the next', async () => {

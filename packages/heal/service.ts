@@ -199,6 +199,7 @@ export let service = async (
     : undefined
   let feed = thread && changes(thread, {
     every: options.every && Math.min(options.every, 30_000),
+    report: (error) => void report(error, 'tracker line'),
   })
   let list = options.spaces ?? feed?.scopes ?? (() => listed(options.remote!))
   let urls = () => [
@@ -306,6 +307,7 @@ export let service = async (
           doors: thread,
           version: feed?.version,
           empty: feed?.empty,
+          moved: feed?.subscribe,
         })
         : track(url, {
           // A refused mark is the tracker refusing heal's own write: an
@@ -514,11 +516,12 @@ export let service = async (
         if (once) await history
       }
       if (signal.aborted) return
-      // A flood of hits changes the answer constantly: a second's floor.
+      // A flood of hits changes the answer constantly, so passes begin at
+      // least a second apart; news after a quiet spell starts one at once.
       let wait = options.wait ?? sleep
       await Promise.race([
         wait(every, signal),
-        moved.then(() => wait(1000, signal)),
+        moved.then(() => wait(Math.max(0, 1000 - (now() - began)), signal)),
       ])
     } while (!signal.aborted)
   } finally {

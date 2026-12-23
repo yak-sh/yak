@@ -2085,11 +2085,13 @@ under an outside CLI. It carries no `spawned` link, so its ending is told by
 this rule and not delivered to the operator as a child's. How each kind of item
 is handled is the persona's to say.
 
-One helper is at work at a time, and it takes everything waiting, so a storm of
-bugs is one helper's batch. What arrives while it works waits for its end, which
-asks again: a managed helper's `exit`, or a native one's transcript settling,
-failing or stopping. Two workers that race to start one hold a waiting item in
-common, and the guard on its `notified` lets one write through.
+A helper takes everything waiting, so a storm of bugs is one helper's batch. A
+knock that arrives while one works waits for its end; a letter has somebody
+waiting on its answer, so it starts another helper on the letters alone, up to
+four at work. A helper's end asks again: a managed helper's `exit`, or a native
+one's transcript settling, failing or stopping. Two workers that race to start
+one hold a waiting item in common, and the guard on its `notified` lets one
+write through.
 
 A helper hands up what needs the operator's judgment or a person with
 `yak session handup <id> "<one line>"` (`session_handup`): a knock at the

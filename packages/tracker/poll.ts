@@ -53,6 +53,9 @@ export type Polled = {
 export type Doors = {
   /** scopes whose bugs moved since the held tag, through the platform */
   changes?: (tag?: string, signal?: AbortSignal) => Promise<Read>
+  /** hear each move of that feed until the line is over, which rejects, or
+   * `signal` (./follow.ts) */
+  follow?: (heard: () => void, signal: AbortSignal) => Promise<void>
   /** a page of the bugs `params` asks for (`limit`, `query`), or that
    * nothing moved since `tag` */
   bugs: (
@@ -100,6 +103,8 @@ export type PollOpts = {
   /** Whether that feed says this scope holds no bug at all, open or closed:
    * its answer is then none, with no read. */
   empty?: (scope?: string) => Promise<boolean>
+  /** Hear that feed move, which polls at once. */
+  moved?: (fn: () => void) => () => void
   /** time between polls, in ms (default 30000) */
   every?: number
   /** how long one page of a poll may take before the poll counts as failed,
@@ -352,8 +357,14 @@ export let poll = (
     }
     for (let fn of listeners) fn(value)
   }
-  // A wait that the time or a close ends, whichever comes first, leaving no
-  // listener behind it on a poll that runs for days.
+  // A move heard during a pass is owed another.
+  let due = false, wake = () => {}
+  let off = opts.moved?.(() => {
+    due = true
+    wake()
+  })
+  // A wait that the time, a move or a close ends, whichever comes first,
+  // leaving no listener behind it on a poll that runs for days.
   let wait = (ms: number) =>
     new Promise<void>((done) => {
       let end = () => {
@@ -363,11 +374,13 @@ export let poll = (
       }
       let cancel = clock.after(ms, end)
       stop.signal.addEventListener('abort', end, { once: true })
+      wake = end
     })
   ;(async () => {
     while (!stop.signal.aborted) {
+      due = false
       await pass()
-      if (!stop.signal.aborted) await wait(every)
+      if (!stop.signal.aborted && !due) await wait(every)
     }
   })()
   return {
@@ -384,6 +397,7 @@ export let poll = (
     },
     close: () => {
       stop.abort()
+      off?.()
       watched.close()
       thread?.close()
     },

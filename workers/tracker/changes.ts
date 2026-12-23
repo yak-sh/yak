@@ -78,12 +78,14 @@ export let directory = (kept: Kept, scopes: () => Promise<string[]>) => {
   }
   return {
     read: (since?: string | null) => serial((held) => changes(held, since)),
+    /** Whether this moved the index: news to whoever follows it. */
     move: (scope: string, tag?: string, populated?: boolean) =>
       serial(async (was) => {
         let next = moved(was, scope, tag, populated)
-        if (next == was) return
+        if (next == was) return false
         await kept.put('scope-changes', next)
         held = next
+        return true
       }),
   }
 }

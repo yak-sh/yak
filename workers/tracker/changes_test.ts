@@ -2,16 +2,25 @@ import { equal, test, throws } from '@yaks/testing'
 import { changes, directory, type Index, index, moved } from './changes.ts'
 import { type State, Tracker } from './object.ts'
 import { platform } from './core.ts'
+import type { Wire } from '@yaks/durable-object'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { sign } from './auth.ts'
 import { everywhere } from '@yaks/tracker/everywhere'
 
 let secret = 'scratch', scope = '00000000-0000-4000-8000-000000000001'
+// A socket following the platform's feed, and what it was told.
+let told: string[] = []
+let line: Wire = {
+  readyState: 1,
+  send: (data) => void told.push(data),
+  serializeAttachment: () => {},
+  deserializeAttachment: () => null,
+}
 let state = (name: string): State => {
   let kept = new Map<string, unknown>()
   return {
     id: { name },
-    getWebSockets: () => [],
+    getWebSockets: (tag) => name == platform && tag == 'changes' ? [line] : [],
     acceptWebSocket: () => {},
     storage: {
       ...durable(),
@@ -111,6 +120,23 @@ test('the signed change feed hears alarm writes and retries unacknowledged publi
   await target.alarm()
   equal((await ask(held)).status, 200)
   equal(changed.length, published + 2)
+})
+
+test('a follower is told of each move, the platform’s own on its alarm, and of nothing else', async () => {
+  await ask()
+  told.length = 0
+  await authority.changed(scope, 'told')
+  equal(told, ['{"changed":true}'])
+  await authority.changed(scope, 'told')
+  await authority.alarm()
+  equal(told.length, 1)
+  await (await authority.boot()).graph.apply([{
+    entity: { eid: crypto.randomUUID() },
+    bug: { fault: 'platform' },
+    doc: { title: 'Platform' },
+  }], { trusted: true })
+  await authority.alarm()
+  equal(told.length, 2)
 })
 
 test('scope changes resume from old tags and survive duplicates and unknown eras', () => {

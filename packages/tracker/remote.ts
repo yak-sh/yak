@@ -132,14 +132,13 @@ let answered = (response: Response) =>
     { error?: string; retried?: number; dropped?: number } | null
   >
 
-export let request = async (
+/** Where the Worker answers `path`, or `Misconfigured` where this side has no
+ * address or secret to ask with. */
+export let address = (
   remote: Remote,
   path: string,
   params: URLSearchParams,
-  init: RequestInit = {},
-  go: typeof fetch = fetch,
-  clock: Clock = system,
-): Promise<Response> => {
+): URL => {
   if (!remote.url) throw new Misconfigured('Remote tracker is not configured')
   if (!remote.secret) {
     throw new Misconfigured('Remote tracker secret is unavailable')
@@ -165,6 +164,19 @@ export let request = async (
     ...params.has('scope') ? [] : [['scope', scope]],
   ]).toString()
   url.hash = ''
+  return url
+}
+
+export let request = async (
+  remote: Remote,
+  path: string,
+  params: URLSearchParams,
+  init: RequestInit = {},
+  go: typeof fetch = fetch,
+  clock: Clock = system,
+): Promise<Response> => {
+  let url = address(remote, path, params)
+  let scope = params.get('scope') ?? 'platform'
   let claims = {
     scope: scope == 'platform' ? platform : scope,
     person: 'box-tracker',
@@ -185,7 +197,7 @@ export let request = async (
       headers = new Headers(init.headers)
       headers.set(
         'authorization',
-        `Bearer ${await sign({ ...claims, exp }, remote.secret)}`,
+        `Bearer ${await sign({ ...claims, exp }, remote.secret!)}`,
       )
     }
     let left = until - clock.now()

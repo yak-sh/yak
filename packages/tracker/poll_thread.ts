@@ -1,6 +1,8 @@
 // Only the poll's signed network doors run here. Graph reconciliation stays on
 // its host; signing, fetch, body reads and attempt deadlines share no event
-// loop with its SQL/effect work.
+// loop with its SQL/effect work. The change feed's line (./follow.ts) stays on
+// the host, which is who acts on it.
+import { follow } from './follow.ts'
 import type { Doors } from './poll.ts'
 import type { Remote } from './remote.ts'
 import type { Read } from './routes.ts'
@@ -118,6 +120,7 @@ export let pollThread = (remote: Remote): Doors & { close: () => void } => {
     bugs: (params, signal, tag) =>
       ask({ params: params.toString(), tag }, signal) as Promise<Read>,
     mark: (bug, name, said, scope) => ask({ bug, name, said, scope }),
+    follow: follow(remote),
     close: () => {
       closed = true
       fail(new Error('Remote tracker poll is closed'))

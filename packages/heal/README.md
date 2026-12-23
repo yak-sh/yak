@@ -94,30 +94,30 @@ The `@yaks/heal/service` **follower** follows the open bugs (`.bug.status=open`)
 of the configured tracker graphs through a headless
 [client](../client/README.md) subscription on `/ws`, and of the platform tracker
 on yaks.app, when `remote` names it, and of each space's tracker it lists
-(`/changes`, one shared conditional read every 30 seconds), through
-[tracker](../tracker/README.md)'s polled `./poll` watch, the space trackers'
-polls sharing one thread, so an answer costs what its open bugs cost, never
-every bug ever filed. A **pass** reconciles the bugs of each followed tracker in
-turn: every open bug in a periodic pass, or only the bugs whose answer moved. A
-bug that left an answer was resolved or archived, and the pass reads it from
-that tracker by id with its marks; a periodic pass also reads by id what the
-box's open work is about (`about` edges from tasks neither completed nor
-cancelled, leaving out what the box itself describes, such as a letter or a
-session), so a bug closed while no pass heard it, before a restart say, still
-closes its work. The platform's bugs reach people, so each pass takes them
-first, then each space's, then the box's. A bug no fixer has had since it opened
-takes a slot before one that has, and those take turns by whose last fixer start
-or prompt was longest ago, so a fixer that fails again, or wakes at each deploy,
-never keeps the rest waiting. After a restart no other tracker's bug takes a
-fixer slot until the platform's first poll settles (answered or failed, within a
-minute). The Worker has no page, so their tasks link the bug's page on the first
-configured tracker web (`/?.bug&side=yaks.app&bug=<eid>`), or with none name
-`yak bug show <eid> --source yaks.app`. Its marks carry no precondition. The
-tracker web role serves that query independently of intake. One process holds
-the `@yaks/heal` service lease: the subscription and the serial fixer decisions
-are a continuing duty, rather than work owed by a box commit to the effects
-pool. Serve that role beside the box's other worker roles, for example
-`yak work --roles effects,@yaks/heal`.
+(`/changes`, one shared conditional read as the tracker says it moved, and every
+30 seconds), through [tracker](../tracker/README.md)'s polled `./poll` watch,
+the space trackers' polls sharing one thread, so an answer costs what its open
+bugs cost, never every bug ever filed. A **pass** reconciles the bugs of each
+followed tracker in turn: every open bug in a periodic pass, or only the bugs
+whose answer moved. A bug that left an answer was resolved or archived, and the
+pass reads it from that tracker by id with its marks; a periodic pass also reads
+by id what the box's open work is about (`about` edges from tasks neither
+completed nor cancelled, leaving out what the box itself describes, such as a
+letter or a session), so a bug closed while no pass heard it, before a restart
+say, still closes its work. The platform's bugs reach people, so each pass takes
+them first, then each space's, then the box's. A bug no fixer has had since it
+opened takes a slot before one that has, and those take turns by whose last
+fixer start or prompt was longest ago, so a fixer that fails again, or wakes at
+each deploy, never keeps the rest waiting. After a restart no other tracker's
+bug takes a fixer slot until the platform's first poll settles (answered or
+failed, within a minute). The Worker has no page, so their tasks link the bug's
+page on the first configured tracker web (`/?.bug&side=yaks.app&bug=<eid>`), or
+with none name `yak bug show <eid> --source yaks.app`. Its marks carry no
+precondition. The tracker web role serves that query independently of intake.
+One process holds the `@yaks/heal` service lease: the subscription and the
+serial fixer decisions are a continuing duty, rather than work owed by a box
+commit to the effects pool. Serve that role beside the box's other worker roles,
+for example `yak work --roles effects,@yaks/heal`.
 
 For a bug without a task, one apply writes the task, its `about` edge and, when
 the gates allow it, the fixer request. A bug whose opening names the session
@@ -312,15 +312,16 @@ service.
 
 `trackers` names base URLs of tracker graphs, not database files or config
 paths. `remote` is the platform tracker Worker, the same `{url, secret}` as
-@yaks/tracker's own `remote`, polled every 30 seconds at most. With neither, the
-follower has nothing to do. `project` is an id or a name. `effort` is what each
-fixer asks of the native default. `cap` defaults to 2; `cooldown` defaults to
-1800000 ms; a changed tracker answer starts a pass within a second, and `every`
-(default 60000 ms) re-checks the gates and task marks when nothing changed.
-`cli` is the command line a fixer runs the tracker's tools with (default `yak`):
-on a box whose tracker keeps a config of its own, `yak --config` naming it.
-Every key is optional. With `nofix` on the home project, bugs still get tasks,
-but no fixer is requested. A host running without duties runs no follower.
+@yaks/tracker's own `remote`, read as it says its bugs moved and every 30
+seconds at most. With neither, the follower has nothing to do. `project` is an
+id or a name. `effort` is what each fixer asks of the native default. `cap`
+defaults to 2; `cooldown` defaults to 1800000 ms; a changed tracker answer
+starts a pass within a second, and `every` (default 60000 ms) re-checks the
+gates and task marks when nothing changed. `cli` is the command line a fixer
+runs the tracker's tools with (default `yak`): on a box whose tracker keeps a
+config of its own, `yak --config` naming it. Every key is optional. With `nofix`
+on the home project, bugs still get tasks, but no fixer is requested. A host
+running without duties runs no follower.
 
 ## Exports
 

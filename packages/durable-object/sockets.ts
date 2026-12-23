@@ -69,8 +69,9 @@ export type Wire = {
 export type Hibernation = {
   /** hand a socket to the runtime, so it outlives this object's memory */
   acceptWebSocket(ws: Wire, tags?: string[]): void
-  /** every socket this object is serving, hibernated or not */
-  getWebSockets(): Wire[]
+  /** every socket this object is serving, hibernated or not, or those
+   * accepted under `tag` */
+  getWebSockets(tag?: string): Wire[]
   /** the object's storage, used when watches or delivery state exceed 2 KB */
   storage: DurableStorage
   /** Keep an asynchronous transport delivery alive after its entry answers. */
