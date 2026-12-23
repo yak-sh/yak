@@ -1322,8 +1322,8 @@
         "work": {
           "$id": "urn:uuid:0efe6548-e0fb-4137-80fd-6cf05db75f9a",
           "type": "string",
-          "enum": ["code", "design"],
-          "description": "the routing policy for work that names a grade. Design includes planning, strategy, UI, and prose for a person. Code is the default"
+          "enum": ["code", "design", "security"],
+          "description": "the routing policy for work that names a grade. Design includes planning, strategy, UI, and prose for a person; security is audits and security fixes, on a model that accepts them (`model.work`). Code is the default"
         },
         "provider": {
           "$id": "urn:uuid:2bcaebd8-f529-46d6-af63-f85a773a1617",

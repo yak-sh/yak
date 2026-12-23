@@ -289,6 +289,21 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   ])
   await g.apply([{ entity: { eid: cap }, rate_limit: { used: 100 } }])
   assertEquals(await spawn({ work: 'design' }), [claude, model('opus-5-5')])
+  // Security goes only to a model whose row takes it, never the newest by default.
+  await assertRejects(
+    () => spawn({ work: 'security' }),
+    Error,
+    'No subscription has verified room',
+  )
+  await g.apply([{
+    entity: { eid: model('opus-5') },
+    model: { work: ['code', 'design', 'security'] },
+  }])
+  assertEquals(await spawn({ work: 'security' }), [claude, model('opus-5')])
+  assertEquals(await spawn({ provider: claude, work: 'security' }), [
+    claude,
+    model('opus-5'),
+  ])
   // A named provider runs its newest model of the grade.
   assertEquals(await spawn({ provider: claude }), [
     claude,

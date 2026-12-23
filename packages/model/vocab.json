@@ -88,11 +88,12 @@
             "type": "string",
             "enum": [
               "design",
-              "code"
+              "code",
+              "security"
             ]
           },
           "uniqueItems": true,
-          "description": "the kinds of agent work a spawn routes to it: `design` (design, planning, strategy, UI and prose a person reads) and `code` (every other change); every kind where it names none"
+          "description": "the kinds of agent work a spawn routes to it: `design` (design, planning, strategy, UI and prose a person reads), `security` (audits and security fixes) and `code` (every other change); every kind where it names none"
         },
         "fallback": {
           "$id": "urn:uuid:6ff4319e-b1ef-40a8-a18a-3750b0c4d245",
@@ -217,6 +218,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "the most tokens a request carries before its transcript is compacted, where a long window costs more than a summary saves; 500,000 where neither this row nor its provider's names one (@yaks/session COMPACT_AT)"
+        },
+        "work": {
+          "$id": "urn:uuid:0e0e2247-e7fa-491e-bef5-ab4288d82755",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["design", "code", "security"]
+          },
+          "uniqueItems": true,
+          "description": "the kinds of agent work it takes, as `provider.work` names them; one that names none takes every kind but `security`, which goes only to a model that names it, since many refuse it"
         },
         "offered": {
           "$id": "urn:uuid:ae398525-8505-4c8a-a42f-879b55352865",

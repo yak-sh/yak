@@ -552,7 +552,9 @@ export let runs = (
         }
         // Work names a grade, and the provider runs its newest model of it;
         // a provider that grades none of its models runs its own default.
-        if (!model) model = (await graded(graph, provider, grade))?.model ?? ''
+        if (!model) {
+          model = (await graded(graph, provider, grade, work))?.model ?? ''
+        }
         let alerts = await spendAlerts(graph, session, who(call), args)
         await graph.apply(
           signed([

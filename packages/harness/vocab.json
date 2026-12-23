@@ -257,8 +257,8 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["code", "design"],
-          "description": "the routing policy. Design includes planning, strategy, UI and prose for a person"
+          "enum": ["code", "design", "security"],
+          "description": "the routing policy. Design includes planning, strategy, UI and prose for a person; security is audits and security fixes, on a model that accepts them"
         },
         "provider": {
           "type": "string",

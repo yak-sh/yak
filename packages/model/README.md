@@ -412,7 +412,9 @@ A **tier** is a model's grade (`model.grade`), a strength of model that a
 request can name in place of a model. `GRADES` lists the tiers, weakest first:
 `small` (Haiku, Luna), `mid` (Sonnet, Terra), `strong` (Opus, Sol) and
 `frontier` (Fable, Astra). `WORK` is the grade each kind of work asks where it
-names none: `design` on the frontier, `code` on the strong models.
+names none: `design` on the frontier, `code` and `security` on the strong
+models. A model says which kinds it takes with `model{work}`; one that names
+none takes every kind but `security`, which goes only to a model that names it.
 `newest(served, grade)` is each provider's newest model of a grade, the one
 whose `serves` edge it began last, so a new model joins its tier by its row.
 

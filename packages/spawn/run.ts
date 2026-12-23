@@ -1,4 +1,5 @@
 import { trash } from '@yaks/process/trash'
+import type { Work } from '@yaks/model/route'
 import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { type Clock, system as systemClock } from '@yaks/fp'
@@ -452,7 +453,8 @@ let nextPlan = async (
   )
   let using: Comp | false | undefined = to && !to.full
     ? { ...comp(request, 'using'), account: to.eid }
-    : runner == 'claude' && await codexPlan(g, job, o, now)
+    : runner == 'claude' &&
+      await codexPlan(g, job, o, now, comp(request, 'using')?.work as Work)
   if (!using) return
   return {
     entity: { eid: derivedEid(`spawn moving ${request.entity.eid}`) },
@@ -466,7 +468,13 @@ let nextPlan = async (
   }
 }
 
-let codexPlan = async (g: Graph, job: Asked, o: Opts, now: number) => {
+let codexPlan = async (
+  g: Graph,
+  job: Asked,
+  o: Opts,
+  now: number,
+  work?: Work,
+) => {
   if (job.bare) return
   let provider = identityEid('provider', ['codex'])
   let row = await one(g, provider, ['provider', 'using'])
@@ -481,8 +489,10 @@ let codexPlan = async (g: Graph, job: Asked, o: Opts, now: number) => {
   if (!choice || choice.full) return
   let grade = job.ask.to &&
     comp(await one(g, String(job.ask.to), ['model']), 'model')?.grade
-  let model = (grade && (await graded(g, provider, String(grade)))?.model) ||
-    comp(row, 'using')?.model
+  let model =
+    (grade && (await graded(g, provider, String(grade), work))?.model) ||
+    // Codex's own default may refuse security work, so that waits for Claude.
+    (work == 'security' ? undefined : comp(row, 'using')?.model)
   if (typeof model == 'string') return { provider, model, account: choice.eid }
 }
 

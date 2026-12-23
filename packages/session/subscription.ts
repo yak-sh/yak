@@ -117,6 +117,7 @@ export let subscriptionUsing = async (
         ...candidate,
         model: to(b),
         grade: modelsById.get(to(b))?.grade as string | undefined,
+        work: modelsById.get(to(b))?.work as string[] | undefined,
         name: String(comp(b, 'serves')?.name),
         at: comp(b, 'created')?.at as string | undefined,
       }))

@@ -58,9 +58,10 @@
           "type": "string",
           "enum": [
             "design",
-            "code"
+            "code",
+            "security"
           ],
-          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to the subscription furthest under its weekly pace (else the one with the most room that spends no money) on a strong model"
+          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to the subscription furthest under its weekly pace (else the one with the most room that spends no money) on a strong model; `security` (audits and security fixes) goes to a strong model whose row says it accepts such work (`model.work`)"
         },
         "persona": {
           "type": "string",

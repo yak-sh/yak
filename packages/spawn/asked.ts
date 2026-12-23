@@ -5,7 +5,7 @@
 // reads a request the way ./run.ts does.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { offering } from '@yaks/model'
-import { newest } from '@yaks/model/route'
+import { newest, type Work } from '@yaks/model/route'
 import { line } from '@yaks/query'
 import { firstInput, firstRequest, latestRequest, SESSION } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
@@ -65,32 +65,34 @@ export let spelling = async (
   return name == null ? undefined : String(name)
 }
 
-/** What `provider` runs for work of `grade`: the newest model of that grade
- * it serves (@yaks/model/route `newest`), its name for it and the model's
+/** What `provider` runs for `work` of `grade`: the newest model of that grade
+ * it serves that takes the work (@yaks/model/route `newest`), its name for it and the model's
  * eid; `{}`, its own default model, where it grades none of the models it
  * serves; nothing where it grades some but none of `grade`. */
 export let graded = async (
   g: Graph,
   provider: string,
   grade: string,
+  work?: Work,
 ): Promise<{ model?: string; name?: string } | undefined> => {
   let edges = await g.read(
     line`.serves .edge.from=${provider} .fields=serves.name,edge.to,created.at`,
   )
   let to = (b: Bundle) => String(comp(b, 'edge')?.to)
-  let grades = new Map(
+  let models = new Map(
     (await g.get(edges.map(to), ['model'])).filter(Boolean)
-      .map((b) => [b.entity.eid, comp(b, 'model')?.grade]),
+      .map((b) => [b.entity.eid, comp(b, 'model')]),
   )
   let served = edges.map((b) => ({
     provider,
     model: to(b),
     name: String(comp(b, 'serves')?.name),
-    grade: grades.get(to(b)) as string | undefined,
+    grade: models.get(to(b))?.grade as string | undefined,
+    work: models.get(to(b))?.work as string[] | undefined,
     at: comp(b, 'created')?.at as string | undefined,
   }))
   if (!served.some((s) => s.grade)) return {}
-  let [chosen] = newest(served, grade)
+  let [chosen] = newest(served, grade, work)
   return chosen && { model: chosen.model, name: chosen.name }
 }
 

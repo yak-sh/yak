@@ -170,7 +170,8 @@ A [tier](../model/README.md#routing-a-default) (`small`, `mid`, `strong`,
 the kind of work (`--work`) says it: `design` (design, planning, strategy, UI
 and prose a person reads) asks `frontier`, and `code`, the default, asks
 `strong`. `design` selects Claude, with Opus available when Fable's weekly cap
-is full.
+is full. `security` (audits and security fixes) asks `strong`, and only a model
+whose row names it (`model{work}`), since many models refuse such work.
 
 The run gets the newest model of that grade its provider serves, the one whose
 `serves` edge is newest (@yaks/model/route `newest`), so a new model takes its

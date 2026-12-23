@@ -216,12 +216,20 @@ export type Grade = typeof GRADES[number]
 
 /** The kinds of agent work (`provider.work`) and the grade each asks where it
  * names none: design, planning, strategy, UI and prose a person reads on the
- * frontier, every other change on the strong models. */
+ * frontier, security audits and fixes and every other change on the strong
+ * models. */
 export const WORK = {
   design: 'frontier',
   code: 'strong',
+  security: 'strong',
 } as const satisfies Record<string, Grade>
 export type Work = keyof typeof WORK
+
+// Whether a model takes a kind of work (`model.work`). One that names none
+// takes every kind but security, which many models refuse: it goes only to a
+// model whose row says it accepts it.
+let takes = (s: { work?: readonly string[] }, work: Work) =>
+  s.work?.includes(work) ?? work != 'security'
 
 /** A model a provider serves (its `serves` edge), the model's grade, and
  * when the provider began serving it (`created.at`). */
@@ -231,12 +239,16 @@ export type Served = {
   name: string
   grade?: string
   at?: string
+  /** the kinds of work the model takes (`model.work`) */
+  work?: readonly string[]
 }
 
 /**
- * Each provider's newest model of `grade`: of the models it serves in that
- * grade, the one it began serving last, so a new model takes its grade by its
- * row and its `serves` edge. An edge with no time is the oldest.
+ * Each provider's newest model of `grade` that takes the `work` (code where
+ * none is named): of the models it serves in that grade, the one it began
+ * serving last, so a new model takes its grade by its row and its `serves`
+ * edge. An edge with no time is the oldest. Security work goes only to a model
+ * whose row names it (`model.work`).
  *
  * ```ts
  * import { newest } from './route.ts'
@@ -251,12 +263,21 @@ export type Served = {
  * equal(newest(served, 'strong').map((s) => s.model), ['opus-5-5', 'sol'])
  * equal(newest(served, 'frontier').map((s) => s.model), ['fable'])
  * equal(newest(served, 'small'), [])
+ * equal(newest(served, 'strong', 'security'), [])
+ * let audits = served.map((s) =>
+ *   s.model == 'opus-5' ? { ...s, work: ['code', 'security'] } : s
+ * )
+ * equal(newest(audits, 'strong', 'security').map((s) => s.model), ['opus-5'])
  * ```
  */
-export let newest = <T extends Served>(served: T[], grade: string): T[] => {
+export let newest = <T extends Served>(
+  served: T[],
+  grade: string,
+  work: Work = 'code',
+): T[] => {
   let best = new Map<Eid, T>()
   for (let s of served) {
-    if (s.grade != grade) continue
+    if (s.grade != grade || !takes(s, work)) continue
     let held = best.get(s.provider)
     if (!held || (s.at ?? '') > (held.at ?? '')) best.set(s.provider, s)
   }
@@ -458,6 +479,7 @@ type SubscriptionAccount = Account & { plan: Eid }
 const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
   code: ['claude', 'codex'],
   design: ['claude'],
+  security: ['claude', 'codex'],
 }
 
 // The subscription a grade goes to first while it is under pace, where one
@@ -553,6 +575,14 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  *   })?.model
  * equal(cheap(30), 'luna')
  * equal(cheap(60), 'haiku')
+ * // Security work asked of a tier none of whose models takes it runs on the
+ * // strong model that does.
+ * let audit = (work?: string[]) =>
+ *   subscriptionRoute({
+ *     offers: [...small, { ...offers[0], work }], accounts: both, grade: 'small',
+ *     work: 'security', now, readings: [week('a', 0), week('b', 0)],
+ *   })?.model
+ * equal([audit(['security']), audit()], ['opus', undefined])
  * // A week about to reset unused is spent first, while its five hours last.
  * let ending = (hours: number) =>
  *   subscriptionRoute({
@@ -609,12 +639,16 @@ export let subscriptionRoute = ({
   let current = (r: Reading | undefined): r is Reading =>
     running(r) && fresh(Date.parse(r.at!), starts(r))
   let allowed = offers.filter((o) => SUBSCRIPTIONS[work].includes(o.runner))
+  // A tier whose every model refuses the work would never start: it runs on
+  // the work's own tier (an auditor's small helper).
+  let graded = allowed.filter((o) => o.grade == grade)
+  if (graded.length && !graded.some((o) => takes(o, work))) grade = WORK[work]
   let frontier = new Set(
     allowed.filter((o) => o.runner == 'claude' && o.grade == 'frontier')
       .map((o) => o.model),
   )
   let pick = (grade: string, capped = false) => {
-    let routes = newest(allowed, grade)
+    let routes = newest(allowed, grade, work)
     return routes.flatMap((route) =>
       accounts.flatMap((a) => {
         if (a.plan != route.plan) return []
