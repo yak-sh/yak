@@ -454,3 +454,38 @@ export let chooser = (
   }
   return { chosen, unknown }
 }
+
+/**
+ * The hosted models a step asked of `asked` goes on to where its provider
+ * refuses it, the model retired or unknown or its own account dry
+ * (@yaks/model `onward`), in order:
+ * `asked`, the models its space may be answered with (`own`), then each of
+ * `choices` (config.ts `agents.operator`) whose provider `serves`.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { chainOf } from './operator-model.ts'
+ * let choices = [
+ *   { provider: 'a', model: 'a1' },
+ *   { provider: 'b', model: 'b1' },
+ *   { provider: 'c', model: 'c1' },
+ * ]
+ * let serves = (p: string) => p != 'c'
+ * let names = (asked: { provider: string; model: string }) =>
+ *   chainOf(asked, [{ provider: 'b', model: 'b2' }], choices, serves)
+ *     .map((c) => c.provider + ':' + c.model)
+ * equal(names({ provider: 'x', model: 'old' }), ['x:old', 'b:b2', 'a:a1', 'b:b1'])
+ * equal(names({ provider: 'a', model: 'a1' }), ['a:a1', 'b:b2', 'b:b1'])
+ * equal(names({ provider: 'b', model: 'b2' }), ['b:b2', 'a:a1', 'b:b1'])
+ * ```
+ */
+export let chainOf = (
+  asked: Choice,
+  own: Choice[],
+  choices: Choice[],
+  serves: (provider: string) => boolean,
+): Choice[] => {
+  let all = [asked, ...own, ...choices.filter((c) => serves(c.provider))]
+  let key = (c: Choice) => c.provider + '\n' + c.model
+  return all.filter((c, i) => all.findIndex((d) => key(d) == key(c)) == i)
+}

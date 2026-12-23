@@ -7,7 +7,7 @@
 // it, so they are the app's words, said with the app and who last put it
 // live: the Operator reads and answers them in the person's chat, and its
 // turn holds only what a turn on words that are not the person's own does
-// (operator-channels.ts `HEARSAY`). The person's own note, which speaks as
+// (@yaks/platform/operator-trust `HEARSAY`). The person's own note, which speaks as
 // them, comes from the platform's Operator frame (operator-panel.ts).
 // The Operator talks with the space's owners and editors, so a reader
 // who is neither is refused, and a signed-out one is answered where to sign
@@ -39,7 +39,8 @@ import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import { url } from '@yaks/platform/host'
-import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
+import { keepFile, type Request as Intake } from './operator-channels.ts'
+import { PAGE } from '@yaks/platform/operator-trust'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import {
   recordInput,

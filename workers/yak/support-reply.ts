@@ -22,6 +22,7 @@
 //     session answers or closes it, Shep hears it.
 //
 // A thread said signed out has nobody to carry it to.
+import { SUPPORT_CHANNEL } from '@yaks/platform/operator-trust'
 import { workingAt } from '@yaks/platform/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
@@ -267,9 +268,7 @@ export let heard = async (
 ): Promise<{ session: string | null }> => {
   let filed = c.session ? await conversation(store, c.session, c.person) : null
   let a = c.answer
-  let { ANSWERED, hear, SUPPORT_CHANNEL } = await import(
-    './operator-channels.ts'
-  )
+  let { ANSWERED, hear } = await import('./operator-channels.ts')
   if (a.turn) {
     let at = await directoryOf(env.STORE).at(space)
     if (!at || at.trashed) return { session: filed }

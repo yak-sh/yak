@@ -14,13 +14,9 @@ import { platform } from './testing.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import {
-  breakTask,
-  handleChannels,
-  hear,
-  receive,
-  SUPPORT_CHANNEL,
-} from './operator-channels.ts'
+import { handleChannels, hear, receive } from './operator-channels.ts'
+import { SUPPORT_CHANNEL } from '@yaks/platform/operator-trust'
+import { breakTask } from '@yaks/platform/task-rows'
 import { rerun } from './operator-rerun.ts'
 import { conversationOf } from './operator-host.ts'
 import { within } from '@yaks/workerd/defects'

@@ -16,7 +16,7 @@ import { short } from '@yaks/id'
 import { askedFor, given } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
 import { ESCALATING, steering } from './operator-approvals.ts'
-import { RELAYED, SMS } from './operator-channels.ts'
+import { RELAYED, SMS } from '@yaks/platform/operator-trust'
 import { HEARD_WAKES, wakesJudged } from './wake-move.ts'
 
 /** Wakes set from this instant on were marked as they were set: the fix was

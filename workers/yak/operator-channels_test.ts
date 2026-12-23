@@ -1719,7 +1719,7 @@ test('an edit naming the Operator is taken once, and in a room heard in full nev
 
 // In a room the space hears in full, the room's one conversation is a
 // guest's who stands for the room, and each turn acts for whoever wrote its
-// newest words (operator.ts `actorOf`): a member whose linked account spoke
+// newest words (@yaks/platform/operator-acting `actorOf`): a member whose linked account spoke
 // has their own tools, and anyone else is the room's guest. Each line names
 // its own speaker (a member by their name here), verification and role.
 test("in a room heard in full, a member's words keep that member's tools, and a stranger's are a guest's", async () => {

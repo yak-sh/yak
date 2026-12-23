@@ -31,6 +31,15 @@ import {
 } from '@yaks/platform/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
+import {
+  ANSWERING,
+  confirmOf,
+  PAGE,
+  SMS,
+  SUPPORT_CHANNEL,
+  THREAD,
+  unverifiedOf,
+} from '@yaks/platform/operator-trust'
 import { breakTask } from '@yaks/platform/task-rows'
 import { cancel } from '@yaks/wake'
 import { toBase64 } from '@yaks/fp'
@@ -484,20 +493,6 @@ export let told = (
     wait: env.OPERATOR_GATHER_MS,
   })
 }
-
-/** The channel another person's conversation is woken on by a note one of
- * the Operator's sessions sent it (operator-send.ts). */
-export let THREAD = 'thread'
-
-/** The channel an app page's code sends words on for its signed-in reader
- * (app-operator.ts `send`): the app's words, which the person may never have
- * seen. Their own note from the page's corner comes from yaks.app, on
- * `chat`. */
-export let PAGE = 'page'
-
-/** The channel an answer to feedback comes on (support-reply.ts): words for
- * the Operator, never drawn to its person (operator-draw.ts). */
-export let SUPPORT_CHANNEL = 'support'
 
 /** The channels a person's words come by whose doors take them in themselves
  * ({@link hear}): email, a letter from someone who does not write in the
@@ -2075,91 +2070,6 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files?: FileSource) =>
     }] satisfies Tool[]
     : []
 
-// The channels someone who does not write in the space arrives on: a letter
-// or a text of theirs (`letter`, `texted`), answering one the Operator sent
-// them, which it names (`about`), or written to the space's own address or
-// number (inbox.ts `guestMail`, operator-signup.ts `textRoute`); a sign-up by
-// text; and a group text, whose conversation is the guest's who stands for
-// the group. Their conversation has only their permissions (operator.ts
-// `roster`), and the space's guest helper answers it (operator.ts `outside`).
-export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
-
-/** The channels whose turn's answer alerts nobody: what it tells its person
- * it sends with notification_send, so it holds that tool from its first ask
- * (operator.ts `roster`), as a scheduled helper does. */
-export let UNTOLD = new Set([
-  'decision',
-  SUPPORT_CHANNEL,
-  'machine',
-  'tasks',
-  'wake',
-  'subscription',
-  'escalated',
-  'error',
-  EVENT,
-  THREAD,
-])
-
-/** The channels whose words carry no authority of anyone in the space,
- * because someone outside it can choose them: the rows a subscription saw
- * change (what visitors wrote) and a break (whose message a visitor's request
- * or an app's code can shape), a note another person's thread sent
- * (operator-send.ts), which is not this person's, and what an app's page
- * sent for its reader (`PAGE`), which its code chose: the rule an app's
- * worker's words (`app`) and a tool's answer (operator.ts `OWN_WORDS`) keep,
- * heard unless they are the platform's own. The turn they start holds what cannot take the
- * space's data past the person it works for (operator.ts `roster`): its
- * reads, telling that person, and for a break changing and releasing the app
- * that broke. The person's own words next give the turn after them all of
- * their tools again, as they do after a tool's answer that was `heard`. What
- * a stranger's conversation raised (`escalated`) is not among them: it is
- * the helper's own short request, decided as the Operator's work for the
- * person with their tools, whose privileged acts wait for their tap, as on
- * every channel of `RELAYED` (T-2079, T-3155). */
-/** The task an app's breaks are fixed in (unseen.ts `fix`): the app's own,
- * so a break that comes while it works joins the run under way, rather than
- * a second run fixing and deploying the same app beside it (T-3724), and a
- * later break takes it up with what it already did in view. */
-export { breakTask }
-
-export let HEARSAY = new Set(['subscription', 'error', THREAD, PAGE])
-
-/** The channels whose words are someone else's ask, carried to the person:
- * what a stranger's conversation raised (`escalated`), what another space's
- * Operator handed over, what an app's code or the person's machine told, an
- * event in the space (a buyer's name and address can be in it), and every
- * channel of `HEARSAY`. A privileged act of a turn they start waits for the
- * person's tap (operator-approvals.ts `steering`). */
-export let RELAYED = new Set([
-  SUPPORT_CHANNEL,
-  'tasks',
-  'escalated',
-  HANDOFF,
-  'app',
-  'machine',
-  EVENT,
-  ...HEARSAY,
-])
-
-/** The channels whose sender is known only by the number they texted from,
- * which anyone can fake, and whose turns are read-only: RCS, left as it was
- * when SMS moved to {@link SMS}. A member's turn on one holds what a turn on
- * `HEARSAY` does, and its answer goes by text to that number, so whoever
- * faked it reads nothing of it. What changes the space or sends elsewhere
- * waits for them where they are signed in: their chat, which a link in the
- * answer opens signed in (operator-texts.ts `signingIn`), or a letter that
- * passes DMARC (inbox.ts). */
-export let UNPROVEN = new Set(['rcs'])
-
-/** SMS: a text to a number of ours, and a reply to a text the Operator sent.
- * A text carries no carrier's mark of who sent it, so anyone can show a
- * member's number; but only the member's phone reads what is texted back. A
- * member's SMS turn holds their tools, and its privileged acts wait for a tap
- * on a link texted to that number ({@link confirmOf}, operator-approvals.ts).
- * SMS only: RCS stays in `UNPROVEN`, and it, iMessage or any channel that
- * comes to carry proof of its sender opts out of both by joining neither. */
-export let SMS = new Set(['text', 'texted'])
-
 /** The safety report of a space's conversations (@yaks/platform
  * `reportSafety`), sent as a letter to yaks.app's owner. */
 export let safetyOf = (env: Env, store: Store, space: Pick<Space, 'slug'>) =>
@@ -2171,30 +2081,6 @@ export let safetyOf = (env: Env, store: Store, space: Pick<Space, 'slug'>) =>
     }),
     letter: (words) => toPlatform('jeff@yak.sh', words.eid, words),
   })
-
-/** The number the links a turn's privileged acts wait on are texted to: its
- * sender's, on an SMS or a call, where a link said aloud or in a text's
- * answer would reach nobody signed in. */
-export let confirmOf = (
-  request: Pick<Request, 'channel' | 'address' | 'via'>,
-) =>
-  SMS.has(request.channel) ||
-    request.channel == 'voice' && request.via != BROWSER_VOICE &&
-      !roomOf(request)
-    ? request.address
-    : undefined
-
-/** The number that alone says who sent a request's words, which anyone can
- * show: an SMS's, a call's the carriers did not vouch for, or RCS's. Its
- * words keep it as `unverified{number}` in the conversation. */
-export let unverifiedOf = (
-  request: Pick<Request, 'channel' | 'address' | 'attested' | 'via'>,
-) =>
-  SMS.has(request.channel) || UNPROVEN.has(request.channel) ||
-    (request.channel == 'voice' && request.via != BROWSER_VOICE &&
-      !request.attested && !roomOf(request))
-    ? request.address
-    : undefined
 
 // The first top-level web request in a space is the first chance to start a
 // build. Its words already stand in the Builder; only its start is scheduled.
@@ -2499,10 +2385,12 @@ export let handleChannels = (
               : {},
             ...contentApp ? { contentApp, proposalReview } : {},
             ...request.channel == 'signup' ? { signup: request.address } : {},
-            ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
+            ...confirmOf(request, PLATFORMS)
+              ? { confirm: confirmOf(request, PLATFORMS) }
+              : {},
           })
         let from = FROM[request.channel]?.(request)
-        let unverified = unverifiedOf(request)
+        let unverified = unverifiedOf(request, PLATFORMS)
         await open.give({
           session: open.session,
           id,

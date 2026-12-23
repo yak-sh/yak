@@ -3,8 +3,8 @@
 // things. not me". So a privileged act runs when the person asked for it in
 // their own turn, and waits for their tap only where someone else's words
 // may be asking (`steering`): the turn's words came by a number alone,
-// which anyone can show, or were relayed from someone else (operator-
-// channels.ts `RELAYED`: a stranger's conversation, another space's
+// which anyone can show, or were relayed from someone else
+// (@yaks/platform/operator-trust `RELAYED`: a stranger's conversation, another space's
 // Operator, an app's code), or with or since the person's newest words the
 // turn heard others' (@yaks/session `steered`: a room's other speakers,
 // a letter, a page, a connected server's answer). That one rule decides for every
@@ -29,7 +29,7 @@
 // as a card saying what it would do, with Approve and Decline that act in
 // place (`approvalCard`): only the person signed in may press them. Beside
 // it, where the person is is where the link goes. On a text or a call
-// (operator-channels.ts `confirmOf`) it is texted to their number: anyone
+// (@yaks/platform/operator-trust `confirmOf`) it is texted to their number: anyone
 // can show a member's number, but only the member's phone reads what is
 // texted to it, so the tap is theirs. In their chat on yaks.app the card is
 // all they need, and the Operator writes no link. In a chat room, to a
@@ -100,7 +100,7 @@ import {
   type Routed,
 } from '@yaks/platform/operator-route'
 import { directoryOf } from './directory.ts'
-import { RELAYED } from './operator-channels.ts'
+import { RELAYED } from '@yaks/platform/operator-trust'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { settledBy } from '@yaks/platform/operator-updates'

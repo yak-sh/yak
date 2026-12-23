@@ -1,8 +1,15 @@
+import { workingRow } from '@yaks/platform/operator-working'
 import {
-  type Working as Works,
-  workingAt,
-  workingRow,
-} from '@yaks/platform/operator-working'
+  actorOf,
+  channelAt,
+  confirmAt,
+  conversed,
+  requestAt,
+  routeOf,
+  taskOf,
+  unseated,
+  workingOf,
+} from '@yaks/platform/operator-acting'
 import { worksFor } from '@yaks/platform/operator-summary-move'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
@@ -71,7 +78,6 @@ import {
   meterLine,
   recall,
   running,
-  seqOf,
   sessionTools,
   stopFork,
   take,
@@ -229,29 +235,30 @@ import {
   warmReads,
 } from './operator-reads.ts'
 import {
-  ANSWERING,
   beginning,
-  confirmOf,
   fromWhom,
   giving,
-  HEARSAY,
   keepFile,
   madeFiles,
   mailSend,
-  PAGE,
   proofOf,
-  RELAYED,
   replyRows,
-  type Request as Requested,
   safetyOf,
   type Shown,
-  SMS,
   speaker,
   speakersOf,
   TAKING,
+} from './operator-channels.ts'
+import {
+  ANSWERING,
+  HEARSAY,
+  PAGE,
+  RELAYED,
+  SMS,
+  strictness,
   UNPROVEN,
   UNTOLD,
-} from './operator-channels.ts'
+} from '@yaks/platform/operator-trust'
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
 import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
@@ -337,6 +344,7 @@ import { based, bases, heldBases, spaced } from './operator-persona.ts'
 import type { Reads } from '@yaks/persona'
 import {
   BASE,
+  chainOf,
   type Choice,
   chooser,
   DESIGN_MODEL,
@@ -362,7 +370,7 @@ import {
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { appConnections } from './connection-tools.ts'
-import { askedOf, lastAsked, lastTexted } from '@yaks/platform/operator-arrival'
+import { askedOf, lastTexted } from '@yaks/platform/operator-arrival'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -641,7 +649,7 @@ let OUTSIDE =
   'Tell the person what you would change instead (notification_send); ' +
   'their own next message gives back every tool.'
 
-// Why a member's turn on RCS (operator-channels.ts `UNPROVEN`) holds only
+// Why a member's turn on RCS (@yaks/platform/operator-trust `UNPROVEN`) holds only
 // some of the Operator's tools.
 let TEXTED =
   'this turn answers an RCS message, whose sender number can be faked, so it ' +
@@ -1703,190 +1711,6 @@ export let operatorChoice = (env: Env, machine = false) => {
   return { provider: chosen.provider, name: chosen.model }
 }
 
-/**
- * The hosted models a step asked of `asked` goes on to where its provider
- * refuses it, the model retired or unknown or its own account dry
- * (@yaks/model `onward`), in order:
- * `asked`, the models its space may be answered with (`own`), then each of
- * `choices` (config.ts `agents.operator`) whose provider `serves`.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { chainOf } from './operator.ts'
- * let choices = [
- *   { provider: 'a', model: 'a1' },
- *   { provider: 'b', model: 'b1' },
- *   { provider: 'c', model: 'c1' },
- * ]
- * let serves = (p: string) => p != 'c'
- * let names = (asked: { provider: string; model: string }) =>
- *   chainOf(asked, [{ provider: 'b', model: 'b2' }], choices, serves)
- *     .map((c) => c.provider + ':' + c.model)
- * equal(names({ provider: 'x', model: 'old' }), ['x:old', 'b:b2', 'a:a1', 'b:b1'])
- * equal(names({ provider: 'a', model: 'a1' }), ['a:a1', 'b:b2', 'b:b1'])
- * equal(names({ provider: 'b', model: 'b2' }), ['b:b2', 'a:a1', 'b:b1'])
- * ```
- */
-export let chainOf = (
-  asked: Choice,
-  own: Choice[],
-  choices: Choice[],
-  serves: (provider: string) => boolean,
-): Choice[] => {
-  let all = [asked, ...own, ...choices.filter((c) => serves(c.provider))]
-  let key = (c: Choice) => c.provider + '\n' + c.model
-  return all.filter((c, i) => all.findIndex((d) => key(d) == key(c)) == i)
-}
-
-// What an Operator session works with (@yaks/platform/operator-working), read
-// again by every step, in whichever wake of the object: the person whose reach
-// it has, and the space its store is.
-type Working = Works & { space: string; person: string }
-// How far a turn's channel holds back its tools: read-only, then each
-// privileged act waiting for a tap, then none.
-let strictness = (channel = '') =>
-  HEARSAY.has(channel) || UNPROVEN.has(channel)
-    ? 2
-    : RELAYED.has(channel)
-    ? 1
-    : 0
-let workingOf = async (
-  store: Store,
-  session: string,
-): Promise<Working | undefined> => {
-  let o = await workingAt(store.g, session)
-  let space = o && await spaceOf(store)
-  return o?.person && space ? { ...o, person: o.person, space } : undefined
-}
-// Pre-change sessions keep the source on their request rather than the session.
-let channelAt = async (store: Store, session: string, work?: Working) =>
-  work?.channel ??
-    String((await requestAt(store, session))?.request?.channel ?? '')
-// The number the links a session's privileged acts wait on are texted to
-// (operator-channels.ts `confirmOf`): as its words were carried, or for a
-// session carried before that was kept, from its conversation's newest words.
-let confirmAt = async (store: Store, session: string, work?: Working) => {
-  if (work?.confirm) return work.confirm
-  let channel = await channelAt(store, session, work)
-  if (!SMS.has(channel) && channel != 'voice') return undefined
-  let request = (await requestAt(store, session))?.request
-  return confirmOf({ ...request, channel })
-}
-// The newest request of a session's conversation, and when it came.
-let requestAt = async (store: Store, session: string) => {
-  let top = await topOf(store.g, session)
-  let last = await lastAsked(store.g, top)
-  return last && { request: last.asked as Requested, at: last.at }
-}
-/** Whom a step of a conversation acts for: its person, or, in a room the
- * space hears in full (chat.ts `arrived`), whose conversation is a guest's
- * standing for the room, the member who wrote its newest words, with that
- * member's tools (T-2089). A chat platform's words are kept as their writer's
- * only when their account there is linked to them; anyone else's are a
- * guest's, who holds no seat, so the room's guest acts for them. */
-export let actorOf = async (
-  store: Store,
-  session: string,
-  o: Working,
-  dir: Pick<Directory, 'role'>,
-): Promise<Working> => {
-  let [newest] = await store.g.read(
-    q`.entry.session=${await topOf(
-      store.g,
-      session,
-    )} .intake !notice .order=-entry.seq .limit=1 .fields=channel.name,created.by`,
-  )
-  let member = await seatedWriter(newest, o, dir)
-  return member ? { ...o, person: member, administrative: undefined } : o
-}
-// The member whose words an input is, said in a chat or voice room by
-// someone other than the conversation's person, or nothing. A voice room's
-// words are said on the `voice` channel by whoever spoke last
-// (operator-calls.ts `Ticket.room`): a phone call's writer is its person.
-let seatedWriter = async (
-  input: Bundle | undefined,
-  o: Working,
-  dir: Pick<Directory, 'role'>,
-) => {
-  let writer = comp(input, 'created')?.by as string | undefined
-  let channel = String(comp(input, 'channel')?.name)
-  if (
-    !writer || writer == o.person ||
-    !(PLATFORMS.has(channel) || channel == 'voice')
-  ) return undefined
-  return await dir.role({ eid: o.space }, writer) ? writer : undefined
-}
-// The role a turn's asks ran with, from their instruction scope
-// (`instructionScope`): null for a turn acting for its conversation's own
-// person or for no member, undefined where no ask recorded one (asks before
-// the scope named the role).
-let ranAs = (asks: Bundle[], o: Working) => {
-  for (let ask of asks) {
-    let scope = JSON.parse(String(comp(ask, 'sending')?.scope ?? 'null'))
-    if (!Array.isArray(scope) || scope.length != 2) continue
-    let [person, role] = scope
-    return person == o.person ? null : role ?? null
-  }
-}
-/** The lines of a conversation a turn acting for someone with no seat in
- * the space reads (@yaks/session/react `Deps.readable`): the words said, the
- * Operator's answers, and what turns acting for no member brought in. A turn
- * a member's words began ({@link actorOf}) ran with their tools, so its
- * calls, results and other inputs are theirs, as is a summary of them,
- * whatever became of that member's seat since: a turn is decided by the role
- * its asks recorded, and by its writer's role now only where they recorded
- * none. Every line, where no member's turn ran. */
-export let unseated = async (
-  store: Store,
-  session: string,
-  o: Working,
-  dir: Pick<Directory, 'role'>,
-): Promise<((line: Bundle) => boolean) | undefined> => {
-  let [inputs, asks] = await Promise.all([
-    store.g.read(
-      q`.entry.session=${session} .intake !notice .order=entry.seq .fields=entity.eid,entry.seq,channel.name,created.by`,
-    ),
-    store.g.read(
-      q`.entry.session=${session} .ask .order=entry.seq .fields=entry.seq,sending.scope`,
-    ),
-  ])
-  // Each writer's role is asked once, however often they spoke.
-  let roles = new Map<string, ReturnType<Directory['role']>>()
-  let once: Pick<Directory, 'role'> = {
-    role: (space, person) => {
-      let role = roles.get(person) ?? dir.role(space, person)
-      roles.set(person, role)
-      return role
-    },
-  }
-  let turns = await Promise.all(inputs.map(async (input, i) => {
-    let seq = seqOf(input)
-    let next = inputs[i + 1] ? seqOf(inputs[i + 1]) : Infinity
-    let role = ranAs(
-      asks.filter((ask) => seqOf(ask) > seq && seqOf(ask) < next),
-      o,
-    )
-    return {
-      seq,
-      member: role === undefined
-        ? !!await seatedWriter(input, o, once)
-        : !!role,
-    }
-  }))
-  if (!turns.some((t) => t.member)) return undefined
-  let said = new Set(inputs.map((input) => input.entity.eid))
-  let theirs = (line: Bundle) =>
-    !!turns.findLast((t) => t.seq < seqOf(line))?.member
-  return (line) =>
-    line.checkpoint
-      ? !turns.some((t) => t.member && t.seq < seqOf(line))
-      : said.has(line.entity.eid) || kindOf(line) == 'output' || !theirs(line)
-}
-// Whether a conversation has begun: its row is a session. Presence is
-// counted, so its computed status is never read.
-let conversed = async ({ g }: Store, session: string) =>
-  Number((await g.rows(q`.entity.eid=${session}&.session&.count`))[0]?.n ?? 0) >
-    0
 let working = async (
   env: Env,
   store: Store,
@@ -1897,7 +1721,7 @@ let working = async (
   if (!held) throw new Error(`Operator session ${session} names no space`)
   let reading = open ?? operatorDirectory(env)
   let dir = reading()
-  let o = await actorOf(store, session, held, dir)
+  let o = await actorOf(store, session, held, dir, PLATFORMS)
   // The space, the person's reach in it, the apps the step's roster and
   // map read next, whether the person is the platform's admin (which the
   // roster and the machine ask) and their Google accounts are asked at once:
@@ -2026,27 +1850,6 @@ let operatorAsking = (
     space,
     via: session ? () => top ??= topOf(store.g, session) : undefined,
   }
-}
-
-// The task a session (or the session its helper works for) carries on, or ''
-// for a person's conversation.
-let taskOf = async (store: Store, session: string) => {
-  let [link] = await store.g.read(
-    q`.contains .edge.to=${await topOf(store.g, session)}`,
-  )
-  return String(comp(link, 'edge')?.from ?? '')
-}
-
-// The way a request is answered: its channel, and whom it reaches by it, the
-// same for every request said in one group text, whoever in it wrote it.
-let routeOf = (request?: Comp) => {
-  let group = request?.group as string[] | undefined
-  return JSON.stringify([
-    request?.channel ?? '',
-    group ? [request?.address, ...group].sort().join() : request?.address ?? '',
-    request?.reply_to ?? '',
-    request?.via ?? '',
-  ])
 }
 
 // Who the Operator's replies name: yaks.app, where it failed, and itself.
@@ -2947,7 +2750,7 @@ export let operating = (
       !await unfinished(session, reply.fault, 'operator conversation')
     ) return
     if (kept) return
-    // A run whose answer alerts nobody (operator-channels.ts `UNTOLD`) and
+    // A run whose answer alerts nobody (@yaks/platform/operator-trust `UNTOLD`) and
     // that could not finish leaves a line in its conversation, which its next
     // turn reads. A fork's end is told by its receipt.
     let untold = words.some((b) => UNTOLD.has(cameBy(b).name ?? ''))
@@ -3051,7 +2854,7 @@ export let operating = (
     // asked beside the reach and the space.
     let [channel, confirm] = await Promise.all([
       channelAt(store, session, work),
-      o.confirm ?? confirmAt(store, session, work),
+      o.confirm ?? confirmAt(store, session, PLATFORMS, work),
     ])
     // A turn started by words nobody in the space wrote (operator-channels.ts
     // `HEARSAY`) holds only what keeps the space's data with its person. A
@@ -3963,7 +3766,7 @@ export let operating = (
       let work = await workFor(session)
       return (await work.ctx).role
         ? undefined
-        : await unseated(store, session, work.held, dir())
+        : await unseated(store, session, work.held, dir(), PLATFORMS)
     },
     promptText: (entry, text) => {
       let source = comp(entry, 'prompt')?.source
