@@ -532,26 +532,33 @@ export let tool = async (
     ?.code
   let refused = typeof code == 'string' && !!c.refused
   if (typeof code == 'string') c.refused?.(worded(answer, Infinity), code)
-  if (c.json) {
-    c.out(JSON.stringify(structured(declared, answer), null, 2))
-  } else if (!refused && !c.tui && !c.tty && host.text) {
-    let text = await host.text(answer, declared, on)
-    if (text) c.out(text)
-  } else if (!refused) {
-    await shown(
-      c,
-      plugins(listing),
-      await drawn(listing, host),
-      host.vocab,
-      answer,
-      {
-        lookup: (eids) => host.graph.get(eids, undefined, on),
-        query: (q) => host.graph.read(q, on),
-      },
-      declared,
-      host.observe,
-    )
-  }
+  let render = peek(host.graph)?.begin({
+    kind: 'phase',
+    name: '@yaks/cli.render',
+    package: '@yaks/cli',
+  })
+  await during(render, async () => {
+    if (c.json) {
+      c.out(JSON.stringify(structured(declared, answer), null, 2))
+    } else if (!refused && !c.tui && !c.tty && host.text) {
+      let text = await host.text(answer, declared, on)
+      if (text) c.out(text)
+    } else if (!refused) {
+      await shown(
+        c,
+        plugins(listing),
+        await drawn(listing, host),
+        host.vocab,
+        answer,
+        {
+          lookup: (eids) => host.graph.get(eids, undefined, on),
+          query: (q) => host.graph.read(q, on),
+        },
+        declared,
+        host.observe,
+      )
+    }
+  })
   let news = await notice
   if (news) {
     ;(c.json ? c.note : c.out)(news.line)

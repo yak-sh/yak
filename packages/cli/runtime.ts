@@ -323,10 +323,14 @@ export let runtimePath = (
 // Deferred imports in a pinned runtime keep the same source tree, including
 // absolute file imports from a provider outside that tree.
 if (runtimeRoot()) {
-  registerHooks({
-    resolve: (specifier, context, next) =>
-      next(runtimePath(specifier), context),
-  })
+  let from = system.env.get('YAK_RUNTIME_FROM')
+  let to = system.env.get('YAK_RUNTIME_ROOT')
+  if (from && to) {
+    registerHooks({
+      resolve: (specifier, context, next) =>
+        next(runtimePath(specifier, from, to), context),
+    })
+  }
 }
 
 /// runtimeSource('file:///cache/0/packages/', 'file:///src', 'file:///cache/0') -> 'file:///src/packages/'

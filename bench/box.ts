@@ -82,7 +82,16 @@ let probed = (f: Flags): [string, string[]][] => [
   ['read', ['graph', 'show', f.show]],
   ['write', ['comment', 'new', TARGET, 'box bench comment']],
 ]
-let PHASES = ['boot', 'import', 'commands', 'compose', 'tool', 'close', 'exit']
+let PHASES = [
+  'boot',
+  'import',
+  'commands',
+  'compose',
+  'tool',
+  'render',
+  'close',
+  'exit',
+]
 let ROWS: [string, string[]][] = [
   ['task list', ['task', 'list']],
   ['comment new', ['comment', 'new', TARGET, 'box bench comment']],
@@ -206,7 +215,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
                 add(`startup/${name}/${phase}`, {
                   value: ms,
                   cpu: p.cpu[phase],
-                  ...(phase == 'tool' || phase == 'close'
+                  ...(phase == 'tool' || phase == 'close' || phase == 'render'
                     ? { details: p[phase] }
                     : {}),
                 })
@@ -439,13 +448,19 @@ let probe = async (mode: string, config: string, argv: string[]) => {
     )
     let m = p.marks
     let c = p.cpus
+    let render = p.spans.find((s) =>
+      s.kind == 'phase' && s.name == '@yaks/cli.render'
+    )
+    let rendering = render?.duration ?? 0
+    let renderCpu = render?.cpu ?? 0
     let cpu: Record<string, number> = {
       boot: c.boot,
       import: c.import - c.boot,
       commands: c.commands - c.import,
       compose: c.compose ? c.compose - c.commands - p.cpuWaste : 0,
       tool: (c.tool ?? c.cli) - (c.compose ?? c.commands) -
-        (c.compose ? 0 : p.cpuWaste),
+        (c.compose ? 0 : p.cpuWaste) - renderCpu,
+      render: renderCpu,
       close: c.close - (c.tool ?? c.cli),
       exit: Math.max(0, t.cpu - c.close),
       total: t.cpu,
@@ -458,7 +473,8 @@ let probe = async (mode: string, config: string, argv: string[]) => {
       import: m.import - m.boot,
       commands: m.commands - m.import,
       compose: m.compose ? m.compose - m.commands - p.waste : 0,
-      tool: ran - opened - (m.compose ? 0 : p.waste),
+      tool: ran - opened - (m.compose ? 0 : p.waste) - rendering,
+      render: rendering,
       close: m.close - ran,
       exit: t.end - at('close'),
       total: t.end - t.start,
@@ -482,7 +498,8 @@ let probe = async (mode: string, config: string, argv: string[]) => {
     return {
       phases,
       cpu,
-      tool: within(opened, ran),
+      tool: within(opened, render?.start ?? ran),
+      render: render ? within(render.start!, render.time) : undefined,
       close: within(m.cli, m.close),
       compose: composed?.duration ?? 0,
       composeCpu: composed?.cpu ?? 0,
