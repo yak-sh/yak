@@ -1844,22 +1844,22 @@ try {
 }
 ```
 
-Press **Esc**, **A** to authorize the server, or run
-`yak connection authorize <server>` on the command line. Server entities persist
-across restarts; configuration changes take effect on the next model request,
-without restarting. The panel identifies each server by display name and EID and
-reports invalid definitions. Query `.mcp_server` to list them. Set
-`mcp_server.enabled` to `false` to disable a server, patch its URL or options to
-edit it, or remove its `mcp_server` component to remove it. The `$server` alias
-in the write above asks the graph to generate a UUID; use the returned EID for
-later edits. The server name supplies a readable tool namespace: `yaks.app`
-exposes `app_list` as `yaks_app__app_list`. Renaming changes future exposed
-names, not the server entity or its OAuth credentials. Distinct configuration
-revisions have derived UUID tool entities, so changing an endpoint cannot
-retarget already-issued calls even when their exposed names are identical. Names
-that normalize to the same namespace are rejected. Remote names are passed
-unchanged to `tools/call`; names that cannot fit the provider's 64-character
-alphanumeric/underscore/hyphen format are reported rather than hashed.
+Press **Esc**, **A** to authorize the server, or run `yak auth <server>` on the
+command line. Server entities persist across restarts; configuration changes
+take effect on the next model request, without restarting. The panel identifies
+each server by display name and EID and reports invalid definitions. Query
+`.mcp_server` to list them. Set `mcp_server.enabled` to `false` to disable a
+server, patch its URL or options to edit it, or remove its `mcp_server`
+component to remove it. The `$server` alias in the write above asks the graph to
+generate a UUID; use the returned EID for later edits. The server name supplies
+a readable tool namespace: `yaks.app` exposes `app_list` as
+`yaks_app__app_list`. Renaming changes future exposed names, not the server
+entity or its OAuth credentials. Distinct configuration revisions have derived
+UUID tool entities, so changing an endpoint cannot retarget already-issued calls
+even when their exposed names are identical. Names that normalize to the same
+namespace are rejected. Remote names are passed unchanged to `tools/call`; names
+that cannot fit the provider's 64-character alphanumeric/underscore/hyphen
+format are reported rather than hashed.
 
 Optional fields are `allow` (a JSON-encoded array of exact remote tool names),
 and `redirect_url`, `client_id`, `client_metadata_url`, `scope` for OAuth
@@ -1912,12 +1912,11 @@ arguments and permissions. The retained handler map is process-lifetime state.
 Add an `mcp_server` entity as above, then press **Esc**, **A** in the TUI or run
 `yak auth` to list it and sign in on the command line. In the TUI, choose a
 server with j/k and Enter. On the command line, pass its listed title or graph
-alias to `yak auth`. `yak connection authorize` uses the same path. Open the
-displayed authorization link in your browser. After approval, copy the complete
-return URL from the address bar and paste it into the authorization panel or
-command prompt. The return URL is masked and never sent to the model or a
-transcript. A refused paste can be retried while the attempt is open. Esc
-cancels in the TUI; Ctrl+C cancels the command prompt.
+alias to `yak auth`. Open the displayed authorization link in your browser.
+After approval, copy the complete return URL from the address bar and paste it
+into the authorization panel or command prompt. The return URL is masked and
+never sent to the model or a transcript. A refused paste can be retried while
+the attempt is open. Esc cancels in the TUI; Ctrl+C cancels the command prompt.
 
 The default callback is `http://localhost:8765/oauth/callback`. No listener is
 started, so a browser connection error at that address is expected; copy the

@@ -14,7 +14,7 @@
 //
 // A repository includes the app's private files and every past release, so
 // cloning requires a seat that writes in the space, regardless of the app's
-// access. A `yak login` grant is the password git is asked for.
+// access. A grant (`yak auth yaks.app --key` takes one) is the password git is asked for.
 // A trashed app is not found by anyone, credential
 // or not, because it is not there to be refused (erase.ts). This is the one
 // door that tells a proven caller an app exists — the pages answer 404 — and
@@ -46,7 +46,7 @@ import { left, timeouts, waiting } from '@yaks/workerd/waits'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted
-// by `yak login`, sealed under the session secret and revocable by its ledger
+// by the `grant` tool, sealed under the session secret and revocable by its ledger
 // row (grants.ts). It is read here at its source rather than through
 // identity.ts, which resolves the same token but carries the OAuth provider —
 // `cloudflare:` modules only workerd can load — in with it (apps.ts

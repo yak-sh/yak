@@ -1711,14 +1711,15 @@ by `app_deploy`.)
 A sender that can only authenticate with an `Authorization` header works too:
 the worker receives the header as the sender wrote it, whether `Basic` (as
 `curl -u` sends it) or a `Bearer` carrying your shared secret. Compare it with
-your secret the same way. The one exception is a yaks.app credential: a
-`yak login` token, a session, a page's token or an agent's sign-in. The platform
-removes an `Authorization` that carries one, or that could be one, so app code
-never holds a credential that acts as a person everywhere they belong. A token
-can be one when it starts with `yaks_`, contains a `:`, or is letters, digits,
-`-` and `_` around a single `.`; for `Basic` the user name and password are each
-read that way. Choose a secret that is none of those, such as the hex string
-`openssl rand -hex 32` prints, and it always arrives.
+your secret the same way. The one exception is a yaks.app credential: a grant
+token (the one `yak auth yaks.app --key` takes), a session, a page's token or an
+agent's sign-in. The platform removes an `Authorization` that carries one, or
+that could be one, so app code never holds a credential that acts as a person
+everywhere they belong. A token can be one when it starts with `yaks_`, contains
+a `:`, or is letters, digits, `-` and `_` around a single `.`; for `Basic` the
+user name and password are each read that way. Choose a secret that is none of
+those, such as the hex string `openssl rand -hex 32` prints, and it always
+arrives.
 
 ## Deploying a worker
 

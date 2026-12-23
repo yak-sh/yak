@@ -160,8 +160,8 @@ is left out on purpose. A plugin can add work to every page and every commit:
 @yaks/inbox's summary is read again after nearly every commit, at about two
 seconds on the web's one read thread, so with it loaded every page on
 tasks.yak.sh waits behind it. When a command or a check you were asked to run
-fails because its plugin isn't loaded (`yak inbox list` answers "has nothing
-called inbox"), that is the answer to report. Adding the plugin to make it pass
+fails because its plugin isn't loaded (@yaks/inbox's `inbox list` answers "no
+command called inbox"), that is the answer to report. Adding the plugin to make it pass
 changes what every process on the box pays, and that is the owner's call.
 
 ## Publishing

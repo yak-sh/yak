@@ -72,6 +72,8 @@ A **conversation** is a thread with no other subject: `conversation{}` on a
 `doc{title, body}`. The body holds the caller's words verbatim; the title is
 their first line. Replies are `comment{target, reply_to}` on that root.
 
+These commands are there when the config's `plugins` lists `@yaks/inbox`:
+
 ```sh
 yak inbox new "Help me plan this work"
 yak inbox new @question.md

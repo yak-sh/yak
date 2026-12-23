@@ -112,8 +112,8 @@ export let grantTool = <C, S extends { slug: string }>(
     }
     if (args.revoke != null) {
       let said = text(args.revoke, 'revoke')
-      // The token itself names its grant: what `yak logout` hands back, so a
-      // terminal ends the token it holds without ever reading its id. Never
+      // The token itself names its grant: what a terminal hands back, so it
+      // ends the token it holds without ever reading its id. Never
       // said back, since the answer is kept where a token must not be.
       let token = said.startsWith(host.prefix)
       let named = token ? await book.held(said) : said

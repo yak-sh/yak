@@ -3570,7 +3570,11 @@ let appAccess = async (
         ? caller.spaceEid != space.eid
         : caller.space && caller.space != space.slug)
     ) {
-      return json(401, 'not_a_reader', 'Sign in with yak login for this app')
+      return json(
+        401,
+        'not_a_reader',
+        'Sign in with yak auth yaks.app for this app',
+      )
     }
     bearer = {
       person: caller.person,

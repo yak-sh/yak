@@ -1796,9 +1796,9 @@ landed 1.5 s after that. Its prompt was 73,437 input tokens, 66,464 of them
 cached. The turn before it, the same prompt uncached and answered in one word,
 took 6.1 s from the ask to its reply.
 
-Where such a step's time goes, measured the same day from the Worker's
-`yak operator ask` log lines (operator.ts `asked`) and on the machine. These are
-six one-word `sonnet` turns of about 71,000 input tokens:
+Where such a step's time goes, measured the same day from the Worker's "yak
+operator ask" log lines (operator.ts `asked`) and on the machine. These are six
+one-word `sonnet` turns of about 71,000 input tokens:
 
 1. The Worker before it sends the step (`at_submit`): 0.8–1.3 s, spread over
    about six stages of store and directory reads, the largest 0.4 s.
@@ -1818,9 +1818,9 @@ before, within the model's own variance. The saving grows with a conversation's
 length.
 
 The Worker's own share, measured again the same evening on warm one-word turns
-in the same conversation, fell from 0.8–1.3 s to 0.36–0.53 s. Each step's
-`yak operator ask` line now carries a `trace`: every directory, store, vault,
-copy and machine wait, as `<began>+<ms> <wait> <what it asked>`, in ms from the
+in the same conversation, fell from 0.8–1.3 s to 0.36–0.53 s. Each step's "yak
+operator ask" line now carries a `trace`: every directory, store, vault, copy
+and machine wait, as `<began>+<ms> <wait> <what it asked>`, in ms from the
 step's start. It showed two directory round trips in a row, each 0.19–0.33 s
 from that conversation's object: the space, the person's reach and seats, the
 spaces that let the Operator in and the admin check first; then the person's
@@ -1901,7 +1901,7 @@ Before turn traces, `operator_wait` in Server-Timing measured requests to the
 Builder, such as the page open in C-1303. The session's `fixed{parts}` splits
 the fixed input token estimate by persona and tool. The ask records the
 provider's usage and allocates it across context in `context_parts{parts}`.
-`result{call, ms}` records an individual tool result. The `yak operator ask` log
+`result{call, ms}` records an individual tool result. The "yak operator ask" log
 proved T-154482's machine-side comparison and T-155323's Worker-side breakdown.
 The first moved Claude process startup off the path and kept more of the prompt
 cached. The second batched the early directory reads. The browser interaction

@@ -32,7 +32,7 @@ import * as disk from '@yaks/file/io'
 //
 // This module is imported only by a command that runs against a graph,
 // because importing it pulls in everything that opens one — a cost `yak help`
-// should not pay, nor `yak login` on a machine with no graph.
+// should not pay, nor `yak auth` on a machine with no graph.
 
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'

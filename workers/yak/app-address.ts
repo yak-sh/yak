@@ -21,7 +21,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     return no(405, 'method_not_allowed', 'app resolution takes GET')
   }
   let { who } = await asking(env, req)
-  if (!who) return no(401, 'sign_in', 'Sign in with yak login first')
+  if (!who) return no(401, 'sign_in', 'Sign in with yak auth yaks.app first')
   let said = new URL(req.url).searchParams.get('app') ?? ''
   if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(said)) {
     return no(400, 'arguments', 'name an app by its slug or <space>/<app>')

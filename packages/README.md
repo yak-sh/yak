@@ -939,10 +939,10 @@ is already holding. A second long-running process waits for the duty and takes
 it over when a killed holder's lease expires.
 
 None of this assumes a separate process exists. A machine where the only thing
-anybody runs is `yak tui` still fires its wakes, and one that splits the HTTP
-server, the clock and the sweep across three processes can coordinate ownership
-of those duties. Leases do not guarantee exactly-once external side effects
-after a crash.
+anybody runs is `yak session tui` still fires its wakes, and one that splits the
+HTTP server, the clock and the sweep across three processes can coordinate
+ownership of those duties. Leases do not guarantee exactly-once external side
+effects after a crash.
 
 A subpath a package does not export is a contribution it does not make, and the
 program skips it. A subpath that exists but fails to import is an error, never a

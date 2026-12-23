@@ -12,7 +12,7 @@ import * as disk from '@yaks/file/io'
 //
 // That is why this is its own module. A command that only needs to know where
 // the graph is must not import host.ts, which pulls in every plugin a config
-// names — a cost `yak login` should not pay. So the config is read here, by a
+// names — a cost `yak auth` should not pay. So the config is read here, by a
 // module that opens no graph.
 
 import { runtimePath } from './runtime.ts'

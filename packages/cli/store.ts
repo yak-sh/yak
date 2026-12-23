@@ -1,6 +1,6 @@
 import * as system from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
-// What this machine remembers between commands: the bearer token `yak login`
+// What this machine remembers between commands: the bearer token `yak auth`
 // saved, and the tool list a host last served.
 //
 // Two files, not one, and the reason is the difference between them. The token

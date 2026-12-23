@@ -303,7 +303,7 @@ answers from `specify()` where the spec names the subclass's own members:
   as each entry or work starts and ends, after an arrival or an answer moved the
   clock. It is `heard` with what the object was running meanwhile, each by how
   long it had run, and the entries and works that ended since, and logged as
-  `yak durable lag` by default: the entry or work that held a request waiting.
+  "yak durable lag" by default: the entry or work that held a request waiting.
 
 Every entry opens first and wakes the sockets the object inherited: `fetch`,
 `alarm`, a socket's frame, and the subclass's own, `enter(name, work)`, which

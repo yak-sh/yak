@@ -1590,7 +1590,6 @@ The same optional `--as` selects an account for connector tools and app
 commands; no separate admin forwarding command is needed.
 
 ```sh
-yak where ada
 yak app_list --space checks --as checks
 yak app_errors --space checks --app vale --as checks
 ```

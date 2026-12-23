@@ -19,7 +19,7 @@ import * as files from '@yaks/file/io'
 // than commands. `more` is a list that has to be fetched — the tools of the
 // graph this command opens, or an MCP server's `tools/list` — asked for only
 // when the commands already in hand did not match the first word, so
-// `yak login` still works with no graph in sight, and printed on the usage
+// `yak auth` still works with no graph in sight, and printed on the usage
 // page as a reason when it cannot be had. A list that came from a cache is
 // trusted for what it holds, never for what it lacks: a word it does not have
 // is asked of the source again (`fresh`) before anything else reads it, since
