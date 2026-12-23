@@ -66,6 +66,9 @@ let GROUPS = 40
 /** The most calls a group names as its evidence. */
 let CALLS = 3
 
+/** The most space names a group lists beneath its cause. */
+let NAMES = 10
+
 // What a value in a refusal's words looks like, each said as what it is: an
 // address, a link, an id or key, a number, or something quoted at length.
 let VALUES: [RegExp, string][] = [
@@ -110,6 +113,9 @@ export type Where = {
   space?: string | null
   session?: string | null
   release?: string
+  // The space's slug the refusal's words may name, which a report leaves out
+  // of the cause it groups by (`causeOf`) and lists beneath the group.
+  slug?: string
 }
 
 /** Where a connector call was refused: the space it was admitted to, or
@@ -119,15 +125,15 @@ export let admitted = (ctx: Pick<Ctx, 'dir' | 'entered'>) =>
 async (
   call: Bundle,
 ): Promise<Where> => {
-  let entered = ctx.entered?.space.eid
-  if (entered) return { space: entered }
+  let entered = ctx.entered?.space
+  if (entered) return { space: entered.eid, slug: entered.slug }
   let slug = argsOf(call).space
   if (typeof slug != 'string' || !slug) return {}
   let space = await ctx.dir.space(slug).catch((e) => {
     caught(e, { request: 'tool refusal space' })
     return null
   })
-  return { space: space?.eid ?? null }
+  return { space: space?.eid ?? null, slug }
 }
 
 /** One occurrence as the platform store keeps it. */
@@ -146,6 +152,7 @@ export let occurrence = (
     session: where.session ?? who(call)?.via ?? null,
     release: where.release ?? VERSION,
     at,
+    ...where.slug ? { slug: where.slug } : {},
   },
   refusal: { code: refusal.code },
   content: {
@@ -218,6 +225,16 @@ type Row = Bundle & {
 let text = (c: Comp | undefined, k: string) =>
   c?.[k] == null ? '' : String(c[k])
 
+/** A row's cause with the space slug it named taken out, so one cause counts
+ * once whichever space said it. The detail keeps the slug (`letter`). */
+let causeOf = (row: Row) => {
+  let body = text(row.content, 'body')
+  let slug = text(row.tool_refusal, 'slug')
+  if (!slug) return body
+  let word = `(?<![A-Za-z0-9_-])${slug}(?![A-Za-z0-9_-])`
+  return body.replace(new RegExp(word, 'g'), '<space>')
+}
+
 /** The report a firing at `at` makes: one eid per firing, so a firing run
  * twice writes the same report. */
 export let reportOf = (at: string) => derivedEid(`refusal_report ${at}`)
@@ -234,7 +251,7 @@ export let letter = (report: string, rows: Row[], writer?: string) => {
     let key = [
       text(row.tool_refusal, 'tool'),
       text(row.refusal, 'code'),
-      text(row.content, 'body'),
+      causeOf(row),
     ].join('\n')
     groups.set(key, [...groups.get(key) ?? [], row])
   }
@@ -249,11 +266,14 @@ export let letter = (report: string, rows: Row[], writer?: string) => {
     let [first] = rows
     let spaces = distinct(rows, 'space'), sessions = distinct(rows, 'session')
     let calls = rows.slice(0, CALLS).map((r) => text(r.tool_refusal, 'source'))
+    let names = [
+      ...new Set(rows.map((r) => text(r.tool_refusal, 'slug')).filter(Boolean)),
+    ]
     return [
       `${rows.length} × ${text(first.tool_refusal, 'tool') || 'no tool'} · ${
         text(first.refusal, 'code')
       }`,
-      text(first.content, 'body'),
+      causeOf(first),
       `first ${times[0]} · last ${
         times.at(-1)
       } · ${spaces} spaces · ${sessions} sessions · release ${
@@ -264,6 +284,13 @@ export let letter = (report: string, rows: Row[], writer?: string) => {
           ? ` and ${rows.length - calls.length} more`
           : ''
       }`,
+      ...names.length
+        ? [
+          `named ${names.slice(0, NAMES).join(', ')}${
+            names.length > NAMES ? ` and ${names.length - NAMES} more` : ''
+          }`,
+        ]
+        : [],
     ].join('\n')
   })
   let rest = ranked.length - said.length

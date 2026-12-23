@@ -1090,6 +1090,11 @@
           "death": "keep",
           "description": "the Operator session that made the call when known, or the caller's instrument ID for a connector call"
         },
+        "slug": {
+          "$id": "urn:uuid:a33024fc-427e-40b0-9197-cfcf1c5109e4",
+          "type": "string",
+          "description": "the slug of the space the refusal's words named, where its boundary knew it. A report groups by cause with it taken out, and lists it beneath the group"
+        },
         "release": {
           "$id": "urn:uuid:1e064ec3-8f58-464b-aae8-c7712abd29bc",
           "type": "string",

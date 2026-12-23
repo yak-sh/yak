@@ -39,13 +39,14 @@ let heard = (
     at = '2026-11-10T10:00:00.000Z',
     space = s1,
     release = undefined as string | undefined,
+    slug = undefined as string | undefined,
   } = {},
 ) =>
   occurrence(
     { code, said },
     { entity: { eid: call }, $actor: { by: mint(), via: session } },
     tool,
-    { space, release },
+    { space, release, slug },
     at,
   )
 let counted = async (g: ReturnType<typeof store>, report: string) =>
@@ -176,6 +177,27 @@ test('a report groups by tool, code and cause, the most first', async () => {
   ok(body.includes(countedIn(first!)))
   ok(body.includes('<id>, <token>, <n> stand for what the caller sent'))
   equal(await counted(grouped, first!), 4)
+})
+
+test('a cause counts once whichever space named it, and the group names them', async () => {
+  let g = store()
+  await g.apply([
+    heard('app_new', 'missing', 'jill has no app x', {
+      space: s1,
+      slug: 'jill',
+      at: '2026-11-10T10:00:00.000Z',
+    }),
+    heard('app_new', 'missing', 'lovedfirst has no app x', {
+      space: s2,
+      slug: 'lovedfirst',
+      at: '2026-11-10T10:01:00.000Z',
+    }),
+  ], { trusted: true })
+  let report = await reported(g, '2026-11-10T11:00:00.000Z')
+  let { title, body } = await doc(g, report!)
+  equal(title, 'yaks.app tool refusals: 2 in 1 group')
+  ok(body.includes('2 × app_new · missing\n<space> has no app x\n'))
+  ok(body.includes('named jill, lovedfirst'))
 })
 
 let rows = (...b: ReturnType<typeof heard>[]) =>
