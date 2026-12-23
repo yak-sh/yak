@@ -14,7 +14,14 @@ import { bound, type Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import type { Desk } from '@yaks/platform/updates-across'
-import { operatorDoor } from './build-door.ts'
+import type { Bundle } from '@yaks/graph'
+import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
+import {
+  type UpdatesAsked,
+  updatesFound,
+  updatesRead,
+} from '@yaks/platform/updates-read'
+import { operatorDoor, storeQuery } from './build-door.ts'
 import { browserImmutable } from '@yaks/platform/kept'
 import { PICTURES } from '@yaks/session/conversation'
 import { attachmentKey } from '@yaks/platform/attachment-key'
@@ -23,12 +30,38 @@ import { inApp } from './tool.ts'
 import { draftsOf, theirs } from '@yaks/platform/written'
 import { CallError } from '@yaks/tools/errors'
 
+// One read of their Updates, asked of the space's Operator store.
+let readOf = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  asked: Omit<UpdatesAsked, 'space'>,
+) =>
+  updatesFound(
+    await storeQuery(
+      env,
+      space,
+      who,
+      updatesRead({ ...asked, space: space.eid }),
+    ) as Bundle[],
+  )
+
 export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
   let opened = held
   let dir = () => opened ??= directory(bound(env.DIRECTORY, fetch, env))
   return {
     host: env,
     clock: env.CLOCK,
+    read: async (space, who, filter) => {
+      let read = await readOf(env, space, who, filter)
+      if (!read?.updates) throw new Error('The Operator answered no Updates')
+      return { updates: read.updates, waiting: read.waiting ?? 0 }
+    },
+    count: async (space, who) => {
+      let [row] = await storeQuery(env, space, who, UPDATE_WAITING) as Bundle[]
+      if (!row) throw new Error('The Operator answered no Updates count')
+      return waitingFrom(row).count
+    },
     operator: (space, who, args) =>
       operatorDoor(env, space, who, 'updates', args),
     requests: async (space, who, history, files) =>
@@ -103,12 +136,10 @@ export let shownAnswer = async (
   let missing = (what: string) =>
     new Response(`That ${what} is missing.`, { status: 404 })
   if (q.has('shown')) {
-    let file = await operatorDoor(env, space, who, 'updates', {
-      shown: q.get('shown'),
+    let file = (await readOf(env, space, who, {
+      shown: q.get('shown') ?? '',
       eid: q.get('eid') ?? '',
-    }).catch((e) => e?.status == 404 ? null : Promise.reject(e)) as
-      | { address: string; media_type: string }
-      | null
+    }))?.file
     return file ? fileAnswer(env, space, file, req) : missing('file')
   }
   if (!q.has('draft')) return undefined

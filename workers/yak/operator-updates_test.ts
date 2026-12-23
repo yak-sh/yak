@@ -11,7 +11,12 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { within as tracked } from '@yaks/workerd/defects'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import {
+  updatesAsked,
+  updatesFound,
+  updatesRead,
+  updatesRow,
+} from '@yaks/platform/updates-read'
 import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
 import {
   asking,
@@ -748,7 +753,7 @@ test('search finds older notices in either list beyond the inbox’s display lim
   )
 })
 
-// What each page asks the Operator's Updates door, by its arguments.
+// What each page asks of the Operator's Updates, reads and acts alike.
 let askedBy = async (page: () => Promise<Response>) => {
   let binding = p.env.BUILDER
   let asked: unknown[] = []
@@ -758,8 +763,13 @@ let askedBy = async (page: () => Promise<Response>) => {
       let stub = binding.get(name)
       return {
         fetch: async (req: globalThis.Request) => {
-          if (new URL(req.url).pathname.endsWith('/updates')) {
-            asked.push(await req.clone().json())
+          let path = new URL(req.url).pathname
+          if (path == '/operator/updates') asked.push(await req.clone().json())
+          if (path == '/api/query') {
+            let { q } = await req.clone().json()
+            let { space: _, ...read } = updatesAsked(q) ?? {}
+            if (updatesAsked(q)) asked.push(read)
+            if (q == UPDATE_WAITING) asked.push({ count: true })
           }
           return stub.fetch(req)
         },
@@ -835,9 +845,11 @@ test('All updates finishes Archived with the spaces that answered and reports a 
     idFromName: (name) => name,
     get: (name) => ({
       fetch: () =>
-        name == stalled.eid
-          ? late.promise
-          : Promise.resolve(Response.json({ updates, waiting: 0 })),
+        name == stalled.eid ? late.promise : Promise.resolve(
+          Response.json([
+            updatesRow({ space: space.eid }, { updates, waiting: 0 }),
+          ]),
+        ),
     }),
   }
   let home = { space, who }
@@ -869,7 +881,11 @@ test('All updates finishes Archived with the spaces that answered and reports a 
       value: `Archived updates timed out after ${ARCHIVE_WAIT} ms`,
     }])
   } finally {
-    late.resolve(Response.json({ updates: [], waiting: 0 }))
+    late.resolve(
+      Response.json([
+        updatesRow({ space: stalled.eid }, { updates: [], waiting: 0 }),
+      ]),
+    )
   }
 })
 

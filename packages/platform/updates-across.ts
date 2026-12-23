@@ -55,7 +55,16 @@ export type Desk<W extends Reader = Reader> = {
   host: Host
   /** The clock a slow archive read is given up by. */
   clock?: Clock
-  /** A request to the Updates of a space's Operator store. */
+  /** Their Updates in a space's Operator store, narrowed by `filter`, and how
+   * many wait on them. */
+  read: (
+    space: Space,
+    who: W,
+    filter: UpdateFilter,
+  ) => Promise<{ updates: Update[]; waiting: number }>
+  /** How many of those wait on them. */
+  count: (space: Space, who: W) => Promise<number>
+  /** What they do with one, in a space's Operator store. */
   operator: (space: Space, who: W, args: unknown) => Promise<unknown>
   /** The offers and requests the platform holds for them in a space, the
    * answered ones too where `history`, with each proposal's files where
@@ -171,7 +180,6 @@ export let updatesAcross = async <W extends Reader>(
   { seen = false, filter = {} }: { seen?: boolean; filter?: UpdateFilter } = {},
 ): Promise<Across> => {
   let { q, archived, snoozed } = filter
-  let args = q || archived || snoozed ? filter : {}
   let missed: Missed[] = []
   let read = await Promise.all(seats.map(async ({ space, who }) => {
     let missing = (error?: unknown): Read => {
@@ -180,9 +188,7 @@ export let updatesAcross = async <W extends Reader>(
     }
     try {
       let asking = Promise.all([
-        desk.operator(space, who, args) as Promise<
-          { updates: Update[]; waiting: number }
-        >,
+        desk.read(space, who, filter),
         archived || snoozed ? [] : offersIn(desk, space, who, q),
       ]).then(([{ updates, waiting }, offers]) => ({
         space,
@@ -296,10 +302,8 @@ export let waitingRows = async <W extends Reader>(
   let seats = await waitingSeats(desk, who.person)
   let rows = await Promise.all(seats.map(async ({ space, role, bundle }) => {
     try {
-      let answer = await desk.operator(space, { ...who, role }, {
-        count: true,
-      }) as { waiting: number }
-      waitingFrom(bundle).count += answer.waiting
+      let count = await desk.count(space, { ...who, role })
+      waitingFrom(bundle).count += count
       return [bundle]
     } catch (e) {
       caught(e, { request: 'Updates count', space: space.slug })

@@ -18,6 +18,7 @@
 // stranger must not learn that a private app exists by reading its name, so
 // anonymous, member and owner are each asked separately.
 
+import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
 import { FRESH } from '@yaks/web/picture'
 import { test } from '@yaks/testing'
 import {
@@ -566,7 +567,7 @@ test('the dashboard sends its frame while every Builder is still reading Updates
     builder.fetch = async (req) => {
       let path = new URL(req.url).pathname
       if (path == '/operator/updates' || path == '/api/query') {
-        if ((await req.clone().text()).includes('"count":true')) {
+        if ((await req.clone().text()).includes(UPDATE_WAITING)) {
           counts.push(slug)
         }
         await held.promise
