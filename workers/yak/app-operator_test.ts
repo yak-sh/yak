@@ -466,9 +466,9 @@ test('an app record has one conversation for its uploads and the person’s repl
     entries.filter((e) => ['page', 'chat'].includes(e.channel?.name ?? ''))
       .map((e) => [e.channel?.name, e.content?.body]),
     [
-      ['page', 'Read this record.'],
-      ['chat', 'Check the last row.'],
       ['page', 'Read the second record.'],
+      ['chat', 'Check the last row.'],
+      ['page', 'Read this record.'],
     ],
   )
   let status = await k.at(`${slug}.yaks.app`, path + '?item=' + item, {
