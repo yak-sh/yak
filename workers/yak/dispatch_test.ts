@@ -1070,6 +1070,22 @@ test('a 404 from the worker, and no worker, both mean the files', async () => {
   assertEquals(await ran(envOf(elsewhere), space, app, visit(), who), null)
 })
 
+// Site asks with a request of its own making, which follows redirects unless it
+// says otherwise, and keeps whatever answers. The runner here follows as the
+// runtime does.
+test("a worker's redirect comes back to the visitor, never followed here", async () => {
+  let runner = () => ({
+    fetch: (r: Request) =>
+      Promise.resolve(
+        r.redirect == 'follow'
+          ? new Response('where it leads', { status: 404 })
+          : new Response(null, { status: 301, headers: { location: '/new' } }),
+      ),
+  })
+  let res = await ran(envOf(runner), space, app, visit('/old.pdf'), who)
+  assertEquals([res?.status, res?.headers.get('location')], [301, '/new'])
+})
+
 // A 4xx the worker answered is its own deliberate no — the outside service
 // that refused its key, a city it does not know — and the platform files
 // nothing about it (T-32874, C-32869 item 5). A 5xx is nobody's choice.

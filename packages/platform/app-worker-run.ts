@@ -137,7 +137,10 @@ let handed = async (
   if (source) headers.set(COMMAND_SOURCE, source)
   headers.set(GRANT, await granting(secret, store, who, app.policy))
   headers.set(SELF, await owning(secret, store, app, { ...who, arrived }))
-  let forwarded: RequestInit = new Request(req, { headers })
+  // A worker's redirect is the visitor's to follow. Followed here, a request
+  // the platform made itself (Site's fill) would keep the page it leads to, or
+  // its 404, at the address that moved.
+  let forwarded: RequestInit = new Request(req, { headers, redirect: 'manual' })
   return new Request(url, forwarded)
 }
 
