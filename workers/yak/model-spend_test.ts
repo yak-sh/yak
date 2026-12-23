@@ -20,7 +20,6 @@ import {
   settled,
   TAB,
   tabbed,
-  uncounted,
 } from './model-spend.ts'
 import { accounted } from './meter.ts'
 import { routed, type Tally, tallying, wrote } from '@yaks/workerd/hops'
@@ -300,39 +299,6 @@ test('a hold its caller died holding is released once expired, and a later measu
   await settled(p.env, call, 0.03)
   assertAlmostEquals(await swept.used(), 0.03)
   await assertRejects(() => settled(p.env, call, 0.04), Error, 'cost changed')
-})
-
-// Before T-9478 an estimate was a `cost` counted on the month.
-test('estimates once counted as spend are given back once, on the month they were spent', async () => {
-  let old = async (month: string, meter: string) => {
-    let { space } = await fixture(0, {
-      meter: { month: meter, models: 0.15, drawn: 0.15 },
-    })
-    let call = mint()
-    await stamp(p.env, {
-      entities: [{
-        entity: { eid: receiptEid(call) },
-        cost: { dollars: 0.1, reported: false },
-        model_estimate: { space: space.eid, month, what: 'models' },
-      }],
-    })
-    return {
-      call,
-      read: async () => {
-        let { meter } = (await dir.at(space.eid))!
-        return [meter!.month, meter!.models, meter!.drawn]
-          .map((n) => typeof n == 'number' ? Number(n.toFixed(9)) : n)
-      },
-    }
-  }
-  let now = await old('2026-12', '2026-12')
-  let late = await old('2026-11', '2026-12')
-  assertEquals(await uncounted(p.env), 2)
-  assertEquals(await uncounted(p.env), 0)
-  assertEquals(await now.read(), ['2026-12', 0.05, 0.05])
-  assertEquals(await late.read(), ['2026-12', 0.15, 0.05])
-  await settled(p.env, now.call, 0.02)
-  assertEquals(await now.read(), ['2026-12', 0.07, 0.07])
 })
 
 test('an unanswered submitted call keeps its maximum unavailable', async () => {

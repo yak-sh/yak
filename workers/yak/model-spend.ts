@@ -135,9 +135,7 @@ export let reservation = async (
 
 // A release returns the hold without writing a completed cost. An estimate
 // returns it too, keeping `dollars` and whom it was held for, so a measured
-// cost arriving later counts on the same month. An estimate kept as a counted
-// `cost`, as they were before T-9478, gives those dollars back when it is
-// estimated again ({@link uncounted}).
+// cost arriving later counts on the same month.
 let finish = async (
   env: Env,
   eid: string,
@@ -155,7 +153,7 @@ let finish = async (
     let previous = (receipt?.cost as Comp | undefined)?.dollars as
       | number
       | undefined
-    if (estimate && guess && previous == null) return true
+    if (estimate && guess) return true
     if (!hold && !guess) {
       if (estimate) return previous != null
       if (dollars != null && previous != null && previous != dollars) {
@@ -168,8 +166,7 @@ let finish = async (
     // hide usage or strand delivery; the next admission sees the full debit.
     let space = await read(env, paying.space)
     let meter = space?.meter as Comp | undefined
-    let delta = (estimate ? 0 : dollars ?? 0) -
-      (hold ? hold.dollars : previous ?? 0)
+    let delta = (estimate ? 0 : dollars ?? 0) - (hold?.dollars ?? 0)
     let at = (receipt?.created as Comp | undefined)?.at
     // Last month's reservation stays in last month's reading. A late answer
     // corrects what the space drew in all, never this month's counters
@@ -202,11 +199,7 @@ let finish = async (
             : guess
             ? { model_estimate: null }
             : {},
-          ...estimate
-            ? previous == null ? {} : { cost: null }
-            : dollars == null
-            ? {}
-            : { cost: { dollars, reported } },
+          ...estimate || dollars == null ? {} : { cost: { dollars, reported } },
         }, ...spends],
       })
       return true
@@ -250,21 +243,6 @@ export let expired = async (env: Env, now = new Date()): Promise<number> => {
     let hold = held(row)
     if (!hold) continue
     if (await finish(env, row.entity.eid, hold.likely ?? 0, false, true)) n++
-  }
-  return n
-}
-
-/** Estimates counted as spend, as every one was before T-9478, given back to
- * the space, newest first, `most` at a time: answers how many. The hourly
- * meter runs it (jobs.ts `meter`) until none is left. */
-export let uncounted = async (env: Env, most = 250): Promise<number> => {
-  let rows = await meta(env).query(
-    line`.model_estimate&.cost.dollars>=0&.order=-created.at&.limit=${most}`,
-  )
-  let n = 0
-  for (let row of rows) {
-    let { dollars } = row.cost as { dollars: number }
-    if (await finish(env, row.entity.eid, dollars, false, true)) n++
   }
   return n
 }
