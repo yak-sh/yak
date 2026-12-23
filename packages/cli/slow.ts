@@ -1,4 +1,4 @@
-// These session commands can wait for work rather than doing it themselves.
+// These commands wait for work or for a change to go live rather than doing it themselves.
 let waiting = (name: string, args: Record<string, unknown>): boolean => {
   switch (name) {
     case 'session_listen':
@@ -11,6 +11,9 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'session_new':
     case 'session_send':
       return args.wait !== false
+    case 'admin_deploys':
+      // With `live`, the command polls until that commit is served.
+      return typeof args.live == 'string' && args.live != ''
     default:
       return false
   }
