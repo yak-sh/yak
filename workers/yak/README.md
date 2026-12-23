@@ -25,8 +25,8 @@ allows `x-yak-host` to select a hostname on loopback requests. A direct
 Deployed requests ignore the header. Production and staging disable both
 workers.dev routes and preview URLs; callers use the zone or service bindings. A
 local dev run gives the port to `yak-front`, with the query Worker and kernel
-behind its service bindings (wrangler.ts `fronted`). The apex's `/_cli/` answers
-from front's assets there too.
+behind its service bindings (@yaks/cloudflare/deploy). The apex's `/_cli/`
+answers from front's assets there too.
 
 yaks.app's routes belong to `yak-front` (`front/`). It answers what Site's cache
 holds, sends app query reads on space hostnames to `yak-query` (`query/`), and
@@ -138,7 +138,8 @@ uses the connector's live `tools/list` schemas, so ordinary platform tool
 changes need no CLI image rollout. Production finishes before staging begins;
 both versions carry the same commit.
 
-Never `wrangler deploy` by hand. Both tasks go through `wrangler.ts`, which runs
+Never `wrangler deploy` by hand. Both tasks go through `wrangler.ts`, which says
+what goes live with the kernel; @yaks/cloudflare/deploy runs it. The door runs
 `pnpm install` when `node_modules` is behind `pnpm-lock.yaml` — wrangler bundles
 the Worker's npm dependencies as files out of that directory, and it is
 gitignored, so a fresh worktree has none and a bare `wrangler deploy` dies at
@@ -158,13 +159,13 @@ once; a longer deferral left calls sent on the new version queued unanswered for
 one to two minutes on a store active at the deploy (packages/platform
 object-hosts.ts). A call the older code refuses meanwhile is sent again until
 the new code answers. It updates immediately only for a failing recipe box API
-(wrangler.ts `updateMode`). The Builder host defers updates until an object
-hibernates, with up to 30 minutes for active Operator turns, and takes only a
-failing recipe box API immediately. A restarted Builder resumes checkpointed
-work. The kernel's own objects, which run a connector's code_mode (Outlast) and
-a REPL's cells (Repl), do the same. A bug fix defers like any other change. To
-hurry one because the live objects are broken and the probe doesn't see it,
-deploy the live version again:
+(@yaks/cloudflare steps.ts `updateMode`). The Builder host defers updates until
+an object hibernates, with up to 30 minutes for active Operator turns, and takes
+only a failing recipe box API immediately. A restarted Builder resumes
+checkpointed work. The kernel's own objects, which run a connector's code_mode
+(Outlast) and a REPL's cells (Repl), do the same. A bug fix defers like any
+other change. To hurry one because the live objects are broken and the probe
+doesn't see it, deploy the live version again:
 `wrangler versions deploy
 <version>@100% -c <config> --durable-objects-code-update-mode immediate`.
 
@@ -294,19 +295,19 @@ retains the full commit on its next line. A truncated hex annotation from an
 earlier release is read from its sole serving version, then that same version's
 deployment summary is refreshed once with the compact digest. The digest covers
 every upload module, the inputs of each container image the sibling runs (its
-Dockerfile and every file of its build context, `wrangler.ts` `images`), its
-configuration, Wrangler pin and environment. A matching sibling stays serving
-without another upload; changed inputs, an unreadable deployment or a release
-without the annotation upload normally. The compiler image has its own
-`inputs:<sha256>` registry tag, covering its Dockerfile and build context. A
+Dockerfile and every file of its build context, @yaks/cloudflare upload.ts
+`images`), its configuration, Wrangler pin and environment. A matching sibling
+stays serving without another upload; changed inputs, an unreadable deployment
+or a release without the annotation upload normally. The compiler image has its
+own `inputs:<sha256>` registry tag, covering its Dockerfile and build context. A
 changed compiler Worker reuses that image; only a missing image tag builds and
 pushes it. A changed sibling uploads its prepared modules and source maps
 through a temporary config beside the original, preserving its bindings and
 naming the registry image. Wrangler bundles no second time and rolls the image
 out without rebuilding it. Registry, build or push failures refuse the sibling
 and kernel deploy. Workers Builds has Docker for changed compiler images. The
-kernel is compared the same way (`wrangler.ts` `kernelStep`): its bundled
-modules (not source maps or the metafile), its `public/` assets, its
+kernel is compared the same way (@yaks/cloudflare siblings.ts `mainStep`): its
+bundled modules (not source maps or the metafile), its `public/` assets, its
 configuration, flags, Wrangler pin and the executor it binds. Its version's
 annotation keeps the commit and `began:` lines first and ends with
 `inputs:<hex sha256>`. A push that changes nothing the kernel runs (a test, a
@@ -318,13 +319,13 @@ version says when the commit that made it began. `bin/build-yak` with no
 argument still runs the check and the workers tests by hand. Within a build, a
 Wrangler deploy whose Cloudflare call fails for a moment (a 5xx, the containers
 API's internal error, a version not yet readable after its upload, a spent or
-refused asset upload session) runs again, three attempts in all (`wrangler.ts`
-`runStep`). A push's build that fails is started once more through the
-`BUILD_HOOK` deploy hook (builds.ts), since most failures are the network's. The
-queue reports each failed production build to the tracker before acknowledging
-it, including failures of deploy-hook builds. Each occurrence carries its build
-link and, when the logs API answers, a redacted diagnostic. The build UUID
-identifies a redelivery. The box's
+refused asset upload session) runs again, three attempts in all
+(@yaks/cloudflare steps.ts `runStep`). A push's build that fails is started once
+more through the `BUILD_HOOK` deploy hook (builds.ts), since most failures are
+the network's. The queue reports each failed production build to the tracker
+before acknowledging it, including failures of deploy-hook builds. Each
+occurrence carries its build link and, when the logs API answers, a redacted
+diagnostic. The build UUID identifies a redelivery. The box's
 [deploy catch-up](../../packages/admin/README.md#the-deploy-catch-up) starts
 main's build through a deploy hook of its own when main's head is still not live
 3 minutes after it landed with no build under way. It retries refused hook
@@ -334,7 +335,7 @@ head whose push build failed has 15 minutes for the kernel's rebuild before the
 catch-up acts.
 
 Builds run on watched-path pushes and finish in any order. The deploy guard
-(`wrangler.ts` `guard`) lets a completed build deploy unless a newer commit is
+(@yaks/cloudflare/guard) lets a completed build deploy unless a newer commit is
 already live, so a commit goes live only when it equals or descends from what
 serves. It reads live versions beside preparation, then again right before the
 step that puts a version live and before each retry, since another build can go

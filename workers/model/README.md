@@ -27,10 +27,10 @@ upload is tried again. Give changed code another Worker and Workflow name and
 retain prior executor releases for their accepted calls.
 
 A production kernel build publishes the release main names when it serves
-nothing yet, then binds it (workers/yak/wrangler.ts `executor`), so renaming the
-release in `wrangler.toml` ships it with the next kernel deploy. A change under
-`workers/model` alone is outside the kernel's watch paths and waits for the next
-one. Retiring a drained release is kernel integration work.
+nothing yet, then binds it (@yaks/cloudflare siblings.ts `executor`), so
+renaming the release in `wrangler.toml` ships it with the next kernel deploy. A
+change under `workers/model` alone is outside the kernel's watch paths and waits
+for the next one. Retiring a drained release is kernel integration work.
 
 ## Account setup
 

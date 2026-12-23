@@ -25,7 +25,8 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { parse } from 'smol-toml'
-import { imaged, pinned as from } from './sandbox/base.ts'
+import { imaged } from '@yaks/cloudflare/image'
+import { pinned as from } from './sandbox/base.ts'
 import { directory, META_STORE, spaceOf } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'

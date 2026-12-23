@@ -1,0 +1,241 @@
+// One Wrangler step of a deploy: its arguments, its retries, and how a deploy
+// becomes the steps that upload a version, put it live and apply its triggers.
+import { command as spawnCommand } from '@yaks/process/command'
+import { sleep } from '@yaks/fp'
+import {
+  command,
+  DEPLOY_ATTEMPTS,
+  retried,
+  type StepResult,
+} from './wrangler.ts'
+
+/// bare(['deploy', '--env', 'staging']) -> true
+/// bare(['deploy', '-c', 'other.toml']) -> false
+/// bare(['tail']) -> false
+/** Whether these arguments deploy the door's own Worker, naming no config. */
+export let bare = (args: string[]): boolean =>
+  command(args) == 'deploy' &&
+  !args.some((a) => /^(-c|--config)(=|$)/.test(a))
+
+// Wrangler accepts --env on either side of the command. Both forms need
+// the same commit annotation, so production and staging identify one build.
+export let deploying = (args: string[]): boolean =>
+  command(args) == 'deploy' ||
+  (command(args) == 'versions' && args.includes('deploy'))
+
+// A staged deploy's last step (`staged` triggers) applies its crons, queue
+// consumers and routes after its version went live: it rides out an outage
+// or a throttled API as the steps before it do.
+export let applying = (args: string[]): boolean =>
+  command(args) == 'triggers' && args.includes('deploy')
+
+/// without('--containers-rollout', ['deploy', '--containers-rollout', 'none', '-c', 'b.toml']) -> ['deploy', '-c', 'b.toml']
+/// without('--containers-rollout', ['deploy', '--containers-rollout=none']) -> ['deploy']
+/** Arguments without `flag` and its value, in either form. */
+export let without = (flag: string, args: string[]): string[] =>
+  args.filter((a, i) =>
+    a != flag && !a.startsWith(`${flag}=`) && args[i - 1] != flag
+  )
+
+/** Wrangler's flag for how Durable Objects take a deployment's code. Only the
+ * steps that go live (`deploy`, `versions deploy`) take it. */
+export let UPDATE_MODE = '--durable-objects-code-update-mode'
+
+/** The flags named, with their values, as the arguments give them. */
+export let kept = (args: string[], ...flags: string[]): string[] =>
+  args.flatMap((a, i) =>
+    flags.includes(a)
+      ? [a, args[i + 1]]
+      : flags.some((f) => a.startsWith(`${f}=`))
+      ? [a]
+      : []
+  )
+
+/** Run one Wrangler step, keeping its arguments and exit code. The command
+ * boundary supplies diagnostics; the timer and signal belong to the caller.
+ * Deploys and a deploy's triggers get {@link DEPLOY_ATTEMPTS}; permanent
+ * failures and other commands get one.
+ * Each attempt that would change what serves first asks `allowed`, the deploy
+ * guard as it stands then; one it refuses deploys nothing and exits 0. */
+export let runStep = async (
+  args: string[],
+  execute: (args: string[]) => Promise<StepResult>,
+  { wait = sleep, signal, allowed }: {
+    wait?: typeof sleep
+    signal?: AbortSignal
+    allowed?: () => Promise<boolean>
+  } = {},
+): Promise<number> => {
+  let promotes = deploying(args) && !args.includes('--dry-run')
+  let { code } = await retried(args, async () => {
+    if (signal?.aborted) return { code: 130, output: '' }
+    if (promotes && allowed && !await allowed()) return { code: 0, output: '' }
+    return await execute(args)
+  }, {
+    wait,
+    signal,
+    attempts: deploying(args) || applying(args) ? DEPLOY_ATTEMPTS : 1,
+  })
+  return code
+}
+
+// Wrangler's account of what its `versions upload` made, and what it says when
+// a migration stops one.
+let UPLOADED = /Worker Version ID: ([0-9a-f]{8}-[0-9a-f-]{27})/
+let MIGRATING = /pending Durable Object migration/
+
+/// staged(['deploy', '--message', 'm', '-c', 'b.toml']).upload -> ['versions', 'upload', '--message', 'm', '-c', 'b.toml']
+/// staged(['--env', 's', 'deploy', '-c', 'b.toml', '--message', 'm']).promote('v1') -> ['versions', 'deploy', 'v1@100%', '--yes', '--env', 's', '-c', 'b.toml', '--message', 'm']
+/// staged(['deploy', '--config=b.toml', '--message', 'm', '-e', 's']).triggers -> ['triggers', 'deploy', '--config=b.toml', '-e', 's']
+/// staged(['deploy', '-c', 'b.toml', '--durable-objects-code-update-mode', 'immediate']).upload -> ['versions', 'upload', '-c', 'b.toml']
+/// staged(['deploy', '-c', 'b.toml', '--durable-objects-code-update-mode', 'immediate']).promote('v1') -> ['versions', 'deploy', 'v1@100%', '--yes', '-c', 'b.toml', '--durable-objects-code-update-mode', 'immediate']
+/** A `wrangler deploy` as the three steps it makes: upload a version that
+ * serves nothing, put that version live (`versions deploy`, which also syncs
+ * the settings versions don't carry, and takes the update mode), then apply
+ * its triggers (crons, queue consumers, routes). */
+export let staged = (
+  args: string[],
+): {
+  upload: string[]
+  promote: (version: string) => string[]
+  triggers: string[]
+} => {
+  let at = args.indexOf(command(args)!)
+  return {
+    upload: without(UPDATE_MODE, [
+      ...args.slice(0, at),
+      'versions',
+      'upload',
+      ...args.slice(at + 1),
+    ]),
+    promote: (version: string) => [
+      'versions',
+      'deploy',
+      `${version}@100%`,
+      '--yes',
+      ...kept(args, '--env', '-e', '-c', '--config', '--message', UPDATE_MODE),
+    ],
+    triggers: [
+      'triggers',
+      'deploy',
+      ...kept(args, '--env', '-e', '-c', '--config'),
+    ],
+  }
+}
+
+/** Deploys a Worker through its {@link staged} steps. `upload` runs a
+ * Wrangler step and answers its output; `run` runs one the guard looks at
+ * first when it puts a version live; `declined` says whether the guard
+ * refused, and then the triggers stay as the live version left them. A
+ * pending Durable Object migration, which only `wrangler deploy` applies,
+ * deploys in one step, its look before the upload. A serving version deployed
+ * again (./siblings `mainStep`) uploads nothing, but still applies its
+ * triggers: the build that made it may have failed at them after it went
+ * live. */
+export let stagedDeploy = async (
+  args: string[],
+  upload: (args: string[]) => Promise<StepResult>,
+  run: (args: string[]) => Promise<number>,
+  declined: () => boolean,
+  note: (line: string) => void = console.log,
+  wentLive?: (version: string) => void,
+): Promise<number> => {
+  let steps = staged(args)
+  if (command(args) == 'versions') {
+    let again = await run(args)
+    return again || declined() ? again : await run(steps.triggers)
+  }
+  let { code, output } = await upload(steps.upload)
+  if (code && MIGRATING.test(output)) {
+    note('a Durable Object migration is pending; deploying in one step')
+    return await run(args)
+  }
+  if (code) return code
+  let version = UPLOADED.exec(output)?.[1]
+  if (!version) {
+    note('wrangler versions upload named no version; nothing went live')
+    return 1
+  }
+  let promoted = await run(steps.promote(version))
+  if (promoted || declined()) return promoted
+  wentLive?.(version)
+  return await run(steps.triggers)
+}
+
+// Durable Objects take new code as wrangler.toml says, often deferred while
+// an object is busy. An object that fails every request is busy too: on
+// 2026-11-23 yaks.app's Stores kept failing for 17 minutes after their fix
+// went live, until the same version was deployed again with immediate updates
+// (T-2903, T-2954). So a deploy probes production beside its preparation, and
+// when production does not answer, the version goes live with immediate
+// updates. A bug fix alone does not: the update cuts every live object's calls
+// in flight.
+
+/** How long the probe waits for an answer. It runs beside a minute of
+ * preparation, so waiting costs the deploy nothing. */
+export let PROBE_WAIT = 10_000
+
+/** Why `url` shows production failing (no answer within `wait`, or a 5xx), or
+ * null when it answers. */
+export let failing = async (
+  url: string,
+  get: typeof fetch = fetch,
+  wait: number = PROBE_WAIT,
+): Promise<string | null> => {
+  let res = await get(url, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(wait),
+  }).catch((e: Error) => e)
+  if (res instanceof Error) {
+    return `${url}: ${
+      res.name == 'TimeoutError' ? `no answer in ${wait / 1000} s` : res.message
+    }`
+  }
+  await res.body?.cancel()
+  return res.status >= 500 ? `${url}: ${res.status}` : null
+}
+
+/** The update-mode arguments for a deploy whose Worker answers at `url`:
+ * immediate when the probe finds it failing, none (wrangler.toml's deferred)
+ * otherwise. */
+export let updateMode = async (
+  url: string | undefined,
+  get: typeof fetch = fetch,
+  note: (line: string) => void = console.log,
+  wait: number = PROBE_WAIT,
+): Promise<string[]> => {
+  if (!url) return []
+  let why = await failing(url, get, wait)
+  note(
+    why
+      ? `production is failing (${why}); Durable Objects take this deploy immediately`
+      : `${url} answers`,
+  )
+  return why ? [UPDATE_MODE, 'immediate'] : []
+}
+
+// Forward bytes immediately, retaining only the diagnostic tail. Parallel
+// siblings write directly rather than locking a shared stdout stream writer.
+export let forwarded = async (
+  from: ReadableStream<Uint8Array>,
+  to: { write: (bytes: Uint8Array) => Promise<number> },
+): Promise<string> => {
+  let decoder = new TextDecoder(), tail = ''
+  for await (let bytes of from) {
+    tail = (tail + decoder.decode(bytes, { stream: true })).slice(-65536)
+    for (let at = 0; at < bytes.length;) {
+      at += await to.write(bytes.subarray(at))
+    }
+  }
+  return tail + decoder.decode()
+}
+
+// Every process under `pid`, children before parents. Through pgrep(1):
+// reading /proc is something Deno grants only to --allow-all.
+export let descendants = (pid: number): number[] => {
+  let out = spawnCommand('pgrep', { args: ['-P', String(pid)] })
+    .outputSync()
+  let kids = new TextDecoder().decode(out.stdout).split('\n').filter(Boolean)
+    .map(Number)
+  return kids.flatMap((kid) => [...descendants(kid), kid])
+}

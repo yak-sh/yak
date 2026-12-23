@@ -2,7 +2,7 @@
  * and query Workers. The update policy travels with the owning Worker. Each
  * host defers, since an immediate update restarts every live object at once
  * and cuts the calls in flight, and takes a deploy immediately when production
- * is failing (workers/yak wrangler.ts `updateMode`). A Builder resumes its
+ * is failing (@yaks/cloudflare steps.ts `updateMode`). A Builder resumes its
  * checkpointed Operator work after a restart.
  *
  * A Store defers only a few seconds: while an object waits out its deferral,

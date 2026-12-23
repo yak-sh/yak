@@ -690,7 +690,7 @@ let untimed = async (g: Graph, shown: Debut[]): Promise<Debut[]> => {
  * that does not say when its deploy began, or says after it went live, is
  * left untimed, and so is one made for another commit: a commit that changed
  * nothing the kernel runs is deployed as the version already serving
- * (workers/yak/wrangler.ts `kernelStep`), which says when that one began. */
+ * (@yaks/cloudflare siblings.ts `mainStep`), which says when that one began. */
 let measure = async (
   g: Graph,
   doors: Doors,

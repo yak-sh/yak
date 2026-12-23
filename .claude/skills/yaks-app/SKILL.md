@@ -298,7 +298,7 @@ package each area goes to; the move for your area is the one to do or to follow.
 
 A push to main deploys through Cloudflare Workers Builds, which watches the
 paths listed in `@yaks/admin/watched`. A build whose kernel bytes match the
-serving version's (`inputs:` digest, wrangler.ts `kernelStep`) makes no new
+serving version's (`inputs:` digest, @yaks/cloudflare `mainStep`) makes no new
 version, since a new version starts every isolate cold: it deploys the serving
 one under its commit. The build is deterministic, so keep it so: a stamp, sha or
 time in the bundle or `public/` would make every push a new version again.
@@ -336,7 +336,7 @@ minutes before taking up a deploy (wrangler.toml
 `[durable_objects.code_update_strategy]`, deferred, `max_delay = 1800`), so an
 Operator is not reset under its reply (T-2212). An object failing every request
 counts as busy, so a deploy while production fails its probe goes live with
-immediate updates (wrangler.ts `updateMode`). A Store defers 5 seconds
+immediate updates (@yaks/cloudflare `updateMode`). A Store defers 5 seconds
 (@yaks/platform object-hosts.ts), for a change to its runtime too. A bug fix
 defers like any other change, since an immediate update cuts every live object's
 calls in flight. Verify directory adoption through
@@ -379,7 +379,7 @@ a remote builder. Worker deploys build no sandbox image. The sandbox's `yak`
 downloads its CLI workspace from Worker assets on first use. The app compiler
 (`yak-esbuild`, built from packages/esbuild by workers/yak/esbuild/Dockerfile)
 is separate: a push that changes packages/esbuild rolls it out, and one that
-changes neither its Worker nor its image skips it (`wrangler.ts` `images`). A
+changes neither its Worker nor its image skips it (@yaks/cloudflare `images`). A
 dry run that must not need Docker passes `--containers-rollout=none`.
 
 ## Inside a Durable Object

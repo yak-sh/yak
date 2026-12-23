@@ -103,7 +103,7 @@ let labelOf = (line: string) => {
 
 // A compiler diagnostic says more than the error that wraps it, and a named
 // exception says more than a marker that only announces a failed request.
-// The deploy door's own wrappers (wrangler.ts: a host's "deploy failed with
+// The deploy door's own wrappers (./deploy: a host's "deploy failed with
 // code", a bundle's "generation failed") only say that a step it ran failed:
 // the step's own line above them, such as Wrangler's `✘ [ERROR]`, says why.
 let WRAPPER = /\b\w+ deploy failed with code \d+|\bmodules generation failed\b/

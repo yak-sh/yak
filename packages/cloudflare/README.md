@@ -5,8 +5,8 @@ and the pinned Wrangler, shared by yaks.app's kernel Worker, the deploy doors of
 every Worker in this repository, and the box's admin
 ([@yaks/admin](../admin/README.md)). Each caller brings its own token, paths and
 queries; this package owns how a call is sent, how an answer is read, which
-Wrangler runs and what a deployment says serves. No graph, server or
-wrangler.toml lives here.
+Wrangler runs, how a deploy goes live and what a deployment says serves. No
+graph, server or wrangler.toml lives here.
 
 Unpublished: it pins the `wrangler` npm package, and its callers are this
 repository's.
@@ -17,6 +17,9 @@ The terms this README uses:
   call is made on, and an address to use in place of
   `https://api.cloudflare.com/client/v4` (`Account`).
 - A **deploy door** is a script that deploys a Worker.
+- A **sibling** is a Worker deployed with another from the same commit.
+- An **object host** is a Worker that holds another's Durable Objects, so that
+  their code goes live on a schedule of its own.
 - A **zone** is a domain name Cloudflare holds DNS for.
 - A **custom hostname** is another person's domain name served by one of our
   zones.
@@ -535,6 +538,55 @@ equal(message, 'abc123\nbegan:1970-01-01T00:00:00.000Z')
 equal(beganIn(message), 0)
 ```
 
+## Deploying a Worker and its siblings
+
+`./deploy`: `wrangle(door, args)` runs a Wrangler command for a Worker and
+answers its exit code. A `deploy` puts live the siblings the Worker binds, its
+object hosts, the Worker itself, then the siblings that bind it. Every other
+command runs as Wrangler's own, and a `dev` runs the Workers the door names
+together. A `Door` is the Worker's shape as data: its directory, its siblings
+and which go last, the files it serves, an address that answers when it is well,
+and the functions that bundle it and make what a bundle reads.
+workers/yak/wrangler.ts is one.
+
+- Everything is prepared at once: installs, bundles, reads of what serves. An
+  upload waits for all of it (`./lanes`: `readiness` starts what a bundle reads,
+  `timed` logs what making it took).
+- A Worker whose serving version was made from the same inputs is not uploaded
+  again. Its message carries their digest: the config, the modules, the assets,
+  the files of its container images, the flags and the pinned Wrangler. The main
+  Worker's serving version is deployed again under the new commit instead.
+- A container image is named by its source and built only when the registry has
+  none under that name (`./image` `imaged`).
+- The main Worker's version is uploaded serving nothing, put live, then given
+  its triggers. When the door's probe gets no answer or a 5xx, Durable Objects
+  take the new code at once rather than on their deferred schedule.
+
+`./guard` decides which commit may go live, since builds finish in any order:
+`seen(root, live)` says whether each live commit is ahead of the checkout's, and
+`superseded(seen)` says why this one must not deploy, or null.
+
+```ts
+import { superseded } from '@yaks/cloudflare/guard'
+import { readiness } from '@yaks/cloudflare/lanes'
+import { equal } from '@yaks/testing'
+
+let head = 'a'.repeat(40), sha = 'b'.repeat(40)
+equal(superseded({ head, live: [{ sha, ahead: false }] }), null)
+equal(
+  superseded({ head, live: [{ sha, ahead: true }] }),
+  'bbbbbbbb is live and ahead of aaaaaaaa',
+)
+
+let made: string[] = []
+let ready = readiness({
+  packages: async () => made.push('packages'),
+  assets: async () => made.push('assets'),
+})
+await ready.all
+equal(made, ['packages', 'assets'])
+```
+
 ## Source maps
 
 `./source-maps`: a Worker version's source maps after Cloudflare stops answering
@@ -571,7 +623,7 @@ try {
 ## Limits
 
 This package holds no token, keeps no state and decides nothing about what a
-caller shows a person. Which names to buy, which records a zone holds and what a
-deploy does belong to its callers: [@yaks/domains](../domains/README.md) asks
-`./registrar` for a registry, and [@yaks/admin](../admin/README.md) runs the
-box's commands.
+caller shows a person. Which names to buy, which records a zone holds and which
+Workers a deploy puts live belong to its callers:
+[@yaks/domains](../domains/README.md) asks `./registrar` for a registry, and
+[@yaks/admin](../admin/README.md) runs the box's commands.

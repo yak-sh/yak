@@ -1,0 +1,541 @@
+// The one door to a Worker's Wrangler. A deploy goes live in order: the
+// Workers it binds, the hosts of its Durable Objects, itself, then the Workers
+// that bind it. Everything is prepared at once beside a look at what serves,
+// and a build behind a newer live commit puts nothing live (./guard). Any
+// other command runs as Wrangler's own.
+import * as io from '@yaks/file/io'
+import * as system from '@yaks/process/system'
+import { command as spawnCommand } from '@yaks/process/command'
+import { once } from '@yaks/fp'
+import { openAsBlob } from 'node:fs'
+import { join, relative } from 'node:path'
+import { parse, stringify } from 'smol-toml'
+import {
+  assetFiles,
+  bundled,
+  fronted,
+  preparedConfig,
+  scratch,
+  serviceBound,
+} from './bundle.ts'
+import {
+  commits,
+  credentials,
+  environment,
+  envs,
+  type Reads,
+  reads,
+  script,
+  shaIn,
+} from './deployed.ts'
+import type { Door, Owners } from './door.ts'
+import { guard, seen } from './guard.ts'
+import { early, preflight, settled, timed } from './lanes.ts'
+import { bucket } from './r2.ts'
+import {
+  executor,
+  hostStep,
+  mainStep,
+  prepareSibling,
+  runWrangler,
+  siblings,
+  uploadSibling,
+} from './siblings.ts'
+import { keepMaps } from './source-maps.ts'
+import { workers } from './staged-worker.ts'
+import {
+  applying,
+  bare,
+  deploying,
+  descendants,
+  forwarded,
+  runStep,
+  stagedDeploy,
+  UPDATE_MODE,
+  updateMode,
+  without,
+} from './steps.ts'
+import { contents, inputsOf, shipped } from './upload.ts'
+import {
+  command,
+  DEPLOY_ATTEMPTS,
+  logged,
+  retried,
+  type StepResult,
+  versionMessage,
+  withoutPins,
+  WRANGLER,
+} from './wrangler.ts'
+
+export type { Assets, Door, Hosts, Owners } from './door.ts'
+
+type Headers = () => Promise<Record<string, string>>
+
+let named = (args: string[]) => environment(envs(args))
+let toml = (door: Door) => io.readTextFileSync(join(door.root, 'wrangler.toml'))
+let configOf = (args: string[]) => args[args.indexOf('-c') + 1]
+
+// Which hosts own the main Worker's objects, and the object bindings the
+// serving version has (`bound`), which a host may bind.
+let servingObjects = async (
+  door: Door,
+  args: string[],
+  headers: Headers,
+): Promise<{ owners: Owners; bound: string[] }> => {
+  let none = { owners: {}, bound: [] }
+  if (!bare(args) || args.includes('--dry-run')) return none
+  let { account, name } = script(toml(door), named(args))
+  if (!account || !name) return none
+  let api = workers(account, await headers(), { patient: true })
+  let bindings = await api.bindings(name).catch((error) => {
+    if (error?.status == 404) return []
+    throw error
+  })
+  let objects = bindings.filter((binding) => binding.namespace_id)
+  if (!objects.length) return none
+  return {
+    owners: door.hosts.owners(name, await api.namespaces(), bindings),
+    bound: objects.map((binding) => binding.name),
+  }
+}
+
+type Buckets = { r2_buckets?: { binding: string; bucket_name: string }[] }
+
+let bucketOf = async (
+  door: Door,
+  env: string | undefined,
+  headers: Headers,
+) => {
+  let text = toml(door)
+  let config = parse(text) as Buckets & { env?: Record<string, Buckets> }
+  let from = env ? config.env?.[env] : config
+  let name = from?.r2_buckets?.find(({ binding }) =>
+    binding == door.assets.bucket
+  )?.bucket_name
+  let { account } = script(text, env)
+  if (!name || !account) {
+    throw new Error(`wrangler.toml names no ${door.assets.bucket} bucket`)
+  }
+  return bucket({ CF_ACCOUNT: account }, name, await headers(), {
+    patient: true,
+  })
+}
+
+/** Keep the browser modules a release's pages may still need after it leaves.
+ * A module is named by its bytes, so one already kept stays as it is: only the
+ * missing are put, since each call spends the account API's rate limit, which
+ * builds landing minutes apart share. */
+let archiveModules = async (door: Door, args: string[], headers: Headers) => {
+  let { dir, under, modules, key } = door.assets
+  let folder = join(door.root, dir, under)
+  let blobs = await bucketOf(door, named(args), headers)
+  let kept = await blobs.keys(key(`/${under}/`))
+  let files = assetFiles(folder).filter((file) =>
+    modules.test(`/${under}/${file}`) && !kept.has(key(`/${under}/${file}`))
+  )
+  await settled(
+    Array.from({ length: 8 }, async () => {
+      for (let file; (file = files.pop());) {
+        await blobs.put(
+          key(`/${under}/${file}`),
+          await openAsBlob(join(folder, file)),
+        )
+      }
+    }),
+  )
+}
+
+/** Keep the source maps of the bundle in `output`, which the Worker `name`
+ * is deployed with, under the commit the deploy's message leads with.
+ * Cloudflare answers only the newest upload's maps, so an older version's
+ * frames are read through these (./source-maps). Every environment's are kept
+ * in production's bucket, where one reader finds them. A deploy whose maps
+ * could not be kept still goes live: the failure is said in its log, and a
+ * reader of that version's frames is told no maps were kept. */
+let keepSourceMaps = async (
+  door: Door,
+  argv: string[],
+  output: string,
+  name: string,
+  headers: Headers,
+) => {
+  let sha = shaIn(argv[argv.indexOf('--message') + 1])
+  if (!sha || argv.includes('--dry-run')) return
+  try {
+    let blobs = await bucketOf(door, undefined, headers)
+    let kept = await keepMaps(blobs, name, sha, output, door.repo)
+    console.log(`Source maps: kept ${kept} modules' for ${name} at ${sha}`)
+  } catch (error) {
+    console.error(
+      `Source maps: not kept for ${name} at ${sha}: ${
+        (error as Error).message
+      }`,
+    )
+  }
+}
+
+type Host = { kind: string; output: string }
+
+let drop = (hosts: Host[]) => {
+  for (let { output } of hosts) io.removeSync(output, { recursive: true })
+}
+
+/** A host's modules, bundled beside the main Worker's. */
+let hostModules = async (door: Door, kind: string): Promise<Host> => {
+  let output = scratch(door.root, kind.toLowerCase() + '-')
+  try {
+    await timed(`${kind} modules`, () =>
+      door.bundle(
+        `${kind} modules`,
+        output,
+        join(output, 'metafile.json'),
+        door.hosts.entry(kind),
+      ))
+    return { kind, output }
+  } catch (error) {
+    drop([{ kind, output }])
+    throw error
+  }
+}
+
+/** Every host's modules, or none left behind when one fails. */
+let allHosts = async (door: Door, kinds: string[]): Promise<Host[]> => {
+  let lanes = await Promise.allSettled(
+    kinds.map((kind) => hostModules(door, kind)),
+  )
+  let made = lanes.flatMap((l) => l.status == 'fulfilled' ? [l.value] : [])
+  let failed = lanes.find((l) => l.status == 'rejected')
+  if (!failed) return made
+  drop(made)
+  throw failed.reason
+}
+
+type Built = {
+  args: string[]
+  output?: string
+  executor?: string
+  owners: Owners
+  bound: string[]
+  hosts: Host[]
+  remove: () => void
+}
+
+/** The main Worker bundled, and its hosts beside it: each bundle is a process
+ * of its own, and in turn they added half a minute to a deploy. */
+let built = async (
+  door: Door,
+  argv: string[],
+  { owners, bound }: { owners: Owners; bound: string[] },
+  read: Reads,
+): Promise<Built> => {
+  let { name } = script(toml(door), named(argv))
+  let [bundling, serving, hosting] = await Promise.allSettled([
+    bundled(
+      door,
+      argv,
+      (output, meta) =>
+        timed('Worker modules', () =>
+          door.bundle(
+            'Worker modules',
+            output,
+            meta,
+            'index.ts',
+            Object.keys(owners),
+          )),
+      owners,
+    ),
+    argv.some((a) => /^(-c|--config)(=|$)/.test(a))
+      ? undefined
+      : executor(door, argv, read.deployments),
+    allHosts(door, name ? door.hosts.kinds(name, owners) : []),
+  ])
+  let hosts = hosting.status == 'fulfilled' ? hosting.value : []
+  let undo = [() => drop(hosts)]
+  let remove = () => undo.toReversed().forEach((f) => f())
+  try {
+    if (bundling.status == 'rejected') throw bundling.reason
+    undo.push(bundling.value.remove)
+    if (hosting.status == 'rejected') throw hosting.reason
+    if (serving.status == 'rejected') throw serving.reason
+    let service = serviceBound(door, bundling.value.args, serving.value)
+    undo.push(service.remove)
+    let dev = fronted(door, service.args)
+    undo.push(dev.remove)
+    return {
+      args: dev.args,
+      output: bundling.value.output,
+      executor: serving.value,
+      owners,
+      bound,
+      hosts,
+      remove,
+    }
+  } catch (error) {
+    remove()
+    throw error
+  }
+}
+
+/** Deploy a host's bundled modules, unless what serves has the same. */
+let uploadHost = async (
+  door: Door,
+  { kind, output }: Host,
+  argv: string[],
+  { owners, bound, executor }: Built,
+  { read, headers, run, update }: {
+    read: Reads
+    headers: Headers
+    run: (args: string[], unpinned?: boolean) => Promise<number>
+    update: string[]
+  },
+) => {
+  let env = named(argv), text = toml(door)
+  let { name } = script(text, env)
+  let config = door.hosts.config(parse(text), env, name!, kind, owners, bound)
+  if (executor && !env) {
+    config.services.push({ binding: door.executor.binding, service: executor })
+  }
+  let entry = join(output, door.hosts.entry(kind).replace(/\.ts$/, '.js'))
+  let digest = inputsOf(stringify(config), [], contents(output, shipped))
+  let file = preparedConfig(join(door.root, 'wrangler.toml'), config, {
+    entry,
+    output,
+  })
+  try {
+    let maps = keepSourceMaps(door, argv, output, config.name, headers)
+    let step = await hostStep(read, relative(door.root, file), {
+      digest,
+      commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
+    }, update)
+    let code = step ? await run(step, true) : 0
+    await maps
+    return code
+  } finally {
+    io.removeSync(file)
+  }
+}
+
+/** A process under this door for each Wrangler step, its output passed on as
+ * it comes. A signal to the door reaches them too: otherwise a stopped `tail`
+ * leaves Wrangler streaming and its reader waiting on a pipe that never
+ * closes. */
+let processes = (root: string, wrangler: string[]) => {
+  let started = performance.now()
+  let children = new Set<system.ChildProcess>()
+  let stopped = new AbortController()
+  // The whole subtree is signalled, deepest first. Through kill(1), not
+  // system.kill: that needs the unrestricted run permission, and a door runs
+  // with an allowlist.
+  for (let signal of ['SIGINT', 'SIGTERM'] as const) {
+    system.addSignalListener(signal, () => {
+      stopped.abort()
+      let pids = [...children].flatMap((child) => [
+        ...descendants(child.pid),
+        child.pid,
+      ]).map(String)
+      if (!pids.length) return
+      spawnCommand('kill', {
+        args: ['-s', signal.slice(3), ...pids],
+        stderr: 'null',
+      }).spawn()
+    })
+  }
+  // env(1) execs wrangler in its own place, so the pid signalled is the same.
+  let spawned = (argv: string[], unpinned = false): Promise<StepResult> => {
+    console.log(
+      `Wrangler ${command(argv)} ${
+        argv.includes('-c') ? configOf(argv) : 'wrangler.toml'
+      }: starting at ${((performance.now() - started) / 1000).toFixed(3)}s`,
+    )
+    let [cmd, ...args] = unpinned ? withoutPins(wrangler) : wrangler
+    let capture = deploying(argv) || applying(argv) ||
+      command(argv) == 'versions' && argv.includes('upload')
+    // Every other command talks to the person at the terminal as wrangler
+    // itself would: `secret put` reads the secret from stdin, and with none
+    // it uploads an empty one and says "Success".
+    let go = async (env?: Record<string, string>): Promise<StepResult> => {
+      let child = spawnCommand(cmd, {
+        args: [...args, ...argv],
+        cwd: root,
+        stdin: capture ? 'null' : 'inherit',
+        ...(env
+          ? { env, stdout: 'piped' as const, stderr: 'piped' as const }
+          : {}),
+      }).spawn()
+      children.add(child)
+      try {
+        let [status, stdout, stderr] = await settled<unknown>([
+          child.status,
+          env ? forwarded(child.stdout, system.stdout) : Promise.resolve(''),
+          env ? forwarded(child.stderr, system.stderr) : Promise.resolve(''),
+        ]) as [system.CommandStatus, string, string]
+        return { code: status.code, output: `${stdout}\n${stderr}` }
+      } finally {
+        children.delete(child)
+      }
+    }
+    return capture ? logged(go) : go()
+  }
+  return { spawned, signal: stopped.signal }
+}
+
+/** Run a Wrangler command through a Worker's door; answers its exit code. */
+export let wrangle = async (door: Door, args: string[]): Promise<number> => {
+  let began = new Date()
+  let { root } = door
+  let argv = [...args]
+  let wrangler = WRANGLER
+  let deploy = command(argv) == 'deploy'
+  // Every read waits for the pinned Wrangler to be installed, then shares one
+  // `wrangler auth token`.
+  let headers = once(() => credentials(wrangler, root))
+  let read = reads(root, headers)
+  if (deploy) {
+    // Versions carry their commit, so a reader need not infer it by time, and
+    // when this door began.
+    let commit = await spawnCommand('git', {
+      args: ['log', '-1', '--format=%H %s'],
+      cwd: root,
+      stdout: 'piped',
+      stderr: 'inherit',
+    }).output()
+    if (!commit.success) return commit.code
+    let line = new TextDecoder().decode(commit.stdout).trim()
+    argv.push('--message', versionMessage(line, began))
+  }
+  let at = named(argv)
+  let { spawned, signal } = processes(root, wrangler)
+  let made = door.prepare()
+  let ready = early(made.dependencies)
+  let look = deploy && !argv.includes('--dry-run')
+    ? guard(() =>
+      seen(root, ready.then(() => commits(read, 'wrangler.toml', envs(argv))))
+    )
+    : undefined
+  let run = (args: string[], unpinned = false): Promise<number> =>
+    runStep(args, (args) => spawned(args, unpinned), {
+      signal,
+      allowed: async () => look ? await look.still() : true,
+    })
+  let serving = early(ready.then(() => servingObjects(door, argv, headers)))
+  // The probe's answer goes to every Worker that owns objects: the main one,
+  // and each object host.
+  let mode = early(
+    look
+      ? serving.then(() => updateMode(door.probes[at ?? 'production']))
+      : Promise.resolve([]),
+  )
+  // The main Worker goes live in a step of its own, the guard's look right
+  // before it (`staged`), in the update mode the probe chose.
+  let live: { version: string; warmed: Promise<boolean> } | undefined
+  let warm = (version: string) => door.warm(at ?? 'production', version)
+  let promote = async (args: string[]) => {
+    if (!look || !deploying(args)) return run(args)
+    let update = await mode
+    if (update.length) args = [...without(UPDATE_MODE, args), ...update]
+    return stagedDeploy(
+      args,
+      (args) =>
+        retried(args, () => spawned(args), {
+          signal,
+          attempts: DEPLOY_ATTEMPTS,
+        }),
+      run,
+      look.declined,
+      console.log,
+      (version) => {
+        live = { version, warmed: warm(version) }
+      },
+    )
+  }
+  let inspected = early(
+    Promise.resolve().then(() => look ? look.first() : true),
+  )
+  // Prepare every sibling now; only its turn in `runWrangler` releases its
+  // upload.
+  let uploads = new Map(
+    siblings(door, argv).map((args) => {
+      let start = Promise.withResolvers<boolean>()
+      let work = preflight(
+        () => Promise.all([ready, made.sibling(configOf(args))]),
+        async () => await start.promise && await inspected,
+        async () =>
+          prepareSibling(door, args, {
+            wrangler,
+            read,
+            owners: (await serving).owners,
+          }),
+        async (prepared) =>
+          uploadSibling(door, await prepared, run, { wrangler }),
+        () => made.all,
+      )
+      return [configOf(args), { start: start.resolve, work }] as const
+    }),
+  )
+  // The hosts go live before the main Worker that hands them its objects; they
+  // deploy together, while its step is chosen and its browser modules kept.
+  let hosted = async (it: Built): Promise<string[]> => {
+    let step = async () => {
+      let args = await mainStep(door, argv, it, read)
+      if (
+        it.output && command(args) == 'deploy' && !args.includes('--dry-run')
+      ) {
+        let { name } = script(toml(door), at)
+        await Promise.all([
+          timed(
+            'Browser module archive',
+            () => archiveModules(door, args, headers),
+          ),
+          keepSourceMaps(door, argv, it.output, name!, headers),
+        ])
+      }
+      return args
+    }
+    let [args, ...codes] = await settled<string[] | number>([
+      step(),
+      ...it.hosts.map(async (host) =>
+        uploadHost(door, host, argv, it, {
+          read,
+          headers,
+          run,
+          update: await mode,
+        })
+      ),
+    ])
+    it.hosts.forEach(({ kind }, i) => {
+      if (codes[i]) {
+        throw new Error(`${kind} deploy failed with code ${codes[i]}`)
+      }
+    })
+    return args as string[]
+  }
+  let main = preflight(
+    () => Promise.all([ready, made.main]),
+    () => inspected,
+    async () => built(door, argv, await serving, read),
+    (bundle) =>
+      runWrangler(door, argv, (args, unpinned) => {
+        if (!unpinned) return promote(args)
+        let upload = uploads.get(configOf(args))!
+        upload.start(true)
+        return upload.work
+      }, async () => hosted(await bundle)),
+    () => made.all,
+  )
+  // A refusal or failure can leave uploads unstarted. Drain their preparations
+  // too before leaving the door.
+  let finished = main.finally(() => {
+    for (let upload of uploads.values()) upload.start(false)
+  })
+  let [code] = await settled([
+    finished,
+    ...[...uploads.values()].map((upload) => upload.work),
+  ])
+  // The first warm runs beside the triggers and the Workers after this one. If
+  // it missed the version just put live, a refreshed binding gives it a second
+  // chance.
+  if (!code && live && !look?.declined() && !await live.warmed) {
+    await warm(live.version)
+  }
+  return code
+}

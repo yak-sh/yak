@@ -1,7 +1,7 @@
 #!/bin/sh
 # bin/build-yak — Cloudflare Workers Builds prepares dependencies and deploys
 # the kernel Worker (T-34165), and its sibling Workers ahead of it
-# (workers/yak/wrangler.ts `siblings`). The dashboard's deploy command calls
+# (workers/yak/wrangler.ts `door`). The dashboard's deploy command calls
 # `../../bin/build-yak deploy`; its build command is
 # `../../bin/build-yak install`. Install mode prepares Deno, pnpm and the
 # workspace's node_modules before Builds saves its cache, ahead of deploy. With no
@@ -19,7 +19,7 @@
 # workers/yak/README.md.
 #
 # What a push's Workers Build does: clone, install stale pnpm deps, save cache,
-# pre-flight (wrangler.ts `superseded`), yak-out, esbuild, then upload.
+# pre-flight (@yaks/cloudflare/guard), yak-out, esbuild, then upload.
 # No check, no tests. The build runs with the ROOT DIRECTORY set to
 # workers/yak, so nothing here may assume a working directory — every path is
 # derived from this file's own location. bin/build-tools readies Deno, pnpm and

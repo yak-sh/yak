@@ -9,10 +9,10 @@
 //
 // Workers Builds runs one build per push and they finish in any order, so a
 // build deploys unless a newer commit is already live, as the yak
-// Worker's deploy door decides it (workers/yak/wrangler.ts `superseded`).
+// Worker's deploy door decides it (@yaks/cloudflare/guard `superseded`).
 import { canaryHeaders } from './auth.ts'
 import { root, run } from './wrangler.ts'
-import { type Seen, seen, superseded } from '../yak/wrangler.ts'
+import { type Seen, seen, superseded } from '@yaks/cloudflare/guard'
 
 /** The tracker's answer that this build's canary failed, not still on its way. */
 export class Failed extends Error {}

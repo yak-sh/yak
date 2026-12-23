@@ -22,7 +22,6 @@ import { ASSETS, publishedStyle } from './assets.ts'
 import { PUBLIC, readAsset } from './site-assets-probe.ts'
 import { kit } from './sheet-assets.ts'
 import { asset, assetFile, client, links, named, sheeted } from './sheets.ts'
-import { direct } from './wrangler.ts'
 import { dataAsset } from './web.ts'
 
 let disk = reading(PUBLIC.pathname)
@@ -347,22 +346,6 @@ test('sheets: a HEAD names the etag of the bytes a GET answers with', async () =
   assertEquals(head.status, 200)
   assert(get.headers.get('etag'))
   assertEquals(head.headers.get('etag'), get.headers.get('etag'))
-})
-
-test('sheets: every environment serves the shared chunk namespace and current named files directly', () => {
-  let config = direct(
-    { assets: {}, env: { staging: { assets: {} }, bare: {} } },
-    ['_yak/chunk.RU7X3MKX.js', '_yak/style.0123456789.css'],
-  ) as { assets: unknown; env: { staging: { assets: unknown } } }
-  let first = {
-    run_worker_first: [
-      '/*',
-      '!/_yak/chunk.RU7X3MKX.js',
-      '!/_yak/style.0123456789.css',
-    ],
-  }
-  assertEquals(config.assets, first)
-  assertEquals(config.env.staging.assets, first)
 })
 
 test('sheets: an address no longer deployed goes to its source', async () => {

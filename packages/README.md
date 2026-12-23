@@ -776,8 +776,9 @@ grouped approximately by function, **not** by dependency order.
   vault shape without importing it.
 - **[@yaks/cloudflare](./cloudflare)** — Cloudflare's account API outside a
   binding: the fetch that resends what Cloudflare failed on its own side, its
-  analytics, the Workers Builds deploy hook's answer, and the pinned Wrangler
-  every Worker's deploy door and the box's admin run.
+  analytics, the Workers Builds deploy hook's answer, the pinned Wrangler every
+  Worker's deploy door and the box's admin run, and the deploy of a Worker with
+  the Workers it is bound to.
 - **[@yaks/sync](./sync)** — Send local graph changes to a server and reconcile
   or revert optimistic updates. `now()` estimates store time from measured
   socket round trips. Deletion batches wait for the server. Schema keywords

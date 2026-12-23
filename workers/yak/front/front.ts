@@ -308,7 +308,7 @@ export let kept = (
         if (page.status >= 500) return null
         // Site keeps no page that isn't found (site.ts `rendered`), so a 4xx
         // is a page the kernel answers too: a missing one, or one this Worker
-        // lists before Site's deploy does (wrangler.ts `SIBLINGS`).
+        // lists before Site's deploy does (wrangler.ts `door`).
         if (page.status >= 400) {
           await page.body?.cancel()
           return page.status

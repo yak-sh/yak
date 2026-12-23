@@ -244,7 +244,7 @@ namespace = "yak-apps"
 # the guide the MCP door offers as its one resource. run_worker_first: the
 # Worker decides what an asset answers for, so a space's hostname never
 # serves the apex's page. A deploy excepts the content-named files it holds
-# (wrangler.ts `direct`), which answer as public/_headers says without waking the
+# (@yaks/cloudflare bundle.ts `direct`), which answer as public/_headers says without waking the
 # Worker; any other name under /_yak still reaches it (kernel.ts).
 [assets]
 directory = "./public"
@@ -336,7 +336,7 @@ class_name = "Repl"
 # Give a busy Operator time for the model and its tools across a deploy burst.
 # Idle objects still take the new version when they next wake (T-2212). A
 # deploy that finds the production probe failing uses immediate updates
-# (wrangler.ts `updateMode`, T-2954).
+# (@yaks/cloudflare steps.ts `updateMode`, T-2954).
 [[durable_objects.bindings]]
 name = "MANAGED_BROWSER"
 class_name = "ManagedBrowser"
