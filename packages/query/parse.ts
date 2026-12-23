@@ -844,6 +844,14 @@ export let parseDot = (
       )
     }
     if (!rawValue) {
+      // An empty `.in=` (the platform's app rider) asks for its app; it is
+      // not a presence test.
+      if (op == '=' && pathStr == 'in') {
+        throw new SyntaxIssue(
+          '.in= needs an app after it, for example .doc&.in=recipes to read the recipes app',
+          '.in= needs an app',
+        )
+      }
       if (op == '=') throw spelled(token, `!${pathStr}`)
       throw spelled(
         token,

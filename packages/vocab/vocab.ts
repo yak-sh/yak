@@ -938,6 +938,10 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  *   'unknown prop: .turn_part — no component is named turn_part, and none ' +
  *     'has a property of that name; the nearest declared: .part_of, .recipe, .recipe.title',
  * )
+ * assertEquals(
+ *   unknownName('spend', ['trend'], (c) => c == 'trend' ? ['spend'] : []),
+ *   'unknown prop: .spend (closest declared: .trend.spend)',
+ * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
  * assertStringIncludes(unknownName('timing', []), "graph_query's timing: true")
  * assertEquals(
@@ -983,7 +987,9 @@ export let unknownName = (
   let path = (n: string) =>
     names.includes(n) ? `.${n}` : `.${homes.get(n)![0]}.${n}`
   if (!near.length) {
-    near = nearest(word, [...homes.keys()]).flatMap((prop) =>
+    // A property of exactly this name is the slip nearest() leaves out.
+    let same = homes.has(word) ? [word] : []
+    near = [...same, ...nearest(word, [...homes.keys()])].flatMap((prop) =>
       homes.get(prop)!.map((comp) => `.${comp}.${prop}`)
     ).slice(0, 3)
   }

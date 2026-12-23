@@ -704,6 +704,14 @@ test('graph_query explains how to scope a query with .in', async () => {
   ok(Array.isArray(JSON.parse(await owner.tool('graph_query', { q }))))
 })
 
+test('graph_query says an empty .in= needs an app, and shows one', async () => {
+  let { message } = await throws(
+    () => owner.tool('graph_query', { q: '.doc&.in=' }),
+    '.in= needs an app',
+  ) as Error
+  ok(message.includes('.doc&.in='), message)
+})
+
 test('graph_query suggests one presence check for a repeated component', async () => {
   let ask = (q: string) => admin.tool('graph_query', { q })
   let { message } = await throws(

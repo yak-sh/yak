@@ -275,6 +275,7 @@ refused([
   ['.entity.eid=', 'needs an entity id, for example .entity.eid=#3b5bc70420'],
   ['.eid!=', 'needs an entity id, for example .entity.eid!=#3b5bc70420'],
   ['.doc.title=', 'is written !doc.title'],
+  ['.doc&.in=', '.in= needs an app after it'],
   // a `!` with a value is no search for its characters
   ['!entry.session=abc', 'Try q: ".entry.session!=abc"'],
   ['.entry !task.status!=open', 'Try q: ".entry .task.status=open"'],
