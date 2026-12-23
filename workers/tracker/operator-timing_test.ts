@@ -140,14 +140,29 @@ test('a script slow beyond the tools it called names both asides', () => {
   let [, error] = turnRows({ turn: turn.turn }, {
     at,
     phase: 'tool',
-    ms: 9000,
+    ms: 13000,
     name: 'code_mode',
     stages: 'compile;dur=4000, waited;dur=1000, calls;dur=2500',
   })
   equal(
     (error.error as Comp).message,
-    'Slow turn: tool code_mode took 9000 ms (budget 2000 ms, beside 1000 ms of waits it was asked for and 2500 ms in the tools it called)',
+    'Slow turn: tool code_mode took 13000 ms (budget 2000 ms, beside 1000 ms of waits it was asked for and 2500 ms in the tools it called and 4000 ms reading its script)',
   )
+})
+
+test("a script's read into modules is not the tool's own time", () => {
+  let script = (ms: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'code_mode',
+      stages: 'compile;dur=6000',
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  equal(script(8000), [])
+  equal(script(9000), [
+    'Slow turn: tool code_mode took 9000 ms (budget 2000 ms, beside 6000 ms reading its script)',
+  ])
 })
 
 test('a script that drives its browser is slow only beyond that time', () => {
@@ -163,7 +178,7 @@ test('a script that drives its browser is slow only beyond that time', () => {
   let [, error] = script(10_000)
   equal(
     (error.error as Comp).message,
-    'Slow turn: tool code_mode took 10000 ms (budget 2000 ms, beside 500 ms in the tools it called and 7000 ms driving its browser)',
+    'Slow turn: tool code_mode took 10000 ms (budget 2000 ms, beside 500 ms in the tools it called and 7000 ms driving its browser and 24 ms reading its script)',
   )
 })
 

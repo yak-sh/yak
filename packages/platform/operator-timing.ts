@@ -100,6 +100,12 @@ export let WAKE = 45_000
  * around it. */
 export let RAN = 'command'
 
+/** The stage code_mode reports for reading its script into modules (code-mode
+ * mod.ts `compile`): the script's text, read before it runs. Its own stage,
+ * apart from {@link COMPILED}: that is the compiler container's time, and a
+ * script's read filed as compiler time would breach the compiler's budget. */
+export let READ = 'compile'
+
 /** The stage a connected MCP tool reports for the time its call to the
  * person's server took (workers/yak connected-mcp.ts `measureCall`), protocol
  * setup included where its session was cold: that server's own time, on
@@ -190,6 +196,7 @@ export let turnRows = (
   let remote = stageOf(part.stages, REMOTE)
   let carrier = stageOf(part.stages, CARRIER)
   let translated = stageOf(part.stages, TRANSLATED)
+  let read = stageOf(part.stages, READ)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -239,6 +246,7 @@ export let turnRows = (
       remote,
       carrier,
       translated,
+      read,
     })
       .filter((
         [, n],
@@ -257,10 +265,11 @@ export let turnRows = (
     remote && `${remote} ms in the MCP server`,
     carrier && `${carrier} ms at the phone carrier`,
     translated && `${translated} ms in the copy model`,
+    read && `${read} ms reading its script`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
   let own = ms - waited - called - browsed - woke - ran - compiled - remote -
-    carrier - translated
+    carrier - translated - read
   return [
     row,
     ...budget != null && own > budget
