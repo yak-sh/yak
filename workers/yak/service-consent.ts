@@ -196,6 +196,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
         send('Allow'),
       ),
       h('a', { href: ask.back ?? backTo(env, source) }, 'Cancel'),
+      h('p', { className: 'Note' }, `${source.app.title}, on yaks.app`),
     )
   } catch (error) {
     if (error instanceof CallError) return refused(error)
