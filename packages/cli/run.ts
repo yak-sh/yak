@@ -365,18 +365,22 @@ export type Nouns = Record<string, string>
 // A row of the listing: a noun and its verbs, or one command and its title.
 type Row = { name: string; verbs?: string[]; title?: string }
 
-// A place's rows, in the order its tools first named them.
+// A place's rows, in the order its tools first named them. A single-word
+// command and a noun group of one name are one row: the group's line is what
+// the row says, and the command's title stands only where no group is typed.
 let rowsOf = (tools: readonly Listed[]): Row[] => {
   let rows = new Map<string, Row>()
   for (let t of once(tools)) {
     let pair = pairOf(t)
+    let name = pair ? pair.noun : commandOf(t)
+    let row = rows.get(name) ?? { name }
+    rows.set(name, row)
     if (!pair) {
-      rows.set(`1 ${commandOf(t)}`, { name: commandOf(t), title: titleOf(t) })
+      row.title ??= titleOf(t)
       continue
     }
-    let row = rows.get(`2 ${pair.noun}`) ?? { name: pair.noun, verbs: [] }
-    rows.set(`2 ${pair.noun}`, row)
-    if (!row.verbs!.includes(pair.verb)) row.verbs!.push(pair.verb)
+    row.verbs ??= []
+    if (!row.verbs.includes(pair.verb)) row.verbs.push(pair.verb)
   }
   return [...rows.values()]
 }

@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:6270dec8-3369-4373-922f-7c3c17992f33",
   "nouns": {
-    "visualize": "Visualize shows the platform's anatomy and the activity it ran."
+    "visualize": "Reads the serving platform's anatomy and the activity it ran."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

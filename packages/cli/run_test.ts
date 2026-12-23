@@ -740,6 +740,31 @@ test('a usage page is one row per noun and per single command', () => {
   )
 })
 
+// A single-word command and a noun group of one name are one row, drawn with
+// the group’s line. The command still answers to its one word.
+test('a command and a noun group of one name are one row, with the group’s line', () => {
+  let same: Command[] = [
+    { name: 'visualize', description: 'Read the anatomy', run: () => 0 },
+    {
+      noun: 'visualize',
+      verb: 'anatomy',
+      description: 'Anatomy',
+      run: () => 0,
+    },
+    {
+      noun: 'visualize',
+      verb: 'activity',
+      description: 'Activity',
+      run: () => 0,
+    },
+  ]
+  assertEquals(
+    usage([{ tools: same, nouns: { visualize: 'Reads the platform.' } }]),
+    '  visualize  Reads the platform.' + TAIL,
+  )
+  assert(commandFor(same, ['visualize']) !== undefined)
+})
+
 // 200 tools as yaks.app lists them: flat names under 25 nouns, some declared
 // as two words, and a few single words with long titles.
 let many: Command[] = Array.from({ length: 200 }, (_, i) => {
