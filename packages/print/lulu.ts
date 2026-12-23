@@ -493,6 +493,11 @@ export let lulu = (config: {
           },
         }],
         ...destination(input),
+        // Without an email here Lulu gives the carrier its account's own.
+        shipping_address: {
+          ...input.address,
+          email: input.address.email || input.contact,
+        },
       })
       let result = receipt(body)
       if (result.reference !== reference) {

@@ -282,6 +282,8 @@ test('Lulu submits the selected immutable files and complete shipping phone', as
     equal(body.external_id, 'order')
     equal(body.line_items[0].quantity, 3)
     equal(body.shipping_address.phone_number, '5555555555')
+    equal(body.contact_email, print.contact)
+    equal(body.shipping_address.email, print.contact)
     equal(
       body.line_items[0].printable_normalization.interior.source_url,
       'https://files.example/interior',
