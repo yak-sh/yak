@@ -560,6 +560,8 @@ type Ctx = {
   walk?: { comp: string; index: string } | null
   /** A mandatory stored value filter narrows the root rows (`narrowed`). */
   narrowed?: boolean
+  /** The rows are what points at named entities (`backlinked`). */
+  backlinked?: boolean
   /** the components every row the query admits holds (`wornBy`) */
   worn?: readonly string[]
   /** the absences the whole query asks of an entity a reference reaches,
@@ -675,7 +677,15 @@ let byArchetype = (
   // So do the rows a stored value narrows (`narrowed`): a space's apps out of
   // the trash, `.app.space=S&!trashed`, bound the directory's 700 archetypes
   // that wear no `trashed` to answer for its seven apps.
-  if ((few || ctx.narrowed) && ids.length > KEYED) return null
+  //
+  // Beside a backlink read an absence names the few archetypes it leaves out
+  // instead: the rows may be 13 or 23,000, so neither the 2,200 it admits,
+  // read whole, nor a probe of each component on each row is small (T-4077).
+  let out = ctx.backlinked && !missing
+    ? leftOut(ctx, living(ctx, predicate, owner))
+    : undefined
+  let outside = out != null && out.length < ids.length
+  if (!outside && (few || ctx.narrowed) && ids.length > KEYED) return null
   let key = ctx.d.archetype(owner)
   // An absent leaf usually admits most shapes. Its positive complement names
   // the same complete catalog with fewer values, without changing the scoped
@@ -684,11 +694,11 @@ let byArchetype = (
       predicate.none?.length == 1
     ? ctx.archetypes({ all: predicate.none })
     : undefined
-  let inverse = positive != null && positive.length < ids.length
+  let inverse = outside || positive != null && positive.length < ids.length
   if (owner == null && !missing && !inverse && !ctx.archetypes.pending) {
     return archetypeList(ctx, ids)
   }
-  let chosen = inverse ? positive ?? ids : ids
+  let chosen = outside ? out! : inverse ? positive ?? ids : ids
   let member = chosen.length
     ? ctx.d.among(key, [...chosen])
     : { sql: '0', params: [] }
@@ -3335,22 +3345,27 @@ let named = (ctx: Ctx, ast: And): boolean => {
 let stepwise = (ctx: Ctx, c: Clause): boolean =>
   c.kind == 'walk' && c.dir == '<-' && c.depth != null && !claims(ctx, 'walk')
 
+// A read of what points at one entity or several (`.refs=X`, or an OR of them).
+let backlinked = (c: Clause): boolean =>
+  c.kind == 'refs' && c.op == '=' && !!c.value ||
+  c.kind == 'or' && c.clauses.every(backlinked)
+
+// The archetypes a shape of absences alone leaves out: those wearing any of
+// them. Undefined for a shape that also needs a component.
+let leftOut = (ctx: Ctx, p: Presence): number[] | undefined => {
+  if (p.all?.length || !p.none?.length) return
+  let lists = p.none.map((comp) => ctx.archetypes!({ all: [comp] }))
+  if (lists.every((ids) => ids != null)) return [...new Set(lists.flat())]
+}
+
 // A mandatory value filter on a stored property narrows the outer rows before
 // any derived one is read (`.session.operator=true` leaves 876 of 18,503
 // sessions), so a derived equality beside it tests each of those rows rather
 // than selecting every owner in the store. So does one reached along stored
 // references (`.app.space.space.slug=ada`): the owners referring to what
-// the value names. A backlink read names its owners the same way, so what is
-// tested beside it is tested on each by key: a directory's `!archetype&!effect`
-// beside `.refs=X` bound its 2,200 other archetype ids, read whole to test the
-// 13 rows that point at a space (T-4077).
-let backlinked = (c: Clause): boolean =>
-  c.kind == 'refs' && c.op == '=' && !!c.value ||
-  c.kind == 'or' && c.clauses.every(backlinked)
-
+// the value names.
 let narrowed = (ctx: Ctx, clauses: Clause[]): boolean =>
   flattened(clauses).some((c) => {
-    if (backlinked(c)) return true
     if (
       c.kind != 'pred' || c.not || c.where || c.path.length < 2 ||
       c.path.length % 2 || blank(c.value) ||
@@ -4413,6 +4428,7 @@ let beginning = (
   let finite = owners(ctx, ast.clauses)
   ctx.bounded = finite != null || named(ctx, ast)
   ctx.narrowed = narrowed(ctx, ast.clauses)
+  ctx.backlinked = flattened(ast.clauses).some(backlinked)
   ctx.few = few(ctx, ast.clauses)
   ctx.worn = wornBy(ast.clauses)
   for (let e of ctx.ext) {
