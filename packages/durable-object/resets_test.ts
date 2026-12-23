@@ -135,6 +135,32 @@ test("a call's wait can come from its arguments, and none is no limit", async ()
   equal(lapsed, ['small', 'large'])
 })
 
+test('a call on an answer given at once is bounded by its own arguments', async () => {
+  let time = clock(0), lapsed: unknown[][] = []
+  let bucket = fenced(
+    {
+      resume: (_key: string) => ({
+        id: 'up',
+        part: (_n: number, _size: number) => new Promise<string>(() => {}),
+      }),
+    },
+    {
+      resume: {
+        body: () => ({ part: { answer: (_n, size) => size as number } }),
+      },
+    },
+    time,
+    (call, key) => void lapsed.push([call, key]),
+  )
+  let up = bucket.resume('k')
+  equal(up.id, 'up')
+  let answer = up.part(1, 300).catch((e: Error) => e.message)
+  await time.advance(299)
+  equal(lapsed, [])
+  await time.advance(1)
+  equal([await answer, lapsed], [STALLED, [['resume part', 'k']]])
+})
+
 test('an answer of null is an answer, not a stall', async () => {
   let time = clock(0)
   let lapsed = 0

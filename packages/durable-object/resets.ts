@@ -11,7 +11,7 @@
 // out of retries, and that is a failure; so is a reset our own code caused: a
 // storage operation over its timeout, or a kill for the CPU or memory limit.
 
-import { type Clock, pause, resolvers, system } from '@yaks/fp'
+import { after, type Clock, pause, resolvers, system } from '@yaks/fp'
 import { lit, render, select } from '@yaks/sql/core'
 
 let MOVED = [
@@ -285,13 +285,16 @@ export let stalled = (e: unknown): boolean => says(e, [STALLED])
  * a call it gives no number has no limit. `body` bounds the calls made on what
  * a call answers, such as reading a stored object's bytes, told the answer. A
  * name there that holds a stream bounds each read of it, not the whole.
+ * A call with only a `body` answers as it did, at once where it did: a bucket
+ * hands over an upload under way without asking anything, and each part sent
+ * on it is a call of its own.
  * `hedged` says callers ask again beside a call still unanswered and take
  * whichever answers first, as `loadObject` does. */
 export type Waits = Record<
   string,
   number | {
-    answer: number | ((...args: unknown[]) => number | undefined)
-    body?: (answer: { size?: number }) => Record<string, number>
+    answer?: number | ((...args: unknown[]) => number | undefined)
+    body?: (answer: { size?: number }) => Waits
     hedged?: boolean
   }
 >
@@ -413,9 +416,13 @@ export let fenced = <T extends object>(
           typeof wait == 'number' ? { answer: wait } as Limit : wait
         let call = read ? `${read.call} ${String(name)}` : String(name)
         return (...args: unknown[]) => {
-          let ms = typeof answer == 'number' ? answer : answer(...args)
-          if (ms == null) return method.apply(binding, args)
+          let ms = typeof answer == 'function' ? answer(...args) : answer
           let of = read ? read.key : args[0]
+          let answers = (value: unknown) =>
+            body && value && typeof value == 'object'
+              ? fence(value, body(value), { call, key: of, hedged })
+              : value
+          if (ms == null) return after(method.apply(binding, args), answers)
           let key = `${call} ${String(of)}`
           let started = clock.now()
           return new Promise((ok, fail) => {
@@ -434,11 +441,7 @@ export let fenced = <T extends object>(
               (value) => {
                 cancel()
                 if (hedged) note(key)
-                ok(
-                  body && value && typeof value == 'object'
-                    ? fence(value, body(value), { call, key: of, hedged })
-                    : value,
-                )
+                ok(answers(value))
               },
               (error) => {
                 cancel()

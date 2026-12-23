@@ -725,12 +725,26 @@ let putWait = (_key: unknown, value: unknown) => {
     : (value as ArrayBuffer | ArrayBufferView).byteLength
   return 30_000 + size / 1_000
 }
+// A large stream goes up in parts (@yaks/blob `publishing`). A part's bytes are
+// in hand, so it waits as a put of them does. Beginning, completing and
+// aborting an upload carry none, and can queue behind parts being sent, so each
+// has a put's 30 s. The slowest of each in the week to December 23, 2026 took
+// under 1.3 s, all in the `yak` Worker. An upload a restart cuts shows no
+// object at its key, and making it again begins a new one; the parts it sent
+// stay in the bucket, unseen.
+let uploadWaits = () => ({
+  uploadPart: { answer: putWait },
+  complete: 30_000,
+  abort: 30_000,
+})
 let BUCKET_WAITS = {
   get: { answer: 10_000, body: bodyWaits, hedged: true },
   head: 10_000,
   list: 10_000,
   put: { answer: putWait },
   delete: 10_000,
+  createMultipartUpload: { answer: 30_000, body: uploadWaits },
+  resumeMultipartUpload: { body: uploadWaits },
 }
 let QUEUE_WAITS = { send: 10_000 }
 // How long a stalled Store waits for its report to be taken before it

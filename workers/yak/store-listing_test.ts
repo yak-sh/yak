@@ -4,19 +4,25 @@ import { writeLog } from '@yaks/sqlite/writes'
 import { keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { type Bundle, mint } from '@yaks/graph'
+import type { Load } from '@yaks/host'
+import { memoryMultipart, PIECE } from '@yaks/blob'
+import { memoryBucket } from '@yaks/blob/memory'
 import { STALLED } from '@yaks/durable-object/resets'
 import { resolvers } from '@yaks/fp'
 import { clock, equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, STORE_STALL, WAKE, WHOLE } from '@yaks/platform/door'
 import { within } from '@yaks/workerd/defects'
 import { EPOCH } from '@yaks/platform/directory-copy'
-import { Store } from './graph.ts'
+import { Store, type Stored } from './graph.ts'
+import { r2RawObjects } from './lib/objects.ts'
+import { load } from './load.ts'
 import { KV, slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
 import { state } from './testing.ts'
 import { namespace } from '../../packages/workerd/testing.ts'
 
 let name = 'ada/cookbook'
+let film = new Uint8Array(PIECE + 1)
 let listing = '/query?listing=1&q=.recipe%26%3Fdoc'
 let manifest = {
   $defs: { recipe: { component: true, properties: {} } },
@@ -464,6 +470,119 @@ test('an upload that keeps arriving, however slowly, restarts nothing', async ()
   equal([ctx.pitr.aborts, errors.filed()], [0, []])
   await next()
 })
+
+// An effect that keeps a file too large for one put, its bucket never
+// answering `hangs`: how long it is waited on, and what a fresh Store does.
+for (
+  let [hangs, wait] of [
+    ['createMultipartUpload', 30_000],
+    // A part is 8 MiB, at 1 MB a second past the 30 s.
+    ['uploadPart', 38_389],
+    ['complete', 30_000],
+  ] as const
+) {
+  test(`a large upload whose ${hangs} hangs is reported once and restarts the store, which makes it again`, async () => {
+    let { ctx, request, expected, owner } = await cookbook()
+    using _db = ctx.storage
+    let time = clock(Date.now()), errors = tracker()
+    let asked = resolvers<void>(), key = 'staging/film'
+    let { bucket, held } = memoryBucket(),
+      multipart = memoryMultipart(bucket.put)
+    let bound = (over: Partial<typeof multipart> = {}) =>
+      ({
+        ...testVersion('listing'),
+        CLOCK: time,
+        ERRORS: errors.ERRORS,
+        STORE: namespace(() =>
+          Response.json([], { headers: { [EPOCH]: '1' } })
+        ),
+        BLOBS: { ...bucket, ...multipart, ...over },
+      }) as unknown as ReturnType<typeof testVersion>
+    let hang = () => {
+      asked.resolve()
+      return new Promise<never>(() => {})
+    }
+    let stuck = bound(
+      hangs == 'createMultipartUpload' ? { [hangs]: hang } : {
+        resumeMultipartUpload: (key, id) => {
+          let up = multipart.resumeMultipartUpload(key, id)
+          return {
+            ...up,
+            // Its last part, a byte, lands: only the full one hangs.
+            ...hangs == 'complete' ? { complete: hang } : {
+              uploadPart: (n, bytes) =>
+                n == 1 ? hang() : up.uploadPart(n, bytes),
+            },
+          }
+        },
+      },
+    )
+    let keeping: Load = async (plugin, facet) =>
+      plugin == 'yak/app' && facet == 'effects'
+        ? {
+          effects: (_host: unknown, options: unknown) => ({
+            delete_upload: () =>
+              r2RawObjects((options as { store: Stored }).store.env.BLOBS!)
+                .put(key, { stream: new Blob([film]).stream() }),
+          }),
+        }
+        : await load(plugin, facet)
+    let start = (on: typeof ctx, env: ReturnType<typeof testVersion>) =>
+      new Store(on, env, undefined, undefined, keeping)
+    let store = start(ctx, stuck)
+    let owed = await store.fetch(
+      request('/apply', { 'x-yak-kernel': '1' }, [{
+        entity: { eid: mint() },
+        effect: {
+          handler: 'delete_upload',
+          kind: 'removed',
+          comp: 'blob',
+          state: 'pending',
+          at: new Date(time.now()).toISOString(),
+        },
+      }]),
+    )
+    equal(owed.status, 200, await owed.text())
+    await ctx.settled()
+
+    // The storage as it stood at the abort, as the put above.
+    let left: ReturnType<typeof ctx.storage.checkpoint> | undefined
+    ctx.abort = () => {
+      ctx.pitr.aborts++
+      left ??= ctx.storage.checkpoint()
+    }
+    await ctx.storage.deleteAlarm()
+    let rung = errors.run(() => store.alarm())
+    await asked.promise
+    await time.advance(wait - 1_000)
+    equal([ctx.pitr.aborts, errors.filed()], [0, []])
+    await time.advance(1_000)
+    await rung
+    equal(ctx.pitr.aborts, 1)
+    let call = hangs == 'createMultipartUpload'
+      ? hangs
+      : `resumeMultipartUpload ${hangs}`
+    equal(errors.filed(), [
+      { fault: STORE_STALL, store: name, call: `BLOBS.${call}`, key },
+    ])
+    equal(held.has(key), false)
+
+    let after = state(name, left)
+    using _after = after.storage
+    let fresh = start(after, bound())
+    let answer = await fresh.fetch(request(listing, owner))
+    equal([answer.status, await answer.text()], [200, expected])
+    await after.settled()
+    // One alarm finds the run its restart cut, the next makes it again.
+    for (let _ of [1, 2]) {
+      await time.advance(10 * 60_000)
+      await fresh.alarm()
+      await after.settled()
+    }
+    equal(held.get(key)?.length, film.length)
+    equal([after.pitr.aborts, errors.filed().length], [0, 1])
+  })
+}
 
 test('a stalled store restarts though the report of it hangs too', async () => {
   let errors = tracker(() => new Promise(() => {}))
