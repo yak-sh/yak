@@ -894,6 +894,13 @@ with `sources`, an item naming its `source` keeps that and its size in place of
 its bytes, and `thawedRequest` reads them again through the reader it is given,
 so the private object never holds them.
 
+`@yaks/model/executor` is the other side:
+`executor({release, plugins, granted})` makes what a Worker runs those calls
+with, over a Workflow and a private bucket. `release` is the name accepted calls
+are pinned to, `plugins` the providers it serves, and `granted` sends a request
+with the credentials the kernel authorized (@yaks/egress `granted`).
+workers/model is one.
+
 ```ts
 import { frozenRequest, thawedRequest } from '@yaks/model'
 import { equal } from '@yaks/testing'

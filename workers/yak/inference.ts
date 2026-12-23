@@ -9,8 +9,7 @@ import {
 import { lending as lend } from '@yaks/platform/inference'
 import { reread } from '@yaks/platform/model-inputs'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { RELEASE, serves } from '../model/worker.ts'
-import { plugins } from '../model/config.ts'
+import { model as executor } from '../model/config.ts'
 import { blobPrefix } from '@yaks/platform/blob-prefix'
 import { egressOf } from './outbound.ts'
 import { appStore, directoryOf } from './directory.ts'
@@ -24,7 +23,7 @@ import { capped, frozen as freeze, granted, ownKey } from './providers.ts'
 import { names } from './provider-names.ts'
 import { privateModels, serving } from './config.ts'
 
-export { RELEASE }
+export let RELEASE: string = executor.release
 type Bindings = Partial<Env>
 
 let store = (env: Bindings): NonNullable<Env['STORE']> => {
@@ -99,7 +98,6 @@ export let calledBack = (env: Bindings): ReturnType<typeof host> => {
   })
 }
 
-let hosted = serves(plugins)
 export let lending = async (
   at: Stored,
   provider: string,
@@ -110,7 +108,8 @@ export let lending = async (
   let config = confidential ? privateModels : serving
   if (
     at.context?.app.scope == 'store' || !app || !env.MODEL_RECEIPTS ||
-    !hosted.includes(provider) || !names(env, config).includes(provider)
+    !executor.serves.includes(provider) ||
+    !names(env, config).includes(provider)
   ) return
   return await lend(
     {

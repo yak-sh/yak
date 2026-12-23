@@ -14,7 +14,8 @@
     "./machine": "./machine.ts",
     "./route": "./route.ts",
     "./providers": "./providers.ts",
-    "./image": "./image.ts"
+    "./image": "./image.ts",
+    "./executor": "./executor.ts"
   },
   "runs": {
     ".": [

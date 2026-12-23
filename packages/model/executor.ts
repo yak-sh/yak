@@ -1,9 +1,14 @@
-// The executor's service door and Workflow adapter. Storage and account
-// authorization are lent here, and providers are the plugins its config names
-// (config.ts); generation policy lives in @yaks/model.
+/**
+ * `@yaks/model/executor`: hosted inference run by a Worker of its own, over a
+ * Workflow and a private bucket. {@link executor} is made of what its Worker's
+ * config says: the release name accepted calls are pinned to, the provider
+ * plugins it serves, and how a request goes out with the credentials its
+ * kernel granted. Generation policy is `infer`'s (./inference.ts).
+ *
+ * @module
+ */
 import { type Bucket, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { type Grant, granted } from '@yaks/egress'
 import {
   type FrozenInference,
   infer,
@@ -18,11 +23,8 @@ import {
   type ProviderFacet,
   sourcedBytes,
   thawedRequest,
-} from '@yaks/model'
-import { providerNames } from '@yaks/model/providers'
-
-// The release name wrangler.toml gives this Worker and its Workflow.
-export let RELEASE = 'yak-model-v6'
+} from './mod.ts'
+import { providerNames } from './providers.ts'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {
@@ -40,7 +42,9 @@ export type Steps = {
   ) => Promise<T>
 }
 
-export type Env = {
+/** The executor Worker's bindings. `Grant` is the credential its kernel
+ * authorizes for one call. */
+export type Env<Grant = unknown> = {
   INFERENCES: WorkflowBinding
   RECEIPTS: Pick<Bucket, 'head' | 'get' | 'put' | 'delete'>
   KERNEL?: InferenceKernel<Grant>
@@ -54,22 +58,52 @@ export type Env = {
  * options its config gives it. */
 export type Plugin = { facet: ProviderFacet; with?: Record<string, unknown> }
 
-let validate = (job: Inference) => {
+/** What a Worker's config makes its executor of. */
+export type Made<Grant> = {
+  /** the name wrangler.toml gives the Worker and its Workflow */
+  release: string
+  plugins: readonly Plugin[]
+  /** sends a request with the credentials granted to its call, as
+   * @yaks/egress `granted` does */
+  granted: (
+    grants: readonly Grant[],
+    request: Request,
+    send?: typeof fetch,
+  ) => Promise<Response>
+}
+
+export type ModelExecutor<Grant> = {
+  release: string
+  /** the provider names its plugins serve: the calls it can make, which the
+   * kernel freezes for it and runs no other */
+  serves: string[]
+  /** Repeated submission creates or finds the same instance, including when
+   * create succeeded but its acknowledgement was lost. */
+  submit: (env: Env<Grant>, job: Inference) => Promise<void>
+  /** Retry generation only through infer's durable submission guard.
+   * Completion and reporting retry independently and return no payload to
+   * Workflow storage. */
+  run: (env: Env<Grant>, job: Inference, step: Steps) => Promise<string>
+  host: (env: Env<Grant>) => InferenceHost
+}
+
+let validate = (release: string, job: Inference) => {
   if (
-    !/^[\w-]{1,100}$/.test(job.call) || job.executor !== RELEASE ||
-    job.request !== `inference/${RELEASE}/${job.call}/request` ||
-    job.receipt !== `inference/${RELEASE}/${job.call}/receipt`
+    !/^[\w-]{1,100}$/.test(job.call) || job.executor !== release ||
+    job.request !== `inference/${release}/${job.call}/request` ||
+    job.receipt !== `inference/${release}/${job.call}/receipt`
   ) {
     throw new ModelError('inference_identity', 'Invalid inference identity')
   }
 }
-let read = async <T>(env: Env, key: string): Promise<T | undefined> => {
+type Kept = Pick<Env, 'RECEIPTS'>
+let read = async <T>(env: Kept, key: string): Promise<T | undefined> => {
   let object = await env.RECEIPTS.get(key)
   return object
     ? JSON.parse(new TextDecoder().decode(await object.arrayBuffer())) as T
     : undefined
 }
-let save = async (env: Env, key: string, value: unknown) => {
+let save = async (env: Kept, key: string, value: unknown) => {
   let body = JSON.stringify(value)
   await env.RECEIPTS.put(key, body)
   // Receipts are the recovery evidence. A lost write acknowledgement cannot
@@ -81,25 +115,31 @@ let save = async (env: Env, key: string, value: unknown) => {
     )
   }
 }
-let frozen = async (env: Env, job: Inference): Promise<FrozenInference> => {
-  validate(job)
+let frozen = async (
+  env: Kept,
+  release: string,
+  job: Inference,
+): Promise<FrozenInference> => {
+  validate(release, job)
   let record = await read<FrozenInference>(env, job.request)
   if (!record || record.call !== job.call || record.executor !== job.executor) {
     throw new ModelError('inference_request', 'No matching frozen request')
   }
   return record
 }
-let kernel = (env: Env): InferenceKernel<Grant> => {
+let kernel = <Grant>(env: Env<Grant>): InferenceKernel<Grant> => {
   if (!env.KERNEL) {
     throw new ModelError('unbound', 'The inference host is not bound')
   }
   return env.KERNEL
 }
 
-/** Repeated submission creates or finds the same instance, including when
- * create succeeded but its acknowledgement was lost. */
-export let submit = async (env: Env, job: Inference): Promise<void> => {
-  await frozen(env, job)
+let submit = async <Grant>(
+  env: Env<Grant>,
+  release: string,
+  job: Inference,
+): Promise<void> => {
+  await frozen(env, release, job)
   kernel(env)
   try {
     await env.INFERENCES.create({ id: job.call, params: job })
@@ -111,13 +151,6 @@ export let submit = async (env: Env, job: Inference): Promise<void> => {
     }
   }
 }
-
-/** The provider names `plugins` serve: the calls the executor composed of
- * them can make, which the kernel freezes for it and runs no other. */
-export let serves = (plugins: readonly Plugin[]): string[] =>
-  plugins.flatMap(({ facet, with: options }) =>
-    providerNames({ facet, options: options ?? {} })
-  )
 
 // The model a frozen call names, from the first plugin serving it, lent this
 // call's grants, receipts and artifact store.
@@ -136,7 +169,10 @@ let served = (
   throw new ModelError('inference_provider', 'No provider ' + provider.name)
 }
 
-export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
+let host = <Grant>(
+  env: Env<Grant>,
+  { release, plugins, granted }: Made<Grant>,
+): InferenceHost => {
   let mediaKey = (job: Inference) =>
     `inference/${job.executor}/${job.call}/media`
   let media = (job: Inference) => ({
@@ -161,11 +197,11 @@ export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
         (receipt as MediaReceipt & { complete?: boolean }).complete !== false
     },
     request: async (job) => {
-      let { request } = await frozen(env, job)
+      let { request } = await frozen(env, release, job)
       return thawedRequest(request, (source) => kernel(env).read(job, source))
     },
     model: async (job): Promise<Model> => {
-      let record = await frozen(env, job)
+      let record = await frozen(env, release, job)
       let send: typeof fetch = async (input, init) =>
         granted(
           await kernel(env).grants(job),
@@ -185,7 +221,9 @@ export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
 
 /** Work admitted by weight, up to `room` at once in this isolate; work
  * heavier than the room runs alone. */
-export let admission = (room: number) => {
+export let admission = (
+  room: number,
+): <T>(weight: number, work: () => Promise<T>) => Promise<T> => {
   let held = 0
   let waiting: (() => void)[] = []
   return async <T>(weight: number, work: () => Promise<T>): Promise<T> => {
@@ -209,20 +247,19 @@ export let admission = (room: number) => {
 // are admitted by their frozen request's size and the bytes its sources hold,
 // a heavy one alone; text calls, kilobytes each, run side by side.
 let admit = admission(8 * 1024 * 1024)
-let weight = async (env: Env, job: Inference) => {
+let weight = async (env: Kept, release: string, job: Inference) => {
   let size = (await env.RECEIPTS.head(job.request))?.size ?? 0
-  return size && size + sourcedBytes((await frozen(env, job)).request)
+  return size && size + sourcedBytes((await frozen(env, release, job)).request)
 }
 
-/** Retry generation only through infer's durable submission guard. Completion
- * and reporting retry independently and return no payload to Workflow storage. */
-export let run = async (
-  env: Env,
+let run = async <Grant>(
+  env: Env<Grant>,
+  made: Made<Grant>,
   job: Inference,
   step: Steps,
-  plugins: readonly Plugin[],
 ): Promise<string> => {
-  validate(job)
+  let { release } = made
+  validate(release, job)
   let retry = {
     retries: { limit: 5, delay: 5000, backoff: 'exponential' as const },
   }
@@ -232,13 +269,16 @@ export let run = async (
       'generation',
       { ...retry, timeout: 30 * 60 * 1000 },
       async () =>
-        admit(await weight(env, job), () => infer(job, host(env, plugins))),
+        admit(
+          await weight(env, release, job),
+          () => infer(job, host(env, made)),
+        ),
     )
   } catch (error) {
     // Exhausted recovery must wake the original ask with a final outcome.
     // Provider/media evidence stays private and intact for later accounting.
     receipt = await step.do('interrupted receipt', retry, async () => {
-      let h = host(env, plugins)
+      let h = host(env, made)
       if (!await h.read(job)) {
         await h.save(job, {
           call: job.call,
@@ -279,3 +319,14 @@ export let run = async (
   })
   return receipt
 }
+
+/** The executor its Worker's config makes. */
+export let executor = <Grant>(made: Made<Grant>): ModelExecutor<Grant> => ({
+  release: made.release,
+  serves: made.plugins.flatMap(({ facet, with: options }) =>
+    providerNames({ facet, options: options ?? {} })
+  ),
+  submit: (env, job) => submit(env, made.release, job),
+  run: (env, job, step) => run(env, made, job, step),
+  host: (env) => host(env, made),
+})

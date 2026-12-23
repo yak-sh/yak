@@ -14,10 +14,10 @@ From the repository root, bundle without deploying:
 deno run -A workers/model/wrangler.ts deploy --dry-run
 ```
 
-The wrapper runs the Wrangler @yaks/cloudflare pins, and reuses the pnpm
-installation and workspace import paths. `sh bin/build-model` (or
-`deno run -A workers/model/wrangler.ts deploy`) publishes the release this
-config names.
+The wrapper is @yaks/cloudflare/release, which runs the Wrangler that package
+pins, and reuses the pnpm installation and workspace import paths.
+`sh bin/build-model` (or `deno run -A workers/model/wrangler.ts deploy`)
+publishes the release this config names.
 
 The build records the commit and a hash of the bundle, bindings and Wrangler
 pin. It skips an unchanged executor release and refuses to replace a published
@@ -73,18 +73,19 @@ The request object is `FrozenInference` from `@yaks/model`: the same `call` and
 `executor`, the provider (the `name` it serves under, a sentinel `key` and the
 options `with` it is given for this call, as the kernel's config gives them with
 a sentinel standing in for each of the platform's credentials), and a
-`frozenRequest` from `@yaks/model`. The executor names no provider itself:
-`config.ts` lists the provider plugins it composes, each a `./provider` facet
-(@yaks/model `ProviderFacet`), and the first serving the call's `name` makes its
-model, lent the call's grants as `fetch`, its media receipts and the executor's
-artifact store. The kernel never replaces that object on retry. An image or
-document the store can read again is frozen as its `source` and `size`, never
-its bytes (`frozenRequest` with `sources`): the executor reads each through the
-kernel's `read` as the call runs, so an order's photos are never kept here and
-expire or are erased on their own terms. A call is admitted by its frozen
-request's size plus its sources' bytes. `ModelExecutor.submit` creates or finds
-the Workflow whose instance id is the ask eid. `version` returns its executor
-release and Worker version metadata. The service has no public fetch door.
+`frozenRequest` from `@yaks/model`. The executor (@yaks/model/executor) names no
+provider itself: `config.ts` lists the provider plugins it composes, each a
+`./provider` facet (@yaks/model `ProviderFacet`), and the first serving the
+call's `name` makes its model, lent the call's grants as `fetch`, its media
+receipts and the executor's artifact store. The kernel never replaces that
+object on retry. An image or document the store can read again is frozen as its
+`source` and `size`, never its bytes (`frozenRequest` with `sources`): the
+executor reads each through the kernel's `read` as the call runs, so an order's
+photos are never kept here and expire or are erased on their own terms. A call
+is admitted by its frozen request's size plus its sources' bytes.
+`ModelExecutor.submit` creates or finds the Workflow whose instance id is the
+ask eid. `version` returns its executor release and Worker version metadata. The
+service has no public fetch door.
 
 `InferenceKernel` in `@yaks/model` defines the `ModelHost` service contract.
 `submitted` reads the ask's submission mark; `claim` atomically writes it only

@@ -2,17 +2,16 @@
 // errors from being mistaken for an acknowledged submission.
 import { equal, test, throws } from '@yaks/testing'
 import type { Bucket } from '@yaks/blob'
-import type { FrozenInference } from '@yaks/model'
-import {
-  admission,
-  type Env,
-  host,
-  type Plugin,
-  RELEASE,
-  run,
-  submit,
-} from './worker.ts'
-import { activated, fingerprint, reusable } from './wrangler.ts'
+import type { FrozenInference } from './mod.ts'
+import { admission, type Env, executor, type Plugin } from './executor.ts'
+
+let RELEASE = 'model-v1'
+let made = (plugins: Plugin[] = []) =>
+  executor({
+    release: RELEASE,
+    plugins,
+    granted: (_grants, request, send = fetch) => send(request),
+  })
 
 let job = {
   call: 'original-ask',
@@ -67,8 +66,8 @@ let fixture = () => {
 
 test('repeated Workflow submission keeps the original ask instance', async () => {
   let { env, created } = fixture()
-  await submit(env, job)
-  await submit(env, job)
+  await made().submit(env, job)
+  await made().submit(env, job)
   equal([...created], [job.call])
 })
 
@@ -78,46 +77,8 @@ test('lost Workflow creation acknowledgement finds the accepted instance', async
     created.add(id)
     return Promise.reject(Error('lost acknowledgement'))
   }
-  await submit(env, job)
+  await made().submit(env, job)
   equal([...created], [job.call])
-})
-
-test('a published executor release can only reuse its immutable bundle', async () => {
-  let hash = 'a'.repeat(64)
-  equal(reusable(hash, []), false)
-  equal(
-    reusable(hash, [{
-      annotations: { 'workers/message': `model-bundle:${hash}` },
-    }]),
-    true,
-  )
-  await throws(() =>
-    reusable('b'.repeat(64), [{
-      annotations: { 'workers/message': `model-bundle:${hash}` },
-    }])
-  )
-  await throws(() => reusable(hash, [{}]))
-  let version = (bundle: string, created_on: string) => ({
-    annotations: { 'workers/message': `model-bundle:${bundle}` },
-    metadata: { created_on },
-  })
-  let finished = [
-    version('b'.repeat(64), '2026-12-10T14:47:14Z'),
-    version(hash, '2026-12-10T14:48:35Z'),
-  ]
-  equal(reusable(hash, finished), true)
-  await throws(() => reusable('b'.repeat(64), finished))
-})
-
-test('an executor cannot be published before its receipt host is bound', async () => {
-  for (
-    let services of [undefined, [], [{ binding: 'KERNEL', service: 'yak' }]]
-  ) {
-    await throws(() => activated({ services }), 'ModelHost')
-  }
-  activated({
-    services: [{ binding: 'KERNEL', service: 'yak', entrypoint: 'ModelHost' }],
-  })
 })
 
 test('exhausted Workflow recovery delivers and reports a terminal receipt', async () => {
@@ -136,12 +97,12 @@ test('exhausted Workflow recovery delivers and reports a terminal receipt', asyn
     completed.push('reported')
     return Promise.resolve()
   }
-  let receipt = await run(env, job, {
+  let receipt = await made().run(env, job, {
     do: (name, _config, callback) =>
       name === 'generation'
         ? Promise.reject(Error('artifact storage unavailable'))
         : callback(),
-  }, [])
+  })
   equal(receipt, job.receipt)
   equal(completed, ['delivered', 'reported'])
   equal(objects.get(mediaKey), '{"complete":true,"id":"provider-result"}')
@@ -160,14 +121,14 @@ test('exhausted delivery reports its failure while retaining the complete answer
     return Promise.resolve()
   }
   await throws(() =>
-    run(env, job, {
+    made().run(env, job, {
       do: (name, _config, callback) =>
         name === 'generation'
           ? Promise.resolve(job.receipt) as ReturnType<typeof callback>
           : name === 'delivery'
           ? Promise.reject(Error('kernel unavailable'))
           : callback(),
-    }, []), 'kernel unavailable')
+    }), 'kernel unavailable')
   equal(reported, ['kernel unavailable'])
   equal(JSON.parse(objects.get(job.receipt)!), saved)
 })
@@ -178,9 +139,9 @@ test('the RPC submission result preserves a budget refusal as a local ModelError
     Promise.resolve({
       refused: { code: 'limit', reason: 'Account budget spent' },
     })
-  await throws(() => host(env, []).claim(job), /Account budget spent/)
+  await throws(() => made().host(env).claim(job), /Account budget spent/)
   env.KERNEL!.claim = () => Promise.resolve({ claimed: false })
-  equal(await host(env, []).claim(job), false)
+  equal(await made().host(env).claim(job), false)
 })
 
 test('a frozen call is served by the plugin serving its provider, lent its key and options', async () => {
@@ -198,15 +159,14 @@ test('a frozen call is served by the plugin serving its provider, lent its key a
     },
     with: options,
   })
-  let model = await host(env, [
+  let model = await made([
     plugin('other'),
     plugin('echo', { tone: 'wet', loud: true }),
-  ])
-    .model(job)
+  ]).host(env).model(job)
   await model({ model: 'example', items: [], tools: [] })
   equal(lent, [['echo', 'sentinel', { tone: 'dry', loud: true }]])
   await throws(
-    () => host(env, [plugin('other')]).model(job),
+    () => made([plugin('other')]).host(env).model(job),
     'No provider echo',
   )
 })
@@ -222,26 +182,10 @@ test('a frozen call reads its sourced images again through the kernel', async ()
     asked.push([call.call, source])
     return Promise.resolve(Uint8Array.of(1, 2, 3))
   }
-  equal((await host(env, []).request(job)).items, [
+  equal((await made().host(env).request(job)).items, [
     { ...image, source: 'original', bytes: Uint8Array.of(1, 2, 3) },
   ])
   equal(asked, [[job.call, 'original']])
-})
-
-test('a bundle hashes the same wherever wrangler wrote it', async () => {
-  let bundle = async (dir: string, js = 'run()') => {
-    let at = await Deno.makeTempDir()
-    await Deno.writeTextFile(`${at}/index.js`, js)
-    await Deno.writeTextFile(`${at}/README.md`, `Bundled into ${dir}`)
-    await Deno.writeTextFile(`${at}/index.js.map`, `{"sourceRoot":"${dir}"}`)
-    try {
-      return await fingerprint(at)
-    } finally {
-      await Deno.remove(at, { recursive: true })
-    }
-  }
-  equal(await bundle('/tmp/a'), await bundle('/tmp/b'))
-  equal(await bundle('/tmp/a') == await bundle('/tmp/a', 'other()'), false)
 })
 
 // What each piece of work saw running beside it, admitted by `weights`.

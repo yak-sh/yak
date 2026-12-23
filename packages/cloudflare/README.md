@@ -587,6 +587,16 @@ await ready.all
 equal(made, ['packages', 'assets'])
 ```
 
+## Releasing a Worker under names it keeps
+
+`./release`: `release({root, tag, needs}, args)` runs Wrangler for a Worker
+whose published code never changes, such as the model executor (workers/model).
+Each release has its own Worker and Workflow name, so work one accepted finishes
+on the code that accepted it. A `deploy` publishes a release that has none, does
+nothing for an unchanged one, and refuses a changed bundle under a published
+name. The bundle's hash rides in the version's message after `tag`, and `needs`
+is the service binding a release must have before it is published.
+
 ## Source maps
 
 `./source-maps`: a Worker version's source maps after Cloudflare stops answering

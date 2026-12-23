@@ -4,7 +4,7 @@
 import { type WorkflowEvent, WorkflowStep } from 'cloudflare:workers'
 import type { Inference } from '@yaks/model'
 import ModelExecutor, { InferenceWorkflow } from './index.ts'
-import type { Env, Steps, WorkflowBinding } from './worker.ts'
+import type { Env, Steps, WorkflowBinding } from '@yaks/model/executor'
 
 let _binding: WorkflowBinding = null as unknown as Workflow<Inference>
 let _steps: Steps = null as unknown as WorkflowStep

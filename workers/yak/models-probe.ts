@@ -13,8 +13,9 @@ import { embeds, preparedPlatform } from './testing.ts'
 import * as apps from './apps.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
 import type { Inference } from '@yaks/model'
-import { type Env as ExecutorEnv, run, submit } from '../model/worker.ts'
-import { plugins } from '../model/config.ts'
+import type { Grant } from '@yaks/egress'
+import type { Env as ExecutorEnv } from '@yaks/model/executor'
+import { model } from '../model/config.ts'
 import { hosting, RELEASE } from './inference.ts'
 export let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let MONTH = 0.2
@@ -197,7 +198,7 @@ export let executing = (
   let dispatched: Inference[] = []
   let workflows: Promise<unknown>[] = []
   env.MODEL_RECEIPTS = env.BLOBS
-  let executor: ExecutorEnv = {
+  let executor: ExecutorEnv<Grant> = {
     RECEIPTS: env.MODEL_RECEIPTS,
     KERNEL: hosting(env),
     MODEL_FETCH: send,
@@ -209,7 +210,7 @@ export let executing = (
         assertEquals(id, params.call)
         dispatched.push(params)
         workflows.push(
-          run(executor, params, { do: (_name, _c, work) => work() }, plugins),
+          model.run(executor, params, { do: (_name, _c, work) => work() }),
         )
         return Promise.resolve()
       },
@@ -224,7 +225,7 @@ export let executing = (
   }
   env.MODEL = {
     version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
-    submit: (job) => submit(executor, job),
+    submit: (job) => model.submit(executor, job),
   }
   let quiet = async () => {
     for (let runs = -1; runs != workflows.length;) {

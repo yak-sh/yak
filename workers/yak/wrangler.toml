@@ -85,7 +85,7 @@ region = "aws:us-east-2"
 # here and in each platform Worker's config but the executor's: a query carries
 # what a person searched, an email address, a phone number or a sign-in ticket.
 # The executor's published release is frozen, config included
-# (../model/wrangler.ts `fingerprint`), so its next release name takes the line. Text our own
+# (@yaks/cloudflare/release `fingerprint`), so its next release name takes the line. Text our own
 # code logs about a request is masked for the same reason (@yaks/query
 # `maskPath`). Paths are kept as sent, draft link codes (`/<app>/~<code>/`)
 # and calendar feed tokens among them: no setting hides a path, and only this
