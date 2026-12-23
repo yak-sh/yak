@@ -94,11 +94,12 @@ export let connects = (face: Face, keyed: boolean) => {
   let provider = face.broker
     ? face.broker.charAt(0).toUpperCase() + face.broker.slice(1)
     : null
-  let how = face.connects == 'client'
-    ? 'OAuth with your own client'
-    : face.connects == 'key' || keyed
-    ? face.fields.length > 1 ? 'Credentials' : 'API key'
-    : 'OAuth'
+  if (face.connects == 'key' || keyed) {
+    return `Connects ${
+      provider ? `through ${provider}` : 'directly'
+    } using the ${credentialLabel(face)}.`
+  }
+  let how = face.connects == 'client' ? 'OAuth with your own client' : 'OAuth'
   return `Connects with ${how}${
     provider ? ` through ${provider}` : ' directly'
   }.`
