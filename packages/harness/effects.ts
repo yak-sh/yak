@@ -63,7 +63,9 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
   if (!dir || !limits || !source) {
     return offered
   }
-  let { sandboxProvider } = await import('@yaks/sandbox/bubblewrap')
+  let { layersUsed, sandboxProvider } = await import(
+    '@yaks/sandbox/bubblewrap'
+  )
   return {
     ...offered,
     sandbox: sandboxProvider({
@@ -76,6 +78,7 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
         setup: config.setup,
         env: config.env,
         dir: `${dir}/.layers`,
+        used: () => layersUsed(dir),
       }),
     }),
   }

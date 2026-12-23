@@ -1573,10 +1573,11 @@ snapshot's private lockfile. Run `deno task test:sandbox-install` to check the
 committed lockfile and the install in a fresh worktree.
 
 The commit is the host's own code, and nothing a sandbox writes reaches the
-host. A layer no sandbox was made from for a day is removed. Without `dir`,
-`limits` and `source`, an exposed session has the named host tools alone. A
-sandbox that cannot be built is reported, and exposed sessions keep those tools;
-no other session is affected.
+host. As each sandbox is made, the host removes a commit's layers an hour after
+their last use when no unreleased sandbox needs them, and any layer no sandbox
+was made from for a day. Without `dir`, `limits` and `source`, an exposed
+session has the named host tools alone. A sandbox that cannot be built is
+reported, and exposed sessions keep those tools; no other session is affected.
 
 `isolate` ([`isolated.ts`](./isolated.ts)) is what gives a session its registry.
 Here a helper is left with the reads among the host's tools, and with a sandbox

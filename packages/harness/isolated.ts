@@ -11,6 +11,7 @@
 // the exposed session's task claim and its patch, reads the patch as code a
 // model wrote after reading outside words, and lands it.
 
+import { resolve } from 'node:path/posix'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -231,6 +232,12 @@ let STORE = '/snapshot.git'
 // one run.
 let IDLE = 24 * 60 * 60 * 1000
 
+// A commit's own layers go this long after the last sandbox was made from
+// them, once no sandbox uses them. Main moves many times a day and each commit
+// costs a whole checkout, so a day of them filled the disk (T-147847). The hour
+// covers a sandbox still being made, which no one can see using them yet.
+let SPENT = 60 * 60 * 1000
+
 /** The host command that builds a dependency layer, with an optional command
  * that fills its cache when the install fails. */
 export type Setup = string | { install: string; warm: string }
@@ -322,11 +329,20 @@ let shared = async (root: string, at = ''): Promise<string[]> => {
  *
  * All are made on the host, under `dir`: the commit is the host's own code,
  * and on the host's disk an install hardlinks its cache, which a sandbox's
- * cannot. Nothing a sandbox writes reaches the host. */
+ * cannot. Nothing a sandbox writes reaches the host.
+ *
+ * `used` answers the layer sources sandboxes still need. With it a commit's
+ * layers go an hour after their last use; without it every layer keeps a day. */
 export let snapshot = (
   source: string,
-  o: { setup?: Setup; env?: Record<string, string>; dir: string },
+  o: {
+    setup?: Setup
+    env?: Record<string, string>
+    dir: string
+    used?: () => Promise<string[]>
+  },
 ): { layers: (from: string) => Promise<Layer[]> } => {
+  o = { ...o, dir: resolve(o.dir) }
   let ask = (args: string[]) => host('git', args, { cwd: source })
   // Makes `path` once: built in a staging directory beside it and renamed
   // into place, since another host process may be making the same one.
@@ -348,6 +364,10 @@ export let snapshot = (
   // Removes every layer but those `kept` no sandbox was made from lately, and
   // any staging a crashed build left.
   let prune = async (kept: string[]) => {
+    let needed = await o.used?.()
+    let spent = (path: string) =>
+      !!needed && /\.(git|tree)$/.test(path) &&
+      !needed.some((s) => s == path || s.startsWith(path + '/'))
     for await (let entry of io.readDir(o.dir)) {
       let path = `${o.dir}/${entry.name}`
       if (kept.includes(path)) continue
@@ -355,7 +375,8 @@ export let snapshot = (
       let used = await io.stat(`${path}/.used`)
         .catch(() => io.stat(path))
         .catch(() => undefined)
-      if (used && Date.now() - used.mtime.getTime() > IDLE) {
+      let idle = used ? Date.now() - used.mtime.getTime() : 0
+      if (idle > (spent(path) ? SPENT : IDLE)) {
         await io.remove(path, { recursive: true, force: true })
       }
     }

@@ -247,6 +247,9 @@ The host supplies these **sandbox limits** for the whole sandbox:
 | `binds`            | More host paths, each bound read-only at the same guest path           |
 | `layers`           | What the host made of the commit, each bound read-only at a guest path |
 
+`layersUsed(dir)` answers the layer sources the unreleased sandboxes under `dir`
+were made from, so a host can remove the layers nothing needs.
+
 All commands and the detached supervisor share one systemd scope. Starting
 another command does not grant another quota. CPU quota must be finite and at
 least 1; memory must be an integer of at least 16 MiB; tasks must be an integer

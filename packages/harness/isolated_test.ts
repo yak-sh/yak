@@ -700,3 +700,46 @@ test('a sandbox starts from one shared checkout of its commit, made once', async
     await io.remove(dir, { recursive: true })
   }
 })
+
+test('a commit’s layers go an hour after their last use, unless a sandbox needs them', async () => {
+  let dir = await io.makeTempDir({ prefix: 'yaks-prune-' })
+  let git = async (...args: string[]) => {
+    let out = await command('git', {
+      args: ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+      cwd: `${dir}/source`,
+      stdout: 'piped',
+      stderr: 'piped',
+    }).output()
+    ok(out.success, new TextDecoder().decode(out.stderr))
+  }
+  let layers = `${dir}/layers`
+  let aged = async (name: string, minutes: number) => {
+    await io.mkdir(`${layers}/${name}`, { recursive: true })
+    await io.writeTextFile(`${layers}/${name}/.used`, '')
+    let at = new Date(Date.now() - minutes * 60_000)
+    await io.utime(`${layers}/${name}/.used`, at, at)
+  }
+  let left = async () =>
+    (await Array.fromAsync(io.readDir(layers))).map((e) => e.name)
+      .filter((name) => name.length < 20).sort()
+  try {
+    await io.mkdir(`${dir}/source`)
+    await git('init', '-q')
+    await git('commit', '-q', '--allow-empty', '-m', 'one')
+    for (let name of ['spent.git', 'spent.tree', 'live.git', 'live.tree']) {
+      await aged(name, 90)
+    }
+    await aged('new.tree', 30)
+    await aged('install', 90)
+    await aged('old', 25 * 60)
+    let used = [`${layers}/live.git`, `${layers}/live.tree/files`]
+    let make = (o: { used?: () => Promise<string[]> }) =>
+      snapshot(`${dir}/source`, { dir: layers, ...o }).layers('HEAD')
+    await make({})
+    equal((await left()).includes('spent.tree'), true)
+    await make({ used: () => Promise.resolve(used) })
+    equal(await left(), ['install', 'live.git', 'live.tree', 'new.tree'])
+  } finally {
+    await io.remove(dir, { recursive: true })
+  }
+})

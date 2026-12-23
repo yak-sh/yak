@@ -89,6 +89,28 @@ let checkLimits = (limits: SandboxLimits) => {
   }
 }
 
+/** The layer sources the unreleased sandboxes under a provider's `dir` were
+ * made from: what a host may not remove while one can still be started. */
+export let layersUsed = async (dir: string): Promise<string[]> => {
+  let root = resolve(dir)
+  let used = new Set<string>()
+  for await (let { name, isDirectory } of io.readDir(root)) {
+    if (!isDirectory || name.startsWith('.')) continue
+    if (await exists(`${root}/.${name}.released`)) continue
+    let text = await io.readTextFile(`${root}/${name}/control/config.json`)
+      .catch((e) => {
+        // Another host process may be archiving it.
+        if (!io.isNotFound(e)) throw e
+      })
+    if (!text) continue
+    let { bwrap } = JSON.parse(text) as { bwrap: string[] }
+    bwrap.forEach((arg, i) => {
+      if (arg == '--overlay-src' || arg == '--ro-bind') used.add(bwrap[i + 1])
+    })
+  }
+  return [...used]
+}
+
 /** Local isolated sandboxes; every command in a sandbox shares its limits.
  * Reconstruct this provider with the same data to connect sandboxes or recover
  * command receipts. Release stops the whole scope and retains its files until restored. */

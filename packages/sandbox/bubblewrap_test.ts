@@ -1,9 +1,9 @@
 // A lent connection over a stand-in supervisor: a socket that answers each
 // request with `value`, so no bubblewrap or systemd scope is started.
-import { ok, test, throws } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
 import * as io from '@yaks/file/io'
-import { sandboxProvider } from './bubblewrap.ts'
+import { layersUsed, sandboxProvider } from './bubblewrap.ts'
 import { SandboxReleased } from './provider.ts'
 
 let limits = { cpuQuota: 100, memoryMax: 64 * 1024 * 1024, tasksMax: 64 }
@@ -51,5 +51,26 @@ test('a connection to a sandbox disposed under it is refused as released; one th
   } finally {
     await o.stop()
     await io.remove(o.dir, { recursive: true })
+  }
+})
+
+test('the layers in use are those of the sandboxes not yet released', async () => {
+  let dir = await io.makeTempDir({ prefix: 'sbx' })
+  try {
+    for (let id of ['live', 'gone']) {
+      await io.mkdir(`${dir}/${id}/control`, { recursive: true })
+      let bwrap = ['--overlay-src', `/l/${id}.tree/files`, '--overlay', 'w']
+        .concat('--ro-bind', `/l/${id}.git`, '/snapshot.git')
+      await io.writeTextFile(
+        `${dir}/${id}/control/config.json`,
+        JSON.stringify({ bwrap }),
+      )
+    }
+    await io.mkdir(`${dir}/.layers`)
+    await io.mkdir(`${dir}/archiving`)
+    await io.writeTextFile(`${dir}/.gone.released`, '')
+    equal(await layersUsed(dir), ['/l/live.tree/files', '/l/live.git'])
+  } finally {
+    await io.remove(dir, { recursive: true })
   }
 })
