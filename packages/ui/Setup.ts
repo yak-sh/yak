@@ -49,6 +49,7 @@ import { Dot } from './Dot.ts'
 import { Logo } from './Logo.ts'
 import { Notice } from './Notice.ts'
 import { Pairs } from './Pairs.ts'
+import { Sidecar } from './Sidecar.ts'
 import { facebook, Reason } from './Reason.ts'
 import { State } from './State.ts'
 import { Surface, tagged } from './Surface.ts'
@@ -462,11 +463,38 @@ let email = () => {
   )
 }
 
+// A domain to connect, whose button has the longest words a step carries.
+let connect = () =>
+  step(
+    'Connect oakstudio.com',
+    'Needed by Site',
+    ['caution', 'Not live yet'],
+    true,
+    'Continue with the Operator',
+    [
+      'Still shows its current site. It goes to www.oakstudio.com only once its nameservers change.',
+    ],
+  )
+
+// The steps alone as a side-car's pane `width` wide draws them, in its face and
+// control sizes: 358px on a phone 390px wide, 24rem on a desktop.
+let held = (width: string) =>
+  h(
+    Sidecar.Content,
+    { style: { width, maxWidth: '100%' } },
+    h(
+      Setup,
+      { as: 'div', mod: 'pane', 'data-group': group++ },
+      h(Setup.List, null, [connect(), gmail]),
+    ),
+  )
+
 /** Shut; open on the step to do now, the rest waiting on it; a step done
  * and the next open; a step just ticked; one with no directions; a domain's
  * records to add, in each state they can be in (none found, the first found,
  * one with a fix, all found and waiting); a question with choices; every step
- * done; and the steps alone, as a side-car's pane holds them. */
+ * done; and the steps alone, as a side-car's pane holds them, with a domain to
+ * connect at a phone's width and a desktop's. */
 export let specimens = (): Specimen[] => (group = 0, [
   ['Setup, shut', card(false, [stripe(), waiting('Turn on ACH Direct Debit')])],
   [
@@ -562,4 +590,6 @@ export let specimens = (): Specimen[] => (group = 0, [
       h(Setup.List, null, [stripe('done'), ach(true), pricing(false), gmail]),
     ),
   ],
+  ['Setup-pane, a domain to connect on a phone', held('22.375rem')],
+  ['Setup-pane, a domain to connect on a desktop', held('24rem')],
 ])
