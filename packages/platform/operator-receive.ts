@@ -15,7 +15,7 @@ import { replyMark } from './operator-source.ts'
  * `steppedIn`): the demo app's published name, the step's title, the copy
  * of the app in their space, the tools the demo called that reach outside
  * the app, and whether their conversation began with the demo's lines
- * (operator.ts `begunWith`) or is one they already had. */
+ * (./operator-listening.ts `begunWith`) or is one they already had. */
 export type Stepped = {
   demo: string
   step: string

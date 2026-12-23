@@ -2,7 +2,7 @@
 // `Vectors`): the embedder every store's vectors are made by (embedding.ts),
 // over the object's `AI` binding held to its space's budget, as an app's
 // store lends its own (graph.ts `#embedder`). Its recall then ranks what the
-// person said and kept by meaning (operator.ts `before`).
+// person said and kept by meaning (@yaks/platform/operator-listening `before`).
 //
 // A store uses the space it keeps, or learns it from its sessions
 // (operator-root.ts `spaceOf`). Its texts stay owed until that space is known.

@@ -606,6 +606,8 @@
     "./operator-source": "./operator-source.ts",
     "./operator-receive": "./operator-receive.ts",
     "./operator-models": "./operator-models.ts",
+    "./operator-listening": "./operator-listening.ts",
+    "./operator-reads": "./operator-reads.ts",
     "./operator-trust": "./operator-trust.ts",
     "./operator-acting": "./operator-acting.ts",
     "./operator-chat-fork": "./operator-chat-fork.ts",

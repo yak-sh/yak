@@ -1524,7 +1524,7 @@ let begun = async (
 
 // A home-page demo stepped into, given `space`: a copy of its app at the
 // step's release, and the person's conversation begun with the demo's lines
-// through it, where they have none yet (operator.ts `begunWith`). What the
+// through it, where they have none yet (@yaks/platform/operator-listening `begunWith`). What the
 // words' framing says of it (walkthrough.ts `STEPPING`).
 let steppedIn = async (
   env: Env,

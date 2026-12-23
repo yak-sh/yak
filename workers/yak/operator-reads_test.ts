@@ -1,6 +1,7 @@
 // A turn's words open the Reads whose titles they match in meaning, nearest
 // first and two at most; words matching none open none, and a message signing
 // someone up always opens the Read on signing up.
+import { FLOORS } from './embedding.ts'
 import { equal, test } from '@yaks/testing'
 import { batched, type Embedder } from '@yaks/embedding'
 import {
@@ -8,7 +9,7 @@ import {
   readNoteParts,
   SIGNING_UP,
   warmReads,
-} from './operator-reads.ts'
+} from '@yaks/platform/operator-reads'
 
 // Each text a point on the axes of the words it holds.
 let AXES = ['voice', 'icon', 'text', 'app']
@@ -27,7 +28,9 @@ let names = [
   read(SIGNING_UP, 'Someone signing up'),
 ]
 let eids = async (words: string, signup = false) =>
-  (await opened(names, words, embed, signup)).map((b) => b.entity.eid)
+  (await opened(names, words, embed, FLOORS.floor, signup)).map((b) =>
+    b.entity.eid
+  )
 
 test('words open the Read whose title they match, and none when they match none', async () => {
   equal(await eids('what voice can you use?'), ['voices'])
@@ -58,9 +61,9 @@ test('a cold Reads lookup can batch the message and uncached titles together', a
     return Promise.all(texts.map((text) => embed.embed(text)))
   })
   equal(
-    (await opened(names, 'what voice can you use?', cold)).map((b) =>
-      b.entity.eid
-    ),
+    (await opened(names, 'what voice can you use?', cold, FLOORS.floor)).map((
+      b,
+    ) => b.entity.eid),
     ['voices'],
   )
   equal(batches, [[
@@ -69,7 +72,9 @@ test('a cold Reads lookup can batch the message and uncached titles together', a
   ]])
   batches.length = 0
   equal(
-    (await opened(names, 'make the icon blue', cold)).map((b) => b.entity.eid),
+    (await opened(names, 'make the icon blue', cold, FLOORS.floor)).map((b) =>
+      b.entity.eid
+    ),
     ['icon'],
   )
   equal(batches, [['make the icon blue']])
@@ -82,7 +87,7 @@ test('a warmed conversation embeds only the message when it opens a Read', async
     return Promise.all(texts.map((text) => embed.embed(text)))
   })
   await warmReads(names, warm)
-  let found = await opened(names, 'make the icon blue', warm)
+  let found = await opened(names, 'make the icon blue', warm, FLOORS.floor)
   equal(found.map((read) => read.entity.eid), ['icon'])
   equal(batches, [names.map((read) => read.doc.title), ['make the icon blue']])
 })

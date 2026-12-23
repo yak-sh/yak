@@ -3,7 +3,7 @@
 // (plugins/yaks-app/persona/base.md `reads`, @yaks/persona `voice`); a turn
 // opens one with read_open (@yaks/harness `readOpen`). When the person's words
 // are a strong match in meaning for a Read's title, its text is put beside
-// them instead, as the earlier words recall puts there (operator.ts `before`),
+// them instead, as the earlier words recall puts there (./operator-listening.ts `before`),
 // so that turn needs no call to open it. A message signing someone up always
 // carries the Read on signing up.
 import { sharing } from '@yaks/fp'
@@ -13,15 +13,18 @@ import { cosine, type Embedder } from '@yaks/embedding'
 import type { Reads } from '@yaks/persona'
 import { readsOf, readText } from '@yaks/harness/worn'
 import { invocationKey } from '@yaks/workerd/defects'
-import { FLOORS } from './embedding.ts'
 import { reached } from '@yaks/workerd/hops'
+
+/** The notes carrying what a person's first words open. */
+export let SIGNUP_READ: string = 'operator:signup'
+export let YAK_SH_READ: string = 'operator:yak-sh'
 
 /** How many Reads one turn's words open at most. */
 let MOST = 2
 
 /** The Read a message signing someone up always carries
  * (plugins/yaks-app/persona/starting.md). */
-export let SIGNING_UP = derivedEid('operator-persona|starting')
+export let SIGNING_UP: string = derivedEid('operator-persona|starting')
 
 // A title's vector, kept while the isolate lives: the titles are few and
 // change with a deploy, and the model with a new vector space.
@@ -52,12 +55,13 @@ export let warmReads = async (
 }
 
 /** The Reads `words` open: those whose title they match in meaning at the
- * recall floor or nearer (embedding.ts `FLOORS`), nearest first, and on a
+ * recall floor or nearer (`floor`), nearest first, and on a
  * signing-up turn the Read on signing up. */
 export let opened = async (
   names: Bundle[],
   words: string,
   embed: Embedder | null,
+  floor: number,
   signup = false,
 ): Promise<Bundle[]> => {
   let forced = signup ? names.filter((b) => b.entity.eid == SIGNING_UP) : []
@@ -69,7 +73,7 @@ export let opened = async (
     ),
   ])
   let near = names.map((b, i) => ({ b, near: cosine(said, titles[i]) }))
-  let matched = near.filter((n) => n.near >= FLOORS.floor)
+  let matched = near.filter((n) => n.near >= floor)
     .sort((a, b) => b.near - a.near).map((n) => n.b)
   return [...new Set([...forced, ...matched])].slice(0, MOST + forced.length)
 }
@@ -96,10 +100,11 @@ export let readsNote = async (
   session: string,
   words: string,
   embed: Embedder | null,
+  floor: number,
   signup = false,
 ): Promise<string | undefined> => {
   let names = await readsOf(g, session, { bases })
-  let open = await opened(names, words, embed, signup)
+  let open = await opened(names, words, embed, floor, signup)
   if (!open.length) return
   return OPENED + open.map((b) => readText(g, b)).join(BETWEEN)
 }
