@@ -404,16 +404,10 @@ let boot = async (
       },
     }
   }
-  // What a request left running past its answer (defects.ts `background`),
-  // held the way the runtime's waitUntil holds it, so `settled` waits for it.
+  // What a request left running past its answer (defects.ts `background`). The
+  // platform holds it the way the runtime's waitUntil does, so `settled` waits
+  // for it and closing keeps every store open until it ends.
   let held = new Set<Promise<void>>()
-  let settled = async () => {
-    await p.settled()
-    while (held.size) {
-      await Promise.allSettled(held)
-      await p.settled()
-    }
-  }
   let service = endpoint(async (req) => {
     let pending: Set<Promise<void>> | undefined
     let response = await within(
@@ -426,6 +420,7 @@ let boot = async (
       reportClock,
       {
         retain: (work) => {
+          p.hold(work)
           retainIn(held, work)
           retainIn(pending ??= new Set(), work)
         },
@@ -461,13 +456,13 @@ let boot = async (
       views,
       reported,
       flushReports: () => reportClock.advance(10_000),
-      settled,
+      settled: p.settled,
       builder: p.builder,
       ceiling: (store: string) => bounded(p.states.get(store)!.storage),
       deliveries,
       close,
       checkpoint: async (): Promise<SignedDirectory> => {
-        await settled()
+        await p.settled()
         return {
           secret,
           owner,

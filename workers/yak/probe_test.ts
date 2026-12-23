@@ -1,7 +1,8 @@
-import { equal, test, until } from '@yaks/testing'
+import { equal, test, tick, until } from '@yaks/testing'
 import {
   cloudflare,
   endpoint,
+  fresh,
   kernel,
   letters,
   mailed,
@@ -99,4 +100,39 @@ test('an in-process endpoint receives request headers and binary bodies', async 
   } finally {
     await wire.stop()
   }
+})
+
+test('a kernel closes only once the work a request left behind has ended', async () => {
+  let asked = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let network = endpoint(async () => {
+    asked.resolve()
+    await release.promise
+    return new Response(null)
+  })
+  let k = await fresh({ META_API: network.url })
+  let closed = false
+  let closing: Promise<void> | undefined
+  try {
+    // An ad's click is told to its network after the page has answered.
+    let page = await k.at(k.host, '/?fbclid=Ab1', {
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+    })
+    equal(page.status, 200)
+    await page.body?.cancel()
+    await asked.promise
+    closing = k.stop().then(() => void (closed = true))
+    for (let i = 0; i < 20; i++) await tick()
+    equal(closed, false)
+  } finally {
+    release.resolve()
+    await closing
+    await network.stop()
+  }
+  equal(closed, true)
 })
