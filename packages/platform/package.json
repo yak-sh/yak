@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./link": "./link.ts",
+    "./graph-trash": "./graph-trash.ts",
     "./directory-copy": "./directory-copy.ts",
     "./app-worker-deploy": "./app-worker-deploy.ts",
     "./app-worker-run": "./app-worker-run.ts",
@@ -297,6 +299,7 @@
     "./support-contract-view": "./support-contract-view.ts",
     "./browser-session-rows": "./browser-session-rows.ts",
     "./chat-accounts": "./chat-accounts.ts",
+    "./directory-local": "./directory-local.ts",
     "./directory": "./directory.ts",
     "./grants": "./grants.ts",
     "./directory-door": "./directory-door.ts",
