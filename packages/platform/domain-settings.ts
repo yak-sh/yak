@@ -81,21 +81,33 @@ export let listings = <H extends Hostname, O extends Order>(
   }))
 }
 
+/** The line naming the name of a domain still to open where another already
+ * does: in its setup step, and on the Domains row of a live name that sends
+ * its visitors there. */
+export let unopened = (name: string): string => `${name} is not live yet.`
+
 /** The line a name set to send its visitors on to `to` says, on its Domains
  * row and, while it waits, in its setup step. It sends them only once it is
- * live. One no record points here (`forwards`: a bare name, which is asked for
+ * `live` and `to` is too (`reached`): until then it shows the place itself.
+ * One no record points here (`forwards`: a bare name, which is asked for
  * none) has no request reach us, so nothing sends its visitors anywhere until
  * its nameservers change. */
 export let onward = (
   to: string,
-  { live, forwards }: { live?: boolean; forwards?: boolean } = {},
+  { live, reached, forwards }: {
+    live?: boolean
+    reached?: boolean
+    forwards?: boolean
+  } = {},
 ): string =>
   forwards
     ? `Still shows its current site. It goes to ${to} only once its ` +
       'nameservers change.'
-    : live
+    : !live
+    ? `Not live yet. Once it is, it sends visitors to ${to}.`
+    : reached
     ? `Sends visitors to ${to}.`
-    : `Not live yet. Once it is, it sends visitors to ${to}.`
+    : unopened(to)
 
 /** The line of a bare name that is not live yet, on its Domains row and in its
  * setup step. No record is asked of its owner, so it names the one thing they
@@ -106,28 +118,27 @@ export let unswitched = (to?: string | null): string =>
     : 'Not live yet. Ask the Operator to connect it: you change only its ' +
       'nameservers, where you bought it.'
 
-/** A row of the Domains page as the directory holds it. A name set to send
- * its visitors on says it does only once it is live.
+/** A row of the Domains page as the directory holds it. `next` is the row of
+ * the name it sends its visitors to, where that one is out of the trash: the
+ * line says they are sent there only once both names are live.
  *
  * ```ts
  * import { domainDetails } from '@yaks/platform/domain-settings'
  * import { equal } from '@yaks/testing'
- * let at = (stage: string) =>
+ * let row = (name: string, stage: string, to: string | null = null) =>
+ *   ({ eid: name, name, serves: 'space', to, stage })
+ * let at = (stage: string, www = 'active') =>
  *   domainDetails(
  *     'ada.com',
- *     {
- *       eid: 'b',
- *       name: 'ada.com',
- *       serves: 'space',
- *       to: 'www.ada.com',
- *       stage,
- *     },
+ *     row('ada.com', stage, 'www.ada.com'),
  *     undefined,
  *     'space',
  *     [],
  *     true,
+ *     row('www.ada.com', www),
  *   ).status
  * equal(at('active'), 'Sends visitors to www.ada.com.')
+ * equal(at('active', 'pending'), 'www.ada.com is not live yet.')
  * equal(
  *   at('pending'),
  *   'Not live yet. Once it is, it sends visitors to www.ada.com.',
@@ -141,6 +152,7 @@ export let domainDetails = (
   space: string,
   apps: DomainApp[],
   included: boolean,
+  next?: Hostname,
 ): Domain => {
   if (!purchase?.registered && !host) {
     return {
@@ -162,8 +174,11 @@ export let domainDetails = (
     canTransfer: !!host && !host.trashed,
     status: host?.trashed
       ? 'Removed. Restore the domain from Trash.'
-      : destination && host?.to
-      ? onward(host.to, { live: host.stage == 'active' })
+      : destination && next
+      ? onward(next.name, {
+        live: host?.stage == 'active',
+        reached: next.stage == 'active',
+      })
       : undefined,
     canPoint: !!host && !host.trashed && (included || !!destination),
   }

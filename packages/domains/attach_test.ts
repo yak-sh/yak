@@ -431,6 +431,33 @@ test('a name set to send visitors on says it does only once it is live', async (
   assert(live.includes('It sends every visitor'), live)
 })
 
+test('a live name sends nobody on until the name it goes to is live', async () => {
+  let at = { serves: 'space', mail: null }
+  let to = 'www.example.com'
+  let { p } = opened([
+    { ...at, eid: 'w', name: to, to: null, stage: 'pending' },
+    { ...at, eid: 'b', name: 'example.com', to, stage: 'active' },
+  ])
+  let status = async (www: string) =>
+    (await tools({
+      ...p,
+      refresh: (row) =>
+        Promise.resolve({
+          read: '',
+          stage: row.name == to ? www : 'active',
+          records: [],
+        }),
+    }).domain_status({ hostname: 'example.com' })).text
+  let waiting = await status('pending')
+  assert(
+    waiting.includes(`Once ${to} is live, it sends every visitor`),
+    waiting,
+  )
+  // Looked at, it is live, though its row still says it waits.
+  let live = await status('active')
+  assert(live.includes('It sends every visitor'), live)
+})
+
 test('a plan with room for two domains refuses a third, and only a third', async () => {
   let wrote: Bundle[][] = []
   let { p, app } = opened([], wrote)

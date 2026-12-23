@@ -64,6 +64,7 @@ import {
   listings,
   pointed,
   renewal,
+  unopened,
   unswitched,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
@@ -386,7 +387,7 @@ export let pointings = async (
       let said = live
         ? 'Live.'
         : waits
-        ? `${waits} is not live yet.`
+        ? unopened(waits)
         : own && shut.includes(domain)
         ? unswitched(own.to)
         : 'Not live yet.'
@@ -765,10 +766,29 @@ let statusOf = async (
   }
 }
 
+// The row of the name `host` sends its visitors to, out of the trash. Nobody is
+// sent on until it serves, so while `host` does and that row still says it
+// waits, it is looked at, as a visitor's request looks (kernel.ts
+// `domainRoute`).
+let nextOf = async (
+  env: Env,
+  hosts: Hostname[],
+  host: Hostname | undefined,
+  recall: Recall,
+) => {
+  let next = hosts.find((h) =>
+    !host?.trashed && !h.trashed && h.name == host?.to
+  )
+  if (!next || next.stage == 'active' || host?.stage != 'active') return next
+  let now = await standing(env, next, recall)
+  return { ...next, stage: now?.stage ?? next.stage }
+}
+
 let asDomain = async (
   env: Env,
   space: Space,
   apps: DomainApp[],
+  hosts: Hostname[],
   host: Hostname | undefined,
   purchase: Purchase | undefined,
   terms: RenewalTerms,
@@ -777,7 +797,7 @@ let asDomain = async (
 ): Promise<Domain> => {
   // `stage` as a look just read it (`statusOf`), which may be newer than the
   // row's.
-  let view = (stage = host?.stage) =>
+  let view = (stage = host?.stage, next?: Hostname) =>
     domainDetails(
       host?.name ?? purchase!.order.name,
       host && { ...host, stage },
@@ -785,6 +805,7 @@ let asDomain = async (
       space.eid,
       apps,
       included(space),
+      next,
     )
   if (!host && !purchase?.registered) return view()
   let [how, when] = await Promise.all([
@@ -795,9 +816,19 @@ let asDomain = async (
       ? renewalOf(env, purchase, terms, recall)
       : { renewal: 'Renewal managed by your registrar.' },
   ])
+  let next = await nextOf(
+    env,
+    hosts,
+    host && { ...host, stage: how.stage ?? host.stage },
+    recall,
+  )
+  // A connected domain is one row for both its names, so it waits, as its step
+  // does, while the name it sends to does.
+  let waits = next && next.stage != 'active' ? glance : undefined
   return {
-    ...view(how.stage),
+    ...view(how.stage, next),
     ...how,
+    ...waits ? { stage: 'pending' as const, status: waits.said } : {},
     ...when,
     chosen: terms.credit > 0 && !!purchase?.registered &&
       purchase.eid == terms.choice?.eid,
@@ -833,6 +864,7 @@ export let ownedDomains = async (
           env,
           space,
           apps,
+          hosts,
           hostname,
           purchase,
           terms,
@@ -909,6 +941,7 @@ export let pointDomain = async (
       env,
       space,
       available,
+      hosts,
       host,
       purchase,
       terms,

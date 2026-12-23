@@ -333,15 +333,18 @@ let place = (space: Named, app: Named | null) =>
 // And what that means at the domain, in a sentence, because the difference is
 // the whole feature: a space's domain is the space's own hostname under
 // another name, and an app's domain is that app and nothing else.
+// A name set to send its visitors on to `to` does once it is live and `to` is
+// too (`reached`): until then it shows the place itself.
 let serving = (
   host: string,
   app: Named | null,
   to: string | null,
   live: boolean,
+  reached: boolean,
 ) =>
   to
     ? `${
-      live ? 'It' : 'Once it is live, it'
+      !live ? 'Once it is live, it' : reached ? 'It' : `Once ${to} is live, it`
     } sends every visitor to https://${to}/, path and all.`
     : app
     ? `The app answers at https://${host}/.`
@@ -387,9 +390,10 @@ let bareServing = (
   app: Named | null,
   to: string | null,
   live: boolean,
+  reached: boolean,
 ) =>
-  live ? serving(host, app, to, live) : 'It is not live yet.' +
-    (to ? ` ${serving(host, app, to, live)}` : '')
+  live ? serving(host, app, to, live, reached) : 'It is not live yet.' +
+    (to ? ` ${serving(host, app, to, live, reached)}` : '')
 
 // A bare name that takes no record: nothing is set up for its web address, so
 // no request to it reaches the platform.
@@ -715,6 +719,7 @@ export let domainTools = <
             )
           }
         }
+        let reached = rows.some((h) => h.name == to && h.stage == 'active')
         // One hostname is one place. Whose it is stays out of the refusal
         // unless it is this space's: another space's app names are not this
         // caller's to learn. Attached here already, to this place, attaching
@@ -797,7 +802,7 @@ export let domainTools = <
           let row = custom && (await p.hosts()).find((h) => h.eid == mine.eid)
           let now = row ? await p.refresh(row, custom) : null
           if (apex(name)) {
-            let stands = bareServing(name, app, to, !stepped)
+            let stands = bareServing(name, app, to, !stepped, reached)
             return await bare(stands, !stepped, mail, m)
           }
           let recs = [
@@ -807,7 +812,7 @@ export let domainTools = <
           return {
             text:
               `${name} is attached to ${place(space, app)}. ${
-                serving(name, app, to, !stepped)
+                serving(name, app, to, !stepped, reached)
               }\n\n${
                 mail
                   ? `${mailAt(name, mail.name)} ${
@@ -881,7 +886,8 @@ export let domainTools = <
         let m = mail ? await p.mail.setUp(mail) : null
         if (apex(name)) {
           let live = stage == 'active'
-          return await bare(bareServing(name, app, to, live), live, mail, m)
+          let stands = bareServing(name, app, to, live, reached)
+          return await bare(stands, live, mail, m)
         }
         let mailed = mail && m
           ? `${mailAt(name, mail.name)} ${
@@ -896,7 +902,7 @@ export let domainTools = <
         return {
           text:
             `${name} is attached to ${place(space, app)}. ${
-              serving(name, app, to, stage == 'active')
+              serving(name, app, to, stage == 'active', reached)
             }\n\n` +
             (listed.length
               ? `Set these records where ${name}'s DNS is managed:\n\n` +
@@ -924,7 +930,8 @@ export let domainTools = <
         let p = await open(ctx, args, 'read', false)
         let { space } = p
         let want = args.hostname == null ? null : hostname(args.hostname)
-        let rows = (await p.hosts()).filter((h) => !want || h.name == want)
+        let all = await p.hosts()
+        let rows = all.filter((h) => !want || h.name == want)
         if (want && !rows.length) {
           throw refuse(
             'missing',
@@ -943,6 +950,14 @@ export let domainTools = <
         }
         p.reachable()
         let apps = await p.apps()
+        // Whether the name `to` serves, looked at where its row says it waits.
+        let reaches = async (to: string | null) => {
+          let next = all.find((h) => h.name == to && !h.trashed)
+          if (!next || next.stage == 'active') return !!next
+          let now = await p.custom(next.name).then((k) => p.refresh(next, k))
+            .catch(failing(p, 'domain_status'))
+          return now?.stage == 'active'
+        }
         // Each record's arrival read from the provider, as the web's is
         // read, and the addresses the place has there.
         let mailStatus = async (
@@ -1065,10 +1080,17 @@ export let domainTools = <
           // one bought here waits on nothing of its owner.
           let bare = apex(row.name)
           let ours = bare && await p.bought(row.name)
+          let reached = live && await reaches(row.to)
           lines.push(
             [
               `${row.name} → ${place(space, app)}${live ? ' — live.' : '.'} ` +
-              (bare ? bareServing : serving)(row.name, app, row.to, live),
+              (bare ? bareServing : serving)(
+                row.name,
+                app,
+                row.to,
+                live,
+                reached,
+              ),
               ...!now
                 ? [
                   'Its status is unavailable right now. Try again in a few ' +

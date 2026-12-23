@@ -19,8 +19,9 @@
  *   where they open one place: where it stands in one plain line, and the way
  *   to the Operator's conversation, which connects it. While a bare name waits,
  *   its step says the line its Domains row says (./domain-settings.ts
- *   `unswitched`). One connected by its nameservers says the
- *   one thing left to do, the switch. A name bought here, or under one, is no
+ *   `unswitched`). Once the step's own name is live and another still waits,
+ *   the step names that one (`unopened`). One connected by its nameservers
+ *   says the one thing left to do, the switch. A name bought here, or under one, is no
  *   step, since the platform holds its DNS, nor is a name on the platform's
  *   own zone.
  *

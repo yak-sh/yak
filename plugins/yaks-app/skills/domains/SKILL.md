@@ -275,7 +275,7 @@ the person keeps managing. They add its records where that DNS is. Offer
   site and ownership TXT records for the web alongside any available mail
   records. With `app`, the domain is attached to that app; without it, to the
   space. With `to`, another domain already attached to the same place, this one
-  sends every visitor there once it is live, instead of serving the place
+  sends every visitor there once both are live, instead of serving the place
   itself. Attaching an attached domain again sets `to`, finishes its mail if
   that could not be set up before, and restores an attachment from the trash, as
   Restore on the space's **Trash** page does. Only an owner may attach a domain.

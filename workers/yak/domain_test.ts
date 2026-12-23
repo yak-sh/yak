@@ -1246,9 +1246,10 @@ test('a domain whose bare name goes live first keeps its step until www is live 
   await dnsTxt(k, given.name, given.value)
   assertEquals(await step(), before)
   assertEquals(await step(), before)
-  // What it says is still to open is www, not the name that already does.
-  let { directions } = await look.step()
-  assertStringIncludes(directions!, www)
+  // The step and the bare name's row say what is still to open is www, not the
+  // name that already does, and neither says visitors are sent there yet.
+  let line = `${www} is not live yet.`
+  assertEquals(await drawn(look, bare), [line, line])
   let stages = (await k.dir.hosts({ eid: space })).map((h) => [h.name, h.stage])
   assertEquals(Object.fromEntries(stages), {
     [bare]: 'active',
@@ -1257,6 +1258,11 @@ test('a domain whose bare name goes live first keeps its step until www is live 
   let { name, value } = await held()
   await dnsTxt(k, name, value)
   assertEquals(await step(), { ...before, state: 'done' })
+  let row = await look.row(bare)
+  assertEquals(
+    row.querySelector('[data-domain-standing]')!.textContent,
+    `Sends visitors to ${www}.`,
+  )
 })
 
 let apart = await watched()

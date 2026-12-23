@@ -11,6 +11,7 @@ import {
   connector,
   dnsMx,
   dnsNs,
+  domainState,
   fresh,
   meta,
   onPlus,
@@ -33,13 +34,15 @@ let slug = unique('zoned')
 let domain = `${slug}.com`
 let owner = await seed(k, [{ slug, apps: [] }])
 let { cookie, eids } = owner
-// What the owner's pages are drawn from: their Domains rows and their steps.
+// What the owner's pages are drawn from: their steps and their Domains rows.
+// The steps are read first, since a Domains read takes a live domain's step
+// away.
 let rows = async (line: string) =>
   await (await reach(k, owner, `/query?q=${encodeURIComponent(line)}`)).json()
 let pages = async () => ({
-  domains: domainsOf(await rows(spaceDomains(eids[slug]))),
   steps: blockersHeld(await rows(blockers(eids[slug])), eids[slug])
     .filter((b) => b.of == 'domain'),
+  domains: domainsOf(await rows(spaceDomains(eids[slug]))),
 })
 await onPlus(k, eids[slug])
 // The space holds a preview rebuilt from the domain's present site.
@@ -105,6 +108,21 @@ env.SITE_FETCH = fetched
 let sent = (await k.dir.hosts({ eid: eids[slug] }))
   .filter((h) => h.name.endsWith(naked)).map((h) => [h.name, h.to ?? null])
   .sort()
+
+// A connected domain whose bare name serves while www, which it sends to, waits.
+let half = `${unique('half')}.com`
+await dnsNs(k, half, 'dns1.registrar-servers.com.')
+await agent.tool('domain_connect', { space: slug, hostname: half })
+await zoneState(k, half, { status: 'active' })
+await dnsNs(k, half, 'ada.ns.cloudflare.com.')
+await agent.tool('domain_status', { space: slug, hostname: half })
+let www = (await k.dir.hosts({ eid: eids[slug] }))
+  .find((h) => h.name == `www.${half}`)!
+await domainState(k, www.name, { status: 'pending' })
+await stamp(env, {
+  entities: [{ entity: { eid: www.eid }, hostname: { stage: 'pending' } }],
+})
+let halfway = await pages()
 
 test('a domain whose old site sends www to the bare name keeps that direction', () => {
   equal(sent, [[naked, null], [`www.${naked}`, naked]])
@@ -193,6 +211,12 @@ test('once live, the domain is one done step and its rows ask for nothing', () =
 
 test('connecting the domain of a previewed site lifts the preview', () => {
   equal(preview, null)
+})
+
+test('a connected domain waiting on www says one line on its row and its step', () => {
+  let row = halfway.domains.find((d) => d.name == half)!
+  let step = halfway.steps.find((b) => b.title == `Connect ${half}`)!
+  equal([row.stage, row.status], ['pending', step.directions])
 })
 
 test('a setup put away leaves no zone and no hostname waiting', () => {
