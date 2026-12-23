@@ -233,7 +233,7 @@ import {
   type Timer,
   writeOptions,
 } from '@yaks/api'
-import { blobRead, sqliteBlobs, turns } from '@yaks/blob'
+import { blobRead, sqliteBlobs } from '@yaks/blob'
 import {
   answer as faceAnswer,
   forget,
@@ -286,12 +286,8 @@ import {
   sockets,
   type Wire,
 } from '@yaks/durable-object'
-import {
-  fencedBindings,
-  type Renewing,
-  STALLED,
-  unserved,
-} from '@yaks/durable-object/resets'
+import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
+import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import type { Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -541,13 +537,13 @@ import {
   bound,
   caught,
   defect,
-  deliverDefect,
   filed,
   invocationKey,
   refusing,
   reported as onRecord,
   stopped,
 } from '@yaks/workerd/defects'
+import { stalled as fileStall } from '@yaks/workerd/stalls'
 import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
 import { held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
@@ -704,22 +700,8 @@ let CONFIRM_WAIT = 'apply_confirm_wait'
 // restarts (`#readRewind`). A healthy read takes under a second, and is asked
 // again after one (@yaks/blob `HEDGE`); a caller's read waits 10 s in all.
 let REWIND_WAIT = 5_000
-// How long a bucket call or queue send may take before the object restarts
-// instead of holding its callers (`fenced`). A read is asked again after a
-// second (@yaks/blob `HEDGE`) and a caller waits 10 s in all.
-// A body has the same wait, and the time its bytes take at 1 MB a second, so a
-// large file still arriving is not taken for a hang. One read as a stream has
-// 10 s for each chunk, however long the whole takes.
-let bodyWaits = ({ size = 0 }: { size?: number }) => {
-  let ms = 10_000 + size / 1_000
-  return { arrayBuffer: ms, text: ms, json: ms, body: 10_000 }
-}
-// A put that lands can be slow: one took 13 s in a Store, and ones queued
-// behind others in the `yak` Worker 22 s (December 2026). So it has 30 s, and
-// the time its bytes take. One whose body is a stream has 30 s for each chunk,
-// the first of which can queue as a put does, and 30 s to answer once the
-// source has ended. The time a source takes to bring a chunk is not counted:
-// one read from the bucket has a wait of its own (`bodyWaits`).
+// A bucket call or queue send past its wait (`BUCKET_WAITS`, `QUEUE_WAITS`)
+// restarts the object instead of holding its callers (`fenced`).
 //
 // A restart can cut a put or delete whose bytes land anyway, or never do. Each
 // one the Store makes is safe to make again, and its rows say it is owed:
@@ -732,45 +714,6 @@ let bodyWaits = ({ size = 0 }: { size?: number }) => {
 //   again, and a call or request that was fails to its caller, who holds them;
 // - a hosted model call's frozen request is kept before its ask names it, and
 //   is put only where none is kept.
-let putWait = (
-  _key: unknown,
-  value: unknown,
-): number | Renewing | undefined => {
-  if (value instanceof ReadableStream) {
-    let follow = turns(value)
-    return follow &&
-      ((wait) => follow((turn) => wait(turn == 'source' ? undefined : 30_000)))
-  }
-  let size = typeof value == 'string'
-    ? value.length
-    : (value as ArrayBuffer | ArrayBufferView).byteLength
-  return 30_000 + size / 1_000
-}
-// A large stream goes up in parts (@yaks/blob `publishing`). A part's bytes are
-// in hand, so it waits as a put of them does. Beginning, completing and
-// aborting an upload carry none, and can queue behind parts being sent, so each
-// has a put's 30 s. The slowest of each in the week to December 23, 2026 took
-// under 1.3 s, all in the `yak` Worker. An upload a restart cuts shows no
-// object at its key, and making it again begins a new one; the parts it sent
-// stay in the bucket, unseen.
-let uploadWaits = () => ({
-  uploadPart: { answer: putWait },
-  complete: 30_000,
-  abort: 30_000,
-})
-let BUCKET_WAITS = {
-  get: { answer: 10_000, body: bodyWaits, hedged: true },
-  head: 10_000,
-  list: 10_000,
-  put: { answer: putWait },
-  delete: 10_000,
-  createMultipartUpload: { answer: 30_000, body: uploadWaits },
-  resumeMultipartUpload: { body: uploadWaits },
-}
-let QUEUE_WAITS = { send: 10_000 }
-// How long a stalled Store waits for its report to be taken before it
-// restarts: the queue can be stuck along with the call that stalled.
-let STALL_REPORT_WAIT = 1_000
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -9292,26 +9235,13 @@ export class Store extends Durable {
 
   // A call that never answered: file it, then restart the object. Calls that
   // stall together are one stall. `error` is what the call fails with, on file
-  // here, so no catch it passes files it again. The line is what is left when
-  // the report cannot be sent.
-  #stall(call: string, asked: unknown, error: Error): Promise<void> {
+  // here, so no catch it passes files it again.
+  #stall(call: string, key: unknown, error: Error): Promise<void> {
     onRecord(error)
     return this.#stalling ??= (async () => {
-      let store = this.#name()
-      // A queue send's rows are no key.
-      let key = typeof asked == 'string'
-        ? asked
-        : Array.isArray(asked)
-        ? undefined
-        : JSON.stringify(asked)
-      console.warn('yak store stalled', JSON.stringify({ store, call, key }))
-      await within(
-        deliverDefect(
-          new Error(`The Store restarted: ${call} did not answer`),
-          { store, call, key },
-          { fault: STORE_STALL },
-        ).catch((e) => console.error('yak store stall not reported', e)),
-        STALL_REPORT_WAIT,
+      await fileStall(
+        new Error(`The Store restarted: ${call} did not answer`),
+        { fault: STORE_STALL, call, key, tags: { store: this.#name() } },
         clockOf(this.#time),
       )
       this.#ctx.abort?.(STALLED)

@@ -1082,9 +1082,10 @@ on every request (workers/yak/door.ts).
 
 `@yaks/durable-object` exports everything below. A reader of the object's
 storage that holds no socket imports `@yaks/durable-object/sql` (`driver`),
-`/store` (`storage`), `/resets` (the reset helpers), `/door` (the door to an
-object), `/ceiling`, `/keys` or `/alarm` alone, without `sockets` and the
-`@yaks/api` dispatch it brings:
+`/store` (`storage`), `/resets` (the reset helpers), `/binding-waits` (how long
+a bucket call or queue send may take), `/door` (the door to an object),
+`/ceiling`, `/keys` or `/alarm` alone, without `sockets` and the `@yaks/api`
+dispatch it brings:
 
 | Export                                                  | Purpose                                             |
 | ------------------------------------------------------- | --------------------------------------------------- |

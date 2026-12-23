@@ -442,7 +442,8 @@ export let classes: Record<string, Deferred> = {
   ),
   ModelHost: modelHost(
     WorkerEntrypoint,
-    async (env: Env) => (await import('../inference.ts')).hosting(shelved(env)),
+    async (env: Env) =>
+      (await import('../inference.ts')).calledBack(shelved(env)),
   ),
 }
 

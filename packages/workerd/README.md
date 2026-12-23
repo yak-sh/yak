@@ -66,6 +66,7 @@ These subpaths serve a Worker made from a config:
 | `@yaks/workerd/gzip`    | `gzipped`: an answer encoded as it streams                                                                                                                                                                                                                                      |
 | `@yaks/workerd/upgrade` | `workerUpgrade`, `headed`, `rehandshake`: WebSocket upgrade answers                                                                                                                                                                                                             |
 | `@yaks/workerd/waits`   | `waiting`, `watching`: what a request stands on now and what it waited on, so a stalled answer names where it stands                                                                                                                                                            |
+| `@yaks/workerd/stalls`  | `answering`, `stalled`: an invocation's bindings, each call of which answers within its wait or fails with its stall filed in the tracker                                                                                                                                       |
 
 ## A Worker from a config
 

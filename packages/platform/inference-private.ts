@@ -8,7 +8,8 @@ import {
   type Price,
   requestBound,
 } from '@yaks/model'
-import type { Bucket } from '@yaks/blob'
+import { type Bucket, loadObject } from '@yaks/blob/object'
+import { type Clock, pause } from '@yaks/fp'
 import { CALL } from './model-accounting.ts'
 import { monthOf } from './meter.ts'
 import { type Hold } from './model-spend.ts'
@@ -33,7 +34,7 @@ export let identity = (call: string, executor: string): Inference => ({
   request: `inference/${executor}/${call}/request`,
   receipt: `inference/${executor}/${call}/receipt`,
 })
-export type Receipts = { MODEL_RECEIPTS?: Bucket }
+export type Receipts = { MODEL_RECEIPTS?: Bucket; clock?: Clock }
 
 export let bucket = (env: Receipts): Bucket => {
   if (!env.MODEL_RECEIPTS) {
@@ -41,14 +42,20 @@ export let bucket = (env: Receipts): Bucket => {
   }
   return env.MODEL_RECEIPTS
 }
+/** What is kept at `key`. A read still unanswered after a second is asked again
+ * beside itself (@yaks/blob `loadObject`): some callers cannot call again, such
+ * as an executor asking for its grants once its call is claimed. */
 export let read = async <T>(
   env: Receipts,
   key: string,
 ): Promise<T | undefined> => {
-  let object = await bucket(env).get(key)
-  return object
-    ? JSON.parse(new TextDecoder().decode(await object.arrayBuffer()))
-    : undefined
+  let object = await loadObject(
+    bucket(env),
+    key,
+    (ms) => pause(ms, env.clock),
+    env.clock,
+  )
+  return object ? JSON.parse(new TextDecoder().decode(object.bytes)) : undefined
 }
 // Any executor release's job, not only the current one's: a release keeps
 // running the calls it accepted after the kernel binds the next, and calls

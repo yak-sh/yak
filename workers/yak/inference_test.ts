@@ -51,6 +51,7 @@ test('a pinned ask waits for its old executor and resumes its receipt', async ()
           return Promise.resolve(
             value
               ? {
+                etag: 'v',
                 arrayBuffer: () =>
                   Promise.resolve(
                     new TextEncoder().encode(JSON.stringify(value)).buffer,

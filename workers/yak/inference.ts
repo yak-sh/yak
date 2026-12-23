@@ -15,6 +15,8 @@ import { blobPrefix } from '@yaks/platform/blob-prefix'
 import { egressOf } from './outbound.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
+import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
+import { answering } from '@yaks/workerd/stalls'
 import type { Stored } from './graph.ts'
 import { whoseOf } from '@yaks/platform/app-whose'
 import { ledger } from './model-spend.ts'
@@ -34,11 +36,15 @@ let appAt = (env: Bindings): AppAt => (app) =>
 let prefix: Host['prefix'] = ({ space, app }) => blobPrefix(space, app)
 let paying = (env: Bindings) => () => ledger({ STORE: store(env) })
 
-export let hosting = (env: Bindings): ReturnType<typeof host> =>
+export let hosting = (
+  env: Bindings,
+  located: AppAt = appAt(env),
+): ReturnType<typeof host> =>
   host({
     MODEL_RECEIPTS: env.MODEL_RECEIPTS,
+    clock: env.CLOCK,
     blobs: env.BLOBS,
-    appAt: appAt(env),
+    appAt: located,
     graph: ({ space, app }) =>
       metaOf(appStore(store(env), space, app, env), KERNEL),
     ledger: paying(env),
@@ -62,6 +68,37 @@ export let hosting = (env: Bindings): ReturnType<typeof host> =>
     },
   })
 
+/** The fault a bucket or queue call that never answered an executor's callback
+ * is filed under. */
+export let HOST_STALL = 'model host stalled'
+
+/** `hosting` for one callback from the executor, which has no Store around it
+ * to restart: a bucket or queue call that never answers is filed and fails the
+ * callback. The executor's Workflow makes a failed step again (workers/model
+ * worker.ts `run`), and a delivery made twice charges and publishes once. A
+ * generation is never bought twice, so a callback that fails once its call is
+ * claimed can end that call: a read is asked again before it fails. A Store's
+ * own bindings are fenced already, so its deliveries use `hosting` alone. */
+export let calledBack = (env: Bindings): ReturnType<typeof host> => {
+  let store: string | null | undefined
+  let bounded = answering(
+    env,
+    {
+      MODEL_RECEIPTS: BUCKET_WAITS,
+      BLOBS: BUCKET_WAITS,
+      ERRORS: QUEUE_WAITS,
+    },
+    { fault: HOST_STALL, tags: () => ({ store }) },
+    env.CLOCK,
+  )
+  // The frozen request names the app, so a stall reading it knows no store.
+  return hosting(bounded, async (app) => {
+    let found = await appAt(bounded)(app)
+    store = found?.app.store
+    return found
+  })
+}
+
 let hosted = serves(plugins)
 export let lending = async (
   at: Stored,
@@ -78,6 +115,7 @@ export let lending = async (
   return await lend(
     {
       MODEL_RECEIPTS: env.MODEL_RECEIPTS,
+      clock: env.CLOCK,
       app,
       graph: at.graph,
       appAt: appAt(env),

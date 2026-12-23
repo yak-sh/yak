@@ -323,6 +323,7 @@ let paced = (
   ms: number,
   clock: Clock,
   lapse: (error: Error) => void | Promise<void>,
+  failure: () => Error,
 ): ReadableStream<unknown> => {
   let reader: ReadableStreamDefaultReader<unknown> | undefined
   let due = resolvers<void>(), over = false, rest = () => {}
@@ -336,7 +337,7 @@ let paced = (
     // stream: a later read can run in another's, which files no report.
     start: (controller) => {
       due.promise.then(async () => {
-        let error = new Error(STALLED)
+        let error = failure()
         await lapse(error)
         if (over) return
         controller.error(error)
@@ -360,10 +361,12 @@ let paced = (
 }
 
 /**
- * Every method of `target` named in `waits` answers within its wait or the
- * object is reset: `lapse` hears the call, its first argument and the `STALLED`
- * error the call fails with once `lapse` is done, in the async context of the
- * caller, so a report it files carries the caller's tags. A bucket can answer a
+ * Every method of `target` named in `waits` answers within its wait or fails:
+ * `lapse` hears the call, its first argument and the error the call fails with
+ * once `lapse` is done, in the async context of the caller, so a report it
+ * files carries the caller's tags. A Durable Object's `lapse` resets it, so the
+ * error is `STALLED` unless a host with no object to reset says its own
+ * (`failure`, told the call). A bucket can answer a
  * read and never send its bytes, so the calls on an answer are bounded too,
  * under the key that was read, and so is each read of a stream it holds
  * ({@link paced}). Where a call is `hedged`, a sibling for the
@@ -378,6 +381,7 @@ export let fenced = <T extends object>(
   waits: Waits,
   clock: Clock,
   lapse: Lapse,
+  failure: (call: string) => Error = () => new Error(STALLED),
 ): T => {
   let answered = new Map<string, number>()
   let note = (key: string) => {
@@ -409,6 +413,7 @@ export let fenced = <T extends object>(
               wait,
               clock,
               (error) => lapse(call, read?.key, error),
+              () => failure(call),
             )
             streams.set(value, stream)
           }
@@ -451,7 +456,7 @@ export let fenced = <T extends object>(
               else ms(wait)
             }).then(async () => {
               if (hedged && (answered.get(key) ?? -Infinity) > started) return
-              let error = new Error(STALLED)
+              let error = failure(call)
               await lapse(call, of, error)
               throw error
             }).catch(fail)
@@ -670,13 +675,15 @@ export let retried = async <T>(
 /**
  * `bindings` with each binding named in `waits` fenced as `fenced` fences it,
  * read live: a binding set on `bindings` after this call is fenced when it is
- * read, so nothing is copied and a swapped-in binding is not missed.
+ * read, so nothing is copied and a swapped-in binding is not missed. `failure`
+ * is told the call with its binding's name before it.
  */
 export let fencedBindings = <B extends object>(
   bindings: B,
   waits: Record<string, Waits>,
   clock: Clock,
   lapse: (binding: string) => Lapse,
+  failure?: (call: string) => Error,
 ): B => {
   let made = new WeakMap<object, object>()
   return new Proxy(bindings, {
@@ -688,7 +695,13 @@ export let fencedBindings = <B extends object>(
       ) return value
       let live = made.get(value)
       if (live == null) {
-        live = fenced(value, waits[name], clock, lapse(name))
+        live = fenced(
+          value,
+          waits[name],
+          clock,
+          lapse(name),
+          failure && ((call) => failure(`${name}.${call}`)),
+        )
         made.set(value, live)
       }
       return live

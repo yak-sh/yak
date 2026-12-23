@@ -15,6 +15,7 @@
     "./sql": "./sql.ts",
     "./store": "./store.ts",
     "./resets": "./resets.ts",
+    "./binding-waits": "./binding-waits.ts",
     "./ceiling": "./ceiling.ts",
     "./keys": "./keys.ts",
     "./alarm": "./alarm.ts",
