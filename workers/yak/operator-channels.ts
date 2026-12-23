@@ -793,7 +793,13 @@ export let hear = async (
   }
   let { channel } = request
   let system = SYSTEM_CHANNELS.has(channel)
-  if (!system) await g.apply([item], { trusted: true })
+  // Whose it is goes in with it: a row naming nobody is every member's to read,
+  // and words that could not be taken in are never named by an input.
+  if (!system) {
+    await g.apply([{ ...item, operator_item: { person: request.person } }], {
+      trusted: true,
+    })
+  }
   try {
     let [about] = request.about ? await g.get([request.about]) : []
     let framed = async () => {

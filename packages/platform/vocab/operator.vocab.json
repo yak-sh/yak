@@ -312,6 +312,19 @@
         }
       }
     },
+    "operator_item": {
+      "$id": "urn:uuid:8c523ed8-fc3d-4a07-8e0f-63167fb1dfd4",
+      "component": true,
+      "description": "On what a person's words came in (a letter, a chat message): whose words they are, written with the item itself, so it is theirs alone before their conversation takes it in, and when it never could.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:2cace907-3fdb-4ad2-8098-98bf52befdfe",
+          "type": "string",
+          "ref": "person",
+          "death": "keep"
+        }
+      }
+    },
     "operator_event": {
       "$id": "urn:uuid:faade42b-8da4-4125-a794-ae2c39a7a674",
       "component": true,

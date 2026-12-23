@@ -36,6 +36,7 @@ const OWNING = [
   'operator_request',
   'operator_watch',
   'operator_event',
+  'operator_item',
   'wake',
   'call',
   'result',
@@ -83,7 +84,8 @@ export let ownerOf = async (
   // A wake is the person's it is set for, in the store's one space.
   let set = (row.wake as { for?: string } | undefined)?.for ??
     (row.operator_watch as { person?: string } | undefined)?.person ??
-    (row.operator_event as { person?: string } | undefined)?.person
+    (row.operator_event as { person?: string } | undefined)?.person ??
+    (row.operator_item as { person?: string } | undefined)?.person
   let space = set && await spaceOf(store)
   if (set && space) return { person: set, space }
   // An item is the person's whose session took its words: the input its id

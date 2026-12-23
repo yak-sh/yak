@@ -49,6 +49,7 @@ export const OWNED: [string, string, string?][] = [
   ['operator_request', 'person'],
   ['operator_watch', 'person'],
   ['operator_event', 'person'],
+  ['operator_item', 'person'],
   ['operator_handoff', 'person'],
   // What they said to an assistant outside yaks.app (./person-said.ts).
   ['relayed', 'person'],

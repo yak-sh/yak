@@ -819,6 +819,9 @@ its callers use. Three documents only point at another package's words:
   `seenBy`, `mayWrite`, `conversant` for @yaks/harness's conversation tools);
   and the passes that quarantine legacy oracle projections and restore their
   projects (`oracleBackfill`, `projectRepair`)
+- `operator-item-move`: the pass that gives a letter or chat message an
+  Operator's door kept but could not take in to the person who wrote it
+  (`itemBackfill`), or to nobody where its writer is unknown
 - `operator-model`: the model an Operator answers with, as data: `namedBy` reads
   the `using{provider, model}` a persona names (the directory's `BASE`, or a
   space's own), `listingOf` what a model's own row says of it as a provider

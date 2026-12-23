@@ -1383,6 +1383,17 @@ export class Builder extends Durable {
             let { ownerBackfill } = await import('./owner-move.ts')
             return backfill(ownerBackfill(store))
           },
+          items: async () => {
+            let { itemBackfill } = await import(
+              '@yaks/platform/operator-item-move'
+            )
+            return backfill(
+              itemBackfill(
+                store,
+                (email) => dirPart.directoryOf(this.#env.STORE).personAt(email),
+              ),
+            )
+          },
           tasks: async () => {
             let [{ reviewTasks }, { giving }] = await Promise.all([
               import('@yaks/platform/operator-tasks'),
