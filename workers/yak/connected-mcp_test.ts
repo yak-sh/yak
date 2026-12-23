@@ -33,7 +33,7 @@ import type { Ctx } from './tool.ts'
 import { operating, operatorContext, operatorRoster } from './operator.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { listCommands, runCommand } from './declared.ts'
-import { operatorTools } from './operator-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from './operator-store.ts'
@@ -414,13 +414,18 @@ test('reply authority reaches no personal MCP server through discovery, commands
       'helper_spawn',
     ]
   ) {
-    let tool = operatorTools.find((t) => t.name == name)!
+    let tool = connectorTools.find((t) => t.name == name)!
     await assertRejects(
       () =>
         tool.run(rejected, {
           space: space.slug,
           project: space.eid,
           say: 'Read personal servers',
+          prompt: 'Read personal servers',
+          text: 'Read personal servers',
+          brief: 'Read personal servers',
+          session: space.eid,
+          task: space.eid,
         }),
       Error,
       'reply cannot start',

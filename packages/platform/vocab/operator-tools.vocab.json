@@ -1,0 +1,494 @@
+{
+  "$id": "urn:uuid:767f50f1-eabb-440a-9bf6-875ee71c2945",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Operator tools",
+  "$defs": {
+    "operator_chat": {
+      "tool": true,
+      "destructive": true,
+      "title": "Ask your space's operator",
+      "step": {
+        "doing": "Asking your space's Operator…",
+        "done": "Asked your space's Operator",
+        "icon": "chat"
+      },
+      "description": "Give this space's operator a request or a design to implement. It reads and writes this space's apps with the same tools your agent uses, including rows and deployments, and charges model use to the space's budget. The operator on your own space is your personal assistant: it also reaches your other spaces, with your role in each. An owner of a space may let another space's operator work there too, from its People page. Returns the private task and session ids, its answer, the model that answered, and model cost in dollars. After 25 seconds of work it returns progress while the task continues; use operator_read with task for its eventual answer. Cost is recorded use so far. Pass task to continue an earlier request; operator_read reads its work. Ships changes live; app_rollback can undo a deployment. Only members who write may ask. Each chat is a fork of the person's own conversation with their operator, and once it settles it leaves a notice there that they see, so a test or a timing check of the operator runs in a space kept for testing, never through a person's conversation. The Operator weighs the space's budget when choosing Astra for design. A standing choice set by the space owner takes precedence. Machine-only uses your machine without a hosted fallback. Design run on Astra is hosted and spends the space's budget. Select the space that owns the app. This mode is available to platform admins with an owned tunnel. In the yak CLI, use --as to select the tunnel owner's saved account.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "say": {
+          "type": "string",
+          "description": "What you want done in this space, or the design your agent prepared."
+        },
+        "task": {
+          "type": "string",
+          "description": "The id of an existing operator task to continue. Omit for a new request."
+        },
+        "provider": {
+          "type": "string",
+          "description": "The configured provider for this run. Use machine-only to work on your own machine with this space’s context. Hosted Astra design work uses the space’s model budget."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model the selected provider lists for this run."
+        },
+        "effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "description": "How much the model reasons before it answers in this run. Omit for the model's default."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SHA-256 addresses of files already sent to your Operator, as attachment.artifact names them."
+        }
+      }
+    },
+    "operator_run": {
+      "tool": true,
+      "destructive": true,
+      "title": "Ask your space's operator (alias)",
+      "step": {
+        "doing": "Asking your space's Operator…",
+        "done": "Asked your space's Operator",
+        "icon": "chat"
+      },
+      "description": "Alias for operator_chat, with the same arguments, permissions and behavior.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "say": {
+          "type": "string",
+          "description": "What you want done in this space, or the design your agent prepared."
+        },
+        "task": {
+          "type": "string",
+          "description": "The id of an existing operator task to continue. Omit for a new request."
+        },
+        "provider": {
+          "type": "string",
+          "description": "The configured provider for this run. Use machine-only to work on your own machine with this space’s context. Hosted Astra design work uses the space’s model budget."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model the selected provider lists for this run."
+        },
+        "effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "description": "How much the model reasons before it answers in this run. Omit for the model's default."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SHA-256 addresses of files already sent to your Operator, as attachment.artifact names them."
+        }
+      }
+    },
+    "conversation_projects": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List the spaces you can talk in",
+      "step": {
+        "doing": "Looking at the spaces you can talk in…",
+        "done": "Looked at the spaces you can talk in",
+        "icon": "list"
+      },
+      "description": "The spaces whose operator you may talk with: each where your seat writes, by its id and title, with your own id. Each is a project the other conversation tools take.",
+      "input": {}
+    },
+    "conversation_start": {
+      "tool": true,
+      "destructive": true,
+      "title": "Start talking with your operator",
+      "step": {
+        "doing": "Starting a conversation…",
+        "done": "Started a conversation",
+        "icon": "chat"
+      },
+      "description": "Start a conversation with this space's operator and answer at once, without waiting for its reply: the session it is, its status and the input your words are. It is a fork of your own conversation with the operator, under a private task, with the files you name and the model you choose; once it settles it leaves a notice in your conversation. Read the reply with conversation_read, and carry it on with conversation_send. Pass request so a retry never starts it twice. Only members who write may talk.",
+      "input": {
+        "project": {
+          "type": "string",
+          "description": "The space to talk with. Use its slug, as in <space>.yaks.app, or the UUID returned by conversation_projects.",
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Your first words."
+        },
+        "request": {
+          "type": "string",
+          "description": "Your own id for these words. Sending them again under it does nothing, so a retry never says them twice."
+        },
+        "provider": {
+          "type": "string",
+          "description": "The provider whose model answers these words. Omit for the Operator's own."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model that answers these words. Omit for the Operator's own."
+        },
+        "effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "description": "How much that model reasons before it answers. Omit for the model's default."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SHA-256 addresses of files already sent to your Operator, as attachment.artifact names them."
+        }
+      },
+      "required": [
+        "project",
+        "prompt"
+      ]
+    },
+    "conversation_send": {
+      "tool": true,
+      "destructive": true,
+      "title": "Say more to your operator",
+      "step": {
+        "doing": "Adding to a conversation…",
+        "done": "Added to a conversation",
+        "icon": "chat"
+      },
+      "description": "Give more words to a conversation of yours with this space's operator, with the files you name and the model you choose, and answer at once without waiting for its reply. Pass request so a retry never says them twice. conversation_read reads the reply.",
+      "input": {
+        "project": {
+          "type": "string",
+          "description": "The space to talk with. Use its slug, as in <space>.yaks.app, or the UUID returned by conversation_projects.",
+          "minLength": 1
+        },
+        "session": {
+          "type": "string",
+          "description": "The conversation: the session id conversation_start answered, or one conversation_recent lists. Never empty; with none yet, call conversation_start or conversation_recent first.",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "description": "Your words."
+        },
+        "request": {
+          "type": "string",
+          "description": "Your own id for these words. Sending them again under it does nothing, so a retry never says them twice."
+        },
+        "provider": {
+          "type": "string",
+          "description": "The provider whose model answers these words. Omit for the Operator's own."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model that answers these words. Omit for the Operator's own."
+        },
+        "effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "description": "How much that model reasons before it answers. Omit for the model's default."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SHA-256 addresses of files already sent to your Operator, as attachment.artifact names them."
+        }
+      },
+      "required": [
+        "project",
+        "session",
+        "text"
+      ]
+    },
+    "conversation_read": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read a conversation",
+      "step": {
+        "doing": "Reading a conversation…",
+        "done": "Read a conversation",
+        "icon": "read"
+      },
+      "description": "Read a conversation with this space's operator: a page of the messages said in it, newest last, polled again for a reply still being written. With lines true it answers every line instead, tool calls and results included, the newest limit of them, and while lines come before those its earlier says how many and the beforeLine to pass for the page preceding. session may be a conversation, a helper or fork working under one, a task (read whole, with its comments and conversations), or any line of one. You read your own; the platform's admin anyone's.",
+      "input": {
+        "project": {
+          "type": "string",
+          "description": "The space to talk with. Use its slug, as in <space>.yaks.app, or the UUID returned by conversation_projects.",
+          "minLength": 1
+        },
+        "session": {
+          "type": "string",
+          "description": "The conversation, a helper or fork working under it, a task, or any line of one: the session id conversation_start answered, or one conversation_recent lists. Never empty; with none yet, call conversation_start or conversation_recent first.",
+          "minLength": 1
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "before": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Read older messages strictly before this entry sequence. Omit to read the newest."
+        },
+        "lines": {
+          "type": "boolean",
+          "description": "Answer every line, tool calls and results included, rather than only the messages."
+        },
+        "context": {
+          "type": "boolean",
+          "description": "With lines, include the model instruction snapshots beside them (omitted by default)."
+        },
+        "beforeLine": {
+          "type": "string",
+          "description": "With lines, a line as an answer's earlier.before names it, to read the lines before it."
+        }
+      },
+      "required": [
+        "project",
+        "session"
+      ]
+    },
+    "conversation_recent": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List your operator conversations",
+      "step": {
+        "doing": "Looking at your recent conversations…",
+        "done": "Looked at your recent conversations",
+        "icon": "list"
+      },
+      "description": "Your conversations with this space's operator, newest first: each session with its status, title and when it last changed.",
+      "input": {
+        "project": {
+          "type": "string",
+          "description": "The space to talk with. Use its slug, as in <space>.yaks.app, or the UUID returned by conversation_projects.",
+          "minLength": 1
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
+    "helper_spawn": {
+      "tool": true,
+      "destructive": true,
+      "title": "Start a helper in your operator chat",
+      "step": {
+        "doing": "Starting a helper…",
+        "done": "Started a helper",
+        "icon": "run"
+      },
+      "description": "Start a helper with brief, a short title naming the job (3 to 6 words) and an optional model under the private task or session returned by operator_chat, named by task. Returns its session id immediately. It runs in yaks.app's sandbox, acting with your permissions and charging the space's shared budget, or with machine (a space you own whose tunnel goes to your own machine) as an agent there, on that machine's own providers and tools. Its report is a passive notice to that chat, included in the chat's closing notice. Only failures or choices needing the person reach the main conversation directly. operator_read and operator_stop accept the helper's session id.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "description": "The private task or session returned by operator_chat."
+        },
+        "title": {
+          "type": "string",
+          "description": "A short name for the job, 3 to 6 words, as a person would name it. The chat’s list of helpers shows it."
+        },
+        "brief": {
+          "type": "string",
+          "description": "The work for the helper to do, with the context it needs."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model to use. Omit for the Operator’s default model."
+        },
+        "report": {
+          "type": "string",
+          "enum": [
+            "resume",
+            "record"
+          ],
+          "description": "Resume the chat or record a successful report without starting a turn."
+        },
+        "machine": {
+          "type": "string",
+          "description": "A space you own whose tunnel goes to your machine, by its slug; omit it to run in yaks.app’s sandbox. Astra design work selected by the space owner or inherited from the parent’s Astra design runs in yaks.app’s sandbox."
+        }
+      },
+      "required": [
+        "task",
+        "brief"
+      ]
+    },
+    "operator_read": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read your operator's work",
+      "step": {
+        "doing": "Reading your Operator's work…",
+        "done": "Read your Operator's work",
+        "icon": "read"
+      },
+      "description": "Read this space's private operator tasks, conversations, replies and native session entries. Pass task (a task, or a conversation's session) for its lines, a conversation's newest 64, or omit it for the twenty latest tasks and conversations, with your wake-ups and subscriptions that will fire again. While a conversation has lines before those answered, its earlier says how many and the before to pass for the 64 preceding them. To follow new entries in a task or conversation, pass since as a timestamp. Repeat with the newest entry time and deduplicate by entry id. Model instruction snapshots are omitted unless context is true.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "description": "The Operator task, conversation session or transcript line ID in the space where it was recorded. Omit task to list recent work, then copy entity.eid from the matching row in tasks or conversations. For an Operator session from a tracker error or turn timing, pass its space eid as space."
+        },
+        "context": {
+          "type": "boolean",
+          "description": "Include the model instruction snapshots beside transcript entries (omitted by default)."
+        },
+        "before": {
+          "type": "string",
+          "description": "An entry of the conversation, as an answer's earlier.before names it, to read the 64 lines before it."
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Read entries of the task or conversation named in task, which since needs, created at or after this timestamp. On repeat reads, pass the newest entry time and deduplicate by entry id."
+        }
+      }
+    },
+    "operator_remove": {
+      "tool": true,
+      "destructive": true,
+      "title": "Remove your operator's work",
+      "step": {
+        "doing": "Removing earlier work…",
+        "done": "Removed earlier work",
+        "icon": "delete"
+      },
+      "description": "Remove rows from this space's private operator work, each with what exists only because of it: a task with its comments, sessions and their lines, a conversation's session with its own lines, a line, or a wake-up or subscription with the turns it fired and what they told in Updates. Their ids come from operator_read: with no task it lists your tasks, conversations, wake-ups and subscriptions, and with a task its lines. You remove your own; the platform's admin anyone's. Answers the eids removed. To undo: an owner of the space puts the Operator back to a moment before it with store_restore(operator: true), within 30 days.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tasks, conversations' sessions, lines, wake-ups or subscriptions to remove, by eid or short id, as operator_read lists them."
+        }
+      },
+      "required": [
+        "ids"
+      ]
+    },
+    "operator_settle": {
+      "tool": true,
+      "destructive": true,
+      "title": "Settle what your operator asked",
+      "step": {
+        "doing": "Settling what was asked…",
+        "done": "Settled what was asked",
+        "icon": "check"
+      },
+      "description": "Close what this space's Operator asked of people that nobody answered, such as one a test left behind: an approval of an act, an escalation of what someone outside the space asked for, or a decision it filed for someone. Each leaves the Updates of everyone it was asked of, nothing it asked for runs, and opening it says your note. Call without ids to list what waits that you may settle, each with its eid, kind, what it asks and who may answer it. Then pass ids and note, a sentence saying why each no longer waits. You settle what was asked of you; the platform's admin anything. To have it done after all, ask the Operator again.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What to settle, by eid, as a call without ids lists them. Leave out to list them."
+        },
+        "note": {
+          "type": "string",
+          "description": "Why each no longer waits, said to whoever opens it. Needed with ids."
+        }
+      }
+    },
+    "operator_stop": {
+      "tool": true,
+      "destructive": true,
+      "title": "Stop an operator conversation",
+      "step": {
+        "doing": "Stopping a conversation…",
+        "done": "Stopped a conversation",
+        "icon": "delete"
+      },
+      "description": "Stop an operator conversation or task and every helper working under it, however deep: the step each is in is withdrawn and no step goes on past it, until new words reopen the conversation. What it already did and wrote stays. You stop your own; the platform's admin anyone's.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "description": "The operator task, or a conversation's session, to stop, by eid or short id."
+        }
+      },
+      "required": [
+        "task"
+      ]
+    },
+    "operator_retry": {
+      "tool": true,
+      "destructive": false,
+      "title": "Retry an operator request",
+      "step": {
+        "doing": "Trying a request again…",
+        "done": "Tried a request again",
+        "icon": "run"
+      },
+      "description": "Run an operator request that could not finish again, as the same request, once what failed it is fixed: its failure and the answer that told of it are dropped, its files are read again, and the operator takes it up in the person's conversation. The space's people who write may retry their own requests; the platform admin may retry anyone's. A request already in progress or answered returns its current state and the same request handle.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string",
+          "description": "The id of the operator request that could not finish."
+        }
+      },
+      "required": [
+        "request"
+      ]
+    }
+  }
+}

@@ -1,0 +1,228 @@
+// The tools that ask a space's Operator: requests and conversations with it,
+// its helpers, and reading, settling, stopping or retrying its work. A host
+// lends the way to the Operator and admits the caller to a space.
+import type { Bundle, Comp } from '@yaks/graph'
+import { argsOf } from '@yaks/graph/call'
+import type { Runs } from '@yaks/graph/tools'
+import { writes } from '@yaks/member'
+import { refuse, rejected } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
+import { saying } from '@yaks/tools/value'
+import type { Who } from './caller.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from './directory-types.ts'
+import { operatorRetry, retryOf } from './operator-retry.ts'
+import { operatorStop } from './operator-stop.ts'
+
+/** What a host lends to ask Operators as one person. */
+export type Operating = {
+  person: string
+  directory: Pick<Directory, 'seats'>
+  /** the space a call names, the platform's admin let in as its owner */
+  space: (args: Comp, write: boolean) => Promise<{ space: Space; who: Who }>
+  /** false where a reply is answered, which may start nothing */
+  remote?: boolean
+  /** one request of the space's Operator, by the name of its door */
+  ask: (space: Space, who: Who, door: string, args: Comp) => Promise<unknown>
+  /** rows written to the space's Operator store, as applied */
+  apply: (space: Space, who: Who, rows: Bundle[]) => Promise<Bundle[]>
+  /** show what this call opened in the caller's own conversation */
+  link?: (space: string, open: unknown) => void
+  /** hears the space an answer is about */
+  reported?: (space: Space) => void
+}
+
+/** What a host lends these tools, as their `reach` option. */
+export type Operated = { operators: Operating }
+
+type Said = { space: Space; text: string; value: Record<string, unknown> }
+
+let ask = async (
+  host: Operating,
+  args: Comp,
+  path: string,
+  write = path != '/operator/read',
+  door = (space: Space, who: Who): Promise<unknown> =>
+    host.ask(space, who, path.slice('/operator/'.length), args),
+): Promise<Said> => {
+  if (write && host.remote === false) {
+    throw refuse(
+      'access',
+      'A reply cannot start an authenticated Operator conversation.',
+    )
+  }
+  let { space, who } = await host.space(args, write)
+  if (!writes(who.role)) {
+    throw refuse('access', 'only a member who writes can read operator work')
+  }
+  // The Operator's refusal of the caller's arguments stays a refusal. A
+  // read naming a task and no space means the one of the caller's spaces
+  // whose Operator holds it, when the space it defaulted to does not.
+  let value = await door(space, who).catch(async (error) => {
+    let { status = 500, message, summary, detail } = error as Error & {
+      status?: number
+      summary?: string
+      detail?: string
+    }
+    if (status == 404 && !write && args.space == null && args.task) {
+      let found = await elsewhere(host, args, space, door)
+      if (found) return ({ space } = found).value
+    }
+    if (status == 404 && !write && summary && detail) {
+      let looked = args.space == null && args.task
+        ? `Looked in ${space.slug}, the space this call defaulted to, and ` +
+          'in every other space you write in. '
+        : `Looked in ${space.slug}. `
+      throw new CallError('missing', summary, looked + detail)
+    }
+    throw status < 500 ? rejected(status, message) : error
+  }) as Record<string, unknown>
+  if (path == '/operator/run' || path == '/operator/talk') {
+    host.link?.(space.eid, value.task ?? value.session)
+  }
+  // A request's answer is words, said once beside the rest of its value; a
+  // conversation's read is its value alone.
+  let { text, ...rest } = value
+  return typeof text == 'string'
+    ? { space, text, value: rest }
+    : { space, text: '', value }
+}
+
+// The caller's other spaces whose Operator answers `door`, asked at once: the
+// one that does, or none. Two answering is a question only the caller can
+// settle, so the refusal names them.
+let elsewhere = async (
+  host: Operating,
+  args: Comp,
+  tried: Space,
+  door: (space: Space, who: Who) => Promise<unknown>,
+) => {
+  let seats = (await host.directory.seats(host.person))
+    .filter((s) => s.space.eid != tried.eid && writes(s.role))
+  let found = (await Promise.all(
+    seats.map(async ({ space }) => {
+      let { who } = await host.space({ ...args, space: space.slug }, false)
+      return { space, value: await door(space, who) }
+    }).map((p) => p.catch(() => null)),
+  )).filter((f) => f != null)
+  if (found.length > 1) {
+    throw refuse(
+      'arguments',
+      `space: name one of ${found.map((f) => f.space.slug).join(', ')} — ` +
+        `each has ${args.task}`,
+    )
+  }
+  return found[0]
+}
+
+/** A tool on the space's tasks and goals, run in its Operator's store
+ * , answering the bundles it applied there. */
+export let working = async (
+  host: Operating,
+  name: string,
+  { space, ...args }: Comp,
+  write: boolean,
+): Promise<Bundle[]> =>
+  (await ask(host, { space, tool: name, args }, '/operator/tool', write))
+    .value as unknown as Bundle[]
+
+let conversationSpaces = async (host: Operating) =>
+  (await host.directory.seats(host.person))
+    .filter((s) => writes(s.role) && !s.space.trashed)
+    .map((s) => s.space)
+
+let conversationProject = async (host: Operating, project: unknown) => {
+  if (typeof project == 'string' && /^P-\d+$/.test(project)) {
+    let slugs = (await conversationSpaces(host)).map((s) => s.slug).sort()
+    throw refuse(
+      'arguments',
+      `${project} is a numbered project ID. Pass a space UUID from ` +
+        'conversation_projects as project' +
+        (slugs.length
+          ? `, or use one of your space slugs (${slugs.join(', ')}).`
+          : '.'),
+    )
+  }
+  return project
+}
+
+/** The Operator and conversation tools. */
+export let runs = (
+  _host: unknown,
+  { reach: { operators: host } }: { reach: Operated },
+): Runs => {
+  let told = async (asking: Promise<Said>) => {
+    let { space, text, value } = await asking
+    host.reported?.(space)
+    return saying(text, value)
+  }
+  let asks = (path: string) => (call: Bundle) =>
+    told(ask(host, argsOf(call), path))
+  // A conversation tool of @yaks/harness's, run in the space's Operator store
+  // as the person.
+  let conversing = (tool: string, write: boolean) => async (call: Bundle) => {
+    let { project, ...args } = argsOf(call)
+    let space = await conversationProject(host, project)
+    return await told(
+      ask(host, { space, tool, args }, '/operator/talk', write),
+    )
+  }
+  return {
+    operator_chat: asks('/operator/run'),
+    operator_run: asks('/operator/run'),
+    // The spaces the person may talk in: each where their seat writes.
+    conversation_projects: async () =>
+      saying('', {
+        owner: host.person,
+        projects: (await conversationSpaces(host)).map((space) => ({
+          id: space.eid,
+          title: space.title ?? space.slug,
+        })),
+      }),
+    conversation_start: conversing('conversation_start', true),
+    conversation_send: conversing('conversation_send', true),
+    conversation_read: conversing('conversation_read', false),
+    conversation_recent: conversing('conversation_recent', false),
+    helper_spawn: asks('/operator/helper'),
+    operator_read: async (call) => {
+      let args = argsOf(call)
+      if (args.since != null && args.before != null) {
+        throw refuse('arguments', 'Choose either since or before.')
+      }
+      if (args.since != null && !args.task) {
+        throw refuse(
+          'arguments',
+          'since reads one task or conversation: name it in task, by its ' +
+            "task id or its conversation's session id, for example " +
+            JSON.stringify({ task: 'T-12', since: args.since }) +
+            '. Call operator_read without since to list the most recent ' +
+            'tasks and conversations.',
+        )
+      }
+      return await told(ask(host, args, '/operator/read'))
+    },
+    operator_remove: asks('/operator/remove'),
+    operator_settle: asks('/operator/settle'),
+    operator_stop: (call) => {
+      let args = argsOf(call)
+      return told(
+        ask(host, args, '/operator/stop', true, async (space, who) => {
+          let task = String(args.task ?? '')
+          let [row] = await host.apply(space, who, [operatorStop(task)])
+          return { task, session: row.entity.eid, stopped: !!row.stop }
+        }),
+      )
+    },
+    operator_retry: (call) => {
+      let args = argsOf(call)
+      return told(
+        ask(host, args, '/operator/retry', true, async (space, who) =>
+          retryOf(
+            await host.apply(space, who, [
+              operatorRetry(String(args.request ?? '')),
+            ]),
+          )),
+      )
+    },
+  }
+}

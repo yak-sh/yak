@@ -673,6 +673,8 @@
     "./operator-join": "./operator-join.ts",
     "./updates-read": "./updates-read.ts",
     "./updates-act": "./updates-act.ts",
+    "./operator-tools": "./operator-tools.ts",
+    "./operator-tools-vocab": "./operator-tools-vocab.ts",
     "./operator-stop": "./operator-stop.ts",
     "./operator-stopped": "./operator-stopped.ts",
     "./operator-retry": "./operator-retry.ts",

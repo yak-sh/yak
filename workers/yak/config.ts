@@ -559,6 +559,7 @@ export let connector: Config = {
     '@yaks/domains',
     'yak/credentials',
     'yak/numbers',
+    'yak/operator-tools',
     // TODO: delete these three at the next directory listing.
     'yak/memory',
     'yak/builders',

@@ -5,7 +5,6 @@ import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
-import { operatorTools } from './operator-tools.ts'
 import { connectorTools } from './connector-tools.ts'
 // The connector's platform tools (D-32318 §Code, build, deploy): the least
 // that makes an app. The generic graph tier is no longer here — @yaks/mcp
@@ -316,7 +315,6 @@ export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
   ...OURS.map(worded),
-  ...operatorTools.map(worded),
   ...connectorTools,
 ].map(accounted).map((tool) => ({
   ...tool,

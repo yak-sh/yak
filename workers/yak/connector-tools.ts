@@ -1,3 +1,5 @@
+import type { Operated } from '@yaks/platform/operator-tools'
+import { operatorsHost } from './operator-tools.ts'
 import type { Numbered } from '@yaks/platform/number-tools'
 import { numberHost } from './number-host.ts'
 import { proposalHost } from './app-proposals.ts'
@@ -194,6 +196,7 @@ type Reaches =
   & Loading
   & Befriending
   & Numbered
+  & Operated
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
   & Reach
@@ -267,6 +270,7 @@ export let reachOf = (
   ...peopleReach(ctx),
   ...domainReach(ctx),
   numbers: numberHost(ctx),
+  operators: operatorsHost(ctx, workedIn),
   friends: {
     ...friendHost(ctx.env),
     who: { ...asCaller(ctx, null), person: ctx.person },
