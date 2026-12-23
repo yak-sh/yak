@@ -258,6 +258,20 @@ export type Progress = {
   phase: 'loading' | 'testing'
   count: number
   failed: Named[]
+  /** Each test that ran to its end, and the files whose tests all have. */
+  ended?: { file: string; name: string; ms: number; ok: boolean }[]
+  files?: string[]
+}
+
+/// millis('412µs') -> 0.412
+/// millis('12ms') -> 12
+/// millis('2s') -> 2000
+/// millis('1m5s') -> 65000
+/** A time as the runner says it, in milliseconds. */
+export let millis = (said: string) => {
+  let [, m, n, unit] = said.match(/^(?:(\d+)m(?=\d))?(\d+)(µs|ms|s)$/) ?? []
+  return Number(m ?? 0) * 60_000 +
+    Number(n ?? 0) * (unit == 'µs' ? 0.001 : unit == 's' ? 1000 : 1)
 }
 
 export let observe = async (
@@ -278,7 +292,13 @@ export let observe = async (
     let from = line.match(
       /^(?:running \d+ tests? from|loading) (?:\.\/)?(\S+\.[jt]sx?)$/,
     )
-    if (done && from) progress.file = from[1]
+    if (done && from) {
+      // The runner loads a file once the one before it has ended.
+      if (line.startsWith('loading ') && progress.file) {
+        progress.files?.push(progress.file)
+      }
+      progress.file = from[1]
+    }
     let test = line.match(/^(.+?) \.\.\./)
     if (
       !test && done &&
@@ -298,11 +318,19 @@ export let observe = async (
     // Console output can end the test's opening line. Its result then starts
     // a line of its own; a repeated result outside a running test is no news.
     let result = line.match(
-      /^(?:.+? \.\.\. )?(ok|FAILED|ignored) \(\d+(?:µs|ms|s|m\d+s)\)$/,
+      /^(?:.+? \.\.\. )?(ok|FAILED|ignored) \((\d+(?:µs|ms|s|m\d+s))\)$/,
     )
     if (done && running && result) {
       touch()
       progress.count++
+      if (result[1] != 'ignored') {
+        progress.ended?.push({
+          file: progress.file ?? '',
+          name: progress.name,
+          ms: millis(result[2]),
+          ok: result[1] == 'ok',
+        })
+      }
       if (result[1] == 'FAILED') {
         progress.failed.push({ name: progress.name, file: progress.file })
       }
@@ -824,6 +852,8 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       phase: 'loading' as Progress['phase'],
       count: 0,
       failed: [] as Named[],
+      ended: [] as NonNullable<Progress['ended']>,
+      files: [] as string[],
       said: 0,
       reported: Date.now(),
       done: false,
@@ -852,9 +882,45 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   let red = (out: string, err: string, why: string) =>
     report(Deno.stdout, new TextEncoder().encode(failures(out, err, why)))
+  // A runtime the deadline ended wrote no times. What it said it ran stands in
+  // for them, so the closing line counts its tests; a file it did not finish
+  // has no load, and is counted as left.
+  let recorded = (i: number) => {
+    let dir = flags.findLast((f) => f.startsWith('--times='))?.slice(8)
+    if (!dir) return
+    let { platform } = runs[i], p = progress[i]
+    let part = parts.get(platform) ?? 1
+    let tests = p.ended.map((t) => ({ ...t, cpu: t.ms }))
+    if (stopped.has(i)) {
+      let ms = Math.round(p.now() - p.at)
+      tests.push({ file: p.file ?? '', name: p.name, ms, cpu: ms, ok: false })
+    }
+    let times = {
+      wall: 0,
+      planned: 0,
+      loading: 0,
+      loads: Object.fromEntries(p.files.map((f) => [f, 0])),
+      remembered: {},
+      ignored: 0,
+      left: 0,
+      tests,
+    }
+    try {
+      Deno.mkdirSync(dir, { recursive: true })
+      Deno.writeTextFileSync(
+        `${dir}/${platform}${part > 1 ? `-${part}` : ''}.json`,
+        JSON.stringify(times),
+        { createNew: true },
+      )
+    } catch (e) {
+      // It ended after writing its own.
+      if (!(e instanceof Deno.errors.AlreadyExists)) throw e
+    }
+  }
   let say = (i: number, status?: Deno.CommandStatus, reportedPart = false) => {
     if (progress[i].done) return
     progress[i].done = true
+    if (late) recorded(i)
     // One the deadline ended has only its failures to say, a test that would
     // not end among them.
     if (late && !progress[i].failed.length && !stopped.has(i)) return

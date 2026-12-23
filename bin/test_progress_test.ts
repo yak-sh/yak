@@ -62,3 +62,20 @@ test('a failed test is named with the file the runtime said it ran', async () =>
   equal(p.failed, [{ name: 'first', file: 'w/a_test.ts' }])
   equal([p.name, p.file], ['second', 'w/b_test.tsx'])
 })
+
+test('what a runtime finished before it was stopped is kept, by file', async () => {
+  let p: Progress = { ...progress(), ended: [], files: [] }
+  await says(
+    'loading a_test.ts\nrunning 1 tests from ./a_test.ts (loaded in 1ms)\n' +
+      'first ... ok (2ms)\nloading b_test.ts\n' +
+      'running 2 tests from ./b_test.ts (loaded in 1ms)\n' +
+      'second ... FAILED (1s)\nthird ... ',
+    p,
+    10,
+  )
+  equal(p.ended, [
+    { file: 'a_test.ts', name: 'first', ms: 2, ok: true },
+    { file: 'b_test.ts', name: 'second', ms: 1000, ok: false },
+  ])
+  equal(p.files, ['a_test.ts'])
+})
