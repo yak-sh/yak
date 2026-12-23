@@ -17,7 +17,7 @@ import { LightboxShell } from '@yaks/ux/lightbox'
 import maximize from 'lucide/dist/esm/icons/maximize-2.mjs'
 
 export let panelStyles: string = `
-body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
+body.OperatorPanel { --keyboard: fits; display: block; margin: 0; padding: 0; height: var(--viewport-height, 100dvh); }
 .OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
 .OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; timeline-scope: --under; }
 .OperatorPanel_Chat { --panel-gutter: 1rem; padding-bottom: env(safe-area-inset-bottom); }

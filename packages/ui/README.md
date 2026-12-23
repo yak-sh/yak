@@ -65,6 +65,28 @@ pane. A framed sidecar sets `data-focus="parent"` so even a switch inside the
 frame waits for the host's animation. Wire `paneFrame` and `focusFirstField`
 from `@yaks/ux/sidecar` into the frame's trusted message channel.
 
+## A phone's keyboard
+
+`keyboard(document)` from `@yaks/ui/keyboard` runs once per page, and the kit's
+overlays, `Sidecar` and `Conversation` already call it. While a keyboard covers
+part of the window it holds `--viewport-height` (what still shows) and
+`--keyboard-inset` (what is covered at the foot) on the page's root. A surface
+makes room in CSS:
+
+```css
+.Desk {
+  --keyboard: fits;
+  height: var(--viewport-height, 100dvh);
+}
+```
+
+`--keyboard: fits` is for a surface that fills the window: its fields take focus
+without moving the page. `--keyboard: floats` is for one beside a page that
+still scrolls. Before Safari 27.3 a keyboard on iOS changes no viewport unit, so
+`dvh` alone does not make room. From 27.3, and in Chrome, a page whose viewport
+meta says `interactive-widget=resizes-content` is shortened by the browser, and
+the properties stay unset.
+
 ## Card title bars
 
 Give `Card` the content of its title bar. The title wraps above its subtitle and
@@ -156,6 +178,7 @@ equal(
 | `@yaks/ui/navigate`        | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
 | `@yaks/ui/motion`          | Browser: `leave(el)` plays something's way out (`data-leaving`) and answers once it has; `depart`, `stay`; `ARRIVE`, `LEAVING`                                                          |
 | `@yaks/ui/in-page`         | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
+| `@yaks/ui/keyboard`        | Browser: `keyboard(node)` makes room for a phone's keyboard on its page; `inView(el)`, `editable(el)`                                                                                   |
 | `@yaks/ui/script`          | `script(fn)`: the text of a function a page runs alone in an inline script; a bundle puts it in place compiled apart (@yaks/esbuild/scripts)                                            |
 | `@yaks/ui/idle`            | `whenIdle(run)`: run what a hidden view draws ahead once the tab is idle, so a press shows it drawn and still; `Later`                                                                  |
 | `@yaks/ui/contributions`   | Browser-safe `gather` and `Contributions`                                                                                                                                               |

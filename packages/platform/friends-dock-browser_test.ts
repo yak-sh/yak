@@ -715,8 +715,8 @@ test('while the pane is open a keyboard shortens it to what shows, and the newes
     said('m1', 'person-bo', ME, 'Hi', 1),
     (doc, made) => ph = phone(doc, made),
   )
-  let root = d.car().root
-  let height = () => root.style.getPropertyValue('--viewport-height')
+  let page = d.root.ownerDocument.documentElement
+  let height = () => page.style.getPropertyValue('--viewport-height')
   d.toggle('open')
   d.press('[data-dock-friend="person-bo"]')
   let talk = d.root.querySelector<HTMLElement>('[data-dock-said]')!

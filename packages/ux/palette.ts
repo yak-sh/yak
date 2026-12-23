@@ -69,7 +69,12 @@ let open = (
         }),
         h(
           Modal.Body,
-          { style: { marginBlockStart: 'min(10dvh, 5rem)' } },
+          {
+            style: {
+              marginBlockStart:
+                'min(calc(var(--viewport-height, 100dvh) * .1), 5rem)',
+            },
+          },
           h(Combobox, {
             inline: true,
             autoFocus: true,
@@ -133,12 +138,12 @@ let open = (
   dialog.showModal()
   let drop = openOverlay(dialog, () => void close(), { opener, blur: false })
   dialog.addEventListener('close', close)
-  input.focus()
+  input.focus({ preventScroll: true })
   if (initial) input.select()
   return {
     close,
     focus: () => {
-      input.focus()
+      input.focus({ preventScroll: true })
       input.select()
     },
   }

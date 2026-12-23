@@ -254,6 +254,7 @@
   /* An app alone in the window (@yaks/platform/app-window-view): a slim
      bar back to the Dashboard, and the app filling the rest edge to edge. */
   .AppWindow {
+    --keyboard: fits;
     height: var(--viewport-height, 100dvh);
     overflow: clip;
   }
@@ -285,6 +286,7 @@
      itself in its own head, so does the bar. */
   .Framed {
     display: block;
+    --keyboard: fits;
     height: var(--viewport-height, 100dvh);
     min-height: 0;
     overflow: clip;

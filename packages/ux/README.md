@@ -460,13 +460,9 @@ fills the space above the box, places short conversations at its bottom, and
 scrolls longer ones. Use `mod: 'flow'` when the surrounding page already
 scrolls.
 
-Where it scrolls in a place of its own (`pane`) rather than the page, it holds
-the page to what a person sees (`fit`): it sets `--viewport-height` on the root
-from the visual viewport, which a frame takes its height from (@yaks/ui's
-`Shell` does), and keeps the page at its top. A phone's keyboard then shortens
-the frame and the conversation's scroll area, the box sits on the keyboard, and
-the newest lines stay in view. iOS Safari needs this; elsewhere the viewport
-meta's `interactive-widget=resizes-content` does the same.
+A phone's keyboard shortens the kit surface around it (`Shell`, `Sidecar`,
+`Dock`, `Modal`), so the box sits on the keyboard and the newest lines stay in
+view. `@yaks/ui/keyboard` does this for every surface on the page.
 
 Its state is `Conversation{take, away}` on `conversationAt(owner, session)`,
 emitted through `onChange` like a disclosure's. Its owner keeps the bundle and

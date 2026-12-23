@@ -158,6 +158,7 @@ export let cornerTools = () => {
   top: calc(8px + env(safe-area-inset-top, 0px)) !important;
   flex-direction: column-reverse !important;
   --yaks-corner-stack: column-reverse !important;
+  --sidecar-shift: none !important;
   --yaks-corner-panel: calc(100% + .75rem) 0 auto auto !important;
 }
 :host([at=br]), :host([at=tr]), :host([at=raised]) {

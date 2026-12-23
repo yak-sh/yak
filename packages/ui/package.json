@@ -82,6 +82,7 @@
     "./idle": "./idle.ts",
     "./ahead": "./ahead.ts",
     "./overlays": "./overlays.ts",
+    "./keyboard": "./keyboard.ts",
     "./navigable": "./navigable.ts",
     "./menus-browser": "./menus-browser.ts",
     "./panes-browser": "./panes-browser.ts",
@@ -107,6 +108,9 @@
       "browser"
     ],
     "./overlays": [
+      "browser"
+    ],
+    "./keyboard": [
       "browser"
     ],
     "./wear": [

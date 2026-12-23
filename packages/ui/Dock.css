@@ -182,12 +182,13 @@
     max-width: none;
   }
   /* As tall as what a person sees: --viewport-height while a phone's
-     keyboard is up (@yaks/ux's fit holds it), so the box sits on the
+     keyboard is up (keyboard.ts holds it), so the box sits on the
      keyboard, which also covers the home bar's inset. */
   /* The screen is its edge: no outline and nothing it is raised off. */
   .Dock_Panel {
     inset: 0 0 auto;
     width: 100%;
+    --keyboard: fits;
     height: var(--viewport-height, 100dvh);
     border: 0;
     border-radius: 0;

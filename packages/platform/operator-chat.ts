@@ -80,7 +80,6 @@ let Thread = (
           },
           h(Conversation, {
             pane: () => pane.current,
-            fitViewport: false,
             reserveActivity: false,
             e: view ?? { entity: { eid: conversationAt('app', chat.thread) } },
             onChange: change,

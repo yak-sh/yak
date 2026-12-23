@@ -102,6 +102,7 @@ export let specimens = (): Specimen[] => [
       { mod: 'inline' },
       choice('Garden planner', 'App', 'on', 'Garden'),
       choice('All updates', 'Page', undefined, 'Your account'),
+      choice('Elihu', 'Operator', undefined, 'Garden'),
       h(Choices.Rule, { 'aria-hidden': true }),
       choice(
         'Which plants should move to the south side of the garden next spring?',

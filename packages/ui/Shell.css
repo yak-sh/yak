@@ -11,13 +11,14 @@
    --texture: the body and the aside paint it, and a sidebar's tab that opens
    into the page fills with it, so the two are the one paper. The sidebar and
    the bar paint the skin's --surface-fill, so no pane is flat.
-   It is as tall as what a person sees, --viewport-height where a page
-   holds it (@yaks/ux's Conversation does), so a phone's keyboard shortens
-   it and its body rather than scrolling the page. */
+   It is as tall as what a person sees, --viewport-height while a keyboard
+   covers part of the window (keyboard.ts), so a phone's keyboard shortens it
+   and its body rather than scrolling the page. */
 .Shell {
   --floor: var(--bg);
   --floor-fill: var(--texture, none), var(--floor);
   display: flex;
+  --keyboard: fits;
   height: var(--viewport-height, 100dvh);
   min-height: 0;
   background: var(--floor);

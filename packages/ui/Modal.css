@@ -1,5 +1,6 @@
-/* The frame owns scrolling, so a long card fits a phone and its backdrop
-   stays behind it. The open attribute also works before script runs. */
+/* The frame owns scrolling, so a long card fits a phone, its keyboard up or
+   not, and its backdrop stays behind it. The open attribute also works
+   before script runs. */
 .Modal {
   --arrive-window: var(--motion-slow);
   display: none;
@@ -9,10 +10,14 @@
   box-sizing: border-box;
   width: 100%;
   max-width: none;
+  --keyboard: fits;
   height: 100dvh;
   max-height: none;
   margin: 0;
   padding: var(--gap, 1rem);
+  /* It dims the whole window, and its card keeps clear of a keyboard. */
+  padding-block-end: calc(var(--gap, 1rem) + var(--keyboard-inset, 0px));
+  scroll-padding-block-end: var(--keyboard-inset, 0px);
   border: 0;
   background: transparent;
   pointer-events: none;

@@ -18,9 +18,9 @@
  *
  * @module
  */
+import { inView, keyboard } from '@yaks/ui/keyboard'
 import { afterMotion } from '@yaks/ui/motion'
 import { layer } from './keys.ts'
-import { bindPaneViewport, paneVisible } from './pane-viewport.ts'
 import { bindFold, presentFold, type SaveFold } from './sidecar-fold.ts'
 
 /** Which pane is open, whether the tabs are folded into the yak, and the
@@ -136,7 +136,7 @@ let firstField = (pane: HTMLElement) => {
 export let focusFirstField = (pane: HTMLElement): boolean => {
   let field = firstField(pane)
   if (!field) return false
-  if (paneVisible(field)) {
+  if (inView(field)) {
     field.focus({ preventScroll: true })
     if (field.localName == 'iframe') {
       let win = field.ownerDocument.defaultView
@@ -211,7 +211,7 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
   }
   let unlayer: (() => void) | undefined
   let cancelFocus: (() => void) | undefined
-  let unfit = bindPaneViewport(root)
+  keyboard(root)
 
   // Each shown tab's place counted out from the yak, which the fold's
   // beats run by.
@@ -444,7 +444,6 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
     state: () => state,
     stop: () => {
       cancelFocus?.()
-      unfit()
       fold?.stop()
       unlayer?.()
       watch?.disconnect()

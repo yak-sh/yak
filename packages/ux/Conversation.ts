@@ -19,10 +19,9 @@
  * and emits them, lit while they are held over it; the owner holds them and
  * draws them in its slots.
  *
- * Where it scrolls in a place of its own rather than the page, it holds the
- * page to what a person sees (`fit`): a phone's keyboard shortens the page,
- * so its own scroll area gets shorter and the box sits on the keyboard, and
- * the page itself never scrolls.
+ * A phone's keyboard shortens the kit surface it stands in
+ * (@yaks/ui/keyboard), so its own scroll area gets shorter, the box sits on
+ * the keyboard, and the page itself never scrolls.
  *
  * Whether each fold in a line is open is `Disclosure{open}` in the same page
  * graph, on the page entity of the line and the fold's place in it (`Folds`,
@@ -54,6 +53,7 @@ import {
   Transcript,
 } from '@yaks/ui/parts'
 import { flash } from '@yaks/ui/highlight-target'
+import { keyboard } from '@yaks/ui/keyboard'
 import { DrawnAt, useNow } from '@yaks/ui/Time'
 import {
   type DatedRow,
@@ -167,9 +167,6 @@ export type ConversationProps = {
   more?: boolean
   /** what scrolls it: the nearest scrolling place around it, or the page */
   pane?: () => HTMLElement | null
-  /** Set false for a floating conversation over an independently scrolling
-   * page. Fitting a full-page chat would move that page back to its top. */
-  fitViewport?: boolean
   /** Keep space for work below the lines. A compact chat that shows status
    * beside its composer can leave the space out. */
   reserveActivity?: boolean
@@ -231,10 +228,6 @@ export let Fold = (
 
 export { type BoxProps, stopped } from './ConversationBox.ts'
 export { disclosed, Disclosure, DisclosureMark, isOpen, Loading, UNFETCHED }
-
-// What scrolls the page.
-let paged = (doc: Document): HTMLElement =>
-  (doc.scrollingElement ?? doc.documentElement) as HTMLElement
 
 // An address outside the conversation names a layer over it.
 let addressed = (el: HTMLElement) => {
@@ -311,77 +304,6 @@ let activityRows = (lines: Line[], visible: Set<string>) => {
   return rows.reverse()
 }
 
-/** The visual viewport, as much of it as `seen` reads. */
-export type Seen = { height: number; scale: number; offsetTop: number }
-
-/** What the page is held to, given the visual viewport, how far the page is
- * scrolled, whether a field is typed in, and the window's height: while one
- * is and a keyboard covers part of the window, the visual viewport's height
- * in px at the page's own scale, and otherwise none, so it is the whole
- * window; and whether the page goes back to its top, which it does unless a
- * person pinched it larger, when where it is shown is theirs. A field typed
- * in with nothing over the window holds no height: the root's property
- * changing restyles every element on the page, so leaving the field would
- * cost a press a frame of the whole page for nothing. */
-export let seen = (
-  view: Seen,
-  scrollY: number,
-  typing: boolean,
-  whole: number,
-): { height?: number; top: boolean } => {
-  let height = Math.round(view.height * view.scale)
-  return {
-    ...(typing && height < whole && { height }),
-    top: view.scale == 1 && (scrollY > 0 || view.offsetTop > 0),
-  }
-}
-
-/** The property a page's frame takes its height from, set on its root:
- * `height: var(--viewport-height, 100dvh)`. */
-export let VIEWPORT = '--viewport-height'
-
-// What a keyboard comes up for.
-let EDITABLE = 'input, textarea, select, [contenteditable]'
-
-/** Holds `doc`'s page to what a person sees as it changes (`seen`): a
- * keyboard opening shortens it rather than scrolling it, which iOS Safari
- * does whatever the viewport meta says. It holds a height only while a field
- * is typed in, and reads it again whenever the visual viewport or window
- * changes, focus moves and a finger lifts, since iOS does not always tell the
- * visual viewport a keyboard closed (around a swipe). Returns what lets it
- * go. */
-export let fit = (doc: Document): () => void => {
-  let win = doc.defaultView
-  let view = win?.visualViewport
-  if (!win || !view) return () => {}
-  let root = doc.documentElement
-  // Focus leaving is heard before it has gone.
-  let held = (ev?: Event) => {
-    let at = doc.activeElement
-    let typing = !!at?.matches?.(EDITABLE) &&
-      !(ev?.type == 'focusout' && ev.target == at)
-    let { height, top } = seen(view, win.scrollY ?? 0, typing, win.innerHeight)
-    if (height == null) root.style.removeProperty(VIEWPORT)
-    else root.style.setProperty(VIEWPORT, `${height}px`)
-    if (top) win.scrollTo(0, 0)
-  }
-  let heard: [EventTarget, string][] = [
-    [view, 'resize'],
-    [view, 'scroll'],
-    [win, 'resize'],
-    [doc, 'focusin'],
-    [doc, 'focusout'],
-    [doc, 'touchend'],
-    [doc, 'touchcancel'],
-  ]
-  held()
-  for (let [at, type] of heard) at.addEventListener(type, held)
-  return () => {
-    for (let [at, type] of heard) at.removeEventListener(type, held)
-    root.style.removeProperty(VIEWPORT)
-  }
-}
-
 /** The lines, the newest last, with what it is doing now under them;
  * `Conversation.Box` is where a person writes to it. Showing nothing at all,
  * no line, no way to earlier ones and nothing going on, it is marked
@@ -401,7 +323,6 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     earlier,
     more,
     pane,
-    fitViewport = true,
     reserveActivity = true,
     news,
     ...rest
@@ -541,9 +462,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     if (!el || !win) return
     let p = pane?.() ?? scroller(el)
     at.current.pane = p
-    let unfit = fitViewport && p != paged(el.ownerDocument)
-      ? fit(el.ownerDocument)
-      : () => {}
+    keyboard(el)
     let list = anchored(p, {
       content: el,
       rows: () => rowsOf(el),
@@ -673,7 +592,6 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       win.removeEventListener('hashchange', hash)
       list.stop()
       at.current.list = null
-      unfit()
     }
   }, [])
   useLayoutEffect(() => {

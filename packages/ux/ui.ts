@@ -110,7 +110,6 @@ let ConversationSample = (
         lines: said.map((node, i) => ({ id: `sample-${count}-${i}`, node })),
         now: now || undefined,
         reserveActivity: !compact,
-        fitViewport: false,
       }),
     ),
     h(Conversation.Box, {

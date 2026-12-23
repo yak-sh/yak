@@ -12,7 +12,7 @@
   position: fixed;
   right: var(--sidecar-edge);
   bottom: calc(var(--sidecar-foot) + var(--sidecar-lift, 0px));
-  translate: var(--sidecar-shift, none);
+  --keyboard: floats;
   z-index: 60;
   display: grid;
   justify-items: end;
@@ -20,6 +20,11 @@
   font: var(--size)/1.25 var(--font);
   color: var(--text);
   pointer-events: none;
+}
+/* Open, it stands on a phone's keyboard (keyboard.ts). One whose pill is at
+   the window's top says `--sidecar-shift: none`. */
+.Sidecar[data-open] {
+  translate: var(--sidecar-shift, 0 calc(-1 * var(--keyboard-inset, 0px)));
 }
 .Sidecar > * > * {
   pointer-events: auto;

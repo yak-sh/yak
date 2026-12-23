@@ -1,6 +1,7 @@
 .AppShell {
   display: flex;
   flex-direction: column;
+  --keyboard: fits;
   height: var(--viewport-height, 100dvh);
   min-height: 0;
   min-width: 0;

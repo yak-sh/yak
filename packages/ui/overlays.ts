@@ -1,4 +1,5 @@
 /** Escape dismissal shared by browser and terminal overlays. @module */
+import { editable, keyboard } from './keyboard.ts'
 
 type Close = () => boolean | void
 
@@ -37,23 +38,6 @@ export let frontOverlay = (
 ): HTMLElement | undefined =>
   live(doc)?.entries.findLast(({ node, shown }) => shown() && within(node))
     ?.node
-
-let editable = (node: HTMLElement | null) =>
-  node?.isContentEditable ||
-  node?.matches('textarea, select') ||
-  node?.matches('input') &&
-    ![
-      'button',
-      'checkbox',
-      'file',
-      'hidden',
-      'image',
-      'radio',
-      'range',
-      'reset',
-      'submit',
-      'color',
-    ].includes(node.getAttribute('type') ?? 'text')
 
 let fieldIn = (doc: Document, top: Entry): HTMLElement | undefined => {
   let field = doc.activeElement as HTMLElement | null
@@ -188,6 +172,7 @@ export let overlays = (doc: Document = document, node?: HTMLElement): void => {
   }, true)
   doc.addEventListener('keydown', (e) => escapeOverlay(doc, e))
   if (!doc.body) return
+  keyboard(doc)
 
   let toggle = (event: Event) => {
     let e = event as ToggleEvent

@@ -23,12 +23,10 @@ import {
   drawnAt,
   Fold,
   type Line,
-  seen,
   shown,
   stopped,
   TAKE,
   useFold,
-  VIEWPORT,
 } from './Conversation.ts'
 import { docs } from './vocab.ts'
 import { screenTarget } from './screen.ts'
@@ -44,7 +42,7 @@ let lines = (n: number, from = 0): Line[] =>
 // is the browser telling it its content changed size, and `swell` a line
 // growing (a picture in it loading). It is a phone's,
 // 844px tall, its pane the frame's height but for its bar and box (44px),
-// the frame as tall as the page holds it (`VIEWPORT`) or else the window;
+// the frame as tall as the page holds it (`--viewport-height`) or else the window;
 // `keyboard` opens one that many px tall the way iOS Safari does, the page
 // panned up under it, `quiet` without telling the visual viewport, as iOS
 // at times does not. `type` and `leave` move into its field and out, and
@@ -58,8 +56,7 @@ let page = (
   given = lines(3),
   reduced = false,
   news?: (line: Line) => boolean,
-  { below = 2700, bring, display, lag = false, fitViewport }: {
-    fitViewport?: boolean
+  { below = 2700, bring, display, lag = false }: {
     below?: number
     bring?: (take: number) => { lines: Line[]; more: boolean }
     display?: ConversationProps['display']
@@ -99,6 +96,10 @@ let page = (
     matchMedia: () => ({ matches: !reduced }),
     visualViewport: view,
     innerHeight: 844,
+    // A kit surface around it makes room for the keyboard.
+    getComputedStyle: () => ({
+      getPropertyValue: (name: string) => name == '--keyboard' ? 'fits' : '',
+    }),
     get scrollY() {
       return pageY
     },
@@ -138,9 +139,18 @@ let page = (
   let grown = below, y = 0
   let height = () => grown + rows().reduce((n, row) => n + tall(row), 0)
   let frame = () =>
-    parseFloat(document.documentElement.style.getPropertyValue(VIEWPORT)) ||
+    parseFloat(
+      document.documentElement.style.getPropertyValue('--viewport-height'),
+    ) ||
     844
   let shown = () => frame() - 44
+  Object.assign(field, {
+    getBoundingClientRect: () => ({
+      top: shown(),
+      height: 44,
+      bottom: frame(),
+    }),
+  })
   Object.defineProperties(pane, {
     clientTop: { value: 0 },
     clientHeight: { get: shown },
@@ -198,7 +208,6 @@ let page = (
         more,
         now,
         pane: () => pane,
-        fitViewport,
         news,
         display,
       }),
@@ -424,33 +433,6 @@ test('messages follow instantly when the reader prefers reduced motion', () => {
   equal(p.motion, ['instant'])
 })
 
-test('the page is held to what a person sees while a keyboard covers part of it as they type, at its own scale, and back at its top unless pinched', () => {
-  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, true, 844), {
-    height: 508,
-    top: true,
-  })
-  equal(seen({ height: 844, scale: 1, offsetTop: 0 }, 0, true, 844), {
-    top: false,
-  })
-  equal(seen({ height: 254, scale: 2, offsetTop: 120 }, 120, true, 844), {
-    height: 508,
-    top: false,
-  })
-  equal(seen({ height: 422, scale: 2, offsetTop: 0 }, 0, true, 844), {
-    top: false,
-  })
-  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, false, 844), {
-    top: true,
-  })
-})
-
-test('a floating conversation leaves the surrounding page where its reader scrolled', () => {
-  using p = page('', lines(3), false, undefined, { fitViewport: false })
-  p.type()
-  p.keyboard(300)
-  equal([p.pageY(), p.frame()], [300, 844])
-})
-
 test('a keyboard opening shortens its pane at the newest, and the page stays at its top', () => {
   using p = page()
   p.draw(lines(20))
@@ -496,7 +478,10 @@ test('a swipe while typing ends with the page whole once the keyboard has closed
 test('a field typed in with no keyboard over the window holds no height, so leaving it restyles nothing', () => {
   using p = page()
   p.type()
-  equal(document.documentElement.style.getPropertyValue(VIEWPORT), '')
+  equal(
+    document.documentElement.style.getPropertyValue('--viewport-height'),
+    '',
+  )
   p.leave()
   equal(p.frame(), 844)
 })
@@ -504,7 +489,7 @@ test('a field typed in with no keyboard over the window holds no height, so leav
 test('the visual viewport changing while no field is typed in holds no height', () => {
   using p = page()
   p.keyboard(336)
-  equal([p.frame(), p.pageY()], [844, 0])
+  equal(p.frame(), 844)
 })
 
 test('told it is back at the newest, it goes there', () => {

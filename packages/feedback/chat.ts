@@ -123,7 +123,6 @@ let history = (v: View, t: FeedbackThread) =>
     h(Conversation, {
       role: 'log',
       'aria-label': v.to.title,
-      fitViewport: false,
       e: v.e,
       onChange: v.change,
       lines: [

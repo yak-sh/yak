@@ -8,6 +8,7 @@
 .Panes {
   display: flex;
   flex: 1;
+  --keyboard: fits;
   height: var(--viewport-height, 100dvh);
   min-height: 0;
 }
@@ -46,6 +47,7 @@
 }
 @media (max-width: 56rem) {
   .Panes {
+    --keyboard: inherit;
     flex: none;
     flex-direction: column;
     height: auto;

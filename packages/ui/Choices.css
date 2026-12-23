@@ -14,7 +14,7 @@
 .Choices_List {
   display: flex;
   flex-direction: column;
-  max-block-size: min(22rem, 45dvh);
+  max-block-size: min(22rem, calc(var(--viewport-height, 100dvh) * .45));
   overflow: auto;
 }
 .Choices > .Choices_List {
@@ -67,12 +67,12 @@
   font-size: var(--small);
 }
 
-/* The note shares the title line. The subtitle can use the full width,
-   and only choices with a subtitle need space for a second line. */
+/* The note shares the title line at its own width, and the title gives way
+   to it. The subtitle can use the full width, and only choices with a
+   subtitle need space for a second line. */
 .Choices_List-inline .Choices_Item,
 .Choices_Item:has(> .Choices_Subtitle) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(60%);
+  flex-wrap: wrap;
   row-gap: 0;
   align-content: center;
 
@@ -83,11 +83,16 @@
     text-overflow: ellipsis;
   }
   & > .Choices_Text {
+    flex: 1 1 0;
     font-weight: 700;
+  }
+  & > .Choices_Note {
+    flex: none;
+    max-inline-size: 60%;
   }
 }
 .Choices_Subtitle {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
   font-weight: 400;
 }
 

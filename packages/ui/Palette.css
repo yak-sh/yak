@@ -2,12 +2,13 @@
   position: fixed;
   inset: 0;
   z-index: 100;
+  --keyboard: fits;
   background: color-mix(in srgb, var(--bg) 45%, transparent);
 }
 .Palette_Box {
   width: min(600px, 92vw);
-  max-height: 76dvh;
-  margin: 12vh auto 0;
+  max-height: calc(var(--viewport-height, 100dvh) * .76);
+  margin: calc(var(--viewport-height, 100dvh) * .12) auto 0;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
