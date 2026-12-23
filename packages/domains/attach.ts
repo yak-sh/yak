@@ -960,7 +960,7 @@ export let domainTools = <
         )
         for (let row of rows) {
           let domain = bareOf(row.name) ?? row.name
-          if (!row.trashed && zoned.has(domain)) {
+          if (!row.trashed && row.serves && zoned.has(domain)) {
             if (row.name != domain && rows.some((h) => h.name == domain)) {
               continue
             }
@@ -995,7 +995,11 @@ export let domainTools = <
               !apps.some((a) => a.eid == row.serves))
           ) {
             lines.push(
-              `${row.name} — unattached. Assign it to an app in Domains at ${p.manage}.`,
+              `${row.name} — unattached. ` +
+                (zoned.has(domain)
+                  ? `domain_connect(app, hostname: '${domain}') points it ` +
+                    'at an app.'
+                  : `Assign it to an app in Domains at ${p.manage}.`),
             )
             continue
           }

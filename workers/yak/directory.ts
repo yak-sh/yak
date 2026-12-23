@@ -702,6 +702,7 @@ export type Row = MeteredRow & {
   domain_choice?: { order: Id }
   domain_credit_used?: { order: Id; expires: string }
   domain_order?: Placed
+  domain_zone?: { name: string }
   domain_courtesy?: { expires: string; space: string }
   domain_renewal?: Renewal
   domain_renewal_failing?: Stuck
@@ -4408,6 +4409,20 @@ export let directoryRows = (rows: {
           refused: r.domain_refused?.why,
           refunded: !!r.domain_refunded,
         })),
+    // The domains whose zone goes as `space` releases them: those it connected
+    // (`domain_zone`), less any it bought, whose zone stays with the
+    // registration (@yaks/domains/zone `unzoned`).
+    zones: async (space: Pick<Space, 'eid'>): Promise<string[]> => {
+      let [zoned, orders] = await Promise.all([
+        query(line`.domain_zone.space=${space.eid}&?trashed`),
+        query(
+          line`.domain_order.space=${space.eid}&.domain_registered&!domain_refused`,
+        ),
+      ])
+      let bought = new Set(orders.map((r) => r.domain_order!.name))
+      return zoned.map((r) => r.domain_zone!.name)
+        .filter((name) => !bought.has(name))
+    },
     // The hostnames a space holds, the trashed among them: those naming it,
     // and those naming no space that serve it or an app of its. A page asks
     // them by its walk (`walkTo`), ahead of knowing the eid.

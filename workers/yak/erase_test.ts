@@ -120,6 +120,7 @@ let doomed = (over: Partial<Doomed> = {}): Doomed => ({
   space: space(),
   apps: [app()],
   hosts: [],
+  zones: [],
   lines: [],
   members: [{ person: 'p1', name: 'Dana' }],
   ...over,
@@ -186,6 +187,7 @@ test('what a delete would destroy is named, not counted', () => {
   let lines = naming(doomed({
     apps: [app(), app({ eid: 'b', slug: 'notes', title: 'Notes' })],
     hosts: [host('herbusiness.com')],
+    zones: ['herbusiness.com'],
     lines: [line],
     members: [{ person: 'p1', name: 'Dana' }, { person: 'p2', name: 'Sam' }],
   }))
@@ -193,6 +195,7 @@ test('what a delete would destroy is named, not counted', () => {
   assertStringIncludes(said, 'The Shop (https://shoplab.yaks.app/shop/)')
   assertStringIncludes(said, 'Notes (https://shoplab.yaks.app/notes/)')
   assertStringIncludes(said, 'herbusiness.com stops serving')
+  assertStringIncludes(said, 'every DNS record we hold for herbusiness.com')
   assertStringIncludes(
     said,
     '(833) 555-0100 will be returned to the phone company automatically',

@@ -483,3 +483,16 @@ them change the nameservers at their registrar first if they still use the
 domain or its email.
 
 The app and its data remain at `<space>.yaks.app`.
+
+## Erasing a space or an app
+
+Permanently erasing a space gives back its hostnames and removes all the DNS
+records of each domain it connected by its nameservers, mail included. The
+confirmation letter and page name each one. Before the owner confirms, have them
+set up its DNS with another provider, mail records included, and change the
+nameservers at their registrar. A domain bought through yaks.app keeps its DNS
+here. A space in the trash keeps its domains and their DNS.
+
+Permanently erasing an app leaves a domain it bought or connected with the
+space, serving nothing. `domain_connect` points a connected one at another app,
+the Domains page a bought one, and either can be released.

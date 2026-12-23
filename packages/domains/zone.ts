@@ -706,6 +706,12 @@ export let kept = async (
   return 'removed'
 }
 
+/** What an owner is told before a connected domain's zone is removed. */
+export let unanswered = (domain: string): string =>
+  `every DNS record we hold for ${domain}, its mail records included. Until ` +
+  `its nameservers are changed where it was bought, no site or email at ` +
+  `${domain} works, even one hosted elsewhere`
+
 /** The zone made for `space` that `name` is in, and whether another hostname
  * still uses it (`used`): any other at the domain or below it, whichever space
  * holds it, and one in the trash too, since it can be restored. Null where no
@@ -740,16 +746,23 @@ export let zoneAt = async (
  * only `records`, the ones `name` was given, are removed: left behind, they
  * would point the name at whoever attached it next. With the last name goes
  * the zone and then its `domain_zone`, so a run cut off finishes on the next.
- * Any other zone is left. Answers the domain and whether its zone is gone. */
+ * A space being erased (`closing`) takes the zone whichever names use it,
+ * since a zone no `domain_zone` names is one nobody can connect again. Any
+ * other zone is left. Answers the domain and whether its zone is gone. */
 export let unzoned = async (
   p: Pick<ZonePorts, 'zones' | 'graph'>,
-  { name, space, records }: { name: string; space: string; records: Rec[] },
+  { name, space, records, closing }: {
+    name: string
+    space: string
+    records: Rec[]
+    closing?: boolean
+  },
 ): Promise<{ domain: string; gone: boolean } | null> => {
   let at = await zoneAt(p.graph, { name, space })
   if (!at) return null
   let { domain, eid, used } = at
   let zone = await p.zones.standing(domain)
-  if (used) {
+  if (used && !closing) {
     let given = new Set(records.map(same))
     let old = zone
       ? (await p.zones.list(zone.id)).filter((r) => given.has(same(r)))

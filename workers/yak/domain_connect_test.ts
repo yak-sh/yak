@@ -21,6 +21,7 @@ import {
   zoneState,
 } from './probe.ts'
 import { stamp } from './directory.ts'
+import { door, ticket, trashSpace } from './erase.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
 
@@ -206,9 +207,11 @@ test('detaching leaves the zone, and the domain is no longer connected', async (
 // connected, and one no row names, as the platform's other domains are.
 let mine = unique('mine')
 let second = unique('second')
+let closing = unique('closing')
 let us = await seed(k, [
-  { slug: mine, apps: ['menu'] },
+  { slug: mine, apps: ['menu', 'cafe'] },
   { slug: second, apps: [] },
+  { slug: closing, apps: [] },
 ])
 let neighbor = unique('neighbor')
 let them = await seed(k, [{ slug: neighbor, apps: [] }])
@@ -388,4 +391,93 @@ test('the hourly sweep writes a zone only the site of the space it was made for'
   let written = (await zoneRecords(k)).filter((r) => r.startsWith('CNAME '))
   ok(written.includes(`CNAME ${own} origin.saas.yaks.app`), written.join('\n'))
   ok(!written.some((r) => r.startsWith(`CNAME ${freed} `)), written.join('\n'))
+})
+
+test('erasing an app leaves its connected domain with the space', async () => {
+  let name = `${unique('cafe')}.com`
+  await ours.tool('domain_connect', {
+    space: mine,
+    app: 'cafe',
+    hostname: name,
+  })
+  let [row] = await meta(k).query(
+    `.app.space=${us.eids[mine]}&.app.slug=cafe`,
+  )
+  await ours.tool('app_delete', { space: mine, app: 'cafe' })
+  let pressed = await k.at(
+    'yaks.app',
+    `/space/${mine}/confirm/app/${row.entity.eid}`,
+    {
+      method: 'POST',
+      headers: {
+        cookie: us.cookie,
+        origin: 'https://yaks.app',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ confirm: 'cafe' }),
+    },
+  )
+  ok((await pressed.text()).includes('is erased'))
+  let hosts = (await k.dir.hosts({ eid: us.eids[mine] }))
+    .filter((h) => h.name.endsWith(name))
+  equal(hosts.map((h) => [h.space, h.serves]), [
+    [us.eids[mine], null],
+    [us.eids[mine], null],
+  ])
+  ok(await zoneState(k, name))
+  let status = await ours.tool('domain_status', {
+    space: mine,
+    hostname: name,
+  })
+  ok(status.includes('domain_connect'), status)
+  await ours.tool('domain_connect', { space: mine, hostname: name })
+})
+
+test('erasing a space names its connected domains, then frees them', async () => {
+  let name = await zoned(`${unique('closed')}.com`)
+  await stamp(env, {
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      domain_zone: { name, space: us.eids[closing] },
+    }, {
+      entity: { eid: crypto.randomUUID() },
+      hostname: {
+        name: `shop.${name}`,
+        space: us.eids[closing],
+        stage: 'pending',
+        verification: {},
+        at: new Date().toISOString(),
+      },
+    }],
+  })
+  let space = (await k.dir.space(closing))!
+  let person = us.person
+  await trashSpace(env, k.dir, space, { person, role: 'owner' })
+  let t = await ticket(space, person, env.SESSION_SECRET!, true)
+  let page = door(closing, t).replace('https://yaks.app', '')
+  let drawn = await k.at('yaks.app', page, { headers: { cookie: us.cookie } })
+  let said = await drawn.text()
+  ok(
+    said.includes(`every DNS record we hold for ${name}`),
+    said.slice(said.indexOf('<main')),
+  )
+  ok(await zoneState(k, name))
+  let pressed = await k.at('yaks.app', `/space/${closing}/delete`, {
+    method: 'POST',
+    headers: {
+      cookie: us.cookie,
+      origin: 'https://yaks.app',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ t }),
+  })
+  await pressed.body?.cancel()
+  equal(pressed.status, 200)
+  equal(await zoneState(k, name), null)
+  await onPlus(k, them.eids[neighbor])
+  await connector(k, them.cookie).tool('domain_connect', {
+    space: neighbor,
+    hostname: name,
+  })
+  equal((await claims(name, them.eids[neighbor])).length, 1)
 })

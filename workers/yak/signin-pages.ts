@@ -549,7 +549,7 @@ export let askDelete = (at: {
         h(
           'ol',
           { className: 'Card_List' },
-          at.lines.map((l) => h('li', { className: 'Card_Item' }, l)),
+          at.lines.map((l) => h('li', { key: l, className: 'Card_Item' }, l)),
         ),
       )
       : null,
@@ -637,7 +637,7 @@ export let askConfirm = (at: {
         h(
           'ol',
           { className: 'Card_List' },
-          at.lines.map((l) => h('li', { className: 'Card_Item' }, l)),
+          at.lines.map((l) => h('li', { key: l, className: 'Card_Item' }, l)),
         ),
       )
       : null,

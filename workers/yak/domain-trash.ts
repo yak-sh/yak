@@ -5,6 +5,7 @@ import { release } from './domains.ts'
 import { unmail } from './domain-mail.ts'
 import type { Who } from './session.ts'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
+import { unanswered } from '@yaks/domains/zone'
 import { vouched } from './session.ts'
 
 export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
@@ -45,11 +46,7 @@ export let trashedDomain: Kind<Releasing> = {
         'name there is released, and then goes too',
       ]
       : h.zone
-      ? [
-        `every DNS record we hold for ${h.zone.domain}, its mail records included. ` +
-        `Until its nameservers are changed where it was bought, no site or ` +
-        `email at ${h.zone.domain} works, even one hosted elsewhere`,
-      ]
+      ? [unanswered(h.zone.domain)]
       : [],
     'the chance to restore it from the trash',
   ],

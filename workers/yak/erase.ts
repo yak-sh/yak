@@ -54,6 +54,8 @@ import * as dirPart from './directory.ts'
 import { drop } from './dispatch.ts'
 import { deleteBindings } from './bindings.ts'
 import { reachable, release } from './domains.ts'
+import { dropZone } from './domain-zone.ts'
+import { unanswered } from '@yaks/domains/zone'
 import { unmail } from './domain-mail.ts'
 import { unmailSpace } from './space-mail.ts'
 import { bound, type Env, hasAppAccount } from './env.ts'
@@ -177,6 +179,8 @@ export type Doomed = {
   space: Space
   apps: App[]
   hosts: Host[]
+  /** the connected domains whose DNS goes with it (directory.ts `zones`) */
+  zones: string[]
   lines: PhoneLine[]
   members: { person: string; name: string | null }[]
 }
@@ -193,6 +197,7 @@ export let doomed = async (
     space,
     apps: await dir.apps(space),
     hosts: await dir.hosts(space),
+    zones: await dir.zones(space),
     lines: await dir.lines(space),
     members,
   }
@@ -249,6 +254,7 @@ export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
     'everything it has saved'
   ),
   ...d.hosts.map((h) => `${h.name} stops serving and is given back`),
+  ...d.zones.map(unanswered),
   ...d.lines.map((l) =>
     `${shown(l.number)} will be returned to the phone company automatically`
   ),
@@ -456,6 +462,9 @@ export let erase = async (
     await release(env, host.name)
     await unmail(env, host.mail)
   }
+  // Their zones too, before the rows that say whose they are die with the
+  // space: a zone no row names is one nobody can connect again.
+  for (let name of d.zones) await dropZone(env, d.space.eid, name)
   await purgeTunnel(env, dir, d.space, who)
   // And the mail domains at its subdomains, each one of the plan's.
   await unmailSpace(env, dir, d.space)
@@ -934,13 +943,18 @@ export let erased = async (
     await dir.stamp({ entities: declarations }, vouched(who))
   }
   let files = await emptied(env, space, app, who, true)
-  let [hosts, orders] = await Promise.all([
+  let [hosts, orders, zones] = await Promise.all([
     dir.hosts(space),
     dir.domainOrders(space),
+    dir.zones(space),
   ])
   let bought = new Set(
     orders.filter((r) => r.registered).map((r) => r.order.name),
   )
+  // A domain the space bought or connected stays with it, serving nothing: its
+  // DNS is still ours, so the space can point it elsewhere or release it.
+  let stays = (name: string) =>
+    bought.has(name) || zones.includes(name.replace(/^www\./, ''))
   let aliases = hosts.filter((h) => h.serves == app.eid && !h.space)
   let gone = await eraseAppGit(env, space, app.eid, (guard) =>
     dir.apply({
@@ -948,7 +962,7 @@ export let erased = async (
         ...guard ? [guard] : [],
         ...aliases.map((h) => ({
           entity: { eid: h.eid },
-          ...bought.has(h.name)
+          ...stays(h.name)
             ? { hostname: { space: space.eid, to: null } }
             : { tombstone: {} },
         })),

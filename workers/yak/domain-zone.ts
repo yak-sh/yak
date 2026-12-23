@@ -261,6 +261,18 @@ export let releaseZone = async (env: Env, space: string, h: Host) => {
   })
 }
 
+/** Remove the zone made for `space` for the domain `name`, whichever names use
+ * it, as the space is erased. */
+export let dropZone = async (env: Env, space: string, name: string) => {
+  if (!env.CF_REGISTRAR_TOKEN) return
+  await unzoned({ zones: zonesOf(env), graph: graphOf(env) }, {
+    name,
+    space,
+    records: [],
+    closing: true,
+  })
+}
+
 /** Each domain `space` connected by its nameservers, at a glance
  * (@yaks/domains/zone `glanced`), by name. One that cannot be read just now
  * is getting ready, and the tracker hears why. */
