@@ -1,3 +1,4 @@
+import { INVITE_CODE, SEARCH, WHO } from './identity-paths.ts'
 import { type IdentityRoute, identityRouting } from './identity-routes.ts'
 /**
  * `@yaks/platform/routes` — where a request is going, read from its hostname
