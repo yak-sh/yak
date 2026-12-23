@@ -56,11 +56,11 @@ test('the selected skill heads its page with its icon plate and title, like gear
         head.querySelector('.Tile_Sub')!.textContent!,
         new RegExp(DISCIPLINES[skill.discipline].name),
       )
-      assertEquals(head.querySelectorAll('.Tile_Icon .Glyph').length, 1)
+      assertEquals(head.querySelectorAll('.Tile_Icon .ValeGlyph').length, 1)
       if (skill.ability) {
         let detail = body.querySelector('.Split_Content')!
         assertEquals(
-          detail.querySelectorAll('.Section_Title > [aria-hidden] .Glyph')
+          detail.querySelectorAll('.Section_Title > [aria-hidden] .ValeGlyph')
             .length,
           1,
         )

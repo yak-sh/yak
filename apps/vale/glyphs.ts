@@ -156,16 +156,17 @@ let svg = (cls: string, name: Glyph) =>
     ICONS[name]
   }</svg>`
 
-/** An icon, as SVG markup sized by its button's CSS (`.Glyph`).
+/** An icon, as SVG markup sized by its button's CSS (`.ValeGlyph`).
  *
  * ```ts
  * import { assertMatch } from '@std/assert'
- * assertMatch(glyph('x'), /^<svg class="Glyph"[^>]*><path d="M18 6 6 18"\/>/)
+ * assertMatch(glyph('x'), /^<svg class="ValeGlyph"[^>]*><path d="M18 6 6 18"\/>/)
  * ```
  */
 export let glyph = (name: Glyph, part = ''): string =>
-  svg(part ? `Glyph ${part}` : 'Glyph', name)
+  svg(part ? `ValeGlyph ${part}` : 'ValeGlyph', name)
 
 /** An icon set in a line of text, a letter's size and seated like one
- * (`.Glyph-text`). */
-export let glyphText = (name: Glyph): string => svg('Glyph Glyph-text', name)
+ * (`.ValeGlyph-text`). */
+export let glyphText = (name: Glyph): string =>
+  svg('ValeGlyph ValeGlyph-text', name)

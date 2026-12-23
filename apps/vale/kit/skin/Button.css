@@ -32,7 +32,7 @@
   pointer-events: auto;
   touch-action: manipulation;
 
-  & .Glyph {
+  & .ValeGlyph {
     flex: none;
     width: 1.1em;
     height: 1.1em;

@@ -20,7 +20,7 @@
   line-height: 1.3;
   color: var(--amber);
 
-  & .Glyph {
+  & .ValeGlyph {
     flex: none;
     width: 1.1em;
     height: 1.1em;

@@ -90,7 +90,7 @@ test('panel and tabs keep native nodes, drafts, listeners and scroll across grap
       equal(buttons[1].getAttribute('aria-label'), 'Skills')
       equal(buttons[1].querySelector('.Panel_TabLabel')?.textContent, 'Skills')
       equal(
-        buttons[1].querySelector('.Glyph')?.parentElement?.getAttribute(
+        buttons[1].querySelector('.ValeGlyph')?.parentElement?.getAttribute(
           'aria-hidden',
         ),
         'true',
@@ -257,7 +257,7 @@ test('Mossvale tabs keep Menu last and world interactions open their own sheet',
           button.getAttribute('aria-label') ==
             SHEETS.hero.tabs[name as keyof typeof pages].title
         )!
-        ok(button.querySelector('.Glyph'))
+        ok(button.querySelector('.ValeGlyph'))
         button.click()
         equal(manager.open, page)
         await tick()

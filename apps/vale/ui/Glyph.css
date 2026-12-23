@@ -1,5 +1,5 @@
 /* A line icon (glyphs.ts), in the colour of the text around it. */
-.Glyph {
+.ValeGlyph {
   display: block;
   width: 1.2em;
   height: 1.2em;
@@ -11,7 +11,7 @@
 }
 
 /* One set in a line of text: a letter's size, seated on its baseline. */
-.Glyph-text {
+.ValeGlyph-text {
   display: inline-block;
   width: 1.1em;
   height: 1.1em;

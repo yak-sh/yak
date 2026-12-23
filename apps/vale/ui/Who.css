@@ -20,7 +20,7 @@
   border-left: 2px solid var(--line);
   color: var(--muted);
 
-  & .Glyph {
+  & .ValeGlyph {
     width: 1rem;
     height: 1rem;
   }

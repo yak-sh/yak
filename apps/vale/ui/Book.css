@@ -45,7 +45,7 @@
   white-space: nowrap;
 }
 
-.Book_Tab .Glyph {
+.Book_Tab .ValeGlyph {
   width: 1.15em;
   height: 1.15em;
 }
@@ -383,7 +383,7 @@
   align-items: center;
   gap: 0.6rem;
 }
-.Book_Stat .Glyph {
+.Book_Stat .ValeGlyph {
   width: 1.15em;
   height: 1.15em;
   color: var(--book-green);
@@ -446,7 +446,7 @@
   color: var(--book-muted);
   font-size: 0.88rem;
 }
-.Book_Note .Glyph {
+.Book_Note .ValeGlyph {
   width: 1em;
   height: 1em;
   vertical-align: -0.16em;

@@ -27,7 +27,7 @@
 
   /* Sized from the pad, not from what holds it: an ability's glyph sits in
      a .Pad_Icon, and a share of that would be a share of itself. */
-  & .Glyph {
+  & .ValeGlyph {
     width: calc(var(--size) * 0.52);
     height: calc(var(--size) * 0.52);
     stroke-width: 2.4;

@@ -33,7 +33,7 @@ test('quest selection and tracking preserve list nodes, scroll and quest meaning
     let list = body.querySelector<HTMLElement>('.Split_List')!
     let row = list.querySelector('[data-select]')!
     equal(row.querySelector('.Tile_Title')!.textContent, quest.title)
-    ok(row.querySelector('.Tile_Icon .Glyph'))
+    ok(row.querySelector('.Tile_Icon .ValeGlyph'))
     equal(
       row.querySelector('.Tile_End')!.getAttribute('aria-label'),
       'Tracked',

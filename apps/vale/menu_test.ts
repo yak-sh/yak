@@ -48,7 +48,7 @@ test('menu sections show icons and keep their rows while settings change', () =>
       'Keys',
     ])
     assertEquals(
-      rows.every((row) => row.querySelector('.Glyph') != null),
+      rows.every((row) => row.querySelector('.ValeGlyph') != null),
       true,
     )
     for (let row of rows) {

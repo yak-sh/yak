@@ -34,7 +34,7 @@ test('skill bonuses read in ink with the icons gear uses', () => {
     for (let words of stats) {
       let row = line(hero(), id, words)
       assertEquals(row?.textContent, words, id)
-      assertEquals(row?.querySelectorAll('svg.Glyph').length, 1, id)
+      assertEquals(row?.querySelectorAll('svg.ValeGlyph').length, 1, id)
       assertEquals(row?.querySelector('em'), null, id)
     }
   }
