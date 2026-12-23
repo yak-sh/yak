@@ -312,3 +312,32 @@ export let stuck = (c: Custom): string | undefined =>
     ...c.verification_errors ?? [],
     ...refusals(c),
   ].join('; ')
+
+/** Operations on custom hostnames using the zone configured by a host. */
+export type Hostnames<E> = {
+  customOf: (env: E, host: string) => Promise<Custom | null>
+  byTxt: (env: E, host: string) => Promise<Custom | null>
+  provision: (env: E, host: string) => Promise<Custom>
+  release: (env: E, host: string) => Promise<boolean>
+  refreshed: (
+    env: E,
+    host: string,
+    found: Custom | null,
+    method?: Method,
+  ) => Promise<Custom>
+}
+
+/** Bind custom hostname operations to a host's zone settings. */
+export let hostnames = <E>(zone: (env: E) => Zone): Hostnames<E> => ({
+  customOf: (env, host) => custom(zone(env), host),
+  byTxt: async (env, host) => {
+    let found = await custom(zone(env), host)
+    return found && await validatedBy(zone(env), found, 'txt')
+  },
+  provision: (env, host) => provision(zone(env), host),
+  release: (env, host) => release(zone(env), host),
+  refreshed: async (env, host, found, method) => {
+    let current = await revive(zone(env), host, found)
+    return method ? validatedBy(zone(env), current, method) : current
+  },
+})

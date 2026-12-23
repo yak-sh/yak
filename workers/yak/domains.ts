@@ -13,16 +13,12 @@ import {
   certificateRecords,
   certified,
   type Custom,
-  custom,
+  hostnames,
   prepared,
-  provision as provisioned,
-  release as released,
-  revive,
   stageOf,
   type Step,
   steps,
   stuck,
-  validatedBy,
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
@@ -148,22 +144,8 @@ export let reachable = (env: Env) => {
   }
 }
 
-/** The custom hostname for this name, or null: the lookup every door starts
- * from. */
-export let customOf = (env: Env, host: string) => custom(zone(env), host)
-
-/** `host`'s custom hostname with its certificate validated by TXT, which is
- * issued while the name still shows another site, or null. */
-export let byTxt = async (env: Env, host: string) => {
-  let found = await customOf(env, host)
-  return found && await validatedBy(zone(env), found, 'txt')
-}
-
-/** Ask Cloudflare for the hostname `host`. */
-export let provision = (env: Env, host: string) => provisioned(zone(env), host)
-
-/** Give the hostname back, answering whether there was one. */
-export let release = (env: Env, host: string) => released(zone(env), host)
+let { customOf, byTxt, provision, release, refreshed } = hostnames(zone)
+export { byTxt, customOf, provision, release }
 
 // A TXT answer consists of quoted strings; join its fragments before comparing
 // the whole token. A different name, a CNAME or an unsuccessful lookup proves
@@ -447,10 +429,12 @@ export let refresh = async (
   let method = away ? 'txt' as const : 'http' as const
   let now = !found && attaching(row, env.CLOCK?.now() ?? Date.now())
     ? null
-    : await revive(zone(env), row.name, found)
-      .then((c) =>
-        serves || away === null ? c : validatedBy(zone(env), c, method)
-      )
+    : await refreshed(
+      env,
+      row.name,
+      found,
+      serves || away === null ? undefined : method,
+    )
       .catch((e) => report(e, 'set a dropped domain up again', row.name))
   let verification = challenge(row, now)
   let owned = vouchedFor(row) || !!await ownership(env, verification)
