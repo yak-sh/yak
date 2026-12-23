@@ -126,3 +126,22 @@ test('a deploy history read over a second still reports', async () => {
   )
   equal(sent, [['admin_deploys', 5000]])
 })
+
+test('a remote store query is not reported as a slow command', async () => {
+  let sent: unknown[] = []
+  let tell = (name: string, ms: number) => {
+    sent.push([name, ms])
+    return Promise.resolve()
+  }
+  equal(
+    await slow(
+      'admin_query',
+      { where: 'app' },
+      () => Promise.resolve(0),
+      tell,
+      ticks(0, 5000),
+    ),
+    0,
+  )
+  equal(sent, [])
+})

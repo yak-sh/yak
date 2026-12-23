@@ -21,6 +21,9 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'admin_deploys':
       // With `live`, the command polls until that commit is served.
       return typeof args.live == 'string' && args.live != ''
+    case 'admin_query':
+      // A query reads a remote app's store: its wait is the network's and the store's, not this command's.
+      return true
     default:
       return false
   }
