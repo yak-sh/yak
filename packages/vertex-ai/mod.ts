@@ -61,8 +61,8 @@ export type Options = Pick<Lent, 'fetch' | 'store' | 'receipts'> & {
   poll?: number
 }
 
-let fault = (code: string, message: string) =>
-  new ModelError(code, 'Vertex AI ' + message)
+let fault = (code: string, message: string, cause?: unknown) =>
+  new ModelError(code, 'Vertex AI ' + message, undefined, undefined, { cause })
 
 let posted = async (
   fetch: typeof globalThis.fetch,
@@ -74,7 +74,7 @@ let posted = async (
   } catch (error) {
     if (init.signal?.aborted) throw init.signal.reason
     if (error instanceof Stalled) throw fault('stalled', error.message)
-    throw fault('transport', 'connection failed')
+    throw fault('transport', 'connection failed', error)
   }
 }
 
@@ -84,7 +84,7 @@ let answerOf = async <T>(res: Response, signal?: AbortSignal): Promise<T> => {
   let bytes = await holding(bodyOf(res), MAX_RESPONSE).catch((error) => {
     signal?.throwIfAborted()
     if (error instanceof Stalled) throw fault('stalled', error.message)
-    throw fault('transport', 'response was interrupted')
+    throw fault('transport', 'response was interrupted', error)
   })
   if (!(bytes instanceof Uint8Array)) {
     await bytes.stream.cancel()
@@ -119,7 +119,6 @@ export let vertex = (options: Options): Model => {
     req: Request,
     url: string,
     body: unknown,
-    headers: Record<string, string> = {},
   ) => {
     let { bearer } = await auth()
     req.signal?.throwIfAborted()
@@ -128,7 +127,12 @@ export let vertex = (options: Options): Model => {
       headers: {
         authorization: 'Bearer ' + bearer,
         'content-type': 'application/json',
-        ...headers,
+        // TODO: ask for gzip again once Deno reads it. Deno 2.9.8's fetch
+        // fails a gzip body of some megabytes over HTTP/2 ("error reading a
+        // body from connection"), the same body it reads over HTTP/1.1 and
+        // that gunzips whole. Media is billed before it is read, so each such
+        // failure is paid for. Base64 gains a quarter unzipped.
+        'accept-encoding': 'identity',
       },
       body: JSON.stringify(body),
       signal: req.signal,
@@ -181,16 +185,9 @@ export let vertex = (options: Options): Model => {
       if (now() > until) throw fault('stalled', 'made no video in 10 minutes')
       await sleep(options.poll ?? 10_000, req.signal)
       req.signal?.throwIfAborted()
-      // TODO: ask for gzip again once Deno reads it. Deno 2.9.8's fetch fails
-      // a done operation's gzip body of some megabytes over HTTP/2 ("error
-      // reading a body from connection"), the same body it reads over
-      // HTTP/1.1 and that gunzips whole. A video's base64 gains a quarter
-      // unzipped.
       operation = await ask(req, url + ':fetchPredictOperation', {
         operationName: started.name,
-      }, { 'accept-encoding': 'identity' }).then((res) =>
-        answerOf<Operation>(res, req.signal)
-      ).catch((error) => {
+      }).then((res) => answerOf<Operation>(res, req.signal)).catch((error) => {
         req.signal?.throwIfAborted()
         if (
           error instanceof ModelError &&
@@ -218,10 +215,7 @@ export let vertex = (options: Options): Model => {
     await mediaRoom(store)
     let url = await modelUrl(req)
     await submitted(req)
-    // Uncompressed for the reason a video is (`film`).
-    let res = await ask(req, url + ':generateContent', body, {
-      'accept-encoding': 'identity',
-    })
+    let res = await ask(req, url + ':generateContent', body)
     await acknowledged(req, {})
     let response = await answerOf<Answer>(res, req.signal)
     began(req)
@@ -258,8 +252,6 @@ export let vertex = (options: Options): Model => {
       req,
       url + (image ? ':generateContent' : ':streamGenerateContent?alt=sse'),
       body,
-      // Uncompressed for the reason a video is (`film`).
-      image ? { 'accept-encoding': 'identity' } : {},
     )
     await acknowledged(req, {})
     if (!image) {

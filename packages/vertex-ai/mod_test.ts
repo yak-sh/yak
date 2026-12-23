@@ -77,6 +77,8 @@ let fixture = (answer: (path: string, body: unknown) => Response) => {
         new Headers(init?.headers).get('authorization'),
         'Bearer vertex-token',
       )
+      // Deno's fetch fails a large gzip body, and the media in it is paid for.
+      equal(new Headers(init?.headers).get('accept-encoding'), 'identity')
       return answer(url.slice(MODEL.length), JSON.parse(String(init?.body)))
     },
     env: () => undefined,
