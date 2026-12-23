@@ -684,15 +684,6 @@ test('a dashboard page reads the directory in one trip', async () => {
   assert(
     mount.querySelector('[data-yak-loading-words]')!.hasAttribute('hidden'),
   )
-  let counts = await k.at(
-    'yaks.app',
-    managePath('operator', slug) + '?counts=',
-    {
-      headers: { cookie },
-    },
-  )
-  assertEquals(counts.status, 200)
-  assertEquals(await counts.json(), { waiting: 0, needs: 0 })
   let path = pending.getAttribute('data-operator-opening')!
   let drawn = await k.at('yaks.app', path, { headers: { cookie } })
   let chat = drawn.headers.get('server-timing') ?? ''

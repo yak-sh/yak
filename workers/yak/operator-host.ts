@@ -3162,9 +3162,6 @@ export let operatorRequest = async (
         activity: await activity,
       })
     }
-    if (args.countsOnly === true) {
-      return Response.json(await news(open))
-    }
     let sequence = (n: unknown) =>
       typeof n == 'number' && Number.isFinite(n) ? n : undefined
     let { picture, ...read } = await conversationPicture(

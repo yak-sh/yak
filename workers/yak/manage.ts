@@ -290,7 +290,7 @@ export let manage = async (
   let operatorPost = operatorRoute && req.method == 'POST'
   let conversationRead = operatorRoute && req.method == 'GET' &&
     !q.has('attachment') &&
-    (q.has('talk') || q.has('counts'))
+    q.has('talk')
   let dashboardRead = 'space' in at && at.view == 'dashboard' &&
     !dashboardChat && (req.method == 'GET' || req.method == 'HEAD')
   let pageModules: Promise<typeof import('./operator-page.ts')> | undefined
@@ -328,7 +328,7 @@ export let manage = async (
       page = readPage(at, person)
       page.catch(() => {})
       if (conversationRead) {
-        if (q.has('talk') && !q.has('line') && !q.has('counts')) {
+        if (!q.has('line')) {
           void dir.mentionServers(person).catch(() => {})
         }
       } else if (reads && !at.door) {

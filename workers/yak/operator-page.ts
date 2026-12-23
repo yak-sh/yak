@@ -1011,18 +1011,6 @@ export let operatorAnswer = async (
       headers: { location: to },
     })
   }
-  // Asked by pages opened before the count went to the store's `/apply`.
-  if (q.has('counts')) {
-    let { updates } = await operatorDoor(env, space, who, 'conversation', {
-      open: q.get('counts'),
-      updates: true,
-      updateCounts: true,
-      countsOnly: true,
-    }) as { updates: UpdateCounts }
-    return Response.json(updates, {
-      headers: { 'cache-control': 'private, no-store' },
-    })
-  }
   let appChat = !panel && SLUG.test(q.get('app') ?? '') ? q.get('app') : null
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
