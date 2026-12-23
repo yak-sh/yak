@@ -110,7 +110,8 @@ This binds an assembly with no plugins to storage in memory, then writes a book
 through its graph. The plan is made before any storage is opened:
 
 ```ts
-import { assembly, type Load } from '@yaks/host'
+import type { Load } from '@yaks/host'
+import { assembly } from '@yaks/host/assembly'
 import { memoryBlobs } from '@yaks/blob'
 import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
@@ -164,6 +165,99 @@ both. A caller asking several searches of the same words embeds them once with
 `meaning.embed`, where the index offers it, and gives each the `vector`.
 `Binding.search` combines the host's text search with it.
 
+A plugin reaches the graph through the facets `Load` supplies for it. This one
+declares two components, adds a hook, registers a cleanup and says a store it
+writes requires it. The config selects one of its components. `prepare` loads
+the modules and `assemble` composes them, the two steps `assembly` runs:
+
+```ts
+import type { Load } from '@yaks/host'
+import { assemble, prepare } from '@yaks/host/assembly'
+import { memoryBlobs } from '@yaks/blob'
+import { effects } from '@yaks/effects'
+import { ram } from '@yaks/ram'
+import { ramVault } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+
+let closed: string[] = []
+let facets = {
+  vocab: {
+    docs: [{
+      $defs: {
+        book: { component: true, properties: { title: { type: 'string' } } },
+        shelf: { component: true },
+      },
+    }],
+  },
+  graph: {
+    required: () => true,
+    plugins: (host) => {
+      host.defer(() => void closed.push('index'))
+      return [{
+        name: 'shout',
+        hooks: {
+          normalize: (bundles) =>
+            bundles.map((b) =>
+              b.book ? { ...b, book: { title: b.book.title.toUpperCase() } } : b
+            ),
+        },
+      }]
+    },
+  },
+}
+let load = (async (_plugin, facet) => facets[facet] ?? null) as Load
+let config = { plugins: [{ use: '@acme/books', words: ['book'] }] }
+let prepared = await prepare(config, ['graph'], load)
+let plan = assemble(config, ['graph'], load, prepared)
+equal(plan.required, ['@acme/books'])
+
+let blobs = memoryBlobs()
+let { host, close } = plan.bind({
+  host: {
+    me: 'example',
+    vault: ramVault(),
+    blobs,
+    artifacts: blobs,
+    stopping: new AbortController().signal,
+    duties: () => Promise.resolve(),
+    end: () => Promise.resolve(),
+    bury: () => Promise.resolve([]),
+    gone: () => Promise.resolve(false),
+  },
+  storage: (host) => ram(host.vocab),
+  effects: (host, disabled) =>
+    effects(host.vocab, {
+      disabled,
+      owes: 'declared',
+      write: (bundles) => host.graph.apply(bundles),
+    }),
+})
+equal(host.vocab.comp('shelf'), undefined)
+await host.graph.apply([{ entity: { eid: 'b' }, book: { title: 'Dune' } }])
+equal((await host.graph.get(['b']))[0].book, { title: 'DUNE' })
+// Storage in memory offers no statement capability.
+equal(host.storage.statements, undefined)
+// The tools over one reader's graph. A view that lends no search has no
+// search tool.
+equal(host.over({ graph: host.graph }).get('search'), undefined)
+await close()
+equal(closed, ['index'])
+```
+
+`@yaks/host/roles` holds which facets each common role selects, without loading
+the assembly. `every(config)` is the common roles followed by a service role for
+each plugin whose facets allow one:
+
+```ts
+import { common, every, ROLES } from '@yaks/host/roles'
+import { equal } from '@yaks/testing'
+
+equal(ROLES.web, ['routes', 'ui'])
+let plugins = ['@yaks/task', { use: '@yaks/doc', facets: ['vocab'] }]
+equal(every({ plugins }), ['graph', 'web', 'effects', '@yaks/task'])
+equal([common('graph'), common('@yaks/task')], [true, false])
+```
+
 ## Vocabulary without a graph
 
 `wordsOf(vocabs, own?, opts?)` loads the vocabulary documents of a config's
@@ -181,6 +275,46 @@ let words = wordsOf([], [{
   },
 }])
 equal(words.docs.some((doc) => 'book' in (doc.$defs ?? {})), true)
+```
+
+`wordsOf` puts the documents together with the functions of
+`@yaks/host/documents` and `@yaks/host/keywords`:
+
+- `selected(docs, names, plugin)` keeps the definitions a config entry's `words`
+  names.
+- `beneath(docs, own)` drops the plugin declarations the graph's own replace.
+- `docsOf(docs)` adds the machine, file, git and invocation definitions that no
+  plugin supplies.
+- `understood(keywords)` adds the keywords for ids, typed names and edges to the
+  ones brought.
+
+```ts
+import { beneath, docsOf, selected } from '@yaks/host/documents'
+import { understood } from '@yaks/host/keywords'
+import { equal, throws } from '@yaks/testing'
+
+let docs = [{
+  $defs: {
+    book: { component: true, properties: { title: { type: 'string' } } },
+    shelf: { component: true },
+  },
+}]
+let [picked] = selected(docs, ['book'], '@acme/books')
+equal(Object.keys(picked.$defs!), ['book'])
+await throws(
+  () => selected(docs, ['boook'], '@acme/books'),
+  "declares no word 'boook'",
+)
+
+let own = [{ $defs: { book: { component: true } } }]
+let [left] = beneath(docs, own)
+equal(Object.keys(left.$defs!), ['shelf'])
+
+equal(docsOf(docs).some((doc) => 'machine' in (doc.$defs ?? {})), true)
+
+let keywords = understood()
+equal(keywords.length, 3)
+equal(understood([keywords[0]]).length, 3)
 ```
 
 ## Config options
@@ -262,6 +396,26 @@ in recoverable trash; `sandbox_restore` returns the retained resource. See
 [@yaks/machine](../machine/README.md) for execution and
 [@yaks/sandbox](../sandbox/README.md) for lifecycle and adapter configuration.
 
+This plugin function reads a file in the workspace it is given, and asks for a
+sandbox of its own. The host here is a stand-in with one file:
+
+```ts
+import type { Host } from '@yaks/host'
+import { equal } from '@yaks/testing'
+
+let host: Pick<Host, 'workspaces' | 'sandboxes'> = {
+  workspaces: {
+    connect: async () => ({ read: async () => 'draft' }) as never,
+  },
+  sandboxes: { request: async (id) => id },
+}
+let notes = async (workspace: string) =>
+  await (await host.workspaces!.connect(workspace)).read('notes.txt')
+
+equal(await notes('w1'), 'draft')
+equal(await host.sandboxes!.request('s1'), 's1')
+```
+
 ## What plugins lend
 
 `lending(graphs, host, kind, lent?)` (`@yaks/host/lending`) gathers what the
@@ -333,6 +487,42 @@ equal(receipt, { id: 'letter-1' })
 equal(sent.map((message) => message.subject), ['Friday'])
 ```
 
+`afresh(build)` builds its sender again at every use. `mailHeaders(message)` is
+the extra headers a provider sends with a message:
+
+```ts
+import { afresh, mailHeaders, Unsent } from '@yaks/host/senders'
+import { equal, throws } from '@yaks/testing'
+
+let key: string | undefined
+let sender = afresh(() =>
+  key
+    ? { sender: { send: async () => ({ id: 'letter-1' }) } }
+    : { waiting: 'waiting for a key' }
+)
+let message = {
+  from: 'hello@books.example',
+  to: 'ana@example.com',
+  subject: 'Friday',
+  text: 'Bring a dish.',
+  html: '<p>Bring a dish.</p>',
+  replyTo: 'question@example.com',
+  unsubscribe: 'https://books.example/leave',
+}
+equal(sender.waiting?.(), 'waiting for a key')
+let refused = await throws(() => sender.send(message), 'waiting for a key')
+equal(refused instanceof Unsent, true)
+key = 'k1'
+equal(await sender.send(message), { id: 'letter-1' })
+
+equal(mailHeaders(message), {
+  'In-Reply-To': '<question@example.com>',
+  References: '<question@example.com>',
+  'List-Unsubscribe': '<https://books.example/leave>',
+  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+})
+```
+
 ## Hosts that route mail themselves
 
 A host that composes no graph, such as a Worker, names its mail providers in a
@@ -348,6 +538,62 @@ with whether each has `arrived` (`read`), and `remove` it, each domain named by
 its domain name, never the provider's id for it. The host reads those providers'
 options with `configured` (see Config options).
 
+The provider in this example is a stand-in that accepts one signature:
+
+```ts
+import { lending } from '@yaks/host/lending'
+import { Unsigned } from '@yaks/host/senders'
+import { equal, throws } from '@yaks/testing'
+
+let facet = {
+  notices: () => ({
+    post: async (request: Request) => {
+      if (request.headers.get('signature') != 'good') {
+        throw new Unsigned('the request is not signed')
+      }
+      return { receipt: { letter: 'l1', id: 'm1' } }
+    },
+  }),
+  arrivals: () => ({
+    post: async (raw: { from: string; body: string }) => ({
+      from: raw.from,
+      to: 'hello@books.example',
+      headers: new Headers(),
+      text: raw.body,
+      attachments: [],
+    }),
+  }),
+  mailDomains: () => ({
+    post: {
+      setup: async (name: string) => ({
+        name,
+        records: [{ type: 'TXT', name, value: 'v=spf1', arrived: false }],
+      }),
+      read: async () => undefined,
+      remove: async () => {},
+    },
+  }),
+}
+let graphs = [[facet, {}, '@acme/post']] as never
+let notices = lending(graphs, {}, 'notices')!
+let arrivals = lending(graphs, {}, 'arrivals')!
+let domains = lending(graphs, {}, 'mailDomains')!
+
+let posted = (signature: string) =>
+  new Request('https://books.example/post/notice', { headers: { signature } })
+equal(await notices.post(posted('good')), {
+  receipt: { letter: 'l1', id: 'm1' },
+})
+await throws(() => notices.post(posted('bad')), 'not signed')
+
+let letter = await arrivals.post({ from: 'ana@example.com', body: 'Yes.' })
+equal([letter.from, letter.text], ['ana@example.com', 'Yes.'])
+
+let domain = await domains.post.setup('books.example')
+equal(domain.records.map((r) => r.arrived), [false])
+equal(await domains.post.read('books.example'), undefined)
+```
+
 ## Embedders
 
 `Host.embedders` lends named in-process embedders the same way:
@@ -358,12 +604,56 @@ and a provider plugin lends one from its graph facet's
 embedder's `model` names its vector space, and nothing loads until its first
 embed. One name has one embedder.
 
+This embedder is a stand-in whose one dimension is the text's length:
+
+```ts
+import { lending } from '@yaks/host/lending'
+import { equal } from '@yaks/testing'
+
+let facet = {
+  embedders: () => ({
+    length: ({ model }: { model: string }) => ({
+      model,
+      embed: (text: string) => new Float32Array([text.length]),
+    }),
+  }),
+}
+let { length } = lending([[facet, {}, '@acme/length']], {}, 'embedders')!
+let embedder = length({ model: 'characters' })
+equal(embedder.model, 'characters')
+equal([...await embedder.embed('hello')], [5])
+```
+
 ## Texters
 
 `Host.texters` lends named texters to @yaks/phone's `sender: {via}` the same
 way: a provider plugin lends one from its graph facet's `texters(host, options)`
 (@yaks/phone/plugin builds it), and a texter that cannot send yet says why
 through `waiting()`.
+
+A texter whose provider may have taken a text before the answer was lost rejects
+with `Unsure`, and its `went` later says whether the text left. This one is a
+stand-in for a provider whose call timed out:
+
+```ts
+import { lending } from '@yaks/host/lending'
+import { type Texter, Unsure } from '@yaks/host/senders'
+import { equal, throws } from '@yaks/testing'
+
+let texter: Texter = {
+  send: async () => {
+    throw new Unsure('the call timed out')
+  },
+  went: async () => ({ id: 'text-1' }),
+}
+let facet = { texters: () => ({ sms: texter }) }
+let { sms } = lending([[facet, {}, '@acme/sms']], {}, 'texters')!
+
+let text = { to: '+15550100', text: 'Bring a dish.' }
+let lost = await throws(() => sms.send(text), 'timed out')
+equal(lost instanceof Unsure, true)
+equal(await sms.went!(text, '2030-01-01T00:00:00Z'), { id: 'text-1' })
+```
 
 ## Keepers
 
@@ -374,6 +664,26 @@ options)`.
 Whoever asks for a key names where it goes as data, each place a keeper's name
 and its address there (`@yaks/host/keepers` `Place`), and @yaks/connections
 hands a pasted key to each; it names no keeper itself.
+
+```ts
+import type { Place } from '@yaks/host/keepers'
+import { lending } from '@yaks/host/lending'
+import { equal } from '@yaks/testing'
+
+let held = new Map<string, string>()
+let facet = {
+  keepers: () => ({
+    notes: {
+      keep: async (at: string, value: string) => void held.set(at, value),
+    },
+  }),
+}
+let keepers = lending([[facet, {}, '@acme/notes']], {}, 'keepers')!
+
+let places: Place[] = [{ via: 'notes', at: 'team/mail-key' }]
+for (let { via, at } of places) await keepers[via].keep(at, 'k1')
+equal(held.get('team/mail-key'), 'k1')
+```
 
 ## Payment providers
 
@@ -418,6 +728,46 @@ equal(unpacked(packed(cart)), cart)
 equal(unpacked('not a cart'), [])
 ```
 
+A host serves each door at `/<via>/<name>`. This provider is a stand-in with one
+door and no `plans` or `shops`:
+
+```ts
+import { lending } from '@yaks/host/lending'
+import type { Door } from '@yaks/host/payments'
+import { equal } from '@yaks/testing'
+
+let events: Door = async (request) =>
+  request.headers.get('signature') == 'good'
+    ? {
+      heard: {
+        about: 'subscription',
+        at: '2030-01-01T00:00:00Z',
+        live: false,
+        tags: {},
+      },
+    }
+    : { refused: 'the signature does not match', ours: false }
+
+let facet = {
+  payments: () => ({
+    card: {
+      name: 'Card',
+      plans: {} as never,
+      shops: {} as never,
+      doors: { events },
+    },
+  }),
+}
+let { card } = lending([[facet, {}, '@acme/card']], {}, 'payments')!
+let posted = new Request('https://books.example/card/events', {
+  headers: { signature: 'bad' },
+})
+equal(await card.doors.events(posted), {
+  refused: 'the signature does not match',
+  ours: false,
+})
+```
+
 ## Failure reporting
 
 `Host.report(error, context)` hands a failure to the concrete host's reporter.
@@ -438,6 +788,30 @@ let host: Pick<Host, 'report'> = {
 }
 await host.report?.('missing field', { during: { entity: 'work' } })
 equal(told, ['missing field'])
+```
+
+## Composition anatomy
+
+`Host.anatomy()` answers what a composition declared, loaded and bound: its
+packages, roles, facets, components, tools and routes, and the names of the
+secrets its config refers to. `@yaks/host/anatomy` holds the record behind it.
+`compositionAnatomy` takes that evidence as it arrives, and `secretNames` reads
+the secret names out of a config without reading a secret:
+
+```ts
+import { compositionAnatomy, secretNames } from '@yaks/host/anatomy'
+import { ROLES } from '@yaks/host/roles'
+import { equal } from '@yaks/testing'
+
+equal(secretNames({ key: { secret: 'MAIL_KEY' } }), ['MAIL_KEY'])
+
+let packages = [{ name: '@yaks/task', facets: ['vocab'] }]
+let record = compositionAnatomy(packages, ['graph'], ROLES)
+record.loaded('@yaks/task', 'vocab', true)
+let facet = record.read().facets.find((f) =>
+  f.package == '@yaks/task' && f.name == 'vocab'
+)!
+equal([facet.selected, facet.loaded], [true, true])
 ```
 
 ## Concrete hosts

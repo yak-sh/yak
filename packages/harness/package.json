@@ -15,7 +15,9 @@
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
     "./skills": "./skills.ts",
-    "./worn": "./worn.ts"
+    "./worn": "./worn.ts",
+    "./isolated": "./isolated.ts",
+    "./testing": "./testing.ts"
   },
   "runs": {
     ".": [
@@ -71,7 +73,8 @@
     "preact": "10.29.7",
     "@yaks/react": "0.2.43",
     "@yaks/ux": "0.2.43",
-    "@preact/signals-core": "1.14.5"
+    "@preact/signals-core": "1.14.5",
+    "@yaks/sandbox": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
@@ -82,7 +85,6 @@
     "@yaks/openai": "0.2.43",
     "@yaks/openrouter": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/sandbox": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/testing": "0.2.43",
     "@yaks/tracker": "0.2.43",

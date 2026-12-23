@@ -24,6 +24,8 @@ import { openDrafts } from './draft_vault.ts'
 import { remote } from './remote.ts'
 import { dress } from './sheet.ts'
 
+export { App, changes } from './app.ts'
+
 type Up = {
   backend: Awaited<ReturnType<typeof remote>>
   drafts: Awaited<ReturnType<typeof openDrafts>>

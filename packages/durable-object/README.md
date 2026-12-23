@@ -43,11 +43,74 @@ body returns, so a write that awaits inside it commits half way. Such a write is
 reported to the store's `report` (an error named `Halfway`, its stack the
 write's) and goes on as it was; the code that went async is the fix.
 
+The examples here run on `durable()` from [`testing.ts`](./testing.ts), a
+stand-in for `ctx.storage` over an in-memory SQLite that refuses what workerd
+refuses.
+
+```ts
+import { graph } from '@yaks/graph'
+import { prohibited, reserved } from '@yaks/durable-object/sql'
+import { storage } from '@yaks/durable-object/store'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { durable } from './testing.ts'
+
+let vocab = loadVocab({
+  $defs: {
+    book: {
+      component: true,
+      kind: true,
+      properties: { title: { type: 'string' } },
+    },
+  },
+})
+let store = storage(durable(), vocab)
+store.install()
+let shop = graph({ storage: store, vocab })
+await shop.apply([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }])
+equal((await shop.read('.book')).map((row) => row.book), [{ title: 'Dune' }])
+
+// Cloudflare's tables and SQLite's own are not the application's.
+equal([prohibited('_cf_KV'), reserved('sqlite_sequence')], [true, true])
+```
+
 Pass an optional observer to `driver(ctx.storage, observe)` or as the fourth
 argument to `storage(ctx.storage, vocab, base, observe)` to receive each drained
 cursor's `rowsRead` and `rowsWritten` with a value-free SQL shape.
 `profile(emit)` collects these samples in memory. `flush()` emits its first
 nonempty summary immediately and subsequent summaries at most once per minute.
+
+```ts
+import { profile } from '@yaks/durable-object'
+import { driver } from '@yaks/durable-object/sql'
+import { col, select, table } from '@yaks/sql'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+// The stand-in's cursors report no row counts, so this adds the runtime's.
+let object = durable()
+let billed = {
+  ...object,
+  sql: {
+    exec: (query: string, ...bindings: (string | number)[]) => ({
+      ...object.sql.exec(query, ...bindings),
+      rowsRead: 3,
+      rowsWritten: 0,
+    }),
+  },
+}
+
+let read: number[] = []
+let cost = profile((summary) => read.push(summary.total.rowsRead))
+let db = driver(billed, cost.observe)
+cost.run(
+  'list tables',
+  () => db.query(select({ cols: [col('name')], from: table('sqlite_master') })),
+)
+cost.flush()
+equal(read.length, 1) // one summary of every statement so far
+equal(read[0] >= 3, true)
+```
 
 When a trace context is subscribed, the SQL driver emits one `sql` span per
 statement. Its code name comes from the SQL AST, never rendered values. The
@@ -131,6 +194,26 @@ enhanced error serialization, on from compatibility date 2026-04-21), so a
 caller asks `stopped(error)`, which knows it by its name and its `retry.after`.
 `crossed(error)` in `./testing.ts` hands an error over the same way.
 
+```ts
+import { bounded } from '@yaks/durable-object/ceiling'
+import { keys } from '@yaks/durable-object/keys'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+let storage = durable()
+let rows = bounded(storage, {
+  windows: [{ ms: 60_000, read: 100, written: 1 }],
+  refuse: true,
+  report: () => {},
+})
+let kept = keys(storage) // counted against the same ceiling
+await kept.put('seen', 1)
+await kept.put('seen', 2) // past one written row a minute
+equal((await kept.put('seen', 3).catch((e) => e)).status, 429)
+equal(await kept.get('seen'), 2) // reads go on
+equal(rows.stopped(true) > 0, true)
+```
+
 This ceiling refuses past ten written rows a minute. Past its written rows it
 still reads:
 
@@ -159,6 +242,36 @@ equal([rows.stopped(true), rows.stopped(false)], [60_000, 0])
 [@yaks/api](../api/README.md) subscriptions. The API registry re-evaluates saved
 queries after committed changes; this adapter accepts sockets, dispatches
 frames, and restores subscriptions after hibernation.
+
+```ts
+import { subscriptions } from '@yaks/api'
+import { graph } from '@yaks/graph'
+import { sockets, storage, type Wire } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
+import { durable, shop as vocab } from './testing.ts'
+
+let ctx = {
+  storage: durable(),
+  acceptWebSocket() {},
+  getWebSockets: (): Wire[] => [ws],
+}
+let store = storage(ctx.storage, vocab)
+store.install()
+
+// The runtime's end of one accepted socket.
+let sent: { id: string; bundles: unknown[] }[] = []
+let attached: unknown = null
+let ws: Wire = {
+  readyState: 1,
+  send: (data) => sent.push(JSON.parse(data)),
+  serializeAttachment: (value) => attached = structuredClone(value),
+  deserializeAttachment: () => attached,
+}
+
+let live = sockets(subscriptions(graph({ storage: store, vocab })), ctx)
+await live.message(ws, JSON.stringify({ subscribe: '.doc', id: 'shelf' }))
+equal([sent[0].id, sent[0].bundles], ['shelf', []])
+```
 
 ## The whole object
 
@@ -270,7 +383,7 @@ curl --get https://shop.example/query --data-urlencode 'q=.book.status=shelved&.
 ```
 
 ```ts ignore
-// After opening a WebSocket to /ws:
+// In a page: this needs a deployed Worker to connect to.
 socket.send(JSON.stringify({ subscribe: '.book.status=shelved', id: 'shelf' }))
 // Response: { id: 'shelf', bundles: [{ entity: { eid: 'b1', num: 1 }, ... }] }
 ```
@@ -336,7 +449,7 @@ waits for the alarm's next ring, so a call made at once after it starts at the
 object's own depth. It waits `TURN` (a second) at most.
 
 ```ts
-import { clock } from '@yaks/durable-object'
+import { clock } from '@yaks/durable-object/alarm'
 import { equal } from '@yaks/testing'
 
 let at: number | null = null
@@ -350,23 +463,190 @@ let alarm = clock(
 )
 await alarm.arm(5000)
 await alarm.arm(9000)
-equal(at, 5000)
+equal(at, 5000) // the sooner alarm stands
 ```
 
 ```ts
-import { Durable, type State } from '@yaks/durable-object'
+import { Durable, type State } from '@yaks/durable-object/object'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
 
+let swept = 0
 class Counter extends Durable {
   constructor(ctx: State) {
     super(ctx, {
       open: async () => ({
         serve: () => new Response('ok'),
-        works: { sweep: async (until) => null },
+        works: {
+          sweep: () => {
+            swept++
+            return null // nothing more is owed
+          },
+        },
       }),
       report: (error, entry) => console.error(entry, error),
     })
   }
 }
+
+let counter = new Counter({
+  storage: durable(),
+  acceptWebSocket() {},
+  getWebSockets: () => [],
+})
+equal(await (await counter.fetch(new Request('https://do/'))).text(), 'ok')
+await counter.alarm()
+equal(swept, 1)
+```
+
+## Jobs
+
+`job(kv, key, arm, run, failed, retry, {keep, attempts?, time?})` is one
+replayable piece of work kept under `key` in the object's key-value storage.
+`ask(input, wait, after?)` records it and waits up to `wait` ms for its answer,
+running it in the call; `work()` is its alarm work, which takes up a job an
+instance was cut off in. `run` is tried up to `attempts` times (3) while
+`retry(error)` answers a delay, then `failed` makes the answer. An answer is
+kept `keep` ms. `jobs`, over the same arguments, holds many jobs, each asked by
+name.
+
+```ts
+import { job } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+let runs = 0
+let cover = job(
+  durable().kv,
+  'cover',
+  async () => {}, // arm the object's alarm
+  async (title: string) => ({ url: `/covers/${title}-${++runs}` }),
+  (_title, reason) => ({ url: reason }),
+  () => undefined, // no failure is worth another try
+  { keep: 60_000 },
+)
+equal(await cover.ask('dune', 1000), { url: '/covers/dune-1' })
+equal(await cover.ask('dune', 0), { url: '/covers/dune-1' })
+```
+
+## Large reads
+
+`queryMemory(connection, hold, {page?, store?})` bounds what one object's reads
+hold in memory: `page` bytes for one read (12 MiB) and `store` for every read in
+flight (24 MiB). `value(read, opts)` runs a read with a `spend(bytes)` to charge
+what it assembles; rows drawn from the SQL cursor are charged as they arrive. A
+read past its allowance throws `QueryPage`, a refusal saying how to ask for
+less. Called directly, it does the same for a read answering a `Response`, and
+`hold` keeps the allowance until the body ends.
+
+```ts
+import { queryMemory, QueryPage } from '@yaks/durable-object'
+import { equal } from '@yaks/testing'
+
+let connection = {}
+let reads = queryMemory(() => connection, (answer) => answer, {
+  page: 1024,
+  store: 2048,
+})
+equal(await reads.value((spend) => (spend(500), 'read'), {}), 'read')
+let refused = await reads.value((spend) => spend(2000), {}).catch((e) => e)
+equal(refused instanceof QueryPage, true)
+```
+
+## Copying a database
+
+Cloudflare moves no Durable Object, so an object that belongs somewhere else is
+a new one holding the same rows. `plan(driver)` lists the tables, views, indexes
+and full-text indexes; `copied` makes the empty tables at the far end; `page`
+reads rows and `arrived` writes them; `ending` makes the rest and analyzes.
+While the source still serves, `chunks` digests its rows, `stale` finds the runs
+the far end holds differently, and `reread` and `overwritten` send those again.
+`readCopy(driver, ask)` answers one request for the plan or for pages.
+
+```ts
+import {
+  arrived,
+  chunks,
+  copied,
+  ending,
+  first,
+  overwritten,
+  page,
+  plan,
+  raised,
+  readCopy,
+  reread,
+  stale,
+} from '@yaks/durable-object'
+import { driver } from '@yaks/durable-object/sql'
+import { col, select, table, val } from '@yaks/sql'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+let from = driver(durable()), to = driver(durable())
+from.query({ t: 'create table', name: 'note', cols: [{ name: 'body' }] })
+let add = (body: string) =>
+  from.query({
+    t: 'insert',
+    into: 'note',
+    cols: ['body'],
+    rows: [[val(body)]],
+  })
+add('first')
+
+let made = plan(from)
+equal(readCopy(from, { table: 'note' }), {
+  rows: [[1, 'first']],
+  cols: ['body'],
+  last: 1,
+  ended: true,
+})
+copied(to, made)
+for (let t of made.tables) {
+  arrived(to, t, page(from, t, first(t), raised()).rows) // one page holds it
+}
+
+add('second') // written while the copy ran
+for (let chunk of stale(to, made, chunks(from, made))) {
+  overwritten(to, made, chunk, reread(from, made, chunk))
+}
+ending(to, made)
+equal(to.query(select({ cols: [col('body')], from: table('note') })), [
+  { body: 'first' },
+  { body: 'second' },
+])
+```
+
+## Rewind pages
+
+`handoff(bucket, name)` (`@yaks/durable-object/rewind`) keeps pages of rows in a
+bucket, outside the database being rewound, so a restart finds them: `save`
+writes them and a pointer, `read` finds the pointer, `replay` applies each page
+and `clear` removes them.
+
+```ts
+import { memoryBucket } from '@yaks/blob/memory'
+import { handoff } from '@yaks/durable-object/rewind'
+import { equal } from '@yaks/testing'
+
+let rewind = handoff(memoryBucket().bucket, 'shelf')
+let held = await rewind.save(
+  'monday',
+  (async function* () {
+    yield { rows: ['a', 'b'], count: 2 }
+    yield { rows: ['c'], count: 1 }
+  })(),
+)
+equal(held, { id: 'monday', pages: 2, count: 3 })
+
+let rows: string[] = []
+await rewind.replay<string>(
+  (await rewind.read())!,
+  async (page) => void rows.push(...page),
+)
+equal(rows, ['a', 'b', 'c'])
+await rewind.clear(held)
+equal(await rewind.read(), null)
 ```
 
 ## An object from a config
@@ -390,15 +670,35 @@ an isolate (@yaks/host `prepare`), then assembled once a vocabulary
 and binds what it answers; `lent(me, blobs)` is what an object lends what it
 composes, hosting no process.
 
-```ts ignore
-import { Durable, type State } from '@yaks/durable-object'
-import { composed } from '@yaks/durable-object/compose'
+`load` answers a plugin's facet by its name and the facet's, here from a module
+in memory.
 
-export class Shelf extends Durable {
-  constructor(ctx: State) {
-    super(ctx, composed({ plugins: ['@yaks/wake', 'shelf'] }, load))
-  }
-}
+```ts
+import { composed } from '@yaks/durable-object/compose'
+import { Durable } from '@yaks/durable-object/object'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+let docs = [{
+  $defs: {
+    book: { component: true, properties: { title: { type: 'string' } } },
+  },
+}]
+let load = async (_plugin: string, facet: string) =>
+  facet == 'vocab' ? { docs } : null
+
+let shelf = new Durable(
+  { storage: durable(), acceptWebSocket() {}, getWebSockets: () => [] },
+  composed({ plugins: ['shelf'] }, load),
+)
+await shelf.fetch(
+  new Request('https://do/apply', {
+    method: 'POST',
+    body: JSON.stringify([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }]),
+  }),
+)
+let read = await shelf.fetch(new Request('https://do/query?q=.book'))
+equal((await read.json())[0].book, { title: 'Dune' })
 ```
 
 ## Hosting a server on yaks.app
@@ -408,9 +708,85 @@ private SQLite graph. The server runs the configured plugins' hooks, rules and
 effects there. The app's HTTP routes and its MCP commands reach that same graph.
 The raw graph endpoints such as `/query` and `/apply` stay private.
 
-Bundle the worker with its plugin modules and the config used locally. The
-following entry point assumes the deployment supplies the worker bindings and
+Here a command adds a book to the graph, a route lists the books, and the object
+and its namespace are stand-ins:
+
+```ts
+import { mount, server } from '@yaks/durable-object/server'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+import { valuedRuns } from '@yaks/tools/routes'
+import { durable } from './testing.ts'
+
+let Server = server({
+  plugins: ['@yaks/api', '@yaks/tools', '@yaks/mcp', 'shelf'],
+}, {
+  shelf: {
+    vocab: {
+      docs: [{
+        $defs: {
+          book: { component: true, properties: { title: { type: 'string' } } },
+          book_add: {
+            tool: true,
+            applied: true,
+            description: 'Shelve a book',
+            input: { title: { type: 'string' } },
+            required: ['title'],
+            outputSchema: { type: 'object' },
+          },
+        },
+      }],
+    },
+    tools: {
+      runs: () =>
+        valuedRuns({
+          book_add: async (g, { title }: { title: string }) => {
+            await g.apply([{ entity: { eid: mint() }, book: { title } }])
+            return { added: title }
+          },
+        }),
+    },
+    routes: {
+      routes: (host) => [{
+        method: 'GET',
+        path: '/titles',
+        handle: async () =>
+          Response.json(
+            (await host.graph.read('.book')).map((row) => row.book),
+          ),
+      }],
+    },
+  },
+}, { commands: { book_add: { worker: '/add', floor: 'editor' } } })
+
+let object = new Server(
+  { storage: durable(), acceptWebSocket() {}, getWebSockets: () => [] },
+  {},
+)
+let namespace = { idFromName: (name: string) => name, get: () => object }
+let call = (path: string, init?: RequestInit) =>
+  mount(namespace, new Request('https://space.test/shop/' + path, init))
+let add = (role: string) =>
+  call('add', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Dune' }),
+    headers: {
+      'x-yak-app': 'shop',
+      'x-yak-person': mint(),
+      'x-yak-role': role,
+    },
+  })
+
+equal((await add('viewer')).status, 403)
+equal(await (await add('editor')).json(), { added: 'Dune' })
+let listed = await call('titles', { headers: { 'x-yak-app': 'shop' } })
+equal(await listed.json(), [{ title: 'Dune' }])
+```
+
+In a deployed app the same call takes the app's own modules. The following is
+the worker's entry; it assumes the deployment supplies the worker bindings and
 the app publishes `commands` in its [vocabulary](https://yaks.app/docs/code.md).
+It runs only as a Worker with those modules beside it:
 
 ```ts ignore
 import { mount, type Namespace, server } from '@yaks/durable-object/server'
@@ -549,6 +925,25 @@ let reset = {
 equal(moved(error) && replaced(reset), true)
 ```
 
+```ts
+import { evicted, retried } from '@yaks/durable-object/resets'
+import { equal } from '@yaks/testing'
+
+let sends = 0
+let answer = await retried(
+  async () => {
+    if (++sends == 1) {
+      throw new Error('Durable Object reset because its code was updated.')
+    }
+    return 'ok'
+  },
+  true,
+  evicted,
+  () => Promise.resolve(), // no pause here
+)
+equal([answer, sends], ['ok', 2])
+```
+
 ## The door to an object
 
 A caller reaches an object only by fetch, through a stub its namespace hands out
@@ -674,6 +1069,11 @@ object), `/ceiling`, `/keys` or `/alarm` alone, without `sockets` and the
 | `freely(ctx.storage, observe?)`                         | A `driver` the ceiling counts and never refuses     |
 | `keys(ctx.storage)`                                     | The async key-value calls, counted by the ceiling   |
 | `profile(emit)`                                         | Aggregates cursor costs into bounded summaries      |
+| `job`, `jobs`                                           | Replayable work, run by a caller or the alarm       |
+| `queryMemory`, `queryJson`, `QueryPage`                 | Bounds the memory an object's reads hold            |
+| `plan`, `page`, `copied`, `arrived`, `ending`, `chunks` | Copy a database into another object                 |
+| `readCopy(driver, ask)`                                 | Answers one request of a copy                       |
+| `handoff(bucket, name)` (`/rewind`)                     | Pages of a rewind, kept outside the database        |
 | `bounded(ctx.storage, options?)`, `ceiling(options?)`   | Report a scan or a runaway, and stop the object     |
 | `stopped(error)`                                        | Whether a failure is a stop, here or across a stub  |
 | `Durable`, `Spec`, `Opened`, `State`                    | The object class and what makes one kind of object  |

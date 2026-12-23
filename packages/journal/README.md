@@ -297,6 +297,59 @@ deletion appears as `$delete`. A transaction that changed other entities
 includes only the requested entity's changes in this response. The low-level
 `history()` method instead returns transactions oldest first.
 
+`runs(host)` from `@yaks/journal/tools` is each tool as a function of its call
+and the graph. This example calls `history`, then `branch_merge` over a graph
+whose branches are a stand-in holding one change, so no branch files are needed:
+
+```ts
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { ddl, journal } from '@yaks/journal'
+import { logFor } from '@yaks/journal/graph'
+import { runs } from '@yaks/journal/tools'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    page: { component: true, properties: { title: { type: 'string' } } },
+  },
+}])
+let driver = open(':memory:')
+let store = storage(driver, vocab)
+store.install()
+for (let s of ddl(vocab)) driver.query(s)
+let host = { storage: { statements: statements(driver) }, vocab }
+let branches = {
+  list: async () => [{ id: 1 }],
+  changes: async () => [{
+    eid: 'p1',
+    comp: 'page',
+    fork: { title: 'Retro' },
+    branch: { title: 'Final' },
+    main: { title: 'Retro' },
+  }],
+}
+let g = graph({
+  storage: store,
+  vocab,
+  branches,
+  plugins: [journal(logFor(host), vocab)],
+})
+await g.apply([{ entity: { eid: 'p1' }, page: { title: 'Kickoff' } }])
+await g.apply([{ entity: { eid: 'p1' }, page: { title: 'Retro' } }])
+
+let tools = runs(host)
+let call = (args: object) => ({ entity: { eid: 'c1' }, call: { args } })
+let latest = await tools.history!(call({ entity: 'p1', limit: 1 }), g)
+equal(latest.map((b) => b.page), [{ title: 'Retro' }])
+
+await tools.branch_merge!(call({ id: 1 }), g)
+let [page] = await g.get(['p1'])
+equal(page.page, { title: 'Final' })
+```
+
 ## Attribution and versions
 
 Naming an aspect in the plugin's options turns its history to those aspects,
@@ -396,12 +449,76 @@ the graph's own file with its free pages. A store whose storage has no `measure`
 before it counted the changes is measured again. History is the journal's tables
 (`journal_*`) and each component's versions (`<comp>$versions`).
 
+A host runs the duty with the signal that stops it, and it looks again every
+hour. Without a signal, `service(host)` measures once:
+
+```ts
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { backed, ddl } from '@yaks/journal'
+import { service } from '@yaks/journal/service'
+import { journalDoc } from '@yaks/journal/vocab'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([journalDoc])
+let driver = open(':memory:')
+let store = storage(driver, vocab, { backed: backed(vocab) })
+store.install()
+for (let s of ddl(vocab)) driver.query(s)
+let g = graph({ storage: store, vocab })
+
+await service({
+  graph: g,
+  storage: { statements: statements(driver) },
+  vocab,
+})
+let rows = await g.read('.kept')
+equal(rows.length, 1)
+equal((rows[0].kept as { bytes: number }).bytes > 0, true)
+```
+
 The browsing app's sidebar offers the History page (`@yaks/journal/views`),
 which reads only those rows, a month of them, and counts nothing itself: what
 history keeps against the whole file, what it kept per change written and per
 day between measurements, the changes the journal held for each component beside
 what the component keeps in its own table and its versions, and every table,
 largest first. A component opens its page, which lists its recent writes.
+
+The same module draws one `_tx` row as when, who and what it wrote:
+
+```ts
+import { define, prepared } from '@yaks/render'
+import { plain, tree } from '@yaks/text'
+import { loadVocab } from '@yaks/vocab'
+import { journalDoc } from '@yaks/journal/vocab'
+import { destinations, inspectViews, views } from '@yaks/journal/views'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([journalDoc])
+let registry = await prepared(define([...views.renderers]))
+let shown = {
+  id: (b: { entity: { eid: string } }) => b.entity.eid,
+  kind: () => 'entity',
+  name: (eid: string) => eid,
+  when: (at: string) => `at ${at}`,
+  get: () => undefined,
+}
+let row = {
+  entity: { eid: 't1' },
+  _tx: { seq: 1, at: 'noon' },
+  doc: { title: 'Buy the cake' },
+}
+equal(
+  plain(tree(registry, row, 'Tile', vocab, shown)),
+  'at noon · doc: Buy the cake',
+)
+equal(destinations[0].view, 'History.Page')
+equal((await inspectViews()).some((v) => v.view == 'History.Page'), true)
+```
+
+`@yaks/journal/kept` reads the `kept` rows the page shows:
 
 ```ts
 import { changes, history, perChange } from '@yaks/journal/kept'

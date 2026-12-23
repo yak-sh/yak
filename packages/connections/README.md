@@ -32,13 +32,13 @@ first; `connect` and `resolve` act on the graph and vault they are given.
 ```ts
 import {
   connect,
-  connectionsDoc,
   disconnect,
   install,
   list,
   need,
   resolve,
 } from '@yaks/connections'
+import { connectionsDoc } from '@yaks/connections/vocab'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { provisionalDoc } from '@yaks/effects'
 import { graph } from '@yaks/graph'
@@ -111,6 +111,37 @@ unknown integration title falls back to its name. Neither the secret's key nor
 its value is drawn. The CLI composes these views for commands such as
 `yak connection list Alex`; browser hosts use the same views for tiles and
 connection pages.
+
+```ts
+import { integrationEid } from '@yaks/connections/identity'
+import { views } from '@yaks/connections/views'
+import { connectionsDoc } from '@yaks/connections/vocab'
+import { resolve } from '@yaks/render'
+import { secretsDoc } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let texts = {
+  entity: { eid: integrationEid('texts') },
+  integration: { name: 'texts', title: 'Texts' },
+}
+let connection = {
+  entity: { eid: 'c1' },
+  connection: { integration: 'texts', account: 'ann@example.com' },
+  secret: { name: 'connection:1', value: 'handle' },
+  answered: {},
+}
+// A host supplies its elements and reads; here an element is its text.
+let h = (_tag: unknown, _props: unknown, ...kids: unknown[]): string =>
+  kids.flat(Infinity).filter(Boolean).join('')
+let vocab = loadVocab([connectionsDoc, secretsDoc])
+let title = resolve(views, connection, 'Title', vocab)!
+let ctx = { get: () => texts }
+equal(
+  title.render(connection, h as never, ctx as never),
+  'Texts · ann@example.com · Connected',
+)
+```
 
 A host draws the page where a person connects and runs the OAuth callback with
 these verbs, and [@yaks/egress](../egress) swaps sentinels on the way out with
@@ -231,6 +262,24 @@ them.
   out through the link, which [@yaks/egress](../egress) counts on it as
   `calls{month, count}` and refuses past; none is no limit. Only the host sets
   it, never the app it caps.
+
+```ts
+import { accessOf, reasonFor } from '@yaks/connections/why'
+import { equal } from '@yaks/testing'
+
+let reason = reasonFor(
+  { does: 'Texts you each new recipe.' },
+  { app: 'Recipes', service: 'Texts' },
+)
+equal(reason.does, 'Texts you each new recipe.')
+equal(
+  reason.who,
+  'Someone who can sign in to the Texts account Recipes should use.',
+)
+equal(accessOf({ title: 'Texts', hosts: ['api.texts.example'] }, []), [
+  'An API key, sent only to api.texts.example',
+])
+```
 
 Every integration is an entity in the graph. The ones this package builds ship
 as seed data, one JSON file each, which a host installs into its graph at
@@ -387,6 +436,79 @@ connection an app uses through an integration, optionally by binding. With
 `each`, it is the one the owner holds. A host reads the space's ask with it
 before a person connects their own.
 
+A connected space connection is given to an app, its integration is listed, and
+a copy of the app asks for its own:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import {
+  attach,
+  carry,
+  connect,
+  type Ctx,
+  envOf,
+  need,
+  set,
+  using,
+} from '@yaks/connections'
+import { listing } from '@yaks/connections/integrations'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/platform',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let { graph, vault } = host
+let ctx: Ctx = { graph, vault }
+let kitchen = mint(), recipes = mint(), bakery = mint(), copy = mint()
+let [row] = await graph.apply(
+  await need(graph.read, {
+    owner: kitchen,
+    integration: 'texts',
+    hosts: ['api.texts.example'],
+  }),
+)
+let id = row.entity.eid
+await connect(ctx, id, { key: 'private-key' })
+
+await graph.apply(
+  await attach(graph.read, { owner: kitchen, app: recipes, connection: id }),
+)
+let used = await using(graph.read, { app: recipes, integration: 'texts' })
+equal(used?.entity.eid, id)
+// The app's code is handed a sentinel by binding, never the key.
+let env = await envOf(ctx, recipes)
+equal(Object.keys(env), ['TEXTS'])
+equal(env.TEXTS.includes('private-key'), false)
+
+await graph.apply(
+  await set(graph.read, {
+    owner: kitchen,
+    integration: 'texts',
+    tagline: 'Send a text message',
+    listed: true,
+  }),
+)
+let listed = await listing(graph.read, 'text message')
+equal(listed.map((i) => i.name), ['texts'])
+
+// The copy is asked for a connection of its own owner's, with no key.
+await graph.apply(
+  await carry(graph.read, { source: recipes, app: copy, owner: bakery }),
+)
+let asks = await using(graph.read, { app: copy, integration: 'texts' })
+equal((asks?.connection as { owner: string }).owner, bakery)
+await host.close()
+```
+
 `known(read, name)` is an integration by name, and `installed(read)` every built
 one a graph holds. `install(read)` returns the bundles that install the built
 integrations: each one missing, or held otherwise than its seed says, written
@@ -474,15 +596,94 @@ its vault, and the redirect):
   no other, following no redirect, and once more with a refreshed token when the
   service answers 401.
 
+A sign-in from the link to a call, the service standing in as a `fetch`:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import {
+  begin,
+  call,
+  connect,
+  credential,
+  type Ctx,
+  install,
+  need,
+  probe,
+  refresh,
+  registration,
+} from '@yaks/connections'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let { graph, vault } = host
+let calendar = {
+  name: 'calendar',
+  hosts: ['api.calendar.example'],
+  authorize: 'https://calendar.example/authorize',
+  token: 'https://calendar.example/token',
+  userinfo: 'https://api.calendar.example/me',
+  scopes: ['events'],
+  client: 'calendar',
+}
+await graph.apply([
+  ...await install(graph.read, [calendar]),
+  registration('calendar', { id: 'client-id', secret: 'client-secret' }),
+], { trusted: true })
+
+let issued = 0
+let service: typeof fetch = (input) =>
+  Promise.resolve(Response.json(
+    String(input instanceof Request ? input.url : input).endsWith('/token')
+      ? {
+        access_token: `token-${++issued}`,
+        refresh_token: 'renew',
+        expires_in: 3600,
+      }
+      : { email: 'ann@calendar.example' },
+  ))
+let redirect = 'https://kitchen.example/back'
+let ctx: Ctx = { graph, vault, redirect, fetch: service }
+let [row] = await graph.apply(
+  await need(graph.read, { owner: mint(), integration: 'calendar' }),
+)
+let id = row.entity.eid
+
+let { url, attempt } = await begin(ctx, id)
+// The person approves, and the service sends their browser back.
+let state = new URL(url).searchParams.get('state')
+await connect(ctx, id, {
+  attempt: attempt!,
+  callback: `${redirect}?code=approved&state=${state}`,
+})
+equal(await credential(ctx, id), 'token-1')
+let me = await call(ctx, id, new Request(calendar.userinfo))
+equal(await me.json(), { email: 'ann@calendar.example' })
+equal(await refresh(ctx, id, 'token-1'), 'token-2')
+equal((await probe(ctx, id))?.status, 200)
+await host.close()
+```
+
 `standing(connection, integration?)` computes how a connection stands from its
 credential and marks:
 
 ```ts
-import { standing } from '@yaks/connections'
+import { holds, probeOf, standing } from '@yaks/connections/answers'
 import { equal } from '@yaks/testing'
 
 let entity = { eid: 'c' }
 let secret = { name: 'connection:1', value: 'handle' }
+equal(holds({ entity, secret }), true)
+equal(probeOf({ check: 'GET https://api.example/me' })?.method, 'GET')
 equal(standing({ entity }).state, 'unconnected')
 equal(standing({ entity, secret }).state, 'untried')
 equal(
@@ -523,6 +724,106 @@ or the sign-in it asks for, and give that when the server takes longer than 300
 ms to answer again. The live answer replaces it, and changed settings or a
 changed credential retire it.
 
+A server that takes a key, from adding it to erasing what it left behind:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { hostKey, remoteCommands } from '@yaks/connections/mcp'
+import { retirement, retiring } from '@yaks/connections/mcp-retirement'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let mark = { component: true, type: 'object' as const, properties: {} }
+let host = await compose(
+  {
+    db: ':memory:',
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/provenance',
+      '@yaks/edge',
+      '@yaks/effects',
+      '@yaks/secrets',
+      '@yaks/mcp-client',
+      '@yaks/connections',
+    ],
+  },
+  ['graph'],
+  undefined,
+  // The host's own mark for what is in the trash.
+  { docs: [{ $defs: { trashed: mark } }] },
+)
+
+// A stand-in for a remote server that takes a key and has one tool.
+let server: typeof fetch = async (input, init) => {
+  let req = new Request(input, init)
+  if (new URL(req.url).pathname != '/mcp') {
+    return new Response(null, { status: 404 })
+  }
+  if (req.headers.get('authorization') != 'Bearer private-key') {
+    return new Response(null, { status: 401 })
+  }
+  if (req.method != 'POST') return new Response(null, { status: 405 })
+  let { id, method } = await req.json()
+  if (id == null) return new Response(null, { status: 202 })
+  let result = method == 'initialize'
+    ? {
+      protocolVersion: '2025-06-18',
+      capabilities: { tools: {} },
+      serverInfo: { name: 'Books', version: '1' },
+    }
+    : method == 'tools/list'
+    ? { tools: [{ name: 'find', inputSchema: { type: 'object' } }] }
+    : { content: [{ type: 'text', text: 'Dune' }] }
+  return Response.json({ jsonrpc: '2.0', id, result })
+}
+
+let person = mint()
+let ctx = {
+  graph: host.graph,
+  vault: host.vault,
+  redirect: 'https://kitchen.example/back',
+}
+let remote = remoteCommands(person, {
+  ...ctx,
+  signIn: 'https://kitchen.example/connections',
+  report: (e) => console.error(e),
+}, { fetch: server })
+
+let added = await remote.configure({
+  name: 'Books',
+  url: 'https://books.example/mcp',
+})
+equal(added.needs, 'key')
+await remote.give(added.server, 'private-key')
+let at = `mcp:${added.server}`
+equal((await remote.list()).map((c) => c.name), ['find'])
+equal((await remote.call(at, 'find', {})).text, 'Dune')
+equal((await remote.shown())[0].status, 'connected')
+equal(await hostKey(ctx, await remote.kept(), 'books.example'), {
+  key: 'private-key',
+  header: null,
+})
+
+await remote.set(added.server, { allow: [] })
+equal(await remote.list(), [])
+await remote.remove(added.server)
+equal((await remote.shown())[0].trashed, true)
+await remote.restore(added.server)
+
+// What erasing the server for good takes with it: its integration and the
+// person's connection to it.
+let [plan] = await retirement(host.graph, [{ id: added.server, owner: person }])
+equal(plan.rows.length, 2)
+equal(retiring([plan]).length, 3)
+await host.close()
+```
+
+`./mcp-retirement` is that last step, for a host that erases servers
+permanently. `retirement` plans which rows and vault entries a server leaves,
+keeping a connection another app uses and an OAuth client another integration
+names, and `retiring` is the batch that deletes them and records the
+`mcp_retirement` the host's own effect erases the vault entries from.
+
 ## Sources of tools
 
 A person's sources of tools are named by address: `mcp:<server>`,
@@ -535,6 +836,69 @@ grant. A connection's own command is `request` (`requests` lists it), an HTTPS
 request to its integration's hosts with the credential added, answered without
 it. A chat integration's connection offers none: its bot is read through its
 platform (@yaks/chat's `Api`), only in the servers it serves.
+
+```ts
+import { compose } from '@yaks/cli/host'
+import {
+  connect,
+  type Ctx,
+  grant,
+  grantable,
+  granted,
+  need,
+  request,
+  requests,
+  revoke,
+} from '@yaks/connections'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let { graph, vault } = host
+let ctx: Ctx = {
+  graph,
+  vault,
+  fetch: () => Promise.resolve(Response.json({ sent: true })),
+}
+let ann = mint(), app = mint()
+let [row] = await graph.apply(
+  await need(graph.read, {
+    owner: ann,
+    integration: 'texts',
+    hosts: ['api.texts.example'],
+  }),
+)
+await connect(ctx, row.entity.eid, { key: 'private-key' })
+let at = `connection:${row.entity.eid}`
+equal((await requests(graph.read, [ann])).map((c) => [c.at, c.name]), [
+  [at, 'request'],
+])
+let answer = await request(ctx, {
+  at,
+  owners: [ann],
+  name: 'request',
+  args: { url: 'https://api.texts.example/messages', method: 'post' },
+})
+equal(answer.value.body, '{"sent":true}')
+
+equal((await grantable(graph.read, ann, 'connection:')).map((g) => g.about), [
+  'requests to api.texts.example',
+])
+await graph.apply(await grant(graph.read, { app, person: ann, at }))
+equal(await granted(graph.read, { app, person: ann, at }), true)
+await graph.apply(revoke({ app, at }))
+equal(await granted(graph.read, { app, person: ann, at }), false)
+await host.close()
+```
 
 ## Brokers
 
@@ -606,6 +970,78 @@ the broker confirms it.
 - `signsInWith(vault, read, i)` is what `connectable` is asked with: the broker
   once its key is kept, else the OAuth client.
 
+A brokered sign-in, with a `fetch` standing in for Nango's API:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import {
+  begin,
+  brokerKey,
+  credential,
+  type Ctx,
+  install,
+  need,
+  settle,
+} from '@yaks/connections'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let { graph, vault } = host
+let mail = {
+  name: 'mail',
+  hosts: ['api.mail.example'],
+  broker: { name: 'nango', integration: 'google-mail' },
+}
+await graph.apply([
+  ...await install(graph.read, [mail]),
+  brokerKey('nango', 'test-key'),
+], { trusted: true })
+
+let tags: unknown
+let nango: typeof fetch = (input, init) => {
+  let { pathname } = new URL(String(input))
+  return Promise.resolve(Response.json(
+    pathname == '/connect/sessions'
+      ? (tags = JSON.parse(String(init?.body)).tags, {
+        data: { connect_link: 'https://connect.example/session' },
+      })
+      : pathname == '/connections'
+      ? {
+        connections: [{
+          connection_id: 'n1',
+          provider_config_key: 'google-mail',
+          tags,
+        }],
+      }
+      : {
+        credentials: { access_token: 'brokered-token' },
+        connection_config: { email: 'ann@example.com' },
+      },
+  ))
+}
+let ctx: Ctx = { graph, vault, fetch: nango }
+let [row] = await graph.apply(
+  await need(graph.read, { owner: mint(), integration: 'mail' }),
+)
+let id = row.entity.eid
+let { url } = await begin(ctx, id, false, 'ann@example.com')
+equal(url, 'https://connect.example/session')
+// Once the person has signed in there, a read settles the connection.
+await settle(ctx, id)
+equal(await credential(ctx, id), 'brokered-token')
+await host.close()
+```
+
 Changing an integration's `broker`, or removing it, sends only new connections
 another way. Each connection keeps working through the broker it was made
 through, until its person signs in again.
@@ -660,24 +1096,39 @@ out.
   answer a missing logo with its web app's page). Only a body `isSvg` holds is a
   logo; a service with none wears `initialLogo(title)`.
 
-`find(offers, words)` is the search over those offers:
+A broker's listings merged with what is built, searched, and one adopted:
 
 ```ts
-import { find, type Offer } from '@yaks/connections'
+import {
+  adopted,
+  catalogue,
+  find,
+  kinds,
+  type Listing,
+} from '@yaks/connections'
 import { equal } from '@yaks/testing'
 
-let offer = (name: string, title: string, categories: string[]): Offer => ({
+let listed = (
+  name: string,
+  title: string,
+  categories: string[],
+): Listing => ({
   name,
   title,
+  logo: `https://logos.example/${name}.svg`,
   categories,
-  hosts: [],
+  hosts: [`api.${name}.example`],
+  connects: 'signin',
 })
-let offers = [
-  offer('slack', 'Slack', ['communication']),
-  offer('gmail', 'Gmail', ['email']),
-]
+let offers = catalogue([], [
+  listed('slack', 'Slack', ['communication']),
+  listed('gmail', 'Gmail', ['email']),
+], 'nango')
 equal(find(offers, 'mail').map((o) => o.name), ['gmail'])
 equal(find(offers, 'sla').map((o) => o.name), ['slack'])
+equal(kinds(offers).length, 2)
+let slack = adopted(find(offers, 'slack')[0], '<svg/>')
+equal([slack.built, slack.broker?.integration], [true, 'slack'])
 ```
 
 ## Hosting it
@@ -696,6 +1147,39 @@ composes this package also composes @yaks/secrets over its vault, the plugin and
 its effect, which seals each credential once the write commits and drops it when
 the connection is deleted, and @yaks/edge, which derives each `uses` link's id.
 
+```ts
+import { compose } from '@yaks/cli/host'
+import { reply, through } from '@yaks/connections/graph'
+import { integrationEid } from '@yaks/connections/identity'
+import { runs } from '@yaks/connections/tools'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let args = {
+  owner: mint(),
+  integration: 'texts',
+  hosts: ['api.texts.example'],
+}
+let call = { entity: { eid: mint() }, call: { args } }
+let asked = await runs().connection_need(call, host.graph)
+let [connection] = await host.graph.apply(asked as never)
+// What is read beside a connection: the integration it goes through.
+let about = await through(host.graph.read, [connection])
+equal(about.map((b) => b.entity.eid), [integrationEid('texts')])
+equal(await reply(host)(call, [connection]), about)
+await host.close()
+```
+
 ## A key asked of a person
 
 An agent that needs a key only a person can get asks with `connection_need`: the
@@ -713,6 +1197,63 @@ The key never enters the task, a comment, or an agent's context.
 3. A key that works is handed to each keeper `keep` names, and every open task
    that `asks` for the connection is completed. A keeper that cannot keep it
    fails the run, which the pool retries and reports, and the task stays open.
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { need } from '@yaks/connections'
+import { effects } from '@yaks/connections/effects'
+import { KEY } from '@yaks/connections/form'
+import { pasted } from '@yaks/connections/paste'
+import { mint } from '@yaks/graph'
+import { line } from '@yaks/query'
+import { equal } from '@yaks/testing'
+
+let mark = { component: true, type: 'object' as const, properties: {} }
+let host = await compose(
+  {
+    db: ':memory:',
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/edge',
+      '@yaks/effects',
+      '@yaks/secrets',
+      '@yaks/connections',
+    ],
+  },
+  ['graph'],
+  undefined,
+  { docs: [{ $defs: { task: mark } }] },
+)
+let { graph, vault } = host
+let task = mint()
+await graph.apply([{ entity: { eid: task }, task: {} }])
+let [connection] = await graph.apply(
+  await need(graph.read, {
+    owner: mint(),
+    task,
+    integration: 'builds',
+    hosts: ['api.builds.example'],
+    check: 'GET https://api.builds.example/verify',
+  }),
+)
+// What the page writes when the person pastes the key.
+await graph.apply([pasted(connection, 'builds', [KEY], { key: 'private-key' })])
+
+// The effect a process working effects runs once the key is sealed.
+let service: typeof fetch = () => Promise.resolve(Response.json({}))
+await effects({ graph, vault, fetch: service }).connection_given(
+  {
+    kind: 'removed',
+    name: 'provisional',
+    entity: { eid: connection.entity.eid },
+  },
+  undefined as never,
+  (bundles) => graph.apply(bundles),
+)
+let [done] = await graph.read(line`.entity.eid=${task}&*`)
+equal(!!done.completed, true)
+await host.close()
+```
 
 `@yaks/connections/form` is the one box a key is pasted in: `keyBox` (plain
 markup, which yaks.app's pages draw) and `givenOf`, which reads it back, and
@@ -752,12 +1293,54 @@ record as `website_session`; it is not the OAuth bearer.
 and their types for hosts that supply terminal sign-in. The masked line reader
 is `@yaks/cli/hidden`'s.
 
-```ts ignore
-// A host supplies its graph and vault and may discover integrations in prepare.
-import { authorize } from '@yaks/connections'
+A terminal stand-in shows the whole exchange: it reads the link the command says
+and pastes back the return URL.
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { authorize, install } from '@yaks/connections'
 import { authorizeCLI } from '@yaks/connections/authorize-cli'
-let auth = authorize({ graph, vault, owner })
-console.log(await authorizeCLI(auth, 'openai'))
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let { graph, vault } = host
+await graph.apply(
+  await install(graph.read, [{
+    name: 'calendar',
+    hosts: ['api.calendar.example'],
+    authorize: 'https://calendar.example/authorize',
+    token: 'https://calendar.example/token',
+    client_id: 'public-client',
+  }]),
+  { trusted: true },
+)
+let auth = authorize({ graph, vault, owner: mint() }, {
+  fetch: () => Promise.resolve(Response.json({ access_token: 'token' })),
+})
+let link = ''
+let io = {
+  say: (text: string) => {
+    link ||= text.match(/https:\S+/)?.[0] ?? ''
+  },
+  hidden: () => {
+    let state = new URL(link).searchParams.get('state')
+    return Promise.resolve(
+      `http://localhost:8765/oauth/callback?code=approved&state=${state}`,
+    )
+  },
+}
+equal(await authorizeCLI(auth, 'calendar', io), 'calendar connected.')
+await host.close()
 ```
 
 ### yaks.app
@@ -785,6 +1368,28 @@ text. Browser sign-ins hold only OAuth tokens. `--as` is never required; it only
 reaches another account. The terminal-only `./yaks-app` subpath owns MCP
 discovery. A supplied website session in its `yaksApp` host seam is for
 migrating held sign-ins, not a command-line option.
+
+`botSession` is the sign-in by code on its own, the site standing in here:
+
+```ts
+import { botSession } from '@yaks/connections/yaks-app'
+import { equal } from '@yaks/testing'
+
+let cookie = (value: string) => ({ 'set-cookie': `yak_session=${value}` })
+let site: typeof fetch = (input) =>
+  Promise.resolve(
+    String(input).endsWith('/login')
+      ? new Response('code sent', { headers: cookie('asking') })
+      : new Response(null, { status: 303, headers: cookie('website') }),
+  )
+let session = await botSession(
+  { read: () => [] },
+  'https://yaks.app',
+  'probe@bot.yak.sh',
+  { fetch: site, code: () => Promise.resolve('123456') },
+)
+equal(session, 'website')
+```
 
 A pasted agent grant uses the same connection door, with masked input:
 
@@ -837,6 +1442,41 @@ yak secret remove WEATHER_KEY --app ada/notes
 named, and never a value. `remove` is `disconnect`: the connection goes to the
 trash and can be restored. `--as <account>` names which account `set` replaces
 or `remove` disconnects.
+
+The same commands, run in process:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { commands } from '@yaks/connections/cli'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  person: mint(),
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/edge',
+    '@yaks/effects',
+    '@yaks/secrets',
+    '@yaks/connections',
+  ],
+}, ['graph'])
+let said: string[] = []
+let print = (text: string) => void said.push(text)
+let context = { out: print, note: print } as unknown as Parameters<
+  (typeof commands)[number]['run']
+>[2]
+let run = (name: string, args: Record<string, unknown> = {}) =>
+  commands.find((c) => c.name == name)!.run(args, host, context)
+
+await run('secret_set', { name: 'probe', value: 'sk-probe' })
+await run('secret_list')
+equal(said.at(-1), 'probe')
+await run('secret_remove', { name: 'probe' })
+equal(said.at(-1), "probe is no longer kept in this box's vault.")
+await host.close()
+```
 
 ## License
 

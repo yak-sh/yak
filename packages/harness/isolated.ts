@@ -17,6 +17,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
+import type { Workspace } from '@yaks/machine'
 import { machineTools } from '@yaks/machine/tools'
 import { processWorkspace } from '@yaks/machine/targets'
 import { checkpointed, patches, submitPatch } from './patch.ts'
@@ -325,7 +326,7 @@ let shared = async (root: string, at = ''): Promise<string[]> => {
 export let snapshot = (
   source: string,
   o: { setup?: Setup; env?: Record<string, string>; dir: string },
-) => {
+): { layers: (from: string) => Promise<Layer[]> } => {
   let ask = (args: string[]) => host('git', args, { cwd: source })
   // Makes `path` once: built in a staging directory beside it and renamed
   // into place, since another host process may be making the same one.
@@ -458,7 +459,18 @@ export let snapshot = (
  * would open a sandbox of its own, without the files the turn before wrote.
  * An input without `using` can resume a released run. Reserve its replacement
  * in the graph before provisioning so workers and retries share that sandbox. */
-export let sandboxed = (g: Graph, sandbox: SandboxProvider) => {
+/** What {@link sandboxed} answers: the sandbox a session works in. */
+export type Sandboxed = {
+  ref: (session: Eid) => Promise<SandboxRequest>
+  open: (
+    session: Eid,
+  ) => Promise<
+    { at: SandboxRequest; workspace: Workspace; root: string | undefined }
+  >
+  dispose: (at: SandboxRequest) => Promise<void>
+}
+
+export let sandboxed = (g: Graph, sandbox: SandboxProvider): Sandboxed => {
   let seed = async (session: Eid): Promise<Eid> => {
     let [asked] = await g.read(
       line`.entry.session=${session}&.using&!ask&.order=-entry.seq&.limit=1&.fields=entity.eid`,

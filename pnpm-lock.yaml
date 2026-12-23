@@ -2881,6 +2881,9 @@ importers:
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -2945,9 +2948,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/sandbox':
-        specifier: 0.2.43
-        version: link:../sandbox
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql

@@ -50,7 +50,7 @@ All exports are available from `@yaks/workerd`:
 | `workerUpgrade`, `Accepting`                    | Accept a Workers WebSocket and return the upgrade response  |
 | `forward`, `Namespace`, `Stub`                  | Forward a request to a named Durable Object                 |
 
-Six subpaths serve a Worker made from a config:
+These subpaths serve a Worker made from a config:
 
 | Subpath                 | Purpose                                                                                                                                                                                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,6 +62,9 @@ Six subpaths serve a Worker made from a config:
 | `@yaks/workerd/purge`   | `purge`, `Purger`, `purger`, `SPREAD`: purges by tag through one Durable Object that keeps the account's purge bucket, and how long one takes to reach every colo                                                                                                               |
 | `@yaks/workerd/defects` | `within`, `caught`, `defect`, `refusing`, `responding`: an invocation's failures reported where they are caught, into the tracker's `ERRORS` queue (@yaks/tracker/report), each once                                                                                            |
 | `@yaks/workerd/hops`    | `tallying`, `hop`, `recall`, `writing`: a request's round trips to stores, counted where they are made, and a read it already made answered again until it writes there                                                                                                         |
+| `@yaks/workerd/fetch`   | deadlines, resends and fallbacks for a call to a service binding                                                                                                                                                                                                                |
+| `@yaks/workerd/gzip`    | `gzipped`: an answer encoded as it streams                                                                                                                                                                                                                                      |
+| `@yaks/workerd/upgrade` | `workerUpgrade`, `headed`, `rehandshake`: WebSocket upgrade answers                                                                                                                                                                                                             |
 | `@yaks/workerd/waits`   | `waiting`, `watching`: what a request stands on now and what it waited on, so a stalled answer names where it stands                                                                                                                                                            |
 
 ## A Worker from a config
@@ -129,6 +132,42 @@ export default shop.default
 export let { Shop } = shop.classes
 ```
 
+A class is made at once and its code loads on its first call. `entry` is what
+each invocation passes through, and a `queue` or `email` handler is the
+Worker's:
+
+```ts
+import { compose } from '@yaks/workerd/compose'
+import { equal } from '@yaks/testing'
+
+class Till {
+  total() {
+    return 12
+  }
+}
+let seen: string[] = []
+let shop = compose({ plugins: ['shop'] }, {
+  shop: {
+    classes: {
+      Till: {
+        base: Object,
+        load: async () => () => new Till(),
+        methods: ['total'],
+        entered: true,
+      },
+    },
+    queue: () => async () => {},
+    entry: async () => (_env, name, run) => (seen.push(name), run()),
+  },
+})
+let till = new shop.classes.Till({}, {}) as Till
+equal(await till.total(), 12)
+await shop.default.queue!({}, {}, { waitUntil: () => {} })
+equal(seen, ['Till total', 'gateway queue'])
+```
+
+`deferred(base, load, methods)` makes one such class on its own.
+
 `written(config)` returns that module's text:
 
 ```ts
@@ -158,12 +197,61 @@ before any other plugin loads:
 }
 ```
 
+```ts
+import { compose, VERSION } from '@yaks/workerd'
+import * as deploy from '@yaks/workerd/worker'
+import { equal } from '@yaks/testing'
+
+let shop = compose({
+  plugins: [{
+    use: '@yaks/workerd',
+    with: { name: 'shop', version: { binding: 'CF_VERSION_METADATA' } },
+  }],
+}, { '@yaks/workerd': deploy })
+let res = await shop.default.fetch(
+  new Request('https://shop.example' + VERSION),
+  { CF_VERSION_METADATA: { id: 'v7' } },
+)
+equal(await res.json(), { shop: 'v7' })
+```
+
 ## Worker entrypoint
 
-This example assumes `shop.ts` initializes a graph from the Worker's bindings
-and verifies a token, returning an actor or `null`:
+`worker({ api })` builds the handler from the bindings on the first request:
+
+```ts
+import { worker } from '@yaks/workerd'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab({
+  $defs: {
+    book: { component: true, properties: { title: { type: 'string' } } },
+  },
+})
+let builds = 0
+let shop = worker({
+  api: () => (builds++, { graph: graph({ storage: ram(vocab), vocab }) }),
+})
+let env = {}
+let ask = (path: string, init?: RequestInit) =>
+  shop.fetch(new Request('https://shop.example' + path, init), env)
+
+await ask('/apply', {
+  method: 'POST',
+  body: JSON.stringify([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }]),
+})
+let [book] = await (await ask('/query?q=.book')).json()
+equal([book.book, builds], [{ title: 'Dune' }, 1])
+```
+
+This assumes `shop.ts` initializes a graph from the Worker's bindings and
+verifies a token, returning an actor or `null`:
 
 ```ts ignore
+// shop.ts is the application's own, so this does not run here.
 import { door, worker } from '@yaks/workerd'
 import { memberFor, shopGraph } from './shop.ts'
 
@@ -265,11 +353,26 @@ equal(bearer(request), 't')
 `worker()` supplies `workerUpgrade` unless the API options include another
 `upgrade`. When building a handler directly, pass it explicitly:
 
-```ts ignore
-import { api } from '@yaks/api'
-import { workerUpgrade } from '@yaks/workerd'
+`WebSocketPair` exists only in the Workers runtime, so this puts a stand-in on
+the global object:
 
-let handler = api({ graph, authenticate, upgrade: workerUpgrade })
+```ts
+import { workerUpgrade } from '@yaks/workerd/upgrade'
+import { equal } from '@yaks/testing'
+import { installPair, made } from './testing.ts'
+
+let remove = installPair()
+try {
+  let { socket, response } = workerUpgrade(
+    new Request('https://shop.example/ws', {
+      headers: { upgrade: 'websocket' },
+    }),
+  )
+  equal([response.status, socket == made[0][1]], [101, true])
+  equal(made[0][1].accepted, true)
+} finally {
+  remove()
+}
 ```
 
 It creates a `WebSocketPair`, accepts the server half, and returns
@@ -396,9 +499,57 @@ equal(drawn, 1)
 
 `storedBytes` does the same for immutable bytes under a key. `kept` keeps an
 origin's last whole answer and serves it when the origin has not answered in
-time. `through` asks an entrypoint behind Cloudflare's cache and falls back to
+time:
+
+```ts
+import { kept } from '@yaks/workerd/cache'
+import { equal } from '@yaks/testing'
+
+let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+let cache = {
+  match: async (req: Request) => shelf.get(req.url)?.clone(),
+  put: async (req: Request, res: Response) => void shelf.set(req.url, res),
+}
+let key = new Request('https://kept.invalid/books')
+let keeping = {
+  wait: 10,
+  hold: (work: Promise<void>) => void held.push(work),
+  failed: console.error,
+}
+await kept(cache, key, async () => new Response('rows'), keeping)
+await Promise.all(held)
+let paused = (signal: AbortSignal) =>
+  new Promise<Response>((_, fail) => signal.onabort = () => fail(signal.reason))
+equal(await (await kept(cache, key, paused, keeping)).text(), 'rows')
+```
+
+`through` asks an entrypoint behind Cloudflare's cache and falls back to
 answering in-process, `hit` says whether the cache answered, and `purging` is
-the `purge(tags)` that such an entrypoint answers.
+the `purge(tags)` that such an entrypoint answers:
+
+```ts
+import { hit, purging, through } from '@yaks/workerd/cache'
+import { equal } from '@yaks/testing'
+
+let cache = {
+  fetch: async () =>
+    new Response('kept', { headers: { 'cf-cache-status': 'HIT' } }),
+}
+let draw = async () => new Response('drawn')
+let asked = new Request('https://files.invalid/app/style.css')
+equal(hit(await through(cache, asked, draw)), true)
+equal(await (await through(undefined, asked, draw)).text(), 'drawn')
+
+let purged: string[] = []
+let purge = purging({
+  purge: async ({ tags }) => {
+    purged.push(...tags)
+    return { success: true, errors: [] }
+  },
+})
+await purge(['app:a'])
+equal(purged, ['app:a'])
+```
 
 `@yaks/workerd/purge` sends purges through one Durable Object, `Purger`, which
 keeps the account's purge allowance. `purger(site)` sends one purge at a time
@@ -421,6 +572,73 @@ let purge = purger({
 })
 await purge(['app:a'])
 equal(sent, [['app:a']])
+```
+
+## Calling another Worker
+
+`@yaks/workerd/fetch` bounds a call to a service binding (`Bound`). A call can
+be lost without answering or throwing: `resending` sends an unanswered read once
+more, `hedged` adds a second send after a grace period, and `retrying` sends
+again while the runtime refuses the read. `answerBy` and `before` end a wait at
+a deadline, `readWithFallback` gives a primary read a head start over a
+fallback, and `budgeted` and `timeLeft` tell the next hop how long its caller
+still waits. A write or an upgrade is sent once.
+
+```ts
+import {
+  answerBy,
+  budgeted,
+  readable,
+  resending,
+  timeLeft,
+} from '@yaks/workerd/fetch'
+import { clock } from '@yaks/testing'
+import { equal } from '@yaks/testing'
+
+let time = clock(), sends = 0, left: number | undefined
+let service = {
+  fetch: (req: Request) => {
+    left = timeLeft(req)
+    // The first send is lost: it never answers.
+    return ++sends == 1
+      ? new Promise<Response>(() => {})
+      : Promise.resolve(new Response('books'))
+  },
+}
+let read = new Request('https://shop.example/list')
+let answer = resending(budgeted(service, 30_000, time), read, time)
+await time.advance(5000)
+equal([await (await answer).text(), sends, left], ['books', 2, 25_000])
+equal(readable(new Request(read, { method: 'POST' })), false)
+
+let slow = answerBy(
+  () => new Promise<Response>(() => {}),
+  1000,
+  (elapsed) => new Response(`gave up after ${elapsed} ms`, { status: 504 }),
+  time,
+)
+await time.advance(1000)
+equal(await (await slow).text(), 'gave up after 1000 ms')
+```
+
+## Compression
+
+`gzipped(request, response)` from `@yaks/workerd/gzip` encodes an answer as it
+streams, when the request accepts gzip:
+
+```ts
+import { gzipped } from '@yaks/workerd/gzip'
+import { equal } from '@yaks/testing'
+
+let res = gzipped(
+  new Request('https://shop.example', {
+    headers: { 'accept-encoding': 'gzip' },
+  }),
+  new Response('books '.repeat(100)),
+)
+equal(res.headers.get('content-encoding'), 'gzip')
+let plain = res.body!.pipeThrough(new DecompressionStream('gzip'))
+equal(await new Response(plain).text(), 'books '.repeat(100))
 ```
 
 ## Counting and timing a request

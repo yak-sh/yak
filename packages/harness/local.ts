@@ -35,6 +35,7 @@ import { kindsIndex } from '@yaks/vocab/runtime'
 
 export { type Harness, hosted } from './store.ts'
 export { graphTools, harnessTools } from './tools.ts'
+export { artifactTools } from './artifact_tools.ts'
 
 // A Harness must be passed under `h`, never spread into the options. Explicit
 // exclusions also catch spreads, which TypeScript's excess-property check skips.

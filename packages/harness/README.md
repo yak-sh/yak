@@ -47,7 +47,7 @@ vocabulary it uses: `@yaks/session`, `@yaks/tools`, `@yaks/context`,
 `@yaks/process`, `@yaks/secrets`, `@yaks/key`, `@yaks/alias`,
 `@yaks/connections`, `@yaks/mcp-client`, `@yaks/git`, `@yaks/effects`, and the
 work (`@yaks/doc`, `@yaks/edge`, `@yaks/task`, `@yaks/project`). `PLUGINS` in
-`testing.ts` is such a list, in a config's order. Then:
+`@yaks/harness/testing` is such a list, in a config's order. Then:
 
 ```sh
 yak session new 'reply with the word pong'
@@ -136,7 +136,7 @@ and a runtime check.
 | Import                        | Main exports                                                                                                                           |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/harness`               | `agent`, `lend`, `begin`, `seed`, `sessionTitle`, `titleOf`, `defaultUsing`, `usingFor`, `HARNESS`, `selectedUsing`; web platform only |
-| `@yaks/harness/local`         | `local`, `here`, `hosted`, `harnessTools`, `graphTools`                                                                                |
+| `@yaks/harness/local`         | `local`, `here`, `hosted`, `harnessTools`, `graphTools`, `artifactTools`                                                               |
 | `@yaks/harness/default`       | `defaultUsing`, `usingFor`, `routing`, `pin`, `movedOn`, `HARNESS`, alone, for packages that request sessions                          |
 | `@yaks/harness/worn`          | `openedAs`, `personaOf`, `offeredTo`, `dropsFor`: what a transcript's persona gives it                                                 |
 | `@yaks/harness/skills`        | `skillItems`, `skillRead`                                                                                                              |
@@ -147,7 +147,7 @@ and a runtime check.
 | `@yaks/harness/effects`       | `effects`: handles `session_run`                                                                                                       |
 | `@yaks/harness/routes`        | `routes(host, options)`: model steps and whole turns answered for another host                                                         |
 | `@yaks/harness/cli`           | `commands`, `yak session tui`                                                                                                          |
-| `@yaks/harness/tui`           | `views`, a lone session or entry drawn as the terminal app, and `open`                                                                 |
+| `@yaks/harness/tui`           | `App`, `changes`, `views` (a lone session or entry drawn as the terminal app) and `open`                                               |
 
 - `agent()` lends a graph the session runner (@yaks/session `running`), works
   the runs its commits owe, and exposes session methods. Whatever touches a
@@ -170,13 +170,13 @@ and a runtime check.
 
 `agent()` needs only a graph, its effects, its vocabulary and the process
 working it. This example and the ones below use `harness()` from
-[`testing.ts`](./testing.ts), which composes a graph in memory:
+`@yaks/harness/testing`, which composes a graph in memory:
 
 ```ts
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -220,7 +220,7 @@ tools, and `local()` adds the skill loader to them:
 ```ts
 import { harnessTools } from '@yaks/harness/local'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let h = await harness()
 let names = harnessTools(h.g).map((tool) => tool.name)
@@ -238,7 +238,7 @@ A host's own tool is one more entry in `tools`. A result longer than
 import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let requests: Request[] = []
 let model: Model = (request) => {
@@ -323,7 +323,7 @@ import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { PENDING } from '@yaks/session'
 import { equal, until } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let requests: Request[] = []
 let model: Model = (request) => {
@@ -419,6 +419,40 @@ written before the program starts; `wait` and `stop` read its persisted exit, so
 they also work for processes that `watch()` adopted after a restart. `read` and
 `write` take a path from the session's directory unless it is rooted.
 
+`machineTools` takes any machine. This one is a stand-in that keeps its files in
+memory and has each command already ended:
+
+```ts
+import { machineTools } from '@yaks/harness/machine'
+import type { Machine } from '@yaks/machine'
+import { equal } from '@yaks/testing'
+
+let files = new Map<string, string>()
+let ran: (string | undefined)[] = []
+let machine: Machine = {
+  start: async (command, cwd) => {
+    ran.push(command, cwd)
+    return 'p1'
+  },
+  look: async () => ({ exit: { code: 0 } }),
+  tail: async () => ['hello'],
+  kill: async () => {},
+  read: async (path) => files.get(path)!,
+  write: async (path, body) => {
+    files.set(path, body)
+  },
+  stat: async () => [],
+}
+let tools = machineTools(machine, { cwd: () => '/workspace' })
+let run = async (name: string, args: Record<string, unknown>) =>
+  await tools.find((t) => t.name == name)!.run(args)
+await run('write', { path: 'note.txt', content: 'hi' })
+equal([...files.keys()], ['/workspace/note.txt'])
+equal(await run('read', { path: 'note.txt' }), 'hi')
+equal((await run('shell', { command: 'echo hello' })).includes('hello'), true)
+equal(ran, ['echo hello', '/workspace'])
+```
+
 ### File import, attachment and viewing
 
 The default tools include:
@@ -450,15 +484,14 @@ of inspected images. These tools currently inspect signatures rather than fully
 decoding images; animated GIF, SVG, remote URL import, and video are
 unsupported. Unknown imported files receive `application/octet-stream`.
 
-The model imports a PNG from the session's machine and then views it. The
-machine here is a stand-in that holds one file:
+The model imports a PNG from the session's machine, views it, and attaches it
+for the user. The machine here is a stand-in that holds one file:
 
 ```ts
-import { local } from '@yaks/harness/local'
+import { artifactTools, local } from '@yaks/harness/local'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { artifactTools } from './artifact_tools.ts'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let png = Uint8Array.from(
   atob(
@@ -486,6 +519,8 @@ let model: Model = (request) => {
       ? [call('artifact_import', { path: 'dot.png' })]
       : requests.length == 2
       ? [call('image_view', { artifact: imported! })]
+      : requests.length == 3
+      ? [call('artifact_attach', { artifact: imported! })]
       : [{ kind: 'assistant', text: 'a dot' }],
   })
 }
@@ -503,6 +538,10 @@ try {
   await a.idle(s)
   let seen = requests[2].items.find((item) => item.kind == 'image')!
   equal(seen.kind == 'image' && seen.bytes, png)
+  let attached = (await a.transcript(s)).flatMap((e) =>
+    e.attachment ? [(e.attachment as { audience: string }).audience] : []
+  )
+  equal(attached, ['model', 'user'])
 } finally {
   await a.close()
 }
@@ -556,7 +595,60 @@ with `image_view`. See
 [`image_view`](#file-import-attachment-and-viewing). Automatic blob cleanup and
 an image-editing tool are not implemented.
 
-For example, with `OPENAI_API_KEY` configured:
+Here a stand-in answers in place of the Responses API, with one generated image.
+The request offers both hosted tools, and the image is kept as an artifact and
+attached to the transcript:
+
+```ts
+import { artifactStore } from '@yaks/blob/identify'
+import { local } from '@yaks/harness/local'
+import { harness } from '@yaks/harness/testing'
+import { responses } from '@yaks/openai'
+import { equal } from '@yaks/testing'
+
+let png =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
+let offered: string[] = []
+let frames = [{
+  type: 'response.output_item.done',
+  item: {
+    type: 'image_generation_call',
+    id: 'ig_1',
+    status: 'completed',
+    result: png,
+  },
+}, {
+  type: 'response.completed',
+  response: { id: 'r1', status: 'completed', model: 'gpt-4.1' },
+}]
+let h = await harness()
+let model = responses({
+  credential: () => ({ token: 'example', base: 'https://api.openai.com/v1' }),
+  web: true,
+  images: { store: artifactStore(h.artifacts) },
+  fetch: async (_url, init) => {
+    let sent = JSON.parse(String(init?.body))
+    offered = sent.tools.map((t: { type: string }) => t.type)
+      .filter((type: string) => type != 'function')
+    let data = frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')
+    return new Response(data, {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  },
+})
+let a = await local({ h, model, name: 'gpt-4.1', tools: [] })
+try {
+  let s = await a.start('draw a garden')
+  await a.idle(s)
+  equal(offered.sort(), ['image_generation', 'web_search'])
+  equal((await a.transcript(s)).filter((e) => e.attachment).length, 1)
+  equal((await a.h.g.read('.artifact&*')).length, 1)
+} finally {
+  await a.close()
+}
+```
+
+Against the real API, with `OPENAI_API_KEY` configured:
 
 ```sh
 yak session new --model gpt-4.1 'Generate an image of a small garden'
@@ -584,7 +676,7 @@ one transcript, and each input reaches the model under its
 import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let last: Request | undefined
 let model: Model = (request) => {
@@ -627,7 +719,7 @@ import { link } from '@yaks/edge'
 import { offeredTo } from '@yaks/harness/worn'
 import { equal } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let h = await harness()
 let persona = crypto.randomUUID(), session = crypto.randomUUID()
@@ -661,7 +753,7 @@ execute scripts or start a fork from metadata.
 ```ts
 import { skillItems } from '@yaks/harness/skills'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let h = await harness()
 let session = crypto.randomUUID()
@@ -793,6 +885,86 @@ previous reply, a reply without a known completion says `unknown`, and an input
 without a sent time keeps its original prose. Passive notices are not stamped as
 a person's messages. Stored content and UI transcript text stay unchanged.
 
+### Running sessions in a `yak` host
+
+A host that lists `@yaks/harness` takes its tools from `@yaks/harness/tools`
+(`runs(host)`) and handles the `session_run` effect with
+`@yaks/harness/effects`. Here the host is composed in memory, and a stand-in
+answers in place of the provider's API:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { identityEid } from '@yaks/graph'
+import { seed } from '@yaks/harness'
+import { HARNESS } from '@yaks/harness/default'
+import { effects } from '@yaks/harness/effects'
+import { at } from '@yaks/harness/testing'
+import { runs } from '@yaks/harness/tools'
+import { equal } from '@yaks/testing'
+
+// The config's own harness effects are left out, to lend ours a stand-in.
+let config = at()
+config.plugins = config.plugins!.map((p) =>
+  p == '@yaks/harness' ? { use: p, facets: ['vocab', 'graph'] } : p
+)
+let host = await compose(config, ['graph', 'effects'])
+let frames = [{
+  type: 'response.output_item.done',
+  item: {
+    type: 'message',
+    content: [{ type: 'output_text', text: 'pong' }],
+  },
+}, {
+  type: 'response.completed',
+  response: { id: 'r1', status: 'completed', model: 'example' },
+}]
+let api: typeof fetch = async (url) => {
+  if (String(url).endsWith('/models')) {
+    return Response.json({ data: [{ id: 'example' }] })
+  }
+  if (String(url).endsWith('.md')) return new Response('', { status: 404 })
+  return new Response(
+    frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  )
+}
+host.fx.handle(effects(host, {
+  env: (name) => name == 'OPENAI_API_KEY' ? 'example-key' : undefined,
+  http: { fetch: api },
+}))
+await host.graph.apply([
+  ...seed({ provider: 'openai', model: 'example' }),
+  {
+    entity: { eid: HARNESS },
+    using: {
+      provider: identityEid('provider', ['openai']),
+      model: identityEid('model', ['example']),
+    },
+  },
+], { trusted: true })
+
+let tools = runs(host)
+let call = (args: Record<string, unknown>) => ({
+  entity: { eid: crypto.randomUUID() },
+  call: { args },
+})
+let work = host.fx.work(host.graph, host.stopping)
+try {
+  // `session new` writes the input and waits for the reply the effect writes.
+  let [reply] = await tools.session_new!(
+    call({ prompt: 'reply with the word pong' }),
+    host.graph,
+  )
+  equal(reply.content, { body: 'pong' })
+  let listed = await tools.session_list!(call({}), host.graph)
+  equal(listed.filter((b) => b.session).length, 1)
+} finally {
+  host.stop()
+  await host.close()
+  await work
+}
+```
+
 ## Child sessions
 
 The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
@@ -852,7 +1024,7 @@ Fork/spawn calls themselves are idempotent by call id.
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -861,12 +1033,11 @@ let model: Model = (request) =>
     items: [{ kind: 'assistant', text: 'ok' }],
   })
 let { g, fx, vocab, me, close } = await harness()
+let reported: unknown[] = []
 let a = agent({
-  h: { g, fx, vocab, me },
+  h: { g, fx, vocab, me, report: (error) => void reported.push(error) },
   model,
   release: close,
-  // The child leaves its task open, which is reported.
-  report: () => {},
 })
 try {
   let parent = await a.start('plan the release')
@@ -875,8 +1046,67 @@ try {
   await a.idle(child)
   await a.idle(parent)
   equal((await a.children(parent)).map((b) => b.entity.eid), [child])
-  let [row] = await g.get([task], ['doc'])
+  let [row] = await g.get([task], ['doc', 'claim'])
   equal((row.doc as { title: string }).title, 'Write the changelog')
+  // The child never finished its task: see Unfinished claims, below.
+  equal([row.claim, reported.length], [undefined, 1])
+} finally {
+  await a.close()
+}
+```
+
+The model starts children itself with `spawn` and `fork`. Each child's report
+comes back into the parent's transcript:
+
+```ts
+import { agent } from '@yaks/harness'
+import { harness } from '@yaks/harness/testing'
+import type { Model } from '@yaks/model'
+import { sessionTools } from '@yaks/session'
+import { equal, until } from '@yaks/testing'
+
+let call = (name: string, args: Record<string, string>) => ({
+  kind: 'call' as const,
+  id: name,
+  name,
+  args: JSON.stringify(args),
+})
+let say = (text: string) => ({ kind: 'assistant' as const, text })
+let model: Model = (request) => {
+  let asked = request.items.findLast((item) => item.kind == 'user')
+  let said = asked?.kind == 'user' ? asked.text : ''
+  return Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: said.endsWith('count the files')
+      ? [say('three files')]
+      : said.endsWith('check the changelog')
+      ? [say('changelog is current')]
+      : request.items.some((item) => item.kind == 'call')
+      ? [say('noted')]
+      : [
+        call('spawn', { prompt: 'count the files' }),
+        call('fork', { prompt: 'check the changelog' }),
+      ],
+  })
+}
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  tools: sessionTools(g),
+  release: close,
+})
+try {
+  let parent = await a.start('survey the repository')
+  let heard = async () => {
+    let said = JSON.stringify(await a.transcript(parent))
+    return said.includes('three files') &&
+      said.includes('changelog is current')
+  }
+  await until(heard)
+  await a.idle(parent)
+  equal((await a.children(parent)).length, 2)
 } finally {
   await a.close()
 }
@@ -976,7 +1206,7 @@ See [workspace tools](../machine/README.md#workspace-tools-and-session-defaults)
 and [sandbox lifecycle](../sandbox/README.md).
 
 A file tool reads from the session's home unless a call names another workspace.
-`attachedWorkspace` from [`testing.ts`](./testing.ts) lends one directory:
+`attachedWorkspace` from `@yaks/harness/testing` lends one directory:
 
 ```ts
 import * as fs from '@yaks/file/io'
@@ -984,7 +1214,7 @@ import { agent } from '@yaks/harness'
 import { harnessTools } from '@yaks/harness/local'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { attachedWorkspace, harness } from './testing.ts'
+import { attachedWorkspace, harness } from '@yaks/harness/testing'
 
 let asked = 0
 let model: Model = (request) =>
@@ -1086,7 +1316,7 @@ import { identityEid } from '@yaks/graph'
 import { seed } from '@yaks/harness'
 import { defaultUsing, HARNESS, pin } from '@yaks/harness/default'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let h = await harness()
 let provider = identityEid('provider', ['claude'])
@@ -1356,8 +1586,8 @@ provider it has the machine tools and `submit_patch` too:
 import type { SandboxProvider } from '@yaks/sandbox'
 import type { Runner } from '@yaks/session'
 import { equal } from '@yaks/testing'
-import { exposed, isolate } from './isolated.ts'
-import { harness } from './testing.ts'
+import { exposed, isolate } from '@yaks/harness/isolated'
+import { harness } from '@yaks/harness/testing'
 
 let h = await harness()
 let project = crypto.randomUUID()
@@ -1436,16 +1666,16 @@ changes display/navigation only; completion messages and child transcripts
 remain available. Failed and stopped children remain visible.
 
 `yak session tui` runs the app in a terminal. This draws the same `App`
-([`app.ts`](./app.ts)) on the fake terminal in [`testing.ts`](./testing.ts),
-types a message and reads the reply off the screen:
+([`app.ts`](./app.ts)) on the fake terminal of `@yaks/harness/testing`, types a
+message and reads the reply off the screen:
 
 ```ts
 import { local } from '@yaks/harness/local'
 import type { Model } from '@yaks/model'
 import { until } from '@yaks/testing'
 import { createElement } from 'react'
-import { App, changes } from './app.ts'
-import { harness, mount } from './testing.ts'
+import { App, changes } from '@yaks/harness/tui'
+import { harness, mount } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -1729,7 +1959,7 @@ action.
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -1829,7 +2059,7 @@ server with `graph_apply` (or ask an agent to add it):
 ```ts
 import { local } from '@yaks/harness/local'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let a = await local({ h: await harness(), tools: [] })
 try {
@@ -1954,6 +2184,19 @@ composes the graph its command's config names, for the graph role, and lends it
 the runner itself. Importing the facets does not run a session, open a database,
 or start a server.
 
+`@yaks/harness/cli` adds the one `yak` command that is not a tool call,
+`yak session tui`:
+
+```ts
+import { commands } from '@yaks/harness/cli'
+import { docs } from '@yaks/harness/vocab'
+import { equal } from '@yaks/testing'
+
+let declared = docs.flatMap((doc) => Object.keys(doc.$defs ?? {}))
+equal(['home', 'session_new'].every((name) => declared.includes(name)), true)
+equal(commands.map((c) => `${c.noun} ${c.verb}`), ['session tui'])
+```
+
 `session_new` and `session_send` are offered through MCP and the command line.
 Pass `wait: false` to either tool to return the session immediately; the runner
 continues independently. For example, `session_new` with
@@ -1994,7 +2237,7 @@ import { agent } from '@yaks/harness'
 import { conversations } from '@yaks/harness/conversations'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from './testing.ts'
+import { harness } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -2095,7 +2338,7 @@ import { routes } from '@yaks/harness/routes'
 import type { Model } from '@yaks/model'
 import { forwarding } from '@yaks/model/step'
 import { equal } from '@yaks/testing'
-import { at } from './testing.ts'
+import { at } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -2175,7 +2418,7 @@ import { routes } from '@yaks/harness/routes'
 import type { Model } from '@yaks/model'
 import { forwarding, TURN } from '@yaks/model/step'
 import { equal } from '@yaks/testing'
-import { at } from './testing.ts'
+import { at } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({

@@ -94,21 +94,37 @@ exits. Choose a persistent storage adapter and an authentication policy for an
 application that needs them.
 
 The HTTP handler answers every request passed to it; it does not select a path.
-To mount it beside the graph's HTTP API.
+To mount it beside the graph's HTTP API, choose the handler by path:
 
-It opens a network port and imports an application module, so it does not run
-here:
-
-```ts ignore
+```ts
 import { api } from '@yaks/api'
 import { mcp } from '@yaks/mcp'
-import { authenticate, graph } from './shop.ts'
-
-let http = api({ graph, authenticate })
-let agents = mcp({ graph, authenticate })
-Deno.serve((request) =>
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let authenticate = () => ({ by: 'ada' })
+let http = api({ graph: shop, authenticate })
+let agents = mcp({ graph: shop, authenticate })
+// `Deno.serve(serve)` serves both.
+let serve = (request: Request) =>
   new URL(request.url).pathname == '/mcp' ? agents(request) : http(request)
-)
+
+await shop.apply([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }])
+let rows = await serve(new Request('http://shop.test/query?q=.book'))
+equal((await rows.json())[0].book.title, 'Dune')
+equal((await serve(new Request('http://shop.test/mcp'))).status, 405)
 ```
 
 ## The `/mcp` route
@@ -123,6 +139,47 @@ The generic tier is restated for this transport (`core: true`), which adds what
 only a server knows: the search it ranks with. The host's copies of that tier
 (@yaks/graph `tier`, the form a command line reads) are dropped from the list
 the route is handed, so each generic tool is listed once.
+
+```ts
+import { PATH, routes } from '@yaks/mcp/routes'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let [route] = routes({
+  graph: shop,
+  config: { name: 'shop' },
+  tools: [],
+  who: () => null,
+})
+equal([route.method, route.path], ['*', PATH])
+
+let post = (method: string, params?: unknown, headers = {}) =>
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+let hello = await route.handle(
+  post('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'agent', version: '1' },
+  }),
+)
+equal((await hello.json()).result.serverInfo.name, 'shop')
+```
 
 ## File arguments
 
@@ -145,14 +202,77 @@ and replaces the old field with the file argument.
 For an HTTP handler built with `mcp()`, pass the authenticated blob request
 handler as `blobs`. An in-process `server()` can supply its own `file` resolver.
 
+A composed host takes an upload and passes the tool its address:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { argsOf, type NamedTool } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let attach: NamedTool = {
+  name: 'attach',
+  description: 'Attach a photo.',
+  readOnly: true,
+  inputSchema: {
+    type: 'object',
+    required: ['photo'],
+    properties: { photo: { type: 'string', file: true } },
+  },
+  run: (call) => [{
+    entity: { eid: '$out' },
+    content: { body: String(argsOf(call).photo) },
+    output: { source: call.entity.eid },
+  }],
+}
+let host = await compose(
+  {
+    db: ':memory:',
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/file',
+      '@yaks/blob',
+      '@yaks/api',
+      '@yaks/mcp',
+    ],
+  },
+  ['graph', 'web'],
+  undefined,
+  { tools: () => [attach] },
+)
+let uploaded = await host.handler(
+  new Request('http://shop.test/blob', {
+    method: 'POST',
+    body: 'a photo',
+    headers: { 'content-type': 'text/plain' },
+  }),
+)
+let { url, eid } = await uploaded.json()
+let called = await host.handler(
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'attach', arguments: { photo: url } },
+    }),
+  }),
+)
+equal((await called.json()).result.content[0].text, eid)
+await host.close()
+```
+
 ## Storage
 
-This package does not create its own database. `tools/call` uses the
-[@yaks/tools](../tools/README.md) runner to record a `call` entity before
-execution and a `result` entity afterwards. The runner also registers tool
-entities. These records use `graph` by default, including for read tools. Pass
-`calls: anotherGraph` to keep call records in a separate graph; application
-reads and writes still use `graph`. The calls graph needs the `toolsDoc`
+This package does not create its own database. `tools/call` runs each tool with
+the [@yaks/tools](../tools/README.md) runner. For a tool that writes, the runner
+records a `call` entity before execution and a `result` entity afterwards, and
+registers the tool's own entity. A call of a read-only tool stores none of
+these. The records use `graph` by default. Pass `calls: anotherGraph` to keep
+them in a separate graph; tools still read `graph`. The bundles a tool returns
+for the runner to write are applied to the `calls` graph beside the records, so
+pass a `calls` graph that routes those writes on to `graph`, or use one only
+where the tools read or answer in words. The calls graph needs the `toolsDoc`
 vocabulary and writable storage.
 
 Pass `reply` (@yaks/tools `Reply`) for what a direct call is owed beside its
@@ -173,6 +293,58 @@ its own such connection; no write through it carries the process in `by`, and it
 records `session{fallback}` instead, for a door that trusts the host's perimeter
 (@yaks/harness conversations). The `@yaks/mcp/routes` host route supplies its
 graph when that host loaded the session vocabulary.
+
+Records kept in a graph of their own, and a session minted for a caller that
+names none:
+
+```ts
+import { graph, type NamedTool } from '@yaks/graph'
+import { mcp } from '@yaks/mcp'
+import { ram } from '@yaks/ram'
+import { sessionDoc } from '@yaks/session/vocab'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let ring: NamedTool = {
+  name: 'ring',
+  description: 'Ring the shop bell.',
+  run: (call) => [{
+    entity: { eid: '$said' },
+    content: { body: 'Rung.' },
+    output: { source: call.entity.eid },
+  }],
+}
+let vocab = loadVocab([toolsDoc, sessionDoc])
+let shop = graph({ vocab, storage: ram(vocab) })
+let records = graph({ vocab, storage: ram(vocab) })
+let handler = mcp({
+  graph: shop,
+  calls: records,
+  sessions: shop,
+  tools: [ring],
+})
+
+let call = (name: string, args: unknown) =>
+  handler(
+    new Request('http://shop.test/mcp', {
+      method: 'POST',
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    }),
+  )
+let read = await call('graph_query', { q: '.call' })
+equal(read.headers.has('mcp-session-id'), true)
+equal((await records.read('.call')).length, 0)
+
+await call('ring', {})
+equal((await records.read('.call')).length, 1)
+equal((await shop.read('.call')).length, 0)
+```
 
 A calling application that owns its own MCP session protocol can leave
 `sessions` unset. For example, a connector whose tools span several stores can
@@ -227,6 +399,99 @@ its registration and execution are awaited.
 when the tool declares a nonempty title. It does not invent a title for tools
 without one.
 
+## Answering requests without HTTP
+
+`server()` builds the server `mcp()` answers with: the tools, over one graph.
+`answer(request, era)` takes one JSON-RPC request and returns its `reply`; the
+era is `'legacy'` or `'modern'` (see Protocol revisions). `listing()` returns
+the tools a server with the same options lists, `roster()` their names, and
+`annotated()` a tool's MCP behavior hints.
+
+```ts
+import { annotated, listing, roster, server } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let opts = { graph: shop, name: 'shop' }
+let mcp = server(opts)
+let ask = async (method: string, params?: Record<string, unknown>) => {
+  let request = { jsonrpc: '2.0' as const, id: 1, method, params }
+  let { reply } = await mcp.answer(request, 'legacy')
+  return reply.result as Record<string, any>
+}
+let hello = await ask('initialize', {
+  protocolVersion: '2025-06-18',
+  capabilities: {},
+  clientInfo: { name: 'agent', version: '1' },
+})
+equal(hello.serverInfo.name, 'shop')
+let { tools } = await ask('tools/list')
+equal(tools.map((t: { name: string }) => t.name), roster(opts))
+
+let query = listing(opts).find((t) => t.name == 'graph_query')!
+equal(annotated(query).readOnlyHint, true)
+equal(annotated(query).destructiveHint, false)
+```
+
+`protocol()` is the dispatch table beneath it, with no tools and no graph. A
+host registers resources, resource templates, prompts and methods of its own on
+it, and `ProtocolError` is the refusal a handler throws with a JSON-RPC code.
+
+```ts
+import { protocol, ProtocolError } from '@yaks/mcp'
+import { equal } from '@yaks/testing'
+
+let shop = protocol({ info: { name: 'shop', version: '1' } })
+shop.handle('shop/price', (params) => {
+  if (!params.book) throw new ProtocolError(-32602, 'Name a book')
+  return { price: 12 }
+})
+shop.template('book', 'shop://books/{id}', {}, (uri, vars) => ({
+  contents: [{ uri: uri.href, text: `Book ${vars.id}` }],
+}))
+shop.prompt(
+  'review',
+  { arguments: [{ name: 'book', required: true }] },
+  ({ book }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Review ${book}` },
+    }],
+  }),
+  () => ['Dune', 'Emma'],
+)
+
+let ask = async (method: string, params: Record<string, unknown>) => {
+  let request = { jsonrpc: '2.0' as const, id: 1, method, params }
+  let { reply } = await shop.answer(request, 'legacy')
+  return reply as Record<string, any>
+}
+equal((await ask('shop/price', { book: 'Dune' })).result.price, 12)
+equal((await ask('shop/price', {})).error, {
+  code: -32602,
+  message: 'Name a book',
+})
+let read = await ask('resources/read', { uri: 'shop://books/b1' })
+equal(read.result.contents[0].text, 'Book b1')
+let completed = await ask('completion/complete', {
+  ref: { type: 'ref/prompt', name: 'review' },
+  argument: { name: 'book', value: 'Du' },
+})
+equal(completed.result.completion.values, ['Dune'])
+```
+
 ## Generic graph tools
 
 The generic tools are declared and implemented in `@yaks/graph`. `core()` adapts
@@ -243,30 +508,64 @@ generic tools are listed by default; `search` requires a callback.
 | `graph_schema`  | Describe components, properties, and kinds                           |
 | `search`        | Return ranked text matches using the supplied `search` callback      |
 
-For the vocabulary in the in-memory example:
+`core()` returns these tools for one vocabulary, and each is called like any
+other:
 
-```jsonc
-// graph_apply
-{ "bundles": [
-  { "entity": { "eid": "b1" },
-    "book": { "title": "Dune", "price": 12, "status": "shelved" } }
-] }
+```ts
+import { core, server } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let names = core({ vocab, readOnly: true }).map((t) => t.name)
+equal(names.includes('graph_query'), true)
+equal(names.includes('graph_apply'), false)
 
-// graph_query
-{ "q": ".book.status=shelved&.book.price<20" }
+let mcp = server({
+  graph: shop,
+  search: () => [{
+    entity: { eid: 'b1' },
+    hit: {
+      id: 'b1',
+      kind: 'book',
+      title: 'Dune',
+      snippet: 'Dune',
+      source: 'text',
+    },
+  }],
+})
+let call = async (name: string, args: Record<string, unknown>) => {
+  let params = { name, arguments: args }
+  let request = { jsonrpc: '2.0' as const, id: 1, method: 'tools/call', params }
+  let { reply } = await mcp.answer(request, 'legacy')
+  return (reply.result as Record<string, any>).structuredContent
+}
+let bundles = [{ entity: { eid: 'b1' }, book: { title: 'Dune' } }]
+await call('graph_apply', { bundles, check: true })
+equal((await shop.read('.book')).length, 0)
+await call('graph_apply', { bundles })
+equal((await call('graph_show', { ids: ['b1'] })).result, bundles)
+equal((await call('search', { words: 'dune' })).result[0].entity.eid, 'b1')
+let schema = await call('graph_schema', { component: 'book' })
+equal(Object.keys(schema.$defs), ['book'])
 
-// graph_show
-{ "ids": ["b1"] }
-
-// graph_trash
-{ "ids": ["b1"] }
-
-// graph_restore
-{ "ids": ["b1"] }
-
-// graph_schema
-{}
-{ "component": "book" }
+await call('graph_apply', {
+  bundles: [{ entity: { eid: 'b1' }, $delete: true }],
+})
+equal((await shop.read('.book')).length, 0)
+await call('graph_restore', { ids: ['b1'] })
+equal((await shop.read('.book')).length, 1)
 ```
 
 `graph_apply` accepts `check: true` to test a batch and roll it back; the answer
@@ -326,6 +625,65 @@ under `result`. Every listed output schema declares `said` (`saying` from
 still shows image blocks beside the structured answer; Codex shows only the
 structured answer, so it does not see images.
 
+```ts
+import { answerWith, server } from '@yaks/mcp'
+import type { Tool } from '@yaks/graph'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let preview: Tool = {
+  name: 'preview',
+  description: 'Draw a preview.',
+  readOnly: true,
+  outputSchema: {
+    type: 'object',
+    properties: { width: { type: 'number' } },
+  },
+  run: (call) => [{
+    entity: { eid: '$said' },
+    content: { body: 'Preview drawn.' },
+    output: {
+      source: call.entity.eid,
+      value: { width: 390 },
+      images: [{ data: 'cGhvbmU=', mime_type: 'image/png' }],
+    },
+  }],
+}
+let mcp = server({
+  graph: shop,
+  tools: [preview],
+  answer: answerWith({ kind: { type: 'string' } }),
+})
+let ask = async (method: string, params?: Record<string, unknown>) => {
+  let request = { jsonrpc: '2.0' as const, id: 1, method, params }
+  let { reply } = await mcp.answer(request, 'legacy')
+  return reply.result as Record<string, any>
+}
+let drawn = await ask('tools/call', { name: 'preview' })
+equal(drawn.content, [
+  { type: 'text', text: 'Preview drawn.' },
+  { type: 'image', data: 'cGhvbmU=', mimeType: 'image/png' },
+])
+equal(drawn.structuredContent, { width: 390, said: 'Preview drawn.' })
+
+let { tools } = await ask('tools/list')
+let shown = tools.find((t: { name: string }) => t.name == 'graph_show')
+let row = shown.outputSchema.properties.result.items
+equal(row.properties.kind, { type: 'string' })
+```
+
 Every key on a bundle beside `entity` and the `$` sugars is read as a component,
 an object or null. A host whose rows carry words of their own beside their
 components passes `answer: answerWith({kind: {type: 'string'}})`, and every tool
@@ -348,6 +706,44 @@ components and properties this graph declares. The graph refuses an undeclared
 component or property and a value of the wrong type, and its refusal points the
 caller to `graph_schema`.
 
+```ts
+import { server } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let refused: string[] = []
+let mcp = server({
+  graph: shop,
+  refused: (refusal) => void refused.push(refusal.code),
+})
+let { reply } = await mcp.answer({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'tools/call',
+  params: {
+    name: 'graph_apply',
+    arguments: { bundles: [{ entity: { eid: 'b1' }, book: { pages: 1 } }] },
+  },
+}, 'legacy')
+let result = reply.result as Record<string, any>
+equal(result.isError, true)
+equal(result.content[0].text.includes('unknown property: book.pages'), true)
+equal(result.content[0].text.includes('graph_schema'), true)
+equal(refused, ['Refused'])
+```
+
 ## Tool list changes
 
 Clients may cache tool lists. `roster(opts)` returns the names a server lists;
@@ -364,7 +760,7 @@ survive a result it missed. A release change without a tool-name change changes
 the version but produces no notice.
 
 ```ts
-import { rosterLine, rosterVersion } from '@yaks/mcp'
+import { rosterLine, rosterVersion } from '@yaks/mcp/roster'
 import { equal } from '@yaks/testing'
 
 let was = ['graph_apply', 'graph_query']
@@ -373,6 +769,46 @@ equal(rosterVersion(was), rosterVersion(was.toReversed()))
 equal(rosterVersion(was) == rosterVersion(now), false)
 equal(rosterLine(was, was), undefined)
 equal(rosterLine(was, now)?.includes('new: shelve; gone: graph_apply'), true)
+```
+
+A server given a `roster` callback says the notice after the next result:
+
+```ts
+import { server } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let told = 0
+let mcp = server({
+  graph: shop,
+  roster: () => ({ line: 'New tool: shelve.', said: () => told++ }),
+  awaitNotice: true,
+  timing: () => 'door;dur=3',
+})
+let { reply } = await mcp.answer({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'tools/call',
+  params: { name: 'graph_query', arguments: { q: '.book', timing: true } },
+}, 'legacy')
+let { content } = reply.result as { content: { text: string }[] }
+equal(content.map((c) => c.text).slice(1), [
+  'timing door;dur=3',
+  'New tool: shelve.',
+])
+equal(told, 1)
 ```
 
 A call whose arguments ask `timing: true` (graph_query declares it) is answered
@@ -476,6 +912,65 @@ tenant name. The generic implementations ignore these arguments. Application
 routing must inspect and validate them and select the graph before passing the
 request to this handler. `scope` alone does not implement tenant selection or
 isolation.
+
+```ts
+import { Unauthorized } from '@yaks/api'
+import { mcp } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let handler = mcp({
+  graph: shop,
+  authenticate: (request) => {
+    if (request.headers.get('authorization') != 'Bearer clerk') {
+      throw new Unauthorized()
+    }
+    return { by: 'clerk' }
+  },
+  offers: (request) =>
+    request.headers.has('x-guest') ? ['graph_query'] : undefined,
+  told: () => 'You are writing as the shop clerk.',
+  scope: { shelf: { type: 'string', description: 'which shelf to read' } },
+})
+
+let post = (method: string, params?: unknown, headers = {}) =>
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+let clerk = { authorization: 'Bearer clerk' }
+equal((await handler(post('tools/list'))).status, 401)
+
+let guest = await handler(
+  post('tools/list', {}, { ...clerk, 'x-guest': '1' }),
+)
+let [only, ...rest] = (await guest.json()).result.tools
+equal([only.name, rest.length], ['graph_query', 0])
+equal(only.inputSchema.required.includes('shelf'), true)
+
+let hello = await handler(
+  post('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'agent', version: '1' },
+  }, clerk),
+)
+let { instructions } = (await hello.json()).result
+equal(instructions.startsWith('You are writing as the shop clerk.'), true)
+```
 
 ## Plugin tools
 
@@ -619,6 +1114,39 @@ timing out does not cancel a tool already running. `clock` (an @yaks/fp `Clock`,
 by default the runtime's) keeps that timeout and the handler's runner's time. A
 modern request is answered in JSON, and stops when its caller hangs up.
 
+```ts
+import { mcp } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let handler = mcp({ graph: shop })
+let status = async (method: string, body?: string) =>
+  (await handler(new Request('http://shop.test/mcp', { method, body }))).status
+
+equal(await status('GET'), 405)
+equal(await status('POST', '{'), 400)
+equal(await status('POST', '[]'), 400)
+equal(
+  await status(
+    'POST',
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+  ),
+  202,
+)
+```
+
 ## Repository skills
 
 The `/mcp` route offers the checkout's skills without copying them into another
@@ -702,6 +1230,46 @@ graph-session semantics. Both eras authenticate through the host before building
 a server; modern traffic creates no MCP graph session or client-info identity.
 The host's security filters still surround the route; this package is not token
 authorization or Origin/Host validation.
+
+```ts
+import { mcp } from '@yaks/mcp'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+let vocab = loadVocab([toolsDoc, {
+  $defs: {
+    book: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}])
+let shop = graph({ vocab, storage: ram(vocab) })
+let handler = mcp({ graph: shop })
+let envelope = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+let post = (method: string, params?: unknown, headers = {}) =>
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+let response = await handler(
+  post('server/discover', { _meta: envelope }, {
+    'content-type': 'application/json',
+    'mcp-protocol-version': '2026-07-28',
+    'mcp-method': 'server/discover',
+  }),
+)
+let { result } = await response.json()
+equal(result.supportedVersions, ['2026-07-28'])
+equal(result.resultType, 'complete')
+```
 
 Tool schemas remain exact advertisements. Calls still go through the shared
 graph runner, including malformed arguments, so validation refusals,

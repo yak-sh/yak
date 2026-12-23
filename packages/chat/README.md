@@ -408,6 +408,90 @@ how it was `addressed`; the listener reads everything it hears, and answers when
 it is addressed or the words are clearly for it, by the conversation logic every
 channel shares (@yaks/session's `turn`, which a group text uses too).
 
+## Queued direct messages
+
+A direct message to a bot shared by many spaces waits in a queue until it
+reaches a space of its sender's. A **seat** is that sender's place in one space:
+the space, their role there, and whether it is their own. The host keeps each
+waiting message in a component it declares,
+`chat_dm{via, account, said, person, space, until}`.
+
+- `admitDirect(tx, row, now, seated)` runs in the transaction that queues a
+  message. It dates the row a week out, or answers null when that account
+  already has `DIRECT_CAP` (20) waiting and `seated` says they have no space to
+  take them.
+- `expireDirect(g, now)` deletes the rows that are due and answers when the next
+  one is (`nextDirect`), which the host sets its timer by. `dateDirect(row)`
+  dates a row that has no `until`.
+
+```ts
+import { admitDirect, expireDirect, nextDirect } from '@yaks/chat'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let text = { type: 'string' }
+let time = { type: 'string', format: 'date-time' }
+let vocab = loadVocab({
+  $defs: {
+    created: { component: true, properties: { at: time } },
+    chat_dm: {
+      component: true,
+      properties: {
+        via: text,
+        account: text,
+        said: { type: 'object', additionalProperties: true },
+        until: time,
+      },
+    },
+  },
+})
+let g = graph({ storage: ram(vocab), vocab })
+let now = Date.parse('2026-01-02T10:00:00Z')
+let row = {
+  entity: { eid: 'd1' },
+  chat_dm: { via: 'discord', account: '7', said: { text: 'hi' } },
+}
+let queued = await admitDirect(g, row, now, () => false)
+await g.apply([queued!])
+equal(await nextDirect(g), Date.parse('2026-01-09T10:00:00Z'))
+equal(await expireDirect(g, now + 8 * 86_400_000), null)
+equal(await g.read('.chat_dm'), [])
+```
+
+`carryDirect(dm, host)` takes one waiting message to a space: the one its sender
+names (`!space <slug> words`), else their own, else one they own, else one they
+edit. The host answers the seats, holds the destination (`reserve`) so a retry
+goes to the same one, forwards the words, and says why when it cannot (`link`,
+`empty`, `usage`, `access`, `space`).
+
+```ts
+import { carryDirect } from '@yaks/chat'
+import { equal } from '@yaks/testing'
+
+let at = '2026-01-02T10:00:00Z'
+let author = { id: '7', name: 'Ann' }
+let sent: string[] = []
+let carry = (text: string) =>
+  carryDirect({ said: { id: '1', room: 'dm', author, at, text } }, {
+    person: 'ann',
+    seats: async () => [
+      { own: false, role: 'editor', space: { eid: 's1', slug: 'barn' } },
+      { own: true, role: 'owner', space: { eid: 's2', slug: 'ann' } },
+    ],
+    reserve: async () => true,
+    forward: async (_person, space, said) =>
+      void sent.push(`${space.slug}: ${said.text}`),
+    explain: async (why) => void sent.push(why),
+    done: async () => {},
+  })
+await carry('any eggs?')
+await carry('!space barn feed the hens')
+await carry('!space attic hello')
+equal(sent, ['ann: any eggs?', 'barn: feed the hens', 'access'])
+```
+
 ## Posting by webhook
 
 `receive(request, hook, secret, arrived)` from `@yaks/chat/events` answers an
@@ -487,7 +571,7 @@ equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 
 The root also holds the text helpers (`since`, `chain`, `linked`, `mentionable`,
 `mentioned`, `reading`, `setting`, `showing`, `confined`, `within`) and the
-queue of direct messages waiting for a destination (`carryDirect`,
+[queue of direct messages](#queued-direct-messages) (`carryDirect`,
 `admitDirect`, `expireDirect`).
 
 ## Limits

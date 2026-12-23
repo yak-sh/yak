@@ -8,11 +8,13 @@ import { install } from '@yaks/connections'
 import { type Harness, hosted } from './store.ts'
 import { type ComponentType } from 'react'
 import { mount as tui } from '@yaks/tui/testing'
-import { ansi } from '../tui/paint.ts'
+import { ansi } from '@yaks/tui'
 import { dress } from './sheet.ts'
 import { HARNESS } from './default.ts'
 import type { Comp, Eid, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
+import type { Workspace } from '@yaks/machine'
+import type { Workspaces } from '@yaks/machine/targets'
 
 /** The packages a harness graph is made of in these tests: what a transcript
  * is (@yaks/session), what it asks for and what answers (@yaks/tools,
@@ -109,7 +111,10 @@ export let harness = async (
 
 /** The runner over `h`, lent `deps`, working its pool as an agent does;
  * `stop()` leaves the pool once what it started has settled. */
-export let working = (h: Harness, deps: Omit<Runner, 'holder'>) => {
+export let working = (
+  h: Harness,
+  deps: Omit<Runner, 'holder'>,
+): { stop: () => Promise<void> } => {
   let leave = new AbortController()
   h.fx.handle(running(h.g, { holder: h.me, gone: h.gone, ...deps }))
   let work = h.fx.work(h.g, leave.signal)
@@ -139,8 +144,11 @@ export let waiting = async (
 }
 
 /** A harness view on a fake terminal, dressed as the harness is. */
-export let mount = (App: ComponentType, columns?: number, rows?: number) =>
-  tui(App, columns, rows, dress)
+export let mount = (
+  App: ComponentType,
+  columns?: number,
+  rows?: number,
+): ReturnType<typeof tui> => tui(App, columns, rows, dress)
 
 /** The escape that opens text wearing `name`, one of the harness's classes,
  * in whatever theme it is dressed: what a test looks for in the bytes a
@@ -153,11 +161,14 @@ export let wears = (name: string): string => {
 }
 
 /** A workspace reading only the fixture's temporary directory, without a shell. */
-export let attachedWorkspace = async (h: Pick<Harness, 'g'>, root: string) => {
+export let attachedWorkspace = async (
+  h: Pick<Harness, 'g'>,
+  root: string,
+): Promise<{ workspace: string; workspaces: Workspaces }> => {
   let workspace = crypto.randomUUID()
   await h.g.apply([{ entity: { eid: workspace }, workspace: { root } }])
   let inside = (path: string) => path == root || path.startsWith(root + '/')
-  let files: import('@yaks/machine').Workspace = {
+  let files: Workspace = {
     start: () => Promise.reject(new Error('Fixture does not start commands')),
     look: () => Promise.resolve(null),
     tail: () => Promise.resolve([]),

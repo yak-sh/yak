@@ -14,10 +14,10 @@ belong to [machine](../machine).
 ```ts
 import { equal } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { sandboxDoc } from '@yaks/sandbox'
+import { docs } from '@yaks/sandbox/vocab'
 import { kernelDoc } from '@yaks/kernel'
 
-let vocab = loadVocab([kernelDoc, sandboxDoc])
+let vocab = loadVocab([kernelDoc, ...docs])
 equal(
   vocab.comp('sandbox')?.ladder?.rungs.find((r) => r.comp == 'pending')?.status,
   'requested',
@@ -67,23 +67,31 @@ receipt and sandbox ownership marker prevent retries from creating another
 resource or disposing a foreign resource. Keep the host receipt directory for as
 long as sandbox ids can be retried, including after disposal.
 
-This example needs a configured SSH computer running authenticated `sbx`:
+The transport in this example is a stand-in that records each control script and
+answers `ok`. A host connects a real one to an SSH computer running
+authenticated `sbx`, with `sshConnector().connect('ssh://coder@container-host')`
+from `@yaks/machine/connectors`.
 
-```ts ignore
+```ts
+import { equal } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
 import { dockerSandboxes } from '@yaks/sandbox/docker'
-import { sshConnector } from '@yaks/machine/connectors'
 
-let transport = await sshConnector().connect('ssh://coder@container-host')
-let provider = dockerSandboxes(graph, {
-  transport,
+let ran: string[] = []
+let vocab = loadVocab([])
+let provider = dockerSandboxes(graph({ storage: ram(vocab), vocab }), {
+  transport: { execute: async (script) => (ran.push(script), 'ok\n') },
   state: '/home/coder/.local/state/yak-sandboxes',
 })
-let ref = { id: sandboxEid }
-let { workspace } = await provider.request!(ref)
+
+let { workspace, root, address } = await provider.request!({ id: 'draft' })
+equal([root, address], ['/workspace', 'yak-draft'])
 await workspace.write('hello.txt', 'hello')
-let reconnected = await provider.connect(ref)
-console.log(await reconnected.workspace.read('hello.txt'))
-await provider.dispose(ref)
+await provider.dispose({ id: 'draft' })
+equal(ran.some((script) => script.includes('sbx create')), true)
+equal(ran.at(-1)!.includes('sbx stop'), true)
 ```
 
 The default root is `/workspace`; the adapter creates it and assigns its owner
@@ -249,7 +257,8 @@ the host's current runner, keeps the workspace and marks unfinished receipts
 with an unknown exit code. Connecting with different limits or network policy is
 refused rather than silently changing a running sandbox.
 
-This example requires the Linux namespace and systemd configuration above:
+This example is marked `ts ignore` because it starts real namespaces in a
+systemd scope, which needs the Linux configuration above:
 
 ```ts ignore
 import { equal } from '@yaks/testing'
@@ -317,22 +326,33 @@ host receipts establish ownership. Keep `state` after disposal, as with Docker.
 A stopped clone can be started by `request`; `connect` refuses stopped, missing
 or incomplete clones.
 
-This example requires a PVE computer, a prepared template, a reserved pool and
-permission to clone into the specified storage:
+The transport here is a stand-in too. A real one reaches a PVE computer that has
+a prepared template, a reserved VMID pool and permission to clone into the
+storage.
 
-```ts ignore
+```ts
+import { equal } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
 import { pveClones } from '@yaks/sandbox/pve'
 
-let provider = pveClones(graph, {
-  transport: pveTransport,
+let ran: string[] = []
+let vocab = loadVocab([])
+let provider = pveClones(graph({ storage: ram(vocab), vocab }), {
+  transport: { execute: async (script) => (ran.push(script), 'ok\n') },
   state: '/var/lib/yak-sandboxes',
   template: 9000,
   storage: 'guests',
   vmidRange: [9200, 9299],
 })
-let box = await provider.request!({ id: sandboxEid })
+
+let box = await provider.request!({ id: 'draft' })
+equal(Number(box.address) >= 9200 && Number(box.address) <= 9299, true)
 await box.workspace.write('result.txt', 'ready')
-await provider.dispose({ id: sandboxEid })
+await provider.dispose({ id: 'draft' })
+equal(ran.some((script) => script.includes('pct clone 9000')), true)
+equal(ran.at(-1)!.includes('pct stop'), true)
 ```
 
 The template needs bash, setsid, flock, base64, Python 3 and Linux `/proc`.
@@ -358,7 +378,9 @@ import { kernelDoc } from '@yaks/kernel'
 import { machineDoc } from '@yaks/machine/vocab'
 import { sandboxDoc, type SandboxProvider } from '@yaks/sandbox'
 import {
+  sandboxConnect,
   sandboxDispose,
+  sandboxExport,
   sandboxNew,
   sandboxRestore,
 } from '@yaks/sandbox/lifecycle'
@@ -376,7 +398,9 @@ let provider: SandboxProvider = {
   connect: async () => ({ workspace, root: '/workspace' }),
   dispose: async () => {},
   restore: async () => {},
-  export: async function* () {},
+  export: async function* (_ref, paths) {
+    for (let path of paths) yield { path, bytes: new Uint8Array([1, 2]) }
+  },
 }
 let providers = { local: { machine, provider } }
 
@@ -393,10 +417,58 @@ await provisioning({ providers })(
 )
 equal(await status(), 'ready')
 
+let connection = await sandboxConnect(g, providers, row.entity.eid)
+equal(connection.root, '/workspace')
+let exported: string[] = []
+for await (
+  let file of sandboxExport(g, providers, row.entity.eid, ['dist/app.js'])
+) exported.push(file.path)
+equal(exported, ['dist/app.js'])
+
 await sandboxDispose(g, providers, row.entity.eid)
 equal(await status(), 'released')
 await sandboxRestore(g, providers, row.entity.eid)
 equal(await status(), 'ready')
+```
+
+## Tools
+
+`runs(host, configuration)` of `./tools` answers the functions behind the
+`sandbox_new`, `sandbox_dispose` and `sandbox_restore` tools. Each reads its
+arguments from a tool call and answers the sandbox's row. The sandbox's id is
+derived from the call's, so a call run twice names one sandbox.
+
+```ts
+import { equal } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc } from '@yaks/kernel'
+import { machineDoc } from '@yaks/machine/vocab'
+import { sandboxDoc } from '@yaks/sandbox'
+import { runs } from '@yaks/sandbox/tools'
+
+let vocab = loadVocab([kernelDoc, machineDoc, sandboxDoc])
+let g = graph({ storage: ram(vocab), vocab })
+
+// A provider whose placement is unknown, so it names no computer.
+let provider = {
+  request: async () => ({ workspace: {} as never, root: '/workspace' }),
+  connect: async () => ({ workspace: {} as never, root: '/workspace' }),
+  dispose: async () => {},
+  export: async function* () {},
+}
+let tools = runs({ graph: g }, { providers: { cloud: { provider } } })
+let call = {
+  entity: { eid: '4f0c9a1e-52a4-4c0e-9f7f-6a3a1a6f2b10' },
+  call: { args: { provider: 'cloud' } },
+}
+
+type Row = { entity: { eid: string }; pending?: object }
+let [row] = await tools.sandbox_new(call, g) as Row[]
+let [again] = await tools.sandbox_new(call, g) as Row[]
+equal(row.pending, {})
+equal(again.entity.eid, row.entity.eid)
 ```
 
 ## Configure graph provisioning
@@ -427,6 +499,40 @@ guessed.
 }
 ```
 
+`resolveOptions(host, configuration)` of `./configuration` turns this
+configuration into the providers the lifecycle functions take. It reads the
+computer's row and builds the adapter without connecting to the computer. A
+Docker or PVE binding that names no computer is refused:
+
+```ts
+import { equal, throws } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc } from '@yaks/kernel'
+import { machineDoc } from '@yaks/machine/vocab'
+import { resolveOptions } from '@yaks/sandbox/configuration'
+
+let vocab = loadVocab([kernelDoc, machineDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let machine = '775c579e-fdaa-4548-838a-89838ef83879'
+await g.apply([{
+  entity: { eid: machine },
+  machine: { address: 'ssh://coder@container-host' },
+}])
+
+let coder = { use: '@yaks/sandbox/docker', with: { state: '/state' } }
+let { providers } = await resolveOptions({ graph: g }, {
+  providers: { coder: { ...coder, machine } },
+})
+equal(providers.coder.machine, machine)
+equal(typeof providers.coder.provider.request, 'function')
+await throws(
+  () => resolveOptions({ graph: g }, { providers: { coder } }),
+  'requires an explicit computer',
+)
+```
+
 The computer row's `machine.address` selects `local://` or `ssh://user@host`.
 `identity` and `knownHosts` are optional SSH file paths, not credentials stored
 in graph rows. The binding's `state` path is interpreted on that computer. PVE
@@ -447,3 +553,122 @@ Disposed Docker sandboxes and PVE clones keep their reserved backend identifiers
 while in the trash. Bubblewrap keeps the complete workspace and control files.
 `provider.restore(ref)` returns the retained resource; a graph-managed sandbox
 uses `sandbox_restore`. These adapters have no automatic purge.
+
+## Recovering a container's files
+
+A Cloudflare container's disk does not outlive its nap. `./recovery` keeps the
+files the container changed, as immutable archives in a bucket, and restores
+them into the next container before a call reaches it.
+`recovery(files, state, bucket, id)` takes the container's filesystem, a
+key-value store that holds which archive is current, and the bucket. It answers:
+
+- `use(act)`: restore if the container is fresh, then run `act`.
+- `save()`: archive the changed files.
+- `idle(busy, stop)`: save and stop a container with no calls running.
+- `stop(act)`: save, then run `act`, which stops the container.
+- `purge(stop)`: stop, then delete every archive. A host calls it only for a
+  deletion its person confirmed.
+
+`filesystem(box, read)` makes that filesystem from a container's `exec`, by
+running a Python script in it. `snapshot(bucket, id, request)` serves a
+container's own archives to it, at `RECOVERY_HOST`. The container, store and
+bucket in this example are stand-ins held in memory:
+
+```ts
+import { equal } from '@yaks/testing'
+import {
+  filesystem,
+  recovery,
+  RECOVERY_HOST,
+  snapshot,
+} from '@yaks/sandbox/recovery'
+
+let bytes = (text: string) => new TextEncoder().encode(text)
+let objects = new Map<string, Uint8Array<ArrayBuffer>>()
+let bucket = {
+  createMultipartUpload: async (key: string) => {
+    let parts: Uint8Array<ArrayBuffer>[] = []
+    return {
+      uploadId: key,
+      uploadPart: async (partNumber: number, part: Uint8Array) => {
+        parts.push(new Uint8Array(part))
+        return { partNumber, etag: String(partNumber) }
+      },
+      complete: async () => {
+        objects.set(key, await new Blob(parts).bytes())
+      },
+      abort: async () => {},
+    }
+  },
+  put: async (key: string, text: string) => objects.set(key, bytes(text)),
+  list: async () => ({
+    objects: [...objects.keys()].map((key) => ({ key })),
+    truncated: false,
+  }),
+  delete: async (keys: string[]) => keys.forEach((key) => objects.delete(key)),
+}
+let values = new Map<string, unknown>()
+let state = {
+  get: async <T>(key: string) => values.get(key) as T | undefined,
+  put: async (key: string, value: unknown) => values.set(key, value),
+  delete: async (key: string) => values.delete(key),
+}
+
+let awake = false
+let file = ''
+let container = {
+  live: () => awake,
+  // Answers the mode it was run in, and the archive's size when saving.
+  run: async (mode: string) => {
+    awake = true
+    return mode == 'save' ? String(bytes(file).length) : mode
+  },
+  read: async function* () {
+    yield bytes(file)
+  },
+  restore: async (name: string) => {
+    file = new TextDecoder().decode(objects.get(`workbench/box/${name}`))
+    return ''
+  },
+}
+// Stopping the container loses its disk.
+let stop = async () => {
+  awake = false
+  file = ''
+}
+
+let held = recovery(container, state, bucket, 'box')
+await held.use(async () => {
+  file = 'unfinished draft'
+})
+await held.idle(async () => false, stop)
+equal([awake, file], [false, ''])
+equal(await held.use(async () => file), 'unfinished draft')
+
+let key = [...objects.keys()].find((key) => key.endsWith('.tar.gz'))!
+let served = await snapshot(
+  {
+    get: async (key) => {
+      let found = objects.get(key)
+      return found
+        ? { body: new Blob([found]).stream(), size: found.length }
+        : null
+    },
+  },
+  'box',
+  new Request(`http://${RECOVERY_HOST}/${key.slice('workbench/box/'.length)}`),
+)
+equal(await served.text(), 'unfinished draft')
+
+await held.purge(stop)
+equal(objects.size, 0)
+
+let disk = filesystem(
+  {
+    live: () => true,
+    exec: async () => ({ exitCode: 0, stdout: '42\n', stderr: '' }),
+  },
+  container.read,
+)
+equal(await disk.run('save'), '42')
+```

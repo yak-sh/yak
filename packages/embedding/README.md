@@ -329,7 +329,45 @@ at once.
 ## The sweep
 
 A host that stays up runs the plugin's service. `drain()` sweeps until nothing
-is owed, and an entity whose text did not change asks the model for nothing:
+is owed, and an entity whose text did not change asks the model for nothing.
+
+`service(host, options, signal)` (`@yaks/embedding/service`) is that loop: it
+drains, waits `after` ms (3000) and drains again until the signal aborts.
+Without a signal it drains once:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { nearest, schema } from '@yaks/embedding'
+import { service } from '@yaks/embedding/service'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let book = { component: true, properties: { title } }
+let vocab = loadVocab([{ $defs: { book } }])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+let g = graph({ storage: store, vocab })
+g.apply([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }])
+
+await service(
+  { vocab, storage: { statements: db }, graph: g },
+  { embedder: { provider: 'hash' } },
+)
+let space = { model: 'hash-64' }
+let [found] = nearest(db, Float32Array.from({ length: 64 }, () => 1), {
+  ...space,
+  floor: -1,
+})
+equal(found.entity, 'b1')
+```
+
+`drain` on its own, and a `sleeper` for a host that does not stay up:
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
@@ -465,6 +503,7 @@ import { statements, storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { hashEmbedder, schema, semantic } from '@yaks/embedding'
 import { reply } from '@yaks/embedding/graph'
+import { neighbours } from '@yaks/embedding/neighbours'
 import { equal } from '@yaks/testing'
 
 let title = { type: 'string', search: true }
@@ -495,6 +534,10 @@ let add = async (eid: string, title: string) => {
 await add('b1', 'The Hobbit')
 let [near] = await add('b2', 'The Hobbit, annotated')
 equal([near.title, near.near, near.source], ['The Hobbit', 'b2', 'meaning'])
+
+// `neighbours` is the same reply. A call that created nothing gets nothing.
+let bare = neighbours({ storage: { statements: db }, vocab, graph: g })
+equal(await bare(call, [], []), [])
 ```
 
 The new entity's vector is made then, waiting at most a second for the model,
@@ -661,6 +704,40 @@ While models of different widths share a table, the ordinary vector reader
 scores only the requested model. Other SQL engines use the same reader or the
 exclusive store's held vectors.
 
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import {
+  fields,
+  hashEmbedder,
+  installNative,
+  prepare,
+  schema,
+  state,
+  sweep,
+} from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let book = { component: true, properties: { title } }
+let vocab = loadVocab([{ $defs: { book } }])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+let g = graph({ storage: store, vocab })
+g.apply([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }])
+let embedder = hashEmbedder()
+await sweep(db, fields(vocab), embedder)
+
+installNative(db)
+equal(prepare(db), true)
+equal([state(db).installed, state(db).model], [true, embedder.model])
+```
+
 ## Held in memory
 
 A process keeps a database's vectors in its memory as int8, one copy per driver,
@@ -691,6 +768,46 @@ rows beside the copy. After each sweep pass, `absorb(db)` folds the set into
 that process's copy, clears it and numbers a new build; a copy that sees a build
 it did not make loads again. The answer is the one a copy loaded afresh gives,
 to the last bit.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import {
+  absorb,
+  fields,
+  hashEmbedder,
+  nearest,
+  schema,
+  sweep,
+} from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let book = { component: true, properties: { title } }
+let vocab = loadVocab([{ $defs: { book } }])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+let g = graph({ storage: store, vocab })
+let embedder = hashEmbedder()
+let add = async (eid: string, title: string) => {
+  g.apply([{ entity: { eid }, book: { title } }])
+  await sweep(db, fields(vocab), embedder)
+}
+let words = await embedder.embed('hobbit')
+let best = () =>
+  nearest(db, words, { model: embedder.model, limit: 1 }).map((n) => n.entity)
+
+await add('b1', 'The Hobbit')
+equal(best(), ['b1']) // the first search loads the copy
+await add('b2', 'Hobbit')
+absorb(db) // folds what was written into it
+equal(best(), ['b2'])
+```
 
 Shared storage, a database file other processes write too, loads its copy from
 `embedding_code` once every vector has codes under one model, scaling each
@@ -742,6 +859,38 @@ before running another sweep.
 table. On a shared file it warns when the native facility is not installed or
 models share the table, so searches must use the ordinary reader. Old vectors do
 not owe an index rebuild.
+
+`@yaks/embedding/vocab` declares the tool and `runs(host, options)` from
+`@yaks/embedding/tools` implements it:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { schema } from '@yaks/embedding'
+import { runs } from '@yaks/embedding/tools'
+import { embeddingDoc } from '@yaks/embedding/vocab'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let book = { component: true, properties: { title } }
+let vocab = loadVocab([{ $defs: { book } }, embeddingDoc])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+let g = graph({ storage: store, vocab })
+let host = { storage: { statements: db }, graph: g }
+let check = async (options: object) => {
+  let call = { entity: { eid: 'c1' }, call: { args: {} } }
+  let [said] = await runs(host, options).vector_check!(call, g)
+  return (said.finding as { level: string } | undefined)?.level
+}
+equal(await check({}), 'warn') // no embedder is named
+equal(await check({ embedder: { provider: 'hash' } }), undefined)
+```
 
 ## Exports
 
