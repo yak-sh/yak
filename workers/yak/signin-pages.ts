@@ -543,7 +543,7 @@ export let askDelete = (at: {
         Card,
         {
           title: at.forever
-            ? 'What goes, for good'
+            ? 'What erasing does'
             : 'What stops while the space is in the trash',
         },
         h(

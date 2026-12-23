@@ -220,3 +220,11 @@ test('renewal follows the plan, for registered names only', async () => {
     'renew ada.com false',
   ])
 })
+
+test('a name whose space was erased while it registered is attached nowhere yet', async () => {
+  let w = world()
+  let eid = await w.order()
+  await w.p.graph.apply([{ entity: { eid }, domain_unplaced: { person: 'p' } }])
+  assertEquals((await fulfil(w.p, eid)).done, 'registered')
+  assertEquals(w.said, ['register ada.com renew=true'])
+})

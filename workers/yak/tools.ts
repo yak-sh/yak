@@ -5524,7 +5524,7 @@ let OURS: Row[] = [
           space,
         }
       }
-      let d = await doomed(ctx.dir, space)
+      let d = await doomed(ctx.dir, space, ctx.person)
       forever &&= !!space.trashed
       // Nobody's space has no letter to write, so it goes straight to the
       // trash, `forever` or not: only a person's separate confirmation purges.

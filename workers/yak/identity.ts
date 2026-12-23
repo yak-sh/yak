@@ -616,7 +616,7 @@ let closing = async (
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let space = await dir.space(slug)
   if (!space || (await dir.role(space, person)) != 'owner') return lost(env)
-  let d = await doomed(dir, space)
+  let d = await doomed(dir, space, person)
   // The letter's ticket, if this visit carries one: minted for this space and
   // this person, and dead after an hour (erase.ts). It stands in for typing
   // the name, because following a link out of a letter that named everything

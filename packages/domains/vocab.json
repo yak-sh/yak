@@ -120,6 +120,27 @@
         }
       }
     },
+    "domain_unplaced": {
+      "$id": "urn:uuid:e614c3b5-1346-45a6-ab6b-dab097ddc60b",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "a bought domain whose space was erased, kept registered for the person who confirmed it until place_domains moves it to a space they own",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:d1c568a4-96f0-4f69-a42c-9095ff3ebc28",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "who it is kept for"
+        },
+        "at": {
+          "$id": "urn:uuid:76d00708-2d0b-4121-a50e-d4f00ac5e046",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "domain_zone": {
       "$id": "urn:uuid:1d841705-5d77-4d79-a1cb-c909e4c4a210",
       "component": true,
@@ -148,6 +169,12 @@
         "domain_order"
       ],
       "description": "register a bought domain at the registry, waiting out its workflow, then prepare its hostname and write its DNS records; refund one that cannot be registered"
+    },
+    "place_domains": {
+      "effect": true,
+      "created": ["domain_unplaced", "domain_registered", "member"],
+      "changed": ["member.role"],
+      "description": "Move each domain_unplaced order and its hostnames to a space its person owns, serving nothing; while they own none, stop it renewing"
     },
     "renew_domains": {
       "effect": true,

@@ -500,8 +500,18 @@ Permanently erasing a space gives back its hostnames and removes all the DNS
 records of each domain it connected by its nameservers, mail included. The
 confirmation letter and page name each one. Before the owner confirms, have them
 set up its DNS with another provider, mail records included, and change the
-nameservers at their registrar. A domain bought through yaks.app keeps its DNS
-here. A space in the trash keeps its domains and their DNS.
+nameservers at their registrar.
+
+A domain bought through yaks.app is not erased. It stays registered, its name
+stays held, and it moves to a space the owner owns, serving nothing until they
+choose an app for it on that space's **Domains** page, which takes the Plus plan
+or the Pro plan. An owner with no other space keeps it too: it moves to the next
+space they own, and cannot be renewed before then. To move it to another
+registrar, they write to hello@yaks.app. The confirmation letter and page say
+where each one goes.
+
+A space in the trash keeps its domains and their DNS. Only a renewal already
+paid for goes through while it is there.
 
 Permanently erasing an app leaves every domain that opened it with the space,
 serving nothing. `domain_connect` points a connected one at another app,

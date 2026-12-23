@@ -121,7 +121,7 @@ test('a space erased: the letter, the act, and the name back', async () => {
     let page = await (await k.at('yaks.app', at, {
       headers: { cookie: them.cookie },
     })).text()
-    assertStringIncludes(page, 'What goes, for good')
+    assertStringIncludes(page, 'What erasing does')
     assertStringIncludes(page, `https://${slug}.yaks.app/shop/`)
     assertEquals((await k.at(`${slug}.yaks.app`, '/shop/')).status, 404)
 

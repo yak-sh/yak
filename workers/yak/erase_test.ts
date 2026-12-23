@@ -121,6 +121,7 @@ let doomed = (over: Partial<Doomed> = {}): Doomed => ({
   apps: [app()],
   hosts: [],
   zones: [],
+  bought: [],
   lines: [],
   members: [{ person: 'p1', name: 'Dana' }],
   ...over,
@@ -215,6 +216,25 @@ test('what a delete would destroy is named, not counted', () => {
   assertStringIncludes(l.body, 'the next hour')
   assertStringIncludes(l.body, 'The Shop (https://shoplab.yaks.app/shop/)')
   assertStringIncludes(l.body, 'It cannot be undone')
+})
+
+// A bought domain is paid for, so it is never listed as given back: the line
+// says where it goes and how to take it elsewhere.
+test('erasing names where a bought domain goes', () => {
+  let d = doomed({
+    hosts: [host('ada.com'), host('www.ada.com')],
+    bought: [{ eid: 'o', name: 'ada.com', expires: '2027-03-04T12:00:00Z' }],
+  })
+  let said = naming(d).join('\n')
+  assertStringIncludes(said, 'ada.com is not erased: it stays yours')
+  assertStringIncludes(said, 'held for you until you own another space')
+  assertStringIncludes(said, 'write to hello@yaks.app')
+  assertEquals(said.includes('given back'), false)
+  assertStringIncludes(
+    naming({ ...d, to: space({ slug: 'studio', tier: 'plus' }) }).join('\n'),
+    'It moves to studio.yaks.app',
+  )
+  assertStringIncludes(keeping(d).join('\n'), 'ada.com stays yours')
 })
 
 // What a trash says is a different list, not a softer wording of that one

@@ -11,6 +11,8 @@ import {
   apexPost,
   connector,
   fresh,
+  letter,
+  meta,
   onPlus,
   reach,
   registered,
@@ -163,6 +165,50 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
   let host = (await k.dir.hosts((await k.dir.at(eids.cafe))!))
     .find((h) => h.name == name)!
   equal(host.serves, eids.cafe)
+})
+
+test('erasing a space keeps a domain it bought for the next space its owner makes', async () => {
+  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' })
+  let { eids, cookie, email, person } = await seed(k, [{
+    slug: 'forge',
+    apps: [],
+  }])
+  let name = 'forge-menu.com'
+  await pay(k, eids.forge, eids.forge, name, 'cs_forge')
+  await k.settled()
+  // With their other space in the trash too, the owner has nowhere to take it.
+  let [spare] = (await k.dir.spaces(person, 'owner'))
+    .filter((s) => s.eid != eids.forge)
+  await meta(k).apply([{ entity: { eid: spare.eid }, trashed: {} }])
+  let agent = connector(k, cookie)
+  await meta(k).apply([{ entity: { eid: eids.forge }, trashed: {} }])
+  await agent.tool('space_delete', { space: 'forge', forever: true })
+  let mail = await letter(k, email, 'It cannot be undone')
+  ok(mail.body.includes(`${name} is not erased`), mail.body)
+  ok(mail.body.includes('until you own another space'), mail.body)
+  let link = /https:\/\/yaks\.app(\/space\/forge\/delete\?t=\S+)/
+    .exec(mail.body)![1]
+  let gone = await k.at('yaks.app', '/space/forge/delete', {
+    method: 'POST',
+    headers: {
+      cookie,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ t: link.split('t=')[1] }).toString(),
+  })
+  equal(gone.status, 200)
+  ok((await gone.text()).includes(`${name} is still yours`))
+  await k.settled()
+  let held = await k.dir.hostname(name)
+  equal([held?.space, held?.serves], [undefined, null])
+  equal(await registered(k), { [name]: { auto_renew: false } })
+
+  await agent.tool('space_new', { slug: 'forge-two', title: 'Forge' })
+  await k.settled()
+  let next = (await k.dir.space('forge-two'))!
+  equal((await k.dir.hostname(name))?.space, next.eid)
+  equal((await k.dir.domainOrders(next)).map((o) => o.order.name), [name])
+  equal(await k.dir.owners(next), [person])
 })
 
 test('Domains quotes checkout, changes the destination, and transfers ownership on acceptance', async () => {

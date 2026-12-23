@@ -86,6 +86,7 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 | `domain_registered{at, expires}`                                                            | the registry holds it and it is attached                                                                                                 |
 | `domain_refused{at, why}`                                                                   | it could not be registered: a sandbox payment, a name another checkout bought first, or the registry's refusal; the payment is owed back |
 | `domain_refunded{at, refund}`                                                               | the payment was returned whole                                                                                                           |
+| `domain_unplaced{person, at}`                                                               | an order whose space was erased, kept for the person who confirmed it                                                                    |
 | `domain_zone{name, space}`                                                                  | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
 | `domain_choice{order}`                                                                      | the order a space chooses for its renewal allowance                                                                                      |
 | `domain_credit_used{expires, order}`                                                        | the renewal year a space last spent its allowance on                                                                                     |
@@ -96,7 +97,7 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 | `domain_courtesy{expires, space}`                                                           | a renewal the platform covers                                                                                                            |
 
 The effects the vocabulary declares, which a host implements, are
-`register_domain`, `renew_domains`, `renew_transferred_domain`,
+`register_domain`, `renew_domains`, `renew_transferred_domain`, `place_domains`,
 `renew_domain_order`, `domain_renewals_due`, `keep_domain_zones`,
 `sweep_waiting_domains` and `sweep_live_domains`.
 
@@ -117,6 +118,10 @@ The effects the vocabulary declares, which a host implements, are
 - `stuck(mark, expires, now)`: one more throw of a domain's renewal work: the
   mark to keep, and whether to tell its owner, once, after an hour of retries
   inside the renewal window.
+- `place(ports, home)`: a bought name outlives its space. Each order marked
+  `domain_unplaced` moves, with the hostnames kept for it, to the space
+  `home(person)` answers, serving nothing; while it answers none, the order
+  stops renewing and waits.
 - `find(registry, typed)`: offers for what a person typed: their spelling, the
   same name under common endings, and the registry's suggestions.
 - `suggest(registry, words, limit?)`: names made from words such as a space's

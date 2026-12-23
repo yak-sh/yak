@@ -56,6 +56,15 @@ import { deleteBindings } from './bindings.ts'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
 import { unanswered } from '@yaks/domains/zone'
+import {
+  type Bought,
+  boughtOf,
+  erasedLine,
+  home,
+  movedLine,
+  trashedLine,
+  under as boughtName,
+} from '@yaks/platform/domain-erasure'
 import { unmail } from './domain-mail.ts'
 import { unmailSpace } from './space-mail.ts'
 import { bound, type Env, hasAppAccount } from './env.ts'
@@ -183,12 +192,23 @@ export type Doomed = {
   zones: string[]
   lines: PhoneLine[]
   members: { person: string; name: string | null }[]
+  /** domains the space bought, which erasing it keeps for `person` */
+  bought: Bought[]
+  person?: string
+  /** the space of theirs that takes them, where they have one */
+  to?: Space
 }
+
+// The hostnames that go with the space: every one but a bought domain's,
+// which stay, so the name is nobody else's to claim.
+let going = (d: Doomed) => d.hosts.filter((h) => !boughtName(h.name, d.bought))
 
 export let doomed = async (
   dir: Directory,
   space: Space,
+  person?: string,
 ): Promise<Doomed> => {
+  let bought = boughtOf(await dir.domainOrders(space))
   let members: Doomed['members'] = []
   for (let person of await dir.members(space)) {
     members.push({ person, name: await dir.nameAt(person) })
@@ -200,6 +220,11 @@ export let doomed = async (
     zones: await dir.zones(space),
     lines: await dir.lines(space),
     members,
+    bought,
+    person,
+    to: bought.length && person
+      ? await home(dir, person, space.eid)
+      : undefined,
   }
 }
 
@@ -253,8 +278,9 @@ export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
     `${app.title} (${url(d.space, app, env)}) — its pages, its files and ` +
     'everything it has saved'
   ),
-  ...d.hosts.map((h) => `${h.name} stops serving and is given back`),
-  ...d.zones.map(unanswered),
+  ...going(d).map((h) => `${h.name} stops serving and is given back`),
+  ...d.bought.map((b) => erasedLine(b, d.to, env)),
+  ...d.zones.filter((z) => !boughtName(z, d.bought)).map(unanswered),
   ...d.lines.map((l) =>
     `${shown(l.number)} will be returned to the phone company automatically`
   ),
@@ -279,7 +305,8 @@ export let keeping = (d: Doomed, env: HostEnv = {}): string[] => [
     }) stops answering — its pages, its ` +
     'files and everything it has saved are kept'
   ),
-  ...d.hosts.map((h) => `${h.name} stops serving until the space is back`),
+  ...going(d).map((h) => `${h.name} stops serving until the space is back`),
+  ...d.bought.map((b) => trashedLine(b, env)),
   ...d.lines.map((l) =>
     `${shown(l.number)} stays the space's, and costs ${
       perUnit(dollars(l.monthly), 'month')
@@ -317,7 +344,7 @@ export let letter = (
       subject: `Delete ${d.space.slug}.${apex(env)}?`,
       asked: `Your assistant asked to delete ${d.space.slug}.${apex(env)}.`,
       link,
-      what: erasing ? 'It cannot be undone. It destroys:' : 'It puts the ' +
+      what: erasing ? 'It cannot be undone. What happens:' : 'It puts the ' +
         'space in the trash. Nothing is erased, and you can bring it back ' +
         'until you separately choose permanent erasure. What stops until ' +
         'you do:',
@@ -457,8 +484,9 @@ export let erase = async (
   // whose row we buried and whose custom hostname we did not is a billable
   // hostname nothing here remembers (T-33038 domain_detach holds the same
   // order for one domain).
-  if (d.hosts.length) reachable(env)
-  for (let host of d.hosts) {
+  let hosts = going(d)
+  if (hosts.length) reachable(env)
+  for (let host of hosts) {
     await release(env, host.name)
     await unmail(env, host.mail)
   }
@@ -497,11 +525,23 @@ export let erase = async (
   // stays held until the carrier confirms its return, even past its space.
   let returns = (await Promise.all(d.lines.map((l) => returnWork(env, l.eid))))
     .flat()
+  let at = new Date().toISOString()
   let gone = await dir.stamp({
     entities: [
       ...returns,
+      // In the same commit as the space's death, for place_domains to move.
+      ...d.bought.map((b) => ({
+        entity: { eid: b.eid },
+        domain_unplaced: { person: d.person ?? who.person, at },
+      })),
+      // A bought domain's hostnames leave the space before it dies, so its
+      // death doesn't take them.
+      ...d.hosts.filter((h) => !hosts.includes(h)).map((h) => ({
+        entity: { eid: h.eid },
+        hostname: { space: null, serves: null, to: null },
+      })),
       { entity: { eid: d.space.eid }, tombstone: {} },
-      ...d.hosts.filter((h) => !h.space).map((h) => ({
+      ...hosts.filter((h) => !h.space).map((h) => ({
         entity: { eid: h.eid },
         tombstone: {},
       })),
@@ -510,7 +550,7 @@ export let erase = async (
   await purgedRows(dir, gone, [
     d.space.eid,
     ...d.apps.map((a) => a.eid),
-    ...d.hosts.map((h) => h.eid),
+    ...hosts.map((h) => h.eid),
   ])
   // Everyone who was in it just lost every view its apps declared
   // (declared.ts, T-33004) — the same move being removed from a space makes.
@@ -522,7 +562,7 @@ export let erase = async (
   return {
     files,
     apps: d.apps.length,
-    hosts: d.hosts.length,
+    hosts: hosts.length,
     returning: d.lines.map((l) => l.number),
   }
 }
@@ -557,8 +597,8 @@ export let went = (
           ? `, ${out.hosts} ${out.hosts == 1 ? 'domain' : 'domains'} given back`
           : ''
       }. The address is free for somebody else to take.${
-        returnsOf(out.returning ?? [])
-      }`
+        d.bought.map((b) => ` ${movedLine(b, d.to, env)}`).join('')
+      }${returnsOf(out.returning ?? [])}`
 
 // ---- the trash: deleted, and brought back (T-34430, T-34431) ----
 //
@@ -1187,7 +1227,7 @@ export let trashedAccount: Kind<Closing> = {
   act: async (env, dir, _space, c, who) => {
     let numbers = [] as string[]
     for (let space of c.spaces) {
-      let out = await erase(env, dir, await doomed(dir, space), who)
+      let out = await erase(env, dir, await doomed(dir, space, c.person), who)
       if (out.trashed) {
         return 'Newly owned spaces moved to trash. Confirm the account purge separately.' +
           returnsOf(numbers)

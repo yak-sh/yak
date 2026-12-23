@@ -11,6 +11,7 @@
 // payment decide whether to renew. A paid order that cannot be fulfilled
 // is refunded once.
 import type { Bundle } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 
 export {
@@ -212,6 +213,77 @@ let refunded = async (
   return { done: 'refunded', why, refund, order }
 }
 
+// A registered name attached to its place, every record written into its zone.
+let set = async (
+  p: Ports,
+  order: Placed,
+  serves: string | undefined,
+  space: string,
+) => {
+  let zone = await p.registry.zone(order.name)
+  await p.write(zone, await p.attach(order.name, serves, space))
+}
+
+// The hostname rows kept for a bought name and the names below it, detached
+// from the space that was erased.
+let detached = async (p: Ports, name: string) =>
+  (await p.graph.read(line`.hostname.name~=${name}&?trashed`)).filter((b) => {
+    let h = b.hostname as { name: string; space?: unknown; serves?: unknown }
+    return !h.space && !h.serves &&
+      (h.name == name || h.name.endsWith(`.${name}`))
+  })
+
+/** Move each order whose space was erased (`domain_unplaced`), and the
+ * hostnames kept for it, to the space `home` names for its person, serving
+ * nothing. A name still registering when its space went has no hostname yet,
+ * so it is attached here. With no space to take one, only its renewal is
+ * reconciled. Answers the spaces moved to, and throws the first failure after
+ * trying every order. */
+export let place = async (
+  p: Ports,
+  home: (person: string) => Promise<string | undefined>,
+): Promise<string[]> => {
+  let moved = new Set<string>()
+  let errors: unknown[] = []
+  let rows = await p.graph.read(
+    line`.domain_unplaced&.domain_order&!domain_refused&?domain_registered&?domain_courtesy`,
+  )
+  for (let row of rows) {
+    try {
+      let order = row.domain_order as Placed
+      let { eid } = row.entity
+      let to = await home((row.domain_unplaced as { person: string }).person)
+      if (to) {
+        let hosts = await detached(p, order.name)
+        if (!hosts.length && row.domain_registered) {
+          await set(p, order, undefined, to)
+        }
+        await p.graph.apply([
+          {
+            entity: { eid },
+            $was: { domain_order: { space: token(order.space) } },
+            domain_order: {
+              space: to,
+              serves: null,
+              bought_by: order.bought_by ?? order.space,
+            },
+            // A covered renewal goes with the name its owner was told of.
+            ...row.domain_courtesy ? { domain_courtesy: { space: to } } : {},
+            domain_unplaced: null,
+          },
+          ...hosts.map((h) => ({ entity: h.entity, hostname: { space: to } })),
+        ])
+        moved.add(to)
+      }
+      await renewOrder(p, eid)
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  if (errors.length) throw errors[0]
+  return [...moved]
+}
+
 /** Register an order's name and attach it: the registration read first, so
  * an order asked again never registers twice; asked for where there is none;
  * waited out while it runs (thrown as {@link Waiting}); and once it holds,
@@ -240,8 +312,8 @@ export let fulfil = async (p: Ports, eid: string): Promise<Fulfilled> => {
     )
   }
   if (r.state != 'succeeded') throw new Waiting(r)
-  let zone = await p.registry.zone(order.name)
-  await p.write(zone, await p.attach(order.name, order.serves, order.space))
+  // Its space erased while it registered: `place` attaches it.
+  if (!row.domain_unplaced) await set(p, order, order.serves, order.space)
   await p.graph.apply([{
     entity: { eid },
     domain_registered: {

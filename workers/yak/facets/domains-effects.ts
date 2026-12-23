@@ -17,7 +17,15 @@
 import type { Bundle } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { line } from '@yaks/query'
-import { fulfil, type Placed, type Ports, renew, Waiting } from '@yaks/domains'
+import {
+  fulfil,
+  place,
+  type Placed,
+  type Ports,
+  renew,
+  Waiting,
+} from '@yaks/domains'
+import { home } from '@yaks/platform/domain-erasure'
 import {
   choiceOf,
   nextRenewal,
@@ -45,7 +53,15 @@ type Graph = Ports['graph']
 let paying =
   (env: Env, dir: Directory): Ports['paying'] => async (order, eid) => {
     let space = await dir.at(order.space)
-    if (!space || space.trashed) return false
+    let now = env.CLOCK?.now() ?? Date.now()
+    // A space erased or in the trash pays for nothing new; a renewal already
+    // paid for still goes through.
+    if (!space || space.trashed) {
+      let held = (await dir.domainOrders({ eid: order.space }))
+        .find((r) => r.eid == eid)
+      return !!held?.registered &&
+        optedIn(held, 0, held.registered.expires, now)
+    }
     let orders = await dir.domainOrders(space)
     let purchase = orders.find((r) => r.eid == eid)
     if (!purchase?.registered) return false
@@ -173,8 +189,22 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       throw again(error)
     }
   }
+  // Domains kept from an erased space, moved to their owner's own space.
+  let settle = async () => {
+    let owned = async (person: string) => (await home(dir, person))?.eid
+    for (let to of await place(p, owned)) await reconcile(to)
+  }
   return {
     ...sweeps,
+    place_domains: async (_event, _tx, _write, attempt) => {
+      try {
+        await settle()
+      } catch (error) {
+        caught(error, { request: 'place_domains' })
+        await attempt?.progressed()
+        throw again(error)
+      }
+    },
     register_domain: async (event, _tx, _write, attempt) => {
       try {
         let done = await fulfil(p, event.entity.eid)
@@ -263,6 +293,10 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       }
     },
     domain_renewals_due: async () => {
+      // A space restored from the trash makes a home with no new member.
+      await settle().catch((error) =>
+        caught(error, { request: 'place_domains' })
+      )
       let due = new Set(
         (await graph.read(nextRenewal)).map((row) =>
           (row.domain_order as Placed).space
