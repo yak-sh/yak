@@ -172,6 +172,28 @@ let stageOf = (stages = '', name: string): number =>
       .reduce((n, e) => n + Number(/;dur=([\d.]+)/.exec(e)?.[1] ?? 0), 0),
   )
 
+// `open` and `run` wrap the stages inside them (agent-code.ts): counting them
+// as well as what they hold would count that time twice, so the time they
+// wrap that no inner stage names stays unnamed. `dispatch` and `queue` are
+// measured up to the tool's start by the Operator (operator.ts observe), so
+// they are not in its ms. Counts and positions are no time at all.
+let OUTSIDE_OR_WRAPPING = new Set(['open', 'run', 'dispatch', 'queue'])
+let NOT_TIME = /^(at_|hops$|stmts$|r2$)|_(from|to|rows|heaviest)$/
+
+/** The part of a call's time that no stage names: its ms less the time its
+ * stages name. Stages that ran at once overlap, so their sum is a floor, not
+ * a negative. */
+export let unnamedOf = (ms: number, stages = ''): number => {
+  let named = entriesOf(stages).reduce((sum, entry) => {
+    let name = entry.split(';')[0]
+    let dur = /;dur=([\d.]+)/.exec(entry)?.[1]
+    return dur == null || OUTSIDE_OR_WRAPPING.has(name) || NOT_TIME.test(name)
+      ? sum
+      : sum + Number(dur)
+  }, 0)
+  return Math.max(0, Math.round(ms - named))
+}
+
 export let turnRows = (
   turn: Turn,
   { key, at, ...part }: Part,
@@ -197,6 +219,8 @@ export let turnRows = (
   let carrier = stageOf(part.stages, CARRIER)
   let translated = stageOf(part.stages, TRANSLATED)
   let read = stageOf(part.stages, READ)
+  // A code_mode call's time no stage names (bug bdf400215b).
+  let unnamed = part.name == 'code_mode' ? unnamedOf(part.ms, part.stages) : 0
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -247,6 +271,7 @@ export let turnRows = (
       carrier,
       translated,
       read,
+      unnamed,
     })
       .filter((
         [, n],
@@ -266,6 +291,7 @@ export let turnRows = (
     carrier && `${carrier} ms at the phone carrier`,
     translated && `${translated} ms in the copy model`,
     read && `${read} ms reading its script`,
+    unnamed && `${unnamed} ms no stage named`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
   let own = ms - waited - called - browsed - woke - ran - compiled - remote -

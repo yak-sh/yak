@@ -238,10 +238,14 @@ export let coded = <T extends Options>(
         let answer = await tool.run(asked, graph)
         let value = valueIn(answer) as Answer | undefined
         if (value) {
+          // The cell's record is a write of its own, named `repl` so the
+          // run's time is not left unnamed (bug bdf400215b).
+          let began = ctx.env.CLOCK?.now() ?? Date.now()
           await ran(repl.operator, repl.eid, String(args.script), value, {
             person: ctx.person!,
-            now: ctx.env.CLOCK?.now() ?? Date.now(),
+            now: began,
           })
+          timed?.stage('repl', (ctx.env.CLOCK?.now() ?? Date.now()) - began)
         }
         return answer
       },
