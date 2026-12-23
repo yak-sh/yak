@@ -346,18 +346,20 @@ let planCard = (
       ? h(
         'p',
         null,
-        `Your plan runs until ${day(plan.ends)} and then stops renewing.`,
+        `Your plan runs until ${
+          day(plan.ends, 'UTC')
+        } and then stops renewing.`,
       )
       : null,
     plan.through
-      ? h('p', null, `Your plan runs through ${day(plan.through)}.`)
+      ? h('p', null, `Your plan runs through ${day(plan.through, 'UTC')}.`)
       : null,
     plan.free
       ? h(
         'p',
         null,
         `You have ${planName('plus')} free through ${
-          day(plan.free)
+          day(plan.free, 'UTC')
         }. Subscribe to keep it after that. Nothing is charged before then.`,
       )
       : null,
