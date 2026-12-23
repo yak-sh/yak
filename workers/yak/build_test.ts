@@ -3,6 +3,8 @@
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
 import { asked } from '../../packages/durable-object/testing.ts'
+import { Pair } from '../../packages/workerd/testing.ts'
+import { running } from '@yaks/durable-object/object'
 import { col, select, table } from '@yaks/sql'
 import {
   assert,
@@ -496,6 +498,52 @@ test('a preparation leaves storage untouched and a wake takes up owed work after
     [true, false, 204, true],
   )
   assertEquals(after.headers.has(OWED), false)
+})
+
+// The report of an isolate killed for its memory names what ran then
+// (@yaks/durable-object `running`).
+let names = () => running().map((r) => r.name)
+
+test('a focused tab names the work its say starts until that work ends', async () => {
+  let o = await seeded()
+  await (await posted(o, '/operator/conversation')).text()
+  let ws = new Pair()[1]
+  ws.serializeAttachment({ read: { person: ADA } })
+  o.ctx.acceptWebSocket(ws)
+  o.object.webSocketMessage(
+    ws,
+    JSON.stringify({ tab: { visible: true, focused: true } }),
+  )
+  let during = names()
+  assert(during.includes('warm'), during.join())
+  assert(during.includes('whereabouts'), during.join())
+  await o.ctx.settled()
+  await until(() => !names().some((n) => ['warm', 'whereabouts'].includes(n)))
+})
+
+test('a session’s step is named while its model is asked', async () => {
+  let o = await seeded([{ text: 'Done.' }])
+  let model = o.env.AI as unknown as { run: (...a: unknown[]) => unknown }
+  let run = model.run.bind(model), during: string[] = []
+  model.run = (...args) => {
+    during.push(...names())
+    return run(...args)
+  }
+  let sent = await o.object.fetch(
+    new Request('https://builder/operator/receive', {
+      method: 'POST',
+      headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
+      body: JSON.stringify({ say: 'hello', request: { channel: 'web' } }),
+    }),
+  )
+  await sent.text()
+  await (await posted(o, WAKE)).body?.cancel()
+  await o.ctx.settled()
+  assert(
+    during.some((n) => ['session_input', 'session_run'].includes(n)),
+    during.join(),
+  )
+  assert(!names().some((n) => n.startsWith('session_')), names().join())
 })
 
 test('opening a large conversation history leaves its recent messages readable', async () => {

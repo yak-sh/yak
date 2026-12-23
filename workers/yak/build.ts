@@ -1210,6 +1210,7 @@ export class Builder extends Durable {
             .some((space) => space.trim() == this.ctx.id?.name),
           tools: attachmentTools(this.#env),
           browsers: this.#lent,
+          timed: (name, work) => this.timed(name, work),
           tell: (session, caption) => {
             // A step's frame is drawn behind the step, outside the drain's own
             // meter: 3.2M rows were read beside a `steps` phase that read 4,
@@ -1217,7 +1218,10 @@ export class Builder extends Durable {
             void this.#measured(
               'yak operator socket work',
               `frame ${session}`,
-              () => frames.tell(session, caption),
+              () =>
+                this.timed('frame', async () => {
+                  await frames.tell(session, caption)
+                }),
             ).catch((e) => caught(e, { request: 'operator socket' }))
           },
           hearing: (session, line, text) => {
@@ -1669,7 +1673,14 @@ export class Builder extends Durable {
             this.#measured(
               'yak operator socket work',
               'warm',
-              () => this.#work().then((operator) => operator.warm(person)),
+              // Timed too, so a kill names it (`running`): two such says were
+              // computing as an isolate was reset, and its report named
+              // neither (bug 39d70e26).
+              () =>
+                this.timed(
+                  'warm',
+                  async () => await (await this.#work()).warm(person),
+                ),
             ).catch((e) => caught(e, { request: 'operator warm' })),
           )
         }
@@ -1677,7 +1688,7 @@ export class Builder extends Durable {
         return void this.#measured(
           'yak operator socket work',
           'whereabouts',
-          () => this.#present(person),
+          () => this.timed('whereabouts', () => this.#present(person)),
         ).catch((e) => caught(e, { request: 'operator whereabouts' }))
       }
       return void this.#stored().then(({ door }) =>

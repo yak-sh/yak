@@ -383,6 +383,10 @@ export type Options = {
   // The browsers people lend this Operator (operator-browser.ts): while a
   // person's side panel is open, their sessions are offered its tools.
   browsers?: BrowsersLent
+  // Runs one session handler named as under way, so the report of an isolate
+  // killed for its memory says how many steps and tools ran then
+  // (@yaks/durable-object `running`).
+  timed?: <T>(name: string, work: () => Promise<T>) => Promise<T>
   // How it reads a chat room back through the bot that heard it, where not
   // through the platform's API (operator-rooms.ts `readerOf`).
   reader?: RoomReader
@@ -2001,11 +2005,28 @@ let working = async (
 // is (lib/hops.ts `counted`), and traced: its tool roster, instructions and
 // payer share the answers.
 let steps = new WeakSet<Tally>()
-let stepwise = (handlers: Handlers): Handlers =>
-  counted(handlers, (tally) => {
+let stepwise = (handlers: Handlers, timed?: Options['timed']): Handlers =>
+  counted(timed ? named(handlers, timed) : handlers, (tally) => {
     steps.add(tally)
     traced(tally)
   })
+
+// Each handler run through `timed` by its own name alone: a session's id in it
+// would make every session a kind of work of its own in the object's bill.
+let named = (
+  handlers: Handlers,
+  timed: NonNullable<Options['timed']>,
+): Handlers =>
+  Object.fromEntries(
+    Object.entries(handlers).map(([name, run]) => [
+      name,
+      Object.assign(
+        (...args: Parameters<typeof run>) =>
+          timed(name, async () => await run(...args)),
+        run,
+      ),
+    ]),
+  )
 
 // How long a step took to ask its model and hear its answer, and the round
 // trips it made on the way, in the Worker's logs: store hops, bucket reads,
@@ -4258,86 +4279,89 @@ export let operating = (
     media: async (provider) =>
       provider == 'vertex-ai' ? await models[provider]?.list?.() ?? [] : [],
   })
-  fx.handle(stepwise(running(g, {
-    ...runner,
-    selectUsing,
-    withholds: async (session) => (await workFor(session)).held.withholds,
-    resolveModel: async (using, row, prior) => {
-      let selected = await family(using, row, prior)
-      if (!selected) return runner.resolveModel!(using, row)
-      return {
-        ...await runner.resolveModel!({
-          ...using,
-          provider: selected.provider,
-        }, selected.row),
-        selection: selected,
-      }
-    },
-    observe: recording(env)
-      ? (work) => {
-        let turns = work.inputs.flatMap((input) => {
-          let turn = partOf(input, undefined, work.session)
-          return turn ? [turn] : []
+  fx.handle(stepwise(
+    running(g, {
+      ...runner,
+      selectUsing,
+      withholds: async (session) => (await workFor(session)).held.withholds,
+      resolveModel: async (using, row, prior) => {
+        let selected = await family(using, row, prior)
+        if (!selected) return runner.resolveModel!(using, row)
+        return {
+          ...await runner.resolveModel!({
+            ...using,
+            provider: selected.provider,
+          }, selected.row),
+          selection: selected,
+        }
+      },
+      observe: recording(env)
+        ? (work) => {
+          let turns = work.inputs.flatMap((input) => {
+            let turn = partOf(input, undefined, work.session)
+            return turn ? [turn] : []
+          })
+          if (work.phase == 'context') {
+            modelStarting(turns, work.at + work.ms)
+          }
+          // A step shared by several turns reports its tool's stages to each:
+          // the ones its run named, and the waits it made.
+          let stages = work.phase == 'context' ? stagedSince(work.at) : [
+            Number.isFinite(work.queued) &&
+            `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
+            work.effectAt != null && Number.isFinite(work.queued) &&
+            `queue;dur=${Math.max(0, work.effectAt - work.queued!)}`,
+            work.effectAt != null &&
+            `prepare;dur=${Math.max(0, work.at - work.effectAt)}`,
+            stagedFor(work.call),
+            waitedSince(work.at),
+          ].filter(Boolean)
+            .join(', ') || undefined
+          let nested = work.phase == 'context' ? [] : calledFor(work.call)
+          for (let turn of turns) {
+            if (nested.length) recordTurn(env, turn, ...nested)
+            recordTurn(
+              env,
+              turn,
+              work.phase == 'context'
+                ? {
+                  phase: work.phase,
+                  at: work.at,
+                  ms: work.ms,
+                  key: 'context|' + work.ask,
+                  ...stages ? { stages } : {},
+                }
+                : {
+                  phase: work.name == 'fork' ? 'fork start' : 'tool',
+                  at: work.at,
+                  ms: work.ms,
+                  name: work.name,
+                  key: `tool|${work.call}|${work.at}`,
+                  ...stages ? { stages } : {},
+                },
+            )
+          }
+        }
+        : undefined,
+      retry: (error, session, phase) => {
+        if (!overloaded(error)) return
+        caught(error, { request: `operator ${phase}`, session })
+        return new ModelError('platform_overload', error.message, {
+          after: 1000 + Math.random() * 1000,
         })
-        if (work.phase == 'context') {
-          modelStarting(turns, work.at + work.ms)
-        }
-        // A step shared by several turns reports its tool's stages to each:
-        // the ones its run named, and the waits it made.
-        let stages = work.phase == 'context' ? stagedSince(work.at) : [
-          Number.isFinite(work.queued) &&
-          `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
-          work.effectAt != null && Number.isFinite(work.queued) &&
-          `queue;dur=${Math.max(0, work.effectAt - work.queued!)}`,
-          work.effectAt != null &&
-          `prepare;dur=${Math.max(0, work.at - work.effectAt)}`,
-          stagedFor(work.call),
-          waitedSince(work.at),
-        ].filter(Boolean)
-          .join(', ') || undefined
-        let nested = work.phase == 'context' ? [] : calledFor(work.call)
-        for (let turn of turns) {
-          if (nested.length) recordTurn(env, turn, ...nested)
-          recordTurn(
-            env,
-            turn,
-            work.phase == 'context'
-              ? {
-                phase: work.phase,
-                at: work.at,
-                ms: work.ms,
-                key: 'context|' + work.ask,
-                ...stages ? { stages } : {},
-              }
-              : {
-                phase: work.name == 'fork' ? 'fork start' : 'tool',
-                at: work.at,
-                ms: work.ms,
-                name: work.name,
-                key: `tool|${work.call}|${work.at}`,
-                ...stages ? { stages } : {},
-              },
-          )
-        }
-      }
-      : undefined,
-    retry: (error, session, phase) => {
-      if (!overloaded(error)) return
-      caught(error, { request: `operator ${phase}`, session })
-      return new ModelError('platform_overload', error.message, {
-        after: 1000 + Math.random() * 1000,
-      })
-    },
-    // Its answer goes back the way the words it answers came, however its
-    // turn ended: a reply, a failure, or a stop.
-    ended: async (session) => {
-      await answered(session)
-      options.tell?.(session)
-    },
-    // A reply said while newer words wait goes back now, the way the words
-    // it answers came: the turn carrying on answers the newer ones.
-    replied: (session) => answered(session, true),
-  })))
+      },
+      // Its answer goes back the way the words it answers came, however its
+      // turn ended: a reply, a failure, or a stop.
+      ended: async (session) => {
+        await answered(session)
+        options.tell?.(session)
+      },
+      // A reply said while newer words wait goes back now, the way the words
+      // it answers came: the turn carrying on answers the newer ones.
+      replied: (session) => answered(session, true),
+    }),
+    options.timed,
+  ))
   // A helper on its person's machine stopped here is stopped there
   // (operator-helpers.ts `stopOnMachine`).
   fx.handle({
