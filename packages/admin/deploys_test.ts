@@ -10,6 +10,7 @@ import {
   boundaries,
   type Commit,
   commitsIn,
+  compilerProtocolAt,
   compilerProtocolIn,
   compilerRefusal,
   type Deploy,
@@ -315,6 +316,27 @@ test('rollback fails closed for unknown migration sources or time-inferred commi
   }
   assertEquals(boundaries([deploy(1, [])])[0].refusal, undefined)
   assertEquals(rollbackTarget(boundaries([deploy(1, [])]), 'v1').id, 'v1')
+})
+
+test('the compiler protocol is read where each commit keeps its compile step', async () => {
+  let sends = "headers: { 'x-yak-compiler-job': '1' }"
+  let at = (files: Record<string, string>) =>
+    compilerProtocolAt((path) => Promise.resolve(files[path]))
+  let now = 'packages/platform/app-compiler.ts'
+  let before = 'workers/yak/esbuild.ts'
+  assertEquals(await at({ [now]: sends, [before]: 'binding' }), '1')
+  assertEquals(await at({ [before]: sends }), '1')
+  assertEquals(await at({}), null)
+  // This checkout's own compile step, so moving it again fails here.
+  let root = new URL('../../', import.meta.url)
+  assertEquals(
+    compilerRefusal(
+      await compilerProtocolAt((path) =>
+        Deno.readTextFile(new URL(path, root)).catch(() => undefined)
+      ),
+    ),
+    undefined,
+  )
 })
 
 test('kernel rollback preserves the serving compiler protocol', () => {

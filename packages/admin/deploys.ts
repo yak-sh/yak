@@ -136,6 +136,25 @@ export let compilerProtocolIn = (source: string): string | null => {
     null
 }
 
+// Where the kernel's compile step says its header: where it is now, then where
+// commits from before it moved kept it.
+let COMPILERS = [
+  'packages/platform/app-compiler.ts',
+  'workers/yak/esbuild.ts',
+]
+
+/** The compiler protocol of one commit, `read` answering a file of it or
+ * undefined where the commit has none. */
+export let compilerProtocolAt = async (
+  read: (path: string) => Promise<string | undefined>,
+): Promise<string | null> => {
+  for (let path of COMPILERS) {
+    let source = await read(path)
+    if (source != null) return compilerProtocolIn(source)
+  }
+  return null
+}
+
 export let compilerRefusal = (
   target: string | null,
   // The catalog-free receiver requires protocol 1. Keep this floor even if
@@ -620,12 +639,14 @@ export let deploys = async (
   let guarded = boundaries(rows, floor)
   for (let row of guarded) {
     if (row.refusal) continue
-    let source = row.commit && await git(root, [
-      'show',
-      `${row.commit.sha}:workers/yak/esbuild.ts`,
-    ], stopping)
+    let sha = row.commit?.sha
     row.refusal = compilerRefusal(
-      source?.ok ? compilerProtocolIn(source.out) : null,
+      sha
+        ? await compilerProtocolAt(async (path) => {
+          let source = await git(root, ['show', `${sha}:${path}`], stopping)
+          return source.ok ? source.out : undefined
+        })
+        : null,
     )
   }
   return guarded

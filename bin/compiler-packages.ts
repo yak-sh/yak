@@ -264,7 +264,7 @@ let remove = (path: string) => {
 
 let repo = fileURLToPath(new URL('../', import.meta.url))
 // A static asset of the kernel's own version, read by a compile through ASSETS
-// (workers/yak/esbuild.ts), never part of the script every isolate loads.
+// (@yaks/platform/app-compiler), never part of the script every isolate loads.
 export let CATALOG = join(repo, 'workers/yak/public/_compiler/packages.json')
 let MEMO = join(repo, 'workers/yak/.wrangler/transpiled.json')
 
@@ -322,7 +322,7 @@ export let write = async (
   materialize(to, packages)
   // Beside it, each package's digest alone, and the compiler's: what a
   // page's serving reads to tell a release compiled by an older toolkit or
-  // compiler (workers/yak/toolkit.ts).
+  // compiler (@yaks/platform/compiler-toolkit).
   let own = await compiler(root)
   materialize(join(dirname(to), 'toolkit.json'), {
     ...toolkits(packages),

@@ -3,7 +3,7 @@
 // compiles kept together in one batch (@yaks/esbuild/file), each package its
 // lock pins and each toolkit package it names compiled once, one module per
 // export entry, and what its pages' import map names for the bare specifiers they import. yaks.app compiles
-// through its compiler Worker and keeps in its bucket (workers/yak/esbuild.ts
+// through its compiler Worker and keeps in its bucket (./app-compiler.ts
 // `compiling`); `yak release serve` compiles in its own process and keeps on
 // disk (./released.ts). A host says how in `Modules`; everything else here
 // is the same on both.
