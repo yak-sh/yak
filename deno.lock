@@ -5734,6 +5734,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/match@0.2.43",
+            "npm:@yaks/ram@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/sqlite@0.2.43",
             "npm:@yaks/testing@0.2.43",

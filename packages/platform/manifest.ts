@@ -5,6 +5,7 @@
 import { CallError } from '@yaks/tools/errors'
 import { conditioned, floored, isFloor, permitted, unowned } from '@yaks/member'
 import { acceptsErrors } from '@yaks/blob'
+import { unturned } from '@yaks/provenance/turn'
 import { read, stringify as yaml } from '@yaks/yaml'
 import { parse } from '@yaks/query'
 import {
@@ -483,14 +484,17 @@ export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
   return doc
 }
 
-/** Whether a manifest names a permission or an owner, whose names resolve
- * only in the words its store composes ({@link owned}). */
+/** Whether a manifest names a permission, an owner or a `turn` source, whose
+ * names resolve only in the words its store composes ({@link owned}). */
 /// owns({ $defs: { note: { personal: 'by' } } }) -> true
 /// owns({ $defs: { note: { type: 'object' } } }) -> false
 export let owns = (doc: VocabDoc): boolean =>
   Object.values(doc.$defs ?? {}).some((s) =>
     s?.permit !== undefined || s?.personal !== undefined ||
-    typeof s?.readers == 'object'
+    typeof s?.readers == 'object' ||
+    Object.values(s?.properties ?? {}).some((p) =>
+      (p as PropSchema).turn !== undefined
+    )
   )
 
 /** Refuses a manifest in `file` whose permission and owner names do not
@@ -498,7 +502,12 @@ export let owns = (doc: VocabDoc): boolean =>
  * reads them with (@yaks/member), so a manifest the store could not load is
  * refused in one sentence before it opens. */
 export let owned = (vocab: Vocab, file = 'vocab.json'): void => {
-  let errors = [...permitted(vocab), ...unowned(vocab), ...conditioned(vocab)]
+  let errors = [
+    ...permitted(vocab),
+    ...unowned(vocab),
+    ...conditioned(vocab),
+    ...unturned(vocab),
+  ]
   if (errors.length) throw refuse('arguments', `${file}: ${errors.join('; ')}`)
 }
 

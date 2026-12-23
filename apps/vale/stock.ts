@@ -395,8 +395,8 @@ export let stockOf = (g: Giver): Shelf[] => {
 
 /** A deal as the store holds it: the villager's row, the hero's, what the
  * villager gives and what for, in words (`goods`), who wrote it, the villager
- * whose own turn it came through, or nothing (deals.ts, off the `created` stamp
- * no page can write) and when the store took it, in ms. A deal naming no
+ * whose own turn wrote it, or nothing (`deal.speaker`, which the store says
+ * and no page can write) and when the store took it, in ms. A deal naming no
  * hero is a job the villager posted on their village's notice board, open to
  * whichever hero takes it first. */
 export type Deal = {
@@ -406,7 +406,7 @@ export type Deal = {
   give: string
   take: string
   by: string
-  via: string
+  speaker: string
   at: number
 }
 
@@ -639,7 +639,7 @@ export let ledger = (
     fill(st, e.at)
     if ('deal' in e) {
       let give = goods(d.give), take = goods(d.take)
-      let no = d.via != d.villager
+      let no = d.speaker != d.villager
         ? 'it was not yours'
         : !give?.length
         ? 'it names nothing you could give'

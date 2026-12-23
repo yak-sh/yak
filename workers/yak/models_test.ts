@@ -791,7 +791,16 @@ test('a model calls only the commands marked for it, as the person who asked', a
       mood: {
         component: true,
         type: 'object',
-        properties: { feeling: { type: 'string' }, of: { type: 'string' } },
+        properties: {
+          feeling: { type: 'string' },
+          of: { type: 'string' },
+          speaker: { type: 'string', stamped: true, turn: 'teller.name' },
+        },
+      },
+      teller: {
+        component: true,
+        type: 'object',
+        properties: { name: { type: 'string' } },
       },
       set_mood: {
         tool: true,
@@ -824,7 +833,11 @@ test('a model calls only the commands marked for it, as the person who asked', a
       }
       : { response: 'The smith is glad.' }, { manifest })
   let s = crypto.randomUUID()
-  assertEquals((await v.send('/apply', asking(s, FLASH))).status, 200)
+  let teller = { entity: { eid: s }, teller: { name: 'smith' } }
+  assertEquals(
+    (await v.send('/apply', [...asking(s, FLASH), teller])).status,
+    200,
+  )
   await v.settled()
   assertEquals(
     (await v.read(`.entry.session=${s}&.output&*`)).map(said),
@@ -835,10 +848,19 @@ test('a model calls only the commands marked for it, as the person who asked', a
   assertEquals(offered.map((t) => t.function.name), ['set_mood'])
   let [mood] = await v.read('.mood&*')
   // `$session` is the transcript whose turn made the call.
-  assertEquals(mood.mood, { feeling: 'glad', of: s })
+  assertEquals(mood.mood, { feeling: 'glad', of: s, speaker: 'smith' })
   assertEquals((mood.created as Comp).by, ADA)
   // And what it wrote came through that transcript, which no page can say.
   assertEquals((mood.created as Comp).via, s)
+  // Nor can a page say whose turn wrote a row, and a row it changes says
+  // nobody's.
+  let { eid } = mood.entity
+  let patch = (mood: Comp) => v.send('/apply', [{ entity: { eid }, mood }])
+  let forged = await patch({ speaker: 'smith' })
+  assert(forged.status >= 400, await forged.text())
+  assertEquals((await patch({ feeling: 'sad' })).status, 200)
+  let [after] = await v.read('.mood&*')
+  assertEquals((after.mood as Comp).speaker ?? null, null)
 })
 
 // Ada's private app, whose worker answers its `spark` command for people,

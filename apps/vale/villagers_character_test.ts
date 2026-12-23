@@ -32,7 +32,7 @@ test('a villager speaks from graph character details', () => {
   let row = characters.find((row) => row.entity.eid == eidOf(wren.id))!
   let words = persona(wren, {
     hero: { eid: 'hero', name: 'Tansy', lvl: 2 },
-    person: 'ada',
+    talk: (id) => `ada-${id}`,
     people: new Map([[
       wren.id,
       { ...aboutOf(wren), ...characterOf(row.character) },

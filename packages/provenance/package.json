@@ -7,7 +7,8 @@
     "./vocab": "./vocab.ts",
     "./tracker": "./tracker.ts",
     "./authorship": "./authorship.ts",
-    "./writers": "./writers.ts"
+    "./writers": "./writers.ts",
+    "./turn": "./turn.ts"
   },
   "runs": {
     ".": [
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@yaks/testing": "0.2.43",
+    "@yaks/ram": "0.2.43",
     "@yaks/sqlite": "0.2.43"
   }
 }

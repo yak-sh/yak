@@ -23,6 +23,8 @@ record of them, kept per field.
 - `updated{at, by, via}` records the last write after that, and is absent until
   the first one.
 - `authorship{fields}` holds attribution, in a store that composes the tracker.
+- A property declaring `turn` is filled by a model's turn, in a store that
+  composes [`turns`](#what-a-models-turn-wrote).
 
 The [stamp phase](../graph/README.md#stamps-and-actors) of @yaks/graph fills
 them in. None of them keeps history: the journal does that.
@@ -138,6 +140,17 @@ equal(computed['authorship.writers'](row, {} as never), [
   { by: 'ada', via: null },
 ])
 ```
+
+## What a model's turn wrote
+
+A transcript can be private while what its turn writes is for everyone, and a
+reader who can't see the transcript reads `created.via` as empty. A property
+declaring `"turn": "component.property"` (and `"stamped": true`) keeps that one
+value of the transcript on the row: the host that runs the turn names it in the
+write's `$actor.turn`, and `turns(vocab)` from `@yaks/provenance/turn` copies
+the value. Any other write of the component clears it, so a reader can trust it
+came from that turn. Register `turnKeywords` when loading the vocabulary.
+yaks.app's app stores compose it, through `yak/authorship`.
 
 ## Exports
 

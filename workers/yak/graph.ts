@@ -4122,7 +4122,8 @@ export class Store extends Durable {
       let applied = await this.#graph.apply(
         signed(bundles, {
           ...(who ? { by: who } : {}),
-          ...(via ? { via } : {}),
+          // Only a model's command says what it came through: its turn.
+          ...(via ? { via, turn: via } : {}),
         }),
       )
       this.#used(true)

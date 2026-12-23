@@ -11,6 +11,7 @@
 // and what they say to a villager, with the reply, is theirs alone.
 import type { Watch } from '@yaks/client'
 import { EARSHOT, type Line } from './chat.ts'
+import type { Conversations } from './conversations.ts'
 import type { Deals } from './deals.ts'
 import { comp, num, str } from './bundle.ts'
 import type { Bundle, Me, Net } from './net.ts'
@@ -37,7 +38,6 @@ import {
   type Person,
   persona,
   said,
-  talkOf,
   talks,
   where,
   WINDOW,
@@ -82,8 +82,9 @@ export let listener = (
 }
 
 /** The villagers of whatever level the hero is in, over the store; `deal`
- * says what one holds free to give, and what deals stand with the hero. */
-export let village = (net: Net, deal: Deals) => {
+ * says what one holds free to give, and what deals stand with the hero;
+ * `talk` is this person's conversation with each. */
+export let village = (net: Net, deal: Deals, talk: Conversations) => {
   let byId = new Map(GIVERS.map((g) => [g.id, g]))
   let watch = (q: string): Watch | null => {
     try {
@@ -98,32 +99,37 @@ export let village = (net: Net, deal: Deals) => {
   // What the level's villagers said back to this person, and what they chose,
   // newest first.
   let level = ''
-  let person: string | null = null
   let mine = new Map<string, string>()
   let heard: Watch | null = null
   let chosen: Watch | null = null
   let NONE: Bundle[] = []
-  let follow = (lv: string, who: string | null) => {
+  let follow = (lv: string) => {
     rows?.close()
-    heard?.close()
     chosen?.close()
     level = lv
-    person = who
     rows = watch(`.villager.level=${JSON.stringify(lv)}&*`)
     let here = GIVERS.filter((g) => g.level == lv)
-    mine = new Map(who ? here.map((g) => [talkOf(g.id, who), g.id]) : [])
-    heard = mine.size
-      ? watch(
-        `.entry.session=${
-          [...mine.keys()].join(',')
-        }&.output&?content&?answer&?created&.order=-created.at&.limit=${HEARD}`,
-      )
-      : null
     chosen = here.length
       ? watch(
         `.going.villager=${
           here.map((g) => eidOf(g.id)).join(',')
         }&?created&.order=-created.at&.limit=${HEARD}`,
+      )
+      : null
+  }
+  // What they said to this person, off their conversations, asked again when
+  // which those are changes.
+  let hearing = ''
+  let listen = () => {
+    let here = talk.ready() ? GIVERS.filter((g) => g.level == level) : []
+    let talking = here.map((g) => talk.of(g.id))
+    if (talking.join(',') == hearing) return
+    hearing = talking.join(',')
+    mine = new Map(talking.map((eid, i) => [eid, here[i].id]))
+    heard?.close()
+    heard = hearing
+      ? watch(
+        `.entry.session=${hearing}&.output&?content&?answer&?created&.order=-created.at&.limit=${HEARD}`,
       )
       : null
   }
@@ -211,8 +217,8 @@ export let village = (net: Net, deal: Deals) => {
     tick: (f: Frame) => {
       last = f
       if (engaged && f.talk?.id != engaged) engaged = null
-      let who = me?.person ?? null
-      if (f.level != level || who != person) follow(f.level, who)
+      if (f.level != level) follow(f.level)
+      listen()
     },
     /** E starts a conversation; being nearby alone never does. */
     engage: (id: string) => {
@@ -232,8 +238,7 @@ export let village = (net: Net, deal: Deals) => {
      * the chat, and their copy of it is the speaker's. */
     to: (words: string): ((line: Bundle) => Bundle[]) | null => {
       let f = last
-      if (!f || !me?.person) return null
-      let who = me.person
+      if (!f || !me?.person || !talk.ready()) return null
       let heard = listener(
         engaged && f.talk?.id == engaged ? engaged : null,
         f.givers,
@@ -247,7 +252,7 @@ export let village = (net: Net, deal: Deals) => {
       }
       let instructions = persona(g, {
         hero: { eid: net.hero ?? '', name: f.sheet.name, lvl: f.sheet.lvl },
-        person: who,
+        talk: talk.of,
         people: people(),
         heard: heard!.heard,
         holds: deal.holds(g.id),
@@ -267,14 +272,14 @@ export let village = (net: Net, deal: Deals) => {
         welcomeDone: g.id == 'pip' && welcome.get(net.hero ?? '') == true,
       })
       let ask = {
-        entry: { session: talkOf(g.id, who) },
+        entry: { session: talk.of(g.id) },
         content: { body: said(f.sheet.name, words) },
         using: { model: CHAT, effort: 'low' },
         sending: { instructions, window: WINDOW },
       }
       // Their neighbours' conversations too, so that `tell` has somewhere to
       // go.
-      let open = talks([g.id, ...neighbours(g).map((n) => n.id)], who)
+      let open = talks([g.id, ...neighbours(g).map((n) => n.id)], talk.of)
       return heard!.heard == 'addressed'
         ? (line) => [...open, { ...line, ...ask }]
         : (line) => [
@@ -285,8 +290,8 @@ export let village = (net: Net, deal: Deals) => {
     },
     /** a villager hears news without answering it: a quest handed in */
     news: (id: string, text: string) => {
-      if (!me?.person || !me.writes || !held(id)) return
-      write(hears(id, me.person, text))
+      if (!me?.person || !me.writes || !held(id) || !talk.ready()) return
+      write(hears(id, talk.of, text))
     },
     /** what the level's villagers said, oldest first, as lines over their
      * heads */

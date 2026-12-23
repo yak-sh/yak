@@ -33,6 +33,7 @@ import { mixedBinding } from '@yaks/query'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { computed as written, writers } from '@yaks/provenance/writers'
+import { turnKeywords } from '@yaks/provenance/turn'
 import type { Computed } from '@yaks/match'
 import {
   declaredLenses,
@@ -73,6 +74,7 @@ export let appKeywords: Keywords[] = [
   edgeKeywords,
   keyKeywords,
   memberKeywords,
+  turnKeywords,
 ]
 export let metaKeywords: Keywords[] = [
   idKeywords,

@@ -47,7 +47,7 @@ let deal = (
   give,
   take,
   by,
-  via: 'wren',
+  speaker: 'wren',
   at: at * MIN,
 })
 
@@ -56,7 +56,7 @@ let job = (at: number, give: string, take: string, villager = 'wren') => ({
   ...deal(at, give, take, 'ada', ''),
   eid: `job/${villager}/${at}`,
   villager,
-  via: villager,
+  speaker: villager,
 })
 
 // A hero's reply to a deal at `at` minutes: handed in, or agreed to; by the
@@ -90,7 +90,7 @@ let book = (deals: Deal[], hands: Reply[] = [], now = 10, kinds = ['coin']) => {
 test("only the villager's own turn makes a deal", () => {
   // A row a page wrote itself, naming the villager, came through no turn of
   // theirs.
-  let forged = { ...deal(0, '5 coin'), via: '' }
+  let forged = { ...deal(0, '5 coin'), speaker: '' }
   assertEquals(book([forged, deal(1, '5 coin', '', 'bob', 'rook')]), {
     states: ['void', 'open'],
     holds: [15],

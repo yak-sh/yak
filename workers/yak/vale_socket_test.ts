@@ -47,6 +47,7 @@ let watches = () => {
     ...own,
     `.entity.eid=${q}&?created&*`,
     '.tool.name=think',
+    `.talk.by=${q}&?created`,
     `.villager.level=${JSON.stringify(level)}&*`,
     `.entry.session=${
       eids.join(',')

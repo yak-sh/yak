@@ -20,6 +20,7 @@ import {
   quality,
   renderer as makeRenderer,
 } from '@yaks/stage/render'
+import { conversations } from './conversations.ts'
 import { ABILITIES, type Ability, useAbilities } from './abilities.ts'
 import { effect } from './ability-effects.ts'
 import { bar } from './bar.ts'
@@ -181,8 +182,9 @@ await Promise.all([
 // Terrain and its first chunk use the store's region and building designs.
 let net = opening.world()
 let v = vale(VOX)
-let deal = deals(net)
-let folk = village(net, deal)
+let talk = conversations(net)
+let deal = deals(net, talk)
+let folk = village(net, deal, talk)
 let camp = fires(net)
 let explored = exploration(net)
 // A friend's invitation link names the inviting hero; the party keeps the
@@ -1341,6 +1343,7 @@ if (busy) busy.textContent = 'Finding the others…'
 let me = await asking
 let heroes = me.person ? await opening.heroes(me.person) : []
 chat.me(me)
+talk.me(me)
 folk.me(me)
 party.me(me)
 camp.me(me)

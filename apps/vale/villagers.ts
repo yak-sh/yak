@@ -19,7 +19,7 @@
 // leaves them on their routine: at home. Their daily rhythm is derived in the page; only human dialogue asks a model.
 import { fits, floorAt } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
-import { along } from '@yaks/game'
+import { along, uuidOf } from '@yaks/game'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { toolEid } from '@yaks/tools/result'
@@ -34,9 +34,8 @@ import { LEVELS, type Spot } from './levels.ts'
 import type { Vec } from '@yaks/voxel/mesh'
 import { type Giver, GIVERS, type Quest } from './quests.ts'
 import { hashOf, stream } from '@yaks/game'
-import { eidOf, talkOf } from './villager-id.ts'
-export { eidOf, talkOf }
-import { writer } from './chat.ts'
+import { eidOf } from './villager-id.ts'
+export { eidOf }
 import { originOf, spotOf } from './regions.ts'
 import { groundAt, type Vale } from './terrain.ts'
 import { walk } from './walk.ts'
@@ -165,12 +164,12 @@ export let born = (g: Giver) => ({
   villager: { id: g.id, level: g.level, ...aboutOf(g) },
 })
 
-/** A person's conversations with these villagers, private to them (`talk`).
- * Every batch that writes into one carries it, so the first such write starts
- * it and the store refuses the batch where the row is not theirs. */
-export let talks = (ids: string[], person: string) =>
+/** The speaking person's conversations with these villagers, private to them
+ * (`talk`), at the ids `talk` gives (conversations.ts). Every batch that writes
+ * into one carries it, so the first such write starts it. */
+export let talks = (ids: string[], talk: (id: string) => string) =>
   ids.map((id) => ({
-    entity: { eid: talkOf(id, person) },
+    entity: { eid: talk(id) },
     session: {},
     talk: { villager: eidOf(id) },
   }))
@@ -232,18 +231,21 @@ export let said = (hero: string, words: string) => `${hero}: ${words}`
 
 /** A line a villager hears without answering it, in this person's
  * conversation with them: news of a quest handed in, or what came of a deal
- * they made. `eid` names it when two pages may say the same thing, so it is
- * heard once. */
+ * they made. `once` names it when two pages may say the same thing, so it is
+ * heard once. The line's id takes the conversation's, so nobody else can take
+ * it first. */
 export let hears = (
   id: string,
-  person: string,
+  talk: (id: string) => string,
   text: string,
-  eid: string = crypto.randomUUID(),
+  once?: string,
 ) => [
-  ...talks([id], person),
+  ...talks([id], talk),
   {
-    entity: { eid },
-    entry: { session: talkOf(id, person) },
+    entity: {
+      eid: once ? uuidOf(`${once}/${talk(id)}`) : crypto.randomUUID(),
+    },
+    entry: { session: talk(id) },
     content: { body: text },
     notice: {},
   },
@@ -267,8 +269,8 @@ export type Posted = {
 /** What a villager knows, beyond who they are, when a hero speaks to them. */
 export type Facts = {
   hero: { eid: string; name: string; lvl: number }
-  /** the person speaking, whose conversations these are */
-  person: string
+  /** the speaking person's conversation with each villager */
+  talk: (id: string) => string
   /** whether this hero checked Pip's welcome sign in Village Tasks */
   welcomeDone?: boolean
   /** the villagers' lives as their rows in the store say them */
@@ -389,7 +391,7 @@ let stores = (g: Giver, holds: Map<string, number>) => {
  * let wren = GIVERS.find((g) => g.id == 'wren')!
  * let told = persona(wren, {
  *   hero: { eid: 'h1', name: 'Bramble', lvl: 2 },
- *   person: 'ada',
+ *   talk: (id) => `ada-${id}`,
  *   people: new Map(GIVERS.map((g) => [g.id, aboutOf(g)])),
  *   holds: new Map([['coin', 18], ['staff2', 1]]),
  *   bag: new Map([['tusk', 3]]),
@@ -407,13 +409,13 @@ let stores = (g: Giver, holds: Map<string, number>) => {
  *   here: [],
  * })
  * assertStringIncludes(told, 'You are Elder Wren, of Mossvale')
- * assertStringIncludes(told, `Pip (${talkOf('pip', 'ada')})`)
+ * assertStringIncludes(told, 'Pip (ada-pip)')
  * assertStringIncludes(told, `Your own id is ${eidOf('wren')}`)
  * assertStringIncludes(told, 'Tansy felled 3 Moss slimes')
  * assertStringIncludes(told, 'Bramble (id h1)')
  * assertStringIncludes(told, 'talking directly to you')
  * assertStringIncludes(persona(wren, {
- *   hero: { eid: 'h1', name: 'Bramble', lvl: 2 }, person: 'ada',
+ *   hero: { eid: 'h1', name: 'Bramble', lvl: 2 }, talk: (id) => `ada-${id}`,
  *   holds: new Map(),
  *   people: new Map(GIVERS.map((g) => [g.id, aboutOf(g)])),
  *   bag: new Map(), dealt: [], quests: [], deeds: [], here: [],
@@ -425,9 +427,9 @@ let stores = (g: Giver, holds: Map<string, number>) => {
  * assertStringIncludes(told, 'felled 1 of 1 Old Thornback, brought 0 of 1')
  * assertStringIncludes(told, 'Your home is near the plaza in Mossvale.')
  * assertStringIncludes(told, 'You work at the hall near the plaza.')
- * assertStringIncludes(told, `Rowan the smith (${talkOf('rowan', 'ada')}), role: smith`)
+ * assertStringIncludes(told, 'Rowan the smith (ada-rowan), role: smith')
  * let revised = persona(wren, {
- *   hero: { eid: 'h1', name: 'Bramble', lvl: 2 }, person: 'ada',
+ *   hero: { eid: 'h1', name: 'Bramble', lvl: 2 }, talk: (id) => `ada-${id}`,
  *   people: new Map([
  *     ['wren', { home: 'plaza', role: 'elder' }],
  *     ['rowan', { home: 'plaza', role: 'armorer' }],
@@ -435,7 +437,7 @@ let stores = (g: Giver, holds: Map<string, number>) => {
  *   holds: new Map(), bag: new Map(), dealt: [], quests: [], deeds: [],
  *   here: [],
  * })
- * assertStringIncludes(revised, `Rowan the smith (${talkOf('rowan', 'ada')}), role: armorer`)
+ * assertStringIncludes(revised, 'Rowan the smith (ada-rowan), role: armorer')
  * ```
  */
 export let persona = (g: Giver, f: Facts): string => {
@@ -443,9 +445,7 @@ export let persona = (g: Giver, f: Facts): string => {
   let self: Person = f.people.get(g.id) ?? aboutOf(g)
   let others = neighbours(g).map((n) => {
     let role = f.people.get(n.id)?.role
-    return `${n.name} (${talkOf(n.id, f.person)})${
-      role ? `, role: ${role}` : ''
-    }`
+    return `${n.name} (${f.talk(n.id)})${role ? `, role: ${role}` : ''}`
   })
   let quests = asked(f.quests)
   let { kept, own } = stores(g, f.holds)
@@ -684,31 +684,22 @@ export let answered = (
   return { lines, plans, moods }
 }
 
-/** Whether a row was written by a villager's own model turn: through its
- * writer's conversation with them, which the store's `created` stamp says. */
-export let spoken = (
-  id: string,
-  row: { entity: { eid: string }; created?: unknown },
-): boolean => {
-  let by = writer(row)
-  return !!by && part(row.created).via == talkOf(id, by)
-}
-
-/** A villager's own movement choices. A row from a page, or from another
+/** A villager's own movement choices: those their own model turn wrote, which
+ * only the store can say (`going.speaker`). A row from a page, or from another
  * villager's turn, does not direct them.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * let row = (eid: string, villager: string, via: string, go: string) => ({
- *   entity: { eid }, going: { villager, go },
- *   created: { by: 'ada', via, at: '2026-09-28T00:00:00.000Z' },
- * })
  * let own = eidOf('wren')
- * let talk = talkOf('wren', 'ada')
+ * let row = (eid: string, speaker: string | null, go: string) => ({
+ *   entity: { eid }, going: { villager: own, go, speaker },
+ *   created: { by: 'ada', at: '2026-09-28T00:00:00.000Z' },
+ * })
  * assertEquals(plansOf([
- *   row('a', own, talk, 'about'),
- *   row('b', own, 'a-page', 'home'),
- *   row('c', own, talk, 'somewhere'),
+ *   row('a', own, 'about'),
+ *   row('b', null, 'home'),
+ *   row('c', eidOf('pip'), 'inn'),
+ *   row('d', own, 'somewhere'),
  * ]).get('wren'), [{ go: 'about', at: Date.parse('2026-09-28') }])
  * ```
  */
@@ -718,7 +709,7 @@ export let plansOf = (rows: Row[]): Map<string, Plan[]> => {
     let p = part(b.going), villager = String(p.villager ?? '')
     let g = GIVERS.find((g) => eidOf(g.id) == villager)
     let go = GOES.find((x) => x == p.go)
-    if (!g || !go || !spoken(g.id, b)) continue
+    if (!g || !go || p.speaker != villager) continue
     plans.set(g.id, [...plans.get(g.id) ?? [], { go, at: whenOf(b) }])
   }
   for (let ps of plans.values()) ps.sort((a, b) => a.at - b.at)
@@ -736,8 +727,8 @@ export let plansOf = (rows: Row[]): Map<string, Plan[]> => {
  *   answer: { question: 'go', choice: 'inn' }, created: { at: at(2000) },
  * }]
  * let chosen = [{
- *   entity: { eid: 'b' }, going: { villager: own, go: 'about' },
- *   created: { by: 'ada', via: talkOf('wren', 'ada'), at: at(3000) },
+ *   entity: { eid: 'b' }, going: { villager: own, go: 'about', speaker: own },
+ *   created: { by: 'ada', at: at(3000) },
  * }]
  * assertEquals(decided(routine, chosen, (s) => s == own ? 'wren' : null)
  *   .plans.get('wren'), [{ go: 'inn', at: 2000 }, { go: 'about', at: 3000 }])

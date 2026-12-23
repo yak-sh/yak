@@ -33,7 +33,8 @@ import {
   type Step,
   steps,
 } from './stock.ts'
-import { eidOf, hears, spoken } from './villagers.ts'
+import type { Conversations } from './conversations.ts'
+import { eidOf, hears } from './villagers.ts'
 
 // How long a gift waits after the store took it before this page takes it
 // up, in ms.
@@ -48,10 +49,10 @@ let atOf = (b: Bundle) => Date.parse(str(comp(b, 'created').at)) || 0
 // Whether the store has taken a row: it names who wrote it.
 let stamped = (b: Bundle) => !!writer(b) && !!atOf(b)
 
-// `via` names the villager where their own turn made the row, which is what
-// the rules ask (stock.ts).
-let dealOf = (land: Map<string, Giver>) => (b: Bundle): Deal => {
-  let d = comp(b, 'deal'), villager = str(d.villager), g = land.get(villager)
+// `speaker` names the villager whose own turn made the row, which the store
+// says and the rules ask (stock.ts).
+let dealOf = (b: Bundle): Deal => {
+  let d = comp(b, 'deal'), villager = str(d.villager)
   return {
     eid: b.entity.eid,
     villager,
@@ -59,7 +60,7 @@ let dealOf = (land: Map<string, Giver>) => (b: Bundle): Deal => {
     give: str(d.give),
     take: str(d.take),
     by: writer(b),
-    via: g && spoken(g.id, b) ? villager : '',
+    speaker: str(d.speaker),
     at: atOf(b),
   }
 }
@@ -116,7 +117,7 @@ export type Note = { text: string; offer?: string }
 export type Deals = ReturnType<typeof deals>
 
 /** The deals of whatever level the hero is in, over the store. */
-export let deals = (net: Net) => {
+export let deals = (net: Net, talk: Conversations) => {
   let watch = (q: string): Watch | null => {
     try {
       return net.client.watch(q)
@@ -170,7 +171,7 @@ export let deals = (net: Net) => {
     // A row counts from when the store took it: one this page is still
     // sending has only this page's stamp, with nobody's name on it, and no
     // place in the order yet.
-    let deals = r.filter(stamped).map(dealOf(land))
+    let deals = r.filter(stamped).map(dealOf)
     let replies = [
       ...a.filter(stamped).map(replyOf('agreed')),
       ...h.filter(stamped).map(replyOf('handed')),
@@ -196,10 +197,12 @@ export let deals = (net: Net) => {
   // are.
   let took = new Set<string>()
 
-  // Whether this page speaks for its hero: a person signed in, who made it.
+  // Whether this page speaks for its hero: a person signed in, who made it,
+  // and whose conversations the store has named, where what comes of a deal is
+  // told.
   let mine = () => {
     let hero = net.hero
-    return hero && me?.person && owner(hero) == me.person ? hero : null
+    return hero && talk.ready() && owner(hero) == me?.person ? hero : null
   }
   let nameOf = (hero: string, or = 'them') => net.who(hero)?.name ?? or
 
@@ -271,7 +274,7 @@ export let deals = (net: Net) => {
             !done.has(d.eid)
           ) out.push({ text: take(g, d, terms.give, hero) })
           if (
-            d.by != me?.person || d.via != d.villager ||
+            d.by != me?.person || d.speaker != d.villager ||
             now - d.at >= FRESH || told.has(d.eid)
           ) continue
           let what = job ? 'post' : gift ? 'give' : 'offer'
@@ -280,7 +283,7 @@ export let deals = (net: Net) => {
             out.push({ text: `${g.name} could not ${what} that.` })
             write(hears(
               g.id,
-              d.by,
+              talk.of,
               `(You found you could not ${what} ${d.give}${
                 gift ? '' : ` for ${d.take}`
               }${job ? ' on the notice board' : ` to ${name}`}: ${
@@ -387,9 +390,9 @@ export let deals = (net: Net) => {
     /** the hero agrees to a villager's offer, or takes their job off the
      * board */
     agree: (id: string, eid: string): string | null => {
-      let hero = mine(), person = me?.person, f = find(id, eid)
+      let hero = mine(), f = find(id, eid)
       if (
-        !hero || !person || !f || f.state != 'open' ||
+        !hero || !f || f.state != 'open' ||
         done.has(`agreed/${eid}`)
       ) {
         return null
@@ -404,7 +407,7 @@ export let deals = (net: Net) => {
         },
         ...hears(
           id,
-          person,
+          talk.of,
           `(${nameOf(hero)} ${
             job ? 'took your job off the notice board' : 'agreed to your offer'
           }: ${said(f.take)} for your ${said(f.give)}.)`,
@@ -420,11 +423,11 @@ export let deals = (net: Net) => {
     /** the hero hands a deal in: what it asks leaves their bag, and what
      * it gives comes into it */
     hand: (id: string, eid: string, s: Sheet): string | null => {
-      let hero = mine(), person = me?.person, f = find(id, eid)
+      let hero = mine(), f = find(id, eid)
       let paid = f && pay(s.bag, f.take, worn(s))
       let far = f ? steps(f.take, f.since, kills(), s.bag) : []
       if (
-        !hero || !person || !f || !paid || done.has(eid) ||
+        !hero || !f || !paid || done.has(eid) ||
         far.some((x) => x.have < x.n)
       ) return null
       done.add(eid)
@@ -442,7 +445,7 @@ export let deals = (net: Net) => {
         ...given(eid, hero, f.give, now),
         ...hears(
           id,
-          person,
+          talk.of,
           `(${nameOf(hero)} handed in your deal: ${said(f.take)}, and you ` +
             `gave them ${said(f.give)}.)`,
           uuidOf(`heard/handed/${eid}`),
@@ -452,9 +455,9 @@ export let deals = (net: Net) => {
     },
     /** the hero turns an offer down */
     refuse: (id: string, eid: string) => {
-      let hero = mine(), person = me?.person, f = find(id, eid)
+      let hero = mine(), f = find(id, eid)
       if (
-        !hero || !person || !f || f.state != 'open' || !f.d.player ||
+        !hero || !f || f.state != 'open' || !f.d.player ||
         f.d.player != hero || !f.take.length || refused.has(eid)
       ) return
       refused.add(eid)
@@ -465,7 +468,7 @@ export let deals = (net: Net) => {
         },
         ...hears(
           id,
-          person,
+          talk.of,
           `(${nameOf(hero)} turned down your offer of ${said(f.give)} for ${
             said(f.take)
           }; the work is pinned on the notice board.)`,

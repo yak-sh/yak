@@ -4,7 +4,9 @@
 import type { Plugin } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import { authorship } from '@yaks/provenance/tracker'
+import { turns } from '@yaks/provenance/turn'
 
 export let plugins = ({ vocab }: { vocab: Vocab }): Plugin[] => [
   authorship(vocab),
+  ...turns(vocab),
 ]

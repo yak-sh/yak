@@ -65,7 +65,13 @@ export type Was = Record<string, Record<string, string | null>>
  * server that received the batch decides whether to trust what a client sent
  * or replace it; `apply()` stamps whatever reaches it.
  */
-export type Actor = { by?: Eid; via?: Eid }
+export type Actor = {
+  by?: Eid
+  via?: Eid
+  /** the transcript whose model turn is making the write, said only by the
+   * host that runs the turn (@yaks/provenance `turns`) */
+  turn?: Eid
+}
 
 /**
  * A patch for one entity. Its identity is under the `entity` key; every other
