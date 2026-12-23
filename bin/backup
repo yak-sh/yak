@@ -35,16 +35,15 @@
 #
 # A page copy, not VACUUM INTO. VACUUM INTO rebuilds every table and index:
 # on the 10 GB graph it had written 3 GB in 11 minutes, keeping the WAL from
-# resetting the whole time. A copy holds its read transaction for about 11
-# minutes for the 16 GB graph, paced by bin/paced.ts (below). After the read
+# resetting the whole time. A copy holds its read transaction for about 17
+# minutes for the 32 GB graph, paced by bin/paced.ts (below). After the read
 # transaction closes, SQLite checks and counts the copy while zstd compresses
 # it, and the compressed copy uploads while the check still runs. A night whose
 # check fails gets no `counts`, so it never completes and restore never takes
-# it. If there isn't staging room for both
-# files, SQLite checks, counts and streams pages straight to zstd at the same
-# pace. That path holds the live read transaction for longer but only stages
-# the compressed copy. Neither path rebuilds the database and risks hiding
-# damage (T-34578).
+# it. If there isn't staging room for both files, SQLite checks, counts and
+# streams pages straight to zstd at the same pace. That path holds the live read
+# transaction for longer but only stages the compressed copy. Neither path
+# rebuilds the database and risks hiding damage (T-34578).
 #
 # The whole run is memory capped (bin/capped, from bin/backup-run.ts), and what
 # it reads off the live graph and writes to staging is paced (paced, below). A
