@@ -22,7 +22,6 @@ import { registrationOf, renewalPrice } from './domains.ts'
 import { plans } from './payments.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
-import { deliver } from './support-reply.ts'
 
 type Purchase = Awaited<ReturnType<Directory['domainOrders']>>[number]
 
@@ -89,6 +88,9 @@ export let chooseDomain = async (
   }, vouched(who))
 }
 
+// Tell the owners' Operators of a renewal, once for each `key`: a line that
+// waits, or, where the domain lapses unless someone acts (`needs`), a turn
+// that decides whether its owner hears of it.
 let tell = async (
   env: Env,
   dir: Directory,
@@ -96,21 +98,21 @@ let tell = async (
   purchase: Purchase,
   key: string,
   words: string,
+  needs?: true,
 ) => {
-  let owners = await dir.owners(space)
+  let [owners, { recordEvent }] = await Promise.all([
+    dir.owners(space),
+    import('./build-door.ts'),
+  ])
   let path = managePath('domains', space.slug) + '#' + purchase.order.name
-  await Promise.all(owners.map((person) => {
-    let eid = derivedEid(`domain-renewal|${key}|${purchase.eid}|${person}`)
-    return deliver(env, space.eid, {
-      person,
-      session: null,
-      update: {
-        id: eid,
-        to: person,
-        words: `${words} [Manage domain](${path})`,
-      },
+  await Promise.all(owners.map((to) =>
+    recordEvent(env, space.eid, {
+      to,
+      words: `${words} [Manage domain](${path})`,
+      id: `domain-renewal|${key}|${purchase.eid}`,
+      ...needs ? { needs } : {},
     })
-  }))
+  ))
 }
 
 let mark = async (
@@ -231,6 +233,7 @@ export let prepareRenewal = async (
       `Renewal for ${purchase.order.name} is due by ${
         day(expires, 'UTC')
       }. Open Domains to review and pay.`,
+      true,
     )
   }
 }

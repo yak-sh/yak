@@ -25,6 +25,7 @@ import { domainOffers, offersOf } from '@yaks/platform/space-pages'
 import type { DomainOffer } from '@yaks/platform/domain-pages'
 import type { Env } from './env.ts'
 import { stub } from '@std/testing/mock'
+import { events } from './operator-event-probe.ts'
 
 // A checkout for `name` paid on the Stripe webhook, live unless it says not.
 let pay = (
@@ -520,3 +521,41 @@ for (
     })
   })
 }
+
+test('a renewal left to pay asks its owner’s Operator for a turn once, and a covered one waits as a line', async () => {
+  let env!: Env
+  let expires = new Date(Date.now() + 45 * 86_400_000).toISOString()
+  let k = await fresh(
+    { CF_REGISTRAR_TOKEN: 'a-token', REGISTRAR_EXPIRY: expires },
+    (e) => env = e,
+  )
+  let { eids } = await seed(k, [{ slug: 'lapsing', apps: [] }])
+  let space = eids.lapsing
+  let name = 'lapsing-soon.com'
+  await pay(k, space, '', name, 'cs_lapsing')
+  await k.settled()
+  let due = await events(k, space)
+  equal(due.asks.length, 1)
+  ok(due.asks[0].includes(`Renewal for ${name} is due by`), due.asks[0])
+  equal([due.lines, due.updates], [[], []])
+
+  // Covered by the platform: nothing to pay, so nothing starts a turn. Any
+  // change of plan reconciles the space's renewals again.
+  let [order] = await k.dir.domainOrders((await k.dir.at(space))!)
+  await stamp(env, {
+    entities: [
+      { entity: { eid: order.eid }, domain_courtesy: { expires, space } },
+      { entity: { eid: space }, plan: { tier: 'plus', per: 'month' } },
+    ],
+  })
+  await k.settled()
+  await stamp(env, {
+    entities: [{ entity: { eid: space }, plan: { tier: 'free' } }],
+  })
+  await k.settled()
+  let covered = await events(k, space)
+  equal(covered.asks, due.asks)
+  equal(covered.lines.length, 1)
+  ok(covered.lines[0].includes('is still covered'), covered.lines[0])
+  equal(covered.updates, [])
+})

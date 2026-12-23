@@ -40,7 +40,6 @@ import {
   relayed,
   type Thread,
 } from './support.ts'
-import type { Telling } from '@yaks/platform/operator-updates'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { topOf } from '@yaks/session'
 import { rootAt } from '@yaks/platform/operator-root'
@@ -48,13 +47,12 @@ import { rootAt } from '@yaks/platform/operator-root'
 type Store = OperatorStore
 
 /** What a space's Builder is handed to keep for a person: an answer to
- * feedback for their Operator, and `turn` where it may need them now; or an
- * Update the platform posts itself (domain-renewal.ts). `session` is the one
- * the feedback was filed in. */
+ * feedback for their Operator, and `turn` where it may need them now.
+ * `session` is the one the feedback was filed in. */
 export type Carried = {
   person: string
   session: string | null
-  answer?: {
+  answer: {
     eid: string
     body: string
     turn: boolean
@@ -64,7 +62,6 @@ export type Carried = {
     by: string | null
     via: string | null
   }
-  update?: Telling
 }
 
 /**
@@ -203,7 +200,7 @@ export let carry = async (
   await owe(env, c.person, {
     agent: t.recipient ?? t.agent ?? '',
     id: eid,
-    line: c.answer!.body,
+    line: c.answer.body,
   })
 }
 
@@ -215,7 +212,7 @@ let own = async (store: Pick<Meta, 'query'>, person: string) =>
 /** Hand a space's Builder what it keeps for a person, answering the Operator
  * conversation the feedback was filed in, or null when it was filed
  * elsewhere. */
-export let deliver = async (env: Env, space: string, c: Carried) => {
+let deliver = async (env: Env, space: string, c: Carried) => {
   let { builderOf, SPACE } = await import('./build-door.ts')
   let r = await builderOf(env, space)(() =>
     new Request('https://builder/operator/support', {
@@ -245,7 +242,7 @@ let conversation = async (store: Store, session: string, person: string) => {
 }
 
 /** The Builder's half: an answer starts a turn in the person's conversation,
- * or waits there as a line that starts none; an Update is kept as it is. */
+ * or waits there as a line that starts none. */
 export let heard = async (
   store: Store,
   c: Carried,
@@ -253,12 +250,7 @@ export let heard = async (
   armed: () => Promise<void> | undefined,
 ): Promise<{ session: string | null }> => {
   let filed = c.session ? await conversation(store, c.session, c.person) : null
-  if (c.update) {
-    let { notification } = await import('@yaks/platform/operator-updates')
-    await store.g.apply([notification(c.update)], { trusted: true })
-  }
   let a = c.answer
-  if (!a) return { session: filed }
   let { ANSWERED, receive, SUPPORT_CHANNEL } = await import(
     './operator-channels.ts'
   )

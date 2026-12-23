@@ -2648,7 +2648,7 @@ export let operatorReply = async (
   let proposal = await proposalIntake(operator, space, path, args, armed)
   if (proposal) return proposal
   // An answer to feedback someone here filed (support-reply.ts), for their
-  // Operator, or an Update the platform posts itself.
+  // Operator.
   if (path == '/operator/support') {
     let { heard } = await import('./support-reply.ts')
     return Response.json(
