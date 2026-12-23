@@ -2280,7 +2280,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     logout: async () => {
       return redirect(
         hostUrl(env, '/'),
-        await signedOut(req, env, env.SESSION_SECRET),
+        await signedOut(req, env, secret(env)),
         303,
       )
     },
@@ -2471,7 +2471,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     // letter's link would, and a person signed in adds or removes their own
     // from their Profile.
     passkey: async () => {
-      return await passkeyDoor(req, env, path, field)
+      return await passkeyDoor(req, env, path, field) ?? undefined
     },
     // Somebody an app's page sent: off to the provider, or the passkey button.
     appSignIn: async ({ sent, provider }) => {
