@@ -11,6 +11,7 @@ import { Button, Card, Field, Form } from '@yaks/ui/parts'
 import { createElement as h, type ReactNode } from 'react'
 import { esc } from './escape.ts'
 import { type Host, url as hostUrl } from './host.ts'
+import { type Preview, tags } from './link-preview.ts'
 import { APP_GUIDE_CSS, returnOn, shownRoot, SIGNIN_PAGE } from './routes.ts'
 
 /** What a code that opened nothing is told. */
@@ -41,6 +42,9 @@ export type Stage = (
 export type Doors = {
   /** whether this browser is signed in here already */
   signedIn(): Promise<boolean>
+  /** what a shared link to this page says of the address it hands back to,
+   * where that says more than the app's name */
+  preview(back: string): Promise<Preview | undefined>
   /** whether a code can go by text */
   texts(): Promise<boolean>
   /** what a text agrees to, said under the box */
@@ -67,6 +71,9 @@ export type Look = {
     backgroundColor?: string | null
   } | null
 }
+
+// The page's look, and the preview tags a shared link to it unfurls into.
+type Drawn = Look & { head?: string }
 
 /** The name a stranger is shown: the app's where they may open it or the
  * address is the app's own (`mounted`, its own domain), else the space's, so
@@ -150,7 +157,7 @@ let CSS = '.SignIn{min-height:100svh;display:grid;place-items:center;' +
 let LATER = '<div data-later=""></div>'
 
 let document = (
-  app: Look,
+  app: Drawn,
   kids: ReactNode[],
   doors: Doors,
   status = 200,
@@ -162,6 +169,7 @@ let document = (
     '<meta name="color-scheme" content="light dark">' +
     '<meta name="robots" content="noindex">' +
     `<title>Sign in to ${esc(app.name)}</title>` +
+    (app.head ?? '') +
     `<link rel="icon" href="${esc(app.icon)}">` +
     `<link rel="stylesheet" href="${APP_GUIDE_CSS}">` +
     `<style>${CSS}${painted(app.theme)}</style>` +
@@ -213,7 +221,7 @@ let send = (label: string) => h(Button, { type: 'submit', mod: 'go' }, label)
 type At = { action: string; back: string; env: Host }
 
 let addressForm = async (
-  app: Look,
+  app: Drawn,
   at: At,
   doors: Doors,
   said?: string,
@@ -392,7 +400,13 @@ export let signInPage = async (
       ], doors)
     }
     if (await doors.signedIn()) return go(to)
-    return addressForm(app, at(to), doors)
+    let preview = await doors.preview(to) ?? {
+      title: `Sign in to ${app.name}`,
+      description: app.lead || `Sign in to ${app.name}.`,
+      image: new URL(app.icon, root).href,
+    }
+    let head = tags(env, preview)
+    return addressForm({ ...app, head }, at(to), doors)
   }
   if (req.method != 'POST') {
     return new Response(null, {

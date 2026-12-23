@@ -710,7 +710,7 @@ test('a friends-only release follows confirmation and removal across its read do
       assert(
         [401, 403, 404].includes(read.status) ||
           !caller && read.status == 303 &&
-            (read.headers.get('location') ?? '').includes('login'),
+            (read.headers.get('location') ?? '').includes('/_yaks/signin'),
         `${path}: ${read.status} ${await read.text()}`,
       )
     }

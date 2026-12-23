@@ -1672,18 +1672,22 @@ let phoneAt = async (env: Env, person: string) => {
   return row?.phone?.number ?? null
 }
 
+// What a link to a sign-in says of the address it hands back to.
+let previewOf = (env: Env, back: string | null | undefined) =>
+  linked(
+    env,
+    back,
+    dirOf(env),
+    (space, app) =>
+      import('./gallery.ts').then((g) => g.pictureOf(env, space, app)),
+  )
+
 // The sign-in card, saying whether a number works on it here (`textable`) and
 // naming the app it is for (`appNamed`).
 let signCard = async (env: Env, at: Parameters<typeof askEmail>[0] = {}) => {
   let [texts, preview, providers, shop] = await Promise.all([
     textable(env),
-    linked(
-      env,
-      at.back,
-      dirOf(env),
-      (space, app) =>
-        import('./gallery.ts').then((g) => g.pictureOf(env, space, app)),
-    ),
+    previewOf(env, at.back),
     oidc.offered(env),
     appNamed(env, at.q, at.back),
   ])
@@ -1889,6 +1893,11 @@ export let appSignInPage = async (
           (await sessionAt(req, env, space.eid))?.person ?? null,
         ),
       texts: () => textable(env),
+      // A preview that can't be read leaves the page naming the app.
+      preview: (back) =>
+        previewOf(env, back).catch((e) =>
+          void caught(e, { request: 'sign-in preview', app: app.eid })
+        ),
       note: CODE_NOTE,
       ask: (typed, back) => {
         let c = clock()

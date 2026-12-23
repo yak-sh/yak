@@ -99,9 +99,10 @@ test('a link to a private page of a space names the space and the kind of page, 
   ) {
     let tags = await unfurled(host, path)
     let named = `${title} · yaks.app`
+    // An app's own sign-in page keeps the space's name in its tab.
     assertEquals(tags, {
       ...tags,
-      title: named,
+      title: host == 'yaks.app' ? named : 'Sign in to Grove Church',
       'og:title': named,
       'twitter:title': named,
     })
