@@ -88,11 +88,11 @@ step that answers handles the request:
 
 1. **The platform's own paths.** Every app's store endpoints, `/<app>/api/…`,
    and the front page's, `/api/…`; every app's sign-in page,
-   `/<app>/_yaks/signin`, and the front page's, `/_yaks/signin`; `/_yaks` and
-   every other path under it, where a service's webhooks arrive; `/<app>.git/…`,
-   the address `git clone` uses; `POST /deploy`, a zip dropped on the space's
-   page; and, on a `<space>.yaks.app` hostname, `/.well-known/…`, where nothing
-   is served. The platform answers these and no app routes them.
+   `/<app>/_yaks/signin`, and the front page's, `/_yaks/signin`;
+   `/_yaks/hooks/…`, where a service's webhooks arrive; `/<app>.git/…`, the
+   address `git clone` uses; `POST /deploy`, a zip dropped on the space's page;
+   and, on a `<space>.yaks.app` hostname, `/.well-known/…`, where nothing is
+   served. The platform answers these and no app routes them.
 2. **An app's slug**, which owns the first path segment. `/garden/…` goes to the
    garden app: its own `worker.js` first, if it has one, then its files. An
    address the app used to have redirects to it. The exception is a path the
