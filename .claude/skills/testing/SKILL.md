@@ -52,7 +52,8 @@ a changed fixture, then farther ones, declaration matches and changed packages
 first. The command also checks the changed files. It has a deadline and ends
 within ten seconds: what it did not reach, tests and type checks alike, it
 counts and leaves to CI. When it says it ran out of time for one of the
-change's own test files, name that file to run it. A package-only run can miss
+change's own test files, or that no test ran (one Worker test file can take
+seconds to load), name the files it gives to run them. A package-only run can miss
 a consumer outside that package. Main's CI runs every test the push
 reaches after the push, with no budget (`deno task test --reached`), and the
 closing line counts the consumers left to it. There is no

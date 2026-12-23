@@ -67,7 +67,8 @@ if (driver) {
   // keeps them, as a run here formats them. A report of past results reads
   // this checkout, and stays here.
   if (!reportOnly) {
-    await backgroundCheck()
+    // A change's own run is short, and someone waits on it.
+    if (!owns(Deno.args)) await backgroundCheck()
     // A word without a `$id` gets one written into its vocab.json, for the
     // author to commit with it; the change then carries it, and is formatted
     // with the rest (packages/cli/vocab-ids.ts).
@@ -1137,6 +1138,14 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     let missed = measured.code ? [] : run.filter((f) => !loaded.has(f))
     beyond += missed.length
     let own = missed.filter((f) => changed?.includes(f))
+    let ran = Object.values(measured.runs).some((r) => r.tests.length)
+    if (!ran && !own.length && missed.length) {
+      console.error(
+        `out of time before any test ran; to run the nearest: deno task test ${
+          missed.slice(0, 3).join(' ')
+        }`,
+      )
+    }
     if (own.length) {
       console.error(
         `out of time for the change's own ${
