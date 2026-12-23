@@ -35,6 +35,9 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'admin_support':
       // Reads and answers go to yaks.app's remote support store.
       return true
+    case 'image_draw':
+      // Drawing waits on a paid remote image model.
+      return true
     default:
       return false
   }

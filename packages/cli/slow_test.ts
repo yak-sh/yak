@@ -120,6 +120,7 @@ test('intentional waits complete without reporting slowness', async () => {
       ['admin_support', { thread: 'support-thread' }],
       ['admin_logs', { since: '10m', match: '/api' }],
       ['admin_errors', {}],
+      ['image_draw', { prompt: 'a picture', out: '/tmp/picture.png' }],
     ] as const
   ) {
     equal(
