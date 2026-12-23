@@ -498,7 +498,9 @@ let fields = {
   step: {
     doing: 'Working through several steps…',
     done: 'Worked through several steps',
-    icon: 'run',
+    // A closed run of steps is never named by this one while another says
+    // what was done (@yaks/platform operator-draw).
+    icon: 'steps',
   },
   inputSchema: {
     type: 'object',

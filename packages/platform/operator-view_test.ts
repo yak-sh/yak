@@ -704,3 +704,21 @@ test('a closed run of steps names the step that mattered, a failed one too, and 
   assertStringIncludes(running, 'Deploying notes')
   assert(!running.includes('and 1 more'), running)
 })
+
+test('a script names a closed run of steps only when no other call does', () => {
+  let names = (t: string) =>
+    t == toolEid('code_mode')
+      ? { doing: 'Working…', done: 'Worked through steps', icon: 'steps' }
+      : { doing: 'Reading notes', done: 'Read notes', icon: 'read' }
+  let es = ['code_mode', 'app_files'].flatMap((to, i) => [
+    entry(`c${i}`, i * 2 + 1, { call: { to: toolEid(to), args: {} } }),
+    entry(`r${i}`, i * 2 + 2, { result: { call: `c${i}` } }),
+  ])
+  let doc = parseHTML(
+    `<main>${rows(es, names).map((r) => r.html).join('')}</main>`,
+  ).document
+  assertStringIncludes(
+    doc.querySelector('.Transcript_Done')?.textContent ?? '',
+    'Read notes, and 1 more',
+  )
+})

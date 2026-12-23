@@ -812,12 +812,13 @@ let closedLine = (run: Line[]): Node | undefined => {
   if (!said.length) return undefined
   let under = said.findLast((l) => l.tone == 'on')
   if (under) return h(Transcript.Live, {}, under.preview)
-  // Only a call carries an icon. A change that failed still outranks a read.
-  let calls = said.filter((l) => l.icon)
+  // Only a call carries an icon, and `steps` (a script's) names nothing done.
+  // A change that failed still outranks a read.
+  let calls = said.filter((l) => l.icon && l.icon != 'steps')
   let ok = (l: Line) => l.tone != 'no'
   let changed = (l: Line) => !READS.has(l.icon!)
   let named = calls.find((l) => ok(l) && changed(l)) ?? calls.find(changed) ??
-    calls.find(ok) ?? calls[0] ?? said[0]
+    calls.find(ok) ?? calls[0] ?? said.find((l) => l.icon) ?? said[0]
   let more = run.length - 1
   return h(
     Fragment,
