@@ -128,6 +128,9 @@ export type Work = {
   /** The session whose work raised the bug was given it, so no fixer starts. */
   handed?: boolean
   last?: string
+  /** Which tracker holds the bug, as `bug_resolve` names it, and its scope. */
+  source?: string
+  scope?: string
 }
 
 // A knock with what heal did about its bug as its last line.
@@ -369,6 +372,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let receipt = {
       fixer: {
         bug,
+        ...work.source ? { source: work.source } : {},
+        ...work.scope ? { scope: work.scope } : {},
         hits: newOpening ? hits : Math.max(hits, previousHits),
         ...(observedDeploy ? { deployed: observedDeploy } : {}),
       },

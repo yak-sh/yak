@@ -1,0 +1,258 @@
+// Lands a fixer's patch without a model (the `patch_land` effect). The diff on
+// the `patch` row is what lands: it is applied to main as it stands, its tests
+// run in a sandbox without keys or network, and the host's own tools land it,
+// restart the box and resolve the bug once the fix is seen live. The lander
+// session holds the task's claim throughout. The first step that stops hands
+// that session the patch and the reason, which is its first model turn.
+//
+// Every step can run again after a crash: Git says whether the patch is
+// committed and landed, and `patch_landed` that the restart was queued.
+
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { human } from '@yaks/id'
+import type { Attempt, Handlers } from '@yaks/effects'
+import type { Ran, Run } from '@yaks/git/land'
+import { review } from './patch.ts'
+
+/** What a host tool answered: its words, its data, and whether it refused. */
+export type Answer = {
+  said: string
+  value?: Record<string, unknown>
+  failed?: boolean
+}
+
+/** What landing a patch does outside the graph. */
+export type Doors = {
+  /** The lander's own checkout, cut from main. */
+  checkout: (lander: Eid) => Promise<string>
+  git: Run
+  /** Apply the diff to a checkout and its index, exactly or not at all. */
+  apply: (cwd: string, diff: string) => Promise<Ran>
+  /** Run the patch's tests over commit `from`, away from the host. */
+  check: (
+    from: string,
+    diff: string,
+    paths: string[],
+  ) => Promise<{ ok: boolean; said: string }>
+  /** Call a host tool through the lander's session. */
+  call: (
+    lander: Eid,
+    tool: string,
+    args: Record<string, unknown>,
+  ) => Promise<Answer>
+  /** The tools the lander's model is offered when a step stops. */
+  landing: string[]
+  now?: () => number
+}
+
+/** How long a landed fix may take to be seen live before a model looks. */
+export let PATIENCE = 45 * 60_000
+let LOOK = 60_000
+
+class Stopped extends Error {
+  constructor(public step: string, said: string) {
+    super(said)
+  }
+}
+
+let comp = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined
+let words = (r: Ran) => (r.err || r.out).trim()
+
+/// subject('T-5', 'Guard the gate.\nMore') -> 'T-5 Guard the gate'
+/** A commit's first line: the task, then the summary's first line. */
+export let subject = (task: string, summary: string): string =>
+  `${task} ${
+    summary.trim().split('\n')[0].slice(0, 100).trim().replace(/\.$/, '')
+  }`
+
+/** Handles `patch_land` through `doors`. */
+export let patchLanding = (
+  g: Graph,
+  doors: Doors,
+): Handlers[string] => {
+  let now = doors.now ?? Date.now
+
+  let must = async (step: string, cwd: string, args: string[]) => {
+    let r = await doors.git(args, cwd)
+    if (!r.ok) throw new Stopped(step, words(r))
+    return r.out.trim()
+  }
+  let use = async (
+    step: string,
+    lander: Eid,
+    tool: string,
+    args: Record<string, unknown>,
+  ) => {
+    let answer = await doors.call(lander, tool, args)
+    if (answer.failed) throw new Stopped(step, answer.said)
+    return answer
+  }
+
+  // The commit made of the patch, or the one an earlier attempt made.
+  let commit = async (tree: string, eid: Eid, patch: Comp, task: Bundle) => {
+    let mark = `Patch: ${eid}`
+    // Landing may have put its formatting in a commit after the patch's.
+    let recent = await must('commit', tree, ['log', '-20', '--format=%B'])
+    if (recent.includes(mark)) return
+    // This checkout is the lander's alone; an attempt cut short leaves its
+    // half-applied files behind.
+    await must('apply', tree, ['reset', '-q', '--hard'])
+    let from = await must('apply', tree, ['rev-parse', 'HEAD'])
+    let diff = String(patch.diff)
+    let applied = await doors.apply(tree, diff)
+    if (!applied.ok) throw new Stopped('apply', words(applied))
+    let paths = (await must('apply', tree, [
+      'diff',
+      '--cached',
+      '--name-only',
+      '--no-renames',
+      '-z',
+    ])).split('\0').filter(Boolean)
+    let checked = await doors.check(from, diff, paths)
+    if (!checked.ok) throw new Stopped('test', checked.said)
+    let summary = String(patch.summary)
+    await must('commit', tree, [
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '-q',
+      '-m',
+      subject(human(g.vocab)(task), summary),
+      '-m',
+      summary,
+      '-m',
+      mark,
+    ])
+  }
+
+  let publish = async (eid: Eid, patch: Comp, task: Bundle) => {
+    let lander = String(patch.lander)
+    let tree = await doors.checkout(lander)
+    await commit(tree, eid, patch, task)
+    let root = (await must('land', tree, ['worktree', 'list', '--porcelain']))
+      .split('\n')[0].replace(/^worktree /, '')
+    let main = await must('land', root, ['rev-parse', 'HEAD'])
+    let landed = await doors.git(
+      ['merge-base', '--is-ancestor', 'HEAD', main],
+      tree,
+    )
+    if (!landed.ok) {
+      await use('land', lander, 'land', { cwd: tree, 'strict-push': true })
+    }
+    return await must('land', tree, ['rev-parse', 'HEAD'])
+  }
+
+  let seen = async (lander: Eid, fix: Comp, sha: string, at: string) => {
+    let answer = fix.source == 'yaks.app'
+      ? await use('live', lander, 'admin_deploys', { live: sha, minutes: 0 })
+      : await use('live', lander, 'restarted', { since: at })
+    return answer.value?.live === true
+  }
+
+  // The lander's first model turn: the patch, and where landing it stopped.
+  let hand = async (
+    row: Bundle,
+    task: Bundle,
+    step: string,
+    said: string,
+    sha?: string,
+  ) => {
+    let patch = comp(row, 'patch')!, fix = comp(row, 'patch_fix')
+    let lander = String(patch.lander)
+    let [owner] = await g.get([lander], ['lands'])
+    await g.apply([
+      { entity: row.entity, patch_stopped: { step, said } },
+      {
+        entity: { eid: derivedEid(`patch stopped ${row.entity.eid}`) },
+        entry: { session: lander },
+        content: {
+          body: [
+            `This patch was being landed without an agent and stopped at the ${step} step:`,
+            said.slice(-4000),
+            sha
+              ? `It is already on main as ${sha}. Do not apply it again; finish what is left.`
+              : 'Nothing landed.',
+            review(
+              String(comp(owner, 'lands')?.from),
+              human(g.vocab)(task),
+              String(patch.summary),
+              String(patch.diff),
+              fix?.bug as string | undefined,
+            ),
+            `Why it broke, by the fixer: ${fix?.cause}\n` +
+            `Whether it can come back: ${fix?.recur}`,
+          ].join('\n\n'),
+        },
+        using: { grade: 'small', work: 'code' },
+        sending: { tools: doors.landing },
+      },
+    ], { trusted: true })
+  }
+
+  return async (event, _tx, _write, attempt?: Attempt) => {
+    let [row] = await g.get(
+      [event.entity.eid],
+      ['patch', 'patch_fix', 'patch_landed', 'patch_stopped'],
+    )
+    let patch = comp(row, 'patch'), fix = comp(row, 'patch_fix')
+    if (!patch || !fix || row.patch_stopped) return
+    let lander = String(patch.lander)
+    let [[session], [task]] = await Promise.all([
+      g.get([lander], ['session']),
+      g.get([String(patch.task)], ['task']),
+    ])
+    if (!task || comp(session, 'session')?.ended) return
+    let sha = comp(row, 'patch_landed')?.commit as string | undefined
+    try {
+      if (!sha) {
+        sha = await publish(row.entity.eid, patch, task)
+        let at = new Date(now()).toISOString()
+        // It replaces only the units whose code changed, this one among them,
+        // so the wait for live is left to whichever worker is up.
+        await use('restart', lander, 'restart', {})
+        await g.apply([{
+          entity: row.entity,
+          patch_landed: { commit: sha, at },
+        }], { trusted: true })
+        await attempt?.defer?.(LOOK, 'waiting to see the fix live')
+        return
+      }
+      let at = String(comp(row, 'patch_landed')!.at)
+      if (!await seen(lander, fix, sha, at)) {
+        if (now() - Date.parse(at) > PATIENCE) {
+          throw new Stopped(
+            'live',
+            `${sha} was not seen live ${
+              PATIENCE / 60_000
+            } minutes after it landed.`,
+          )
+        }
+        await attempt?.defer?.(LOOK, 'waiting to see the fix live')
+        return
+      }
+      await use('resolve', lander, 'bug_resolve', {
+        bug: fix.bug,
+        source: fix.source,
+        ...fix.scope ? { scope: fix.scope } : {},
+        ...fix.broke ? { broke: fix.broke } : {},
+        cause: fix.cause,
+        recur: fix.recur,
+        fix: sha,
+        live: new Date(now()).toISOString(),
+      })
+      await g.apply([{
+        entity: { eid: lander },
+        session: { ended: true },
+      }], { trusted: true, stamp: false })
+    } catch (error) {
+      if (error instanceof Stopped) {
+        return await hand(row, task, error.step, error.message, sha)
+      }
+      // An unexpected failure is tried again, and is reported either way.
+      if (attempt?.last()) await hand(row, task, 'unexpected', `${error}`, sha)
+      throw error
+    }
+  }
+}

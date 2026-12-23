@@ -281,10 +281,11 @@ let lock = async (path: string): Promise<Held> => {
   }
 }
 
+let lockFile = (runtimeDir: string) =>
+  `${runtimeDir.replace(/\/$/, '')}/yak-restart.lock`
+
 let holdRestart = (options: RestartOptions): Promise<Held> =>
-  (options.lock ?? lock)(
-    `${options.runtimeDir.replace(/\/$/, '')}/yak-restart.lock`,
-  )
+  (options.lock ?? lock)(lockFile(options.runtimeDir))
 
 /** Serialize the snapshot and handover across CLI processes. A second caller
  * waits for the running handover; if one began after it was called, that one
@@ -316,6 +317,21 @@ export let restart = async (options: RestartOptions): Promise<string> => {
   } finally {
     held.close()
   }
+}
+
+/** The last whole restart that finished, if it began after `since` (epoch ms).
+ * Reads the record the restart lock keeps, without waiting for the lock. */
+export let restarted = async (
+  runtimeDir: string,
+  since: number,
+  read: (path: string) => Promise<string> = disk.readTextFile,
+): Promise<{ began: number; said: string } | undefined> => {
+  let text = await read(lockFile(runtimeDir)).catch((error) => {
+    if (!(error instanceof disk.errors.NotFound)) throw error
+    return ''
+  })
+  let last = text ? JSON.parse(text) : undefined
+  return last?.began > since ? last : undefined
 }
 
 let systemctl = (options: RestartOptions) => {

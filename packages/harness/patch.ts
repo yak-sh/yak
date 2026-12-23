@@ -207,13 +207,14 @@ let taskFor = async (
   return task
 }
 
-let review = (
+/** What a lander's model is told of a patch or findings handed to it. */
+export let review = (
   session: Eid,
   about: string,
   summary: string,
   patch: string,
   bug?: string,
-) =>
+): string =>
   [
     patch
       ? `Session ${session}, which outside words started, hands you a patch for ${about}.`
@@ -273,6 +274,8 @@ export let submitPatch = (
   box: Box,
   saved: ReturnType<typeof patches>,
   landing: string[],
+  /** Whether this host lands a fixer's patch itself (./patch_land.ts). */
+  lands = false,
 ): Tool => {
   let deliver: Tool['run'] = async (args, ctx) => {
     let { session, call } = ctx!
@@ -299,10 +302,10 @@ export let submitPatch = (
     for (;;) {
       let [sent] = await g.get(
         [entity.eid],
-        ['entry', 'knock'].filter((n) => g.vocab.comp(n)),
+        ['entry', 'knock', 'patch'].filter((n) => g.vocab.comp(n)),
       )
       let recipient = comp(sent, 'entry')?.session ??
-        comp(sent, 'knock')?.target
+        comp(sent, 'knock')?.target ?? comp(sent, 'patch')?.lander
       if (typeof recipient === 'string') {
         return receipt(recipient, recipient !== lander)
       }
@@ -325,16 +328,45 @@ export let submitPatch = (
       let from = comp(task, 'claim')?.session as Eid | undefined
       let target = from && from !== session ? from : lander
       let queued = target !== lander
+      let fixer = comp(owner, 'fixer')
+      let word = (name: string) => String(args[name] ?? '').trim()
+      // Landed step by step without a model, unless work beyond it is left.
+      let alone = lands && !queued && !!text && !!task && !!bug &&
+        !!fixer?.source && !word('left')
+      if (alone && !(word('cause') && word('recur') && word('summary'))) {
+        return 'Nothing handed over: this patch lands without an agent, and ' +
+          'its bug is resolved in your words. Call submit_patch again with ' +
+          'summary, cause and recur, or say in left what an agent must do.'
+      }
       let body = review(
         session,
         about,
-        String(args.summary ?? ''),
+        [String(args.summary ?? ''), word('left') && `Left: ${word('left')}`]
+          .filter(Boolean).join('\n\n'),
         text,
         bug,
       )
       let guard = { claim: { session: token(from) } }
       let [holder] = queued ? await g.get([target], ['lands']) : []
-      let input: Bundle = queued && await outside(g, target)
+      let input: Bundle = alone
+        ? {
+          entity,
+          patch: {
+            diff: text,
+            lander,
+            task: task!.entity.eid,
+            summary: word('summary'),
+          },
+          patch_fix: {
+            bug,
+            source: fixer!.source,
+            ...fixer!.scope ? { scope: fixer!.scope } : {},
+            ...word('broke') ? { broke: word('broke') } : {},
+            cause: word('cause'),
+            recur: word('recur'),
+          },
+        }
+        : queued && await outside(g, target)
         ? {
           entity,
           knock: { target, about: task!.entity.eid },
@@ -388,8 +420,14 @@ export let submitPatch = (
     name: 'submit_patch',
     description:
       'Hand your changes in /workspace to the session holding the task, or to a lander. ' +
-      'The recipient reads, checks and lands the patch and finishes any work that needs the box. ' +
-      'In summary, hand over everything you learned so the recipient never redoes it: the cause, ' +
+      (lands
+        ? 'A patch for a tracker bug is applied to main exactly as it is, tested, landed and ' +
+          'its bug resolved without anyone reading it first, so finish and test it here. ' +
+          'Give cause and recur, which explain the resolution, and name in left anything ' +
+          'beyond landing that still needs an agent. '
+        : '') +
+      'Otherwise the recipient reads, checks and lands the patch and finishes any work that needs the box. ' +
+      'In summary, whose first line says what the change does, hand over everything you learned so the recipient never redoes it: the cause, ' +
       'the files and lines, what you ruled out, the fix (made, or the one you would make), how you ' +
       'checked it and what is left. Name the task when you hold several, or none and it cannot be ' +
       'inferred. You may hand over a task without a patch; then the summary is the whole handoff. ' +
@@ -398,6 +436,24 @@ export let submitPatch = (
       type: 'object',
       properties: {
         summary: { type: 'string' },
+        broke: {
+          type: 'string',
+          description:
+            'what broke and whom it reached, in plain words: a sentence or two',
+        },
+        cause: {
+          type: 'string',
+          description: 'why it broke: a sentence or two',
+        },
+        recur: {
+          type: 'string',
+          description: 'whether it can happen again, and why',
+        },
+        left: {
+          type: 'string',
+          description:
+            'work beyond landing the patch that needs an agent on the box; an agent then takes it all',
+        },
         task: {
           type: 'string',
           description:

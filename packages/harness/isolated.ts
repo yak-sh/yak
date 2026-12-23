@@ -7,6 +7,9 @@
 // and the host tools the isolation names. A call queued before a restart
 // resolves against the same registry, so it cannot reach the host either.
 //
+// A fixer's patch lands without a model where the host can check it
+// (./patch_land.ts). Otherwise, or when a step of that stops:
+//
 // The lander is an ordinary native session holding the box's tools. It takes
 // the exposed session's task claim and its patch, reads the patch as code a
 // model wrote after reading outside words, and lands it.
@@ -91,6 +94,10 @@ export type Isolation = {
   sandbox?: SandboxProvider
   tools?: string[]
   landing?: string[]
+  /** The command that checks a patch in a sandbox holding it, given the
+   * changed paths. With it a fixer's patch lands without a model
+   * (./patch_land.ts); without it a lander's model lands each. */
+  check?: string
   /** Additional host tools for a helper assigned verified mail on a route.
    * The tools still decide which records that mail authorizes. */
   mailTools?: { to: string; from: string; tools: string[] }[]
@@ -620,7 +627,13 @@ export let isolate = (
                 : tool,
             )
           ),
-          submitPatch(g, box, saved, isolation.landing ?? LANDING),
+          submitPatch(
+            g,
+            box,
+            saved,
+            isolation.landing ?? LANDING,
+            !!isolation.check,
+          ),
         ]
         : [],
       ...host.values(),

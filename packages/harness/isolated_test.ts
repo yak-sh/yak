@@ -393,6 +393,74 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
   }
 })
 
+test('where the host checks patches, a fixer’s exact diff is recorded to land with no model turn', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      { entity: { eid: 'fixer' }, fixer: { source: 'yaks.app', scope: 's' } },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let scope = isolate(o.g, { sandbox: o.sandbox, check: './check' })
+    let r = await scope('fixer', o.runner)
+    let submit = async (call: string, args: Record<string, unknown>) =>
+      String(
+        await r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
+          session: 'fixer',
+          call: { entity: { eid: call } },
+          entries: [],
+        }),
+      )
+    // A resolution needs its explanation, so nothing is handed over without.
+    ok(
+      (await submit('c1', { summary: 'Guard it' })).includes('cause and recur'),
+    )
+    equal(await o.g.read('.patch'), [])
+    let why = { summary: 'Guard it', cause: 'No guard', recur: 'No' }
+    await submit('c2', why)
+    await submit('c2', why)
+    let [row, ...more] = await o.g.read('.patch ?patch_fix')
+    equal(more, [])
+    let patch = row.patch as Comp
+    equal([patch.diff, patch.task], [PATCH, 'task'])
+    equal(row.patch_fix, {
+      bug: BUG,
+      source: 'yaks.app',
+      scope: 's',
+      cause: 'No guard',
+      recur: 'No',
+    })
+    let [task] = await o.g.get(['task'], ['claim'])
+    equal((task.claim as Comp).session, patch.lander)
+    equal(await o.g.read(line`.entry.session=${String(patch.lander)}`), [])
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a fixer’s patch with work left beyond landing goes to a lander’s model', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let scope = isolate(o.g, { sandbox: o.sandbox, check: './check' })
+    let r = await scope('fixer', o.runner)
+    await r.tools.find((t) => t.name == 'submit_patch')!.run(
+      { summary: 'Guard it', left: 'Repair the stored rows' },
+      { session: 'fixer', call: { entity: { eid: 'c1' } }, entries: [] },
+    )
+    equal(await o.g.read('.patch'), [])
+    let [lander] = await o.g.read('.lands.from=fixer')
+    let [first] = await o.g.read(
+      line`.entry.session=${lander.entity.eid} ?content`,
+    )
+    ok(String((first.content as Comp).body).includes('Repair the stored rows'))
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a fixer holding several tasks hands over the one it names, and is asked to name one', async () => {
   let o = await office('')
   try {

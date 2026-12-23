@@ -27,10 +27,13 @@ import { here, type Opts } from './local.ts'
 import { hosted } from './store.ts'
 import { type PublicContact, publicContact } from './public-contact.ts'
 import { machines } from './session_machines.ts'
+import { outsideDoors } from './patch_doors.ts'
+import { patchLanding } from './patch_land.ts'
 import {
   exposed,
   isolate,
   type Isolation,
+  LANDING,
   type Setup,
   snapshot,
 } from './isolated.ts'
@@ -40,7 +43,8 @@ import {
  * the command `env`, holding the committed HEAD of `source` over what `setup`
  * made of it, shared read-only (kept under `dir`'s `.layers`); the host
  * `tools` it is offered by name; and the tools its lander is offered
- * (`landing`). `mailTools` lends extra tools to the direct helper that took
+ * (`landing`); and the command that checks a patch there (`check`), with which
+ * a fixer's patch lands without a model. `mailTools` lends extra tools to the direct helper that took
  * verified mail at a configured mailbox. */
 export type IsolationConfig = {
   dir?: string
@@ -52,13 +56,14 @@ export type IsolationConfig = {
   setup?: Setup
   tools?: string[]
   landing?: string[]
+  check?: string
   mailTools?: Isolation['mailTools']
 }
 
 // The isolation config names. A sandbox needs a directory, limits and a
 // source; without them an exposed session has its host tools alone.
 let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
-  let { dir, limits, source, tools, landing, mailTools } = config
+  let { dir, limits, source, tools, landing, check, mailTools } = config
   let offered = { tools, landing, mailTools }
   if (!dir || !limits || !source) {
     return offered
@@ -68,6 +73,7 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
   )
   return {
     ...offered,
+    check,
     sandbox: sandboxProvider({
       dir,
       archive: config.archive,
@@ -239,6 +245,15 @@ export let effects = (
       }], { trusted: true })
     }
   }
+  let landing = patchLanding(g, {
+    ...outsideDoors(host, isolationOf),
+    checkout: async (lander) => {
+      let cwd = await binding.cwd(lander)
+      if (!cwd) throw new Error('No checkout for lander ' + lander)
+      return cwd
+    },
+    landing: options.isolation?.landing ?? LANDING,
+  })
   let ran = lent.then(lend)
   let sessions = running(
     g,
@@ -277,6 +292,7 @@ export let effects = (
   }
   return {
     ...sessions,
+    patch_land: landing,
     ...titling(g, ran),
     ...starting(g, {
       beside: recall(host).beside,

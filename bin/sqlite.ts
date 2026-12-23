@@ -106,7 +106,9 @@ let place = async (
   cache = Deno.env.get('XDG_CACHE_HOME') ?? `${Deno.env.get('HOME')}/.cache`,
 ) => {
   let how = new TextEncoder().encode([SHA256, ...build.how].join(' '))
-  return `${cache}/yak/sqlite/${VERSION}-${(await hex(how)).slice(0, 12)}`
+  // A sandbox without network is lent the host's builds, read-only.
+  let builds = Deno.env.get('YAK_SQLITE_BUILDS') ?? `${cache}/yak/sqlite`
+  return `${builds}/${VERSION}-${(await hex(how)).slice(0, 12)}`
 }
 
 let run = async (cmd: string, args: string[], cwd: string) => {

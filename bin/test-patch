@@ -1,0 +1,25 @@
+#!/bin/sh
+# Check a patch in the sandbox that holds it uncommitted over main
+# (@yaks/harness `isolation.check`): the types of the modules it changes, and
+# the test files it changes or that sit beside them. Consumers further away are
+# main's CI's, as after any landing. Takes the changed paths.
+set -eu
+export YAK_MACHINE= TASKS_TEST_BASE=HEAD
+
+tests= modules=
+for path do
+  case "$path" in
+    *_test.ts | *_test.tsx) beside=$path ;;
+    *.ts | *.tsx)
+      [ -f "$path" ] && modules="$modules $path"
+      beside="${path%.*}_test.ts ${path%.*}_test.tsx"
+      ;;
+    *) continue ;;
+  esac
+  for test in $beside; do
+    case " $tests " in *" $test "*) continue ;; esac
+    if [ -f "$test" ]; then tests="$tests $test"; fi
+  done
+done
+[ -z "$modules" ] || deno task check:types $modules
+[ -z "$tests" ] || deno task test $tests

@@ -1658,12 +1658,15 @@ export let runs = (
         wait: (ms) => sleep(ms, host.stopping),
         until: Date.now() + minutes * 60_000,
       })
-      return [said(
-        call,
-        `${sha.slice(0, 8)} ${
-          got.live ? 'is live' : `is not live after ${minutes} minutes`
-        }.\n\n${table(got.rows, got.observed)}`,
-      )]
+      return [{
+        ...said(
+          call,
+          `${sha.slice(0, 8)} ${
+            got.live ? 'is live' : `is not live after ${minutes} minutes`
+          }.\n\n${table(got.rows, got.observed)}`,
+        ),
+        output: { source: call.entity.eid, value: { live: got.live } },
+      }]
     }),
 
     admin_errors: verb(async (call, vault, _keep, graph) => {

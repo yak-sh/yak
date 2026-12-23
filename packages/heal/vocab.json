@@ -27,6 +27,18 @@
           "stamped": true,
           "description": "the tracker occurrence count when this fixer was last prompted or first observed after upgrade"
         },
+        "source": {
+          "$id": "urn:uuid:0c566b82-8877-4057-90a3-dd45f056c776",
+          "type": "string",
+          "stamped": true,
+          "description": "which tracker holds the bug, as `bug_resolve` names it: `box` or `yaks.app`"
+        },
+        "scope": {
+          "$id": "urn:uuid:164c0b7b-711a-4065-b043-3cdbe7a378ed",
+          "type": "string",
+          "stamped": true,
+          "description": "on yaks.app, the space whose tracker holds the bug; the platform's own when absent"
+        },
         "deployed": {
           "$id": "urn:uuid:8a2c5115-9b71-4398-ba2d-76a6b5c3827d",
           "type": "string",

@@ -11,7 +11,7 @@ import doc from './vocab.json' with { type: 'json' }
 import { toolHelp } from './show.ts'
 import { commandFor, GLOBALS } from './run.ts'
 import { reported, unknownIn } from './named.ts'
-import { queue, type RestartOptions } from './restart.ts'
+import { queue, restarted, type RestartOptions } from './restart.ts'
 
 export let definitions = toolsIn([doc])
 
@@ -31,14 +31,26 @@ export let operations = (
     ...tool,
     name: tool.name!,
     run: async (call) => {
-      if (tool.name == 'restart') {
+      if (tool.name == 'restart' || tool.name == 'restarted') {
         let runtimeDir = options.runtimeDir ??
           system.env.get('XDG_RUNTIME_DIR')
         if (!runtimeDir) {
           throw new CallError(
             'config',
-            'restart needs $XDG_RUNTIME_DIR',
+            `${tool.name} needs $XDG_RUNTIME_DIR`,
           )
+        }
+        if (tool.name == 'restarted') {
+          let since = Date.parse(String(argsOf(call).since))
+          let last = await restarted(runtimeDir, since)
+          let answer = said(
+            call,
+            last?.said ?? 'No restart since has finished.',
+          )
+          return [{
+            ...answer,
+            output: { source: call.entity.eid, value: { live: !!last } },
+          }]
         }
         return [said(
           call,

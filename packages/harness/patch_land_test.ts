@@ -1,0 +1,237 @@
+// Landing a fixer's patch without a model: each step through doors in memory,
+// and the lander's first model turn only where one stops.
+import { equal, ok, test } from '@yaks/testing'
+import type { Comp } from '@yaks/graph'
+import type { Attempt } from '@yaks/effects'
+import type { Ran } from '@yaks/git/land'
+import { line } from '@yaks/query'
+import {
+  type Answer,
+  type Doors,
+  patchLanding,
+  PATIENCE,
+} from './patch_land.ts'
+import { harness } from './testing.ts'
+
+let DIFF = 'diff --git a/x.ts b/x.ts\n+fixed\r\n'
+let SHA = 'a'.repeat(40), MAIN = 'b'.repeat(40)
+let BUG = '55555555-5555-4555-8555-555555555555'
+
+let ran = (out = '', ok = true): Ran => ({
+  ok,
+  code: ok ? 0 : 1,
+  out: ok ? out : '',
+  err: ok ? '' : out,
+})
+
+type World = {
+  source?: string
+  apply?: Ran
+  check?: { ok: boolean; said: string }
+  answers?: Record<string, Answer>
+}
+
+let office = async (world: World = {}) => {
+  let h = await harness()
+  await h.g.apply([
+    { entity: { eid: 'fixer' }, session: {} },
+    {
+      entity: { eid: 'lander' },
+      session: {},
+      native: {},
+      lands: { from: 'fixer' },
+    },
+    { entity: { eid: 'task' }, task: {}, claim: { session: 'lander' } },
+    {
+      entity: { eid: 'patch' },
+      patch: {
+        diff: DIFF,
+        lander: 'lander',
+        task: 'task',
+        summary: 'Guard the gate.\n\nIt was open.',
+      },
+      patch_fix: {
+        bug: BUG,
+        source: world.source ?? 'yaks.app',
+        cause: 'No guard',
+        recur: 'No: it is guarded',
+      },
+    },
+  ], { trusted: true })
+  let calls: [string, Record<string, unknown>][] = []
+  let did: string[] = []
+  let message = 'main', landed = false
+  let time = Date.parse('2026-12-23T12:00:00Z')
+  let answers: Record<string, Answer> = {
+    admin_deploys: { said: 'live', value: { live: true } },
+    restarted: { said: 'done', value: { live: true } },
+    ...world.answers,
+  }
+  let doors: Doors = {
+    checkout: () => Promise.resolve('/tree'),
+    git: (args, cwd) => {
+      if (args[0] == 'log') return Promise.resolve(ran(message))
+      if (args[0] == 'worktree') return Promise.resolve(ran('worktree /root\n'))
+      if (args[0] == 'rev-parse') {
+        return Promise.resolve(
+          ran(cwd == '/tree' && message != 'main' ? SHA : MAIN),
+        )
+      }
+      if (args[0] == 'diff') return Promise.resolve(ran('x.ts\0'))
+      if (args[0] == 'merge-base') return Promise.resolve(ran('', landed))
+      if (args.includes('commit')) {
+        did.push('commit')
+        message = args.filter((_, i) => args[i - 1] == '-m').join('\n\n')
+      }
+      return Promise.resolve(ran())
+    },
+    apply: (_cwd, diff) => {
+      did.push('apply')
+      equal(diff, DIFF)
+      return Promise.resolve(world.apply ?? ran())
+    },
+    check: (from, diff, paths) => {
+      did.push('check')
+      equal([from, diff, paths], [MAIN, DIFF, ['x.ts']])
+      return Promise.resolve(world.check ?? { ok: true, said: '' })
+    },
+    call: (lander, tool, args) => {
+      equal(lander, 'lander')
+      did.push(tool)
+      calls.push([tool, args])
+      let answer = answers[tool] ?? { said: '' }
+      if (tool == 'land' && !answer.failed) landed = true
+      return Promise.resolve(answer)
+    },
+    landing: ['shell'],
+    now: () => time,
+  }
+  let run = patchLanding(h.g, doors)
+  let deferred = 0
+  let step = (last = false) =>
+    run(
+      { kind: 'created', name: 'patch', entity: { eid: 'patch' } } as never,
+      undefined as never,
+      undefined as never,
+      {
+        last: () => last,
+        defer: () => Promise.resolve(void deferred++),
+        progressed: () => Promise.resolve(),
+      } as Attempt,
+    )
+  return {
+    h,
+    did,
+    calls,
+    step,
+    answers,
+    deferred: () => deferred,
+    pass: (ms: number) => void (time += ms),
+    message: () => message,
+    turns: () =>
+      h.g.read(line`.entry.session=lander&.using ?content ?using ?sending`),
+    stopped: async () =>
+      (await h.g.get(['patch'], ['patch_stopped']))[0]?.patch_stopped as
+        | Comp
+        | undefined,
+  }
+}
+
+test('a patch is tested, landed, restarted and its bug resolved once live, with no model turn', async () => {
+  let o = await office()
+  try {
+    await o.step()
+    equal(o.did, ['apply', 'check', 'commit', 'land', 'restart'])
+    ok(/^\S+ Guard the gate\n/.test(o.message()))
+    equal(o.deferred(), 1)
+    o.answers.admin_deploys = { said: 'not yet', value: { live: false } }
+    await o.step()
+    equal(o.deferred(), 2)
+    ok(!o.did.includes('bug_resolve'))
+    o.answers.admin_deploys = { said: 'live', value: { live: true } }
+    await o.step()
+    let [tool, args] = o.calls.at(-1)!
+    equal(tool, 'bug_resolve')
+    equal(
+      [args.bug, args.source, args.fix, args.cause, args.recur],
+      [BUG, 'yaks.app', SHA, 'No guard', 'No: it is guarded'],
+    )
+    equal(await o.turns(), [])
+    let [lander] = await o.h.g.get(['lander'], ['session'])
+    equal((lander.session as Comp).ended, true)
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a box bug is live once a restart begun after its landing has finished', async () => {
+  let o = await office({ source: 'box' })
+  try {
+    await o.step()
+    await o.step()
+    equal(o.calls.find(([tool]) => tool == 'restarted')?.[1], {
+      since: '2026-12-23T12:00:00.000Z',
+    })
+    ok(!o.did.includes('admin_deploys'))
+    equal(o.did.at(-1), 'bug_resolve')
+  } finally {
+    await o.h.close()
+  }
+})
+
+for (
+  let [step, world] of Object.entries<World>({
+    apply: { apply: ran('error: patch does not apply', false) },
+    test: { check: { ok: false, said: '1 failed' } },
+    land: { answers: { land: { said: 'CONFLICT in x.ts', failed: true } } },
+  })
+) {
+  test(`a patch that stops at ${step} lands nothing and starts a small model once`, async () => {
+    let o = await office(world)
+    try {
+      await o.step()
+      await o.step()
+      equal((await o.stopped())?.step, step)
+      let turns = await o.turns()
+      equal(turns.length, 1)
+      equal(turns[0].using, { grade: 'small', work: 'code' })
+      let body = String((turns[0].content as Comp).body)
+      ok(body.includes('Nothing landed.') && body.includes(DIFF))
+      ok(!o.did.includes('restart') && !o.did.includes('bug_resolve'))
+    } finally {
+      await o.h.close()
+    }
+  })
+}
+
+test('a landed fix never seen live goes to a model, its bug still open', async () => {
+  let o = await office({
+    answers: { admin_deploys: { said: 'no', value: { live: false } } },
+  })
+  try {
+    await o.step()
+    o.pass(PATIENCE + 1)
+    await o.step()
+    equal((await o.stopped())?.step, 'live')
+    let [turn] = await o.turns()
+    ok(String((turn.content as Comp).body).includes(`on main as ${SHA}`))
+    ok(!o.did.includes('bug_resolve'))
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('an attempt cut short after landing goes on from the restart', async () => {
+  let o = await office({ answers: { restart: { said: 'busy', failed: true } } })
+  try {
+    await o.step()
+    await o.h.g.apply([{ entity: { eid: 'patch' }, patch_stopped: null }], {
+      trusted: true,
+    })
+    o.answers.restart = { said: 'queued' }
+    await o.step()
+    equal(o.did, ['apply', 'check', 'commit', 'land', 'restart', 'restart'])
+  } finally {
+    await o.h.close()
+  }
+})

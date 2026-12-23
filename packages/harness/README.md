@@ -1495,15 +1495,17 @@ place of the host's tools, persona tool lists and MCP servers:
 - `submit_patch`, which hands the sandbox's changes to a **lander**: a native
   session of the host's own (`lands{from}`), wearing the same persona and taking
   the task's claim, whose first input is the patch, to be read as untrusted
-  code, applied, landed and seen live. A fixer’s lander uses the small tier. A
-  fixer handoff identifies the task and tracker bug by id; it does not copy old
-  task titles or fixer inputs. A session holding no task (a helper) names the
-  one its work is for, such as the task a letter it took filed, and with a task
-  named it may hand over no patch, leaving the lander only what needs the box,
-  such as an answer to send. The lander's first input names the tools it is
-  offered (`sending.tools`), whatever its persona's own list holds: the
-  isolation's `landing`, by default a checkout's machine tools, the graph and
-  task tools, `land`, `admin_support`, `mail_reply` and the bug tools;
+  code, applied, landed and seen live
+  ([a fixer's patch](#a-fixers-patch-lands-without-a-model) can land without a
+  model). A fixer’s lander uses the small tier. A fixer handoff identifies the
+  task and tracker bug by id; it does not copy old task titles or fixer inputs.
+  A session holding no task (a helper) names the one its work is for, such as
+  the task a letter it took filed, and with a task named it may hand over no
+  patch, leaving the lander only what needs the box, such as an answer to send.
+  The lander's first input names the tools it is offered (`sending.tools`),
+  whatever its persona's own list holds: the isolation's `landing`, by default a
+  checkout's machine tools, the graph and task tools, `land`, `admin_support`,
+  `mail_reply` and the bug tools;
 - the host tools the isolation names, by default reads (`graph_show`,
   `graph_query`, `graph_schema`, `search`, `bug_show`) and `session_handup`. An
   `isolation.mailTools` entry names a mailbox (`to`), a verified sender
@@ -1526,6 +1528,30 @@ project its persona is homed in, with its last words, once
 helper or a fixer handed it never waits on nobody. Its hand-ups are hand-ups as
 a helper's are (@yaks/session's routing).
 
+### A fixer's patch lands without a model
+
+With `isolation.check` set, a patch for a tracker bug starts no model turn.
+`submit_patch` writes the exact diff on a `patch` row with the explanation its
+bug's resolution needs (`patch_fix`), and the `patch_land` effect
+([`patch_land.ts`](./patch_land.ts)) does the rest through the lander session,
+which holds the task's claim:
+
+1. Apply the diff to the lander's checkout of main. One that does not apply
+   exactly stops here.
+2. Run `check`, given the changed paths, in a fresh sandbox holding that commit
+   and the diff. The diff's code never runs on the host before it lands.
+3. Commit, `land` with a required push, and queue a `restart`, which replaces
+   only the units whose code changed.
+4. Wait until the fix is live: for a yaks.app bug, `admin_deploys` says the
+   served version carries the commit; for a box bug, `restarted` says a whole
+   restart begun after the landing has finished.
+5. Resolve the bug with the fixer's explanation, and end the lander.
+
+The first step that stops is recorded as `patch_stopped{step, said}` and starts
+the lander's model on the small tier with the patch and the reason. A fix not
+seen live within 45 minutes stops too, its bug still open. A fixer whose work
+needs more than landing says so in `left`, and the lander's model takes it all.
+
 The sandbox is disposed when the transcript ends or hands off its patch. Its
 instructions are the runner's with a note on where it works. An exposed fixer
 gets no host checkout. The plugin's `isolation` option says what the sandbox is:
@@ -1537,16 +1563,22 @@ gets no host checkout. The plugin's `isolation` option says what the sandbox is:
     "isolation": {
       "dir": "/home/me/.yak/isolated",
       "limits": { "cpuQuota": 200, "memoryMax": 4294967296, "tasksMax": 512 },
-      "binds": ["/home/linuxbrew", "/home/me/.cache/deno"],
+      "binds": [
+        "/home/linuxbrew",
+        "/home/me/.cache/deno",
+        "/home/me/.cache/yak/sqlite"
+      ],
       "env": {
         "PATH": "/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin",
-        "DENO_DIR": "/home/me/.cache/deno"
+        "DENO_DIR": "/home/me/.cache/deno",
+        "YAK_SQLITE_BUILDS": "/home/me/.cache/yak/sqlite"
       },
       "source": "/home/me/code/app",
       "setup": {
         "install": "deno task deps:install --cached-only --quiet",
         "warm": "deno task deps:install --node-modules-dir=none --quiet"
       },
+      "check": "./bin/test-patch",
       "tools": ["graph_show", "graph_query", "search", "session_handup"]
     }
   }
@@ -1566,6 +1598,12 @@ read-only:
   (`deno.json`, `package.json`, `deno.lock`), each `node_modules` it made bound
   at its place in the workspace. On the host's disk an install hardlinks its
   cache.
+
+`check` is the command that tests a fixer's patch, run in the checkout with the
+changed paths as arguments; without it a lander's model lands every patch. This
+repository's `bin/test-patch` checks the types of the changed modules and runs
+the test files changed or beside them. `YAK_SQLITE_BUILDS` names the host's
+pinned SQLite builds, which a sandbox without network cannot fetch.
 
 `setup` takes a shell command or an object with `install` and `warm` commands.
 If `install` fails, the host runs `warm` against the same committed manifests

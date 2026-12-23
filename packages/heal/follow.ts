@@ -496,6 +496,8 @@ export let follow = (
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
             handed: !!session,
+            source: url == 'yaks.app' ? 'yaks.app' : 'box',
+            scope,
             last: [
               task.entity.eid == eid ? '' : SHARED,
               last(bug, url, scope),
@@ -545,6 +547,8 @@ export let follow = (
           reported: String(comp(bug, 'bug')?.last ?? ''),
           waiting: waited(bug),
           handed: !!session,
+          source: url == 'yaks.app' ? 'yaks.app' : 'box',
+          scope,
           last: last(bug, url, scope),
           writes: [task, link(eid, 'about', evidence)],
           knocks,

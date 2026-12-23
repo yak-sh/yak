@@ -59,7 +59,19 @@ export let imports = (root: URL): Record<string, string> => {
 
 let at = fileURLToPath(root).replace(/\/$/, '')
 let installed = import.meta.main ? text(current(at)) : undefined
-let agreed = !import.meta.main ||
+// A sandbox is lent its node_modules read-only, made for its commit by the host
+// (@yaks/harness/isolated `snapshot`): nothing here can install over them.
+// Only a write tells: Deno's access check reads the mode bits, not the mount.
+let lent = () => {
+  let now = new Date()
+  try {
+    Deno.utimeSync(`${at}/node_modules`, now, now)
+    return false
+  } catch (error) {
+    return (error as { code?: string }).code == 'EROFS'
+  }
+}
+let agreed = !import.meta.main || lent() ||
   !differs(text(wanted(at)), text(installedFrom(at)) ?? installed)
 // Agreeing, pnpm's record is made newer than the lockfile, so the `yak` shim
 // (bin/install) skips this check until the lockfile next changes.

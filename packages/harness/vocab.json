@@ -64,6 +64,142 @@
         }
       }
     },
+    "patch": {
+      "$id": "urn:uuid:9a871b26-2036-4049-a788-355d74fcf079",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the exact diff a fixer handed over to be landed without a model",
+      "properties": {
+        "diff": {
+          "$id": "urn:uuid:42e2fc7b-5224-45d9-a9af-4a12b88a34a7",
+          "type": "string",
+          "stamped": true,
+          "description": "the binary-capable Git diff, applied to main as it is or not at all"
+        },
+        "lander": {
+          "$id": "urn:uuid:dca956f6-cba1-499c-b316-3974a85aee71",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the session that holds the task while the patch lands, and whose model takes over when a step stops"
+        },
+        "task": {
+          "$id": "urn:uuid:620ac17b-f5fe-4205-9541-e74a82b90a77",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the task the patch is for"
+        },
+        "summary": {
+          "$id": "urn:uuid:b719e6ed-dceb-47c5-8227-cd5db53717b7",
+          "type": "string",
+          "stamped": true,
+          "description": "what the fixer said of it, its first line the commit's"
+        }
+      }
+    },
+    "patch_fix": {
+      "$id": "urn:uuid:c0f314e6-4716-4c57-85c1-79efe95124e6",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the tracker bug a patch fixes, and the explanation its resolution carries",
+      "properties": {
+        "bug": {
+          "$id": "urn:uuid:940efcdc-14ef-4959-a90f-80ecda18814a",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the tracker bug's global eid"
+        },
+        "source": {
+          "$id": "urn:uuid:ce7316cd-ce95-471b-8f35-7f9be9bfbc69",
+          "type": "string",
+          "stamped": true,
+          "description": "the tracker that holds it: `box` or `yaks.app`"
+        },
+        "scope": {
+          "$id": "urn:uuid:4668b572-6035-4c6a-91f1-64b4733b3fc6",
+          "type": "string",
+          "stamped": true,
+          "description": "on yaks.app, the space whose tracker holds it"
+        },
+        "broke": {
+          "$id": "urn:uuid:5779375b-d470-4f57-b800-825b514198e9",
+          "type": "string",
+          "stamped": true,
+          "description": "what broke and whom it reached"
+        },
+        "cause": {
+          "$id": "urn:uuid:fb6c45b1-006c-4c68-8f67-eb744675bdc1",
+          "type": "string",
+          "stamped": true,
+          "description": "why it broke"
+        },
+        "recur": {
+          "$id": "urn:uuid:428d0a0c-7fca-4905-b05d-5e7b5db83a4e",
+          "type": "string",
+          "stamped": true,
+          "description": "whether it can happen again, and why"
+        }
+      }
+    },
+    "patch_landed": {
+      "$id": "urn:uuid:967d0ed6-d500-49a6-b645-46d31bf38cfd",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "a patch on main, its restart queued",
+      "properties": {
+        "commit": {
+          "$id": "urn:uuid:eb12088c-a542-4f28-b29e-a905938c04ce",
+          "type": "string",
+          "stamped": true,
+          "description": "the sha it landed as"
+        },
+        "at": {
+          "$id": "urn:uuid:b8633e5c-8e38-4e92-a4a5-79cfb7850e10",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the restart was queued"
+        }
+      }
+    },
+    "patch_stopped": {
+      "$id": "urn:uuid:9e12e7c7-8fa5-45a1-bf76-0ceac212eb68",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the step where landing a patch without a model stopped, and its lander's model took over",
+      "properties": {
+        "step": {
+          "$id": "urn:uuid:0fa0591d-bd7c-4fdf-9684-700528e7343e",
+          "type": "string",
+          "stamped": true,
+          "description": "`apply`, `test`, `commit`, `land`, `restart`, `live`, `resolve` or `unexpected`"
+        },
+        "said": {
+          "$id": "urn:uuid:1eca7455-859b-4268-aff9-0ad570671f05",
+          "type": "string",
+          "stamped": true,
+          "description": "what the step answered"
+        }
+      }
+    },
+    "patch_land": {
+      "effect": true,
+      "created": [
+        "patch"
+      ],
+      "target": ".patch !patch_stopped",
+      "tries": 4,
+      "description": "land a patch without a model: apply its exact diff to main, run its tests in a sandbox, land, restart, and resolve its bug once the fix is seen live; the step that stops starts the lander's model"
+    },
     "session_list": {
       "tool": true,
       "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room, runs a plan's limit cut off that wait on budget and when their operator is knocked, and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",

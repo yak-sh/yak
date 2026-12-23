@@ -165,16 +165,18 @@ isolated: a sandbox holding a snapshot of the source, without the box's shell,
 keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
-does the steps below that need the box. The entry identifies the task by id and
-gives the fixer's last step: once the fix is live, resolve the bug with its
-explanation through `cli`'s `bug resolve`, which the tracker requires of every
-resolution ([tracker](../tracker/README.md#resolving-a-bug)). Its instructions
-name the authoritative tracker and require a `bug show` readback there. Both
-commands remove inherited `YAKS_HOST` defensively for bare `yak`, while
-preserving the configured `cli` and config; an explicit `--config` already
-selects its graph. Only the platform tracker uses `--source yaks.app`; resolving
-the same bug in another tracker does not complete the authoritative tracker's
-work.
+does the steps below that need the box, without a model where the host can check
+the patch
+([@yaks/harness](../harness/README.md#a-fixers-patch-lands-without-a-model)).
+The entry identifies the task by id and gives the fixer's last step: once the
+fix is live, resolve the bug with its explanation through `cli`'s `bug resolve`,
+which the tracker requires of every resolution
+([tracker](../tracker/README.md#resolving-a-bug)). Its instructions name the
+authoritative tracker and require a `bug show` readback there. Both commands
+remove inherited `YAKS_HOST` defensively for bare `yak`, while preserving the
+configured `cli` and config; an explicit `--config` already selects its graph.
+Only the platform tracker uses `--source yaks.app`; resolving the same bug in
+another tracker does not complete the authoritative tracker's work.
 
 A new bug with a culprit or a source spot, that nobody waits on and that is not
 a regression or a CI failure, has its task marked `low_risk`. Its first fixer is
