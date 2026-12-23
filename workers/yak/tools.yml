@@ -1421,7 +1421,10 @@ domain_attach:
     domain_connect, where they change only the domain's nameservers.
     Attach a hostname the space owner controls. Set app to serve that app at
     the hostname root, or omit app to serve the whole space. Use the to argument
-    to redirect visitors to another hostname that serves the same space or app. The
+    to send visitors on to another hostname that serves the same space or app.
+    They are sent on only once this name is live; a bare domain whose DNS
+    provider takes no record at it keeps showing its current site until its
+    nameservers change. The
     response includes web DNS records and any mail DNS records already
     available, with the exact names, values and MX priorities. The first attach
     queues mail provisioning. A www name takes no mail. If mail is pending,

@@ -355,6 +355,25 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
   assert(text.includes(`MX  mail.${bare}`), text)
   assert(!text.includes('CNAME'), text)
   assert(!/redirect|forward/i.test(text), text)
+  assert(text.includes('still shows its current site'), text)
+})
+
+test('a name set to send visitors on says it does only once it is live', async () => {
+  let at = { serves: 'space', mail: null }
+  let to = 'www.example.com'
+  let { p } = opened([
+    { ...at, eid: 'w', name: to, to: null, stage: 'active' },
+    { ...at, eid: 'b', name: 'example.com', to, stage: 'pending' },
+  ])
+  let status = async (stage: string) =>
+    (await tools({
+      ...p,
+      refresh: () => Promise.resolve({ read: '', stage, records: [] }),
+    }).domain_status({ hostname: 'example.com' })).text
+  let waiting = await status('pending')
+  assert(waiting.includes('Once it is live, it sends every visitor'), waiting)
+  let live = await status('active')
+  assert(live.includes('It sends every visitor'), live)
 })
 
 test('a plan with room for two domains refuses a third, and only a third', async () => {

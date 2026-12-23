@@ -6,6 +6,7 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { unmoved } from '@yaks/platform/domain-settings'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import {
   UPDATE_WAITING,
@@ -549,7 +550,7 @@ test('a removed domain leaves the domains for the trash, and Restore brings it b
   // What it redirects to comes back first.
   equal(
     (await restore(item(bare))).body.message,
-    `Restore ${www} first. ${bare} opens it.`,
+    `Restore ${www} first. ${bare} is set to open it.`,
   )
   for (let name of [www, bare]) {
     let back = await restore(item(name))
@@ -557,7 +558,7 @@ test('a removed domain leaves the domains for the trash, and Restore brings it b
   }
   equal(await trash(), [])
   let [listed] = domainsOf(await rowsOf(elm, spaceDomains(space)))
-  equal([listed.name, listed.status], [bare, `Web address: ${www}`])
+  equal([listed.name, listed.status], [bare, unmoved(www)])
 })
 
 test('a tab reads the domains suggested for its space, and a stranger nothing', async () => {

@@ -14,6 +14,8 @@ export type Hostname = {
   space?: string
   serves: string | null
   to: string | null
+  /** how far its setup has come, as last read; `active` serves */
+  stage?: string | null
   trashed?: unknown
 }
 
@@ -79,6 +81,48 @@ export let listings = <H extends Hostname, O extends Order>(
   }))
 }
 
+/** What a visitor to a name set to send them on to `to` gets now. A name is
+ * redirected only once it is live. */
+let onward = (to: string, live: boolean): string =>
+  live
+    ? `Sends visitors to ${to}.`
+    : `Not live yet. Once it is, it sends visitors to ${to}.`
+
+/** The line for a name that takes no record where its DNS is managed
+ * (@yaks/domains/setup `onlyForwards`): no request to it reaches us, so
+ * nothing sends its visitors anywhere. */
+export let unmoved = (to: string): string =>
+  `Still shows its current site. It goes to ${to} only once its ` +
+  'nameservers change.'
+
+/** A row of the Domains page as the directory holds it. A name set to send
+ * its visitors on says it does only once it is live.
+ *
+ * ```ts
+ * import { domainDetails } from '@yaks/platform/domain-settings'
+ * import { equal } from '@yaks/testing'
+ * let at = (stage: string) =>
+ *   domainDetails(
+ *     'ada.com',
+ *     {
+ *       eid: 'b',
+ *       name: 'ada.com',
+ *       serves: 'space',
+ *       to: 'www.ada.com',
+ *       stage,
+ *     },
+ *     undefined,
+ *     'space',
+ *     [],
+ *     true,
+ *   ).status
+ * equal(at('active'), 'Sends visitors to www.ada.com.')
+ * equal(
+ *   at('pending'),
+ *   'Not live yet. Once it is, it sends visitors to www.ada.com.',
+ * )
+ * ```
+ */
 export let domainDetails = (
   name: string,
   host: Hostname | undefined,
@@ -108,7 +152,7 @@ export let domainDetails = (
     status: host?.trashed
       ? 'Removed. Restore the domain from Trash.'
       : destination && host?.to
-      ? `Redirects to ${host.to}`
+      ? onward(host.to, host.stage == 'active')
       : undefined,
     canPoint: !!host && !host.trashed && (included || !!destination),
   }

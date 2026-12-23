@@ -67,6 +67,7 @@ import {
   listings,
   pointed,
   renewal,
+  unmoved,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
 import { running } from '@yaks/platform/running'
@@ -281,10 +282,10 @@ export let pointings = async (
           glance && !h.verified ? null : await standing(env, h)
         ),
       )
-      // A name that only forwards takes no record and is never live itself:
-      // the domain is live once every name that serves is. A bare name still
-      // on its old DNS, forwarding only, is a step all the same: connecting
-      // it is the nameserver switch.
+      // A name that takes no record (`forwards`) is never live itself: the
+      // domain is live once every name that serves is. A bare name still on
+      // its old DNS is a step all the same: connecting it is the nameserver
+      // switch.
       let serves = stood.filter((now) => !now?.forwards)
       let live = serves.length > 0 &&
         serves.every((now) => now?.stage == 'active')
@@ -583,7 +584,7 @@ let statusOf = async (
   return {
     // A name that takes no record redirects nobody, whatever its row is set to.
     ...now?.forwards
-      ? { status: `Web address: ${host.to}` }
+      ? { status: unmoved(host.to!) }
       : { stage: live ? 'active' : 'pending' },
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
     ...!now?.forwards && !live && apex(host.name) ? { hint: APEX_WAYS } : {},
@@ -600,23 +601,26 @@ let asDomain = async (
   terms: RenewalTerms,
   glance?: Glanced,
 ): Promise<Domain> => {
-  let view = domainDetails(
-    host?.name ?? purchase!.order.name,
-    host,
-    purchase,
-    space.eid,
-    apps,
-    included(space),
-  )
-  if (!host && !purchase?.registered) return view
+  // `stage` as a look just read it (`statusOf`), which may be newer than the
+  // row's.
+  let view = (stage = host?.stage) =>
+    domainDetails(
+      host?.name ?? purchase!.order.name,
+      host && { ...host, stage },
+      purchase,
+      space.eid,
+      apps,
+      included(space),
+    )
+  if (!host && !purchase?.registered) return view()
   let [how, when] = await Promise.all([
-    host ? statusOf(env, host, glance) : {},
+    host ? statusOf(env, host, glance) : {} as Partial<Domain>,
     purchase?.registered
       ? renewalOf(env, purchase, terms)
       : { renewal: 'Renewal managed by your registrar.' },
   ])
   return {
-    ...view,
+    ...view(how.stage),
     ...how,
     ...when,
     chosen: terms.credit > 0 && !!purchase?.registered &&

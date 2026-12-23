@@ -375,7 +375,7 @@
         "to": {
           "$id": "urn:uuid:5ad2f0c4-b7c8-4837-a940-137414c4e09a",
           "type": "string",
-          "description": "another hostname of the same place that this one sends every visitor to, path and query kept, with a 301: the bare domain sending its visitors to www; absent where this hostname serves the place itself"
+          "description": "another hostname of the same place that this one sends every visitor to, path and query kept, with a 301, once this one is live: the bare domain sending its visitors to www; absent where this hostname serves the place itself"
         },
         "stage": {
           "$id": "urn:uuid:29380c61-869a-48c4-a55d-3866961a3986",

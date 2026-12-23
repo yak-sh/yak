@@ -314,9 +314,10 @@ let HOSTNAME = str(
 
 let TO = str(
   'another domain of the same space or app, already attached, that this one ' +
-    'sends every visitor to, path and all: www.herbusiness.com, so ' +
-    'herbusiness.com opens it. Leave it out and this domain serves the place ' +
-    'itself. Attaching a domain that is already attached sets this again',
+    'sends every visitor to once it is live, path and all: ' +
+    'www.herbusiness.com, so herbusiness.com opens it. Leave it out and this ' +
+    'domain serves the place itself. Attaching a domain that is already ' +
+    'attached sets this again',
 )
 
 // The place a domain points at, written the way every other answer writes an
@@ -327,9 +328,16 @@ let place = (space: Named, app: Named | null) =>
 // And what that means at the domain, in a sentence, because the difference is
 // the whole feature: a space's domain is the space's own hostname under
 // another name, and an app's domain is that app and nothing else.
-let serving = (host: string, app: Named | null, to: string | null = null) =>
+let serving = (
+  host: string,
+  app: Named | null,
+  to: string | null,
+  live: boolean,
+) =>
   to
-    ? `It sends every visitor to https://${to}/, path and all.`
+    ? `${
+      live ? 'It' : 'Once it is live, it'
+    } sends every visitor to https://${to}/, path and all.`
     : app
     ? `The app answers at https://${host}/.`
     : `Its front page answers at https://${host}/ and every app at ` +
@@ -368,9 +376,12 @@ let STEPPED = (host: string) =>
   'Finish setting up on yaks.app, written for its DNS provider, which ' +
   'checks itself off once the domain is live.'
 
-// A bare name that takes no record: nothing is set up for its web address.
+// A bare name that takes no record: nothing is set up for its web address, so
+// no request to it reaches the platform.
 let unpointed = (bare: string, to: string) =>
-  `No record is asked for at ${bare}; the web address is https://${to}/.`
+  `${bare} still shows its current site, and there is nothing to add for its ` +
+  `web address. It goes to https://${to}/ only once its nameservers change ` +
+  `(domain_connect).`
 
 let noMail = (host: string) =>
   `No mail is set up at ${host}: a www name takes none.`
@@ -438,9 +449,9 @@ export let connectedText = (
   }
   let switched = c.stands == 'finishing' || c.stands == 'live'
   return [
-    `${domain} is ready. It will open ${where}: www.${domain} serves it and ` +
-    `${domain} sends its visitors there. Nothing changes for its visitors ` +
-    'or its mail until the nameservers change.',
+    `${domain} is ready. It will open ${where}: www.${domain} will serve it ` +
+    `and ${domain} will send its visitors there. Nothing changes for its ` +
+    'visitors or its mail until the nameservers change.',
     c.registrar
       ? `Registrar: ${c.registrar}.`
       : `Registrar: not known. Ask where ${domain} was bought.`,
@@ -747,7 +758,7 @@ export let domainTools = <
           return {
             text:
               `${name} is attached to ${place(space, app)}. ${
-                serving(name, app, to)
+                serving(name, app, to, !stepped)
               }\n\n${
                 mail
                   ? `${mailAt(name, mail.name)} ${
@@ -812,7 +823,7 @@ export let domainTools = <
         if (!row) {
           throw refuse('conflict', `${name} was detached while attaching`)
         }
-        let { read, records: recs } = await p.refresh(row, custom)
+        let { read, stage, records: recs } = await p.refresh(row, custom)
         if (!read) {
           throw refuse('conflict', `${name} was detached while attaching`)
         }
@@ -830,7 +841,7 @@ export let domainTools = <
         return {
           text:
             `${name} is attached to ${place(space, app)}. ${
-              serving(name, app, to)
+              serving(name, app, to, stage == 'active')
             }\n\n` +
             `Add these records where ${name}'s DNS is managed:\n\n` +
             [...recs, ...m?.records ?? []].map(recordLine).join('\n') +
@@ -974,7 +985,7 @@ export let domainTools = <
           lines.push(
             [
               `${row.name} → ${place(space, app)}${live ? ' — live.' : '.'} ` +
-              serving(row.name, app, row.to),
+              serving(row.name, app, row.to, live),
               now
                 ? now.read ?? 'It was detached while it was being checked.'
                 : 'Its status is unavailable right now. Try again in a few ' +

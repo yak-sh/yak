@@ -262,10 +262,10 @@ Offer `domain_connect` first to anybody else.
   record for the web alongside any available mail records. With `app`, the
   domain is attached to that app; without it, to the space. With `to`, another
   domain already attached to the same place, this one sends every visitor there
-  instead of serving the place itself. Attaching an attached domain again sets
-  `to`, finishes its mail if that could not be set up before, and restores an
-  attachment from the trash, as Restore on the space's **Trash** page does. Only
-  an owner may attach a domain.
+  once it is live, instead of serving the place itself. Attaching an attached
+  domain again sets `to`, finishes its mail if that could not be set up before,
+  and restores an attachment from the trash, as Restore on the space's **Trash**
+  page does. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   two web records have been found (see "Provisioning status" below), and which
   of its mail records have arrived. Omit `hostname` to list every domain in the
@@ -283,15 +283,16 @@ one of them, attach the other with `to`:
 `domain_attach(app, hostname:
 'example.com', to: 'www.example.com')` sends every
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
-with a permanent redirect. Detaching `www.example.com` makes `example.com` serve
-the place again.
+with a permanent redirect, once `example.com` is live. Detaching
+`www.example.com` makes `example.com` serve the place again.
 
 Where the bare domain's DNS provider takes no record at it (GoDaddy, Namecheap
 hosting, or a provider yaks.app does not know), `example.com` attached with
 `to: 'www.example.com'` asks for no CNAME or TXT record, so web visitors to
-`example.com` do not reach yaks.app, and `domain_status` gives only its mail
-records. Never add a CNAME at the bare domain there: it can delete the A and MX
-records the name already has.
+`example.com` do not reach yaks.app: it shows what it showed before, and goes to
+www only once its nameservers change (`domain_connect`). `domain_status` gives
+only its mail records. Never add a CNAME at the bare domain there: it can delete
+the A and MX records the name already has.
 
 ## DNS records: CNAME and ownership TXT
 
@@ -321,8 +322,8 @@ yaks.app.
 An attached domain takes mail for the place it serves, so a township can have
 `clerk@example.org`. A `www` name (`www.example.org`) takes none: attaching it
 sets no mail up. For mail at the bare domain, also attach `example.org` (with
-`to: 'www.example.org'` to send its visitors to www). For every other name,
-where the mail goes depends on what the domain already has:
+`to: 'www.example.org'`, so that once live it sends its visitors to www). For
+every other name, where the mail goes depends on what the domain already has:
 
 - **An apex that takes no mail** (no MX record at `example.org`): mail is at the
   domain itself, `clerk@example.org`.

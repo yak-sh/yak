@@ -340,7 +340,7 @@ let restoredDomain = async (
   if (first) {
     throw new CallError(
       'arguments',
-      `Restore ${first} first. ${host.name} opens it.`,
+      `Restore ${first} first. ${host.name} is set to open it.`,
     )
   }
   if (!app && host.serves != space.eid) {
