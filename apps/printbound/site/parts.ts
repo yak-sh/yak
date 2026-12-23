@@ -211,7 +211,7 @@ export let Desk = Object.assign(
  * its `Image` over its `Caption`, then the `Files` they were cut from. A
  * `Page` that opens full size holds its `Image` in an `Open` link. As a whole
  * book (`mod: 'book'`), its pages lie as the book opens: the `cover` across,
- * then each `verso` beside its `recto`. */
+ * then each `verso` beside its `recto`, or a `spread` across both. */
 export let Proof:
   & Part
   & Record<'Pages' | 'Page' | 'Open' | 'Image' | 'Caption' | 'Files', Part> =

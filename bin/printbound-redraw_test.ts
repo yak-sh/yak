@@ -113,3 +113,53 @@ test('a redraw can use the book’s landmarks and props alongside the supplied l
   ])
   ok(a.prompt.includes(world) && b.prompt.includes(world))
 })
+
+let facing = {
+  '1': start,
+  '2': { ...start, words: 'Ready?', spread: true, fixes: ['Mend the boot.'] },
+  '3': {
+    scene: 'The deep end.',
+    words: 'Jump!',
+    acting: { Ren: ['Treading water.', 'Eyes wide.'] as [string, string] },
+  },
+  '4': start,
+}
+
+test('a spread is one drawing of both pages, each half with its own cast and words', () => {
+  let { pages } = redraw({ ...book, pages: facing }, '/art')
+  equal(pages.map(({ id }) => id), ['1', '2', '4'])
+  let { size, page, halves, fixes } = pages[1]
+  equal(size, '5475x2176')
+  if (!halves) throw Error('Missing the two drawings')
+  let { first, second } = halves
+  equal([first.size, second.size], ['3808x2176', '2704x2176'])
+  let has = ({ prompt }: { prompt: string }, ...parts: string[]) =>
+    parts.map((part) => prompt.includes(part))
+  let parts = ['Ready?', cast.Kit, 'Jump!', cast.Ren]
+  equal(has(page, ...parts), [true, true, true, true])
+  equal(has(first, ...parts), [false, false, true, true])
+  equal(has(second, ...parts), [true, true, false, false])
+  // A scene described to the artist of the other page gets drawn there too.
+  equal(has(first, facing['2'].scene, facing['3'].scene), [false, true])
+  equal(has(second, facing['2'].scene, facing['3'].scene), [true, false])
+  equal(second.referenced_image_paths, ['/art/2-begun.png', '/art/sheet.jpg'])
+  equal(fixes.map((f) => f.referenced_image_paths[0]), [
+    '/art/originals/2.png',
+  ])
+})
+
+test('a spread that starts on a right-hand page, or puts one character on both, is refused', () => {
+  let one = { ...facing['2'], fixes: [] }
+  throws(
+    () => redraw({ ...book, pages: { '1': one, '2': facing['3'] } }, '/art'),
+    /even page/,
+  )
+  throws(
+    () => redraw({ ...book, pages: { '1': start, '2': one } }, '/art'),
+    /page after/,
+  )
+  throws(
+    () => redraw({ ...book, pages: { ...facing, '3': start } }, '/art'),
+    /Kit on one side/,
+  )
+})

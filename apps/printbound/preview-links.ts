@@ -1,8 +1,15 @@
 export let previewPath = (key: string) =>
   'preview?book=' + encodeURIComponent(key)
 
-export let seen = (page: { role: string; number: number }) =>
-  page.role === 'cover' ? 'Cover' : `Page ${page.number}`
+/// seen({ role: 'interior', number: 8, spread: true }) -> 'Pages 8 and 9'
+export let seen = (
+  { role, number, spread }: { role: string; number: number; spread?: true },
+) =>
+  role === 'cover'
+    ? 'Cover'
+    : spread
+    ? `Pages ${number} and ${number + 1}`
+    : `Page ${number}`
 
 type Region = { x: number; y: number; width: number; height: number }
 

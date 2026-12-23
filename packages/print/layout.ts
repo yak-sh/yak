@@ -380,6 +380,19 @@ export let pair = (
   }
 }
 
+/** How far the binding hides a spread on each side of its fold, as a share of
+ * the picture's width. */
+export let GUTTER = .05
+
+/// spread(products.hardcover) -> { x: 0, y: 0, width: 1314, height: 522 }
+/** One picture across two facing pages of `spec`, bleed included, in pt. */
+export let spread = (spec: Product): Box => ({
+  x: 0,
+  y: 0,
+  width: 2 * (spec.width + spec.bleed),
+  height: spec.height + 2 * spec.bleed,
+})
+
 /** A generated wrap prints at the resolution of its canvas over what the
  * book shows. Keep the source pixels intact. Interior and supplied PDF limits
  * stand. */

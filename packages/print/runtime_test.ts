@@ -283,6 +283,7 @@ test('a shared book’s receipt says what it is, shows its cover and says what h
   })
   let manifest = {
     specification: { id: 'hardcover' },
+    interior: { pages: 32 },
     pages: [...Array(32).fill({ role: 'interior' }), { role: 'cover' }],
   } as unknown as Parameters<typeof ports.receipt>[0]
   let next = 'PrintBound checks every page of your book by hand. ' +

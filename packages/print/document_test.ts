@@ -223,3 +223,65 @@ test('print-ready PNG rows are carried into the PDF without converting a pixel',
   let art = decode(ok(f.blobs.get(plain.pages[0].blob)))
   ok(art.data.some((n) => n == 0))
 })
+
+// A spread for the fixture's trim: its left page dark, its right page light.
+let wide = { width: 450, height: 306 }
+let halves = encode({
+  ...wide,
+  channels: 1,
+  data: Uint8Array.from(
+    { length: wide.width * wide.height },
+    (_, i) => i % wide.width < 225 ? 40 : 200,
+  ),
+})
+let plain = encode({
+  width: 234,
+  height: 306,
+  channels: 1,
+  data: new Uint8Array(234 * 306).fill(120),
+})
+
+test('one picture prints across two facing pages and is previewed as one', async () => {
+  let f = fixture()
+  f.blobs.set('wide', halves).set('plain', plain)
+  let page = { blob: 'plain', bleed: true }
+  let doc = await prepare(spec, {
+    title: 'ABC',
+    font: 'font',
+    pages: [page, { blob: 'wide', bleed: true, spread: true }, page],
+  }, f.io)
+  equal(doc.interior.pages, 4)
+  equal(doc.pages.map((p) => [p.role, p.number, !!p.spread, p.blank]), [
+    ['interior', 1, false, false],
+    ['interior', 2, true, false],
+    ['interior', 4, false, false],
+    ['cover', 1, false, false],
+  ])
+  let tone = (bytes: Uint8Array) => {
+    let art = decode(bytes), row = art.width * (art.height >> 1)
+    return {
+      wide: art.width,
+      at: (pt: number) => art.data[(row + 2 * pt) * art.channels],
+    }
+  }
+  let shown = tone(ok(f.blobs.get(doc.pages[1].blob)))
+  equal(shown.wide, 2 * wide.width)
+  equal([10, 220, 230, 440].map(shown.at), [40, 40, 200, 200])
+  // Each page carries its own side to its trim and the other's past the fold.
+  let bytes = ok(f.blobs.get(doc.interior.blob))
+  let side = async (n: number) => tone((await f.io.preview(bytes, n)).image)
+  let left = await side(2), right = await side(3)
+  equal([2, 220, 230].map(left.at), [40, 40, 200])
+  equal([4, 14, 230].map(right.at), [40, 200, 200])
+})
+
+test('a picture across two pages starts on a left-hand page', async () => {
+  let f = fixture()
+  f.blobs.set('wide', halves)
+  let across = { blob: 'wide', bleed: true, spread: true }
+  await assertRejects(
+    () => prepare(spec, { title: 'ABC', pages: [across] }, f.io),
+    Error,
+    'even page',
+  )
+})

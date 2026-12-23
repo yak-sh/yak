@@ -1,7 +1,7 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
-import { inspectWrap } from '@yaks/print/illustration'
+import { inspectSpread, inspectWrap } from '@yaks/print/illustration'
 import { png } from '@yaks/print/mockup'
 import { pair, products, shown } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
@@ -246,6 +246,9 @@ test('the paid writer and artist use the platform model with the chosen sheet an
         )
       }
       ok(settled)
+      if (q.endsWith('&.cost')) {
+        return Promise.resolve([{ cost: { dollars: .45 } }] as T[])
+      }
       let turn = saved.findIndex(([row]) =>
         q.startsWith(`.entry.session=${row.entity.eid}&.output&`)
       )
@@ -280,6 +283,10 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     written,
   )
   equal(saved.length, 2)
+  let asked = editorModel(db, book, keep, undefined, wait)
+  let spent = budget({ dollars: 1, say: () => {} })
+  await manuscript(spent(asked), spark, order, refs.photos, refs.selected)
+  equal(spent.spent?.() ?? 0, .9)
   let folder = await workspace()
   let parsed = panels(written, folder)
   let page = small({
@@ -680,4 +687,53 @@ test('the mock draws a whole book into mock/ for nothing', async () => {
     'gpt-image-2.6-sunburst: $0.00 (budget $0.00 of $0.01)',
     'gpt-image-2.6-sunburst: $0.00 (budget $0.00 of $0.01)',
   ])
+})
+
+test('a spread is drawn as two halves, reviewed at its fold and prepared as one picture', async () => {
+  let pages = script.pages.map((p, i) =>
+    i == 7
+      ? { ...p, spread: true }
+      : i == 8
+      ? { ...p, words: 'Found!', acting: {} }
+      : p
+  )
+  let spread = small(panels({ ...script, pages }, '/book'))
+  let only = { ...spread, series: spread.series.filter(({ id }) => id == '8') }
+  let style = sample('Style'), cast = sample('Cast'), world = sample('Places')
+  let photo = sample('Photo')
+  let given: string[][] = [], text = ''
+  let named = (items: readonly object[]) =>
+    items.flatMap((i) => 'label' in i ? [String(i.label)] : [])
+  await draw(only, [style, cast, world, photo], () =>
+    Promise.resolve({
+      paint: () =>
+        Promise.resolve<Calls<Reference>>((req) => {
+          given.push(named(req.items))
+          return verdict()(req)
+        }),
+      read: () => Promise.resolve(half),
+      keep: () => Promise.resolve(),
+      accept: () => Promise.resolve(),
+    }), (req) => {
+    given.push(named(req.items))
+    let last = req.items.at(-1)!
+    text = 'text' in last ? String(last.text) : ''
+    return verdict()(req)
+  })
+  equal(given, [
+    ['Style', 'Cast', 'Places', 'Photo'],
+    ['Unfinished picture', 'Cast', 'Places', 'Photo'],
+    [
+      'Style',
+      'Cast',
+      'Places',
+      'Photo',
+      'Finished spread, marked at its fold',
+    ],
+  ])
+  ok(text.includes(inspectSpread) && text.includes('Found!'))
+  let made = await edition(spread, (id) => Promise.resolve(id))
+  equal(made.images.length, 31)
+  equal(made.images.slice(6, 9), ['7', '8', '10'])
+  equal(made.spreads, [8])
 })

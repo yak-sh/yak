@@ -188,7 +188,8 @@
 .Proof-book .Proof_Image {
   max-height: none;
 }
-.Proof_Page-cover {
+.Proof_Page-cover,
+.Proof_Page-spread {
   grid-column: 1 / -1;
 }
 .Proof_Page-verso {

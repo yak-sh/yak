@@ -36,6 +36,14 @@ aloud and check the customer’s details. Compare each scene with `world`,
 the design notes for recurring places and objects. Follow the light and
 the objects through the story, especially when something changes hands.
 
+The writer may give one or two big moments a double-page spread: `"spread":
+true` on an even page, with the next page as its right half. Each half keeps its
+own words and acting, and each character or object belongs to one side only: an
+object named in both scenes gets drawn twice. A spread is one
+panel, named by its left-hand page: `24` covers pages 24 and 25. A manuscript
+with a misplaced spread or the wrong page count stays in `draft.json` to fix by
+hand and save as `book.json`.
+
 ```sh
 deno run -A bin/printbound-make.ts write "$book" "$id"
 ```
@@ -60,7 +68,10 @@ from the swatch, both sheets and any original photos. The cover is drawn at
 the join at full size, about 45% of the way across. Astra compares each
 drawing with its brief and references before it enters `originals/`. It can
 request one fresh drawing. Inspect any remaining mismatch in `drafts/`.
-Check words, faces, poses, hands and margins. Check that the front title
+A spread is also drawn in two parts, its right-hand page first
+(`24-1-first.png`), then the left (`24-1-second.png`). Look at its fold, the
+middle tenth, for faces and words, and along the join left of it for anything
+doubled. Check words, faces, poses, hands and margins. Check that the front title
 and figures clear the fold and the scene continues across the spine into
 a quiet motif. Save masked corrections as `fixed/<id>.png`.
 
@@ -75,7 +86,7 @@ corrections on the same page by including their masks in the same pass.
 
 Prepare both the first and revised preview from the finished artwork at
 its original resolution. Encoding the print copy as JPEG keeps the assembled
-PDF within the Worker’s memory. `prepare` uploads the 33 images privately
+PDF within the Worker’s memory. `prepare` uploads the images privately
 and returns a document id. Set `document` to that id, read `document_status`
 until complete and inspect the assembled book with `document_file`.
 
@@ -86,6 +97,7 @@ for panel in "$book"/originals/*.png; do
   if test -f "$book/fixed/$file"; then panel="$book/fixed/$file"; fi
   size=700KB
   if test "$file" = wrap.png; then size=2500KB; fi
+  if test "$(identify -format %w "$panel")" = 5475; then size=1400KB; fi
   magick "$panel" -alpha off -strip -define jpeg:extent=$size "$book/print/${file%.png}.jpg"
 done
 deno run -A bin/printbound-make.ts prepare "$book"
@@ -219,7 +231,9 @@ the graph. Try the style small (the default) and proof a few pages with
 `proof`; draw the customer's book with `proof` and a `budget` for the whole
 order.
 
-The cover's `halves` are drawn in two steps and joined, so it prints at 300 dpi:
+A cover's or a spread's `halves` are drawn in two steps and joined, so it prints at
+300 dpi. For a spread, use its page number in place of `wrap` below, and give the
+second drawing every reference its half lists:
 
 ```sh
 yak image draw --prompt @first.prompt --size 3808x2176 --proof --budget 40 \

@@ -1,7 +1,14 @@
 import { encode as enpng } from 'fast-png'
 import jpeg from 'jpeg-js'
 import { decoded } from './artwork.ts'
-import { finish, geometry, paper, type Product, shown } from './layout.ts'
+import {
+  finish,
+  geometry,
+  GUTTER,
+  paper,
+  type Product,
+  shown,
+} from './layout.ts'
 
 /** An image as rows of RGBA bytes. */
 export type Raster = { width: number; height: number; data: Uint8Array }
@@ -665,6 +672,23 @@ export let jpg = (img: Raster, quality = 90): Uint8Array =>
 /** A raster as a PNG. */
 export let png = (img: Raster): Uint8Array =>
   enpng({ ...img, channels: 4, depth: 8 })
+
+/** A double-page spread with the strip its binding hides between two red
+ * lines. */
+export let folded = (art: Raster): Raster => {
+  let { width, height } = art, data = art.data.slice()
+  let line = Math.max(2, Math.round(width / 800))
+  let left = Math.round(width * (.5 - GUTTER)) - line
+  let right = Math.round(width * (.5 + GUTTER))
+  for (let y = 0; y < height; y++) {
+    for (let t = 0; t < line; t++) {
+      for (let x of [left + t, right + t]) {
+        data.set([230, 20, 20, 255], (y * width + x) * 4)
+      }
+    }
+  }
+  return { width, height, data }
+}
 
 /** `wrap` with the book's surfaces marked where `mockup` and the printer cut
  * them: each face and the spine outlined in red, and the front's safe area,

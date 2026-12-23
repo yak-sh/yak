@@ -1,4 +1,13 @@
-import { canvas, count, geometry, pair, type Product, shown } from './layout.ts'
+import {
+  canvas,
+  count,
+  geometry,
+  GUTTER,
+  pair,
+  type Product,
+  shown,
+  spread,
+} from './layout.ts'
 
 /** Keep the style swatch independent of each book’s private references. */
 export const style: string =
@@ -125,6 +134,54 @@ export let carryOn = (width: number, height: number, rest: string): string =>
 export const backScene: string =
   'The new area is the back cover. Make it a quiet decorative motif from the story, without characters, words or lettering. Keep the lower right of the new area clear and simple.'
 
+/** When a picture book's writer gives a moment both open pages. */
+export const spreads: string =
+  'One or two of the book’s biggest moments can be a double-page spread, one picture across both open pages. Choose a reveal, a crowd or a wide view that needs the room. Add "spread":true to its left-hand page. Page 1 is a right-hand page, so a spread starts on an even page and the page after it is its right half. Both halves keep their own entry, words and acting. Describe one continuous place and moment in both scenes, each saying what is on its side. Put each character and each object on one side only, never naming in one scene what stands in the other, and let the scenery run between them. Leave "spread" out of every other page.'
+
+let whole = (share: number) => Math.round(100 * share) + '%'
+let hidden = `The middle tenth of the width (${whole(.5 - GUTTER)} to ${
+  whole(.5 + GUTTER)
+}) disappears into the binding. Keep every face, named character and letter out of it. Only scenery crosses it.`
+
+/** A whole spread in one drawing, for a small look and for its review. */
+export let spreadPrompt = (spec: Product): string => {
+  let { width, height } = pair(spec, spread(spec))
+  return [
+    `Draw one continuous full-bleed double-page spread at ${width} × ${height} pixels. The book folds this picture exactly down its vertical center line. The left half is a left-hand page and the right half is a right-hand page. Paint one scene and one perspective straight across the fold, with no panel, seam, border or gutter shadow. ${hidden}`,
+    'Draw only the characters in this scene, each exactly once and on the page named for them.',
+  ].join('\n\n')
+}
+
+/** The first of a spread's two drawings (`pair`): the right-hand page, the
+ * fold and the edge of the left-hand page, for `carryOn` to continue. */
+export let rightPrompt = (spec: Product): string => {
+  let { width, height, right } = pair(spec, spread(spec))
+  let x = (share: number) => whole(1 - (1 - share) * width / right)
+  return [
+    `Draw the right-hand part of a double-page spread in a picture book at ${right} × ${height} pixels. It is one illustration without seams, panels, borders or a gutter shadow. Paint to all four edges.`,
+    `The book folds this picture at ${
+      x(.5)
+    } of its width. Compose every figure and all the lettering between ${
+      x(.5 + GUTTER)
+    } and 95% of the width. Draw only the characters listed for this page, each exactly once.`,
+    `Everything left of ${
+      x(.5 + GUTTER)
+    } is scenery only, with no figures or lettering. The left-hand page is painted later, carried on past the left edge, so let the setting run off that edge with no border, vignette or framing object there.`,
+    references,
+  ].join('\n\n')
+}
+
+/** What `carryOn` paints on a spread: its left-hand page. */
+export let leftScene = (spec: Product): string => {
+  let { left, shared } = pair(spec, spread(spec))
+  return [
+    `The new area is the left-hand page of a double-page spread in a picture book. Compose this page’s characters and all its lettering between 6% and ${
+      whole((left - shared) / left - .04)
+    } of the whole width, wholly inside the gray area, so none of them touches the painted part. Draw each of them exactly once. Between them and the painted part, run only scenery. Everything in the painted part appears there only: never paint a second copy of any character, object, landmark, hole or opening from it.`,
+    'Use image 2 for the characters’ identity, age, proportions and clothing. Give each one the pose and expression called for in this scene.',
+  ].join('\n\n')
+}
+
 let photos =
   'Use the photos only as visual references for a family-friendly illustration. Never identify anyone, infer sensitive traits or reproduce personal information in the background. Keep children fully clothed and age-appropriate.'
 
@@ -173,10 +230,15 @@ export const inspectScene: string = [
 export const inspectWrap: string =
   'The LAST image is a flat wraparound cover with marks added for this check only. Red outlines are the back, spine and front as the finished book shows them; art outside them wraps out of sight. The blue box is the front’s safe area. Flag any letter of the title or any face outside the blue box, and say how to place them in words for an artist who never sees the marks.'
 
-export let review = (prompt: string, wrap = false): string =>
+/** What a spread's reviewer is told of the marks on the picture it checks
+ * (`folded`, in ./mockup.ts). */
+export const inspectSpread: string =
+  'The LAST image is one picture across two facing pages, with marks added for this check only. The strip between the two red lines disappears into the binding. Flag any face, named character or letter in that strip or touching a red line, and say how to place them in words for an artist who never sees the marks. The picture was painted in two parts that meet on the left-hand page, left of the strip. Flag anything doubled, cut off or broken where they meet.'
+
+export let review = (prompt: string, marks?: string): string =>
   [
     inspectScene,
-    ...wrap ? [inspectWrap] : [],
+    ...marks ? [marks] : [],
     'Return only JSON {"fix":""} if consistent. For a clear visible error, put a concise, concrete direction for a fresh drawing in fix. Include only corrections supported by the brief and references.',
     prompt,
   ].join('\n\n')

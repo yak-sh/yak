@@ -388,7 +388,7 @@
     "prepare": {
       "tool": true,
       "description": "For a new picture book call storybook_guide before writing or drawing. To print a 9×7 landscape picture book, choose product `hardcover` or `picture` (softcover). Give `title`, `images` in reading order and `wrap`, one continuous cover image. Supply PNG or JPEG files. Each page needs about 2784×2176 pixels with its words drawn into the art and the edges clear of faces and words. Get the wrap size from storybook_guide for this page count and binding. If you already have separate `front` and `back` images, send both in place of `wrap`. In ChatGPT hand over the pictures from the conversation. Elsewhere give each as {download_url: <https address>}. For a finished book give its PDF as `pdf`. For a book of words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. For any other trim, binding, color, paper or cover, give the `product` print_options answers. Answers {id, pending: true} at once. Call document_status with that id until pending is false.",
-      "revision": "2",
+      "revision": "3",
       "floor": "person",
       "input": {
         "title": {
@@ -418,7 +418,14 @@
             "type": "string"
           },
           "file": true,
-          "description": "The picture book's pages in order, one picture per page, each printed to the edge."
+          "description": "The picture book's pages in order, one picture per page, each printed to the edge. A picture across two facing pages counts once here."
+        },
+        "spreads": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "The page numbers, all even, where one of the images fills both that left-hand page and the next. Such a picture is about 5475×2176 pixels for a 9×7 book, with faces and words clear of its middle tenth, which the fold hides."
         },
         "pages": {
           "type": "array",

@@ -31,6 +31,7 @@ import {
   placed,
   type Product,
   shown,
+  spread,
   wrapFloor,
 } from './layout.ts'
 
@@ -42,6 +43,8 @@ export type PageSource = {
   /** The 1-based page of a finished book's PDF. */
   page?: number
   bleed?: boolean
+  /** One picture across this page, a left-hand one, and the next. */
+  spread?: boolean
 }
 export type Draft = {
   title: string
@@ -355,44 +358,52 @@ let image = async (
   }
 }
 
+/** Artwork read into `pdf` once, to draw on as many of its pages as it
+ * spans. */
+let artwork = async (
+  pdf: PDFDocument,
+  spec: Product,
+  bytes: Uint8Array,
+  box: Box,
+  bleed: boolean,
+  coloring: boolean,
+) => {
+  let isPdf = new TextDecoder().decode(bytes.subarray(0, 5)) == '%PDF-'
+  if (!isPdf) {
+    let art = await supplied(() =>
+      image(pdf, spec, bytes, coloring, { ...box, dpi: spec.dpi, bleed })
+    )
+    return { art, images: [{ dpi: 72 }] }
+  }
+  let [images, input] = await supplied(async () => [
+    (await inspect(bytes, spec.transparency))[0].images,
+    await opened(bytes),
+  ])
+  if (input.getPageCount() != 1) {
+    throw new DocumentInputError('A page asset PDF must contain one page')
+  }
+  let [embedded] = await pdf.embedPdf(input)
+  let art: Art = {
+    width: embedded.width,
+    height: embedded.height,
+    draw: (page, at) => page.drawPage(embedded, at),
+    embed: () => embedded.embed(),
+  }
+  return { art, images }
+}
+
 /** Art drawn into `box`, filling it when `bleed`, else whole inside it. Given
  * `outer`, art shaped for `box` fills it and is reflected across each of its
  * edges out to `outer`, as a wrap drawn for what the book shows continues
  * over the folds; art shaped for `outer` fills that instead. */
-let picture = async (
+let lie = (
   page: PDFPage,
   spec: Product,
-  bytes: Uint8Array,
+  { art, images }: Awaited<ReturnType<typeof artwork>>,
   box: Box,
-  bleed = false,
-  coloring = spec.coloring,
+  bleed: boolean,
   outer?: Box,
 ) => {
-  let isPdf = new TextDecoder().decode(bytes.subarray(0, 5)) == '%PDF-'
-  let input = isPdf
-    ? await supplied(async () => {
-      await inspect(bytes, spec.transparency)
-      return opened(bytes)
-    })
-    : undefined
-  if (input && input.getPageCount() != 1) {
-    throw new DocumentInputError('A page asset PDF must contain one page')
-  }
-  let embedded = input && (await page.doc.embedPdf(input))[0]
-  let art: Art = embedded
-    ? {
-      width: embedded.width,
-      height: embedded.height,
-      draw: (page, at) => page.drawPage(embedded, at),
-      embed: () => embedded.embed(),
-    }
-    : await supplied(() =>
-      image(page.doc, spec, bytes, coloring, {
-        ...box,
-        dpi: spec.dpi,
-        bleed,
-      })
-    )
   let shape = (b: Box) =>
     Math.abs(Math.log(art.width / art.height * b.height / b.width))
   let reflected = !!outer && shape(box) < shape(outer)
@@ -405,9 +416,6 @@ let picture = async (
     endPath(),
   )
   let size = fit(art.width, art.height, box, bleed)
-  let images = input
-    ? (await inspect(bytes, spec.transparency))[0].images
-    : [{ dpi: 72 }]
   let dpi = Math.min(art.width / size.width, art.height / size.height)
   if (images.some((image) => image.dpi * dpi + .1 < floor(spec))) {
     throw new DocumentInputError(
@@ -431,7 +439,34 @@ let picture = async (
     }
   }
   page.pushOperators(popGraphicsState())
-  await art.embed()
+}
+
+let picture = async (
+  page: PDFPage,
+  spec: Product,
+  bytes: Uint8Array,
+  box: Box,
+  bleed = false,
+  coloring = spec.coloring,
+  outer?: Box,
+) => {
+  let made = await artwork(page.doc, spec, bytes, box, bleed, coloring)
+  lie(page, spec, made, box, bleed, outer)
+  await made.art.embed()
+}
+
+/** One picture across two facing pages, each drawing its own side of it and a
+ * bleed's width past the fold. */
+let across = async (
+  [left, right]: [PDFPage, PDFPage],
+  spec: Product,
+  bytes: Uint8Array,
+) => {
+  let box = spread(spec)
+  let made = await artwork(left.doc, spec, bytes, box, true, spec.coloring)
+  lie(left, spec, made, box, true)
+  lie(right, spec, made, { ...box, x: -spec.width }, true)
+  await made.art.embed()
 }
 
 let corners = (b: Box) => ({
@@ -638,6 +673,10 @@ let imagePages = async (
     let page = sheet(pdf, spec)
     if (source.kind == 'blank') continue
     if (!source.blob) throw new DocumentInputError('Page artwork is missing')
+    if (source.spread) {
+      await across([page, sheet(pdf, spec)], spec, await read(source.blob))
+      continue
+    }
     if (source.kind == 'page') {
       await bookPage(page, spec, await read(source.blob), source.page ?? 1)
       continue
@@ -916,6 +955,26 @@ export let fragment = async (
     ? await face(pdf, draft, read)
     : undefined
   await imagePages(pdf, spec, draft, read, font)
+  return pdf.save()
+}
+
+/** Pages `number` and the next of an interior side by side as the open book
+ * shows them, for a preview of the picture across them. */
+export let facing = async (
+  spec: Product,
+  interior: Uint8Array,
+  number: number,
+): Promise<Uint8Array> => {
+  let pdf = await fresh(), { width, height } = spread(spec)
+  let source = await PDFDocument.load(interior, { updateMetadata: false })
+  let sides = [source.getPage(number - 1), source.getPage(number)]
+  let [left, right] = await pdf.embedPages(sides, [
+    { left: 0, bottom: 0, right: width / 2, top: height },
+    { left: spec.bleed, bottom: 0, right: width / 2 + spec.bleed, top: height },
+  ])
+  let page = pdf.addPage([width, height])
+  page.drawPage(left, { x: 0, y: 0 })
+  page.drawPage(right, { x: width / 2, y: 0 })
   return pdf.save()
 }
 

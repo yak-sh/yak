@@ -386,19 +386,33 @@ let review = async (
 }
 
 /// pictureBook({ images: ['a'] }) -> { pages: [{ blob: 'a', bleed: true }], lettered: true }
+/// pictureBook({ images: ['a', 'b'], spreads: [2] }).pages -> [{ blob: 'a', bleed: true }, { blob: 'b', bleed: true, spread: true }]
+/// pictureBook({ images: ['a', 'b'], spreads: [3] }) throws 'page 3'
 /// pictureBook({ markdown: '# Pip' }) -> {}
 /** A picture book given as its pictures alone: the model letters the words
  * into every page and the title into the front (M-12523), so each page is
- * printed to the edge and nothing is lettered over the front. */
+ * printed to the edge and nothing is lettered over the front. `spreads` are
+ * the numbers of the left-hand pages whose picture fills the next one too. */
 export let pictureBook = (
   draft: Record<string, unknown>,
-): { pages?: PageSource[]; lettered?: true } =>
-  Array.isArray(draft.images)
-    ? {
-      pages: draft.images.map((blob) => ({ blob: String(blob), bleed: true })),
-      lettered: true,
-    }
-    : {}
+): { pages?: PageSource[]; lettered?: true } => {
+  if (!Array.isArray(draft.images)) return {}
+  let wide = new Set(Array.isArray(draft.spreads) ? draft.spreads : [])
+  let n = 1
+  let pages = draft.images.map((image): PageSource => {
+    let spread = wide.delete(n)
+    n += spread ? 2 : 1
+    return { blob: String(image), bleed: true, ...spread && { spread } }
+  })
+  if (wide.size) {
+    throw new InputError(
+      `No picture starts on page ${
+        [...wide].join(' or ')
+      }. Count a picture across two pages as two.`,
+    )
+  }
+  return { pages, lettered: true }
+}
 
 /** A picture book's cover is drawn, never lettered over (M-12527, decided
  * 2026-07-08): its front with the title in the art, and a wordless motif on
@@ -561,7 +575,6 @@ export let runtime = async (
         }
       }
       let cover = manifest.pages.findIndex((page) => page.role === 'cover')
-      let pages = manifest.pages.filter((page) => page.role === 'interior')
       return {
         ...(spec ? { format: format(spec) } : {}),
         ...(pricing.wholeDollars && { subtotalFormat: 'omit-zero-cents' }),
@@ -573,7 +586,7 @@ export let runtime = async (
               shared.preview,
               shared.document,
               cover,
-              front(spec, pages.length),
+              front(spec, manifest.interior.pages),
             ),
           }
           : {}),

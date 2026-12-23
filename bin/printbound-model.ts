@@ -56,6 +56,7 @@ type Answer = {
   notice?: object
   refusal?: object
   exception?: object
+  cost?: { dollars: number; reported?: boolean }
 }
 type StorePort = Pick<Store, 'query' | 'guarded'>
 
@@ -154,10 +155,16 @@ async ({ model, items, input }) => {
       if (!answer || image && !artifact) throw noAnswer()
       if (image && artifact) await image(artifact)
       let text = answer.content?.body
+      // What the platform's runner recorded the call as costing.
+      let [paid] = await db.query<Answer>(`.entry.session=${session}&.cost`)
       return {
         id: entry,
         model,
         items: text ? [{ kind: 'assistant', text }] : [],
+        ...paid?.cost && {
+          cost: paid.cost.dollars,
+          costReported: paid.cost.reported ?? false,
+        },
       }
     }
     if (canRetry(state)) throw noAnswer()

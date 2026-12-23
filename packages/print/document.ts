@@ -2,12 +2,14 @@ import {
   compose,
   cover,
   type Draft,
+  facing,
   fragment,
   merge,
+  type PageSource,
   type Read,
 } from './composition.ts'
 import { inspect, type Inspected, opened, preflight } from './inspection.ts'
-import { count, type Product, shaped } from './layout.ts'
+import { count, type Product, shaped, spread } from './layout.ts'
 import { DocumentInputError, supplied } from './document-errors.ts'
 export { DocumentInputError } from './document-errors.ts'
 
@@ -17,6 +19,8 @@ export type Page = Inspected & {
   blob: string
   hash: string
   blank: boolean
+  /** One preview of this page and the next, which share a picture. */
+  spread?: true
 }
 export type Manifest = {
   revision: string
@@ -66,14 +70,60 @@ let artifact = async (
   hash: await hash(bytes),
   pages,
 })
+type Face = { role: Page['role']; page: Inspected; spread?: true }
+
+/** The numbers of the left-hand pages whose picture runs onto the next. */
+let spreadsOf = (draft: Draft) => {
+  let n = 1, found: number[] = []
+  for (let { spread } of draft.pages ?? []) {
+    if (spread) found.push(n)
+    n += spread ? 2 : 1
+  }
+  return found
+}
+/** How many pages the artwork of `pages` makes. */
+let printed = (pages: PageSource[]) =>
+  pages.reduce((n, { spread }) => n + (spread ? 2 : 1), 0)
+
+/** What a reader is shown of a book, in print order: each page and the cover,
+ * two facing pages that share a picture as one. */
+let faces = (
+  spec: Product,
+  draft: Draft,
+  { interior, cover }: NonNullable<Preparation['inspected']>,
+): Face[] => {
+  let spreads = spreadsOf(draft)
+  return [
+    ...interior.flatMap((page): Face[] => {
+      if (spreads.includes(page.number - 1)) return []
+      if (!spreads.includes(page.number)) return [{ role: 'interior', page }]
+      let next = interior[page.number]
+      return [{
+        role: 'interior',
+        spread: true,
+        page: {
+          ...page,
+          width: spread(spec).width,
+          images: [...page.images, ...next.images],
+        },
+      }]
+    }),
+    ...cover.map((page): Face => ({ role: 'cover', page })),
+  ]
+}
+
 let preview = async (
   io: DocumentIO,
   state: Preparation,
-  page: Inspected,
-  role: Page['role'],
+  { role, page, spread: across }: Face,
 ): Promise<Page> => {
   let bytes = await io.read(state[role]!.blob)
-  let { image, color } = await io.preview(bytes, page.number)
+  let { image, color } = across
+    ? await io.preview(
+      await facing(state.specification, bytes, page.number),
+      1,
+    )
+    : await io.preview(bytes, page.number)
   if (role == 'interior' && state.specification.coloring && color) {
     throw new DocumentInputError(
       'Coloring interior page ' + page.number + ' contains colored ink',
@@ -82,6 +132,7 @@ let preview = async (
   return {
     ...page,
     role,
+    ...across && { spread: across },
     blank: role == 'interior' && page.number > state.content!,
     blob: await io.put(image, 'image/png'),
     hash: await hash(image),
@@ -114,9 +165,19 @@ export let start = (spec: Product, draft: Draft): Preparation => {
         : 'Choose Markdown or ordered page artwork',
     )
   }
+  if (spreadsOf(draft).some((n) => n % 2)) {
+    throw new DocumentInputError(
+      'A picture across two pages starts on an even page, the left-hand one',
+    )
+  }
+  if (draft.pages?.some((p) => p.spread && (p.caption || p.kind == 'page'))) {
+    throw new DocumentInputError(
+      'A picture across two pages is one image without a caption',
+    )
+  }
   if (!draft.interior && draft.pages?.length) {
     try {
-      count(spec, draft.pages.length)
+      count(spec, printed(draft.pages))
     } catch (error) {
       throw new DocumentInputError((error as Error).message)
     }
@@ -159,16 +220,18 @@ let planned = async (state: Preparation, io: DocumentIO) => {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * let page = {} as never, state = { pages: [page] } as never
+ * let page = {} as never, state = { draft: {}, pages: [page] } as never
  * equal(progress(state), { prepared: 1 })
- * let counted = { pages: [page], inspected: { interior: [page, page], cover: [page] } }
+ * let counted = { draft: {}, pages: [page], inspected: { interior: [page, page], cover: [page] } }
  * equal(progress(counted as never), { prepared: 1, total: 3 })
  * ``` */
-export let progress = (state: Preparation) => ({
+export let progress = (
+  state: Preparation,
+): { prepared: number; total?: number } => ({
   prepared: state.pages.length,
   ...state.inspected
     ? {
-      total: state.inspected.interior.length + state.inspected.cover.length,
+      total: faces(state.specification, state.draft, state.inspected).length,
     }
     : {},
 })
@@ -204,16 +267,16 @@ export let advance = async (
     }
   }
   if (state.content == null && draft.pages?.length) {
-    let offset = state.parts.reduce((n, part) => n + part.pages, 0)
+    let offset = state.parts.length
     let pages = draft.pages.slice(offset, offset + 1)
     let bytes = await fragment(spec, { ...draft, pages }, io.read)
     await inspect(bytes, live)
-    let parts = [...state.parts, await artifact(io, bytes, pages.length)]
+    let parts = [...state.parts, await artifact(io, bytes, printed(pages))]
     return {
       ...state,
       parts,
-      ...offset + pages.length == draft.pages.length
-        ? { content: draft.pages.length }
+      ...parts.length == draft.pages.length
+        ? { content: printed(draft.pages) }
         : {},
     }
   }
@@ -247,18 +310,9 @@ export let advance = async (
   }
   // Checkpoint each preview. Reading, rasterizing and uploading several
   // pages in one command can exhaust its deadline before any are saved.
-  let inspected = state.inspected, prepared = state.pages.length
-  let role: Page['role'] = prepared < inspected.interior.length
-    ? 'interior'
-    : 'cover'
-  let page = inspected[role][
-    role === 'interior' ? prepared : prepared - inspected.interior.length
-  ]
-  if (page) {
-    return {
-      ...state,
-      pages: [...state.pages, await preview(io, state, page, role)],
-    }
+  let face = faces(spec, draft, state.inspected)[state.pages.length]
+  if (face) {
+    return { ...state, pages: [...state.pages, await preview(io, state, face)] }
   }
   let files = { interior: state.interior, cover: state.cover }
   return {

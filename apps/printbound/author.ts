@@ -96,7 +96,7 @@ Find out who the book is for, what happens, and a detail or two they’ll recogn
 
 ${sparkGuide}
 
-Once you have enough, offer a draft and two facing sample pages together. Give the reader a reason to turn the page. Invite changes and work them into the next draft.
+Once you have enough, offer a draft and two facing sample pages together. Give the reader a reason to turn the page. Invite changes and work them into the next draft. One or two of the biggest moments can be a single picture across two facing pages, starting on an even page. Mark those in the draft.
 
 ${script}
 

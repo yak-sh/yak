@@ -7,11 +7,20 @@ import {
   carryOn,
   frontPrompt,
   guide,
+  leftScene,
   references,
+  rightPrompt,
   scenery,
+  spreadPrompt,
   wrapPrompt,
 } from '@yaks/print/illustration'
-import { count as padded, pair, products, shown } from '@yaks/print/products'
+import {
+  count as padded,
+  pair,
+  products,
+  shown,
+  spread,
+} from '@yaks/print/products'
 import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
 
@@ -22,6 +31,8 @@ let page = z.object({
   words: z.string(),
   acting: z.record(z.tuple([text, text])),
   fixes: z.array(text).default([]),
+  /** The picture runs onto the next page, whose words and cast it holds. */
+  spread: z.boolean().optional(),
 })
 // The writer supplies scenes. Only an operator can supply reference files.
 let panel = page.omit({ source: true }).partial({ fixes: true }).extend({
@@ -140,11 +151,96 @@ export let illustrations = (input: unknown, folder: string) => {
       },
     }
   }
-  let requests = (id: string, p: Page) => {
-    let players = Object.entries(p.acting).map(([name, [pose, expression]]) => {
+  let playing = (p: Page) =>
+    Object.entries(p.acting).map(([name, [pose, expression]]) => {
       if (!Object.hasOwn(cast, name)) throw Error(`Missing details for ${name}`)
       return `${name}: ${cast[name]}\n${pose} ${expression}`
     })
+  // The other page's cast, named and never described: a scene described to the
+  // artist gets drawn.
+  let without = (p: Page) => {
+    let names = Object.keys(p.acting)
+    return names.length
+      ? `Leave ${names.join(' and ')} out of this drawing's new art entirely.`
+      : ''
+  }
+  // A double-page spread, drawn as a cover is: the right-hand page first, then
+  // the left carried on from it. It goes by its left-hand page's number.
+  let facing = (id: string, l: Page, r?: Page) => {
+    if (!/^\d*[02468]$/.test(id) || !r || r.spread) {
+      throw Error(
+        `The spread at page ${id} needs an even page and the page after it.`,
+      )
+    }
+    let twice = Object.keys(l.acting).find((name) => name in r.acting)
+    if (twice) {
+      throw Error(`Put ${twice} on one side of the spread at page ${id}.`)
+    }
+    if (l.source || r.source) {
+      throw Error('Draw a spread without a source page.')
+    }
+    if (!l.words.trim() || !r.words.trim()) {
+      throw Error('Give each page its passage.')
+    }
+    let sizes = pair(spec, spread(spec)), { width, height } = sizes
+    let places = world ? ['world.png'] : []
+    let setting = world ? [anchored, world] : []
+    let left = [`On the left-hand page: ${l.scene}`, ...playing(l)]
+    let right = [`On the right-hand page: ${r.scene}`, ...playing(r)]
+    return {
+      id,
+      size: `${width}x${height}`,
+      spread: true,
+      halves: {
+        ...sizes,
+        first: {
+          size: `${sizes.right}x${height}`,
+          ...draw(
+            [swatch, card, ...places],
+            ...setting,
+            rightPrompt(spec),
+            ...right,
+            without(l),
+            lettering(r.words),
+          ),
+        },
+        second: {
+          size: `${sizes.left}x${height}`,
+          ...draw(
+            [`${id}-begun.png`, card, ...places],
+            carryOn(sizes.left, height, leftScene(spec)),
+            ...setting,
+            ...left,
+            without(r),
+            lettering(l.words),
+          ),
+        },
+      },
+      page: draw(
+        [swatch, card, ...places],
+        ...setting,
+        spreadPrompt(spec),
+        references,
+        ...left,
+        lettering(l.words),
+        ...right,
+        lettering(r.words),
+      ),
+      fixes: [...l.fixes, ...r.fixes].map((fix) =>
+        corrected(id, [...playing(l), ...playing(r)], fix)
+      ),
+    }
+  }
+  let corrected = (id: string, players: string[], fix: string) =>
+    draw(
+      [`originals/${id}.png`, card],
+      'Change only the requested detail in image 1. Keep all other pixels, including the lettering and framing.',
+      'Image 2 supplies the character designs.',
+      ...players,
+      fix,
+    )
+  let requests = (id: string, p: Page) => {
+    let players = playing(p)
     if (!p.words.trim()) {
       throw Error('Give the cover its title and each page its passage.')
     }
@@ -176,18 +272,17 @@ export let illustrations = (input: unknown, folder: string) => {
         ...players,
         cover ? '' : lettering(p.words),
       ),
-      fixes: p.fixes.map((fix) =>
-        draw(
-          [`originals/${id}.png`, card],
-          'Change only the requested detail in image 1. Keep all other pixels, including the lettering and framing.',
-          'Image 2 supplies the character designs.',
-          ...players,
-          fix,
-        )
-      ),
+      fixes: p.fixes.map((fix) => corrected(id, players, fix)),
     }
   }
-  let drawings = Object.entries(inside).map(([id, p]) => requests(id, p))
+  let after = (id: string) => String(Number(id) + 1)
+  let halved = new Set(
+    Object.keys(inside).filter((id) => inside[id].spread).map(after),
+  )
+  let drawings: (ReturnType<typeof requests> | ReturnType<typeof facing>)[] =
+    Object.entries(inside).filter(([id]) => !halved.has(id)).map(([id, p]) =>
+      p.spread ? facing(id, p, inside[after(id)]) : requests(id, p)
+    )
   let cover = coverPlan({ front, back, wrap })
   if (cover) drawings.push(requests('wrap', cover))
   return drawings

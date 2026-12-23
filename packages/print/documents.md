@@ -57,6 +57,13 @@ with the first, matches their color and cuts between them where they agree.
 and back images from older books still use the panel layout with reflected
 edges.
 
+A page source with `spread: true` is one image across that page, an even
+left-hand one, and the next. Each page prints its own side and a bleed's width
+past the fold, and the manifest previews the two as one picture (`spread` on its
+page). `prepare` takes these as `spreads`, the left-hand page numbers, beside
+`images`. `rightPrompt` and `leftScene` ask for a spread's two drawings, and
+`folded()` marks the strip the binding hides for its reviewer.
+
 `mockup()` renders either kind of wrap as a printed book, and `cuts()` draws
 where it is cut on the wrap: each face the book shows in red and the front's
 safe area in blue. The cover's reviewer checks a drawn wrap marked that way.

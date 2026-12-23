@@ -11,10 +11,11 @@ type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 let WIDTHS = [360, 480, 640, 960, 1280, 1600, 2048]
 let FULL = WIDTHS.at(-1)!
 
-// A cover is the whole wrap, across the book; a page is one of a spread
-// beside the phone's single column.
+// A cover is the whole wrap and a spread both open pages, each across the
+// book; any other page is one of two, or the phone's single column.
+let wide = (page: Leaf) => page.role === 'cover' || page.spread
 let sizes = (page: Leaf) =>
-  page.role === 'cover'
+  wide(page)
     ? '(max-width: 760px) 100vw, 52rem'
     : '(max-width: 760px) 100vw, 26rem'
 
@@ -24,6 +25,8 @@ let picture = (at: string, page: Leaf, index: number) =>
     {
       mod: page.role === 'cover'
         ? 'cover'
+        : page.spread
+        ? 'spread'
         : page.number % 2
         ? 'recto'
         : 'verso',
