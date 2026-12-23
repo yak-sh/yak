@@ -149,7 +149,7 @@ import {
 } from '@yaks/platform/preview'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import { headed } from '@yaks/workerd/upgrade'
 import { type Args, type Ctx, inPreviewApp, reacquire } from './tool.ts'
 import { integerIn, refuse, rejected } from '@yaks/tools/arguments'

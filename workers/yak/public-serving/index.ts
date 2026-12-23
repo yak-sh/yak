@@ -39,7 +39,7 @@ import { assetsIn, servingIn } from '@yaks/platform/release-files'
 import { releaseReads } from '@yaks/platform/release-reads'
 import { drawn } from '@yaks/platform/raster'
 import { asset, client } from '@yaks/platform/site-assets'
-import { clock, timed } from '../timing.ts'
+import { clock, timed } from '@yaks/workerd/timing'
 
 import { type EntryCache, purging, stored } from '@yaks/workerd/cache'
 import { appCopy } from '@yaks/platform/page-copy'

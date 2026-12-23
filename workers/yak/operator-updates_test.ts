@@ -35,7 +35,7 @@ import {
 } from '@yaks/platform/updates-across'
 import { chatAt } from '@yaks/platform/views'
 import { shownAnswer, updatesDesk } from './updates.ts'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'

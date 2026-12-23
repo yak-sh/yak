@@ -17,6 +17,7 @@
     "./defects": "./defects.ts",
     "./hops": "./hops.ts",
     "./shared": "./shared.ts",
+    "./timing": "./timing.ts",
     "./waits": "./waits.ts",
     "./stalls": "./stalls.ts"
   },

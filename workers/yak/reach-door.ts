@@ -145,7 +145,7 @@ import { reachWrite } from './agent.ts'
 import { admin, inAppRows } from './tool.ts'
 import { type Who } from './session.ts'
 import { nobody, vouched } from '@yaks/platform/caller'
-import type { Clock } from './timing.ts'
+import type { Clock } from '@yaks/workerd/timing'
 import { updatesDesk } from './updates.ts'
 import {
   acting,

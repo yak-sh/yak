@@ -175,7 +175,7 @@ import { bound, type Env } from './env.ts'
 import { door, joining, taken } from './invite.ts'
 import { joinCode } from '@yaks/platform/referral'
 import { bounce, letterRows, mailable } from './mail.ts'
-import { type Clock, clock, timed } from './timing.ts'
+import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { apart, elapsed, recall, writing } from '@yaks/workerd/hops'
 
 // What the sign-in card says when no letter can leave: the deploy's operator
@@ -486,7 +486,7 @@ let addressed = async (env: Env, person: string | null) => {
 }
 
 // The provider as connected.ts reads it, each wait on it an `oauth_wait`
-// (timing.ts). A person's grants are their directory rows (grant-rows.ts
+// (@yaks/workerd/timing). A person's grants are their directory rows (grant-rows.ts
 // `listing`), read through `dir`; theirs and each client are read once a
 // request (hops.ts `recall`), so a page can ask them ahead of knowing whether
 // it shows them (manage.ts `foresee`), until a grant is revoked. A client
@@ -2389,7 +2389,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       let typed = field('address') || field('email')
       let q = field('q') || null
       let back = field('return') || null
-      // Each wait a named stage on the answer's `Server-Timing` (timing.ts),
+      // Each wait a named stage on the answer's `Server-Timing` (@yaks/workerd/timing),
       // with its store hops and waits, as spending the code has: this is the
       // first thing a new person waits on.
       let c = clock()

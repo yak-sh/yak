@@ -19,7 +19,7 @@ import { FILE } from '@yaks/platform/release-file'
 import { mint } from '@yaks/graph'
 import { readAsset } from './site-assets-probe.ts'
 import { assets } from '../../packages/workerd/testing.ts'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 
 test("an app's page is served with only the sheets it links, on every origin it answers at", async () => {
   let k = await kernel()

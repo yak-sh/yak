@@ -33,7 +33,7 @@ import {
 } from '../../packages/workerd/testing.ts'
 import { reachDoor } from './reach-door.ts'
 import type { Frame } from '@yaks/api'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import type { Wire } from '@yaks/durable-object'
 import type { Who } from './session.ts'
 import { pageModule } from './page-module-probe.ts'

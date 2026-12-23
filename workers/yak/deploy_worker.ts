@@ -31,7 +31,7 @@ import type { Compiled } from './esbuild.ts'
 import { meta } from './speaks.ts'
 import { connectedEnv } from './connections.ts'
 import { retirementRequested } from './durable-retirement.ts'
-import type { Clock } from './timing.ts'
+import type { Clock } from '@yaks/workerd/timing'
 
 // The account's Workers API, and what the platform is allowed to say to it.
 // The token is the owner's (T-32781): Workers Scripts Edit for this account,

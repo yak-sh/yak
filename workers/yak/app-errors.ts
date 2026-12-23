@@ -100,7 +100,7 @@ let sent = async (
   let url = new URL(`https://tracker.internal${path}`)
   url.searchParams.set('scope', space.eid)
   let tracker = env.TRACKER
-  // Named on the request's Server-Timing as `tracker_wait` (timing.ts),
+  // Named on the request's Server-Timing as `tracker_wait` (@yaks/workerd/timing),
   // with the space and path it asked, so a slow one says whose tracker.
   let what = `${space.slug} ${readable(path)}`.slice(0, 120)
   let response = await elapsed('tracker_wait', () =>

@@ -221,7 +221,7 @@ import {
 } from '@yaks/spend/ui'
 import { reconciled, type Spending } from '@yaks/spend/ledger'
 import { receiptEid } from './model-spend.ts'
-import { type Clock, clock } from './timing.ts'
+import { type Clock, clock } from '@yaks/workerd/timing'
 
 export let PATH = ADMIN
 

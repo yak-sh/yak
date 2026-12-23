@@ -142,7 +142,7 @@ import {
   rostered,
   said,
 } from './stream.ts'
-import { type Clock, clock, timed } from './timing.ts'
+import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { admitted, hearing } from './refusals.ts'
 import { isTestAddress } from '@yaks/platform/bots'
@@ -736,7 +736,7 @@ let serving = async (
   observation?: ReturnType<typeof observing>,
 ) => {
   // Each read made before any tool runs is a named stage on the call's
-  // `Server-Timing` (timing.ts): this runs on every call, so what it costs is
+  // `Server-Timing` (@yaks/workerd/timing): this runs on every call, so what it costs is
   // the floor under every write (T-34986). The reach is a fixed number of
   // directory reads however many spaces and apps it holds (T-35479).
   let c = ctx.clock ?? clock()
@@ -998,7 +998,7 @@ let canary = async (req: Request, env: Env): Promise<Response> => {
 }
 
 // The entry point, with the stopwatch and the round-trip tally running
-// (timing.ts, hops.ts): `answered` below is the whole call, and everything it
+// (@yaks/workerd/timing, hops.ts): `answered` below is the whole call, and everything it
 // awaits counts its hops here, so `Server-Timing` reports both where the time
 // went and how many trips it took to get there.
 export let fetch = (req: Request, env: Env): Promise<Response> => {

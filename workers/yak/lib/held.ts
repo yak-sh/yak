@@ -1,6 +1,6 @@
 // What an object ran lately, so a request it held says what held it. A
 // Durable Object runs one piece of work at a time, and its clock stands still
-// while that work computes (timing.ts), so a request that waited behind a
+// while that work computes (@yaks/workerd/timing), so a request that waited behind a
 // heavy read shows the wait as arriving late, never as a wait of its own. The
 // work that ran meanwhile is the answer: each request, alarm and socket
 // message the object took, when it began and ended on the object's clock, and

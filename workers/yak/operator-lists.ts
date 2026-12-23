@@ -37,7 +37,7 @@ export type Ask = {
 /** One list as its server answered it, or why it answered none: `off` says
  * so in the platform's words. `asks` are the rows an answer gave, `lines` the
  * words of an answer that gave none. The read's wait is the page's
- * `machine_wait` (timing.ts). */
+ * `machine_wait` (@yaks/workerd/timing). */
 export type Listed = {
   server: string
   title: string

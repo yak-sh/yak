@@ -39,7 +39,7 @@
 import { once } from '@yaks/fp'
 import { commandLine, signature } from '@yaks/platform/command-tools'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import { r2RawObjects, servedObjects } from '@yaks/platform/bucket'
 import { META_STORE, releaseOf, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'

@@ -65,7 +65,7 @@ import {
   Unknown,
   type Vocab,
 } from '@yaks/vocab'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import { letters } from './letters.ts'
 import { packageTools } from './package-tools.ts'
 import { connectorRows } from './connector-tools.ts'
@@ -166,7 +166,7 @@ export let answered = async (
   // breaks in an app are its members', and a stranger is not one.
   // The breaks and the ceiling are asked of different doors and neither waits
   // on the other, so they are asked together, each a stage on the call's
-  // `Server-Timing` (timing.ts).
+  // `Server-Timing` (@yaks/workerd/timing).
   let space = out.space
   // Where the call was admitted still stands while the request has written
   // nothing to the directory since that could move routes or permissions

@@ -74,7 +74,7 @@ import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
 import * as funnel from './funnel.ts'
 import { isHome } from '@yaks/platform/view-point'
-import { clock, timed } from './timing.ts'
+import { clock, timed } from '@yaks/workerd/timing'
 
 // Doors loaded when a request first reaches one (T-37977). What they import,
 // the MCP SDK and zod, the OAuth provider, is evaluated only by an isolate

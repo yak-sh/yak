@@ -56,7 +56,7 @@ import { runs as mailRuns } from '@yaks/mail/tools'
 import { ram } from '@yaks/ram'
 import { cleanup } from '@yaks/testing'
 import { stores } from './app-store-probe.ts'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -543,7 +543,7 @@ let booted = async (ctx: Ctx) => {
   }
 }
 
-// How many round trips a deploy took, on its own answer (timing.ts, hops.ts):
+// How many round trips a deploy took, on its own answer (@yaks/workerd/timing, hops.ts):
 // `hops` is the store doors it went through (door.ts), `stmts` their SQL,
 // and `r2` the bucket operations (@yaks/platform/bucket `counted`).
 // The numbers are asserted exactly, and that is the point of the test: a

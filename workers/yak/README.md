@@ -1557,9 +1557,9 @@ from a machine shows only on the page of the space whose tunnel reaches it, and
 a machine that is off, or that takes more than 3 s, is said to be.
 
 Every request through a tunnel to a machine counts in the page's `machine_wait`
-(timing.ts). On 2026-11-10, ten loads of the `checks` landing page, whose tunnel
-goes to the box, read the box's Asks board (50 rows) in 277–642 ms of
-`machine_wait`, about 400 ms typically, against 228 ms for the same read from
+(@yaks/workerd/timing). On 2026-11-10, ten loads of the `checks` landing page,
+whose tunnel goes to the box, read the box's Asks board (50 rows) in 277–642 ms
+of `machine_wait`, about 400 ms typically, against 228 ms for the same read from
 the box's own CLI. The read runs beside the Operator's own (`operator_wait`,
 726–1304 ms on the same loads), so it adds nothing to the page.
 

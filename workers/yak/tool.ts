@@ -57,7 +57,7 @@ import type { Spend } from './sandbox.ts'
 import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import type { Clock } from './timing.ts'
+import type { Clock } from '@yaks/workerd/timing'
 import type { Called } from '@yaks/code-mode'
 import { routed } from '@yaks/workerd/hops'
 import {
@@ -146,7 +146,7 @@ export type Ctx = {
   // a write of values alone, as a meter's count or a sandbox's hold, leaves
   // the caller's seat where it was.
   entered?: Entered
-  // The request's stopwatch (timing.ts), when the door keeps one: a write
+  // The request's stopwatch (@yaks/workerd/timing), when the door keeps one: a write
   // names each round trip it waits on, and mcp.ts puts the marks on the
   // answer as `Server-Timing`, so a slow deploy says which hop was slow.
   clock?: Clock

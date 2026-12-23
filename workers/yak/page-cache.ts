@@ -46,7 +46,7 @@ import {
 import { asked as askedOf, remember } from '@yaks/platform/kept-page'
 import { apex } from '@yaks/platform/host'
 import { hostOf, MOUNT, platform, spaceDoor } from '@yaks/platform/routes'
-import type { Clock } from './timing.ts'
+import type { Clock } from '@yaks/workerd/timing'
 import { scheduleUse, wake } from './used.ts'
 import { seen, viewed } from './views.ts'
 import { browserOf } from './session.ts'

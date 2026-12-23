@@ -274,7 +274,7 @@ export let reach: Answer = ({ env, req, path, space, app, who }) =>
  * whole directory as this call finds it, never from a narrowed view of it or
  * from a row written earlier. Asked for the space itself, which is no app: a
  * gateway calls nothing out, so no connection is lent on this call. Its wait
- * is the request's `machine_wait` (timing.ts). */
+ * is the request's `machine_wait` (@yaks/workerd/timing). */
 export let machine = async (
   env: Env,
   at: string,

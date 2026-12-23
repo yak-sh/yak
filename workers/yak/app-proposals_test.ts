@@ -7,7 +7,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { accepted, connector, kernel, plainPage } from './probe.ts'
 import { reachDoor } from './reach-door.ts'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 
 let k = await kernel()
 let owner = await k.account()

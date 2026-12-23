@@ -60,12 +60,25 @@ import {
   printable,
   type Tally,
   tallying,
-} from '@yaks/workerd/hops'
-import { headed } from '@yaks/workerd/upgrade'
+} from './hops.ts'
+import { headed } from './upgrade.ts'
 
-export type Clock = ReturnType<typeof clock>
+export type Clock = {
+  measure: <T>(name: string, work: () => T) => T
+  sum: (name: string) => <T>(work: () => Promise<T>) => Promise<T>
+  time: <T>(
+    name: string,
+    work: () => Promise<T>,
+    said?: (out: T) => string | null,
+  ) => Promise<T>
+  include: (header: string | null) => void
+  since: () => (name: string) => number
+  counting: <T>(work: () => T) => T
+  stages: () => string
+  header: (prefix?: string) => string
+}
 
-export let clock = (now: () => number = Date.now) => {
+export let clock = (now: () => number = Date.now): Clock => {
   let marks: string[] = []
   let sums = new Map<string, number>()
   let tally: Tally = new Map()
@@ -175,7 +188,7 @@ export let clock = (now: () => number = Date.now) => {
 // runtime's Response takes it over (`webSocket`), as the router's own
 // headers do (kernel.ts `handler`), and one with no socket to hand over is
 // left untouched — the same rule apps.ts `reporting` reads.
-export let timed = (res: Response, c: Clock, prefix = '') => {
+export let timed = (res: Response, c: Clock, prefix = ''): Response => {
   let headers = new Headers(res.headers)
   headers.set('server-timing', c.header(prefix))
   return headed(res, headers)

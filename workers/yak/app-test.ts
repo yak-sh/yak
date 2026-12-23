@@ -39,7 +39,7 @@ import {
   selecting,
 } from '@yaks/platform/written'
 import { configured } from '@yaks/platform/app-worker-config'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 
 // A test's call to the branch: a query or bundles, answered as the Worker
 // reads a tool's answer, with the statements and rows the store counted.

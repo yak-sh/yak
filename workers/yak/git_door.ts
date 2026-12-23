@@ -49,7 +49,7 @@ import { meta } from './speaks.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { type Who, whoIs } from './session.ts'
 import { nobody } from '@yaks/platform/caller'
-import { type Clock, clock, timed } from './timing.ts'
+import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { left, timeouts, waiting } from '@yaks/workerd/waits'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
@@ -195,7 +195,7 @@ async (
  * `null` for anything else, which apps.ts then answers. The realm is what git
  * prints above its prompt, so it names the platform a person would think they
  * are signing in to rather than the space's hostname. */
-// A push answers with where its time went (timing.ts): `accept` is the
+// A push answers with where its time went (@yaks/workerd/timing): `accept` is the
 // release it made, and the rest of `total` is reading and unpacking the pack.
 export let answer = async (at: Arrived<Env>): Promise<Response | null> => {
   if (at.space == null) return null

@@ -260,7 +260,7 @@ import { Refused } from '@yaks/graph/errors'
 import { mistaken } from '@yaks/tracker/mistake'
 import { edits, mode, reads, writes } from '@yaks/member'
 import { ACROSS } from '@yaks/platform/door'
-import { type Clock, clock, timed } from './timing.ts'
+import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import {
   asked,
   data as edgeData,
@@ -3876,7 +3876,7 @@ let aheadOfApp = async (
   return null
 }
 
-// Serving an app, with the stopwatch running (timing.ts): every stage below
+// Serving an app, with the stopwatch running (@yaks/workerd/timing): every stage below
 // that waits is named, so `Server-Timing` on the answer says where the time
 // went — the directory, the app's own worker, the bytes — instead of leaving
 // a second to guess at (T-33176).

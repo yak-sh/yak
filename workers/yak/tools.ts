@@ -196,7 +196,7 @@ import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
 import { DEMO } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
-import { appFolder, landed, listing, sandboxPath } from './ship.ts'
+import { appFolder, landed, listing, sandboxPath } from '@yaks/platform/ship'
 import { viewsMoved } from './declared.ts'
 import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
@@ -251,7 +251,7 @@ import {
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { type Who } from './session.ts'
 import { acting, vouched } from '@yaks/platform/caller'
-import { type Clock, clock } from './timing.ts'
+import { type Clock, clock } from '@yaks/workerd/timing'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
@@ -2945,7 +2945,7 @@ let pictured = async (files: { path: string; bytes: Uint8Array }[]) => {
 }
 
 // An icon.svg is drawn at the write too, since the app's icon is drawn from it
-// (raster.ts), and one that cannot be is refused now rather than drawing
+// (@yaks/platform/raster), and one that cannot be is refused now rather than drawing
 // nothing later. Its bytes are the write's own, or else the ones pinned at its
 // sha by a write that learned where a file lands only after the bytes had gone
 // (a drop takes a zip's shared folder off once the zip is read).

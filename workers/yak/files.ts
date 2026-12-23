@@ -1,5 +1,5 @@
 import { type Line } from '@yaks/query'
-import { type Clock, clock, timed } from './timing.ts'
+import { type Clock, clock, timed } from '@yaks/workerd/timing'
 // The cached half of serving an app's files and blobs: bytes out of R2, and
 // whether the app's rows still name an upload's bytes. This part knows an
 // app's eid, the R2 prefix its bytes live under, its store, and their address.

@@ -1232,7 +1232,7 @@ let refOf = (v: unknown): string | null =>
 
 // A write's answer waits on the effects it runs before answering (@yaks/graph
 // `observing`), so their time is summed on its request as
-// `apply_effects_wait` (timing.ts), apart from the commit before them.
+// `apply_effects_wait` (@yaks/workerd/timing), apart from the commit before them.
 let effectsTimed = <T>(run: () => T): T => {
   let out = run()
   return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T

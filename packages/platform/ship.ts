@@ -41,7 +41,7 @@ let shared = (all: string[][]) =>
 /// sandboxPath('pkg/*.wasm') -> 'pkg/*.wasm'
 /// sandboxPath('a; rm -rf /') throws 'a path inside the sandbox'
 /// sandboxPath('pkg/../../etc') throws 'a path inside the sandbox'
-export let sandboxPath = (path: string) => {
+export let sandboxPath = (path: string): string => {
   if (!SHIP.test(path) || climbs(path)) {
     throw refuse(
       'arguments',
@@ -56,7 +56,7 @@ export let sandboxPath = (path: string) => {
 /// appFolder('/dist/') -> 'dist'
 /// appFolder('public/build') -> 'public/build'
 /// appFolder('../x') throws 'a folder of the app'
-export let appFolder = (path: string) => {
+export let appFolder = (path: string): string => {
   if (!FOLDER.test(path) || climbs(path)) {
     throw refuse(
       'arguments',
@@ -73,7 +73,7 @@ export let appFolder = (path: string) => {
  * file matched itself). A relative path is handed over as ./path, so a name
  * starting with a dash reads as a path to find rather than an option.
  */
-export let listing = (paths: string[]) =>
+export let listing = (paths: string[]): string =>
   paths.map((p, i) =>
     `find -H ${p.startsWith('/') ? p : `./${p}`} -type f ` +
     `-printf '${i}\\t%H\\t%P\\n'`
@@ -99,7 +99,7 @@ export type Landing = { from: string; to: string }
 ///   -> ['app.wasm', 'app.css']
 /// let clash = '0\t./a/index.html\t\n1\t./b/index.html\t\n'
 /// landed(['a/index.html', 'b/index.html'], clash) throws 'both land at'
-export let landed = (paths: string[], found: string, into = '') => {
+export let landed = (paths: string[], found: string, into = ''): Landing[] => {
   let matched = paths.map(() => [] as string[][])
   for (let line of found.split('\n')) {
     let [n, match, ...inside] = line.split('\t')

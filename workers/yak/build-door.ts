@@ -170,7 +170,7 @@ export let NOT_A_WRITER = 'only a member who writes can build here'
 export let OWED = 'x-yak-owed'
 
 /** This space's object. The name is the space's eid, which never moves — a
- * slug does. A request's waits on it are its `operator_wait` (timing.ts).
+ * slug does. A request's waits on it are its `operator_wait` (@yaks/workerd/timing).
  *
  * An answer that says the object owes work (`OWED`) is had whole here, and the
  * object woken behind it (`woken`): the runtime sends an answer on in turns

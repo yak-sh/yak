@@ -43,7 +43,7 @@ import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { addressee, canon, texted } from '@yaks/platform/signin'
 import { meta } from './speaks.ts'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import { type Ctx, inSpace, noApp, owns } from './tool.ts'
 import { appVocab } from './vocab.ts'
 

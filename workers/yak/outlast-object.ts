@@ -35,7 +35,7 @@ import {
   type Run,
   runResults,
 } from '@yaks/tools/outlast'
-import { clock } from './timing.ts'
+import { clock } from '@yaks/workerd/timing'
 import type { Asked, ScriptRun } from './outlast.ts'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
