@@ -61,6 +61,11 @@ export type Post = {
   report?: (error: unknown) => unknown
 }
 
+// What a person reads when a letter did not leave for a reason no sender
+// named in words of its own. The sender's own words are thrown, which the
+// host's reporter hears, and never written to the letter.
+let NOT_SENT = 'The letter did not leave: the mail service did not accept it.'
+
 let clock = () => new Date().toISOString()
 
 /** The whole letter as it stands, post-commit. An effect works from storage
@@ -330,10 +335,7 @@ export let sending = (
               if (lost) throw lost
               return
             }
-            return fail(
-              String((err as Error)?.message ?? err).slice(0, 240),
-              err,
-            )
+            return fail(NOT_SENT, err)
           }
           // Keep the address used even if the address book changes later.
           return record(write, {

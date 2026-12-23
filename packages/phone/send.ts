@@ -81,6 +81,11 @@ export let unsure = (text: Bundle | undefined): boolean =>
   !!comp(text, 'deliver')?.unsure && !comp(text, 'delivered') &&
   !comp(text, 'bounced')
 
+// What a text reads when its provider refused the settings it was sent with.
+// The provider's own words are thrown, which the host's reporter hears.
+let REFUSED_SETTINGS =
+  'The text did not leave: the text service refused its settings.'
+
 // Come back to a run later without spending an attempt, where the pool
 // lends a way; else fail it with a wait, which spends one.
 let later = async (attempt: Attempt | undefined, why: string) => {
@@ -218,7 +223,9 @@ async (event, tx, write, attempt) => {
     // Only a carrier's no, a text that can never go and a refused key are
     // said as they are; any other failure is ours, reported below, and
     // said so.
-    await (expected || error instanceof Denied ? bounce(why) : fault())
+    await (expected || error instanceof Denied
+      ? bounce(error instanceof Denied ? REFUSED_SETTINGS : why)
+      : fault())
     if (lost) throw lost
     if (expected) return
     throw error

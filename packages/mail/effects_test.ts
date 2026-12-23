@@ -25,6 +25,7 @@ import { club, committed, noon } from './testing.ts'
 import { type Sender, sending } from './send.ts'
 import { stash } from './stash.ts'
 import type { Host } from '@yaks/host'
+import { Undeliverable } from '@yaks/host/senders'
 
 // A sender lent before its credentials are set.
 let unarmed: Transport = { via: 'unarmed' }
@@ -328,9 +329,8 @@ test('a transport rejection records a bounce and reaches the effect reporter wit
   await g.apply([ana, letter('e-one')])
   await g.fx.idle()
   assertEquals(
-    (await read(g, 'e-one')).bounced &&
-      ((await read(g, 'e-one')).bounced as Comp).reason,
-    error.message,
+    ((await read(g, 'e-one')).bounced as Comp).reason,
+    'The letter did not leave: the mail service did not accept it.',
   )
   assertEquals(g.reports, [error])
   let next = await proc(g.storage, {
@@ -463,4 +463,31 @@ test('switching a sender sends pending letters once and leaves prior outcomes al
   })])
   await handOver(code, 'old-attempt')
   assertEquals(deliveries, ['Potluck Friday'])
+})
+
+test("a host's report hears a refused letter's provider words, and the letter keeps its plain reason", async () => {
+  let heard: unknown[] = []
+  let code = effects({
+    senders: {
+      platform: {
+        send: () =>
+          Promise.reject(
+            new Undeliverable(
+              "The address didn't accept the letter.",
+              'the provider refused ana@books.example',
+            ),
+          ),
+      },
+    },
+    report: (error) => void heard.push(error),
+  }, { sender: { via: 'platform' } })
+  let sent = await handOver(code, 'lent-refused')
+  assertEquals(
+    (sent.bounced as Comp | undefined)?.reason,
+    "The address didn't accept the letter.",
+  )
+  assertEquals(
+    heard.map((e) => (e as Error).message),
+    ['the provider refused ana@books.example'],
+  )
 })

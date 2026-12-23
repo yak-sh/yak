@@ -12,6 +12,7 @@ import {
   arrivalEid,
   confirmation,
   consentEid,
+  Denied,
   kept,
   phoneDoc,
   type Sender,
@@ -510,4 +511,24 @@ test('a keyword acknowledgement survives an outage and only its original words c
     write,
   )
   assertEquals(provider.sent.length, 1)
+})
+
+test('a refused setting bounces the text in plain words, and the provider’s words stay out of it', async () => {
+  let g = rig({
+    send: () =>
+      Promise.reject(
+        new Denied(
+          'voip.ms refused the username or API password.',
+          'invalid_credentials',
+        ),
+      ),
+  })
+  let eid = crypto.randomUUID()
+  try {
+    await g.apply([...person, outbound(eid)])
+  } catch { /* the refusal is thrown on, to the host's reporter */ }
+  assertEquals(
+    (await one(g, eid))?.bounced?.reason,
+    'The text did not leave: the text service refused its settings.',
+  )
 })

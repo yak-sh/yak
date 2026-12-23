@@ -163,12 +163,25 @@ await refusedClub.g.apply([{
   mail: { from: 'hello@books.example' },
   deliver: { to: ana },
 }])
-test('a transport that refuses writes the reason it gave', async () => {
+test('a transport that refuses writes a plain reason, never its own words', async () => {
   let { g } = refusedClub
   assertEquals(
     comp(await read(g, letter), 'bounced')?.reason,
-    'no route to host',
+    'The letter did not leave: the mail service did not accept it.',
   )
+})
+
+test("a transport's own words on a letter that did not leave are thrown for the log only", async () => {
+  let { go, row } = posting({
+    sender: { send: () => Promise.reject(new Error('no route to host')) },
+  })
+  await assertRejects(go, Error, 'no route to host')
+  let bounced = comp(await row(), 'bounced')
+  assertEquals(
+    bounced?.reason,
+    'The letter did not leave: the mail service did not accept it.',
+  )
+  assert(!JSON.stringify(bounced).includes('no route'))
 })
 
 // A refusal of an address on the letter bounces it, and the run, its whole

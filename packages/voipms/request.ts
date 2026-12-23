@@ -24,10 +24,11 @@ export let VOIPMS = {
   billing: '1',
   blocked: {
     limit_reached:
-      'voip.ms allows 100 texts a day from this line, and today’s are spent. Send it again tomorrow.',
-    sms_toolong: 'The text is longer than voip.ms carries (2,048 characters).',
+      'This line has used its 100 texts for today. Send it again tomorrow.',
+    sms_toolong:
+      'The text is longer than the carrier takes (2,048 characters).',
     invalid_dst:
-      'voip.ms says this number cannot get texts. It may be a landline or mistyped; check it in the directory.',
+      'This number cannot get texts. It may be a landline or mistyped; check it in the directory.',
   } as Record<string, string>,
   denied: {
     ip_not_enabled:
