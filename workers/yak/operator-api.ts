@@ -476,8 +476,9 @@ export let operatorApi = (
     // `storeAnswer`).
     if (answer.status == 404) return Response.json([])
     if (!answer.ok) return answer
-    let { title, task, standing, read, aside, lines } = await answer
-      .json() as Read
+    let said = await answer.json() as Read
+    if (asked.page) return Response.json([readingRow(asked, said)])
+    let { title, task, standing, read, aside, lines } = said
     return Response.json([
       readingRow(asked, { title, task, standing, read, aside, lines }),
     ])

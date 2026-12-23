@@ -14,7 +14,10 @@
         "act": {
           "$id": "urn:uuid:2840e779-a7be-4795-9ee8-cc3cf1b85448",
           "type": "string",
-          "enum": ["approve", "decline"]
+          "enum": [
+            "approve",
+            "decline"
+          ]
         },
         "state": {
           "$id": "urn:uuid:d7366484-6ecc-4382-902f-8037582ec77f",
@@ -87,9 +90,47 @@
         "lines": {
           "$id": "urn:uuid:400c83d0-50d0-461e-85ef-44fa0140cfba",
           "type": "object"
+        },
+        "root": {
+          "$id": "urn:uuid:93c5acf4-c242-4a69-a71d-bacd920f4a32",
+          "type": "string"
+        },
+        "begun": {
+          "$id": "urn:uuid:39aef942-551b-4edc-a15f-d750d58f85dc",
+          "type": "string"
+        },
+        "html": {
+          "$id": "urn:uuid:73d56a31-0079-4414-9330-445c030a3996",
+          "type": "string"
+        },
+        "now": {
+          "$id": "urn:uuid:791cdc18-a608-4d80-955d-7f2ebb8e114d",
+          "type": "string"
+        },
+        "waiting": {
+          "$id": "urn:uuid:62319d5d-3f6a-456a-a8c8-12c2c4ca1b91",
+          "type": "array"
+        },
+        "helper": {
+          "$id": "urn:uuid:fb82eb5d-56f2-4222-a7ec-282ed9a7488e",
+          "type": "object"
+        },
+        "record": {
+          "$id": "urn:uuid:f1698321-2154-47ce-af46-e91c79bf095c",
+          "type": "boolean"
+        },
+        "updates": {
+          "$id": "urn:uuid:28377b10-3db4-41cf-a15f-ac269f817d16",
+          "type": "object"
+        },
+        "activity": {
+          "$id": "urn:uuid:a8b7c640-4cfe-4bf4-afb7-1622bb180f19",
+          "type": "object"
         }
       },
-      "required": ["space"]
+      "required": [
+        "space"
+      ]
     },
     "contactConfirm": {
       "$id": "urn:uuid:8bfd2250-33d9-4bb7-bf51-5f27e96e3f97",
@@ -168,7 +209,13 @@
           "type": "string"
         }
       },
-      "required": ["line", "task", "call", "via", "text"]
+      "required": [
+        "line",
+        "task",
+        "call",
+        "via",
+        "text"
+      ]
     },
     "operatorTalk": {
       "$id": "urn:uuid:c6a91ea5-60fd-43af-9bcc-6a991b09c2ce",
@@ -210,7 +257,9 @@
         "turns": {
           "$id": "urn:uuid:e3a8c9a5-ac44-4c19-b911-e250ba3556d0",
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "writing": {
           "$id": "urn:uuid:0731dacc-2ae3-4c60-a807-20d949468788",

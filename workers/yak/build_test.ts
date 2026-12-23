@@ -3,6 +3,7 @@
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
+import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
 import { operatorSend } from '@yaks/platform/operator-send'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
@@ -22,8 +23,11 @@ import {
   type Held,
   KEPT,
   NOBODY,
+  operatorDoor,
   OWED,
   seated,
+  storeQuery,
+  storeReading,
   storeSend,
   woken,
 } from './build-door.ts'
@@ -1539,4 +1543,58 @@ test("a page's turn timing is recorded for its person's own words alone", async 
   }
   assertEquals(await timed(turn), [204, true])
   assertEquals(await timed(crypto.randomUUID()), [204, false])
+})
+
+test('a page opens on its conversation through /query, and that of anybody else only as the kernel asks', async () => {
+  let o = await seeded()
+  o.bound()
+  let open = crypto.randomUUID()
+  await storeSend(o.env, o.space, o.held, {
+    id: open,
+    say: 'Sort the tables.',
+    request: { channel: 'chat' },
+  })
+  let asked = { open, updates: true, activity: true }
+  let old = await operatorDoor(o.env, o.space, o.held, 'conversation', {
+    ...asked,
+    updateCounts: true,
+    at: '/manage/ada/operator',
+  }) as Record<string, unknown>
+  let { space, ...now } = (await storeReading(
+    o.env,
+    o.space,
+    o.held,
+    asked,
+  ))! as Record<string, unknown>
+  assertEquals(space, o.space.eid)
+  assertEquals(Object.keys(now).sort(), Object.keys(old).sort())
+  assertEquals(
+    [now.root, now.begun, now.title, now.updates],
+    [old.root, old.begun, old.title, old.updates],
+  )
+  assertEquals(
+    await storeReading(o.env, o.space, o.held, { open: crypto.randomUUID() }),
+    undefined,
+  )
+  let admin = {
+    ...o.held,
+    person: crypto.randomUUID(),
+    administrative: true as const,
+  }
+  let theirs = { open, everyone: true }
+  assertEquals(
+    readingOf(
+      await storeQuery(
+        o.env,
+        o.space,
+        admin,
+        operatorReading({ ...theirs, page: true, space: o.space.eid }),
+      ) as Bundle[],
+    ),
+    undefined,
+  )
+  assertEquals(
+    (await storeReading(o.env, o.space, admin, theirs))?.begun,
+    old.begun,
+  )
 })

@@ -886,13 +886,31 @@ export class Builder extends Durable {
             agreed,
             code,
           ),
-        conversation: async ({ space: _, ...asked }: Reading) => {
+        conversation: async ({ space: _, page, ...asked }: Reading) => {
+          let at = managePath('operator', space.slug)
+          // Anybody's only as the kernel asks, which audits it
+          // (build-door.ts `storeReading`).
+          if (page) {
+            let everyone = asked.everyone && request.headers.get(KEPT) == '1'
+            return conversation({
+              ...asked,
+              everyone,
+              at,
+              ...asked.updates ? { updateCounts: true } : {},
+            })
+          }
+          let { from, before, line, chat, app, open } = asked
           let { mentionsOf } = await import('./operator-lists.ts')
           let mentions = await mentionsOf(this.#env, person, spaceId)
           return conversation({
-            ...asked,
-            at: managePath('operator', space.slug),
-            ...asked.line ? {} : { data: true },
+            open,
+            from,
+            before,
+            line,
+            chat,
+            app,
+            at,
+            ...line ? {} : { data: true },
             ...mentions ? { mentions } : {},
           })
         },

@@ -17,6 +17,12 @@ import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
 import type { Bundle } from '@yaks/graph'
+import {
+  operatorReading,
+  type Read,
+  type Reading,
+  readingOf,
+} from '@yaks/platform/operator-reading'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
@@ -520,6 +526,35 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** A conversation with the space's Operator, as a page of `who`'s opens on it
+ * (@yaks/platform/operator-reading): nothing where it is missing or not
+ * theirs. A read by the platform's administrator is audited. */
+export let storeReading = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  asked: Omit<Reading, 'space' | 'page'>,
+): Promise<Read | undefined> => {
+  if (who.administrative) {
+    await audit(stamping(env), who, {
+      operation: 'operator_conversation',
+      space: space.eid,
+      ...asked.open ? { target: asked.open } : {},
+    })
+  }
+  return readingOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'query',
+      { q: operatorReading({ ...asked, space: space.eid, page: true }) },
+      { readOnly: true },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
+}
 
 /** `bundles` written to the space's Operator store as `who`, as applied. */
 export let storeApply = (
