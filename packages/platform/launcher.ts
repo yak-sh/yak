@@ -2,7 +2,7 @@
  * `@yaks/platform/launcher` — the `yak` a sandbox runs: a tiny,
  * dependency-free launcher Deno reloads from the live platform, which
  * downloads the immutable CLI workspace only when its content changes
- * (workers/yak/sandbox/launch.ts).
+ * (./launch.ts).
  *
  * A container installs it each time it starts ({@link INSTALL}), once its
  * kept files are back, and starts {@link WARM} beside it so the first `yak`

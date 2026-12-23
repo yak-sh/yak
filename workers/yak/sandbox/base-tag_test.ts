@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { SANDBOX_IMAGE } from '@yaks/platform/config'
-import { pinned, tag } from './base.ts'
+import { pinned, tag } from '@yaks/cloudflare/toolchain'
 
 let dockerfile = Deno.readTextFileSync(
   new URL('./base/Dockerfile', import.meta.url),

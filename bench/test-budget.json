@@ -4386,7 +4386,7 @@
     "workers/yak/rule_test.ts": {
       "an app rule fires on its own alarm inside the deployed Worker": 389.7
     },
-    "workers/yak/sandbox/base_test.ts": {
+    "packages/cloudflare/toolchain_test.ts": {
       "sandbox base overlaps registry HEAD with Docker login": 3.5,
       "sandbox base waits for Docker login when registry HEAD fails": 1.9
     },

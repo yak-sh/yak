@@ -1,12 +1,11 @@
 // The sandbox runs the CLI sources yak-front serves at the apex's `/_cli/`
-// (front/wrangler.toml). Each release serves a content-addressed workspace and
+// (@yaks/platform/front). Each release serves a content-addressed workspace and
 // a small current descriptor; changing CLI source never changes the sandbox's
 // toolchain image, nor the kernel's version.
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { members } from '@yaks/cli/dependencies'
 
 export type Workspace = { files: Record<string, string> }
@@ -21,7 +20,6 @@ export let sources = (paths: string[], members: string[]): string[] => {
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
     '.npmrc',
-    'workers/yak/sandbox/launch.ts',
     ...members.map((path) => `${path.replace(/^\.\//, '')}/package.json`),
     ...members.map((path) => `${path.replace(/^\.\//, '')}/deno.json`),
   ])
@@ -43,10 +41,11 @@ export let serialized = (files: Record<string, string>): string =>
     ),
   })
 
-/** Generate the static assets Wrangler binds to yak-front's version. */
+/** Write the CLI workspace of the repository at `root` into `output`, the
+ * static assets the edge gateway serves at `/_cli/`. */
 export let assets = async (
-  root = fileURLToPath(new URL('../../../', import.meta.url)),
-  output = join(root, 'workers/yak/front/public/_cli'),
+  root: string,
+  output: string,
 ): Promise<Release & { files: number; bytes: number }> => {
   root = resolve(root)
   let listed = await spawnCommand('git', {
@@ -78,7 +77,7 @@ export let assets = async (
   await io.mkdir(output, { recursive: true })
   await io.writeFile(join(output, `${hash}.json.gz`), compressed)
   await io.copyFile(
-    join(root, 'workers/yak/sandbox/launch.ts'),
+    join(root, 'packages/platform/launch.ts'),
     join(output, 'launch.ts'),
   )
   let descriptor = join(output, `current.json.${system.pid}`)
@@ -98,9 +97,8 @@ export let assets = async (
 
 if (import.meta.main) {
   let started = performance.now()
-  let root = system.args[0] ??
-    fileURLToPath(new URL('../../../', import.meta.url))
-  let output = system.args[1] ?? join(root, 'workers/yak/front/public/_cli')
+  let [root, output] = system.args
+  if (!root || !output) throw new Error('cli-assets <repository> <output>')
   let release = await assets(root, output)
   console.log(
     `Sandbox CLI: ${release.files} files, ${release.bytes} bytes, ${

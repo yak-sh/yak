@@ -983,6 +983,9 @@ the runtime's bindings and compiled WebAssembly.
 - `./workbench`: `workbenches(host)` runs each person's sandbox in a space, and
   each app store's, over the directory and spend counter its host lends: the
   hold on a place, the grant its commands wear, the seconds it is billed.
+- `./workbench-object`: the sandbox container's Durable Object class, over the
+  SDK class its Worker lends. `./cli-assets` writes the CLI workspace the
+  gateway serves at `/_cli/`, and `launch.ts` is what a sandbox runs from it.
 - `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
   and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
   container reaches it by.

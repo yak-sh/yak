@@ -21,17 +21,17 @@ test('sandbox CLI workspace keeps runtime source and every member config', () =>
       'packages/task/assets.gen.ts',
       'packages/task/conform.ts',
       'workers/yak/secrets.ts',
-      'workers/yak/sandbox/launch.ts',
+      'packages/platform/launch.ts',
     ], ['./workers/yak', './apps/other', './packages/cli']),
     [
       'apps/other/deno.json',
       'deno.json',
       'deno.lock',
       'packages/cli/yak.ts',
+      'packages/platform/launch.ts',
       'packages/task/views.tsx',
       'packages/task/vocab.json',
       'workers/yak/deno.json',
-      'workers/yak/sandbox/launch.ts',
     ],
   )
 })

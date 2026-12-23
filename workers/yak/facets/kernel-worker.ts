@@ -391,7 +391,7 @@ export let classes: Record<string, Deferred> = {
   }),
   ...scriptClasses(),
   // A sandbox container's calls to this platform and its spaces, handed here
-  // over HTTP by yak-sandbox (sandbox/index.ts), which holds the container
+  // over HTTP by yak-sandbox (@yaks/platform/workbench-object), which holds the container
   // but not the secret its placeholder is swapped with (sandbox.ts
   // `swapped`). `send` is the JS RPC form an earlier yak-sandbox calls.
   SandboxOutbound: entered(

@@ -696,7 +696,9 @@
     "./compiler-toolkit": "./compiler-toolkit.ts",
     "./package-files": "./package-files.ts",
     "./shared-files": "./shared-files.ts",
-    "./workbench": "./workbench.ts"
+    "./workbench": "./workbench.ts",
+    "./workbench-object": "./workbench-object.ts",
+    "./cli-assets": "./cli-assets.ts"
   },
   "runs": {
     "./operator-chat": [

@@ -22,7 +22,7 @@ routes = [
   { pattern = "*/*", zone_name = "yaks.app" },
 ]
 
-# The sandbox CLI (../sandbox/cli-assets.ts writes public/_cli), served at the
+# The sandbox CLI (@yaks/platform/cli-assets writes public/_cli), served at the
 # apex's /_cli/ to the sandbox's launcher. It changes with every runtime source
 # under packages/, so it rides here and not in the kernel, whose new version
 # would start every isolate cold. run_worker_first: front.ts decides that only

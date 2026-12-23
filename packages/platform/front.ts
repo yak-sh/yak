@@ -707,7 +707,7 @@ let routed = (
   }
 }
 
-/** Whether this is the apex's sandbox CLI (../sandbox/launch.ts fetches it),
+/** Whether this is the apex's sandbox CLI (./launch.ts fetches it),
  * which this Worker's assets hold and the kernel's don't. A local dev run's
  * bare loopback host is its apex, as it is the kernel's. */
 let cli = (req: Request, env: FrontEnv) => {

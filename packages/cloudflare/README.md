@@ -597,6 +597,12 @@ nothing for an unchanged one, and refuses a changed bundle under a published
 name. The bundle's hash rides in the version's message after `tag`, and `needs`
 is the service binding a release must have before it is published.
 
+## A container's toolchain image
+
+`./toolchain`: `based({root, wrangler, dry})` builds and pushes `root`'s
+base/Dockerfile under the `base-<hash>` tag its wrangler.toml pins, when the
+registry has none. A Worker deploy only names the tag.
+
 ## Confirming a deploy
 
 `./confirm`: `confirm({root, name, canary, failed})` deploys a Worker whose

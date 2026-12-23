@@ -61,7 +61,12 @@ let prepare = () => {
     cli: () =>
       timed(
         'Sandbox CLI',
-        () => generated('Sandbox CLI', [join(root, 'sandbox/cli-assets.ts')]),
+        () =>
+          generated('Sandbox CLI', [
+            join(repo, 'packages/platform/cli-assets.ts'),
+            repo,
+            join(root, 'front/public/_cli'),
+          ]),
       ),
     catalog: () =>
       timed('Compiler catalog', () =>
