@@ -68,8 +68,9 @@ export type SpaceStanding = {
   read: string | null
   level: Level
   limits: Partial<Record<Ceiling, Gauge>>
-  /** dollars measured on models and on voice; `held` and `estimated` are
-   * what open holds and unmeasured calls draw beside them */
+  /** dollars measured on models and on voice; `held` is what open holds draw
+   * beside them, and `estimated` what unmeasured calls most likely cost, which
+   * draws nothing */
   models: number
   voice: number
   held: number
@@ -433,10 +434,7 @@ export let standingOf = (
 ): SpaceStanding => {
   let m = spent(space, now)
   let measured = (what: 'models' | 'realtime') =>
-    Math.max(
-      0,
-      m[what] - (unsure?.held[what] ?? 0) - (unsure?.estimated[what] ?? 0),
-    )
+    Math.max(0, m[what] - (unsure?.held[what] ?? 0))
   let draw = split(used(m, 'models'), unsure)
   return {
     tier: space.tier ?? 'free',
@@ -504,13 +502,14 @@ export let gauged = (
   let state = !over ? 'near' : over == close.length ? 'at' : 'at or near'
   let limit = limitOf(space, now)
   let draw = split(used(m, 'models'), unsure)
-  let talked = m.realtime - (unsure?.held.realtime ?? 0) -
-    (unsure?.estimated.realtime ?? 0)
+  let talked = m.realtime - (unsure?.held.realtime ?? 0)
   let voice = talked > 0 ? ` (${share(talked, limit)} on voice)` : ''
   let beside = [
     draw.held ? `${share(draw.held, limit)} held by calls still running` : '',
     draw.estimated
-      ? `${share(draw.estimated, limit)} estimated for calls nothing measured`
+      ? `${
+        share(draw.estimated, limit)
+      } estimated for calls nothing measured, which doesn't count`
       : '',
   ].filter(Boolean).map((s) => `, ${s}`).join('')
   return `This month${read}: ${

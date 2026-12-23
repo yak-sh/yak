@@ -1,5 +1,5 @@
 // Every model call's hold made before holds said when they expire is
-// given the expiry and likely cost the hourly sweep settles by
+// given the expiry and likely cost the hourly sweep releases by
 // (model-spend.ts `expired`): an hour after it was made, at nothing, since
 // nothing measured what the call it held for spent. Holds made before T-2199
 // had no expiry, and an app's lent call's had none until T-7498

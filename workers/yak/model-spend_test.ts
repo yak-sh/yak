@@ -13,7 +13,15 @@ import { byPerson, monthOf, type WorkSpend } from '@yaks/platform/meter'
 import { line } from '@yaks/query'
 import { meta } from './speaks.ts'
 import { plans } from '@yaks/platform/standing'
-import { expired, reserved, settled, TAB, tabbed } from './model-spend.ts'
+import {
+  expired,
+  receiptEid,
+  reserved,
+  settled,
+  TAB,
+  tabbed,
+  uncounted,
+} from './model-spend.ts'
 import { accounted } from './meter.ts'
 import { routed, type Tally, tallying, wrote } from '@yaks/workerd/hops'
 import {
@@ -211,8 +219,9 @@ test('a released call is held again, and a completed zero-cost call is final', a
 
 // A provider's refusal (@yaks/model `refused`) ran nothing, so the next model
 // holds the same call, even once the provider acknowledged it; output means it
-// worked, so the debit stays and the call is not sent again.
-test('a provider refusal before output releases the debit, and after output keeps it', async () => {
+// worked, so the call is not sent again. Neither was measured, so neither
+// counts.
+test('a provider refusal before output lets the call be sent again, and after output does not', async () => {
   let codes: Record<string, string> = {
     accepted: 'model_not_found',
     dry: 'project_spend_limit_exceeded',
@@ -234,13 +243,13 @@ test('a provider refusal before output releases the debit, and after output keep
       [codes[model], model == 'streaming' ? 'submitted' : codes[model]],
     )
   }
-  assertAlmostEquals(await started.used(), 0.05)
+  assertAlmostEquals(await started.used(), 0)
 })
 
 // A call cut short once the provider may have worked on it is charged what
-// the provider said it used, else what it most likely cost: never the most it
-// held.
-test('a call that fails after its output began settles at its usage or its likely cost', async () => {
+// the provider said it used; unmeasured, it is charged nothing and keeps an
+// estimate.
+test('a call that fails after its output began is charged its usage, or nothing beside an estimate', async () => {
   let window = 100_000
   let raw = Object.assign(async (req: Parameters<Model>[0]) => {
     await req.onSubmit?.()
@@ -259,15 +268,22 @@ test('a call that fails after its output began settles at its usage or its likel
     let before = await interrupted.used()
     let req = { call: mint(), model, items: [], tools: [], onText() {} }
     await assertRejects(() => callModel(req), ModelError, 'transport')
-    return (await interrupted.used()) - before
+    let [row] = await meta(p.env).query(
+      line`.entity.eid=${receiptEid(req.call)}`,
+    )
+    let guess = row.model_estimate as { dollars: number } | undefined
+    return [(await interrupted.used()) - before, guess?.dollars ?? 0]
   }
   // 2,000 tokens in and 1,000 out, as it said
-  assertAlmostEquals(await charged('said'), 0.0008, 1e-9)
-  // a few tokens of request and the 1,000 it was seen writing
-  assertAlmostEquals(await charged('silent'), 0.0005009, 1e-9)
+  let [spent, guess] = await charged('said')
+  assertAlmostEquals(spent, 0.0008, 1e-9)
+  assertEquals(guess, 0) // a few tokens of request and the 1,000 it was seen writing
+  ;[spent, guess] = await charged('silent')
+  assertAlmostEquals(spent, 0, 1e-9)
+  assertAlmostEquals(guess, 0.0005009, 1e-9)
 })
 
-test('a hold its caller died holding settles at its likely cost once expired, and a later measure replaces it', async () => {
+test('a hold its caller died holding is released once expired, and a later measure counts', async () => {
   let call = mint()
   let now = new Date()
   await reserved(p.env, swept.space, () => ({ dollars: 0.15 }), call, {
@@ -277,13 +293,46 @@ test('a hold its caller died holding settles at its likely cost once expired, an
   assertEquals(await expired(p.env, now), 0)
   assertAlmostEquals(await swept.used(), 0.15)
   assertEquals(await expired(p.env, new Date(now.getTime() + 2000)), 1)
-  assertAlmostEquals(await swept.used(), 0.01)
+  assertAlmostEquals(await swept.used(), 0)
   assertEquals(await expired(p.env, new Date(now.getTime() + 3000)), 0)
   await settled(p.env, call, 0.03)
   assertAlmostEquals(await swept.used(), 0.03)
   await settled(p.env, call, 0.03)
   assertAlmostEquals(await swept.used(), 0.03)
   await assertRejects(() => settled(p.env, call, 0.04), Error, 'cost changed')
+})
+
+// Before T-9478 an estimate was a `cost` counted on the month.
+test('estimates once counted as spend are given back once, on the month they were spent', async () => {
+  let old = async (month: string, meter: string) => {
+    let { space } = await fixture(0, {
+      meter: { month: meter, models: 0.15, drawn: 0.15 },
+    })
+    let call = mint()
+    await stamp(p.env, {
+      entities: [{
+        entity: { eid: receiptEid(call) },
+        cost: { dollars: 0.1, reported: false },
+        model_estimate: { space: space.eid, month, what: 'models' },
+      }],
+    })
+    return {
+      call,
+      read: async () => {
+        let { meter } = (await dir.at(space.eid))!
+        return [meter!.month, meter!.models, meter!.drawn]
+          .map((n) => typeof n == 'number' ? Number(n.toFixed(9)) : n)
+      },
+    }
+  }
+  let now = await old('2026-12', '2026-12')
+  let late = await old('2026-11', '2026-12')
+  assertEquals(await uncounted(p.env), 2)
+  assertEquals(await uncounted(p.env), 0)
+  assertEquals(await now.read(), ['2026-12', 0.05, 0.05])
+  assertEquals(await late.read(), ['2026-12', 0.15, 0.05])
+  await settled(p.env, now.call, 0.02)
+  assertEquals(await now.read(), ['2026-12', 0.07, 0.07])
 })
 
 test('an unanswered submitted call keeps its maximum unavailable', async () => {
@@ -444,9 +493,9 @@ test("each spend is kept under the person whose work it paid for, and work no pe
       (row.trend as { spend?: Record<string, number> }).spend,
     ]),
     {
-      people: { [jeff]: { [day]: 0.02 }, [tog]: { [day]: 0.03 + TAB } },
+      people: { [jeff]: { [day]: 0.02 }, [tog]: { [day]: TAB } },
       nobody: { [day]: 0.01 },
     },
   )
-  assertAlmostEquals(await worked.used(), 0.06 + TAB)
+  assertAlmostEquals(await worked.used(), 0.03 + TAB)
 })

@@ -54,7 +54,8 @@ export type Counted = {
   paying: boolean
   /** what it spent this month, as measured */
   month: number
-  /** what open holds and estimates draw on its month beside that */
+  /** what open holds draw on its month beside that, and what unmeasured
+   * calls were estimated at, which draws nothing */
   held?: number
   estimated?: number
   trend?: {
@@ -254,7 +255,7 @@ let daily = (spaces: Counted[], asked: Asked[], now: number) => {
     'Each day',
     facts([
       [
-        '30 days, with holds and estimates',
+        '30 days, with holds',
         dollars(total(spend, now)),
       ],
       ['Spent this month', dollars(spaces.reduce((a, s) => a + s.month, 0))],
@@ -263,7 +264,7 @@ let daily = (spaces: Counted[], asked: Asked[], now: number) => {
         dollars(spaces.reduce((a, s) => a + (s.held ?? 0), 0)),
       ],
       [
-        'Estimated this month, not measured',
+        'Estimated this month, not counted',
         dollars(spaces.reduce((a, s) => a + (s.estimated ?? 0), 0)),
       ],
       ...since

@@ -1,8 +1,10 @@
-// A paid call reserves its quoted cost before submission. A measured answer
-// settles it, a known unsubmitted call frees it, and an uncertain one settles
-// at what it most likely cost: when it fails, or, for a call whose owner died
-// with it, once it is past the moment it could still be running ({@link
-// expired}). A measured cost arriving after an estimate replaces it.
+// A paid call reserves its quoted cost before submission, for as long as it
+// runs. A measured answer settles it, and only what was measured counts. A
+// known unsubmitted call frees it, and so does one that ended with nothing
+// measured, which keeps an estimate of what it most likely cost for reading
+// alone: when it fails, or, for a call whose owner died with it, once it is
+// past the moment it could still be running ({@link expired}). A measured cost
+// arriving after an estimate replaces it, and counts.
 import { line } from '@yaks/query'
 import { type Bundle, type Comp, mint, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -69,7 +71,7 @@ export type Paying = {
   now?: Date
   /** what the call most likely costs should it end with nothing measured,
    * and the moment past which it can no longer be running: a hold still open
-   * then is settled at `likely` ({@link expired}). Without `until` the hold
+   * then is released, estimated at `likely` ({@link expired}). Without `until` the hold
    * is its owner's to settle, however long that takes. */
   likely?: number
   until?: Date
@@ -110,9 +112,9 @@ let held = (row: Bundle | undefined) =>
   row?.model_reservation as
     | Hold & { likely?: number; until?: string }
     | undefined
-// A hold settled at an estimate: whom it was held for.
+// A call nothing measured: its estimate, and whom it was held for.
 let guessed = (row: Bundle | undefined) =>
-  row?.model_estimate as Omit<Hold, 'dollars'> | undefined
+  row?.model_estimate as Hold | undefined
 let paidBy = (
   { space, month, what, source, visitor, person, own }: Omit<Hold, 'dollars'>,
 ) => ({
@@ -128,11 +130,14 @@ let paidBy = (
 export let reservation = async (
   env: Env,
   call: string,
-): Promise<Hold | undefined> => held(await read(env, receiptEid(call)))
+): Promise<Hold & { likely?: number } | undefined> =>
+  held(await read(env, receiptEid(call)))
 
-// A release returns the hold without writing a completed cost; an estimate
-// settles it at `dollars` and keeps whom it was held for, so a measured cost
-// arriving later replaces the estimate on the same month.
+// A release returns the hold without writing a completed cost. An estimate
+// returns it too, keeping `dollars` and whom it was held for, so a measured
+// cost arriving later counts on the same month. An estimate kept as a counted
+// `cost`, as they were before T-9478, gives those dollars back when it is
+// estimated again ({@link uncounted}).
 let finish = async (
   env: Env,
   eid: string,
@@ -146,12 +151,11 @@ let finish = async (
   while (true) {
     let receipt = await read(env, eid)
     let hold = held(receipt)
-    let guess = !hold && !estimate && dollars != null
-      ? guessed(receipt)
-      : undefined
+    let guess = !hold && dollars != null ? guessed(receipt) : undefined
     let previous = (receipt?.cost as Comp | undefined)?.dollars as
       | number
       | undefined
+    if (estimate && guess && previous == null) return true
     if (!hold && !guess) {
       if (estimate) return previous != null
       if (dollars != null && previous != null && previous != dollars) {
@@ -164,11 +168,13 @@ let finish = async (
     // hide usage or strand delivery; the next admission sees the full debit.
     let space = await read(env, paying.space)
     let meter = space?.meter as Comp | undefined
-    let delta = (dollars ?? 0) - (hold ? hold.dollars : previous ?? 0)
+    let delta = (estimate ? 0 : dollars ?? 0) -
+      (hold ? hold.dollars : previous ?? 0)
     let at = (receipt?.created as Comp | undefined)?.at
     // Last month's reservation stays in last month's reading. A late answer
-    // must never reset this month's counters or free this month's dollars.
-    let spends = !paying.own && meter?.month == paying.month && delta
+    // corrects what the space drew in all, never this month's counters
+    // (@yaks/platform/meter `added`).
+    let spends = !paying.own && meter && delta
       ? [{
         entity: { eid: paying.space },
         $was: guard(space, 'meter', ['month']),
@@ -192,11 +198,15 @@ let finish = async (
             : guard(receipt, 'cost', ['dollars']),
           ...hold ? { model_reservation: null } : {},
           ...estimate
-            ? { model_estimate: paidBy(paying) }
+            ? { model_estimate: { ...paidBy(paying), dollars } }
             : guess
             ? { model_estimate: null }
             : {},
-          ...dollars == null ? {} : { cost: { dollars, reported } },
+          ...estimate
+            ? previous == null ? {} : { cost: null }
+            : dollars == null
+            ? {}
+            : { cost: { dollars, reported } },
         }, ...spends],
       })
       return true
@@ -215,22 +225,22 @@ export let settled = (
   reported = true,
 ): Promise<boolean> => finish(env, receiptEid(call), dollars, reported)
 
-/** Settle a call nothing measured at what it most likely cost, `dollars`
- * (@yaks/model `likely`), never its worst case. A measured cost settled later
- * replaces it. */
+/** Release the hold of a call nothing measured, keeping what it most likely
+ * cost, `dollars` (@yaks/model `likely`), as an estimate that counts against
+ * nothing. A measured cost settled later replaces it, and counts. */
 export let estimated = (
   env: Env,
   call: string,
   dollars: number,
 ): Promise<boolean> => finish(env, receiptEid(call), dollars, false, true)
 
-/** How many expired holds one sweep settles at most. */
+/** How many expired holds one sweep releases at most. */
 let SWEPT = 1000
 
-/** Every hold past the moment its call could still be running, settled at
- * what the call most likely cost (its `likely`): its owner died with it, so
- * nothing else ever will, and the worst case it holds was never spent. The
- * hourly meter runs it (jobs.ts `meter`). */
+/** Every hold past the moment its call could still be running, released with
+ * what the call most likely cost (its `likely`) kept as its estimate: its
+ * owner died with it, so nothing else ever will. The hourly meter runs it
+ * (jobs.ts `meter`). */
 export let expired = async (env: Env, now = new Date()): Promise<number> => {
   let rows = await meta(env).query(
     line`.model_reservation.until<${now.toISOString()}&.limit=${SWEPT}`,
@@ -240,6 +250,21 @@ export let expired = async (env: Env, now = new Date()): Promise<number> => {
     let hold = held(row)
     if (!hold) continue
     if (await finish(env, row.entity.eid, hold.likely ?? 0, false, true)) n++
+  }
+  return n
+}
+
+/** Estimates counted as spend, as every one was before T-9478, given back to
+ * the space, newest first, `most` at a time: answers how many. The hourly
+ * meter runs it (jobs.ts `meter`) until none is left. */
+export let uncounted = async (env: Env, most = 250): Promise<number> => {
+  let rows = await meta(env).query(
+    line`.model_estimate&.cost.dollars>=0&.order=-created.at&.limit=${most}`,
+  )
+  let n = 0
+  for (let row of rows) {
+    let { dollars } = row.cost as { dollars: number }
+    if (await finish(env, row.entity.eid, dollars, false, true)) n++
   }
   return n
 }
@@ -324,6 +349,7 @@ export let reserved = async <T extends { dollars: number }>(
             $was: {
               ...guard(undefined, 'model_reservation', ['dollars']),
               ...guard(undefined, 'cost', ['dollars']),
+              ...guard(undefined, 'model_estimate', ['month']),
             },
             model_reservation: {
               space: space.eid,
@@ -460,7 +486,8 @@ export let tabbed = async <T extends { dollars: number }>(
   return {
     value,
     settle,
-    estimate: settle,
+    // Nothing was held, and an estimate counts for nothing.
+    estimate: () => Promise.resolve(true),
     release: () => Promise.resolve(true),
   }
 }

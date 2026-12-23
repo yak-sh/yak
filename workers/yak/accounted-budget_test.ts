@@ -18,7 +18,9 @@ import { accounted } from './meter.ts'
 import { monthOf } from '@yaks/platform/meter'
 import { metered } from './metered.ts'
 import { platform } from './testing.ts'
-import { reservation, settled } from './model-spend.ts'
+import { receiptEid, reservation, settled } from './model-spend.ts'
+import { line } from '@yaks/query'
+import { meta } from './speaks.ts'
 
 let p = platform('accounted budget')
 let dir = directoryOf(p.env.STORE)
@@ -289,8 +291,13 @@ test('hosted provider gets an affordable output cap before its paid call', async
 
 // What `req` most likely costs, nothing measured: its few tokens of text.
 let likely = 0.000006
+// The estimate a call nothing measured keeps.
+let guess = async (call: string) => {
+  let [row] = await meta(p.env).query(line`.entity.eid=${receiptEid(call)}`)
+  return (row.model_estimate as { dollars: number }).dollars
+}
 
-test('an ambiguous paid provider failure settles at its likely cost until a measure replaces it', async () => {
+test('an ambiguous paid provider failure frees its hold and counts nothing until it is measured', async () => {
   let call = mint()
   let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
     await ask.onSubmit!()
@@ -301,7 +308,8 @@ test('an ambiguous paid provider failure settles at its likely cost until a meas
     Error,
     'transport lost',
   )
-  assertAlmostEquals(await failed.used(), likely, 1e-12)
+  assertAlmostEquals(await failed.used(), 0, 1e-12)
+  assertAlmostEquals(await guess(call), likely, 1e-12)
   assertEquals(await reservation(p.env, call), undefined)
   await settled(p.env, call, 0.0015)
   assertAlmostEquals(await failed.used(), 0.0015)
@@ -316,7 +324,7 @@ test('a provider preparation refusal releases its unsubmitted reservation', asyn
   assertAlmostEquals(await prepared.used(), 0)
 })
 
-test('missing provider token counts retain held budget without claiming measured cost', async () => {
+test('an answer with missing token counts frees its hold and claims no measured cost', async () => {
   let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
     await ask.onSubmit!()
     return {
@@ -328,9 +336,9 @@ test('missing provider token counts retain held budget without claiming measured
   }, { info })
   let call = mint()
   let reply = await withModel(unknown.space, raw)({ ...req, call })
-  assertAlmostEquals(await unknown.used(), 0.003)
+  assertAlmostEquals(await unknown.used(), 0)
   assertEquals(reply.cost, undefined)
-  assertEquals((await reservation(p.env, call))?.dollars, 0.003)
+  assertEquals(await reservation(p.env, call), undefined)
 })
 
 test('measured provider cost above a quote is delivered and fully accounted', async () => {
@@ -683,7 +691,7 @@ test('a call cut off after its provider acknowledged it collects the held respon
   assertEquals(purchases, 1)
 })
 
-test('an uncertain provider outcome has no completed result and is charged its likely cost', async () => {
+test('an uncertain provider outcome has no completed result and counts nothing', async () => {
   let results = storage()
   let call = mint()
   let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
@@ -709,5 +717,6 @@ test('an uncertain provider outcome has no completed result and is charged its l
   )
   assertEquals(await paid.result!(call), undefined)
   assertEquals(await reservation(p.env, call), undefined)
-  assertAlmostEquals(await uncertainDelivery.used(), likely, 1e-12)
+  assertAlmostEquals(await uncertainDelivery.used(), 0, 1e-12)
+  assertAlmostEquals(await guess(call), likely, 1e-12)
 })

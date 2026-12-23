@@ -619,7 +619,9 @@ let allowances = (view: PaymentView, month: Allowances) => {
   let drawn = [
     `${share(spent, limit)} used`,
     held ? `${share(held, limit)} held by calls still running` : '',
-    estimated ? `${share(estimated, limit)} estimated` : '',
+    estimated
+      ? `${share(estimated, limit)} estimated, which doesn’t count`
+      : '',
   ].filter(Boolean).join(', ')
   let read = month.read ? `, last read at ${month.read.slice(11, 16)} UTC` : ''
   return h(
@@ -638,7 +640,7 @@ let allowances = (view: PaymentView, month: Allowances) => {
         'Models and voice',
         drawn,
         'Your Operator’s and your apps’ models and voices, from this space’s budget.',
-        limit ? (spent + held + estimated) / limit : 0,
+        limit ? (spent + held) / limit : 0,
       ),
     ),
   )

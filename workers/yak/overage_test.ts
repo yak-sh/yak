@@ -17,6 +17,7 @@ import {
 } from '@yaks/platform/meter'
 import { badCap, bill, planCard } from './billing.ts'
 import { capNotice } from './usage.ts'
+import { reserved } from './model-spend.ts'
 import { plans } from './payments.ts'
 
 let STRIPE = {
@@ -115,6 +116,46 @@ test('use past the plan is drawn up to the cap, refused past it, and billed once
     await bill(env, [s], now)
     equal(stripe.events.map((e) => e['payload[value]']), ['50'])
   }
+})
+
+test('use past the plan is billed as measured, never for a hold or an estimate', async () => {
+  await using p = platform('overage holds', STRIPE)
+  let { dir, env } = p
+  let eid = crypto.randomUUID()
+  await dir.stamp({
+    entities: [{
+      entity: { eid },
+      space: { slug: 'heldship', store: 'heldship' },
+    }],
+  })
+  await stamp(env, {
+    entities: [{
+      entity: { eid },
+      plan: {
+        tier: 'plus',
+        customer: 'cus_held',
+        subscription: 'sub_held',
+        status: 'active',
+      },
+      budget: { dollars: 1 },
+      starter: { dollars: 0 },
+      overage: { cap: 5 },
+    }],
+  })
+  let space = async () => (await dir.at(eid))!
+  let drawn = async () => {
+    let s = await space()
+    return [s.overage!.spent, s.meter!.overage ?? 0]
+  }
+  let hold = async (dollars: number) =>
+    reserved(env, await space(), () => ({ dollars }))
+  let guessed = await hold(2)
+  let measured = await hold(2)
+  equal(await drawn(), [0, 0])
+  await guessed.estimate(2)
+  equal(await drawn(), [0, 0])
+  await measured.settle(1.5)
+  equal(await drawn(), [0.5, 0.5])
 })
 
 test('a space whose subscription is not paid up spends nothing past its budget', () => {

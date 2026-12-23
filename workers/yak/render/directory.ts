@@ -27,7 +27,7 @@ import { count, dollars } from '@yaks/platform/standing'
 /** What one row uses, as the page counted it. */
 export type Uses = {
   /** dollars measured this month, the budget they come out of, and what open
-   * holds and estimates draw beside them */
+   * holds draw beside them, and what was estimated, which draws nothing */
   spend?: { spent: number; limit?: number; held?: number; estimated?: number }
   /** this month's requests */
   requests?: number
@@ -69,7 +69,7 @@ let spend = (s?: Uses['spend']) =>
       ? dollars(s.spent)
       : `${dollars(s.spent)} of ${dollars(s.limit)}`,
     s.held ? `${dollars(s.held)} held` : '',
-    s.estimated ? `${dollars(s.estimated)} estimated` : '',
+    s.estimated ? `${dollars(s.estimated)} estimated, not counted` : '',
   ].filter(Boolean).join(', ')
 let when = <N>(h: H<N>, iso?: string | null) =>
   iso ? time(h, { at: iso }) : 'never'

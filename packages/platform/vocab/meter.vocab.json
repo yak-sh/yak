@@ -49,7 +49,7 @@
         "likely": {
           "$id": "urn:uuid:ffb6bed7-56c5-4ce9-a1ab-9a8f5e1ca6fa",
           "type": "number",
-          "description": "What the call most likely cost, should it end with nothing measured: a hold still open at `until` is settled at this. A hold with no `until` is its owner's to settle, however long it waits.",
+          "description": "What the call most likely cost, should it end with nothing measured: a hold still open at `until` is released, and this kept as its estimate. A hold with no `until` is its owner's to settle, however long it waits.",
           "$comment": "@yaks/model `likely`; workers/yak model-spend.ts `expired`."
         },
         "until": {
@@ -70,8 +70,13 @@
       "component": true,
       "wire": false,
       "type": "object",
-      "description": "A call's hold settled at an estimate, nothing having measured it, and whom it was held for. A measured cost arriving later replaces the estimate on the same space's month.",
+      "description": "What a call nothing measured most likely cost, and whom it was held for. Its hold is released, so it counts against no budget. A measured cost arriving later replaces it and is what counts.",
       "properties": {
+        "dollars": {
+          "$id": "urn:uuid:f27b8d22-63ff-49bb-afb2-d6172b9da8be",
+          "type": "number",
+          "description": "The estimate, for reading alone."
+        },
         "own": {
           "$id": "urn:uuid:93144b3d-25d0-4743-9ab0-c7ffb5ba208d",
           "type": "boolean",
@@ -110,7 +115,7 @@
           "description": "The person whose work the call was, as its hold named them."
         }
       },
-      "$comment": "workers/yak model-spend.ts `settled`."
+      "$comment": "workers/yak model-spend.ts `estimated`."
     },
     "visitor_calls": {
       "$id": "urn:uuid:60bb02f1-2155-4709-ade7-d6a2bba1642b",

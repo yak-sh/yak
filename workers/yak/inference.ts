@@ -42,7 +42,7 @@ import type { Stored } from './graph.ts'
 import { CALL, countedMedia } from './meter.ts'
 import { whoseOf } from './app-whose.ts'
 import { monthOf } from '@yaks/platform/meter'
-import { PlanError, reservation, reserved } from './model-spend.ts'
+import { estimated, PlanError, reservation, reserved } from './model-spend.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { capped, frozen as freeze, granted, ownKey } from './providers.ts'
 import { outputTokens } from './model-tokens.ts'
@@ -155,7 +155,7 @@ let completed = async (env: Bindings, job: Inference) => {
 }
 // A lent call's hold expires as an inline call's does (meter.ts `accounted`),
 // so one whose Store died before it was submitted does not hold its space's
-// budget for good: the hourly sweep settles it at nothing (model-spend.ts
+// budget for good: the hourly sweep releases it (model-spend.ts
 // `expired`). A call the executor ran is settled from its receipt, which
 // replaces that.
 let expiring = () => ({ likely: 0, until: new Date(Date.now() + CALL) })
@@ -534,11 +534,6 @@ export let hosting = (env: Bindings): Kernel => ({
     cost ??= media?.cost == null
       ? undefined
       : { dollars: media.cost, reported: media.costReported ?? true }
-    // A completed answer with missing usage has spent at most its hold. Keep
-    // all of it unavailable rather than refunding an estimated cheaper cost.
-    if (!cost && reply && hold) {
-      cost = charged(reply, price, hold.dollars)
-    }
     // Nothing is owed for a call the budget refused, or one the app's own
     // account was billed for.
     if (!cost && hold && (hold.own || budgetRefusal(receipt.failure))) {
@@ -553,7 +548,17 @@ export let hosting = (env: Bindings): Kernel => ({
         cost.reported,
         { source: frozen.provider.name },
       )
-    } else if (
+    } else if (hold) {
+      // The call ended with nothing measured: its hold is released, and what
+      // it most likely cost is kept as an estimate, which counts for nothing.
+      await estimated(
+        { STORE: env.STORE! },
+        job.call,
+        hold.likely ?? hold.dollars,
+      )
+    }
+    if (
+      !cost && !(reply && hold) &&
       // An interruption is reported as itself; its unknown cost is part of
       // that one failure, not a second.
       !budgetRefusal(receipt.failure) && !receipt.failure?.interrupted

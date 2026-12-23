@@ -117,15 +117,18 @@ export let jobs: Record<string, Job> = {
       return await collected(env, new Date(row.Now.at), spent)
     }),
   // The hourly meter: each store's counts, read into the directory, every
-  // model call's hold its caller died holding settled (model-spend.ts
-  // `expired`), and each bought number's calls charged, let go only the ways
-  // its space allows, and its texts pointed here (number-upkeep.ts).
+  // model call's hold its caller died holding released (model-spend.ts
+  // `expired`), estimates once counted as spend given back (`uncounted`), and
+  // each bought number's calls charged, let go only the ways its space allows,
+  // and its texts pointed here (number-upkeep.ts).
   meter: (env, row) =>
     reporting(env, row, async () => {
       let now = new Date(row.Now.at)
-      let { expired } = await import('./model-spend.ts')
+      let { expired, uncounted } = await import('./model-spend.ts')
       let n = await expired(env, now)
-      if (n) console.log(`yak-meter: ${n} expired model holds settled`)
+      if (n) console.log(`yak-meter: ${n} expired model holds released`)
+      let given = await uncounted(env)
+      if (given) console.log(`yak-meter: ${given} estimates given back`)
       let { metered } = await import('./usage.ts')
       await metered(env, now)
       let { allowed, minutes, orders, pointed } = await import(

@@ -291,8 +291,8 @@ let unboundable = (
 }
 
 /** How long a model call can run in the isolate that asked it: a hold still
- * open past it outlived its caller, and the hourly sweep settles it at what
- * the call most likely cost (model-spend.ts `expired`). */
+ * open past it outlived its caller, and the hourly sweep releases it
+ * (model-spend.ts `expired`). */
 export let CALL = 3_600_000
 
 // Bytes of streamed text a token covers on average.
@@ -614,6 +614,16 @@ export let accounted = (
         })
         if (reply.cost != null) {
           await hold.settle(reply.cost, reply.costReported ?? true)
+        } else {
+          // Answered, with nothing measured: the call is over, so its hold is.
+          await hold.estimate(
+            priced || theirs ? hold.value.dollars : likely(
+              req,
+              tariff!,
+              hold.value.dollars,
+              Math.ceil(written / BYTES),
+            ),
+          )
         }
       } catch (error) {
         if (!results) throw error

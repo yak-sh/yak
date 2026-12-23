@@ -212,7 +212,7 @@ test('billing shows each allowance and whom it bills', () => {
         budget: { spent: 0.05, held: 0.02, estimated: 0.1, limit: 0.2 },
       },
     }),
-    '25% used, 10% held by calls still running, 50% estimated',
+    '25% used, 10% held by calls still running, 50% estimated, which doesn’t count',
   )
   has(
     said(view, { allowances: month(null) }),

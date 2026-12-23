@@ -199,7 +199,7 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
       icon: 'read',
     },
     description:
-      "Read the Free plan's monthly AI allowance or a space's AI budget, what it spent this month as measured, what open holds and estimates draw beside that, and the building credit it began the month with.",
+      "Read the Free plan's monthly AI allowance or a space's AI budget, what it spent this month as measured, what open holds draw beside that, what calls nothing measured were estimated at, which counts against nothing, and the building credit it began the month with.",
     parameters: {
       type: 'object',
       properties: {

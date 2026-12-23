@@ -516,7 +516,8 @@ export let unbilled = (space: Pick<Metered, 'overage'>): number =>
  * The patch a spend makes to a space's use past its plan and its month: the
  * draw, what the month now spends past its budget, up to the cap. Null where
  * the space has no `overage`, which is every space that never chose a cap.
- * `meter` is the month's reading once the spend is added.
+ * `meter` is the month's reading once the spend is added, and `held` what
+ * calls still running hold of it, which is never billed.
  *
  * ```ts
  * import { overdrawn } from '@yaks/platform/meter'
@@ -529,6 +530,8 @@ export let unbilled = (space: Pick<Metered, 'overage'>): number =>
  *   overage: { cap: 25, spent: 5, billed: 0 },
  *   drawn: 5,
  * })
+ * // $3 of it held by calls still running
+ * equal(overdrawn(space, { month: '2026-11', models: 65 }, now, 3)?.drawn, 2)
  * // never past the cap: $25 billed is $20 of the meter
  * equal(overdrawn(space, { month: '2026-11', models: 90 }, now)?.drawn, 20)
  * equal(overdrawn({ ...base, overage: null } as never, { month: '2026-11', models: 90 }, now), null)
@@ -538,12 +541,13 @@ export let overdrawn = (
   space: Metered,
   meter: Partial<Meter>,
   now: Date = new Date(),
+  held: number = 0,
 ): { overage: Overage; drawn: number } | null => {
   if (!space.overage) return null
   let overage = { ...space.overage }
   let before = drawnOf(space, now)
   let past = used({ ...spent(space, now), ...meter } as Meter, 'models') -
-    budgetOf(space, now)
+    held - budgetOf(space, now)
   let drawn = Math.max(0, Math.min(past, Math.max(before, overageOf(space))))
   overage.spent += drawn - before
   return { overage, drawn }
@@ -685,8 +689,8 @@ export let spent = (space: Metered, now: Date = new Date()): Meter =>
 /**
  * A meter with a spend added, as the patch that writes it: onto what it holds
  * when it holds the spend's month, and onto a fresh month when it holds
- * another. `drawn` counts dollars across all months, so a new month carries
- * it. A refund counts on the month beside what each
+ * a month before it. `drawn` counts dollars across all months, so a new month
+ * carries it, and a spend of a month already over changes it alone. A refund counts on the month beside what each
  * source cost, and comes off `drawn`, so the month and the starter read as if
  * the dollars refunded had never been spent.
  *
@@ -700,6 +704,7 @@ export let spent = (space: Metered, now: Date = new Date()): Meter =>
  * added({ ...sep, drawn: 4 }, { month: '2026-10', models: 0.5 }).drawn // 4.5
  * added({ ...sep, drawn: 4 }, { month: '2026-09', refunded: 0.5 })
  * // { month: '2026-09', refunded: 0.5, drawn: 3.5 }
+ * added({ ...sep, drawn: 4 }, { month: '2026-08', models: -1 }) // { drawn: 3 }
  * ```
  */
 export let added = (
@@ -708,9 +713,12 @@ export let added = (
 ): Record<string, unknown> => {
   let n = (v: unknown) => Number(v ?? 0)
   let month = String(spend.month)
+  let late = !!meter?.month && String(meter.month) > month
   let held = meter?.month == month ? meter : undefined
-  let out: Record<string, unknown> = held ? { month } : empty(month)
-  for (let k of COUNTERS) if (n(spend[k])) out[k] = n(held?.[k]) + n(spend[k])
+  let out: Record<string, unknown> = late ? {} : held ? { month } : empty(month)
+  if (!late) {
+    for (let k of COUNTERS) if (n(spend[k])) out[k] = n(held?.[k]) + n(spend[k])
+  }
   let cost = DOLLARS.reduce((sum, k) => sum + n(spend[k]), 0) -
     n(spend.refunded)
   if (cost) out.drawn = n(meter?.drawn) + cost

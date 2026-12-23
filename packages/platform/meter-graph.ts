@@ -10,6 +10,7 @@ import { line } from '@yaks/query'
 import {
   FREE_BUDGET_QUERY,
   freeBudgetOf,
+  heldAfter,
   split,
   unmeasuredOf,
   unmeasuredRows,
@@ -20,6 +21,7 @@ import {
   meteredOf,
   type MeteredRow,
   meterOf,
+  monthOf,
   overdrawn,
   spendDollars,
   trended,
@@ -32,8 +34,8 @@ import { dollars, unaffordable } from './standing.ts'
 let props = (c: unknown): Record<string, unknown> =>
   c && typeof c == 'object' ? Object.fromEntries(Object.entries(c)) : {}
 
-// A hold can be released and an estimate can be replaced by a lower cost.
-// Read both in the refund's transaction so neither is refunded as usage.
+// A hold can be released: it is read in the refund's transaction so it is not
+// refunded as usage.
 let refundable = (tx: Tx, eid: string, month: string) =>
   after(tx.get([eid], ['meter']), ([row]) => {
     let meter = row && meterOf(row as unknown as MeteredRow)
@@ -42,7 +44,7 @@ let refundable = (tx: Tx, eid: string, month: string) =>
       tx.read(
         unmeasuredRows(month, 'space', line`=${eid}`),
         {},
-        ['model_reservation', 'model_estimate', 'cost'],
+        ['model_reservation', 'model_estimate'],
       ),
       (rows) => split(used(meter, 'models'), unmeasuredOf(rows)).spent,
     )
@@ -70,8 +72,8 @@ let refunds = hook(
 
 // A spend added to its month, refused first where it is held and does not
 // fit what is left (./standing.ts `unaffordable`). A space whose owner set a
-// cap on use past its plan draws what the month spends past its budget
-// (./meter.ts `overdrawn`).
+// cap on use past its plan draws what the month spends past its budget, less
+// what its running calls hold (./meter.ts `overdrawn`).
 let spending = (row: Bound) => {
   let space = row.space
     ? meteredOf(row as unknown as MeteredRow, Date.parse(row.Now.at))
@@ -85,7 +87,24 @@ let spending = (row: Bound) => {
   return after(read(), (freeMonthly) => spend(row, { ...space, freeMonthly }))
 }
 
-let spend = (row: Bound, space: ReturnType<typeof meteredOf> | null) => {
+type Holding = (space: string, month: string) => number | Promise<number>
+
+let spend = (row: Bound, space: ReturnType<typeof meteredOf> | null) =>
+  row.overage && space
+    ? after(
+      (row.Held as Holding)(
+        (row.entity as { eid: string }).eid,
+        monthOf(new Date(row.Now.at)),
+      ),
+      (held) => spent(row, space, held),
+    )
+    : spent(row, space, 0)
+
+let spent = (
+  row: Bound,
+  space: ReturnType<typeof meteredOf> | null,
+  holding: number,
+) => {
   let { meter, trend, spend, Now } = row
   let said = props(spend)
   let now = new Date(Now.at)
@@ -109,16 +128,16 @@ let spend = (row: Bound, space: ReturnType<typeof meteredOf> | null) => {
       })
     }
   }
-  let { held: _, at, ...spent } = said
-  let next = added(props(meter), spent)
-  let drew = row.overage && space && overdrawn(space, next, now)
+  let { held: _, at, ...costs } = said
+  let next = added(props(meter), costs)
+  let drew = row.overage && space && overdrawn(space, next, now, holding)
   return {
     meter: drew ? { ...next, overage: drew.drawn } : next,
     // A space paying for its plan covers its dollars; every other's are the
     // platform's to give (a comp, the free plan, a starter, a newcomer's).
     trend: trended(
       props(trend),
-      spent,
+      costs,
       Date.parse(Now.at),
       paid(space && planTier(r.plan, Date.parse(Now.at))),
       at ? Date.parse(String(at)) : undefined,
@@ -177,6 +196,16 @@ export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
           )
           : reading
     },
+    // What a space's calls still running hold, once this write is made.
+    Held: ({ tx, bundles }) => (space: string, month: string) =>
+      after(
+        tx!.read(
+          line`.model_reservation.space=${space}&.model_reservation.month=${month}`,
+          {},
+          ['model_reservation'],
+        ),
+        (rows) => heldAfter(rows, bundles, space, month),
+      ),
   },
   hooks: {
     precondition: hook(
@@ -229,7 +258,7 @@ export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
     // same transaction, up to the cap (./meter.ts `overdrawn`).
     name: 'spend-overage',
     phase: 'rules',
-    match: '+meter, +trend, *overage, *spend, #Now, #FreeBudget',
+    match: '+meter, +trend, *overage, *spend, #Now, #FreeBudget, #Held',
     run: spending,
   }],
 }]

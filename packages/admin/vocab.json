@@ -274,7 +274,7 @@
       "noun": "admin",
       "verb": "budget",
       "title": "Read or set an AI budget",
-      "description": "Read or set the monthly AI budget for one space or for the Free plan. A space's reading says what it spent this month as measured, and apart from that what calls still running hold and what was estimated for calls nothing measured. For a space, `plan` restores its plan's allowance. To set the Free plan's allowance, use `tier: free` and give `dollars` without a space. The selected account must own the platform space.\n\n  yak admin budget ada --as admin@bot.yak.sh\n  yak admin budget ada 300 --as admin@bot.yak.sh\n  yak admin budget ada plan --as admin@bot.yak.sh\n  yak admin budget --tier free --dollars 10 --as admin@bot.yak.sh",
+      "description": "Read or set the monthly AI budget for one space or for the Free plan. A space's reading says what it spent this month as measured, and apart from that what calls still running hold, which also counts against the budget, and what was estimated for calls nothing measured, which does not. For a space, `plan` restores its plan's allowance. To set the Free plan's allowance, use `tier: free` and give `dollars` without a space. The selected account must own the platform space.\n\n  yak admin budget ada --as admin@bot.yak.sh\n  yak admin budget ada 300 --as admin@bot.yak.sh\n  yak admin budget ada plan --as admin@bot.yak.sh\n  yak admin budget --tier free --dollars 10 --as admin@bot.yak.sh",
       "input": {
         "space": {
           "type": "string",
