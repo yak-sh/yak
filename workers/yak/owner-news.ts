@@ -42,7 +42,7 @@ export let hear = async (
   env: Env,
   people: string[],
   of: (rows: Map<string, Row>) => News | null | Promise<News | null>,
-  { whom, send = tell, dir = directoryOf(env.STORE) }: {
+  { whom, send = tell, dir }: {
     whom?: string
     send?: Tell
     dir?: Pick<Directory, 'platform' | 'owners'>
@@ -54,6 +54,8 @@ export let hear = async (
     if (!anybodys(people.map((p) => rows.get(p)))) return
     let news = await of(rows)
     if (!news) return
+    // Built only once there is news to tell, and inside the catch.
+    dir ??= directoryOf(env.STORE)
     let platform = await dir.platform()
     if (!platform) return
     let owners = (await dir.owners(platform)).filter((o) => !people.includes(o))
