@@ -38,7 +38,9 @@
 # resetting the whole time. A copy holds its read transaction for about 11
 # minutes for the 16 GB graph, paced by bin/paced.ts (below). After the read
 # transaction closes, SQLite checks and counts the copy while zstd compresses
-# it. Both must finish before upload. If there isn't staging room for both
+# it, and the compressed copy uploads while the check still runs. A night whose
+# check fails gets no `counts`, so it never completes and restore never takes
+# it. If there isn't staging room for both
 # files, SQLite checks, counts and streams pages straight to zstd at the same
 # pace. That path holds the live read transaction for longer but only stages
 # the compressed copy. Neither path rebuilds the database and risks hiding
@@ -196,11 +198,34 @@ kept() {
   return "$status"
 }
 
-# quick_check walks every page's structure. The counts also check that each
-# ordinary table can be read and give restore the rows it should find.
+# A quick_check of each table in database $1, one statement a line, those with
+# the most rows first so that a long one does not start last.
+checks() {
+  local rows=null
+  [ "$(sq -readonly "$1" "select count(*) from sqlite_schema where name = 'sqlite_stat1'")" = 0 ] ||
+    rows='(select max(cast(stat as integer)) from sqlite_stat1 where tbl = l.name)'
+  sq -readonly "$1" "select printf('PRAGMA quick_check(\"%w\")', name)
+    from pragma_table_list l
+    where schema = 'main' and type <> 'view' order by $rows desc"
+}
+
+# quick_check walks the pages of every table and its indexes, sqlite_schema and
+# the freelist with it. One walk spends most of its time waiting for one
+# random read after another, so four tables are walked at once. Checked a table
+# at a time, SQLite does not look for a page two tables share, a page none
+# uses, or a wrong pointer map entry (sqlite3BtreeIntegrityCheck's bPartial).
+# The counts also check that each ordinary table can be read and give restore
+# the rows it should find.
 check_copy() {
-  check=$(sq -readonly "$2" "PRAGMA quick_check") && [ "$check" = ok ] ||
-    die "$1 failed quick_check: ${check:-could not check the database}"
+  local each found
+  each=$(checks "$2") && [ -n "$each" ] || die "$1: could not list its tables"
+  found=$(printf '%s\n' "$each" | xargs -d '\n' -P 4 -n 1 \
+    sqlite3 -batch -init /dev/null -readonly -noheader -list "$2" 2>&1) ||
+    die "$1 failed quick_check: $(printf '%s\n' "$found" | grep -vx ok | head -n 20)"
+  # Every table answers one line, and each must be ok.
+  [ "$(printf '%s\n' "$found" | sort -u)" = ok ] &&
+    [ "$(printf '%s\n' "$found" | wc -l)" -eq "$(printf '%s\n' "$each" | wc -l)" ] ||
+    die "$1 failed quick_check: $(printf '%s\n' "$found" | grep -vx ok | head -n 20)"
   lap "quick_check $1"
   counts "$1" "$2" >> "$work/counts"
   lap "count $1"
@@ -296,17 +321,19 @@ snapshot() {
   # including headroom for zstd overhead on incompressible data.
   if [ "$(( bytes * 2 + bytes / 100 ))" -ge "$(( left * 1024 ))" ]; then
     stream_snapshot "$1"
+    uploaded
     return
   fi
   kept "$copy" copy_pages "$1" || die "$1: copying the pages failed"
   [ "$(stat -c %s "$copy")" -eq "$(cat "$work/bytes")" ] ||
     die "$1: the copy is not every page"
   lap "copy $1"
-  # SQLite's page walk and zstd's sequential read share this job's I/O and
-  # memory limits. Join both before upload or moving failed work to trash.
+  # The page walk takes several times as long as compressing, so the upload runs
+  # beside it. Join both before `counts` can complete the night, or before
+  # failed work moves to trash.
   check_copy "$1" "$copy" &
   checking=$!
-  compress_copy "$1" "$copy" "$z" &
+  { compress_copy "$1" "$copy" "$z"; uploaded; } &
   compressing=$!
   failed=0
   wait "$checking" || failed=1
@@ -326,7 +353,8 @@ restore() {
   esac
   nights=$(completed "$from")
   night=${choice:-$(printf '%s\n' "$nights" | tail -n 1)}
-  printf '%s\n' "$nights" | grep -qxF "$night" ||
+  # An empty name would match the empty line an empty listing prints.
+  { [ -n "$night" ] && printf '%s\n' "$nights" | grep -qxF "$night"; } ||
     die "no complete night ${2:-at all} in $remote"
   if [ -e "$into" ] && [ -n "$(ls -A "$into")" ]; then
     die "$into is not empty: restore into a new directory"
@@ -426,7 +454,6 @@ backup() {
   for db in $databases; do
     [ -f "$data/$db" ] || die "no $data/$db"
     snapshot "$db"
-    uploaded
   done
   set --
   for f in $files; do [ ! -e "$data/$f" ] || set -- "$@" "$f"; done

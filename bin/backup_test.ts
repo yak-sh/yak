@@ -217,3 +217,37 @@ test(
   },
   { skip: !supported },
 )
+
+test(
+  'a staged copy that fails its check leaves no night to restore',
+  async () => {
+    let f = await fixture()
+    try {
+      let db = `${f.data}/yak.db`
+      await sqlite(
+        db,
+        `
+        PRAGMA page_size=4096;
+        CREATE TABLE entity (body BLOB);
+        INSERT INTO entity VALUES (zeroblob(300000));
+        CREATE TABLE whole (n);
+      `,
+      )
+      using file = await Deno.open(db, { write: true })
+      await file.seek(4096, Deno.SeekMode.Start)
+      assertEquals(await file.write(Uint8Array.of(0xff)), 1)
+      let backup = await f.run([], 1_000_000)
+      assert(!backup.success)
+      assertMatch(text(backup.stdout), /copy yak\.db/)
+      assertMatch(text(backup.stderr), /yak\.db failed quick_check: .+/)
+      // The upload runs beside the check, so its bytes may be there.
+      let restored = await f.run(['restore', f.restore], 1_000_000)
+      assert(!restored.success)
+      assertMatch(text(restored.stderr), /no complete night at all/)
+      await assertRejects(() => Deno.stat(f.restore), Deno.errors.NotFound)
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
