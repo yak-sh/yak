@@ -2,6 +2,9 @@
 // asks, and how the runs compare afterwards.
 
 import { equal, test } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { storage } from '@yaks/sqlite'
+import { mem } from '../sqlite/testing.ts'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -47,42 +50,44 @@ let vocab = loadVocab([
 let now = Date.parse('2026-12-22T12:00:00Z')
 
 // Two arms, Luna's open from 16:00.
-let arms = async () => {
-  let g = transcriptGraph(vocab)
-  await g.apply([
-    { entity: { eid: 'claude' }, provider: { name: 'claude' } },
-    { entity: { eid: 'codex' }, provider: { name: 'codex' } },
-    { entity: { eid: 'haiku' }, model: { name: 'haiku' } },
-    { entity: { eid: 'luna' }, model: { name: 'luna' } },
-    {
-      entity: { eid: 'h' },
-      edge: { from: 'claude', to: 'haiku' },
-      serves: { name: 'haiku' },
-    },
-    {
-      entity: { eid: 'l' },
-      edge: { from: 'codex', to: 'luna' },
-      serves: { name: 'luna' },
-    },
-    {
-      entity: { eid: 'rh' },
-      edge: { from: LOW_RISK, to: 'h', ord: 1 },
-      routes: {},
-    },
-    {
-      entity: { eid: 'rl' },
-      edge: { from: LOW_RISK, to: 'l', ord: 2 },
-      routes: { from: '2026-12-22T16:00:00Z' },
-    },
-    { entity: { eid: 'one' }, task: {}, low_risk: {} },
-    { entity: { eid: 'two' }, task: {}, low_risk: {} },
-    { entity: { eid: 'plain' }, task: {} },
-  ])
-  return g
-}
+let arms = () => [
+  { entity: { eid: 'claude' }, provider: { name: 'claude' } },
+  { entity: { eid: 'codex' }, provider: { name: 'codex' } },
+  { entity: { eid: 'haiku' }, model: { name: 'haiku' } },
+  { entity: { eid: 'luna' }, model: { name: 'luna' } },
+  {
+    entity: { eid: 'h' },
+    edge: { from: 'claude', to: 'haiku' },
+    serves: { name: 'haiku' },
+  },
+  {
+    entity: { eid: 'l' },
+    edge: { from: 'codex', to: 'luna' },
+    serves: { name: 'luna' },
+  },
+  {
+    entity: { eid: 'rh' },
+    edge: { from: LOW_RISK, to: 'h', ord: 1 },
+    routes: {},
+  },
+  {
+    entity: { eid: 'rl' },
+    edge: { from: LOW_RISK, to: 'l', ord: 2 },
+    routes: { from: '2026-12-22T16:00:00Z' },
+  },
+  { entity: { eid: 'one' }, task: {}, low_risk: {} },
+  { entity: { eid: 'two' }, task: {}, low_risk: {} },
+  { entity: { eid: 'plain' }, task: {} },
+]
+
+// SQLite omits the projected component when its requested properties are unset.
+let store = storage(mem(), vocab)
+store.install()
+let routed = graph({ storage: store, vocab })
+store.tx((tx) => tx.patch(arms()))
 
 test('low-risk tasks take turns among the open arms, one run each', async () => {
-  let g = await arms()
+  let g = routed
   let run = async (task: string, at: number) => {
     let trial = await cheaply(g, task, at)
     if (trial) await g.apply([trial.mark])
@@ -107,7 +112,8 @@ test('low-risk tasks take turns among the open arms, one run each', async () => 
 })
 
 test('the report says what each model landed, what held and what it cost', async () => {
-  let g = await arms()
+  let g = transcriptGraph(vocab)
+  await g.apply(arms())
   let at = new Date(now - SETTLING - 1000).toISOString()
   let ask = (session: string, model: string, dollars: number) => [
     {
