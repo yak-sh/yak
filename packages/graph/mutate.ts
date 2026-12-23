@@ -88,25 +88,28 @@ export let mutate = (
   let events = eventsOf(vocab)
   let eids = [...new Set(bundles.map((b) => b.entity.eid))]
   return after(tx.get(eids), (found) => {
-    let authoring = !replica && !!vocab.prop('call', 'actor')?.stamped &&
-      bundles.some((b) => b.call != null)
+    let authoring = !replica && bundles.some((b) => b.call != null) &&
+      !!vocab.prop('call', 'actor')?.stamped
     let previous = authoring
       ? new Map(found.map((b) => [b.entity.eid, b]))
       : undefined
     let writer = authoring ? writerOf ?? writers(bundles) : undefined
-    let present = new Set(found.map((b) => b.entity.eid))
+    let present = new Set<Eid>()
     // Each entity's number and prefix before the batch: a bundle stating
     // another writes to it, as a patch to any property does.
-    let held = new Map(found.map((b) => [b.entity.eid, b.entity]))
+    let held = new Map<Eid, Bundle['entity']>()
+    // Deleted before this batch began: a write may bring one back.
+    let buried = new Set<Eid>()
+    for (let b of found) {
+      present.add(b.entity.eid)
+      held.set(b.entity.eid, b.entity)
+      if (dead(b)) buried.add(b.entity.eid)
+    }
     let renumbers = (b: Bundle) =>
       (['num', 'prefix'] as const).some((k) =>
         b.entity[k] !== undefined &&
         b.entity[k] !== (held.get(b.entity.eid)?.[k] ?? null)
       )
-    // Deleted before this batch began: a write may bring one back.
-    let buried = new Set(
-      found.filter((b) => dead(b)).map((b) => b.entity.eid),
-    )
     // Deleted by this batch: nothing later in it writes to one.
     let gone = new Set<string>()
     let live: Bundle[] = []

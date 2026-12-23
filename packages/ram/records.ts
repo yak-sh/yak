@@ -66,10 +66,16 @@ let label = (v: Vocab) => ({
   },
 })
 
+// One stored record beside the label projection last read from it.
+type Held = { row: RecordOf; bundle?: Bundle; era: number }
+
 export let records = (vocab: () => Vocab) => {
-  let rows = new Map<Eid, RecordOf>()
-  let bundles = new WeakMap<RecordOf, Bundle>()
-  let recorded = new WeakMap<Bundle, RecordOf>()
+  let rows = new Map<Eid, Held>()
+  // The record behind a projection that differs from it, so putting a bundle
+  // back (a rollback) restores its very record. A record already keyed by its
+  // labels is its own projection, and is not listed.
+  let recorded = new WeakMap<Bundle, Held>()
+  let era = 0
   let current: Vocab | undefined
   let words: ReturnType<typeof label>
   let names = () => {
@@ -77,35 +83,38 @@ export let records = (vocab: () => Vocab) => {
     if (current !== next) words = label(current = next)
     return words
   }
-  let read = (row: RecordOf): Bundle => {
-    let held = bundles.get(row)
-    if (held) return held
+  let read = (held: Held): Bundle => {
+    if (held.bundle && held.era == era) return held.bundle
     let { comp, prop } = names()
-    let bundle = named(row, comp, prop) as Bundle
-    bundles.set(row, bundle)
-    recorded.set(bundle, row)
+    let bundle = named(held.row, comp, prop) as Bundle
+    held.bundle = bundle
+    held.era = era
+    if (bundle !== held.row) recorded.set(bundle, held)
     return bundle
   }
   return {
     relabel: () => {
-      bundles = new WeakMap()
+      era++
     },
     get: (eid: Eid) => {
-      let row = rows.get(eid)
-      return row && read(row)
+      let held = rows.get(eid)
+      return held && read(held)
     },
     set: (eid: Eid, bundle: Bundle) => {
-      let { stored } = vocab()
-      let row = recorded.get(bundle) ?? named(bundle, stored, stored)
-      rows.set(eid, row)
-      return read(row)
+      let held = recorded.get(bundle)
+      if (!held) {
+        let { stored } = vocab()
+        held = { row: named(bundle, stored, stored), era }
+      }
+      rows.set(eid, held)
+      return read(held)
     },
     delete: (eid: Eid) => rows.delete(eid),
     values: function* () {
-      for (let row of rows.values()) yield read(row)
+      for (let held of rows.values()) yield read(held)
     },
     [Symbol.iterator]: function* () {
-      for (let [eid, row] of rows) yield [eid, read(row)] as const
+      for (let [eid, held] of rows) yield [eid, read(held)] as const
     },
   }
 }

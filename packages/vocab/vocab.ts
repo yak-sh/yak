@@ -1810,6 +1810,8 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
     prop: (comp, prop) => {
       let got = propFor(comp, prop)
       if (got) return got
+      // Every bundle carries the spine's eid, which no document declares.
+      if (comp == SPINE && prop == EID) return undefined
       let c = look(comp), p = c && propOf(c, prop)
       return p ? propFor(c!, p) : undefined
     },

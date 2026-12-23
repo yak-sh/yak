@@ -407,6 +407,7 @@ export let formed = (
     let eid = (b as Bundle).entity?.eid
     return typeof eid != 'string' || (!eid && (b as Bundle).$prune !== true)
   }
+  if (!bundles.some(unnamed)) return [...bundles]
   let used: Set<string> | undefined
   let named = bundles.map((b, i) => {
     if (!create || !object(b) || !unnamed(b)) return b
@@ -478,6 +479,7 @@ export let REQUESTS: string[] = [
   '$quiet',
   '$touch',
 ]
+let requests = new Set(REQUESTS)
 
 /**
  * Every bundle's `$` keys, checked against what this graph can answer. The
@@ -485,14 +487,17 @@ export let REQUESTS: string[] = [
  * for something nobody registered has the wrong idea of this graph.
  */
 export let requested = (bundles: Bundle[], answered: string[]): Bundle[] => {
-  let known = new Set([...REQUESTS, ...answered])
   for (let b of bundles) {
-    let alien = Object.keys(b).filter((k) => k.startsWith('$') && !known.has(k))
+    let alien = Object.keys(b).filter((k) =>
+      k[0] == '$' && !requests.has(k) && !answered.includes(k)
+    )
     if (alien.length) {
       throw new Misfit(
         `unknown request${alien.length > 1 ? 's' : ''}: ${
           alien.join(', ')
-        } — this graph answers ${[...known].join(', ')}`,
+        } — this graph answers ${
+          [...new Set([...REQUESTS, ...answered])].join(', ')
+        }`,
       )
     }
   }

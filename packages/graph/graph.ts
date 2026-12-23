@@ -1420,10 +1420,11 @@ export let graph = (opts: Options): Graph => {
               )
               : mutate(b, held, st, vocab, !!(o.trusted && o.replica))
           idle = []
+          let settled: Bundle[] | undefined
           let quiet: Step = (b) =>
             after(unchanged(b, held), ({ kept, idle: left }) => {
               idle.push(...left)
-              return kept
+              return settled = kept
             })
           return after(
             each(
@@ -1525,7 +1526,10 @@ export let graph = (opts: Options): Graph => {
                   holds,
                 ),
                 // And what a rule or hook said again leaves before the write.
-                quiet,
+                // A batch no rule added to is the one already looked at; only a
+                // hook can have written to the store since.
+                (b: Bundle[]) =>
+                  b === settled && !hooks('rules').length ? b : quiet(b),
                 phase('mutate', held, (b) => {
                   b = b.filter((row) => !row.$prune)
                   if (checking && !certified(b)) throw new NeedsWrite()
