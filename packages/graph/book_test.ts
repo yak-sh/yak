@@ -103,7 +103,24 @@ await graphTests(({ test, store: storageFor, adapter }) => {
     })
   }
 
-  test('a book creates nothing', async () => {
+  test('a book creates a row whose $was says its eid is unused, once', async () => {
+    let { g, heard } = await shelf(false)
+    let made = {
+      entity: { eid: row },
+      $was: { entity: { eid: token(null) } },
+      book: { pages: 1 },
+    }
+    assertEquals(await g.book([made]), [row])
+    assertEquals((await g.get([row]))[0].book, { pages: 1 })
+    assertEquals(heard, [])
+    await assertRejects(
+      async () => await g.book([{ ...made, book: { pages: 2 } }]),
+      Stale,
+    )
+    assertEquals((await g.get([row]))[0].book, { pages: 1 })
+  })
+
+  test('a book creates nothing its $was does not call unused', async () => {
     let { g } = await shelf(false)
     let made = {
       entity: { eid: row },

@@ -1030,7 +1030,8 @@ equal((await held(g, 'refresh-index'))?.holder, 'w1')
 it. `drop` releases only your own lease. `released(g, holder)` returns release
 patches to apply with the batch recording that holder's ending. The default hold
 lasts 30 seconds; `gone` permits immediate takeover of a lease whose holder
-ended.
+ended. A lease is its holder's bookkeeping, so these writes go through the
+graph's `book`: no rule, stamp or effect hears them.
 
 `holding` takes a lease, renews it while its callback runs, and releases it when
 the callback finishes. Its callback signal also aborts when renewal finds

@@ -520,8 +520,9 @@ export type Graph = {
    * storage in one transaction, past every phase of {@link apply}, so no
    * rule, cascade, stamp, tracker, journal or effect hears it. A bundle with
    * `$delete` is erased, keeping no copy and no tombstone; any other is
-   * patched, and nothing is created. For rows nothing refers to and nothing
-   * derives from, such as an effect's run (@yaks/effects pool.ts). A changed
+   * patched, and created only where its `$was` says no entity has its eid
+   * (`entity.eid` null). For rows nothing refers to and nothing derives from,
+   * such as an effect's run or a lease (@yaks/effects). A changed
    * `$was` throws {@link Stale}, as `apply()` does. → the eids written: one
    * already gone is not. With `below`, write only while the given query
    * matches fewer than the given count, checked in that same transaction. */

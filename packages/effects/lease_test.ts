@@ -45,6 +45,14 @@ test('the first process to ask gets it, and the second is told no', async () => 
   assertEquals(row?.name, 'sweep')
 })
 
+let deleted = g()
+await take(deleted, 'sweep', { holder: 'p1', now: at(0) })
+await deleted.apply([{ entity: { eid: leaseEid('sweep') }, $delete: true }])
+test('a duty whose row was deleted can be taken again', async () => {
+  assertEquals(await take(deleted, 'sweep', { holder: 'p2', now: at(0) }), true)
+  assertEquals((await held(deleted, 'sweep'))?.holder, 'p2')
+})
+
 // Each duty starts held; these tests exercise renewal and release.
 let renewing = g()
 await take(renewing, 'sweep', { holder: 'p1', hold: 100, now: at(0) })
@@ -325,9 +333,9 @@ test('a take the store fails is asked again, and the duty is not given up', asyn
   let fails = 1
   let flaky: Graph = {
     ...base,
-    apply: (bundles, opts) => {
+    book: (...args) => {
       if (fails-- > 0) throw new Error('database is locked')
-      return base.apply(bundles, opts)
+      return base.book(...args)
     },
   }
   let told: unknown[] = []
@@ -400,9 +408,9 @@ test("one holder's leases are renewed together, in one commit", async () => {
   let commits: number[] = []
   let counted: Graph = {
     ...graph,
-    apply: (bundles, o) => {
-      commits.push(bundles.length)
-      return graph.apply(bundles, o)
+    book: (...args) => {
+      commits.push(args[0].length)
+      return graph.book(...args)
     },
   }
   let renewed = () => commits.includes(2)
@@ -475,7 +483,7 @@ test('a renewal under way when its work ends tells nothing a store closed behind
 test("not waiting, a take the store fails is the caller's to hear", async () => {
   let flaky: Graph = {
     ...g(),
-    apply: () => {
+    book: () => {
       throw new Error('database is locked')
     },
   }

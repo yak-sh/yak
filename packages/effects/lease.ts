@@ -16,6 +16,11 @@
 // winner a moment later. Nothing here polls a lock table; the graph's own
 // precondition is the lock.
 //
+// A lease is its holder's own bookkeeping: whoever wants one reads the row, and
+// nothing is derived from it. So it is written through storage alone
+// (@yaks/graph `book`), past `apply()`'s phases, which cost a listener or a
+// session's step several times what the write does.
+//
 // `until` is what makes a lease a lease. A holder that is still doing the work
 // takes it again on a timer and pushes the expiry out; one that was killed
 // leaves a row that expires, and the next process to ask gets it. Nothing has
@@ -31,7 +36,7 @@
 import { after } from '@yaks/fp'
 import type { Access, Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { guarded, token } from '@yaks/graph/guard'
+import { guarded, Stale, token } from '@yaks/graph/guard'
 import { and, eq, every, line, or } from '@yaks/query'
 import { finishedRun } from './cleanup.ts'
 
@@ -76,8 +81,22 @@ export type HoldOpts = {
 }
 
 let leaseOf = (g: Access, eid: Eid): Promise<Lease | undefined> =>
-  Promise.resolve(g.get([eid]))
+  Promise.resolve(g.get([eid], [LEASE]))
     .then(([row]) => row?.[LEASE] as Lease | undefined)
+
+/** Write these leases, each where its `$was` still holds: whether all of them
+ * landed. One whose row was deleted is written through `apply()`, which alone
+ * brings a tombstoned entity back. */
+export let swap = async (g: Access, leases: Bundle[]): Promise<boolean> => {
+  try {
+    let wrote = new Set(await g.book(leases))
+    let rest = leases.filter((b) => !wrote.has(b.entity.eid))
+    return !rest.length || await guarded(g, rest)
+  } catch (error) {
+    if (error instanceof Stale) return false
+    throw error
+  }
+}
 
 /** Whether this graph contends at all: a component its vocabulary does not
  * declare cannot be stored on anything in it, so there is one process and the
@@ -101,7 +120,7 @@ export let take = async (
 ): Promise<boolean> => {
   if (!contested(g)) return true
   let [taken] = await taking(g, [name], o)
-  return taken ? guarded(g, [taken]) : false
+  return taken ? swap(g, [taken]) : false
 }
 
 // The write that takes each of `names`, or `undefined` for one somebody else
@@ -113,7 +132,9 @@ let taking = async (
 ): Promise<(Bundle | undefined)[]> => {
   let eids = names.map(leaseEid)
   let rows = new Map(
-    (await g.get(eids)).map((row) => [row.entity.eid, row[LEASE] as Lease]),
+    (await g.get(eids, [LEASE])).map((
+      row,
+    ) => [row.entity.eid, row[LEASE] as Lease]),
   )
   let now = (o.now ?? Date.now)()
   return Promise.all(names.map(async (name, i) => {
@@ -136,6 +157,8 @@ let taking = async (
       // moves `holder`, and the holder renewing it moves only `until`. Guarding
       // one would let the other slip past.
       $was: {
+        // The first take of a duty creates its row.
+        ...rows.has(eid) ? {} : { entity: { eid: token(null) } },
         [LEASE]: {
           holder: token(held?.holder ?? null),
           until: token(held?.until ?? null),
@@ -156,14 +179,17 @@ export let drop = async (
   o: { holder: Eid },
 ): Promise<void> => {
   if (!contested(g)) return
-  let eid = leaseEid(name)
-  let held = await leaseOf(g, eid)
-  if (!held?.holder || held.holder != o.holder) return
-  await guarded(g, [{
-    entity: { eid },
-    [LEASE]: { holder: null, until: null },
-    $was: { [LEASE]: { holder: token(held.holder) } },
-  } as Bundle])
+  // The guard is the whole question: a lease somebody else holds is stale, and
+  // a row that is gone is not written.
+  try {
+    await g.book([{
+      entity: { eid: leaseEid(name) },
+      [LEASE]: { holder: null, until: null },
+      $was: { [LEASE]: { holder: token(o.holder) } },
+    }])
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+  }
 }
 
 let relinquish = (b: Bundle, comp: string, props: string[]): Bundle => ({
@@ -327,7 +353,7 @@ let renew = async (
     let bundles = await taking(g, all.map((r) => r.name), ask)
     all.forEach((r, i) => bundles[i] || r.lost.abort())
     let taken = bundles.filter((b, i): b is Bundle => !!b && kept(all[i]))
-    if (!taken.length || await guarded(g, taken)) return
+    if (!taken.length || await swap(g, taken)) return
   } catch (e) {
     return all.find(kept)?.report(e)
   }

@@ -1869,10 +1869,11 @@ and `./identity` without loading the write pipeline.
 `outside`) for consumers whose graph may be owned by another thread. `outside`
 is a `ReadTx` for committed reads and bindings; writes use `apply`. `book`
 writes entities that are only their writer's own bookkeeping, such as an
-effect's run, each under its `$was`, in one storage transaction and past every
-phase of `apply()`: nothing refers to such a row and nothing derives from it. A
-bundle with `$delete` is erased with no copy and no tombstone; any other is
-patched, and nothing is created. `WriteOpts` carries write data options; trace
+effect's run or a lease, each under its `$was`, in one storage transaction and
+past every phase of `apply()`: nothing refers to such a row and nothing derives
+from it. A bundle with `$delete` is erased with no copy and no tombstone; any
+other is patched, and created only where its `$was` says no entity has its eid
+(`entity: { eid: token(null) }`). `WriteOpts` carries write data options; trace
 callbacks and deferred effects stay on the local `Graph`.
 
 The graph chooses no database, declares no domain components, and implements no

@@ -587,9 +587,9 @@ test('skill lease acquisition errors propagate through the awaited watcher', asy
 
 test('skill per-pass lease release errors reject the awaited effect and retry', async () => {
   let graph = leasedGraph()
-  let apply = graph.apply.bind(graph)
+  let book = graph.book.bind(graph)
   let fail = true
-  graph.apply = (bundles, ...rest) => {
+  graph.book = (bundles, ...rest) => {
     if (
       fail &&
       bundles.some((bundle) =>
@@ -599,7 +599,7 @@ test('skill per-pass lease release errors reject the awaited effect and retry', 
     ) {
       return Promise.reject(new Error('lease release failed'))
     }
-    return apply(bundles, ...rest)
+    return book(bundles, ...rest)
   }
   let calls = 0
   let fx = skillEffects({ graph, me: host }, { skills: true }, {

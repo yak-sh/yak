@@ -15,7 +15,7 @@ import type { Access, Bundle, Comp } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
+import { HOLD, LEASE, leaseEid, sleep, swap, take } from './lease.ts'
 
 /** The daily expiration duty shared by every effects worker. */
 export let EXPIRE = '@yaks/effects/expire'
@@ -209,17 +209,13 @@ export let expireDaily = async (
     let [row] = await g.get([leaseEid(EXPIRE)], [LEASE])
     let held = row?.[LEASE] as Comp | undefined
     if (held?.holder != opts.owner) return
-    try {
-      await g.apply([{
-        entity: { eid: leaseEid(EXPIRE) },
-        [LEASE]: { holder: null, until: new Date(now() + DAY).toISOString() },
-        $was: {
-          [LEASE]: { holder: token(held.holder), until: token(held.until) },
-        },
-      }], { trusted: true })
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
-    }
+    await swap(g, [{
+      entity: { eid: leaseEid(EXPIRE) },
+      [LEASE]: { holder: null, until: new Date(now() + DAY).toISOString() },
+      $was: {
+        [LEASE]: { holder: token(held.holder), until: token(held.until) },
+      },
+    }])
   }
 }
 
