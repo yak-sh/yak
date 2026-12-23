@@ -437,8 +437,10 @@ let keeps = (sub: Sub) =>
 // projection also observes every component of an entity already in its set.
 // A deletion matters unless the subscription keeps its members and the entity
 // is not one of them.
+// A deletion the caller asked for says `$delete`; one the graph made, such as
+// a cascade's, says `tombstone` (@yaks/graph `dead` reads both).
 let notices = (sub: Sub, b: Bundle): boolean => {
-  if (b.$delete) return !keeps(sub) || sub.members.has(b.entity.eid)
+  if (dead(b)) return !keeps(sub) || sub.members.has(b.entity.eid)
   if (
     !sub.reads || sub.reads.unseen || (sub.deferred && sub.want === null)
   ) return true
@@ -486,7 +488,7 @@ let touches = (applied: Bundle[], now: Bundle[]): Touch => {
       born: false,
     }
     out.set(b.entity.eid, t)
-    if (b.$delete) t.worn = null
+    if (dead(b)) t.worn = null
     if (b.created) t.born = true
     for (let k of Object.keys(b)) {
       if (k == 'entity' || k[0] == '$') continue
@@ -513,7 +515,13 @@ let affected = (
   let ids = new Set<Eid>()
   for (let [eid, t] of touch) {
     if (!relevant.has(eid)) continue
-    if (!t.worn) return null
+    // A deleted entity moves only its own place in an answer each entity alone
+    // decides; any other answer may have read it from elsewhere.
+    if (!t.worn) {
+      if (!keeps(sub)) return null
+      if (sub.members.has(eid)) ids.add(eid)
+      continue
+    }
     if ([...i.far].some((c) => t.named.has(c) || t.worn!.has(c))) {
       return null
     }
@@ -1823,7 +1831,7 @@ export let subscriptions = (graph: Graph, opts: {
         policyMoved(s, applied) ||
         opts.invalidate?.(s.query, applied) ||
         s.view && applied.some((b) =>
-            b.$delete ||
+            dead(b) ||
             !s.view!.dependencies || comps(b).some(([comp]) =>
               s.view!.dependencies!.includes(comp)
             )

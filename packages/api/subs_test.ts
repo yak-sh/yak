@@ -1509,3 +1509,69 @@ let standing = (() => {
 test('closed answers stand for the newest few, however empty', () => {
   equal(standing, { newest: false, oldest: true })
 })
+
+let homes = loadVocab({
+  $defs: {
+    home: { component: true, properties: { street: { type: 'string' } } },
+    person: {
+      component: true,
+      properties: {
+        home: {
+          type: 'string',
+          ref: 'entity',
+          death: 'detach',
+          sustains: true,
+        },
+      },
+    },
+  },
+})
+let street = graph({ vocab: homes, storage: ram(homes) })
+let elm = derivedEid('fixture:elm')
+street.apply([
+  { entity: { eid: elm }, home: { street: '12 Elm St' } },
+  { entity: { eid: 'ann' }, person: { home: elm } },
+])
+let watching = ear()
+subscriptions(street).open(watching.to, 'homes', '.home')
+watching.take()
+test('a subscriber hears an entity go with its last sustaining reference, and return', () => {
+  street.apply([{ entity: { eid: 'ann' }, person: { home: null } }])
+  assertEquals(watching.take().map((f) => f.gone), [[elm]])
+  street.apply([{ entity: { eid: 'ann' }, person: { home: elm } }])
+  let back = watching.take().flatMap((f) => f.bundles ?? [])
+  assertEquals(back.map((b) => b.home), [{ street: '12 Elm St' }])
+})
+
+let cascading = shop()
+cascading.apply([
+  { entity: { eid: 'b1' }, book: { price: 12 } },
+  { entity: { eid: 'r1' }, review: { book: 'b1', stars: 3 } },
+])
+let reviewing = ear()
+subscriptions(cascading).open(reviewing.to, 'reviews', '.review')
+reviewing.take()
+test('a subscriber hears an entity go in a cascade', () => {
+  cascading.apply([{ entity: { eid: 'b1' }, $delete: true }])
+  assertEquals(reviewing.take().map((f) => f.gone), [['r1']])
+})
+
+let full = shop()
+full.apply(
+  [1, 2, 3].map((stars) => ({
+    entity: { eid: `r${stars}` },
+    review: { stars },
+  })),
+)
+let top = ear()
+subscriptions(full).open(
+  top.to,
+  'top',
+  '.review&.order=-review.stars&.limit=2',
+)
+top.take()
+test('a full window fills the place a deleted member leaves', () => {
+  full.apply([{ entity: { eid: 'r3' }, $delete: true }])
+  let [frame] = top.take()
+  assertEquals([frame.gone, ids(frame).includes('r1')], [['r3'], true])
+})
