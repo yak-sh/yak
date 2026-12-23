@@ -365,6 +365,11 @@ export type FenceTurns = {
     revision: number,
     repair: () => Promise<void>,
     clock?: Clock,
+    /** Told the stages of a wait that did not answer at once, in ms on its
+     * clock from its start: `confirm_down` when the copy's revision rose past
+     * it, `confirm_proven` when it was seen, `confirm_lapsed` when it ended
+     * unproven. */
+    stages?: (name: string, ms: number) => void,
   ): boolean | Promise<boolean>
 }
 
@@ -417,10 +422,14 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
   // and staging's took 3.1 s, past LOWERED (bug 658c431d, 2026-12-18 13:43).
   let seen: number | undefined
   let visible = () => (seen ??= memory?.read()) ?? 0
-  let down = (revision: number) => {
+  // The waits of confirm() hear when down() raises the copy's revision, on
+  // the clock the raising was called on: the stages a confirm reports.
+  let risers = new Set<(to: number, at: number) => void>()
+  let down = (revision: number, clock: Clock = system) => {
     if (revision > visible()) {
       seen = revision
       memory?.write(revision)
+      for (let riser of risers) riser(revision, clock.now())
     }
     forget(revision)
   }
@@ -430,14 +439,31 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
     let top = Math.max(...unlowered.keys())
     return within(Promise.all(up), LOWERED, clock).then(() => forget(top))
   }
-  let confirmed: FenceTurns['confirmed'] = (revision, repair, clock) => {
+  let confirmed: FenceTurns['confirmed'] = (
+    revision,
+    repair,
+    clock = system,
+    stages,
+  ) => {
     if (visible() >= revision) return true
+    // Measured on the wait's clock from its start: when the copy's revision
+    // rose past this one, and when `proven` first saw it.
+    let start = clock.now()
+    let risen: number | undefined, proved: number | undefined
+    let riser = (to: number, at: number) => {
+      if (to >= revision) risen ??= at - start
+    }
+    risers.add(riser)
     // After a reset there may be no finish in flight. Repair the committed
     // revision before exposing it, including on a replay of a write receipt.
     let attempt = unlowered.get(revision)
     // Another request may lower the fence while its wake cannot reach this
     // request. Observe confirmation on this request's own clock too.
-    let proven = () => visible() >= revision || null
+    let proven = () => {
+      if (visible() < revision) return null
+      proved ??= clock.now() - start
+      return true
+    }
     // A fence a write of this object is raising or holding proves the
     // revision once it is up (`down(floor)`), and the revision's own finish
     // proves it once it lands, so the wait follows either to RAISING. The
@@ -459,10 +485,18 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
       visible() >= revision ? true : heard
     )
     return Promise.race([finished, heard]).then((done) => {
+      risers.delete(riser)
       if (done === null && unlowered.get(revision) === attempt) {
         unlowered.delete(revision)
       }
-      return visible() >= revision
+      let ok = visible() >= revision
+      let end = clock.now() - start
+      if (!ok) stages?.('confirm_lapsed', end)
+      else {
+        if (risen != null) stages?.('confirm_down', risen)
+        stages?.('confirm_proven', proved ?? end)
+      }
+      return ok
     })
   }
   let writing = () => {
@@ -528,7 +562,7 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
             apart(async () => {
               try {
                 if (await lower(copy, revision, readCommitted, wait, mend)) {
-                  down(revision)
+                  down(revision, clock)
                 }
               } finally {
                 let attempt = unlowered.get(revision)
@@ -547,7 +581,7 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
             wait,
           )
           // A later fence drops standing answers older than its commit floor.
-          down(floor)
+          down(floor, clock)
           held.set(revision, { turn, activity, finish })
         } finally {
           raising.delete(turn)

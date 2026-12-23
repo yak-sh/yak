@@ -8760,11 +8760,29 @@ export class Store extends Durable {
 
   #confirmedDirectory(revision: string | null) {
     let copy = this.#copy()
-    return !copy || this.#turns.confirmed(
-      revision == null ? this.#committed() : Number(revision),
-      () => this.#mend(copy),
-      clockOf(this.#time),
-    )
+    if (!copy) return true
+    let at = revision == null ? this.#committed() : Number(revision)
+    // The stages of this confirm, in ms from its start (directory-copy.ts). A
+    // confirm that took SLOW or more says them in the Workers log.
+    let stages: Record<string, number> = {}
+    return Promise.resolve(
+      this.#turns.confirmed(
+        at,
+        () => this.#mend(copy),
+        clockOf(this.#time),
+        (name, ms) => {
+          stages[name] = ms
+        },
+      ),
+    ).then((ok) => {
+      if (Math.max(0, ...Object.values(stages)) >= SLOW) {
+        console.log(
+          'yak directory confirm slow',
+          JSON.stringify({ revision: at, ok, ...stages }),
+        )
+      }
+      return ok
+    })
   }
 
   #directoryRead = queryCache(

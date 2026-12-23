@@ -652,3 +652,35 @@ test('a read gives up at RAISING on a fence that never stands', async () => {
   await asked
   assertEquals([during, answer], [undefined, false])
 })
+
+test('a confirm reports on its clock when the copy stood up and when it was proven', async () => {
+  let time = clock(), turns = fenceTurns(), { state, copy } = fixture()
+  let begun = Promise.withResolvers<void>()
+  let slow: ServingCopyDoor = {
+    ...copy,
+    begin: (committed) => begun.promise.then(() => state.begin(committed)),
+  }
+  let stages: [string, number][] = []
+  let writing = turns.fenced(slow, () => 'written', () => 5, time)
+  let asked = Promise.resolve(
+    turns.confirmed(5, () => Promise.resolve(), time, (name, ms) => {
+      stages.push([name, ms])
+    }),
+  )
+  await time.advance(40)
+  begun.resolve()
+  assertEquals([await asked, await writing], [true, 'written'])
+  assertEquals(stages, [['confirm_down', 40], ['confirm_proven', 40]])
+})
+
+test('a confirm that ends unproven reports the lapse on its clock', async () => {
+  let time = clock(), turns = fenceTurns()
+  let stages: [string, number][] = []
+  let asked = Promise.resolve(
+    turns.confirmed(5, () => Promise.resolve(), time, (name, ms) => {
+      stages.push([name, ms])
+    }),
+  )
+  await time.advance(LOWERED)
+  assertEquals([await asked, stages], [false, [['confirm_lapsed', LOWERED]]])
+})
