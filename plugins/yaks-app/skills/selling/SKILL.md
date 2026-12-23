@@ -463,7 +463,7 @@ space that has not bought the app gets a link for the person to buy it.
   purchase.
 - A buyer has one open checkout per app and space. If a space is paid for twice
   anyway, such as by two of its people, the second payment buys nothing, and the
-  maker's owners get an Update naming the payment to refund.
+  maker's Operator is told which payment to refund, so it can tell its owners.
 
 The checkout endpoint above does not sell copies. It pays the account of the
 space the app runs in, and an installed copy runs in the installer's space, so
