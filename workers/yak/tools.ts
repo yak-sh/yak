@@ -1,4 +1,14 @@
 export { writesFiles } from '@yaks/platform/file-operation'
+import {
+  drafted,
+  fannedAt,
+  pinning,
+  stored,
+  wroteAt,
+  wrotePinned,
+} from '@yaks/platform/draft-files'
+import { draftHost } from './draft-files.ts'
+import { fullAt } from './usage.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
 import {
   appDeclarations,
@@ -21,7 +31,7 @@ import { toBase64 } from '@yaks/fp'
 import { decodeHTML } from 'entities'
 import { gated, suiteRan, tested, type Tests, testsLanded } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
-import { groupBy, lanes, size } from '@yaks/fp'
+import { groupBy, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
 import { merges, tell } from './build-door.ts'
@@ -82,7 +92,6 @@ import { bindings, boundOf } from '@yaks/platform/app-bindings'
 import { bindingLines } from '@yaks/platform/app-worker-deploy'
 import {
   bodyOf,
-  broken,
   holding as heldUpTo,
   type Objects,
   PIECE,
@@ -103,7 +112,6 @@ import {
   viewOf,
 } from '@yaks/platform/release-files'
 import { checkedIndex, releaseView } from '@yaks/platform/release-index'
-import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
 import { type Bundle, derivedEid } from '@yaks/graph'
@@ -142,14 +150,12 @@ import { servesSaid } from '@yaks/platform/files'
 import { entryPages, seedy } from '@yaks/platform/files'
 import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
-import { drawn, ICON_SVG } from '@yaks/platform/raster'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
   appStore,
   clamped,
   daysLeft,
   type Directory,
-  directory,
   draftStore,
   handle,
   installOf,
@@ -200,11 +206,10 @@ import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
-import { tooLong } from '@yaks/platform/files'
 import { trash } from './erase.ts'
 import { meta } from './speaks.ts'
 import { subdomainBox } from './space-mail.ts'
-import { bound, type Env } from './env.ts'
+import { type Env } from './env.ts'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
 import { expecting, ours } from '@yaks/platform/gallery-review'
@@ -277,7 +282,6 @@ import {
   committed,
   drawn as fenceOf,
   fenced,
-  LANES,
   latest,
   overtaken,
   record,
@@ -326,7 +330,6 @@ import {
 import {
   anew,
   type AppDraft,
-  applied,
   type Change,
   deleting,
   discarded,
@@ -334,7 +337,6 @@ import {
   drafting,
   draftsOf,
   type DraftTarget,
-  fanned,
   goingBack,
   history,
   keptFile,
@@ -344,7 +346,6 @@ import {
   ownBy,
   releasing,
   replaced,
-  replayed,
   restoring,
   selecting,
   served,
@@ -616,7 +617,7 @@ let fannedOut = async (
   asked: DraftTarget,
 ) => {
   let { sent, each, drafts } = await fannedAt(
-    ctx.env,
+    draftHost(ctx.env),
     ctx.dir,
     space,
     app,
@@ -2937,348 +2938,6 @@ let offeredWords = async (raw: Objects, files: Files) => {
   }
 }
 
-// A file named as a picture is one, refused at the write with what is wrong
-// and what to send instead, whichever door brought it (@yaks/blob `broken`). A
-// chat model asked for a PNG transcribes one it cannot checksum, and kept as it
-// came, that file served as the app's icon and drew nothing (T-123684).
-let pictured = async (files: { path: string; bytes: Uint8Array }[]) => {
-  for (let f of files) {
-    let path = f.path.replace(/^\/+/, '')
-    let why = await broken(f.bytes, mimeOf(path))
-    if (why) {
-      throw refuse(
-        'arguments',
-        `${path} does not decode: ${why}. ${instead(path)}`,
-      )
-    }
-  }
-}
-
-// An icon.svg is drawn at the write too, since the app's icon is drawn from it
-// (@yaks/platform/raster), and one that cannot be is refused now rather than drawing
-// nothing later. Its bytes are the write's own, or else the ones pinned at its
-// sha by a write that learned where a file lands only after the bytes had gone
-// (a drop takes a zip's shared folder off once the zip is read).
-let iconed = async (env: Env, app: App, sent: Change[]) => {
-  for (let f of sent) {
-    if (f.path != ICON_SVG || !f.sha) continue
-    let bytes = f.bytes ?? await r2RawObjects(env.BLOBS).get(addressed(f.sha))
-    let drawing = await drawn(env, decoded(bytes), app.slug)
-    if (typeof drawing == 'string') {
-      throw refuse(
-        'arguments',
-        `${f.path} cannot be drawn as the app's icon: ${drawing}`,
-      )
-    }
-  }
-}
-
-// What to send in place of a picture that does not decode.
-let instead = (path: string) =>
-  path == 'icon.png'
-    ? `Write the icon as ${ICON_SVG} instead. Send its markup as content ` +
-      'and the platform will draw each install size.'
-    : mimeOf(path) == 'image/svg+xml'
-    ? "Send the SVG's markup as content"
-    : "Send the picture's own bytes (op: 'fetch' from its https URL, or " +
-      'sandbox_ship from the sandbox), or draw it as an SVG sent as content'
-
-/**
- * Bytes into the next release's private draft —
- * the write half of app_files, with no tool call in it, because bytes arrive
- * by other doors too: a zip somebody dropped on their space's page carries
- * pictures (drop.ts, T-34230), and `sandbox_ship` carries what a compiler
- * made (T-34264). Neither is `content: string` — a `.wasm` would not survive
- * a decode — which is why this takes bytes. Answers their app-relative paths,
- * and which of them the draft already held as sent (written.ts `modifying`),
- * so a write sent again after it was cut off says what had landed.
- *
- * Each file costs one put, at its content address, and the files go out at
- * once (T-34986); the draft records them in one directory write after (T-124791).
- * `files` is the wall clock of both.
- */
-export let wroteAt = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  files: { path: string; bytes: Uint8Array }[],
-  c: Clock = clock(),
-  draft?: DraftTarget,
-  replace?: string,
-) => {
-  await c.time('pictures', () => pictured(files))
-  return await wrotePinned(
-    env,
-    space,
-    app,
-    who,
-    await hashed(files),
-    c,
-    draft,
-    replace,
-  )
-}
-
-/**
- * Files named by their sha into the next release's private draft, each
- * carrying its bytes for the draft to put (`wroteAt`, once it has hashed them)
- * or already pinned (`pinning`). What turns on where a file lands is checked
- * here, by the path it lands at: the app's notes, the one file with a ceiling
- * of its own (standing.ts), handed whole to any agent that can reach the app,
- * so refused over the cap at the write rather than truncated at the read; and
- * an icon.svg, drawn. Then the space's room, then the draft: the one
- * `draft` names, else the writer's own (written.ts `modifying`).
- */
-export let wrotePinned = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  sent: Change[],
-  c: Clock = clock(),
-  draft?: DraftTarget,
-  replace?: string,
-) => {
-  await admitted(env, space, app, sent, c)
-  let landing = await c.time(
-    'files',
-    () => drafted(env, space, app, who, sent, draft, replace),
-  )
-  return { ...landing, paths: sent.map((f) => f.path) }
-}
-
-// What turns on where files land, checked before any of them is written
-// (`wrotePinned`).
-let admitted = async (
-  env: Env,
-  space: Space,
-  app: App,
-  sent: Change[],
-  c: Clock,
-) => {
-  for (let f of sent) {
-    let no = tooLong(f.path, f.size ?? 0)
-    if (no) throw refuse('limit', no)
-  }
-  await c.time('icon', () => iconed(env, app, sent))
-  let stopped = await c.time('quota', () => fullAt(env, space, sent))
-  if (stopped) throw refuse('limit', stopped)
-}
-
-/** A source snapshot made ready to release: each file the release it
- * follows (`live`) lacks is
- * checked as any write is and put at its content address. The answer is the
- * files the release serves, the snapshot with that release's build, and
- * `kept`, the puts, which the release's record waits for and nothing before
- * it does: a release reads the bytes a push carried from its hand. */
-export let pinRelease = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  files: Files,
-  live: Files,
-  read: NonNullable<import('@yaks/blob').Blobs['get']>,
-): Promise<{ files: Files; kept: Promise<unknown> }> => {
-  let c = ctx.clock ?? clock()
-  let fresh = new Map(
-    Object.entries(files).filter(([path, sha]) => live[path] != sha),
-  )
-  let bytes = new Map<string, Uint8Array>()
-  await lanes(LANES)([...new Set(fresh.values())], async (sha) => {
-    let body = await read(sha)
-    if (!body) throw new Error(`git: no bytes stored under ${sha}`)
-    bytes.set(sha, body)
-  })
-  let changes = [...fresh].map(([path, sha]) => ({
-    path,
-    sha,
-    bytes: bytes.get(sha)!,
-    size: bytes.get(sha)!.length,
-  }))
-  await pictured(changes)
-  let gone = own(Object.keys(live)).filter((path) =>
-    !Object.hasOwn(files, path)
-  )
-    .map((path) => ({ path }))
-  await admitted(ctx.env, space, app, [...changes, ...gone], c)
-  let raw = r2RawObjects(ctx.env.BLOBS)
-  let kept = c.time(
-    'kept',
-    () =>
-      lanes(LANES)([...bytes], ([sha, body]) => raw.put(addressed(sha), body)),
-  )
-  kept.catch(() => {})
-  return { files: withBuild(files, live), kept }
-}
-
-/** Stage a Git snapshot through the same write admission and draft transaction
- * as app_files. The incoming commit and its ref move with the draft. */
-export let wroteGitDraft = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  files: Files,
-  read: NonNullable<import('@yaks/blob').Blobs['get']>,
-  git: import('@yaks/platform/written').GitEdit,
-  target: DraftTarget,
-) => {
-  let raw = r2RawObjects(ctx.env.BLOBS)
-  let c = ctx.clock ?? clock()
-  let get = new Map<string, Promise<Uint8Array | undefined>>()
-  return await modifying(
-    raw,
-    ctx.dir,
-    space,
-    app,
-    who,
-    async (draft, standing) => {
-      if (standing.version != app.version) {
-        throw refuse('stale', 'the live app changed; pull before pushing again')
-      }
-      let changes = await Promise.all(
-        Object.entries(files)
-          .filter(([path, sha]) => draft.files[path] != sha)
-          .map(async ([path, sha]) => {
-            let bytes = get.get(sha) ?? Promise.resolve(read(sha))
-            get.set(sha, bytes)
-            let body = await bytes
-            if (!body) throw new Error(`git: no bytes stored under ${sha}`)
-            return { path, sha, bytes: body, size: body.length }
-          }),
-      )
-      await pictured(changes)
-      let gone = own(Object.keys(draft.files))
-        .filter((path) => !Object.hasOwn(files, path)).map((path) => ({ path }))
-      let sent = [...changes, ...gone]
-      await admitted(ctx.env, space, app, sent, c)
-      return { changes: sent, value: null }
-    },
-    watching(ctx.env, space, app, ctx.person),
-    target,
-    undefined,
-    git,
-  )
-}
-
-/**
- * Several drafts of an app from one write (app_files `drafts`): each holds
- * what the call's own draft held, then `shared`, then its entry's own files
- * (written.ts `fanned`). Every file is checked once, as any write checks it.
- * The later drafts are written first and the call's own last, so a call sent
- * again after it was cut off, its own draft holding the first entry already,
- * finds every later one open and gives it nothing of that entry. Bytes are put
- * by the first draft that names them, and the rest name their sha. Answers
- * the drafts in entry order, none where an entry changed nothing.
- */
-export let fannedAt = async (
-  env: Env,
-  dir: Directory,
-  space: Space,
-  app: App,
-  who: Who,
-  shared: { path: string; bytes: Uint8Array }[],
-  own: { path: string; bytes: Uint8Array }[][],
-  c: Clock,
-  asked: DraftTarget,
-  call?: string,
-) => {
-  await c.time('pictures', () => pictured([...shared, ...own.flat()]))
-  let [sent, ...each] = await Promise.all([shared, ...own].map(hashed))
-  await admitted(env, space, app, [...sent, ...each.flat()], c)
-  let { from, into, fresh } = await fanned(
-    dir,
-    app,
-    await draftsOf(dir, app),
-    who,
-    asked,
-    own.length,
-    call,
-  )
-  let carry = replayed(from ? await dir.written(app, from.eid) : [])
-  let put = new Set<string>()
-  let once = (changes: Change[]) =>
-    changes.map(({ bytes, ...ch }) => {
-      if (!bytes || !ch.sha || put.has(ch.sha)) return ch
-      put.add(ch.sha)
-      return { ...ch, bytes }
-    })
-  let drafts: (string | null)[] = []
-  for (let i of [...into.keys()].slice(1).concat(0)) {
-    let changes = once([...fresh[i] ? carry : [], ...sent, ...each[i]])
-    drafts[i] = (await c.time(
-      'files',
-      () => drafted(env, space, app, who, changes, into[i]),
-    )).draft
-  }
-  return { sent, each, drafts }
-}
-
-/**
- * A stream's files pinned as they arrive (drop.ts): `pin` checks a file as
- * any write does, names it by its sha and puts it at its content address,
- * then answers once no more than `held` bytes wait on their puts, so however
- * long the stream, its files hold that much and the one in hand. A file is
- * held whole only up to {@link PIECE} bytes, so small files go up several at
- * once; a larger one streams to its address alone (`stored`), and is not read
- * whole to check that it decodes. `pinned` answers each file as a write
- * records it, bytes let go, once the last put is done, and `wrotePinned`
- * records them. A put that failed fails whichever of the two comes next.
- */
-export let pinning = (
-  blobs: Objects,
-  held: number,
-  reuse = false,
-) => {
-  let sent: Change[] = []
-  let flying = new Set<Promise<void>>()
-  let waiting = 0
-  let failed: { error: unknown } | null = null
-  let fail = () => {
-    if (failed) throw failed.error
-  }
-  return {
-    pin: async (file: { path: string; bytes: Put }) => {
-      fail()
-      let bytes = reuse && file.bytes instanceof Uint8Array
-        ? file.bytes
-        : await heldUpTo(file.bytes, PIECE)
-      if (!(bytes instanceof Uint8Array)) {
-        await Promise.all(flying)
-        let { sha, size } = await streamedTo(prefixed(blobs, SHA), bytes)
-        let f = { path: file.path.replace(/^\/+/, ''), sha, size }
-        sent.push(f)
-        fail()
-        return f
-      }
-      await pictured([{ path: file.path, bytes }])
-      let [{ path, sha, size }] = await hashed([{ path: file.path, bytes }])
-      let f = { path, sha, size }
-      sent.push(f)
-      waiting += f.size
-      let key = addressed(f.sha)
-      let put: Promise<void> = (async () => {
-        if (!reuse || !await blobs.has(key)) await blobs.put(key, bytes)
-      })()
-        .catch((error) => void (failed ??= { error }))
-        .finally(() => {
-          waiting -= f.size
-          flying.delete(put)
-        })
-      flying.add(put)
-      while (waiting > held) await Promise.race(flying)
-      fail()
-      return f
-    },
-    pinned: async () => {
-      await Promise.all(flying)
-      fail()
-      return sent
-    },
-  }
-}
-
 // Above the former SDK whole-file ceiling, ship puts data in the app's store.
 let SHIP_DRAFT_LIMIT = 32 * 1024 * 1024
 
@@ -3311,82 +2970,6 @@ let shipBlob = async (
   }
 }
 
-/** Why the space has no room for what a write sends, or '' when it has. */
-export let fullAt = (env: Env, space: Space, sent: Change[]) =>
-  fullFiles(
-    env,
-    space,
-    sent.flatMap((f) =>
-      f.sha && f.size ? [{ key: addressed(f.sha), bytes: f.size }] : []
-    ),
-  )
-
-export let wrote = async (...args: Parameters<typeof wroteAt>) =>
-  (await wroteAt(...args)).paths
-
-/**
- * Changes into an app's draft (written.ts `modifying`), with the wrangler
- * config the app serves by once they have landed, worked out beside them so
- * it adds no wait. Answers which paths the draft already held as sent, the
- * draft they landed in and the app's open drafts. With `replace`, all other
- * files under that folder are deleted in the same write.
- */
-export let drafted = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  changes: Change[],
-  asked?: DraftTarget,
-  replace?: string,
-) => {
-  let raw = r2RawObjects(env.BLOBS)
-  let config: Promise<Config> = Promise.resolve({})
-  let keep = replace ? new Set(changes.map((c) => c.path)) : null
-  let { already, draft, drafts, value: gone } = await modifying(
-    raw,
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: env }),
-    space,
-    app,
-    who,
-    (draft) => {
-      let gone = keep
-        ? own(Object.keys(draft.files)).filter((path) =>
-          path.startsWith(`${replace}/`) && !keep.has(path)
-        )
-        : []
-      let next = gone.length
-        ? [...changes, ...gone.map((path) => ({ path }))]
-        : changes
-      config = configAfter(raw, next, draft)
-      config.catch(() => {})
-      return Promise.resolve({ changes: next, value: gone })
-    },
-    watching(env, space, app, who.person),
-    asked,
-  )
-  if (!who.administrative) scheduleUse(env, app.eid)
-  return { config: await config, already, draft, drafts, gone }
-}
-
-/**
- * The wrangler config an app serves by once `changes` have landed: bytes the
- * call sent, else what the draft holds after it. The draft names its files,
- * so an app with no wrangler file costs no read at all.
- */
-let configAfter = async (raw: Objects, changes: Change[], draft: Draft) => {
-  let sent = new Map(changes.map((c) => [c.path, c.bytes]))
-  let files = applied(draft.files, changes)
-  let view = viewOf(raw, draft.root, files)
-  return (await configured((p) =>
-    sent.get(p)
-      ? Promise.resolve(sent.get(p) as Uint8Array<ArrayBuffer>)
-      : p in files
-      ? view.read(`${draft.root}/${p}`)
-      : Promise.resolve(null)
-  )).config
-}
-
 /**
  * How big the bytes a path's history names are, as a history says it
  * ("4213 B, "): what the write that left them recorded, and where none did,
@@ -3400,52 +2983,12 @@ let sizes =
   }
 
 /**
- * What a write says about the bytes it stored: how many there are, their
- * sha256, for a `.json` file whether they parse, and for an icon.svg what it
- * becomes.
- *
- * A model writes a file by transcribing it, and a long one comes out with a
- * bracket run miscounted. Answering the measurement in the same call that
- * made the file means the mistake is caught where it was made, instead of
- * once the app is served broken (T-34337). The sha is what a second write
- * is compared against, and the byte count is what a hand-counted file is.
- */
-export let stored = (
-  path: string,
-  bytes: Uint8Array | number,
-  sha: string,
-) =>
-  `${
-    typeof bytes == 'number' ? bytes : bytes.byteLength
-  } bytes, sha256 ${sha}` +
-  (/\.(json|yml)$/.test(path) && typeof bytes != 'number'
-    ? `, ${parses(path, bytes)}`
-    : '') +
-  (path == ICON_SVG ? ', rendered by the platform at each install size' : '')
-
-/**
  * Where a file answers once a write has landed, in a sentence: its address,
  * or that it is source only, when the app's wrangler `config` serves a folder
  * (files.ts `servedAt`).
  */
 let placing = (ctx: Ctx, space: Space, app: App, config: Config) =>
   whereIn(url(space, app, ctx.env), config)
-
-// A declaration file's verdict, in its own language: a `.json` through
-// JSON.parse, whose error carries the position — "at position 45971" names the
-// bracket, and nothing else in the answer could — and a `.yml` through the
-// YAML door, whose error names the line.
-export let parses = (path: string, bytes: Uint8Array) => {
-  let text = decoded(bytes)
-  let json = path.endsWith('.json')
-  try {
-    if (json) JSON.parse(text)
-    else read(text, path)
-    return 'parsed'
-  } catch (e) {
-    return `NOT valid ${json ? 'JSON' : 'YAML'} — ${(e as Error).message}`
-  }
-}
 
 // The names a caller that meant `find` or `replace` sends them under: another
 // editor's words for the same two strings.
@@ -4059,7 +3602,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       // `starter: false` is what older callers sent for a blank app.
       let blank = args.blank === true || args.starter === false
       let starter = blank ? null : await wroteAt(
-        ctx.env,
+        draftHost(ctx.env),
         space,
         app,
         who,
@@ -4741,7 +4284,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
             )
           }
           let { config, draft: into, drafts: open } = await drafted(
-            ctx.env,
+            draftHost(ctx.env),
             space,
             app,
             who,
@@ -4810,7 +4353,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
           }
           let until = gone.find((w) => w.sha == want)?.at
           let { config, draft: into, drafts: open } = await drafted(
-            ctx.env,
+            draftHost(ctx.env),
             space,
             app,
             who,
@@ -4859,7 +4402,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
           // Every file the edits touched, in one write to the draft.
           let { paths: wrote, config, draft: into, drafts: open } =
             await wroteAt(
-              ctx.env,
+              draftHost(ctx.env),
               space,
               app,
               who,
@@ -4916,7 +4459,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
           )
           let { paths: [p], config, draft: into, drafts: open } = pinned
             ? await wrotePinned(
-              ctx.env,
+              draftHost(ctx.env),
               space,
               app,
               who,
@@ -4929,7 +4472,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
               asked,
             )
             : await wroteAt(
-              ctx.env,
+              draftHost(ctx.env),
               space,
               app,
               who,
@@ -4986,7 +4529,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
           : [single()]
         let { paths, config, already, draft: into, drafts: open } =
           await wroteAt(
-            ctx.env,
+            draftHost(ctx.env),
             space,
             app,
             who,
@@ -5128,7 +4671,7 @@ let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
       }
       ctx.doing?.('the files are being staged in the app draft')
       let { paths, already, draft, drafts, gone } = await wrotePinned(
-        ctx.env,
+        draftHost(ctx.env),
         space,
         app,
         who,

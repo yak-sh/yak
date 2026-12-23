@@ -35,6 +35,8 @@
 // What a space is allowed — the ceilings, the letters, the line the agent
 // reads and the sentence a door says no with — is meter.ts, which this half
 // reads and the Store object reads too.
+import { addressed } from '@yaks/platform/versions'
+import type { Change } from '@yaks/platform/written'
 import { patient } from '@yaks/blob'
 import { type ByDay, series, summed } from '@yaks/ui/chart'
 import type { Bundle } from '@yaks/graph'
@@ -584,3 +586,13 @@ export let mediaRoom = (env: Env, space: Space) => async () => {
     throw new (await import('@yaks/model')).ModelError('space_full', full)
   }
 }
+
+/** Why the space has no room for what a write sends, or '' when it has. */
+export let fullAt = (env: Env, space: Space, sent: Change[]) =>
+  fullFiles(
+    env,
+    space,
+    sent.flatMap((f) =>
+      f.sha && f.size ? [{ key: addressed(f.sha), bytes: f.size }] : []
+    ),
+  )

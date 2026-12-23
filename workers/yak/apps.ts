@@ -2027,7 +2027,11 @@ let appDoor = async (
     let file = decodedPath(path.slice('/files/'.length))
     if (file == null) return nothingHere(env)
     try {
-      let { drafted, fullAt } = await import('./tools.ts')
+      let [{ drafted }, { draftHost }, { fullAt }] = await Promise.all([
+        import('@yaks/platform/draft-files'),
+        import('./draft-files.ts'),
+        import('./usage.ts'),
+      ])
       // Streamed to the file's content address as it arrives, never held.
       let staged = await stage(
         prefixed(r2RawObjects(env.BLOBS), SHA),
@@ -2045,7 +2049,7 @@ let appDoor = async (
       } finally {
         await staged.drop()
       }
-      await drafted(env, space, app, who, sent)
+      await drafted(draftHost(env), space, app, who, sent)
     } catch (e) {
       return rejection(e, {
         request: 'PUT /api/files',

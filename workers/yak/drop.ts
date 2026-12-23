@@ -22,6 +22,7 @@
 // nobody else — the same rule as the file door in apps.ts, which is not the
 // app's `access` bargain. An app's `access` says what a stranger may do with
 // its data; its bytes are always a member's.
+import { draftHost } from './draft-files.ts'
 import { apex } from '@yaks/platform/host'
 import * as dirPart from './directory.ts'
 import { directory, url as addressOf } from './directory.ts'
@@ -30,7 +31,8 @@ import { dropped, nothingHere } from './pages.ts'
 import { hostOf, route } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
 import { whoIs } from './session.ts'
-import { call, pinning, wrotePinned } from './tools.ts'
+import { call } from './tools.ts'
+import { pinning, wrotePinned } from '@yaks/platform/draft-files'
 import { inAppCode } from './tool.ts'
 import { unfolded, unzip } from '@yaks/blob/unzip'
 import { FILES } from '@yaks/platform/plans'
@@ -247,7 +249,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     // what every write in tools.ts goes through.
     let it = await inAppCode(ctx, { space: space.slug, app: slug }, true)
     let { paths, draft } = await wrotePinned(
-      env,
+      draftHost(env),
       space,
       it.app,
       it.who,

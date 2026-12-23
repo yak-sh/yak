@@ -1,3 +1,5 @@
+import { pinRelease } from '@yaks/platform/draft-files'
+import { draftHost } from './draft-files.ts'
 import { mint } from '@yaks/graph'
 import { builtIn, roleLevel, writes } from '@yaks/member'
 import { sha256 } from '@yaks/graph/sha256'
@@ -192,7 +194,7 @@ export let reviewProposal = async (
       'Add the reviewed file changes before publishing.',
     )
   }
-  let { paused, pinRelease, released } = await import('./tools.ts')
+  let { paused, released } = await import('./tools.ts')
   paused(ctx, space)
   let live = app.source
     ? await filesAt(r2RawObjects(ctx.env.BLOBS), app.source)
@@ -206,12 +208,13 @@ export let reviewProposal = async (
     next[path] = sha
   }
   let prepared = await pinRelease(
-    ctx,
+    draftHost(ctx.env, ctx.dir),
     space,
     app,
     next,
     live,
     (sha) => bytes.get(sha),
+    ctx.clock,
   )
   await prepared.kept
   let out = await released(

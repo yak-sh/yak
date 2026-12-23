@@ -46,7 +46,8 @@ import { clock } from '@yaks/workerd/timing'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import { fullAt, released, releaseNotice, releaseUpdate } from './tools.ts'
+import { released, releaseNotice, releaseUpdate } from './tools.ts'
+import { fullAt } from './usage.ts'
 import {
   overtaken,
   record,

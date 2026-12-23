@@ -6,7 +6,7 @@ import { served } from '@yaks/platform/written'
 import type { Env } from './env.ts'
 import { metered } from './metered.ts'
 import { keyed } from './platform-keys.ts'
-import { fullAt } from './tools.ts'
+import { fullAt } from './usage.ts'
 
 export let copies = (env: Env): Copies => {
   let raw = r2RawObjects(env.BLOBS)

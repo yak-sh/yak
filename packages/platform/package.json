@@ -279,6 +279,7 @@
     "./draft-choice": "./draft-choice.ts",
     "./copy-files": "./copy-files.ts",
     "./declaration": "./declaration.ts",
+    "./draft-files": "./draft-files.ts",
     "./draft-merge": "./draft-merge.ts",
     "./draft-frame": "./draft-frame.ts",
     "./framed-draft": "./framed-draft.ts",

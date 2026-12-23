@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { draftHost } from './draft-files.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { BROWSER_UA } from './report-testing.ts'
 import { sizeOf } from '@yaks/blob'
@@ -40,7 +41,8 @@ import { analytics, dataset } from '../../packages/cloudflare/testing.ts'
 import { assets, installPair, made } from '../../packages/workerd/testing.ts'
 import { app as appFixture, declared } from './directory-fixture.ts'
 import { emptied, trash, trashSpace } from './erase.ts'
-import { call, type Ctx, type Listed, wrote } from './tools.ts'
+import { call, type Ctx, type Listed } from './tools.ts'
+import { wrote } from '@yaks/platform/draft-files'
 import { archive, openIn, serve } from './unseen.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -1588,7 +1590,7 @@ test('draft edits leave served breaks open until deployment', async () => {
   }
   assertEquals((await openIn(env, space, app, who, true)).length, 2)
 
-  await wrote(env, space, app, who, [
+  await wrote(draftHost(env), space, app, who, [
     { path: 'app.js', bytes: new TextEncoder().encode('let go = 1') },
   ])
 
@@ -2983,7 +2985,7 @@ for (let tier of ['free', 'plus'] as const) {
     let current = (await dir.space(space.slug))!
     await assertRejects(
       () =>
-        wrote(env, current, app, { person: ADA, role: 'owner' }, [
+        wrote(draftHost(env), current, app, { person: ADA, role: 'owner' }, [
           { path: 'one.txt', bytes: new Uint8Array([1, 1]) },
           { path: 'two.txt', bytes: new Uint8Array([2, 2]) },
         ]),

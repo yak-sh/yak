@@ -1,3 +1,4 @@
+import { draftHost } from './draft-files.ts'
 import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'
 import {
   BadPush,
@@ -24,14 +25,8 @@ import {
 } from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
-import {
-  type DeferredRelease,
-  paused,
-  pinRelease,
-  released,
-  takenBack,
-  wroteGitDraft,
-} from './tools.ts'
+import { type DeferredRelease, paused, released, takenBack } from './tools.ts'
+import { pinRelease, wroteGitDraft } from '@yaks/platform/draft-files'
 import { recordLive, recordPush } from '@yaks/platform/release-record'
 import { ownBy } from '@yaks/platform/written'
 import { filesAt } from '@yaks/platform/release-files'
@@ -78,7 +73,7 @@ let stageApp = async (
   await refusing(app.slug, async () => {
     let files = await filesOf(() => atCommit(ctx.env, update.after))
     await wroteGitDraft(
-      ctx,
+      draftHost(ctx.env, ctx.dir),
       space,
       standing!,
       who,
@@ -95,6 +90,7 @@ let stageApp = async (
               update.before && d.commit == update.before && ownBy(who)(d)
             ) ?? null,
         ),
+      ctx.clock,
     )
   })
 }
@@ -243,12 +239,13 @@ let releaseSpace = async (
           )
           let { files: release, kept } = await time('pin', () =>
             pinRelease(
-              ctx,
+              draftHost(ctx.env, ctx.dir),
               space,
               standing,
               files,
               live,
               (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
+              ctx.clock,
             ))
           live = release
           pins.push(kept)
