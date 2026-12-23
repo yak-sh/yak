@@ -1,8 +1,7 @@
 export { writesFiles } from '@yaks/platform/file-operation'
 import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
-import { appDeclarations, errorSelection } from '@yaks/platform/app-tools-vocab'
-import { toolsSaid } from '@yaks/vocab/tools'
+import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
@@ -482,46 +481,6 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
   }
 })
 
-// The platform's own rows. The roster every door serves is these plus what
-// the plugins bring — `TOOLS`, at the foot of this file.
-// The Worker capabilities for app operations that still depend on its host.
-let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
-  app_preview: {
-    run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
-  },
-}
-
-// These operations still depend on the worker's lifecycle. Their declarations
-// are portable, but run them here until the capabilities can be lent directly.
-export let appTools: Tool[] = toolsSaid(appDeclarations).flatMap(
-  (definition) => {
-    let name = definition.name!
-    let work = appWork[name]
-    if (!work) return []
-    let { inputSchema, security, outlasts, ...said } = definition
-    let { additionalProperties: _, ...input } = inputSchema as
-      & Shape
-      & Record<string, unknown>
-    return [{
-      ...said,
-      ...work,
-      name,
-      title: said.title ?? name,
-      input,
-      ...security ? { security: EITHER } : {},
-      ...outlasts
-        ? {
-          outlasts: (args, ctx) => ({
-            key: runOf(args, ctx),
-            progress: outlasts.progress,
-          }),
-          ...outlasts.resumable ? { resumablePreparation: true as const } : {},
-        }
-        : {},
-    }]
-  },
-)
-
 let OURS: Row[] = [
   // The workbench (sandbox.ts, T-34264): the machine tools, and shipping
   // what they built. They are here rather than in a tier of their own because
@@ -613,7 +572,6 @@ export let TOOLS: Tool[] = [
   ...OURS.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
-  ...appTools,
   ...connectorTools,
   ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({

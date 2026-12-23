@@ -17,13 +17,13 @@ import { WORDS } from './content.ts'
 import { UNDO } from '../../plugins/yaks-app/guide.ts'
 import { packageTools } from './package-tools.ts'
 import type { Ctx } from './tool.ts'
-import { appTools, TOOLS } from './tools.ts'
+import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
 
 let sorted = (names: string[]) => [...names].sort()
 
 // A declared tool's words are its package's vocabulary's (connector-tools.ts).
-let DECLARED = new Set([...connectorTools, ...appTools].map((t) => t.name))
+let DECLARED = new Set(connectorTools.map((t) => t.name))
 let WORDED = TOOLS.filter((t) => !DECLARED.has(t.name))
 
 // The words are the file's (tools.yml, M-34605), and this is the pair of

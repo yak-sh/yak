@@ -1,3 +1,4 @@
+import { preview, type Previews } from './app-preview-tool.ts'
 import { tested } from './app-test-tool.ts'
 import { appFiles, type Filing } from './app-files-tool.ts'
 import { type Sandboxed, ship } from './app-ship-tool.ts'
@@ -87,6 +88,7 @@ export type AppWork = {
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
   filing: Filing
+  previews: Previews
   listings: Listings
   sandbox: Sandboxed
   releases: Releases
@@ -132,6 +134,7 @@ export let runs = (
   app_new: async (call) => answer(await made(reach, apps, argsOf(call)), apps),
   app_update: async (call) =>
     answer(await updated(reach, apps, argsOf(call)), apps),
+  app_preview: async (call) => answer(await preview(apps, argsOf(call)), apps),
   app_publish: async (call) =>
     answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>

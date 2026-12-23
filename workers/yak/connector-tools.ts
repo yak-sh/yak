@@ -1,3 +1,5 @@
+import { onHold } from './model-spend.ts'
+import { within as observing } from '@yaks/workerd/defects'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import { released, versionSource } from '@yaks/platform/app-release'
 import { held, importReleases } from '@yaks/platform/git-objects'
@@ -16,10 +18,15 @@ import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // is that package's `./tools`, and what it reaches is lent here as the caller.
 import type { Screening } from '@yaks/platform/screen-tools'
 import type { Loading } from '@yaks/platform/store-load-tool'
-import { servedGuideText } from './preauth.ts'
+import { NOAUTH, servedGuideText, SIGNIN } from './preauth.ts'
 import { storeLoadReach } from './store-load-reach.ts'
-import { mint } from '@yaks/graph'
-import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  type Graph,
+  mint,
+  type NamedTool,
+} from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
@@ -88,7 +95,6 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { vocabFacets } from './load.ts'
 import { peopleReach } from './people-reach.ts'
 import { workerKey } from './platform-keys.ts'
-import { NOAUTH, SIGNIN } from './preauth.ts'
 import { titling } from './session.ts'
 import { asCaller, vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
@@ -100,6 +106,7 @@ import {
   inAppFiles,
   inAppRows,
   inBin,
+  inPreviewApp,
   inSpace,
   noApp,
   type Out,
@@ -363,6 +370,19 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   reacquire: ctx.reopen
     ? (space, app, over) => reacquire(ctx, space, app, true, over)
     : undefined,
+  previews: {
+    app: (args, write) => inPreviewApp(ctx, args, write),
+    secret: ctx.env.SESSION_SECRET,
+    browser: ctx.env.BROWSER ? ctx.env : undefined,
+    prepared: async (...args) =>
+      (await import('./preview.ts')).preparedDraft(ctx, ...args),
+    held: (space, most, work) =>
+      onHold(ctx.env, space, most, 'models', work, {
+        source: 'browser',
+        person: ctx.person,
+      }),
+    observing: (tags, run) => observing(ctx.env, tags, run),
+  },
   filing: {
     app: (args, write, allowMissing) =>
       inAppFiles(ctx, args, write, allowMissing),

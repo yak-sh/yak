@@ -1,3 +1,4 @@
+import { previewStage, shownDraft } from '@yaks/platform/app-preview-tool'
 // A draft's private preview link (D-136180, D-453): the app as one of its
 // drafts stands at each request, the draft's newest `written` rows over the
 // release (written.ts), on a branch of the app's own store (graph.ts
@@ -21,7 +22,6 @@
 // ticket admits, which door a request goes to, where a state is kept and
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
-import { kitSaid } from '@yaks/platform/kit-advice'
 import { stated } from './vocab.ts'
 import {
   ACCEPTED,
@@ -50,33 +50,32 @@ import {
   directory,
   type PreviewLink,
   releaseOf,
-  url as appUrl,
 } from './directory.ts'
 import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
 import { copyOf } from '@yaks/platform/directory-copy'
-import {
-  background,
-  caught,
-  defect,
-  within as observing,
-} from '@yaks/workerd/defects'
+import { background, caught, defect } from '@yaks/workerd/defects'
 import { carried } from '@yaks/platform/app-worker-modules'
 import { drop, hasAppAccount, type Module } from '@yaks/cloudflare/app-scripts'
 import { ran } from './dispatch.ts'
 import { grantee } from '@yaks/platform/app-worker-run'
 import { upload } from '@yaks/platform/app-worker-upload'
-import { bearing } from '@yaks/platform/routes'
+import {
+  bearing,
+  cors,
+  navigating,
+  previewRead,
+  previewWait,
+  previewWaiting,
+  styleGuideRead,
+} from '@yaks/platform/routes'
 import { granted } from '@yaks/platform/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
-import { report } from '@yaks/platform/preview-audit'
-import { fitted } from '@yaks/platform/preview-fit'
-import { BROWSED, WAITED } from '@yaks/platform/operator-timing'
-import { firstPreview, newest, toolDraft } from '@yaks/platform/draft-choice'
-import { mode, reads, writes } from '@yaks/member'
+import { newest } from '@yaks/platform/draft-choice'
+import { writes } from '@yaks/member'
 import { ours } from '@yaks/platform/authorization'
-import { admin } from './tool.ts'
+import { admin, type Args, type Ctx, reacquire } from './tool.ts'
 import { compiled } from './esbuild.ts'
 import {
   type Compiled,
@@ -85,7 +84,7 @@ import {
   pageInputs,
   pagesPacked,
 } from '@yaks/platform/app-compiler'
-import { configured } from '@yaks/platform/app-worker-config'
+import { configured, sourceOf } from '@yaks/platform/app-worker-config'
 import { baseOf } from '@yaks/platform/woven'
 import {
   page as pagePath,
@@ -98,16 +97,9 @@ import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
-import { r2Objects, r2RawObjects, servedObjects } from '@yaks/platform/bucket'
-import { COOKIE, sign } from '@yaks/platform/token'
-import { onHold } from './model-spend.ts'
-import { coldReadFiles, copyText } from '@yaks/platform/copy-files'
-import { copies } from './copy-files.ts'
-import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
-import { type Odd, oddLines, onPage } from '@yaks/copy'
-import { ModelError } from '@yaks/model'
-import { firstFound, system, within as waitWithin } from '@yaks/fp'
-import { BucketUnavailable } from '@yaks/blob'
+import { r2RawObjects, servedObjects } from '@yaks/platform/bucket'
+import { firstFound, system } from '@yaks/fp'
+import { BucketUnavailable, type Objects } from '@yaks/blob'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
@@ -130,7 +122,6 @@ import {
   linkMount,
   outside,
   type PreparedPreview,
-  PREVIEW_PATH_HELP,
   type PreviewWork,
   PRIVATE,
   reading,
@@ -145,19 +136,16 @@ import {
   type Ticket,
   undone,
   viewer,
-  within,
 } from '@yaks/platform/preview'
-import { type Who } from './session.ts'
+import type { Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { clock } from '@yaks/workerd/timing'
 import { headed } from '@yaks/workerd/upgrade'
-import { type Args, type Ctx, inPreviewApp, reacquire } from './tool.ts'
-import { integerIn, refuse, rejected } from '@yaks/tools/arguments'
+import { refuse, rejected } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
 import { addressed, LOCK, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { fromBase64 } from '@yaks/fp'
 import { blobPrefix } from './blob-key.ts'
 import {
   type AppDraft,
@@ -165,41 +153,16 @@ import {
   type Draft,
   type Drafted,
   drafting,
-  draftsOf,
   openDraft,
   overlaid,
-  ownBy,
   previewed,
   served,
   type Tell,
   withLegacy,
 } from '@yaks/platform/written'
-import type { Objects } from '@yaks/blob'
-import {
-  asCheck,
-  type Cookie,
-  PREVIEW_VIEW,
-  previewDelay,
-  previewSteps,
-  previewTime,
-  slowScroll,
-  type Step,
-  type View,
-  type Visit,
-} from '@yaks/platform/browser-visit'
-import { sourceOf } from '@yaks/platform/app-worker-config'
 import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from '@yaks/platform/screen-pair'
 import { sharing } from '@yaks/workerd/shared'
-import { browserDollars } from '@yaks/platform/meter'
-import {
-  cors,
-  navigating,
-  previewRead,
-  previewWait,
-  previewWaiting,
-  styleGuideRead,
-} from '@yaks/platform/routes'
 import {
   left,
   tagged,
@@ -221,35 +184,6 @@ let privateResponse = (res: Response) => {
 
 let no = (status = 404) =>
   privateResponse(new Response('Preview unavailable', { status }))
-
-export let viewport = (args: Args) => {
-  let dimension = (name: 'width' | 'height') => {
-    let { minimum, maximum, default: fallback } = PREVIEW_VIEW[name]
-    let value = args[name] ?? fallback
-    if (!integerIn(value, PREVIEW_VIEW[name])) {
-      throw refuse(
-        'arguments',
-        `${name}: an integer from ${minimum} to ${maximum}`,
-      )
-    }
-    return value
-  }
-  // A wait asked for is waited out; the default ends once the page settles.
-  return {
-    width: dimension('width'),
-    height: dimension('height'),
-    wait: previewDelay(args.wait ?? PREVIEW_VIEW.wait.default),
-    ...args.wait == null ? { settle: true } : {},
-  }
-}
-
-let page = (value: unknown) => {
-  let path = within(value)
-  if (path == null) {
-    throw refuse('arguments', `path: ${PREVIEW_PATH_HELP}`)
-  }
-  return path
-}
 
 /** Why the preview's store refused what a draft's file `from` gave it: the
  * store's own message, and, where the refusal is a misfit (@yaks/graph
@@ -1233,78 +1167,8 @@ export let issued = async (
   }
 }
 
-/** Preview links revoked by a writer of their app: a draft's by its id, open or
- * released, or with none named every link the app has. Each address stops
- * opening, and the next one asked for has a new code. */
-let revoked = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  draft: unknown,
-) => {
-  if (draft != null && (typeof draft != 'string' || !draft)) {
-    throw refuse('arguments', 'draft: the id of the draft whose links to end')
-  }
-  let links = (await ctx.dir.previewLinks(draft ? draft : { app: app.eid }))
-    .filter((l) => l.app == app.eid)
-  if (links.length) {
-    await ctx.dir.stamp({
-      entities: links.map((l) => ({
-        entity: { eid: l.eid },
-        $delete: true as const,
-      })),
-    }, vouched(who))
-  }
-  let of = draft ? `draft ${draft} of ` : ''
-  return {
-    text: links.length
-      ? `Revoked ${links.length} preview ${
-        links.length == 1 ? 'link' : 'links'
-      } to ${of}${space.slug}/${app.slug}. Those addresses no longer open; app_preview gives a draft a new one.`
-      : `There is no preview link to ${of}${space.slug}/${app.slug} to revoke.`,
-    space,
-    value: { revoked: links.length },
-  }
-}
-
-let shownDraft = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  asked: unknown,
-  options: Args = {},
-) => {
-  if (asked != null && typeof asked != 'string') {
-    throw refuse('arguments', "draft: the id of one of the app's drafts")
-  }
-  let retry = (draft: string | null) =>
-    `app_preview ${
-      JSON.stringify({
-        ...options,
-        space: space.slug,
-        app: app.slug,
-        released: draft == null,
-        draft,
-        ...(draft == null ? { steps: undefined } : {}),
-      })
-    }`
-  return await toolDraft(
-    retry,
-    asked,
-    ctx.env.CLOCK,
-    undefined,
-    ownBy(who),
-    { retry: retry(null) },
-  )(
-    ctx.dir,
-    app,
-    await draftsOf(ctx.dir, app),
-  )
-}
-
-let preparedDraft = async (
+/** Build a draft for its private link, following it while writes land. */
+export let preparedDraft = async (
   ctx: Ctx,
   space: Space,
   app: App,
@@ -1354,494 +1218,21 @@ let preparedDraft = async (
     space = now.space
     app = now.app!
     who = now.who
-    of = (await shownDraft(ctx, space, app, who, of.eid, args))!
+    of = (await shownDraft(
+      { directory: ctx.dir, time: ctx.env.CLOCK },
+      space,
+      app,
+      who,
+      of.eid,
+      args,
+    ))!
   }
 }
-
-// A page as yak-browser rendered it, held on the space's budget for the most
-// browser time a load and its check can take (@yaks/platform/browser-visit;
-// a page that draws WebGL is visited again, charged past the hold),
-// refused there in the directory's own transaction, and charged
-// the time it took, failing or not (model-spend.ts `onHold`). Opening a page
-// is safe to repeat, as a reload is, and a draft's steps write to its own
-// branch; only steps on the released app act on live rows, so only they
-// keep a restart from opening the page again.
-let rendering = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  visit: Visit,
-  live = false,
-  beside?: Reads,
-) => {
-  ctx.doing?.('the browser is opening and checking the page')
-  let { render } = await import('@yaks/platform/browser-render')
-  // The budget's hold before the browser and its settlement after, each a
-  // directory write, are stages of their own beside it.
-  let holding = ctx.clock?.since()
-  let settling: ((name: string) => void) | undefined
-  let rendered = await onHold(
-    ctx.env,
-    space,
-    browserDollars(previewTime(visit)),
-    'models',
-    (spent) =>
-      previewStage(
-        ctx,
-        'preview_browser',
-        async () => {
-          holding?.('browser_hold')
-          if (live && visit.steps?.some((step) => !('wait' in step))) {
-            await ctx.beforeEffect?.()
-          }
-          return await render(
-            ctx.env,
-            { ...visit, repeatable: !live },
-            (duration) => {
-              spent(browserDollars(duration))
-              return Promise.resolve()
-            },
-            { space: space.slug, app: app.slug },
-            // A refused visit says where its time went too: a step that
-            // waited out its element is the browser's longest stage. The
-            // page's own load is the app's time, not the tool's, so the
-            // tool's budget leaves it out (operator-timing.ts `BROWSED`).
-            ({ opening, page, diagnostics, waited }) =>
-              ctx.clock?.include(
-                `browser_opening;dur=${opening}, ${BROWSED};dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
-              ),
-          )
-        },
-      ).finally(() => settling = ctx.clock?.since()),
-    { source: 'browser', person: ctx.person },
-  ).catch((e) => {
-    throw e instanceof ModelError && e.code == 'limit'
-      ? refuse('limit', e.message)
-      : e
-  }).finally(() => settling?.('browser_settle'))
-  let { image, text, shots: _, ...diagnostics } = rendered
-  let scroll = diagnostics.scroll
-  let reading = beside?.odd
-  let read = text.trim() && reading
-    ? await previewStage(
-      ctx,
-      'preview_copy_grace',
-      () => waitWithin(reading, COLD_READ_GRACE, ctx.env.CLOCK),
-    )
-    : undefined
-  let kit = await beside?.kit ?? ''
-  let odd = read && onPage(read, text)
-  let readPending = read === null
-  return {
-    png: image,
-    cost: browserDollars(rendered.duration),
-    diagnostics: {
-      ...diagnostics,
-      ...odd ? { odd } : {},
-      ...readPending ? { coldReadPending: true } : {},
-    },
-    images: visit.screenshot === false || !image
-      ? []
-      : [{ data: image, mime_type: 'image/png' }],
-    said: (where: string) =>
-      `${where}\n${visit.view.width} × ${visit.view.height}; HTTP ${rendered.status}.\n${
-        rendered.loading == 'document'
-          ? 'The page was still loading when captured.\n'
-          : rendered.loading == 'data'
-          ? 'A page data request was still pending when captured.\n'
-          : ''
-      }${
-        rendered.softwareGL
-          ? 'Its WebGL was drawn on the CPU, so it is slower here than on a device: read no frame rate off it.\n'
-          : ''
-      }Text: ${JSON.stringify(text)}\n${
-        rendered.elements?.length
-          ? `Visible controls\n${rendered.elements.join('\n')}\n`
-          : ''
-      }Console: ${JSON.stringify(rendered.console)}\nErrors: ${
-        JSON.stringify(rendered.errors)
-      }\n${rendered.fit ? fitted(rendered.fit) + '\n' : ''}${
-        scroll
-          ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
-          : ''
-      }${report(rendered.accessibility)}${kit}${
-        odd
-          ? `\n${oddSaid(odd)}`
-          : readPending
-          ? '\nThe copy review is still running. Preview again later to see its findings.'
-          : ''
-      }`,
-  }
-}
-
-// Give an almost-complete copy review a short chance to join the reply,
-// without putting a slow model on the critical path after the browser.
-let COLD_READ_GRACE = 250
-
-/** What reads an app's files beside its build and the browser: the cold
- * read of its words and the kit note on its controls. */
-type Reads = { odd?: Promise<Odd[] | undefined>; kit?: Promise<string> }
-
-// The cold read of an app's words (@yaks/copy `coldReader`): what a model
-// shown only the words its files put on its pages, and who it is for in the
-// person's words, finds odd. It starts with the preview, beside the build
-// and the browser, and the page it renders names the lines it shows. Beside
-// it, what its pages draw without the kit (`kitSaid`). Steps in making the
-// app, never gates: a read that fails is filed and the preview answers
-// without it. The style guide is the kit's, not the app's copy.
-let readings = (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  of: AppDraft | null,
-  path: string,
-  audience?: string,
-): Reads | undefined => {
-  if (/(^|\/)style-guide\//.test(path.split(/[?#]/)[0])) return
-  let where = { space: space.slug, app: app.slug }
-  let raw = r2RawObjects(ctx.env.BLOBS)
-  let files = drafting(raw, ctx.dir, app, of).then((d) => d.files)
-  files.catch(() => {})
-  let odd = apart(() =>
-    observing(ctx.env, { request: 'preview copy review' }, async () => {
-      try {
-        return await coldReadFiles(
-          copies(ctx.env),
-          space,
-          await files,
-          audience,
-        )
-      } catch (error) {
-        caught(error, where)
-        return undefined
-      }
-    })
-  )
-  background(odd.then(() => {}, () => {}))
-  return {
-    odd,
-    kit: files.then(
-      (f) =>
-        kitSaid(
-          Object.keys(f),
-          (path) => copyText(raw, f, path),
-          TOOLKIT,
-          where,
-        ),
-      (error) => {
-        caught(error, where)
-        return ''
-      },
-    ),
-  }
-}
-
-let oddSaid = (odd: Odd[]) =>
-  odd.length
-    ? `A cold reader, shown only the words the app's pages show, found these lines of this page odd for a visitor. Rewrite or remove each, unless the person asked for it:\n${
-      oddLines(odd)
-    }\n`
-    : "A cold reader, shown only the words the app's pages show, found no line of this page odd.\n"
-
-// `of` says what a stage was of, such as the package a pack made.
-let previewStage = <T>(
-  ctx: Ctx,
-  name: string,
-  run: () => Promise<T>,
-  of?: string,
-) =>
-  waiting(
-    name,
-    () =>
-      ctx.clock
-        ? ctx.clock.time(name, run, of ? () => JSON.stringify(of) : undefined)
-        : run(),
-  )
 
 // A modules compile's stages (@yaks/platform/app-compiler `hashedRelease`) as a preview names
 // them, under its own `preview_modules`: its scripts, its server's upload,
 // and each package it waited on the compiler's container to pack.
 let STAGES: Record<string, string> = { modules: 'scripts' }
-
-// How long the sign-in a private app is opened with lasts, in seconds: past
-// the longest render, and no longer.
-let SIGNED = 120
-
-// The sign-in a render of a private app carries: the caller's own, narrowed
-// to the app's space, on the app's host alone and gone after the render.
-let signedIn = async (
-  env: Env,
-  person: string,
-  space: Space,
-  host: string,
-): Promise<Cookie> => ({
-  name: COOKIE,
-  value: await sign({
-    person,
-    space: space.eid,
-    exp: Math.floor(Date.now() / 1000) + SIGNED,
-    render: true,
-  }, env.SESSION_SECRET!),
-  domain: host,
-  path: '/',
-  secure: true,
-  httpOnly: true,
-})
-
-// A render of the live release kept as its picture (deploy{screenshot}):
-// the bytes among the app's uploads, as a chosen screenshot is (tools.ts
-// `app_set`), and their sha on the release's row, so a picture of each
-// version stays when the app moves on (gallery.ts `shotAt`). Choosing what
-// stands for the app is its space owner's, as its screenshot is.
-let kept = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  png: string,
-) => {
-  if (who.role != 'owner') {
-    throw refuse('access', `not an owner of ${space.slug}`)
-  }
-  let release = await ctx.dir.deployAt(app, app.version!)
-  if (!release) {
-    throw refuse(
-      'missing',
-      `${space.slug}/${app.slug} v${app.version} has no release row`,
-    )
-  }
-  let bytes = fromBase64(png)
-  let sha = await digest(bytes)
-  await r2Objects(ctx.env.BLOBS).put(blobPrefix(space, app) + sha, bytes)
-  await ctx.dir.stamp({
-    entities: [{ entity: { eid: release.eid }, deploy: { screenshot: sha } }],
-  }, vouched(who))
-  return sha
-}
-
-// The released app at the address everyone is handed (directory.ts `url`),
-// over its live store: a public app as a visitor sees it, a private one as
-// the caller does.
-let released = async (
-  ctx: Ctx,
-  space: Space,
-  app: App,
-  who: Who,
-  path: string,
-  view: View,
-  steps: Step[],
-  screenshot: boolean,
-  keep: boolean,
-  fallback: boolean,
-  beside?: Reads,
-) => {
-  let at = appUrl(space, app, ctx.env) + path
-  let value: Record<string, unknown> = {
-    url: at,
-    version: app.version,
-    ...view,
-    cost: 0,
-  }
-  let where =
-    (fallback ? 'No current draft is open. Showing the live release.\n' : '') +
-    `Released ${space.slug}/${app.slug} v${app.version}: ${at}`
-  if (!screenshot && !steps.length) {
-    return {
-      text:
-        `${where}\napp_preview with released: true and screenshot: true opens it in a browser.`,
-      space,
-      value,
-    }
-  }
-  let signed = !reads(mode(app.access), null) && who.person
-  let cookies = signed
-    ? [await signedIn(ctx.env, who.person!, space, new URL(at).host)]
-    : []
-  let shot = await rendering(
-    ctx,
-    space,
-    app,
-    // Tagged as a check, so what breaks on the released page is in
-    // `app_errors` though Cloudflare verifies this browser as a bot.
-    asCheck({
-      url: at,
-      view,
-      cookies,
-      steps,
-      screenshot,
-      scroll: !steps.length,
-    }),
-    true,
-    beside,
-  ).catch((error) => {
-    if (!(error instanceof CallError) || error.code != 'browser_wait_expired') {
-      throw error
-    }
-    throw new CallError(
-      error.code,
-      error.summary,
-      [
-        error.detail,
-        `Live release at the start of this call: ${space.slug}/${app.slug} v${app.version}. ` +
-        'If you are checking a new release, wait for app_deploy to report success before retrying.',
-      ].filter(Boolean).join('\n'),
-    )
-  })
-  let slow = slowScroll(shot.diagnostics.scroll, {
-    app: `${space.slug}/${app.slug}`,
-    eid: app.eid,
-    version: app.version,
-    page: new URL(at).pathname,
-    viewport: view.width,
-  })
-  if (slow) defect(slow.error, slow.tags, { fault: slow.fault })
-  Object.assign(value, shot.diagnostics, { cost: shot.cost })
-  if (keep) value.screenshot = await kept(ctx, space, app, who, shot.png)
-  return {
-    text: shot.said(
-      `${where}, with its live data, as ${
-        signed ? 'you see it signed in' : 'a visitor sees it'
-      }.${keep ? ' Kept as the picture of this release.' : ''}`,
-    ),
-    space,
-    value,
-    images: shot.images,
-  }
-}
-
-export let preview = async (ctx: Ctx, args: Args) => {
-  let view = {
-    ...viewport(args),
-    ...typeof args.dark == 'boolean' ? { dark: args.dark } : {},
-  }
-  let path = page(args.path)
-  for (let flag of ['screenshot', 'released', 'keep', 'dark', 'revoke']) {
-    if (args[flag] != null && typeof args[flag] != 'boolean') {
-      throw refuse('arguments', `${flag}: true or false`)
-    }
-  }
-  if (args.revoke === true) {
-    let { space, app, who } = await inPreviewApp(ctx, args, true)
-    return await revoked(ctx, space, app, who, args.draft)
-  }
-  let screenshot = args.screenshot !== false
-  let steps = previewSteps(args.steps)
-  let browser = screenshot || steps.length > 0
-  if (!ctx.env.SESSION_SECRET) {
-    throw refuse('unavailable', 'Draft previews are not configured')
-  }
-  let live = args.released === true || args.draft === null
-  let { space, app, who } = await previewStage(
-    ctx,
-    'preview_app',
-    () => inPreviewApp(ctx, args, !live || steps.length > 0),
-  )
-  let keep = args.keep === true
-  let audience = typeof args.for == 'string' ? args.for : undefined
-  if (keep && (!live || !screenshot)) {
-    throw refuse(
-      'arguments',
-      'keep: true keeps a picture of the release, so it needs released: true and a screenshot',
-    )
-  }
-  let of = live ? null : await previewStage(
-    ctx,
-    'preview_shown',
-    () => shownDraft(ctx, space, app, who, args.draft, args),
-  )
-  if (!of && !app.version) {
-    throw refuse(
-      'missing',
-      firstPreview(
-        `${space.slug}/${app.slug}`,
-        live ? writes(who.role) ? await draftsOf(ctx.dir, app) : null : [],
-      ),
-    )
-  }
-  if (browser && !ctx.env.BROWSER) {
-    throw refuse(
-      'unavailable',
-      'No browser is set up on this platform',
-    )
-  }
-  // The words are read while the draft builds and the browser renders.
-  let beside = browser
-    ? readings(ctx, space, app, of, path, audience)
-    : undefined
-  if (!of) {
-    return released(
-      ctx,
-      space,
-      app,
-      who,
-      path,
-      view,
-      steps,
-      screenshot,
-      keep,
-      !live,
-      beside,
-    )
-  }
-  let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
-    ctx,
-    space,
-    app,
-    who,
-    of,
-    args,
-  )
-  space = readySpace
-  app = readyApp
-  let url = at + path
-  let value: Record<string, unknown> = {
-    url,
-    draft: draft.eid,
-    ...view,
-    isolated: true,
-    cost: 0,
-  }
-  // A new app is made, not drafted: its first version goes live at its own
-  // address (T-1641).
-  let first = app.version
-    ? ''
-    : ` ${space.slug}/${app.slug} has no release yet: once this draft works, app_deploy releases it as the first version at ${
-      appUrl(space, app, ctx.env)
-    }, the address to hand the person, not this draft's link.`
-  let follows =
-    `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link does not expire: it opens until it is revoked (app_preview with revoke: true) or the draft is discarded, and app_preview again gives the same one. Anyone holding it can open it, so hand it only to whom it is for. Each draft of the app has its own link and branch; discarding the draft ends both.${first}`
-  if (!browser) {
-    return {
-      text:
-        `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with screenshot: true renders it in a browser.`,
-      space,
-      value,
-    }
-  }
-  let shot = await rendering(
-    ctx,
-    space,
-    app,
-    {
-      url,
-      view,
-      steps,
-      screenshot,
-      scroll: !steps.length,
-    },
-    false,
-    beside,
-  )
-  Object.assign(value, shot.diagnostics, { cost: shot.cost })
-  return {
-    text: shot.said(
-      `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with released: true opens the released app.`,
-    ),
-    space,
-    value,
-    images: shot.images,
-  }
-}
 
 let directoryAt = (env: Env) =>
   directory(bound(env.DIRECTORY, directoryPart.fetch, env), {

@@ -183,6 +183,7 @@
     "./app-copies": "./app-copies.ts",
     "./app-release": "./app-release.ts",
     "./app-test-tool": "./app-test-tool.ts",
+    "./app-preview-tool": "./app-preview-tool.ts",
     "./app-files-tool": "./app-files-tool.ts",
     "./file-read": "./file-read.ts",
     "./app-list-tool": "./app-list-tool.ts",

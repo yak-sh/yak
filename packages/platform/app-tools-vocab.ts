@@ -44,7 +44,7 @@ let values = {
 export let fileInputs: Record<string, unknown> = raw.$defs.app_files.input
 
 /** App tools, with their shared limits and examples in the descriptions. */
-export let appDeclarations: VocabDoc[] = [{
+export let docs: VocabDoc[] = [{
   ...raw,
   $defs: Object.fromEntries(
     Object.entries((raw as VocabDoc).$defs!).map(
@@ -60,43 +60,6 @@ export let appDeclarations: VocabDoc[] = [{
     ),
   ),
 }]
-
-/** App tools whose implementations need only portable host capabilities. */
-export let docs: VocabDoc[] = appDeclarations.map((doc) => ({
-  ...doc,
-  $defs: Object.fromEntries(
-    Object.entries(doc.$defs!).filter(([name]) =>
-      [
-        'app_delete',
-        'app_deploy',
-        'app_erase',
-        'app_errors',
-        'app_files',
-        'app_install',
-        'app_list',
-        'app_new',
-        'app_publish',
-        'app_published',
-        'app_rate',
-        'app_restore',
-        'app_rollback',
-        'app_set',
-        'app_test',
-        'app_unpublish',
-        'app_update',
-        'app_versions',
-        'attachment_read',
-        'gallery_code_review',
-        'gallery_feature',
-        'gallery_review',
-        'gallery_search',
-        'sandbox_ship',
-        'store_restore',
-      ]
-        .includes(name)
-    ),
-  ),
-}))
 
 let ids = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
