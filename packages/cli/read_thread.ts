@@ -128,7 +128,10 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * `ready`, and kept for the reader's life. Each worker owns one read at a time. A read
  * cancelled while it runs is rejected at once and its answer dropped when it
  * comes; only one still running `grace` ms after its caller left and its
- * worker began it (a runaway query) ends its worker, so it cannot hold a lane for good. A read still
+ * worker began it (a runaway query) ends its worker, so it cannot hold a lane for good.
+ * Its caller leaves by the read's own `signal` or its asker's. Once the host is
+ * stopping (`ending`), that grace is `brief`: the writes it admitted wait for
+ * these lanes, against its supervisor's stop timeout. A read still
  * running when its own time passes `slow` ms is told to whoever `overrun` was
  * given, once, with its masked query and who asked it (@yaks/graph/asker,
  * taken when the read was asked). Exceeding the time budget alone is a
@@ -147,6 +150,7 @@ export let readThread = (
   config: string,
   {
     grace = 10_000,
+    brief = 1_000,
     slow = 10_000,
     draw = 5_000,
     timer = later,
@@ -157,6 +161,8 @@ export let readThread = (
     observe = watchWait,
   }: {
     grace?: number
+    /** `grace` once the host is stopping */
+    brief?: number
     slow?: number
     /** ms an answer waits to have its prose drawn before it is given undrawn */
     draw?: number
@@ -175,6 +181,9 @@ export let readThread = (
   close: () => Promise<void>
   /** where a read that runs past `slow` is told, with who asked it */
   overrun: (tell: Overrun) => void
+  /** the host is stopping: reads go on, and one nobody waits for gives up its
+   * worker after `brief` */
+  ending: () => void
 } => {
   type Job = {
     id: number
@@ -385,12 +394,14 @@ export let readThread = (
     lane.unwatch?.()
   }
   // A read its caller left that still runs `grace` ms on ends its worker.
-  let overdue = (lane: Lane, job: Job) =>
-    void (lane.overdue = timer(() => {
+  let overdue = (lane: Lane, job: Job) => {
+    lane.overdue?.()
+    lane.overdue = timer(() => {
       if (lane.job !== job || lane.activity.completed(job.id)) return
       stop(lane)
       drain()
-    }, grace))
+    }, grace)
+  }
   // A read's clocks start once its worker has: `slow` for its report, and
   // `grace` for one its caller already left.
   let begin = (lane: Lane, job: Job) => {
@@ -426,12 +437,15 @@ export let readThread = (
       return Promise.reject(new Error(shut('the reader is closed', call)))
     }
     let { signal, ...opts } = ('opts' in call ? call.opts : undefined) ?? {}
-    if (signal?.aborted) return Promise.reject(signal.reason)
+    let by = asker()
+    let signals = [signal, by?.signal].filter((s) => s != undefined)
+    let left = () => signals.find((s) => s.aborted)
+    if (left()) return Promise.reject(left()!.reason)
     return new Promise((resolve, reject) => {
       let cancel = () => {
         waiting = waiting.filter((j) => j !== job)
         job.off()
-        reject(signal!.reason)
+        reject(left()!.reason)
         let lane = [...lanes].find((l) => l.job === job)
         if (!lane) return
         job.dropped = true
@@ -443,11 +457,14 @@ export let readThread = (
         resolve,
         reject,
         trace: context(),
-        asker: asker(),
-        off: () => signal?.removeEventListener('abort', cancel),
+        asker: by,
+        off: () =>
+          signals.forEach((s) => s.removeEventListener('abort', cancel)),
         first,
       }
-      signal?.addEventListener('abort', cancel, { once: true })
+      signals.forEach((s) =>
+        s.addEventListener('abort', cancel, { once: true })
+      )
       // A read asked first waits only behind others asked first, in order.
       let at = first ? waiting.findIndex((j) => !j.first) : -1
       if (at < 0) waiting.push(job)
@@ -553,6 +570,13 @@ export let readThread = (
         [1, 2].map(() => ask({ op: 'read', query: parse('.limit=1') })),
       ).then(() => {}),
     overrun: (tell) => void (told = tell),
+    ending: () => {
+      grace = Math.min(grace, brief)
+      for (let lane of lanes) {
+        let { job } = lane
+        if (job?.dropped && job.sent != undefined) overdue(lane, job)
+      }
+    },
     close: () => {
       closed = true
       let jobs = [

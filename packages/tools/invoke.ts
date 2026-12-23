@@ -81,7 +81,9 @@ export let heard = async (
   }
 }
 
-/** Invoke once, letting the owner retain the answer or return it in memory. */
+/** Invoke once, letting the owner retain the answer or return it in memory.
+ * Once `cut` aborts, what the tool is reading is let go and the call ends
+ * interrupted, so only a call to a read-only tool is given one. */
 export let invoke = async (
   call: Bundle,
   tool: NamedTool,
@@ -89,6 +91,7 @@ export let invoke = async (
   opts: Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'>,
   land: Land,
   defer = false,
+  cut?: AbortSignal,
 ): Promise<Bundle[]> => {
   let id = call.entity.eid
   let host = opts.host ?? g
@@ -151,7 +154,11 @@ export let invoke = async (
     }
     // What the tool starts answers it, and the session that called it.
     let made = await asking(
-      { door: tool.name, ...actor?.via && { session: actor.via } },
+      {
+        door: tool.name,
+        ...actor?.via && { session: actor.via },
+        ...cut && { signal: cut },
+      },
       () => tool.run(called, host),
     )
     if (!tool.applied) made = signed(made, actor)
@@ -199,15 +206,21 @@ export let invoke = async (
     }
   } catch (error) {
     if (defer && error instanceof Busy) throw error
+    let ended = cut?.aborted && error === cut.reason
+      ? new Interrupted(
+        'interrupted: the server stopped before this read finished',
+        'signal',
+      )
+      : error
     // This catches both the tool's own throw and a rejection of what it
     // returned: a transaction the graph refuses is this call's failure,
     // rather than a call left claimed with nothing recorded about it.
-    let made = await faulted(error)
+    let made = await faulted(ended)
     answered = await land(
       made,
-      error instanceof Interrupted ? 'interrupted' : 'failed',
+      ended instanceof Interrupted ? 'interrupted' : 'failed',
       undefined,
-      error instanceof Interrupted ? error.code : undefined,
+      ended instanceof Interrupted ? ended.code : undefined,
     )
   }
   return answered

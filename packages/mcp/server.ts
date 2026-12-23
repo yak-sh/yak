@@ -147,8 +147,9 @@ export type Options = {
    * (@yaks/api `reads`) */
   reading?: () => void
   /** aborted when a stopping server's grace is up (@yaks/api `cutOf`): a
-   * write still reading its reply is answered without it, and a call whose
-   * tool is still running with where its answer will be kept */
+   * write still reading its reply is answered without it, a call whose tool
+   * is still running with where its answer will be kept, and what a read-only
+   * tool is reading is let go */
   cut?: AbortSignal
   /** who is calling — every write this server makes is signed with this actor:
    * `by` the identity it acts for, `via` the run it came through (default:
@@ -775,8 +776,9 @@ export let server = (
       })
       if (t.readOnly) opts.reading?.()
       else await admitted.ensure()
-      let landed =
-        await (t.readOnly ? admitted.read() : admitted.call({ cut: opts.cut }))
+      let landed = await (t.readOnly ? admitted.read : admitted.call)({
+        cut: opts.cut,
+      })
       let answer = answerOf(landed, id)
       if (opts.readable) answer = await opts.readable(answer)
       // A call a stopping server let go of, still running, answered where

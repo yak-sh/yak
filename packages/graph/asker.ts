@@ -1,8 +1,9 @@
 // Who a piece of work answers: the door it came through and, where the door
 // knows, the session or page that sent it. A door says it once, where its
 // work begins (`asking`), and whatever that work starts deep inside, such as a
-// read on another thread, takes it (`asker`) so a failure names its sender.
-// Nothing reads it to decide how to answer.
+// read on another thread, takes it (`asker`) so a failure names its sender and
+// a read nobody waits for any more is let go. Nothing reads it to decide how to
+// answer.
 
 /** The door work came through (a route such as `/query`, `/ws`, a tool's
  * name) and the session or page that sent it, where known. */
@@ -12,6 +13,10 @@ export type Asker = {
   session?: string
   /** the path of the page that sent it */
   page?: string
+  /** aborted once nobody waits for what this work reads. A reader on another
+   * thread lets its reads go then, as for a read's own `signal`; only work
+   * that writes nothing is given one. */
+  signal?: AbortSignal
 }
 
 /** A host's task-local carrier, such as an `AsyncLocalStorage`. */

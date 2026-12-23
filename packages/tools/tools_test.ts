@@ -433,6 +433,43 @@ test('a cut call still running is let go, and keeps its answer on the call', asy
   assertEquals((result.content as Comp).body, 'copied')
 })
 
+test('a cut read lets go of what its tool is reading, and is no defect', async () => {
+  let vocab = words()
+  let g = graph({
+    vocab,
+    storage: ram(vocab, { computed: executionComputed }),
+  })
+  let cut = new AbortController()
+  let reports: unknown[] = []
+  let lent: (AbortSignal | undefined)[] = []
+  let slow: Tool = {
+    ...echo,
+    readOnly: true,
+    run: () => {
+      let signal = asker()?.signal
+      lent.push(signal)
+      return new Promise((_, no) =>
+        signal!.addEventListener('abort', () => no(signal!.reason))
+      )
+    },
+  }
+  let r = runner(g, {
+    tools: [slow],
+    report: (error) => void reports.push(error),
+  })
+  let asked = called('example_echo', { value: 'hi' })
+  let reading = r.admit(asked)!.read({ cut: cut.signal })
+  await until(() => lent.length)
+  cut.abort()
+  let landed = await reading
+  assertEquals(lent, [cut.signal])
+  assertEquals(
+    worded(answerOf(landed, asked.entity.eid)).includes('the server stopped'),
+    true,
+  )
+  assertEquals(reports, [])
+})
+
 test('a rehearsal keeps its answer in the call graph', async () => {
   let { g } = world()
   let host = {

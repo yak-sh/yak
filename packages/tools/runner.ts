@@ -251,7 +251,9 @@ export type Invocation = {
    * ({@link pending}), and where its answer will be kept; the tool runs on,
    * and a host that closes first ends it as interrupted. */
   call: (o?: { cut?: AbortSignal }) => Promise<Bundle[]>
-  read: () => Promise<Bundle[]>
+  /** Run a read-only tool unrecorded. Once `cut` aborts, what it is reading is
+   * let go, so it holds no reader that an admitted write waits for. */
+  read: (o?: { cut?: AbortSignal }) => Promise<Bundle[]>
 }
 
 /** A live runner: the rules a sweep queries, and the functions a caller
@@ -697,6 +699,8 @@ export let runner = (g: Graph, opts: Opts): Runner => {
           return out
         },
         !!defer,
+        // A recorded call's tool runs on past the cut (`born`).
+        unrecorded ? cut : undefined,
       )
     } catch (error) {
       if (!defer || !(error instanceof Busy)) throw error
@@ -824,11 +828,15 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     let batches = new Set(asked.map((t) => stood.get(t)!))
     return Promise.all(batches).then((all) => all.flat())
   }
-  let read = async (asked: Bundle, tool = toolOf(asked)) => {
+  let read = async (
+    asked: Bundle,
+    tool = toolOf(asked),
+    cut?: AbortSignal,
+  ) => {
     if (!tool?.readOnly) {
       throw new CallError('read', 'a read needs a read-only tool')
     }
-    return await execute(asked, tool, false, true)
+    return await execute(asked, tool, false, true, cut)
   }
 
   return {
@@ -842,7 +850,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
         tool,
         ensure: () => ensure([catalog().get(tool.name) ?? tool]),
         call: (o) => born(asked, tool, o?.cut),
-        read: () => read(asked, tool),
+        read: (o) => read(asked, tool, o?.cut),
       }
     },
     get tools() {
@@ -857,7 +865,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     ensure: (names) =>
       ensure(catalog().list().filter((t) => !names || names.includes(t.name))),
     // A direct read has no stored lifecycle and owes no write reply.
-    read,
+    read: (asked) => read(asked),
     // Recorded work is written claimed before the tool runs.
     call: async (asked) => {
       if (!asked.call) throw new CallError('call', 'a call needs a call')

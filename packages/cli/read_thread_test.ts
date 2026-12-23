@@ -240,6 +240,56 @@ test('a cancelled read past its grace gives up its worker', async () => {
   }
 })
 
+// A stopping web waits for its admitted writes, whose reads queue behind these
+// lanes. Reads nobody waits for, cancelled before the stop or let go with the
+// tool that asked them, give their workers up soon after.
+test('a stopping reader soon frees the lanes of reads let go', async () => {
+  let { workers, restore } = fakes()
+  let timers = new Set<{ fn: () => void; ms: number }>()
+  let reader = readThread('unused.json', {
+    brief: 7,
+    grace: 11,
+    timer: (fn, ms) => {
+      let t = { fn, ms }
+      timers.add(t)
+      return () => void timers.delete(t)
+    },
+  })
+  let due = (ms: number) => [...timers].filter((t) => t.ms == ms)
+  try {
+    let hungUp = abandoned(reader, '.runaway')
+    let cut = new AbortController()
+    let tool = assertRejects(
+      () =>
+        Promise.resolve(
+          asking(
+            { door: 'graph_query', signal: cut.signal },
+            () => reader.read('.slow'),
+          ),
+        ),
+      DOMException,
+      'aborted',
+    )
+    let write = reader.read('.write')
+    hungUp.abort()
+    await hungUp.refused
+    assertEquals([due(11).length, due(7).length], [1, 0])
+    reader.ending()
+    assertEquals([due(11).length, due(7).length], [0, 1])
+    cut.abort()
+    await tool
+    assertEquals(due(7).length, 2)
+    for (let { fn } of due(7)) fn()
+    assertEquals(workers.slice(0, 2).map((w) => w.ended), [true, true])
+    assertEquals(workers[2].jobs.at(-1)?.query, '.write')
+    workers[2].answer()
+    assertEquals(await write, [])
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
 // Drawing an answer's prose only makes it easier to read: past its time the
 // answer is given as stored, and the lane it held is let go like any read
 // whose caller left.

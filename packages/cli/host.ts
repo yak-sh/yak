@@ -326,6 +326,8 @@ export type ComposeOpts = {
     close?: () => void | Promise<void>
     /** where the reader tells of a read that runs on, and who asked it */
     overrun?: (tell: Overrun) => void
+    /** told as this host starts to stop ({@link Host.stopping}) */
+    ending?: () => void
   }
   /** what the host carries as {@link Host.grace} */
   grace?: number
@@ -475,6 +477,9 @@ let composed = async (
   // it (a model call, a tool, a subscription) rejects with that very reason,
   // which is this host's own doing and never a failure, wherever it is caught.
   let stopping = new AbortController()
+  stopping.signal.addEventListener('abort', () => opts.reader?.ending?.(), {
+    once: true,
+  })
   let told = reporter(
     opts.readOnly ? {} : config,
     { via: selfEid() },
