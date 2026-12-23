@@ -183,7 +183,12 @@ apex CNAME and re-attach the custom domain from
 `~/.yak/backups/printbound/workers-domains-20261110.json`
 (`wrangler deploy -c wrangler.web.toml` in bindery, or the Workers domains API
 with that service and hostname). Both old Workers, both D1s and the R2 bucket
-keep running only as that rollback, for T-152787.
+are kept only as that rollback. The payments Worker's cron has been off since
+2026-12-23 (T-9521): it retried 12 old alerts every 30 minutes with no way to
+send them. A rollback that takes orders sets the cron in bindery's
+`wrangler.toml` again and first gives its alerts a transport, since they go by
+email and `EMAIL_SENDING_ENABLED` is off. The live shop's failures go to its
+space's tracker, which hands each one to the PrintBound Operator.
 
 ## Import contracts
 
