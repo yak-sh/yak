@@ -142,7 +142,9 @@ export let runners = (
     (at, id) =>
       after(at, (found) =>
         after(
-          tx.read(line`.${SESSION}.id=${id} .fields=entity.eid`),
+          // No components: storage reads whole rows whatever `.fields` says,
+          // and a whole session computes its status from its transcript.
+          tx.read(line`.${SESSION}.id=${id} .fields=entity.eid`, undefined, []),
           ([b]) => b ? new Map([...found, [id, b.entity.eid]]) : found,
         )),
     new Map(),
