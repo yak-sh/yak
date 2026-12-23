@@ -68,7 +68,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { ask, remade, type Remake } from './remake.ts'
 import { backoff, reporting } from './wake.ts'
-import { jobs as platformJobs, worked } from './jobs.ts'
+import { job as platformJob, worked } from './jobs.ts'
 import { drawn, fenced, unfenced } from './versions.ts'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -652,11 +652,15 @@ test('the directory asks the kernel for a remake, and again when it could not an
   // The directory's own bindings, which reach no compiler.
   let run = async (job: Site['job']) => {
     let [row] = await rows()
-    await platformJobs.remake({
-      ...s.env,
-      ESBUILD: undefined,
-      SITE: { fetch: () => Promise.reject(Error('unused')), job },
-    }, row as Parameters<typeof platformJobs.remake>[1])
+    await platformJob(
+      {
+        ...s.env,
+        ESBUILD: undefined,
+        SITE: { fetch: () => Promise.reject(Error('unused')), job },
+      },
+      'remake',
+      row as Parameters<typeof platformJob>[2],
+    )
   }
   let kernel: Site['job'] = async (name, asked) =>
     structuredClone(await worked(s.env, name, structuredClone(asked)))

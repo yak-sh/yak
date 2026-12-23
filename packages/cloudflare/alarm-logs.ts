@@ -17,17 +17,20 @@ export type Mark = {
   phase: 'start' | 'end'
 }
 
+/** Run a job between its start and end marks. Each carries `about`, the ids
+ * that say what the job ran for. */
 export let marked = async <T>(
   job: string,
   run: () => T | Promise<T>,
   log: (mark: Mark) => void = console.log,
+  about: Record<string, string> = {},
 ): Promise<T> => {
   let mark = String(crypto.randomUUID())
-  log({ message: MARK, job, mark, phase: 'start' })
+  log({ ...about, message: MARK, job, mark, phase: 'start' })
   try {
     return await run()
   } finally {
-    log({ message: MARK, job, mark, phase: 'end' })
+    log({ ...about, message: MARK, job, mark, phase: 'end' })
   }
 }
 

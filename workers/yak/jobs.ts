@@ -12,6 +12,7 @@ import { ledgerOf } from './visit.ts'
 // job's row, its retries and its report, and its alarm holds the call open, so
 // the compile still has an alarm's time.
 import type { Bound } from '@yaks/graph'
+import { marked } from '@yaks/cloudflare/alarm-logs'
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import type { Env } from './env.ts'
@@ -110,7 +111,7 @@ let inKernel = async (env: Env, name: Compiles, asked?: Remake) => {
   }
 }
 
-export let jobs: Record<string, Job> = {
+let jobs: Record<string, Job> = {
   // The trash sweep: abandonments with no person and unreferenced file pins.
   trash: (env, row) =>
     reporting(env, row, async (spent) => {
@@ -215,4 +216,17 @@ export let jobs: Record<string, Job> = {
       let { app, source, fence } = row.release_remake as Remake
       return inKernel(env, 'remake', { app, source, fence })
     }),
+}
+
+/** Run a platform job by name, marked in the logs with its row and, for a
+ * remake, its app: a reset isolate leaves the start mark, which says what was
+ * running. */
+export let job = (env: Env, name: string, row: Bound): Promise<undefined> => {
+  let run = () => jobs[name](env, row)
+  if (!env.CF_ALARM_LOGS_TOKEN) return run()
+  let { app } = props(row.release_remake)
+  return marked(name, run, console.log, {
+    row: row.entity.eid,
+    ...app ? { app: String(app) } : {},
+  })
 }

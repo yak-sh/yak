@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { alarmKills, MARK } from './alarm-logs.ts'
+import { alarmKills, MARK, marked } from './alarm-logs.ts'
 
 test('a killed alarm names only jobs still active in its own request', async () => {
   let request = (requestId: string) => ({ requestId, traceId: requestId })
@@ -49,4 +49,17 @@ test('a killed alarm names only jobs still active in its own request', async () 
     jobs: ['effects'],
     trace: 'killed',
   }])
+})
+
+test('both marks of a job say what it ran for, even when it fails', async () => {
+  let said: unknown[] = []
+  let failed = await marked(
+    'remake',
+    () => Promise.reject(new Error('no')),
+    ({ mark: _, ...rest }) => said.push(rest),
+    { row: 'r', app: 'a' },
+  ).catch((e) => e.message)
+  equal(failed, 'no')
+  let mark = { message: MARK, job: 'remake', row: 'r', app: 'a' }
+  equal(said, [{ ...mark, phase: 'start' }, { ...mark, phase: 'end' }])
 })

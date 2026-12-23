@@ -112,7 +112,7 @@ import {
   spoken,
 } from '@yaks/platform/lenses'
 import { sessionMove } from './session-move.ts'
-import { jobs } from './jobs.ts'
+import { job } from './jobs.ts'
 import { statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -2239,7 +2239,7 @@ export class Store extends Durable {
       ...this.#stored(this.#graph),
       // Only the directory keeps the platform's schedules and runs its jobs.
       ...meta
-        ? { job: (job: string, row: Bound) => jobs[job](env as Env, row) }
+        ? { job: (name: string, row: Bound) => job(env as Env, name, row) }
         : {},
       get context() {
         return context()
