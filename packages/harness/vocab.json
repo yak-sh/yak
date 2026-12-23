@@ -1,5 +1,9 @@
 {
   "$id": "urn:uuid:2630b038-0912-4339-93e3-6e25d3b9a38c",
+  "nouns": {
+    "conversation": "Project conversations: start one, send to one, read it, list your recent ones, or read your inbox.",
+    "model": "Models this machine can reach: list them, pin the default, or compare small models on a trial."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

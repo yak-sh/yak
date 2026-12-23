@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:7a3e7e12-be9b-4b8e-b587-3c8b2a8023e7",
+  "nouns": {
+    "text": "Texts a person by phone."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

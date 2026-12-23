@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:f144dc01-40ae-4520-a926-0211ac38d229",
+  "nouns": {
+    "effect": "Effects that run after a write: check them, retry the failed ones, or drop them."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/fence": true

@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:0f442fa3-a2bb-450b-84b9-ab56aaabc147",
+  "nouns": {
+    "graph": "The graph: apply changes, query and show entities, read the schema, and read or restore trash."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

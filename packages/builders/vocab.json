@@ -1,5 +1,9 @@
 {
   "$id": "urn:uuid:dab058de-5bd9-4676-8690-d5dde0b763ec",
+  "nouns": {
+    "builder": "Builders: recipes that build an output with a model and tools, and choose among its takes.",
+    "step": "The steps a builder asks an agent to do: list them, or answer one."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

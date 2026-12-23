@@ -151,6 +151,7 @@ export let YAK: Opts = {
   nowhere: 'not signed in to yaks.app, and no graph on this machine: ' +
     '`yak auth yaks.app` signs you in, or `yak init` starts a graph here',
   more: table,
+  nouns: async (c) => (await import('./subcommands.ts')).nouns(c),
   elsewhere: async (c) => {
     let kept = await cached(c.host, c.state)
     return kept ? commands(kept) : undefined

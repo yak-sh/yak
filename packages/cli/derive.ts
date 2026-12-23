@@ -5,8 +5,8 @@ import type { CliFacet } from './host.ts'
 import type { VocabFacet } from '@yaks/host'
 import type { Declarations } from './declarations.ts'
 import { toolsIn } from '@yaks/vocab/tools'
-import { loadVocab } from '@yaks/vocab/runtime'
-import { declared, offered, toolName } from '@yaks/graph/vocab'
+import { loadVocab, nounsIn } from '@yaks/vocab/runtime'
+import { declared, graphDoc, offered, toolName } from '@yaks/graph/vocab'
 import { fields } from '@yaks/fts/fields'
 import { docsOf, selected } from '@yaks/host/documents'
 import { chosen, facetsOf } from '@yaks/host/config'
@@ -120,6 +120,7 @@ export let derive = async (
         ])
       ),
     ),
+    nouns: nounsIn([...docs, graphDoc]),
     pooled: !!vocab.comp('effect'),
   }
 }

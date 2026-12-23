@@ -16,6 +16,16 @@ import { prepare } from './prepare.ts'
 import type { Command, Ctx } from './run.ts'
 import { traceCommand } from './trace_control.ts'
 import { warm } from './warm.ts'
+import { nounsIn } from '@yaks/vocab/runtime'
+import cliDoc from './vocab.json' with { type: 'json' }
+
+/** The one-line description of each command group: the groups this program's
+ * own commands declare (./vocab.json), and the ones the graph a config names
+ * declares. */
+export let nouns = async (c: Ctx): Promise<Record<string, string>> => ({
+  ...nounsIn([cliDoc]),
+  ...c.config ? (await declarations(read(c.config), true)).nouns : {},
+})
 
 /** What a listing read before any graph was open: the config, its plugins'
  * words, and the terminal controls each plugin's `./cli` holds, beside the

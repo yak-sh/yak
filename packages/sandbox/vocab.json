@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:07824ad7-e2f0-422e-8d00-576ece48ef68",
+  "nouns": {
+    "sandbox": "Sandboxes: record one before it is provisioned, dispose of it, or restore it."
+  },
   "$defs": {
     "sandbox": {
       "$id": "urn:uuid:9e9953ea-5b63-46da-b069-0042bf703361",

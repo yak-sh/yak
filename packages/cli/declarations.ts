@@ -24,6 +24,7 @@ export type Declarations = {
   }[]
   tools: Declared[]
   owners: Record<string, string>
+  nouns: Record<string, string>
   pooled: boolean
 }
 let held = new Map<string, Promise<Declarations>>()

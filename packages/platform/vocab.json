@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:3968b0a4-3bd4-43cf-aace-75efee622215",
+  "nouns": {
+    "release": "An app's release directory, served on this machine as the store yaks.app keeps for it."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/fence": true

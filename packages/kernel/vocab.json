@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:23a698c6-89f3-4a64-95af-a04fa6a6db8f",
+  "nouns": {
+    "comment": "Comments on an entity, for small updates."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/id": true,

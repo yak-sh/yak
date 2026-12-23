@@ -259,6 +259,9 @@ export type VocabDoc = {
   $defs?: Record<string, PropSchema>
   /** the kinds this document declares, by name (./kinds.ts) */
   kinds?: Record<string, KindDecl>
+  /** the one-line description of each command group (noun) its tools are typed
+   * under, by noun (./nouns.ts) */
+  nouns?: Record<string, string>
   [k: string]: unknown
 }
 

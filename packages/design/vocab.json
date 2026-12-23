@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:68b721f5-b82c-4693-89e8-a0fc0b6aa772",
+  "nouns": {
+    "design": "Designs: propose one, or decide one."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/id": true,

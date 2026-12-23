@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:2ace10d9-9ade-461c-9827-dec055543084",
+  "nouns": {
+    "topic": "Topics, the named subjects a session reads: find one, make one, add to one, or read one."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/id": true,

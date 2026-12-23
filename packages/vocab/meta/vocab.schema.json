@@ -50,6 +50,12 @@
         "$ref": "#/$defs/entry"
       }
     },
+    "nouns": {
+      "type": "object",
+      "description": "The one-line description of each command group (noun) this document's tools are typed under, by noun: what the group is for. A page draws the group as this line and lists its verbs only on the group's own page.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
     "kinds": {
       "type": "object",
       "description": "The kinds this document declares, by name: each the components that make an entity that kind of thing, and what a whole one also carries",

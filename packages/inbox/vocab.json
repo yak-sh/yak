@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:a7a33d26-7181-4318-a9c5-db771bcc8c65",
+  "nouns": {
+    "inbox": "The inbox: start a conversation, list items, open a thread, or archive one."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

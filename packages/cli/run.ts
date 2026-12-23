@@ -95,6 +95,9 @@ export type Ctx = {
   /** The usage page: a table of commands per place they run, and why a list
    * is missing. */
   page: () => Promise<string>
+  /** The one-line description of each group this line's commands declare, by
+   * noun, where the program gives them (`Opts.nouns`). */
+  nouns?: () => Promise<Nouns>
 }
 
 /** A terminal an answer is painted on: how wide it is, and where its bytes go. */
@@ -181,6 +184,9 @@ export type Opts = {
   /** What to say where a line named no place and this machine keeps no graph,
    * and the host it fell to would not answer it (`aimed`'s `unplaced`). */
   nowhere?: string
+  /** The one-line description of each command group this program's commands
+   * declare, by noun. A group with none draws as `(no description)`. */
+  nouns?: (c: Ctx) => Promise<Nouns>
   /** A command for a first word nothing else claimed, and the words left
    * after its name. Nothing where the word is nobody's: it is then an unknown
    * word, and the error says so. */
@@ -347,7 +353,14 @@ let helpFor = async (
 
 /** One place commands run, and the commands it has there. A place with no
  * heading is the only one a program has. */
-export type Place = { heading?: string; tools: readonly Listed[] }
+export type Place = {
+  heading?: string
+  tools: readonly Listed[]
+  nouns?: Nouns
+}
+
+/** The one-line description of each command group (noun), by noun. */
+export type Nouns = Record<string, string>
 
 // A row of the listing: a noun and its verbs, or one command and its title.
 type Row = { name: string; verbs?: string[]; title?: string }
@@ -368,18 +381,22 @@ let rowsOf = (tools: readonly Listed[]): Row[] => {
   return [...rows.values()]
 }
 
-// A noun's verbs in `room` columns: all of them, or as many as fit before
-// ` … (N)`, where N is how many there are.
-let verbsIn = (verbs: string[], room: number): string => {
-  let all = verbs.join(', ')
-  if (all.length <= room) return all
-  let tail = ` … (${verbs.length})`
-  let kept: string[] = []
-  for (let v of verbs) {
-    if ([...kept, v].join(', ').length + tail.length > room) break
-    kept.push(v)
-  }
-  return (kept.join(', ') + tail).trimStart()
+// A group's line: its description, or a plain marker where no place has one.
+let described = (noun: string, groups: Nouns = {}): string =>
+  Object.hasOwn(groups, noun) ? groups[noun] : '(no description)'
+
+// A group's first line on its own page: its word, then its description wrapped
+// to `columns`, continued under the description's own start.
+let groupHead = (
+  word: string,
+  opts: { columns?: number; nouns?: Nouns },
+): string => {
+  let lead = ' '.repeat(word.length + 2)
+  return `${word}  ${
+    wrap(described(word, opts.nouns), opts.columns ?? 80, lead).slice(
+      lead.length,
+    )
+  }`.trimEnd()
 }
 
 let cut = (text: string, room: number): string =>
@@ -389,14 +406,13 @@ let cut = (text: string, room: number): string =>
 
 /**
  * Every command as a table that fits `columns`, a block per place: one row
- * per noun, its verbs joined by `, ` and cut with ` … (N)` where they would
- * pass the width, and one row per single-word command, with its title. It
- * closes with where a command's own arguments and the global options are
- * shown.
+ * per noun, drawn as its one-line description, and one row per single-word
+ * command, with its title. It closes with where a command's own arguments and
+ * the global options are shown.
  *
  * ```ts
- * usage([{ tools: [{ noun: 'task', verb: 'new' }, { noun: 'task', verb: 'list' }] }])
- *   .split('\n')[0] // '  task  new, list'
+ * usage([{ tools: [{ noun: 'task', verb: 'new' }, { noun: 'task', verb: 'list' }], nouns: { task: 'Tasks' } }])
+ *   .split('\n')[0] // '  task  Tasks'
  * ```
  */
 export let usage = (
@@ -414,10 +430,11 @@ export let usage = (
     [`${program} <command> --help`, "a command's arguments and options"],
     [`${program} help --global`, 'the options every command takes'],
   ]
-  let drawn = (r: Row): string => {
+  let drawn = (r: Row, groups: Nouns): string => {
     let lead = `  ${r.name.padEnd(wide)}  `
     let room = width - lead.length
-    return (lead + (r.verbs ? verbsIn(r.verbs, room) : cut(r.title!, room)))
+    return (lead +
+      (r.verbs ? cut(described(r.name, groups), room) : cut(r.title!, room)))
       .trimEnd()
   }
   return [
@@ -425,7 +442,7 @@ export let usage = (
     ...tables.flatMap((t, i) => [
       ...(i ? [''] : []),
       ...(t.heading ? [t.heading] : []),
-      ...t.rows.map(drawn),
+      ...t.rows.map((r) => drawn(r, t.nouns ?? {})),
     ]),
     '',
     ...closing.map(([line, what]) =>
@@ -435,20 +452,31 @@ export let usage = (
 }
 
 /**
- * One noun's own page, what `yak graph` and `yak graph --help` print: the
- * word, then a row per verb in two columns. The left is the verb and its
- * positional arguments, padded to the widest; the right is the verb's title,
- * wrapped to `columns` and continued under its own start. Options are left to
- * each verb's `--help`, which the last line says. Nothing where no tool here
- * is typed under that word.
+ * One noun's own page, what `yak help graph` and `yak graph --help` print: the
+ * word and its description, then a row per verb in two columns. The left is
+ * the verb and its positional arguments, padded to the widest; the right is
+ * the verb's title, wrapped to `columns` and continued under its own start.
+ * Options are left to each verb's `--help`, which the last line says. With
+ * `verbs` false, the word and its description, and where its verbs are: what
+ * a bare `yak graph` prints. Nothing where no tool here is typed under that
+ * word.
  */
 export let nounUsage = (
   tools: readonly Listed[],
   word: string,
-  opts: { columns?: number; name?: string } = {},
+  opts: { columns?: number; name?: string; nouns?: Nouns; verbs?: boolean } =
+    {},
 ): string | undefined => {
   let said = nouns(tools).find(([noun]) => noun && noun == word)
   if (!said) return undefined
+  let head = groupHead(word, opts)
+  if (opts.verbs === false) {
+    return [
+      head,
+      '',
+      `\`${opts.name ?? 'yak'} ${word} --help\` lists its verbs`,
+    ].join('\n')
+  }
   let rows = said[1].map((t) => ({
     text: `${t.verb} ${sketch(t, [], true)}`.trimEnd(),
     title: titleOf(t),
@@ -456,7 +484,7 @@ export let nounUsage = (
   let wide = Math.max(0, ...rows.map((r) => r.text.length))
   let lead = ' '.repeat(wide + 4)
   return [
-    word,
+    head,
     ...rows.map(({ text, title }) =>
       `  ${text.padEnd(wide)}  ${
         wrap(title, opts.columns ?? 80, lead).slice(lead.length)
@@ -867,14 +895,20 @@ export let cli = async (
           far: await opts.elsewhere?.(c),
         }
       },
+      nouns: async () => (opts.nouns ? await opts.nouns(c) : {}),
       page: async () => {
         let program = opts.name ?? 'yak'
         let { here, far } = await c.held()
         let who = far && await opts.account?.(c).catch(() => undefined)
         let path = config && tilde(config, env)
+        let groups = (await c.nouns?.()) ?? {}
         let places: Place[] = opts.elsewhere
           ? [
-            { heading: path ? `This box (${path})` : 'This box', tools: here },
+            {
+              heading: path ? `This box (${path})` : 'This box',
+              tools: here,
+              nouns: groups,
+            },
             {
               heading: `${host} (${
                 far
@@ -882,9 +916,10 @@ export let cli = async (
                   : `not signed in: ${program} auth ${host}`
               })`,
               tools: far ?? [],
+              nouns: groups,
             },
           ]
-          : [{ tools: here }]
+          : [{ tools: here, nouns: groups }]
         let reason = why
           ? lost(why)
           : unplaced && opts.elsewhere && !far
@@ -929,10 +964,13 @@ export let cli = async (
     // Asked only for a line nothing matched: a list that costs a round trip
     // is not fetched for a command already in hand.
     let known: Command[] = found ? [] : await c.all()
+    let groups = found ? {} : ((await c.nouns?.()) ?? {})
     let page = !found
       ? nounUsage(known, rest[0], {
         columns: c.tty?.columns,
         name: opts.name,
+        nouns: groups,
+        verbs: help || rest.length > 1,
       })
       : undefined
     if (!found && !page) {
@@ -972,6 +1010,8 @@ export let cli = async (
           ? nounUsage([...tools, ...theirs.list], rest[0], {
             columns: c.tty?.columns,
             name: opts.name,
+            nouns: groups,
+            verbs: help,
           })
           : undefined
         if (!found && !page) {
@@ -1131,6 +1171,7 @@ export let helpTool = (opts: Opts = {}): Command => ({
     let page = nounUsage(all, words[0], {
       columns: c.tty?.columns,
       name: opts.name,
+      nouns: (await c.nouns?.()) ?? {},
     })
     if (!page) throw new Usage(noCommand(words[0], all, opts.name))
     if (words.length > 1) throw new Usage(noVerb(words[0], words[1], all, page))

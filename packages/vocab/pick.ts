@@ -81,6 +81,7 @@ export let pick = (
     ...(doc.$id ? { $id: doc.$id } : {}),
     ...(doc.$vocabulary ? { $vocabulary: doc.$vocabulary } : {}),
     ...(doc.label ? { label: doc.label } : {}),
+    ...(doc.nouns ? { nouns: doc.nouns } : {}),
     ...(title ? { title } : {}),
     $defs: Object.fromEntries(names.map((n) => [n, $defs![n]])),
     ...(kinds ? { kinds } : {}),

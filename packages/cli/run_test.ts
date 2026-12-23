@@ -260,7 +260,11 @@ test('a flat name is typed as two words, and still answers to itself', () => {
     ['app', 2],
     ['gallery', 1],
   ])
-  assert(nounUsage(tools, 'app')!.startsWith('app\n  list'))
+  assert(
+    nounUsage(tools, 'app', { nouns: { app: 'Apps' } })!.startsWith(
+      'app  Apps\n  list',
+    ),
+  )
 })
 
 test('a tool that said one word answers to that word, and eats one', () => {
@@ -668,15 +672,22 @@ test('an unknown first word names the nearest commands', async () => {
 })
 
 test('an unknown verb names the nearest of its noun’s, then the noun’s table', async () => {
-  assertEquals(await ran(verbs, ['session', 'lst']), 2)
+  let groups = () =>
+    Promise.resolve({ session: 'Sessions: start one, list them.' })
+  assertEquals(await ran(verbs, ['session', 'lst'], { nouns: groups }), 2)
   let [first, blank, ...table] = printed[0].split('\n')
   assertEquals(
     [first, blank],
     ['yak: session has no verb called lst. Did you mean: list?', ''],
   )
-  assertEquals(table[0], 'session')
+  assertEquals(table[0], 'session  Sessions: start one, list them.')
   assert(table[1].includes('list sessions'), table[1])
-  assertEquals(await ran([...verbs, helpTool()], ['help', 'session', 'nw']), 2)
+  assertEquals(
+    await ran([...verbs, helpTool()], ['help', 'session', 'nw'], {
+      nouns: groups,
+    }),
+    2,
+  )
   assert(printed[0].includes('no verb called nw. Did you mean: new?'))
 })
 
@@ -724,8 +735,8 @@ let tiered: Command[] = [
 
 test('a usage page is one row per noun and per single command', () => {
   assertEquals(
-    usage([{ tools: tiered }]),
-    '  search  Search\n  graph   apply, query' + TAIL,
+    usage([{ tools: tiered, nouns: { graph: 'The graph.' } }]),
+    '  search  Search\n  graph   The graph.' + TAIL,
   )
 })
 
@@ -746,15 +757,30 @@ let many: Command[] = Array.from({ length: 200 }, (_, i) => {
 test('200 tools list in under 70 lines, none over the width', () => {
   for (let columns of [80, 100, 60]) {
     let page = usage([
-      { heading: 'This box (~/.yak/yak.json)', tools: tiered },
-      { heading: 'yaks.app (signed in as a@b.test)', tools: many },
+      {
+        heading: 'This box (~/.yak/yak.json)',
+        tools: tiered,
+        nouns: { graph: 'The graph.' },
+      },
+      {
+        heading: 'yaks.app (signed in as a@b.test)',
+        tools: many,
+        nouns: Object.fromEntries(
+          Array.from(
+            { length: 25 },
+            (_, i) => [`noun${i}`, `Noun ${i}, its verbs on its own page.`],
+          ),
+        ),
+      },
     ], { columns }).split('\n')
     assert(page.length < 70, `${page.length} lines`)
     assertEquals(page.filter((l) => l.length > columns), [])
     // Every noun is one row, cut with how many verbs it has.
     assertEquals(page.filter((l) => /^ {2}noun\d+ /.test(l)).length, 25)
     assert(
-      page.some((l) => /^ {2}noun0 +verb_number_0, .* … \(8\)$/.test(l)),
+      page.some((l) =>
+        /^ {2}noun0 +Noun 0, its verbs on its own page[.]$/.test(l)
+      ),
       page.join('\n'),
     )
     assert(page.includes('yaks.app (signed in as a@b.test)'))
@@ -795,7 +821,8 @@ test('yak lists the host from the list on disk, and never asks for it', async ()
   assert(page.endsWith(TAIL), page)
 })
 
-let graphPage = 'graph\n  apply  Apply\n  query  Query\n\n' +
+let graphBare = 'graph  The graph.\n\n`yak graph --help` lists its verbs'
+let graphPage = 'graph  The graph.\n  apply  Apply\n  query  Query\n\n' +
   "`yak graph <verb> --help` shows a verb's options"
 
 test('a noun’s page is two aligned columns that fit the terminal', () => {
@@ -839,16 +866,20 @@ test('a noun’s page is two aligned columns that fit the terminal', () => {
   )
 })
 
-test('a noun alone is a page of its verbs, by either door', async () => {
-  assertEquals(await ran(tiered, ['graph']), 0)
-  assertEquals(printed, [graphPage])
-  assertEquals(await ran([helpTool(), ...tiered], ['help', 'graph']), 0)
+test('a noun alone is its description, and its verbs are on its own page', async () => {
+  let nouns = () => Promise.resolve({ graph: 'The graph.' })
+  assertEquals(await ran(tiered, ['graph'], { nouns }), 0)
+  assertEquals(printed, [graphBare])
+  assertEquals(
+    await ran([helpTool(), ...tiered], ['help', 'graph'], { nouns }),
+    0,
+  )
   assertEquals(printed, [graphPage])
   // `yak graph --help` is the same line with the flag lifted off it.
-  assertEquals(await ran(tiered, ['graph', '--help']), 0)
+  assertEquals(await ran(tiered, ['graph', '--help'], { nouns }), 0)
   assertEquals(printed, [graphPage])
   // And a word nobody holds is still a usage error.
-  assertEquals(await ran(tiered, ['nonsense']), 2)
+  assertEquals(await ran(tiered, ['nonsense'], { nouns }), 2)
 })
 
 test('a known noun answers an unknown word before any app stray', async () => {
@@ -861,6 +892,7 @@ test('a known noun answers an unknown word before any app stray', async () => {
   for (let source of ['built-in', 'graph', 'host']) {
     let tools = source == 'built-in' ? [noun, ...appTools] : appTools
     let opts: Opts = {
+      nouns: () => Promise.resolve({ admin: 'The admin commands.' }),
       stray: appStray,
       more: (c) =>
         source == 'built-in' || source == 'host' && c.config ? [] : [noun],
@@ -869,11 +901,12 @@ test('a known noun answers an unknown word before any app stray', async () => {
     }
     assertEquals(await ran(tools, ['admin'], opts), 0)
     let page = printed.join('\n')
-    assert(page.includes('errors'), page)
+    assert(page.includes('The admin commands.'), page)
+    assert(!page.includes('errors'), page)
     assertEquals(await ran(tools, ['admin', 'about', '--as', 'admin'], opts), 2)
     let error = printed.join('\n')
     assert(error.includes('about'), error)
-    assert(error.includes(page), error)
+    assert(error.includes('admin  The admin commands.'), error)
     assertEquals(asked, [])
   }
 })

@@ -1,5 +1,8 @@
 {
   "$id": "urn:uuid:f4ee0edd-b151-4d8e-85bb-65094c519b67",
+  "nouns": {
+    "face": "Faces in photos: find and crop them, index and match them, name them, and forget what they show."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

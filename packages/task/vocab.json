@@ -1,5 +1,9 @@
 {
   "$id": "urn:uuid:5a9bfb85-c15f-4167-9de5-ffc8ef86a06c",
+  "nouns": {
+    "decision": "Decisions: ask the owner one, answer one, or record one you made.",
+    "task": "Tasks: create one, list them, or update one."
+  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/id": true,
