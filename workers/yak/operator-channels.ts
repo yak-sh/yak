@@ -23,7 +23,8 @@ import { tellWatch } from '@yaks/platform/operator-watches'
 import { topOf } from '@yaks/session'
 import { owns } from '@yaks/platform/operator-access'
 import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
-import { PROPOSAL_REVIEW } from './operator-proposal.ts'
+import { askedOf, PROPOSAL_REVIEW } from '@yaks/platform/operator-arrival'
+import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
 import { breakTask } from '@yaks/platform/task-rows'
 import { cancel } from '@yaks/wake'
@@ -50,6 +51,7 @@ import {
   attachedOf,
   type File,
   type FileSource,
+  keptOf,
 } from '@yaks/platform/operator-files'
 import { type Ctx, inApp } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -130,6 +132,7 @@ import {
   NEEDS,
   tellEvent,
 } from '@yaks/platform/operator-event'
+import type { Attempt } from '@yaks/effects'
 
 /** What a person reads when the Operator could not start on their request
  * for a reason that is not theirs to fix. */
@@ -383,6 +386,8 @@ export let fileText = async (env: Env, space: Space, file: File) => {
   return 'The original is kept, but this file format cannot be read. Ask the sender for a PDF, image, or text file.'
 }
 
+/** Save words for `operator_receive` to give to their conversation. The same
+ * `id` again saves nothing. */
 export let receive = async (
   store: Store,
   request: Request,
@@ -404,7 +409,7 @@ export let receive = async (
 ) => {
   let id = options.id ?? crypto.randomUUID()
   let [existing] = await store.g.get([id])
-  if (existing?.operator_request) {
+  if (askedOf(existing)) {
     if (options.also?.length) await store.g.apply(options.also)
     return id
   }
@@ -2204,10 +2209,16 @@ let TEXTED = new Set(['text', 'rcs', 'texted', 'signup', 'group'])
 // build. Its words already stand in the Builder; only its start is scheduled.
 let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
   if (request.channel != 'chat' || request.app || request.resume) return
+  // A request, from before words were saved as they arrive, is the older.
   let [first] = await g.read(
     line`.operator_request.channel=chat&!operator_request.app&!operator_request.resume&.order=created.at&.limit=1&.fields=operator_request,failed,build_slot`,
   )
-  if (!first || first.failed || part<Comp>(first, 'operator_request').session) {
+  if (!first) {
+    ;[first] = await g.read(
+      line`.operator_arrival.channel=chat&!operator_screen.app&!operator_arrival.resume&.order=created.at&.limit=1&.fields=operator_arrival,failed,build_slot`,
+    )
+  }
+  if (!first || first.failed || askedOf(first)?.session) {
     return
   }
   let slot = (row.build_slot ?? first.build_slot) as BuildSlot | undefined
@@ -2250,6 +2261,311 @@ export let handleChannels = (
       ]),
     ]
     return withheld.length ? { ...request, withheld } : request
+  }
+  // Words saved at their door, given to their conversation: an older request,
+  // or an item that arrived, whose session is kept in its input's commit.
+  let takeIn = async (
+    row: Bundle,
+    request: Request,
+    attempt?: Attempt,
+  ) => {
+    // A break is a task the Operator starts itself, one for each app, and a
+    // fixed bug takes up the task it stopped; a person's words go to their
+    // conversation with it.
+    let task = request.channel == 'error'
+      ? breakTask(request.app ?? row.entity.eid)
+      : request.channel == 'fixed'
+      ? request.task
+      : request.channel == HANDOFF
+      ? request.task ?? handoffTask(row.entity.eid)
+      : undefined
+    try {
+      let began = Date.now()
+      let dir = directoryOf(env.STORE)
+      // A shared room routes answers through its guest. Its newest words
+      // carry the speaker's identity, and guests can ask with guest tools.
+      let chat = chatPlatformOf(request)
+      let person = chat ? writerOf(request) : request.person
+      let access = request.channel == 'app'
+        ? {
+          space: await dir.at(request.space),
+          role: null,
+          administrative: false,
+          title: null,
+          email: null,
+          own: false,
+        }
+        : await dir.seat(
+          request.space,
+          person,
+          person == request.person && request.administrative === true,
+          { caller: true },
+        )
+      let { space } = access
+      let intake = [`at_seat;dur=${Date.now() - began}`]
+      if ((!space || space.trashed) && request.channel != HANDOFF) {
+        throw refuse('missing', 'That space is gone.')
+      }
+      if (!space || space.trashed) {
+        await g.apply([{
+          entity: { eid: derivedEid('operator-answer|' + row.entity.eid) },
+          failed: { reason: 'That space is gone.' },
+          operator_answer: {
+            request: row.entity.eid,
+            text: 'That space is gone.',
+          },
+        }], { trusted: true })
+        return
+      }
+      // A worker's words carry no person's authority, including a request
+      // queued by older code. Relay them without reading the owner's context
+      // or starting a turn that could use their tools.
+      if (request.channel == 'app' && space) {
+        let { told } = await import('./app-operator.ts')
+        await told(
+          operator.store,
+          request,
+          row.entity.eid,
+          String(part<Comp>(row, 'doc')?.body ?? ''),
+          await dir.owners(space),
+          (person) => operator.conversing({ person }, space),
+        )
+        return
+      }
+      if (row.operator_arrival) {
+        let sent = await attachedTo(g, [row.entity.eid])
+        request = {
+          ...request,
+          files: sent.get(row.entity.eid)?.map((f) => keptOf(space, f)),
+        }
+      }
+      let role = access.administrative ? 'owner' as const : access.role ?? null
+      if (request.channel == HANDOFF && role != 'owner') {
+        throw refuse('access', 'You no longer administer this space.')
+      }
+      let proposalReview = request.channel == PROPOSAL_REVIEW
+        ? request.about
+        : undefined
+      let contentApp = request.channel == CONTENT_CHAT
+        ? request.about
+        : proposalReview
+        ? String(request.context?.app ?? '')
+        : undefined
+      if (!role && !chat && !contentApp && !ANSWERING.has(request.channel)) {
+        throw refuse(
+          'access',
+          'Only a member can ask the operator.',
+        )
+      }
+      if (contentApp && !proposalReview) {
+        let { contentAccess } = await import('./operator-panel.ts')
+        if (!await contentAccess(env, space.eid, contentApp, person)) {
+          throw refuse(
+            'access',
+            'Your role in this app no longer opens its Operator.',
+          )
+        }
+      }
+      if (
+        !contentApp && role == 'owner' && !access.administrative &&
+        attempt?.defer
+      ) {
+        let wait = await buildSlot(env, g, row, request)
+        if (wait != null) return await attempt.defer(wait)
+      }
+      intake.push(`at_build_slot;dur=${Date.now() - began}`)
+      // What the model reads as it is goes to it as it is (operator.ts
+      // `shown`); the rest goes with the words read from it, kept on its
+      // attachment beside the words (@yaks/session `take`).
+      let attachments = async (request: Request) => {
+        if (!request.files?.length) return []
+        let shown = await operator.reads(
+          request.model,
+          request.provider,
+          { person: request.person, administrative: access.administrative },
+          space,
+        )
+        let files = await Promise.all(
+          request.files.map(async (file) =>
+            asIs(shown, file)
+              ? file
+              : { ...file, text: file.text ?? await fileText(env, space, file) }
+          ),
+        )
+        intake.push(`at_intake_files;dur=${Date.now() - began}`)
+        return files
+      }
+      let framed = async (request: Request) => {
+        let [marked, [subject], away] = await Promise.all([
+          request.group?.length ? heeded(request) : request,
+          request.about ? g.get([request.about]) : [],
+          awayFrom(env, space, request),
+        ])
+        let speaker = await speakerOf(
+          env,
+          space,
+          marked,
+          writerOf(marked) == person
+            ? {
+              role,
+              administrative: access.administrative,
+              title: access.title ?? null,
+            }
+            : undefined,
+        )
+        intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
+        return { marked, subject, speaker, away }
+      }
+      let [files, { marked, subject, speaker, away }] = await Promise.all([
+        attachments(request),
+        framed(request),
+      ])
+      request = marked
+      let framing = (TEXTED.has(request.channel) ||
+          LETTERED.has(request.channel)
+        ? await heardFirst(operator.store, [
+          request.address ?? '',
+        ])
+        : '') +
+        fromWhom(
+          speaker,
+          replyContext(row) + away +
+            (BY[request.channel]?.(request, row.entity.eid, subject) ?? ''),
+        )
+      let body = String(part<Comp>(row, 'doc')?.body ?? '')
+      let resume = await resumed(
+        operator.store,
+        request,
+        subject,
+        request.channel == 'fixed' && !task,
+      )
+      if (request.channel == 'fixed' && !task && !resume) {
+        throw refuse(
+          'missing',
+          'The conversation to take up again is missing.',
+        )
+      }
+      let starting = Date.now()
+      let { value: given, stages } = await timed(() =>
+        operator.ask(
+          {
+            person: request.person,
+            administrative: access.administrative,
+            withholds: row.withholds as Withholds | undefined,
+          },
+          space,
+          {
+            say: body,
+            ...request.channel == HANDOFF && request.task ? { task } : {},
+          },
+          {
+            ...person == request.person ? { seat: role } : {},
+            ...access.own && !access.administrative &&
+                person == request.person &&
+                (request.signup ||
+                  ['chat', 'email', 'text'].includes(request.channel)) &&
+                !request.app && !request.stepped && !request.rebuild
+              ? {
+                onboarding: { email: access.email ?? null },
+              }
+              : {},
+            request: row.entity.eid,
+            input: request.retry,
+            ...row.operator_arrival
+              ? {
+                beside: (session: string) => [{
+                  entity: row.entity,
+                  operator_arrival: { session },
+                }],
+              }
+              : {},
+            task,
+            session: derivedEid('operator-session|' + row.entity.eid),
+            ...request.resume &&
+                (request.channel == PAGE || request.channel == 'chat' ||
+                  contentApp)
+              ? {
+                resume: request.resume,
+                ...request.channel == PAGE && request.app
+                  ? { recordApp: request.app }
+                  : {},
+              }
+              : resume
+              ? { resume }
+              : {},
+            ...contentApp ? { contentApp, proposalReview } : {},
+            files,
+            channel: request.channel,
+            ...request.channel == 'signup' ? { signup: request.address } : {},
+            ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
+            ...unverifiedOf(request)
+              ? { unverified: unverifiedOf(request) }
+              : {},
+            framing,
+            from: FROM[request.channel]?.(request),
+            ...row.heard ? { heard: true } : {},
+            ...request.call ? { call: request.call } : {},
+            ...request.model ? { model: request.model } : {},
+            ...request.provider ? { provider: request.provider } : {},
+            // In a shared conversation, keep the input as its speaker's.
+            ...request.writer ? { by: request.writer } : {},
+            // Nobody asked for a break's fix, nor raised what another
+            // conversation did: the Operator did.
+            ...request.channel == HANDOFF
+              ? { by: request.from_space }
+              : SYSTEM_CHANNELS.has(request.channel)
+              ? { by: space.eid }
+              : {},
+          },
+        )
+      )
+      let stored = turnAt(row)
+      let turn = {
+        turn: row.entity.eid,
+        space: space.eid,
+        session: given.session,
+      }
+      let fork = request.channel == 'chat' &&
+        (request.threaded || request.resume)
+      recordTurn(
+        env,
+        turn,
+        {
+          phase: 'intake context',
+          at: began,
+          ms: starting - began,
+          stages: intake.join(', '),
+        },
+        {
+          phase: fork ? 'conversation admission' : 'session admission',
+          at: starting,
+          ms: Date.now() - starting,
+          ...stages ? { stages } : {},
+        },
+        ...Number.isFinite(stored)
+          ? [{
+            phase: 'wake queued turn',
+            at: stored,
+            ms: Math.max(0, began - stored),
+          }]
+          : [],
+      )
+      // Its answers are written as its turns end (operator.ts `answered`).
+      if (request.channel != HANDOFF && !row.operator_arrival) {
+        await g.apply([{
+          entity: row.entity,
+          operator_request: { ...request, session: given.session },
+        }], { trusted: true })
+      }
+    } catch (error) {
+      let failure = intakeFailure(row, request, attempt, error, task)
+      await g.apply(failure, { trusted: true })
+      turnEnded(
+        env,
+        { turn: row.entity.eid, space: request.space },
+        turnAt(row),
+      )
+    }
   }
   fx.handle(counted({
     // How the Operator uses one of the person's own numbers changed: their
@@ -2373,290 +2689,13 @@ export let handleChannels = (
         ;[row] = await g.get([event.entity.eid])
       }
       let request = part<Request>(row, 'operator_request')
-      // A break is a task the Operator starts itself, one for each app, and a
-      // fixed bug takes up the task it stopped; a person's words go to their
-      // conversation with it.
-      let task = request.channel == 'error'
-        ? breakTask(request.app ?? row.entity.eid)
-        : request.channel == 'fixed'
-        ? request.task
-        : request.channel == HANDOFF
-        ? request.task ?? handoffTask(row.entity.eid)
-        : undefined
-      try {
-        let began = Date.now()
-        let dir = directoryOf(env.STORE)
-        // A shared room routes answers through its guest. Its newest words
-        // carry the speaker's identity, and guests can ask with guest tools.
-        let chat = chatPlatformOf(request)
-        let person = chat ? writerOf(request) : request.person
-        let access = request.channel == 'app'
-          ? {
-            space: await dir.at(request.space),
-            role: null,
-            administrative: false,
-            title: null,
-            email: null,
-            own: false,
-          }
-          : await dir.seat(
-            request.space,
-            person,
-            person == request.person && request.administrative === true,
-            { caller: true },
-          )
-        let { space } = access
-        let intake = [`at_seat;dur=${Date.now() - began}`]
-        if ((!space || space.trashed) && request.channel != HANDOFF) {
-          throw refuse('missing', 'That space is gone.')
-        }
-        if (!space || space.trashed) {
-          await g.apply([{
-            entity: { eid: derivedEid('operator-answer|' + row.entity.eid) },
-            failed: { reason: 'That space is gone.' },
-            operator_answer: {
-              request: row.entity.eid,
-              text: 'That space is gone.',
-            },
-          }], { trusted: true })
-          return
-        }
-        // A worker's words carry no person's authority, including a request
-        // queued by older code. Relay them without reading the owner's context
-        // or starting a turn that could use their tools.
-        if (request.channel == 'app' && space) {
-          let { told } = await import('./app-operator.ts')
-          await told(
-            operator.store,
-            request,
-            row.entity.eid,
-            String(part<Comp>(row, 'doc')?.body ?? ''),
-            await dir.owners(space),
-            (person) => operator.conversing({ person }, space),
-          )
-          return
-        }
-        let role = access.administrative
-          ? 'owner' as const
-          : access.role ?? null
-        if (request.channel == HANDOFF && role != 'owner') {
-          throw refuse('access', 'You no longer administer this space.')
-        }
-        let proposalReview = request.channel == PROPOSAL_REVIEW
-          ? request.about
-          : undefined
-        let contentApp = request.channel == CONTENT_CHAT
-          ? request.about
-          : proposalReview
-          ? String(request.context?.app ?? '')
-          : undefined
-        if (!role && !chat && !contentApp && !ANSWERING.has(request.channel)) {
-          throw refuse(
-            'access',
-            'Only a member can ask the operator.',
-          )
-        }
-        if (contentApp && !proposalReview) {
-          let { contentAccess } = await import('./operator-panel.ts')
-          if (!await contentAccess(env, space.eid, contentApp, person)) {
-            throw refuse(
-              'access',
-              'Your role in this app no longer opens its Operator.',
-            )
-          }
-        }
-        if (
-          !contentApp && role == 'owner' && !access.administrative &&
-          attempt?.defer
-        ) {
-          let wait = await buildSlot(env, g, row, request)
-          if (wait != null) return await attempt.defer(wait)
-        }
-        intake.push(`at_build_slot;dur=${Date.now() - began}`)
-        // What the model reads as it is goes to it as it is (operator.ts
-        // `shown`); the rest goes with the words read from it, kept on its
-        // attachment beside the words (@yaks/session `take`).
-        let attachments = async (request: Request) => {
-          if (!request.files?.length) return []
-          let shown = await operator.reads(
-            request.model,
-            request.provider,
-            { person: request.person, administrative: access.administrative },
-            space,
-          )
-          let files = await Promise.all(
-            request.files.map(async (file) =>
-              asIs(shown, file)
-                ? file
-                : { ...file, text: await fileText(env, space, file) }
-            ),
-          )
-          intake.push(`at_intake_files;dur=${Date.now() - began}`)
-          return files
-        }
-        let framed = async (request: Request) => {
-          let [marked, [subject], away] = await Promise.all([
-            request.group?.length ? heeded(request) : request,
-            request.about ? g.get([request.about]) : [],
-            awayFrom(env, space, request),
-          ])
-          let speaker = await speakerOf(
-            env,
-            space,
-            marked,
-            writerOf(marked) == person
-              ? {
-                role,
-                administrative: access.administrative,
-                title: access.title ?? null,
-              }
-              : undefined,
-          )
-          intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
-          return { marked, subject, speaker, away }
-        }
-        let [files, { marked, subject, speaker, away }] = await Promise.all([
-          attachments(request),
-          framed(request),
-        ])
-        request = marked
-        let framing = (TEXTED.has(request.channel) ||
-            LETTERED.has(request.channel)
-          ? await heardFirst(operator.store, [
-            request.address ?? '',
-          ])
-          : '') +
-          fromWhom(
-            speaker,
-            replyContext(row) + away +
-              (BY[request.channel]?.(request, row.entity.eid, subject) ?? ''),
-          )
-        let body = String(part<Comp>(row, 'doc')?.body ?? '')
-        let resume = await resumed(
-          operator.store,
-          request,
-          subject,
-          request.channel == 'fixed' && !task,
-        )
-        if (request.channel == 'fixed' && !task && !resume) {
-          throw refuse(
-            'missing',
-            'The conversation to take up again is missing.',
-          )
-        }
-        let starting = Date.now()
-        let { value: given, stages } = await timed(() =>
-          operator.ask(
-            {
-              person: request.person,
-              administrative: access.administrative,
-              withholds: row.withholds as Withholds | undefined,
-            },
-            space,
-            {
-              say: body,
-              ...request.channel == HANDOFF && request.task ? { task } : {},
-            },
-            {
-              ...person == request.person ? { seat: role } : {},
-              ...access.own && !access.administrative &&
-                  person == request.person &&
-                  (request.signup ||
-                    ['chat', 'email', 'text'].includes(request.channel)) &&
-                  !request.app && !request.stepped && !request.rebuild
-                ? {
-                  onboarding: { email: access.email ?? null },
-                }
-                : {},
-              request: row.entity.eid,
-              input: request.retry,
-              task,
-              session: derivedEid('operator-session|' + row.entity.eid),
-              ...request.resume &&
-                  (request.channel == PAGE || request.channel == 'chat' ||
-                    contentApp)
-                ? {
-                  resume: request.resume,
-                  ...request.channel == PAGE && request.app
-                    ? { recordApp: request.app }
-                    : {},
-                }
-                : resume
-                ? { resume }
-                : {},
-              ...contentApp ? { contentApp, proposalReview } : {},
-              files,
-              channel: request.channel,
-              ...request.channel == 'signup' ? { signup: request.address } : {},
-              ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
-              ...unverifiedOf(request)
-                ? { unverified: unverifiedOf(request) }
-                : {},
-              framing,
-              from: FROM[request.channel]?.(request),
-              ...row.heard ? { heard: true } : {},
-              ...request.call ? { call: request.call } : {},
-              ...request.model ? { model: request.model } : {},
-              ...request.provider ? { provider: request.provider } : {},
-              // In a shared conversation, keep the input as its speaker's.
-              ...request.writer ? { by: request.writer } : {},
-              // Nobody asked for a break's fix, nor raised what another
-              // conversation did: the Operator did.
-              ...request.channel == HANDOFF
-                ? { by: request.from_space }
-                : SYSTEM_CHANNELS.has(request.channel)
-                ? { by: space.eid }
-                : {},
-            },
-          )
-        )
-        let stored = turnAt(row)
-        let turn = {
-          turn: row.entity.eid,
-          space: space.eid,
-          session: given.session,
-        }
-        let fork = request.channel == 'chat' &&
-          (request.threaded || request.resume)
-        recordTurn(
-          env,
-          turn,
-          {
-            phase: 'intake context',
-            at: began,
-            ms: starting - began,
-            stages: intake.join(', '),
-          },
-          {
-            phase: fork ? 'conversation admission' : 'session admission',
-            at: starting,
-            ms: Date.now() - starting,
-            ...stages ? { stages } : {},
-          },
-          ...Number.isFinite(stored)
-            ? [{
-              phase: 'wake queued turn',
-              at: stored,
-              ms: Math.max(0, began - stored),
-            }]
-            : [],
-        )
-        // Its answers are written as its turns end (operator.ts `answered`).
-        if (request.channel != HANDOFF) {
-          await g.apply([{
-            entity: row.entity,
-            operator_request: { ...request, session: given.session },
-          }], { trusted: true })
-        }
-      } catch (error) {
-        let failure = intakeFailure(row, attempt, error, task)
-        await g.apply(failure, { trusted: true })
-        turnEnded(
-          env,
-          { turn: row.entity.eid, space: request.space },
-          turnAt(row),
-        )
-      }
+      await takeIn(row, request, attempt)
+    },
+    operator_arrive: async (event, _g, _mark, attempt) => {
+      let [row] = await g.get([event.entity.eid])
+      let space = await spaceOf(operator.store)
+      if (!space) throw new Error('This Operator store holds no space')
+      await takeIn(row, { ...askedOf(row) as Request, space }, attempt)
     },
     // The Operator's name, set on its persona by its people or itself, is
     // copied to its space's directory row, which the platform reads it off,
@@ -2728,7 +2767,7 @@ export let handleChannels = (
       // A turn that passed (@yaks/session/turn) says nothing anywhere.
       if (answer.with || passes(answer.text)) return
       let [asked] = answer.request ? await g.get([answer.request]) : [row]
-      let request = part<Request>(asked, 'operator_request')
+      let request = askedOf(asked) as Request
       if (request.channel == HANDOFF) return
       // By email it is a letter in the thread it answers, carrying the
       // answer, which @yaks/mail sends; what became of the letter is what

@@ -350,6 +350,7 @@ import {
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { appConnections } from './connection-tools.ts'
+import { askedOf, lastAsked } from '@yaks/platform/operator-arrival'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -1773,13 +1774,8 @@ let confirmAt = async (store: Store, session: string, work?: Working) => {
 // The newest request of a session's conversation, and when it came.
 let requestAt = async (store: Store, session: string) => {
   let top = await topOf(store.g, session)
-  let [row] = await store.g.read(
-    q`.operator_request.session=${top} .order=-created.at .limit=1 .fields=operator_request,created.at`,
-  )
-  return row && {
-    request: comp(row, 'operator_request') as Requested | undefined,
-    at: String(comp(row, 'created')?.at ?? ''),
-  }
+  let last = await lastAsked(store.g, top)
+  return last && { request: last.asked as Requested, at: last.at }
 }
 /** Whom a step of a conversation acts for: its person, or, in a room the
  * space hears in full (chat.ts `arrived`), whose conversation is a guest's
@@ -2810,17 +2806,19 @@ export let operating = (
       let item = comp(b, 'intake')?.item
       return typeof item == 'string' ? [item] : []
     }))
-    let requests = direct
-      ? (await g.get([...givenRequests])).filter((b) => b.operator_request)
-      : (await g.read(
+    let items = await g.get([...givenRequests])
+    let requests = direct ? items.filter((b) => askedOf(b)) : [
+      ...items.filter((b) => b.operator_arrival),
+      ...(await g.read(
         q`.operator_request.session=${session} .fields=entity.eid,operator_request,created.at .order=created.at`,
       ))
         .filter((r) =>
           givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
-        )
+        ),
+    ]
     let text = direct?.mark.stop ? '(listening)' : reply.text
     let threaded = direct &&
-      requests.some((r) => comp(r, 'operator_request')?.threaded === true)
+      requests.some((r) => askedOf(r)?.threaded === true)
     if (direct?.earlier && !threaded && !passes(text) && text.trim()) {
       let about = quoted(textOf(direct.input))
       if (about) text = `On “${about}”\n\n${text}`
@@ -2868,13 +2866,13 @@ export let operating = (
       let eid = derivedEid(
         `operator-answer|${r.entity.eid}|${mark.entity.eid}`,
       )
-      let route = routeOf(comp(r, 'operator_request'))
-      let handoff = comp(r, 'operator_request')?.channel == HANDOFF
+      let route = routeOf(askedOf(r))
+      let handoff = askedOf(r)?.channel == HANDOFF
       let carrier = handoff ? undefined : carriers.get(route)
       if (!carrier && !handoff) carriers.set(route, eid)
       return {
         entity: { eid },
-        ...reply.broke && (handoff || comp(r, 'operator_request')?.resume)
+        ...reply.broke && (handoff || askedOf(r)?.resume)
           ? { failed: { reason: reply.text } }
           : {},
         operator_answer: {
@@ -2900,21 +2898,22 @@ export let operating = (
         : []
     })
     let from = heard.length && space ? await dir().at(space) : undefined
-    let items = from ? await g.get(heard.map((h) => h.item)) : []
+    let heldAt = new Map(items.map((b) => [b.entity.eid, b]))
+    let came = heard.map((h) => heldAt.get(h.item))
     let room = (i: number) =>
-      `${heard[i].channel}|${comp(items[i], 'chat_message')?.room ?? i}`
+      `${heard[i].channel}|${comp(came[i], 'chat_message')?.room ?? i}`
     let newest = new Map(heard.map((_, i) => [room(i), i]))
     let people = await Promise.all(heard.map((_, i) => {
-      let at = comp(items[i], 'chat_message')?.room
+      let at = comp(came[i], 'chat_message')?.room
       return at && newest.get(room(i)) == i ? peopleIn(env, g, String(at)) : []
     }))
     let sent = (await Promise.all(
       heard.map(({ channel }, i) =>
-        items[i] && !items[i].operator_request && from &&
+        came[i] && !came[i].operator_request && from &&
           newest.get(room(i)) == i
-          ? replyRows(env, from, channel, items[i], {
+          ? replyRows(env, from, channel, came[i], {
             eid: derivedEid(
-              `operator-reply|${items[i].entity.eid}|${mark.entity.eid}`,
+              `operator-reply|${came[i].entity.eid}|${mark.entity.eid}`,
             ),
             text,
           }, people[i])
@@ -2953,14 +2952,14 @@ export let operating = (
       )]
       : []
     let handoffs = space
-      ? requests.filter((r) => comp(r, 'operator_request')?.channel == HANDOFF)
+      ? requests.filter((r) => askedOf(r)?.channel == HANDOFF)
       : []
     let recovered = row?.stalled && !reply.broke && !reply.fault &&
-      requests.some((r) => comp(r, 'operator_request')?.retry)
+      requests.some((r) => askedOf(r)?.retry)
     await g.apply([
       ...recovered ? [{ entity: { eid: session }, stalled: null }] : [],
       ...await Promise.all(handoffs.map(async (r) => {
-        let request = comp(r, 'operator_request')!
+        let request = askedOf(r)!
         let root = await rootAt(store, space!, String(request.person))
         return handoffNote(
           root,
@@ -4693,6 +4692,7 @@ export let operating = (
         files: o.files,
         said: text,
         turn: o.request,
+        with: Promise.resolve(o.beside?.(open.session) ?? []),
       })
       reached('admit_taken', null)
       return { task: '', session: open.session, input }
@@ -5183,6 +5183,9 @@ export type Listening = {
 }
 
 export type Asking = {
+  /** Rows written with the words, once the conversation that takes them is
+   * known. */
+  beside?: (session: string) => Bundle[]
   /** The directory seat already read for the person in this space. */
   seat?: Role | null
   // Who the task and its session are by: the person asking, unless the

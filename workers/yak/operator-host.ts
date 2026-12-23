@@ -19,6 +19,12 @@ import {
 import { Refused, Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
+import {
+  ASKED as CAME,
+  askedOf as cameOf,
+  newestFirst,
+} from '@yaks/platform/operator-arrival'
+import { attachedTo } from '@yaks/blob/attachment'
 import { CONTENT_CHAT, contentThread } from '@yaks/platform/operator-panel'
 import { PROPOSAL_REVIEW, proposalIntake } from './operator-proposal.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
@@ -792,8 +798,12 @@ let holding = async (store: Store, session: string) => {
   return String(comp(link, 'edge')?.from ?? '')
 }
 
-let REQUESTS =
-  q`.operator_request ?doc ?failed ?created .order=-created.at .limit=100`
+let RECENT = q`&?doc&?failed&?created&.order=-created.at&.limit=100`
+let ARRIVED = q`&?operator_item&?operator_screen`
+let REQUESTS = [
+  q`.operator_request${sub(RECENT)}`,
+  q`.operator_arrival${sub(ARRIVED)}${sub(RECENT)}`,
+]
 
 /** Requests with the newest answer each was given, and whether that answer
  * reached them, as one row each: an answer is its own row
@@ -863,8 +873,12 @@ export let answering = async (store: Store, requests: Bundle[]) => {
       : r
   })
 }
-let requested = async (store: Store, query: Line = REQUESTS) =>
-  answering(store, await store.g.read(query))
+let requested = async (store: Store, queries: Line[] = REQUESTS) =>
+  answering(
+    store,
+    newestFirst(...await Promise.all(queries.map((q) => store.g.read(q))))
+      .slice(0, 100),
+  )
 
 // How long a request stands as what the Operator is on now, unanswered:
 // longer, and it is one that will not be answered.
@@ -880,14 +894,21 @@ export let fixesIn = async (
   let since = new Date(now - WORKING).toISOString()
   let rows = await requested(
     store,
-    q`.operator_request.person=${person} .operator_request.channel!=error !failed .created.at>${since} ?doc .order=-created.at .limit=100`,
+    [
+      q`.operator_request.person=${person}&.operator_request.channel!=error&!failed&.created.at>${since}${
+        sub(RECENT)
+      }`,
+      q`.operator_item.person=${person}&.operator_arrival&!failed&.created.at>${since}${
+        sub(ARRIVED)
+      }${sub(RECENT)}`,
+    ],
   )
   return rows.flatMap((row): Fix[] =>
     row.operator_answer || gathering(row) ? [] : [{
       request: row.entity.eid,
       at: String(comp(row, 'created')!.at),
       working: true,
-      asked: scheduledText(comp(row, 'operator_request')?.channel) ??
+      asked: scheduledText(cameOf(row)?.channel) ??
         summary(String(comp(row, 'doc')?.body ?? '')),
     }]
   )
@@ -903,7 +924,7 @@ let keyOf = async (store: Store, session: string) =>
 let taskOf = async (store: Store, request: Bundle) => {
   let named = comp(request, 'operator_answer')?.task
   if (named) return String(named)
-  let session = comp(request, 'operator_request')?.session
+  let session = cameOf(request)?.session
   return session ? await keyOf(store, String(session)) : ''
 }
 
@@ -913,11 +934,11 @@ let firstLine = (request: Bundle) =>
   'A request'
 
 // One still gathering its events (operator-event.ts) has started nothing.
-let gathering = (request: Bundle) => !!comp(request, 'operator_request')?.after
+let gathering = (request: Bundle) => !!cameOf(request)?.after
 
 let taken = (requests: Bundle[]) =>
   requests.filter((r) =>
-    !gathering(r) && !comp(r, 'operator_request')?.session &&
+    !gathering(r) && !cameOf(r)?.session &&
     !comp(r, 'operator_answer')?.task
   )
 
@@ -1256,7 +1277,7 @@ export let openedOf = async (
   let row = line ? await read(String(line)) : named
   let open = row?.entity.eid ?? opened
   if (row?.session) return { session: row }
-  let waiting = row?.operator_request ? await answering(store, [row]) : []
+  let waiting = cameOf(row) ? await answering(store, [row!]) : []
   let task = row?.task
     ? open
     : waiting.length
@@ -1269,6 +1290,11 @@ export let openedOf = async (
   if (!waiting[0].failed && !waiting[0].operator_answer) {
     let status = (await intakeRuns(store.g, [open])).get(open)
     if (status) waiting[0] = { ...waiting[0], progress: status }
+  }
+  let sent = (await attachedTo(store.g, [open])).get(open)
+  if (sent) {
+    let files = sent.map((f) => ({ ...f, mime: f.media_type }))
+    waiting[0] = { ...waiting[0], sent: { files } }
   }
   return { waiting }
 }
@@ -1398,14 +1424,24 @@ let arriving = async (
   ) return NOTHING
   let drawn = new Set(entries.map((b) => b.entity.eid))
   let since = String(comp(entries[0], 'created')?.at ?? '')
-  let requests = (await store.g.read(
-    q`.operator_request.person=${person}${
-      sub(record ? q`&.operator_request.resume=${row.entity.eid}` : q``)
-    }${
-      sub(since ? q`&.created.at>=${since}` : q``)
-    } ?doc ?created ?failed .order=-created.at .limit=20`,
-  )).filter((r) => {
-    let asked = comp(r, 'operator_request')!
+  let newest = q`${
+    sub(since ? q`&.created.at>=${since}` : q``)
+  }&?doc&?created&?failed&.order=-created.at&.limit=20`
+  let requests = newestFirst(
+    ...await Promise.all([
+      store.g.read(
+        q`.operator_request.person=${person}${
+          sub(record ? q`&.operator_request.resume=${row.entity.eid}` : q``)
+        }${sub(newest)}`,
+      ),
+      store.g.read(
+        q`.operator_item.person=${person}&.operator_arrival${
+          sub(record ? q`&.operator_arrival.resume=${row.entity.eid}` : q``)
+        }${sub(ARRIVED)}${sub(newest)}`,
+      ),
+    ]),
+  ).slice(0, 20).filter((r) => {
+    let asked = cameOf(r)!
     return !(
       asked.session && asked.session != row.entity.eid || asked.task ||
       !record && (asked.channel == 'page' || asked.channel == 'chat') &&
@@ -1685,9 +1721,9 @@ let conversationPicture = async (
     return {
       task: '',
       begun: open,
-      record: !!comp(found.waiting[0], 'operator_request')?.resume &&
+      record: !!cameOf(found.waiting[0])?.resume &&
         ['page', 'chat'].includes(
-          String(comp(found.waiting[0], 'operator_request')?.channel),
+          String(cameOf(found.waiting[0])?.channel),
         ),
       title: firstLine(found.waiting[0]),
       waiting: found.waiting,
@@ -1705,7 +1741,7 @@ let conversationPicture = async (
   let entries = await entriesOf(store, sessions)
   // The requests this conversation was asked in, first to last.
   let asked = requests.filter((r) =>
-    ids.has(String(comp(r, 'operator_request')?.session)) ||
+    ids.has(String(cameOf(r)?.session)) ||
     comp(r, 'operator_answer')?.task == task
   ).sort((a, b) =>
     String(comp(a, 'created')?.at ?? '').localeCompare(
@@ -2048,7 +2084,7 @@ let moveApps = async (store: Store, go: Go[]): Promise<Go[]> => {
   return await Promise.all(go.map(async (move) => {
     let input = byTurn.get(move.turn)
     let request = input && await chatRequest(store.g, input)
-    let app = comp(request, 'operator_request')?.app
+    let app = cameOf(request)?.app
     return typeof app == 'string' ? { ...move, app } : move
   }))
 }
@@ -2379,11 +2415,9 @@ export let operatorFrames = (
       effect: async (bundles) => {
         let slots = bundles.filter((b) => 'build_slot' in b || 'failed' in b)
         if (slots.length && all().length) {
-          let rows = await store.g.get(slots.map((b) => b.entity.eid), [
-            'operator_request',
-          ])
+          let rows = await store.g.get(slots.map((b) => b.entity.eid), CAME)
           for (let r of rows) {
-            let person = comp(r, 'operator_request')?.person
+            let person = cameOf(r)?.person
             if (!person) continue
             await inOrder(() =>
               step(
@@ -2971,9 +3005,9 @@ export let operatorRequest = async (
       if (!await own(open)) return missing()
       let [thread] = await store.g.get([open], [
         'operator_session',
-        'operator_request',
+        ...CAME,
       ])
-      let requested = comp(thread, 'operator_request')
+      let requested = cameOf(thread)
       let origin = comp(thread, 'operator_session')?.record_app
         ? open
         : requested?.resume
@@ -3010,17 +3044,18 @@ export let operatorRequest = async (
         }
         : {}),
     }, {
-      status: old?.operator_request ? 200 : 202,
+      status: cameOf(old) ? 200 : 202,
     })
   }
   // A request that could not finish, taken in again as itself once its cause
   // is fixed, so the person need not send it again: its failure, the answer
   // that told of it and what was read of its files are dropped, and its
-  // intake runs anew (operator-channels.ts `operator_receive`).
+  // intake runs anew (operator-channels.ts `takeIn`).
   if (path == '/operator/retry') {
     let id = String(args.request ?? '')
     let [row] = await store.g.get([id])
-    let requested = comp(row, 'operator_request')
+    let requested = cameOf(row)
+    let kept = row?.operator_arrival ? 'operator_arrival' : 'operator_request'
     let app = args.recordApp
     let allowed = held.contentApp
       ? requested?.channel == CONTENT_CHAT &&
@@ -3040,7 +3075,7 @@ export let operatorRequest = async (
         q`.operator_answer.request=${id}&?failed .order=-created.at .limit=1`,
       ))[0]
     let status = (row: Bundle, last: Bundle | undefined) => {
-      let answer = requestAnswer(last, comp(row, 'operator_request')?.retry)
+      let answer = requestAnswer(last, cameOf(row)?.retry)
       let state = row.failed || answer?.failed
         ? 'failed'
         : answer || row.operator_answer
@@ -3068,19 +3103,22 @@ export let operatorRequest = async (
           entity: row.entity,
           failed: null,
           content: null,
-          ...retry ? { operator_request: { retry } } : {},
+          ...retry ? { [kept]: { retry } } : {},
           $was: {
             failed: { at: token(comp(row, 'failed')?.at) },
-            operator_request: { retry: token(requested.retry) },
+            [kept]: { retry: token(requested.retry) },
           },
         },
         ...told ? [{ entity: told.entity, $delete: true as const }] : [],
-        effectInvocation('operator_receive', id),
+        effectInvocation(
+          row.operator_arrival ? 'operator_arrive' : 'operator_receive',
+          id,
+        ),
       ], { trusted: true })
     } catch (error) {
       if (!(error instanceof Stale) || error.eid != id) throw error
       let [current] = await store.g.get([id])
-      return current?.operator_request
+      return cameOf(current)
         ? status(current, await latest())
         : Response.json({ message: 'That request is missing.' }, {
           status: 404,

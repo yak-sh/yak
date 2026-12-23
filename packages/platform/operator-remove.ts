@@ -9,6 +9,7 @@ import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { OperatorStore } from './operator-store.ts'
+import { ASKED, askedOf } from './operator-arrival.ts'
 
 type Store = OperatorStore
 type Reader = Pick<Graph, 'get' | 'read'>
@@ -25,6 +26,7 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
       ...await g.read(line`.comment.target=${eid}`),
       ...await g.read(line`.operator_request.about=${eid}`),
       ...await g.read(line`.operator_request.task=${eid}`),
+      ...await g.read(line`.operator_arrival.about=${eid}`),
       ...await g.read(line`.call.source=${eid}`),
       ...await g.read(line`.result.call=${eid}`),
       ...await g.read(line`.output.source=${eid}`),
@@ -37,10 +39,10 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
         : await g.read(line`.intake.item=${eid}`),
     ].map((b) => b.entity.eid)
     let item = (row?.intake as { item?: string } | undefined)?.item
-    let [words] = item ? await g.get([item], ['operator_request']) : []
+    let [words] = item ? await g.get([item], ASKED) : []
     let told = row?.operator_request ? [derivedEid('operator-told|' + eid)] : []
     let sessions = links.map((b) => String((b.edge as { to: string }).to))
-    let said = words?.operator_request ? [item!] : []
+    let said = askedOf(words) ? [item!] : []
     for (let next of [...hung, ...told, ...sessions, ...said]) await take(next)
   }
   for (let eid of ids) await take(eid)

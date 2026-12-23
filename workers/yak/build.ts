@@ -8,7 +8,7 @@ import { recording, recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Press } from './operator-approvals.ts'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle } from '@yaks/graph'
 import {
   type Hibernation,
   queryMemory,
@@ -74,6 +74,7 @@ import {
   WALKTHROUGH,
 } from './build-door.ts'
 import { keyed, keysOn } from './platform-keys.ts'
+import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
 
 /**
  * The slice of a `DurableObjectState` this object needs: its SQLite, and its
@@ -912,8 +913,8 @@ export class Builder extends Durable {
     if (path == '/operator/turn-timing') {
       let part = browserPart(args)
       if (part && recording(this.#env)) {
-        let [row] = await read.store.g.get([part.turn], ['operator_request'])
-        let saved = row?.operator_request as Comp | undefined
+        let [row] = await read.store.g.get([part.turn], ASKED)
+        let saved = askedOf(row)
         if (saved?.person == person && saved.channel == 'chat') {
           recordTurn(
             this.#env,

@@ -6,6 +6,7 @@ import { ownerOf, seenBy } from './operator-access.ts'
 import { spaceOf, type Store } from './operator-root.ts'
 import type { Give } from './operator-given.ts'
 import { conversationTask, taskPart } from './task-rows.ts'
+import { askedOf } from './operator-arrival.ts'
 
 export let conversationTasks = (links: Bundle[]) =>
   new Set(links.flatMap((link) => {
@@ -96,13 +97,13 @@ export let tasksChanged = (
     )
   ) return
   let edits = changes.filter((b) =>
-    b.started === null || b.blocked === null || b.operator_request
+    b.started === null || b.blocked === null || askedOf(b)
   )
   if (edits.length) {
     let known = seen(marks)
     for (let b of edits) {
       if (b.started === null || b.blocked === null) known.delete(b.entity.eid)
-      let request = b.operator_request as Comp | undefined
+      let request = askedOf(b)
       if (
         request?.channel == 'chat' && request.task &&
         request.task == request.about

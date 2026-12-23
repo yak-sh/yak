@@ -55,6 +55,7 @@
     "./names": "./names.ts",
     "./platform-credentials": "./platform-credentials.ts",
     "./platform-news": "./platform-news.ts",
+    "./operator-arrival": "./operator-arrival.ts",
     "./operator-event": "./operator-event.ts",
     "./operator-item-move": "./operator-item-move.ts",
     "./provider-credits": "./provider-credits.ts",

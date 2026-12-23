@@ -100,7 +100,7 @@ export let ownerOf = async (
     ? await sessionsIn(store, open)
     : row.tombstone
     ? await store.g.read(
-      line`(.operator_request.about=${open}|.intake.item=${open})`,
+      line`(.operator_request.about=${open}|.operator_arrival.about=${open}|.intake.item=${open})`,
     )
     : []
   let owners = await Promise.all(
@@ -207,6 +207,10 @@ export let sight = (
             or(
               absent('operator_request'),
               eq('operator_request.about', contentApp),
+            ),
+            or(
+              absent('operator_arrival'),
+              eq('operator_arrival.about', contentApp),
             ),
           ]
           : [],

@@ -21,6 +21,7 @@ import {
 import type { Vocab } from '@yaks/vocab'
 import { attachedOf, type File } from './operator-files.ts'
 import { CONTENT_CHAT } from './operator-panel.ts'
+import { askedOf } from './operator-arrival.ts'
 
 /** The store's `/query`, asked as the person: a line of several queries is
  * answered with an array of each one's rows. */
@@ -88,13 +89,17 @@ export let holdsAttachment = async (
 let inPanel = async (ask: Ask, message: Bundle) => {
   let request: Bundle | undefined = message
   let item = comp(message, 'intake')?.item
-  if (!message.operator_request && typeof item == 'string') {
+  if (!askedOf(message) && typeof item == 'string') {
     let [rows] = await answers(ask, [
-      and(eq('entity.eid', item), present('operator_request')),
+      and(
+        eq('entity.eid', item),
+        want('operator_request'),
+        want('operator_arrival'),
+      ),
     ])
     request = rows[0]
   }
-  return comp(request, 'operator_request')?.channel == CONTENT_CHAT
+  return askedOf(request)?.channel == CONTENT_CHAT
 }
 
 /** The file at place `at` beside `message`, where that message is `person`'s,
@@ -115,6 +120,7 @@ export let attachmentAt = async (
       eq('entity.eid', message),
       ...panel ? [] : [mine(person)],
       want('operator_request'),
+      want('operator_arrival'),
       want('operator_files'),
       want('intake'),
     ),

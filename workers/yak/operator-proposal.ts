@@ -1,6 +1,7 @@
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool as ModelTool } from '@yaks/session'
 import type { App, Space } from '@yaks/platform/directory-types'
+import { PROPOSAL_REVIEW } from '@yaks/platform/operator-arrival'
 import { decoded } from '@yaks/platform/files'
 import { refuse } from '@yaks/tools/arguments'
 import { builderOf, SPACE } from './build-door.ts'
@@ -10,7 +11,7 @@ import { r2Objects } from './lib/objects.ts'
 import type { Operator } from './operator.ts'
 import type { Ctx } from './tool.ts'
 
-export let PROPOSAL_REVIEW = 'proposal-review'
+export { PROPOSAL_REVIEW }
 let REVIEW_PATH = '/operator/' + PROPOSAL_REVIEW
 
 /** A pending proposal with the Operator as reviewer dispatches one durable

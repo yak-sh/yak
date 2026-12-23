@@ -42,6 +42,7 @@ import { entryStatus, topOf } from '@yaks/session'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt } from './operator-root.ts'
 import { replyPreview } from './operator-replies.ts'
+import { ASKED, askedOf } from './operator-arrival.ts'
 
 type Store = Pick<OperatorStore, 'g' | 'vocab' | 'marks'>
 let comp = (b: Bundle | undefined, name: string) =>
@@ -438,14 +439,14 @@ let quotesOf = async (
   let requests = uniqueIds([...inputs.values()])
   if (!requests.length) return []
   let items = await store.g.get(requests, [
-    'operator_request',
+    ...ASKED,
     'doc',
     'decided',
   ])
   let held = items.flatMap(
     (b) => {
-      let asked = comp(b, 'operator_request')
-      return asked?.person == person && asked.space == space
+      let asked = askedOf(b)
+      return asked?.person == person && (asked.space ?? space) == space
         ? [{ b, asked }]
         : []
     },

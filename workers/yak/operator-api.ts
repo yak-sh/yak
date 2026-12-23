@@ -279,7 +279,8 @@ export let operatorApi = (
   let fixes = computed(store.g, {
     affects: (bundles) =>
       bundles.some((b) =>
-        'operator_request' in b || 'operator_answer' in b || 'failed' in b
+        'operator_request' in b || 'operator_arrival' in b ||
+        'operator_answer' in b || 'failed' in b
       ),
     hold,
     clock,

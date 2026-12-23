@@ -6,6 +6,7 @@ import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import { derivedEid } from '@yaks/graph/identity'
 import { inputOf } from '@yaks/session/intake'
+import { askedOf } from './operator-arrival.ts'
 import { type ChatApps, intakeProgress } from './operator-replies.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
@@ -31,22 +32,22 @@ export let chatPart = async <T>(
  * refusal ends it immediately. A delay that spends no attempt stays queued. */
 export let intakeFailure = (
   row: Bundle,
+  request: { channel: string; space: string },
   attempt: Attempt | undefined,
   error: unknown,
   task?: string,
 ): Bundle[] => {
   let refusal = error instanceof CallError ? error : undefined
-  if (part(row, 'operator_request')?.channel == 'app') throw error
+  if (request.channel == 'app') throw error
   if (!refusal) {
     if (
       (error as { retry?: { defer?: boolean } })?.retry?.defer ||
       attempt && !attempt.last()
     ) throw error
-    let request = part(row, 'operator_request')
     caught(error, {
       request: 'operator intake',
-      channel: String(request?.channel),
-      space: String(request?.space),
+      channel: request.channel,
+      space: request.space,
     })
   }
   let reason = error instanceof Error ? error.message : String(error)
@@ -71,7 +72,7 @@ export let intakeFailure = (
 export let intakeRuns = async (g: Graph, ids: string[]) => {
   let rows = await chatPart('intake progress', () =>
     g.read(
-      line`.effect.target=${ids}&.effect.handler=operator_receive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
+      line`.effect.target=${ids}&.effect.handler=operator_receive,operator_arrive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
     ), [])
   return new Map(rows.map((b) => {
     let run = part(b, 'effect')!
@@ -112,7 +113,7 @@ export let arrivingLines = async (g: Graph, requests: Bundle[]) => {
       content: { body: String(part(r, 'doc')?.body) },
       intake: {
         item,
-        ...r.failed && !answer && part(r, 'operator_request')?.channel == 'chat'
+        ...r.failed && !answer && askedOf(r)?.channel == 'chat'
           ? { retry: true }
           : {},
         ...status.state == 'failed' || status.state == 'retrying'
@@ -120,7 +121,7 @@ export let arrivingLines = async (g: Graph, requests: Bundle[]) => {
           : {},
       },
       created: { at: String(part(r, 'created')?.at) },
-      channel: { name: String(part(r, 'operator_request')!.channel) },
+      channel: { name: String(askedOf(r)!.channel) },
     }
     if (!answered.has(item) && status.state != 'failed') waiting.push(input)
     return input

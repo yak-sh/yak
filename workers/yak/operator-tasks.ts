@@ -137,9 +137,15 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
   ])
   if (!row || !await opensItem(store, who, row)) return null
   if (!row.task) return { row: (await store.readable([row]))[0] }
-  let [request] = await graph.read(
-    line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
-  )
+  let [[old], [arrived]] = await Promise.all([
+    graph.read(
+      line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
+    ),
+    graph.read(
+      line`.operator_arrival.about=${item}&.operator_arrival.channel=chat&.operator_item.person=${who.person}&.fields=entity.eid&.limit=1`,
+    ),
+  ])
+  let request = old ?? arrived
   let [answer] = request && !writes(who.role)
     ? await graph.read(
       line`.operator_answer.request=${request.entity.eid}&.fields=operator_answer.text&.order=-created.at&.limit=1`,

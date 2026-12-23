@@ -253,6 +253,7 @@ import {
   type Page as UpdatesPage,
   updatesPage as updatesColumn,
 } from '@yaks/dashboard/updates-page'
+import { askedOf } from '@yaks/platform/operator-arrival'
 
 // What this page draws, as markup: the edge where its parts become text.
 let html = (node: Node) => renderToString(h(Fragment, null, node))
@@ -358,13 +359,14 @@ export let alertsOffer = (
  * in plain words, never the error. */
 export let conversation = (rows: Bundle[], now = Date.now()) =>
   html(rows.map((asked) => {
-    let request = asked.operator_request as Intake
+    let request = askedOf(asked) as Intake
     let doc = asked.doc as { title?: string; body?: string }
     let answer = asked.operator_answer as { text?: string } | undefined
     let status = asked.progress as Progress | undefined
     let failed = asked.failed ?? asked.bounced ??
       (status?.state == 'failed' ? {} : undefined)
-    let files = request.files ?? []
+    let files = request.files ??
+      (asked.sent as Pick<Intake, 'files'> | undefined)?.files ?? []
     let id = inputOf(asked.entity.eid)
     let words: Bundle = {
       entity: { eid: id },

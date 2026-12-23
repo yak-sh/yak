@@ -55,19 +55,22 @@ export let whoseOf = async (
  * object's requests name it (build.ts `#answer`). */
 export let SPACED = 'operator:space'
 
+// The space each store's sessions name, once read, or a store kept nowhere was
+// told: a value, never the read's promise (@yaks/fp `Scope`).
+let spaces = new WeakMap<object, string>()
+
 /** Keep the space `store` is for, as a request to its object names it: a
  * store that owes texts before anyone has talked with its Operator (a
  * memory kept, an update told) pays for their vectors from it
  * (operator-vectors.ts). */
-export let spacedAt = (store: Pick<Store, 'marks'>, space: string) => {
-  if (store.marks && store.marks.get(SPACED) != space) {
-    store.marks.set(SPACED, space)
-  }
+export let spacedAt = (
+  store: Pick<Store, 'g' | 'marks'>,
+  space: string,
+) => {
+  if (!store.marks) spaces.set(store.g, space)
+  else if (store.marks.get(SPACED) != space) store.marks.set(SPACED, space)
 }
 
-// The space each store's sessions name, once read: a value, never the read's
-// promise (@yaks/fp `Scope`).
-let spaces = new WeakMap<object, string>()
 /** The space an Operator store is: the one its file keeps (`spacedAt`), else
  * the one its sessions name. */
 export let spaceOf = (

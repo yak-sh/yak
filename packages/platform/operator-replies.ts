@@ -13,6 +13,7 @@ import { appMark, type MarkedApp } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 import { scheduledNotice } from './operator-source.ts'
 import { CONTENT_CHAT } from './operator-panel.ts'
+import { ASKED, askedOf, newestFirst } from './operator-arrival.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -54,8 +55,8 @@ export let replyNotice = async (
 export let chatRequest = async (g: Graph, input: Bundle) => {
   let item = part(input, 'intake')?.item
   if (typeof item != 'string') return
-  let [row] = await g.get([item], ['operator_request', 'doc', 'created'])
-  let channel = part(row, 'operator_request')?.channel
+  let [row] = await g.get([item], [...ASKED, 'doc', 'created'])
+  let channel = askedOf(row)?.channel
   return channel == 'chat' || channel == CONTENT_CHAT ? row : undefined
 }
 
@@ -67,20 +68,31 @@ export let appRecap = async (
   visible: ReadonlySet<string>,
 ): Promise<string | undefined> => {
   let request = await chatRequest(g, input)
-  let asked = part(request, 'operator_request')
+  let asked = askedOf(request)
   let app = asked?.app
   let parent = part(input, 'entry')?.session
   let seq = Number(part(input, 'entry')?.seq)
   if (!asked?.threaded || typeof app != 'string' || typeof parent != 'string') {
     return
   }
-  let requests = await g.read(
-    line`.operator_request.session=${parent}&.operator_request.person=${
-      String(asked.person)
-    }&.operator_request.channel=chat&.operator_request.app=${app}&.created.at<=${
-      String(part(request, 'created')?.at)
-    }&.order=-created.at&.limit=12&?doc&?created`,
-  )
+  let person = String(asked.person)
+  let until = line`&.created.at<=${
+    String(part(request, 'created')?.at)
+  }&.order=-created.at&.limit=12&?doc&?created`
+  let requests = newestFirst(
+    ...await Promise.all([
+      g.read(
+        line`.operator_request.session=${parent}&.operator_request.person=${person}&.operator_request.channel=chat&.operator_request.app=${app}${
+          sub(until)
+        }`,
+      ),
+      g.read(
+        line`.operator_arrival.session=${parent}&.operator_item.person=${person}&.operator_arrival.channel=chat&.operator_screen.app=${app}${
+          sub(until)
+        }`,
+      ),
+    ]),
+  ).slice(0, 12)
   if (!requests.length) return
   let byInput = new Map(requests.map((b) => [inputOf(b.entity.eid), b]))
   let inputs = await g.get([...byInput.keys()], ['entry', 'archived'])
@@ -151,15 +163,25 @@ export let recentAppInputs = async (
   session: string,
   app: string,
   count: number,
-): Promise<string[]> =>
-  (
-    await g.read(
-      line`.operator_request.session=${session}&.operator_request.channel=${[
-        'chat',
-        CONTENT_CHAT,
-      ]}&.operator_request.app=${app}&.order=-created.at&.limit=${count}&.fields=entity.eid`,
-    )
-  ).map((request) => inputOf(request.entity.eid))
+): Promise<string[]> => {
+  let channels = ['chat', CONTENT_CHAT]
+  let newest =
+    line`&.order=-created.at&.limit=${count}&.fields=entity.eid,created.at`
+  return newestFirst(
+    ...await Promise.all([
+      g.read(
+        line`.operator_request.session=${session}&.operator_request.channel=${channels}&.operator_request.app=${app}${
+          sub(newest)
+        }`,
+      ),
+      g.read(
+        line`.operator_arrival.session=${session}&.operator_arrival.channel=${channels}&.operator_screen.app=${app}${
+          sub(newest)
+        }`,
+      ),
+    ]),
+  ).slice(0, count).map((request) => inputOf(request.entity.eid))
+}
 
 export type ChatMark = {
   app?: string
@@ -416,11 +438,11 @@ export let chatMarks = async (
   let originals = await g.get(outside, entryFields)
   for (let b of originals) byId.set(b.entity.eid, b)
   let inputs = [...byId.values()]
-  let requests = await requestsOf(g, inputs, ['operator_request', 'doc'])
+  let requests = await requestsOf(g, inputs, [...ASKED, 'doc'])
   let marks: Record<string, ChatMark> = {}
   for (let b of inputs) {
     let asked = requests.get(String(part(b, 'intake')?.item))
-    let request = part(asked, 'operator_request')
+    let request = askedOf(asked)
     let call = part(b, 'operator_call')
     if (typeof call?.app == 'string') {
       marks[b.entity.eid] = { app: call.app }
@@ -482,7 +504,7 @@ export let noteToRoot = async (
   let [row] = await g.get([input], ['entry', 'intake'])
   if (!row || part(row, 'entry')?.session != parent) return false
   let request = await chatRequest(g, row)
-  if (part(request, 'operator_request')?.threaded !== true) return false
+  if (askedOf(request)?.threaded !== true) return false
   await appendEntry(g, parent, body, {
     eid,
     notice: true,

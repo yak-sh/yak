@@ -325,6 +325,135 @@
         }
       }
     },
+    "operator_arrival": {
+      "$id": "urn:uuid:d86798c1-a7fd-4853-ad07-ec1e16d4c026",
+      "component": true,
+      "description": "How a person's words, or an app page's for them, came to the Operator from a screen of yaks.app, written with their item (`operator_item`) as its door saves it. The `operator_arrive` effect gives them to their conversation.",
+      "properties": {
+        "channel": {
+          "$id": "urn:uuid:ced2ee1a-bbd4-49a9-a75b-bce74eadcfcb",
+          "type": "string",
+          "index": true,
+          "description": "The channel they came by: chat, update, page, app-content or a proposal's review."
+        },
+        "writer": {
+          "$id": "urn:uuid:ac4b6f96-4d51-4f1f-aaf0-e9d75078aeec",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "description": "Who wrote the words, where not the person whose conversation they go to: they are kept as the writer's, never as that person's own."
+        },
+        "about": {
+          "$id": "urn:uuid:03204a70-2d98-4e3a-9c4f-42dc8fdd0372",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "What the words are about: in their Updates, the update they answer; on the Tasks page, the task they filed; in an app's content panel, the app; for a review, the proposal.",
+          "index": true
+        },
+        "resume": {
+          "$id": "urn:uuid:63f0e26a-de8b-46eb-ae8a-00b88e32f89c",
+          "type": "string",
+          "ref": "session",
+          "death": "keep",
+          "index": true,
+          "description": "The conversation they go to, where it is not the person's own: an app record's, an app's content panel's or a proposal review's."
+        },
+        "administrative": {
+          "$id": "urn:uuid:d0bcb3f2-6fdb-404a-a37a-f6c48084e109",
+          "type": "boolean",
+          "description": "Written by the platform's admin, acting as an owner of the space."
+        },
+        "threaded": {
+          "$id": "urn:uuid:0dd92741-e3e0-40ca-b053-6649d481c798",
+          "type": "boolean",
+          "description": "Answered in a thread of its own."
+        },
+        "session": {
+          "$id": "urn:uuid:5dcee447-619b-4970-8718-2763d533abd1",
+          "type": "string",
+          "ref": "session",
+          "death": "keep",
+          "index": true,
+          "description": "The conversation that took them in, written with their input. Absent while they wait."
+        },
+        "retry": {
+          "$id": "urn:uuid:f52ffc14-2f52-4dfd-ae5c-6c988f858e65",
+          "type": "string",
+          "description": "The failed answer whose words are being taken up again."
+        }
+      }
+    },
+    "operator_screen": {
+      "$id": "urn:uuid:22183f3d-9707-4702-b12c-8b4d67f09f96",
+      "component": true,
+      "description": "The screen a person's words were written on, on their item: the app and page in front of them, and what that page gave beside the words.",
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:879abe62-b7a6-4980-9952-cdb07ae83dff",
+          "type": "string",
+          "index": true,
+          "description": "The slug of the app open beside the chat, or whose page the words were written on or sent by."
+        },
+        "page": {
+          "$id": "urn:uuid:7e75b532-ec46-4848-b80b-3a366dc7f9de",
+          "type": "string",
+          "description": "The address of the yaks.app page the words were written on, on the chat channel."
+        },
+        "pane": {
+          "$id": "urn:uuid:9911828b-7295-485f-90b8-c2c2e4c1b323",
+          "type": "string",
+          "description": "The tab of the app open beside the chat that was in front of the person, on the chat channel: keeps (Data), does (Commands), runs (Workflow) or preview (Preview), the preview with which of the two it showed, as preview:draft or preview:live."
+        },
+        "zone": {
+          "$id": "urn:uuid:2459a41a-1d7e-4db1-96ae-b95c5a1ca1dd",
+          "type": "string",
+          "description": "The IANA time zone of the browser the words were written in, on the chat channel: the person's clock for the turn that answers them."
+        },
+        "context": {
+          "$id": "urn:uuid:dd8b1877-dc30-4ac3-af91-7a73b9385b25",
+          "type": "object",
+          "description": "What an app's page gave beside the words: on the page channel, beside the words its code sent (`./api/operator/send`); on the chat channel, beside the person's note from the page's corner. Such as the passage they selected, the app's release, and `draft`, the id of the open draft the page shows, which a change they ask for there is written to. The app's own JSON."
+        },
+        "author": {
+          "$id": "urn:uuid:13838ef0-7ee1-470f-ba2a-b6674a72e8fd",
+          "type": "string",
+          "description": "On the page channel, what the person who last put the app live is called: whose code chose the words."
+        },
+        "new_app": {
+          "$id": "urn:uuid:d2b78a77-7060-422b-8932-06092eca5982",
+          "type": "boolean",
+          "description": "Asked for on the New app screen, on the chat channel: the words are a request for a new app."
+        },
+        "rebuild": {
+          "$id": "urn:uuid:f07d6973-a073-4c6b-a1bc-4c29f2c70a3d",
+          "type": "boolean",
+          "description": "Begun from a box given the web address of a site, on the chat channel: its words carry what to do with it."
+        },
+        "stepped": {
+          "$id": "urn:uuid:9b610350-e76d-4130-8556-e2772d8e5c5e",
+          "type": "object",
+          "description": "Begun from a step of a walkthrough on yaks.app's home page, on the chat channel: the conversation holds the demo's transcript through that step, and the words are the visitor's first.",
+          "properties": {
+            "demo": {
+              "type": "string",
+              "description": "the demo app's slug in the demo space"
+            },
+            "app": {
+              "type": "string",
+              "description": "the slug of this space's copy of it"
+            },
+            "outside": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "the tools the demo's Operator called that set up something outside the app, which this space does not have"
+            }
+          }
+        }
+      }
+    },
     "operator_event": {
       "$id": "urn:uuid:faade42b-8da4-4125-a794-ae2c39a7a674",
       "component": true,
@@ -1286,6 +1415,14 @@
       ],
       "tries": 3,
       "description": "Ask the machine a stopped helper runs on to stop its run there (@yaks/platform/operator-machine-helper `stopOnMachine`); a stop of any other session asks nothing."
+    },
+    "operator_arrive": {
+      "effect": true,
+      "created": [
+        "operator_arrival"
+      ],
+      "tries": 3,
+      "description": "Give words saved from a screen of yaks.app to their conversation (@yaks/platform/operator-arrival), as `operator_receive` does for older requests."
     },
     "operator_receive": {
       "effect": true,
