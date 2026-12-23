@@ -981,3 +981,11 @@ The core keyword, plugin and SQLite store use no platform-specific storage API.
 They work wherever the supplied driver and required standard web APIs work. The
 bundled filesystem adapter specifically requires Deno filesystem functions; use
 another Blobs implementation for Node, browsers or Workers without them.
+
+## File retirement
+
+`@yaks/blob/retirement` records unreferenced keys without deleting their bytes.
+The host supplies the graph and the byte store. Only an explicit prefix purge
+removes owner-private bytes; it skips shared content addresses.
+`@yaks/blob/retirement-graph` removes obsolete retirement entries in the same
+transaction as a changed file reference.

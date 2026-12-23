@@ -1,11 +1,9 @@
 // Unreferenced bucket keys remain in recoverable trash until a person purges them.
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
-
 import { type Line, line } from '@yaks/query'
-import type { Directory } from './directory.ts'
-import type { Objects } from '@yaks/blob'
-import type { Attempt } from '@yaks/effects'
+import type { Objects } from './object.ts'
+import { SHA } from './pin.ts'
 
 type Retirement = Bundle & {
   file_retirement: { keys: string[]; at?: string | null; owner?: string }
@@ -24,9 +22,9 @@ let pending = async (graph: Ledger) =>
 export let retiring = async (
   graph: Ledger,
   keys: string[],
-  now = Date.now(),
+  now: number = Date.now(),
   owner?: string,
-) => {
+): Promise<void> => {
   let held = new Set(
     (await pending(graph)).flatMap((r) => r.file_retirement.keys),
   )
@@ -45,7 +43,7 @@ export let retiring = async (
 
 /** A new or departing referrer removes exactly its keys from the trash list.
  * The next sweep records them again if they are orphaned. */
-export let reclaimed = async (graph: Ledger, keys: string[]) => {
+export let reclaimed = async (graph: Ledger, keys: string[]): Promise<void> => {
   let named = new Set(keys)
   for (let row of await pending(graph)) {
     let keep = row.file_retirement.keys.filter((key) => !named.has(key))
@@ -60,10 +58,10 @@ export let reclaimed = async (graph: Ledger, keys: string[]) => {
 /** Preserve the physical keys before an explicit erase touches its store. */
 export let retiringPrefix = async (
   graph: Ledger,
-  blobs: Objects,
+  blobs: Pick<Objects, 'list'>,
   prefix: string,
   owner: string,
-) => {
+): Promise<string[]> => {
   let keys = await blobs.list(prefix)
   await reclaimed(graph, keys)
   await retiring(graph, keys, Date.now(), owner)
@@ -72,25 +70,18 @@ export let retiringPrefix = async (
 
 /** Complete old queued retirement runs without destroying retained bytes.
  * Retirement has no timer; only a person's explicit purge removes keys. */
-export let retired = (
-  _graph: Ledger,
-  _dir: Directory,
-  _blobs: Objects,
-  _eid: string,
-  _attempt?: Pick<Attempt, 'defer'>,
-  _now = Date.now(),
-): Promise<void> => Promise.resolve()
+export let retired = (..._legacy: unknown[]): Promise<void> => Promise.resolve()
 
 /** Purge owner-private keys after a person confirms permanent erasure.
  * Shared content addresses outlive every owner and are never a prefix purge. */
 export let purgedPrefix = async (
   graph: Ledger,
-  blobs: Objects,
+  blobs: Pick<Objects, 'list' | 'delete'>,
   prefix: string,
   except: string[] = [],
-) => {
+): Promise<string[]> => {
   let keys = (await blobs.list(prefix)).filter((key) =>
-    !key.startsWith('sha/') && !except.some((root) => key.startsWith(root))
+    !key.startsWith(SHA) && !except.some((root) => key.startsWith(root))
   )
   await blobs.delete(keys)
   await reclaimed(graph, keys)

@@ -31,8 +31,7 @@ import { issuingInvoices } from '@yaks/platform/plan-invoice'
 import { plans } from '../payments.ts'
 import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
-import { retired } from '../file-retirement.ts'
-import { r2RawObjects } from '../lib/objects.ts'
+import { retired } from '@yaks/blob/retirement'
 import { drawingIcons } from './app-icons.ts'
 import { drawingSplashes } from './app-splash.ts'
 import {
@@ -284,16 +283,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         },
       } satisfies Handlers
       : {},
-    delete_retired_files: async (event, _tx, _write, attempt) => {
-      if (!at.env.BLOBS) return
-      await retired(
-        at.graph,
-        dir(),
-        r2RawObjects(at.env.BLOBS),
-        event.entity.eid,
-        attempt,
-      )
-    },
+    delete_retired_files: retired,
     sweep_install: async () => {
       let now = Date.now()
       await seeded(at.graph, schedules, now)

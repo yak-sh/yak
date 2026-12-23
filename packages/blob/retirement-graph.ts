@@ -3,8 +3,7 @@ import { after } from '@yaks/fp'
 import { type Bundle, dead, type Plugin } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { line } from '@yaks/query'
-import { idOf } from './listing.ts'
-import { addressed } from './versions.ts'
+import { addressed } from './pin.ts'
 
 /** Hashes in a written row or release manifest, including the file replaced. */
 export let referenced = (row: Bundle): string[] => {
@@ -72,10 +71,16 @@ export let reclaimFiles = (): Plugin => ({
               for (let row of retirements) {
                 let retired = row.file_retirement as {
                   keys: string[]
-                  owner?: string
+                  owner?: string | { eid: string }
                 }
                 if (retired.owner) {
-                  if (owners.has(idOf(retired.owner))) {
+                  if (
+                    owners.has(
+                      typeof retired.owner == 'string'
+                        ? retired.owner
+                        : retired.owner.eid,
+                    )
+                  ) {
                     out.push({
                       entity: row.entity,
                       file_retirement: { at: null },

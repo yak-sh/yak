@@ -21,6 +21,8 @@
 // kept and how a deploy writes one are the host's: yaks.app's directory
 // (workers/yak/versions.ts `record`).
 import type { Blobs, Objects } from '@yaks/blob'
+import { addressed } from '@yaks/blob/pin'
+export { addressed, SHA } from '@yaks/blob/pin'
 import { score } from '@yaks/names'
 import { VOCABS } from './names.ts'
 import type { Reload } from './release.ts'
@@ -174,14 +176,6 @@ export let noFile = (
       JSON.stringify({ ...listing, op: 'list' })
     }`
 }
-
-/** The one key space pinned bytes live in: the sha alone, so two apps holding
- * the same file hold one object (D-34942). */
-export let SHA = 'sha/'
-
-/** Where bytes with this address are pinned, for the whole bucket. */
-/// addressed('ab12') -> 'sha/ab12'
-export let addressed = (sha: string) => SHA + sha
 
 // A release is named by a UUID: its files live under `.releases/<…>/<id>`,
 // and a page of it loads each asset at `/assets/<id>/<path>` under the app's

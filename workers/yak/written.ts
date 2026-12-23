@@ -1404,7 +1404,7 @@ export let kept = (
 
 /**
  * Find stored files nothing names any more and retire them on the daily
- * sweep (erase.ts `collected`). file-retirement.ts keeps their keys in
+ * sweep (erase.ts `collected`). @yaks/blob/retirement keeps their keys in
  * recoverable trash with no age-based purge.
  *
  * Mark and sweep, not reference counts (D-34942). The live set is recomputed

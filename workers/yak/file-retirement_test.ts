@@ -12,11 +12,11 @@ import {
   retired,
   retiring,
   retiringPrefix,
-} from './file-retirement.ts'
+} from '@yaks/blob/retirement'
 import { pruned } from './written.ts'
 import { GRACE } from './versions.ts'
 import { spineDoc } from '@yaks/kernel/vocab'
-import { reclaimFiles, referenced } from '@yaks/platform/file-retirement-graph'
+import { reclaimFiles, referenced } from '@yaks/blob/retirement-graph'
 import { WINDOW } from './recover.ts'
 
 let vocab = loadVocab([
@@ -49,7 +49,7 @@ test('successive sweeps keep the first orphan observation', () => {
 test('a newly orphaned blob stays in trash without scheduling a purge', async () => {
   let waits: number[] = []
   await retired(g, dir, blobs, first.entity.eid, {
-    defer: (delay) => {
+    defer: (delay: number) => {
       waits.push(delay)
       return Promise.resolve()
     },
@@ -234,7 +234,7 @@ let raceDir = {
 } as unknown as Directory
 let raceWaits: number[] = []
 await retired(racing, raceDir, raceBlobs, raceRun.entity.eid, {
-  defer: (delay) => {
+  defer: (delay: number) => {
     raceWaits.push(delay)
     return Promise.resolve()
   },
