@@ -65,6 +65,8 @@ test('a refund corrects the meter, and the budget and starter stay as they were'
     dollars: null,
     limit: monthlyBudget('free', month) + STARTER,
     spent: 0,
+    held: 0,
+    estimated: 0,
     starter: STARTER,
   })
   let space = (await dir.at(refunded.entity.eid))!
@@ -106,4 +108,28 @@ test('only settled usage can be refunded, even when two refunds arrive together'
   await estimated.settle(1)
   let { meter } = (await dir.at(eid))!
   equal([meter!.models, meter!.refunded, meter!.drawn], [6, 4, 2])
+})
+
+test('a budget reads measured spend apart from holds and estimates', async () => {
+  let [made] = await dir.stamp({
+    entities: [{
+      entity: { eid: '$split' },
+      space: { slug: 'split', store: 'split' },
+      starter: { dollars: STARTER },
+    }],
+  })
+  let space = (await dir.at(made.entity.eid))!
+  let hold = (dollars: number) => reserved(env, space, () => ({ dollars }))
+  await hold(6)
+  await (await hold(3)).estimate(3)
+  await (await hold(2)).settle(1)
+
+  let res = await budget(
+    new Request('https://yaks.app/api/budget?space=split', {
+      headers: { cookie },
+    }),
+    env,
+  )
+  let { spent, held, estimated } = await res.json()
+  equal([spent, held, estimated], [1, 6, 3])
 })

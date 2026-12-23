@@ -178,7 +178,7 @@ test('billing shows each allowance and whom it bills', () => {
   }
   let month = (read: string | null = '2026-11-03T14:00:00.000Z') => ({
     limits,
-    budget: { spent: 0.05, limit: 0.2 },
+    budget: { spent: 0.05, held: 0, estimated: 0, limit: 0.2 },
     read,
   })
   let view = { space: { eid: 'e', slug: 'ada', title: 'Ada’s kitchen' } }
@@ -204,6 +204,15 @@ test('billing shows each allowance and whom it bills', () => {
     // Four fifths of request units is near; all of the files is at the limit.
     'Near the limit',
     'At the limit',
+  )
+  has(
+    said(view, {
+      allowances: {
+        ...month(),
+        budget: { spent: 0.05, held: 0.02, estimated: 0.1, limit: 0.2 },
+      },
+    }),
+    '25% used, 10% held by calls still running, 50% estimated',
   )
   has(
     said(view, { allowances: month(null) }),

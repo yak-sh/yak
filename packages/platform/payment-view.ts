@@ -591,7 +591,7 @@ let gaugeRow = (name: string, figure: string, hint: string, part: number) =>
       Rows.Main,
       null,
       h(Rows.Name, { as: 'span' }, name),
-      h(Rows.Meta, null, figure, hint ? ` · ${hint}` : ''),
+      h(Rows.Meta, { mod: 'wrap' }, figure, hint ? ` · ${hint}` : ''),
     ),
     part >= WARN
       ? h(
@@ -615,7 +615,12 @@ let allowances = (view: PaymentView, month: Allowances) => {
         : `${read(g.used)} of ${read(g.limit)}`
       return gaugeRow(name, figure, hint, g.used / g.limit)
     })
-  let { spent, limit } = month.budget
+  let { spent, held, estimated, limit } = month.budget
+  let drawn = [
+    `${share(spent, limit)} used`,
+    held ? `${share(held, limit)} held by calls still running` : '',
+    estimated ? `${share(estimated, limit)} estimated` : '',
+  ].filter(Boolean).join(', ')
   let read = month.read ? `, last read at ${month.read.slice(11, 16)} UTC` : ''
   return h(
     Card,
@@ -631,9 +636,9 @@ let allowances = (view: PaymentView, month: Allowances) => {
       rows,
       gaugeRow(
         'Models and voice',
-        `${share(spent, limit)} used`,
+        drawn,
         'Your Operator’s and your apps’ models and voices, from this space’s budget.',
-        limit ? spent / limit : 0,
+        limit ? (spent + held + estimated) / limit : 0,
       ),
     ),
   )

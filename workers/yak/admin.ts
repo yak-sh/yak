@@ -87,7 +87,12 @@ import {
   starterOf,
   type WorkSpend,
 } from '@yaks/platform/meter'
-import { freeBudgetOf } from '@yaks/platform/budget'
+import {
+  freeBudgetOf,
+  split,
+  type Unmeasured,
+  unmeasured,
+} from '@yaks/platform/budget'
 import { DAILY, opened, PER_BUILD, PER_SOURCE } from './newcomer.ts'
 import { sessionAt, type Who } from './session.ts'
 import { recorded } from './admin-action.ts'
@@ -380,7 +385,14 @@ export type Shown = Partial<Census> & {
  * are never read to count it: its row keeps what they sum to. Nothing else is
  * read.
  */
-type Figures = Census & { work?: WorkSpend[] }
+type Figures = Census & {
+  work?: WorkSpend[]
+  /** what this month nothing has measured, by space and by person */
+  unsure?: {
+    spaces: Map<string, Unmeasured>
+    people: Map<string, Unmeasured>
+  }
+}
 
 let workOf = (rows: Bundle[]) => rows.map((r) => r.work_spend as WorkSpend)
 let spendingSince = (now = Date.now()) => {
@@ -413,7 +425,9 @@ export let gather = async (
     ...eids(shown.spaces),
     ...(shown.apps ?? []).map(appSpace),
   ])
-  let [mine, seated, meta, worked, legacy] = await Promise.all([
+  let month = monthOf(new Date())
+  let read = (q: Built) => dir.read(q)
+  let [mine, seated, meta, worked, legacy, held, theirs] = await Promise.all([
     keyed(
       dir,
       eids(shown.people),
@@ -435,6 +449,13 @@ export let gather = async (
     !ready && shown.people?.length
       ? dir.read(line`.space&.trend.people&.fields=trend.people`)
       : [],
+    unmeasured(
+      read,
+      month,
+      'space',
+      unique([...homes, ...shown.named?.spaces ?? []]),
+    ),
+    unmeasured(read, month, 'person', eids(shown.people)),
   ])
   let work = [
     ...workOf(worked),
@@ -478,6 +499,7 @@ export let gather = async (
   ])
   return {
     work,
+    unsure: { spaces: held, people: theirs },
     people: [
       ...byEid([...people.values()], who.filter((r) => r.person))
         .values(),
@@ -697,7 +719,7 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
   for (let r of c.spaces) {
     let s = spaces.get(r.entity.eid)!
     out.set(s.eid, {
-      spend: { spent: budget(s, now).spent },
+      spend: split(budget(s, now).spent, c.unsure?.spaces.get(s.eid)),
       ...days('spending', r.trend?.spend, now),
       ...days('requesting', r.trend?.requests, now),
       storage: stored(r),
@@ -731,7 +753,7 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
       .filter((s) => !platformSpace(s))
     let theirs = people[r.entity.eid]
     out.set(r.entity.eid, {
-      spend: { spent: inMonth(theirs, month) },
+      spend: split(inMonth(theirs, month), c.unsure?.people.get(r.entity.eid)),
       ...days('spending', theirs, now),
       storage: sum(owned.map((s) => out.get(s.eid)?.storage ?? 0)),
       apps: sum(owned.map((s) => out.get(s.eid)?.apps ?? 0)),
@@ -950,7 +972,9 @@ let rowsSearch = (label: string, groups?: string) =>
 // how many were kept and what they spent, then each of them.
 let buildsPage = (d: Reading, today: number) => {
   let all = builds(d)
-  let spent = sum(all.map((b) => b.space ? budget(b.space).spent : 0))
+  let spent = sum(
+    all.map((b) => d.uses.get(b.space?.eid ?? '')?.spend?.spent ?? 0),
+  )
   return desk(
     d,
     { title: 'Visitor builds', search: rowsSearch('Search visitor builds') },
@@ -977,7 +1001,11 @@ let buildsPage = (d: Reading, today: number) => {
               base: PATH,
               uses: space && {
                 ...d.uses.get(space.eid),
-                spend: budget(space),
+                spend: {
+                  ...d.uses.get(space.eid)?.spend ??
+                    split(budget(space).spent),
+                  limit: budget(space).limit,
+                },
               },
               space: space && { eid: space.eid, name: space.slug },
               address: space ? spaceHost(d.env, space.slug) : '',
@@ -1700,12 +1728,13 @@ let spendingPage = async (
   person: string,
 ) => {
   let now = Date.now()
-  let [read, work, pools] = await Promise.all([
+  let [read, work, pools, unsure] = await Promise.all([
     dir.read(line`.space&.fields=${fieldsOf({
       spaces: [...TILES.spaces, 'trend', 'space.test'],
     }).spaces!}`) as Promise<Row[]>,
     dir.read(line`.work_spend.last>=${spendingSince(now)}&.fields=work_spend`),
     providerCredits(env),
+    unmeasured((q) => dir.read(q), monthOf(new Date(now))),
   ])
   let attributed = byPerson(
     [...workOf(work), ...d.ready ? [] : legacyWork(read)],
@@ -1717,7 +1746,9 @@ let spendingPage = async (
     test: !!r.space!.test,
     tier: spaceOf(r).tier ?? 'free',
     paying: paid(planTier(r.plan, now)),
-    month: budget(spaceOf(r)).spent,
+    ...(({ spent, held, estimated }) => ({ month: spent, held, estimated }))(
+      split(budget(spaceOf(r)).spent, unsure.get(r.entity.eid)),
+    ),
     trend: r.trend,
   }))
   let spent = (s: Counted) =>

@@ -101,9 +101,12 @@ for an hour costs about $0.03.
 
 Voice spends the same monthly allowance as AI models, each space its own.
 `app_list` reports how much of each space's allowance has been spent this month,
-and how much of that was voice. When the allowance is spent, new calls and new
-voice requests are refused (`limit`), the voices already being received stop
-within a minute, and everything else in the app keeps working. Voice works again
-on the 1st of the month, or as soon as the space's budget has room again: a paid
-plan's larger budget, or spending by use past it, which the owner of a space on
-a paid plan turns on with a monthly cap in its plan settings.
+and how much of that was voice, counting only measured costs. It says apart from
+that what calls still running hold and what was estimated for calls nothing
+measured, both of which the allowance also covers. When the allowance is spent,
+new calls and new voice requests are refused (`limit`), the voices already being
+received stop within a minute, and everything else in the app keeps working.
+Voice works again on the 1st of the month, or as soon as the space's budget has
+room again: a paid plan's larger budget, or spending by use past it, which the
+owner of a space on a paid plan turns on with a monthly cap in its plan
+settings.

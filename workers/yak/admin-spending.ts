@@ -52,8 +52,11 @@ export type Counted = {
   tier: Tier
   /** it pays for its plan */
   paying: boolean
-  /** what it spent this month */
+  /** what it spent this month, as measured */
   month: number
+  /** what open holds and estimates draw on its month beside that */
+  held?: number
+  estimated?: number
   trend?: {
     spend?: ByDay
     sources?: Record<string, ByDay>
@@ -250,8 +253,19 @@ let daily = (spaces: Counted[], asked: Asked[], now: number) => {
   return section(
     'Each day',
     facts([
-      ['Spent in 30 days', dollars(total(spend, now))],
+      [
+        '30 days, with holds and estimates',
+        dollars(total(spend, now)),
+      ],
       ['Spent this month', dollars(spaces.reduce((a, s) => a + s.month, 0))],
+      [
+        'Held by calls still running',
+        dollars(spaces.reduce((a, s) => a + (s.held ?? 0), 0)),
+      ],
+      [
+        'Estimated this month, not measured',
+        dollars(spaces.reduce((a, s) => a + (s.estimated ?? 0), 0)),
+      ],
       ...since
         ? [
           [

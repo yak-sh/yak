@@ -98,7 +98,8 @@ import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'
 import { connectionLinks, directoryLinks } from '@yaks/platform/directory-jump'
 import { gauges } from '@yaks/platform/standing'
-import { budget, spent } from '@yaks/platform/meter'
+import { budget, monthOf, spent } from '@yaks/platform/meter'
+import { split, unmeasured } from '@yaks/platform/budget'
 import type { Who } from './session.ts'
 import { grantRows, GRANTS } from '@yaks/platform/agents'
 import {
@@ -658,9 +659,18 @@ let paymentRows = async (
     let month = await readPart(
       async () => {
         let { all } = shelf(await dir.live(space), { person, role: 'owner' })
+        let now = new Date()
+        let [paying, unsure] = await Promise.all([
+          dir.withBudget(space),
+          unmeasured((q) => dir.read(q), monthOf(now), 'space', [space.eid]),
+        ])
+        let draw = budget(paying, now)
         return allowancesRow(eid, {
           limits: gauges(space, all.length),
-          budget: budget(await dir.withBudget(space)),
+          budget: {
+            ...split(draw.spent, unsure.get(space.eid)),
+            limit: draw.limit,
+          },
           read: spent(space).at || null,
         })
       },

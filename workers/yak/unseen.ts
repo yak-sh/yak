@@ -40,6 +40,8 @@ import { sessionAt, vouched, type Who } from './session.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { divided, gauged, level } from '@yaks/platform/standing'
+import { unmeasured } from '@yaks/platform/budget'
+import { monthOf } from '@yaks/platform/meter'
 import { holding } from './held.ts'
 import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
@@ -832,12 +834,18 @@ export let ceiling = async (
   let now = new Date()
   if (level(space, alive, now) == 'ok') return ''
   let apps = await appsOf(env, space)
-  let paying = await dirPart.directoryOf(env.STORE).withBudget(space)
+  let dir = dirPart.directoryOf(env.STORE)
+  let [paying, unsure] = await Promise.all([
+    dir.withBudget(space),
+    unmeasured((q) => dir.read(q), monthOf(now), 'space', [space.eid]),
+  ])
   await stamp(env, {
     entities: [{ entity: { eid: space.eid }, notified: {} }],
   })
   return [
-    `\n\n## ceiling\n${space.slug}: ${gauged(paying, alive, now, env)}`,
+    `\n\n## ceiling\n${space.slug}: ${
+      gauged(paying, alive, now, env, undefined, unsure.get(space.eid))
+    }`,
     ...divided(space, alive, holding(space, apps), now),
   ].join('\n')
 }

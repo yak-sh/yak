@@ -489,6 +489,19 @@ test('Plus ceilings are distinct and comped apps/data stay uncapped', () => {
   )
 })
 
+test('the month line counts only measured spend as used', () => {
+  let none = { models: 0, realtime: 0, texts: 0 }
+  let line = gauged(space({ models: 8 }, 'plus'), 1, NOW, {}, undefined, {
+    held: { ...none, models: 2 },
+    estimated: { ...none, models: 4 },
+  })
+  assertStringIncludes(
+    line,
+    "25% of jeff's model and voice budget used, 25% held by calls still " +
+      'running, 50% estimated for calls nothing measured',
+  )
+})
+
 test("a space's month is one line, and names a ceiling only near or at it", () => {
   let line = gauged(
     space({

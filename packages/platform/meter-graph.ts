@@ -6,8 +6,13 @@ import { type Bound, hook, type Plugin, type Tx } from '@yaks/graph'
 import { type ByDay, kept } from '@yaks/ui/chart'
 import { derivedEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
-import { line } from '@yaks/query'
-import { FREE_BUDGET_QUERY, freeBudgetOf } from './budget.ts'
+import {
+  FREE_BUDGET_QUERY,
+  freeBudgetOf,
+  split,
+  unmeasuredOf,
+  unmeasuredRows,
+} from './budget.ts'
 import type { Options } from './lent.ts'
 import {
   added,
@@ -34,21 +39,11 @@ let refundable = (tx: Tx, eid: string, month: string) =>
     if (!meter || meter.month != month) return 0
     return after(
       tx.read(
-        line`(.model_reservation.space=${eid}&.model_reservation.month=${month})|(.model_estimate.space=${eid}&.model_estimate.month=${month}&.cost.dollars>0)`,
+        unmeasuredRows(month, 'space', [eid]),
         {},
-        ['model_reservation', 'cost'],
+        ['model_reservation', 'model_estimate', 'cost'],
       ),
-      (rows) =>
-        Math.max(
-          0,
-          rows.reduce(
-            (left, r) =>
-              left - Number(
-                props(r.model_reservation ?? r.cost).dollars ?? 0,
-              ),
-            used(meter, 'models'),
-          ),
-        ),
+      (rows) => split(used(meter, 'models'), unmeasuredOf(rows)).spent,
     )
   })
 

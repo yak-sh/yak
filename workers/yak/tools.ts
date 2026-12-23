@@ -448,6 +448,7 @@ import {
   standingOf,
   tooManySpaces,
 } from '@yaks/platform/standing'
+import { unmeasured } from '@yaks/platform/budget'
 import { paid as paying } from '@yaks/platform/plans'
 import {
   monthOf,
@@ -8529,7 +8530,7 @@ let OURS: Row[] = [
       // What the Billing and Selling pages show beside the month: whom the
       // provider bills, asked only of the one space its owner names, as the
       // Billing page asks it; and the platform's cut of a sale.
-      let [payer, cut] = await Promise.all([
+      let [payer, cut, unsure] = await Promise.all([
         namedSpace != null && seats.length == 1 &&
           seats[0]!.role == 'owner' && seats[0]!.space.plan?.customer
           ? plans(ctx.env).then((lent) => billedTo(lent, seats[0]!.space))
@@ -8541,6 +8542,13 @@ let OURS: Row[] = [
         seats.some((s) => s.role == 'owner')
           ? listing.fee ?? platformFee(ctx.env)
           : 0,
+        // What of each space's month nothing has measured (budget.ts).
+        unmeasured(
+          (q) => ctx.dir.read(q),
+          monthOf(now),
+          'space',
+          seats.map((s) => s.space.eid),
+        ),
       ])
       let draftList = (app: App) => {
         let ids = listing.drafts.get(app.eid)
@@ -8654,7 +8662,14 @@ let OURS: Row[] = [
               invited: them.invited.map((p) => shown(p, ctx.env)),
             }
             : {},
-          standing: standingOf(space, alive, now, ctx.env, hold),
+          standing: standingOf(
+            space,
+            alive,
+            now,
+            ctx.env,
+            hold,
+            unsure.get(space.eid),
+          ),
           ...chief && !borrowed && tunneled({ space, role })
             ? { machine: true }
             : {},
@@ -8687,6 +8702,7 @@ let OURS: Row[] = [
                 now,
                 ctx.env,
                 hold,
+                unsure.get(space.eid),
               ),
             ]
             : [],

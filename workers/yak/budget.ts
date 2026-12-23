@@ -19,7 +19,12 @@ import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { budget, monthOf, starterOf } from '@yaks/platform/meter'
-import type { FreeBudget, SpaceBudget } from '@yaks/platform/budget'
+import {
+  type FreeBudget,
+  type SpaceBudget,
+  split,
+  unmeasured,
+} from '@yaks/platform/budget'
 import { BUDGET, FREE_BUDGET_FROM } from '@yaks/platform/plans'
 
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
@@ -67,12 +72,16 @@ export let standing = async (
   space: Space,
   at = new Date(),
 ): Promise<SpaceBudget> => {
-  let now = budget(await dir.withBudget(space), at)
+  let [paying, unsure] = await Promise.all([
+    dir.withBudget(space),
+    unmeasured((q) => dir.read(q), monthOf(at), 'space', [space.eid]),
+  ])
+  let now = budget(paying, at)
   return {
     space: space.slug,
     dollars: space.budget ?? null,
     limit: now.limit,
-    spent: now.spent,
+    ...split(now.spent, unsure.get(space.eid)),
     starter: starterOf(space, at),
   }
 }

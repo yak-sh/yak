@@ -97,7 +97,8 @@ export type Payer = { email: string; name: string }
  * used, its model budget, and when the hourly sweep last read them. */
 export type Allowances = {
   limits: Partial<Record<Ceiling, Gauge>>
-  budget: Budget
+  /** `spent` is measured; holds and estimates draw on the limit beside it */
+  budget: Budget & { held: number; estimated: number }
   read: string | null
 }
 

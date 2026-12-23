@@ -50,6 +50,7 @@ import {
   used,
   visitorCalls,
 } from './meter.ts'
+import { split, type Unmeasured } from './budget.ts'
 
 /** What a space, or one of its apps, holds: app data and photos and files. */
 export type Held = { bytes: number; files: number }
@@ -67,8 +68,12 @@ export type SpaceStanding = {
   read: string | null
   level: Level
   limits: Partial<Record<Ceiling, Gauge>>
+  /** dollars measured on models and on voice; `held` and `estimated` are
+   * what open holds and unmeasured calls draw beside them */
   models: number
   voice: number
+  held: number
+  estimated: number
   settings: string
 }
 
@@ -424,16 +429,25 @@ export let standingOf = (
   now: Date = new Date(),
   env: Host = {},
   held?: Held,
+  unsure?: Unmeasured,
 ): SpaceStanding => {
   let m = spent(space, now)
+  let measured = (what: 'models' | 'realtime') =>
+    Math.max(
+      0,
+      m[what] - (unsure?.held[what] ?? 0) - (unsure?.estimated[what] ?? 0),
+    )
+  let draw = split(used(m, 'models'), unsure)
   return {
     tier: space.tier ?? 'free',
     month: m.month,
     read: m.at || null,
     level: level(space, apps, now, held),
     limits: gauges(space, apps, now, held),
-    models: m.models,
-    voice: m.realtime,
+    models: measured('models'),
+    voice: measured('realtime'),
+    held: draw.held,
+    estimated: draw.estimated,
     settings: planSettings(space.slug, env),
   }
 }
@@ -476,6 +490,7 @@ export let gauged = (
   now: Date = new Date(),
   env: Host = {},
   held?: Held,
+  unsure?: Unmeasured,
 ): string => {
   let m = spent(space, now)
   let read = asOf(m.at)
@@ -488,12 +503,21 @@ export let gauged = (
   let over = close.filter(([, g]) => full(g) >= 1).length
   let state = !over ? 'near' : over == close.length ? 'at' : 'at or near'
   let limit = limitOf(space, now)
-  let voice = m.realtime ? ` (${share(m.realtime, limit)} on voice)` : ''
+  let draw = split(used(m, 'models'), unsure)
+  let talked = m.realtime - (unsure?.held.realtime ?? 0) -
+    (unsure?.estimated.realtime ?? 0)
+  let voice = talked > 0 ? ` (${share(talked, limit)} on voice)` : ''
+  let beside = [
+    draw.held ? `${share(draw.held, limit)} held by calls still running` : '',
+    draw.estimated
+      ? `${share(draw.estimated, limit)} estimated for calls nothing measured`
+      : '',
+  ].filter(Boolean).map((s) => `, ${s}`).join('')
   return `This month${read}: ${
     shown.map(([what, g]) => READ[what](g)).join(', ')
   }${shown.length < all.length ? ', request units not read yet' : ''}, and ${
-    share(used(m, 'models'), limit)
-  } of ${space.slug}'s model and voice budget used${voice}${
+    share(draw.spent, limit)
+  } of ${space.slug}'s model and voice budget used${voice}${beside}${
     close.length
       ? ` — ${state} the limit for ${
         close.map(([what]) => NAME[what]).join(', ')

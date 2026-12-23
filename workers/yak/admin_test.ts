@@ -146,7 +146,7 @@ let census = (): Census => ({
 test("a person totals the storage and apps of the spaces they own, but not what others' work spent there", () => {
   let u = uses(census(), NOW)
   assertEquals(u.get('ann'), {
-    spend: { spent: 0 },
+    spend: { spent: 0, held: 0, estimated: 0 },
     storage: 1120,
     apps: 2,
     active: '2026-10-14T10:00:00Z',
@@ -159,7 +159,7 @@ test("a person totals the storage and apps of the spaces they own, but not what 
 test('a space counts its live apps and its latest use; an app its month', () => {
   let u = uses(census(), NOW)
   assertEquals(u.get('shop'), {
-    spend: { spent: 1 },
+    spend: { spent: 1, held: 0, estimated: 0 },
     storage: 1000,
     apps: 1,
     active: '2026-10-14T10:00:00Z',
@@ -293,6 +293,8 @@ test("a person's figures count their work in a space they don't own", async () =
   let [eve] = inviting.people.filter((r) => r.entity.eid == 'eve')
   assertEquals(uses(await gather(dir, { people: [eve] })).get('eve')?.spend, {
     spent: 0.25,
+    held: 0,
+    estimated: 0,
   })
 })
 

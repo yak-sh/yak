@@ -122,7 +122,7 @@ test('the spending page says what each day spent, by source and by who covered i
       f.querySelector('dd')!.textContent,
     ]),
   )
-  assertEquals(facts['Spent in 30 days'], '$0.75')
+  assertEquals(facts['30 days, with holds and estimates'], '$0.75')
   assertEquals(facts['Given by the platform'], '$0.75 (100%)')
   // The Operator's own request, held and settled through the directory,
   // under the provider it asked.

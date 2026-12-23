@@ -89,7 +89,11 @@ let pages: Record<string, string> = {
   '/manage/ada/billing': payment(
     paymentShown(),
     paymentRows({
-      allowances: { limits: {}, budget: { spent: 0, limit: 1 }, read: null },
+      allowances: {
+        limits: {},
+        budget: { spent: 0, held: 0, estimated: 0, limit: 1 },
+        read: null,
+      },
     }),
   ).outerHTML,
   '/manage/ada/selling': payment(
