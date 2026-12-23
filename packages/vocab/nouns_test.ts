@@ -18,6 +18,18 @@ test('two documents describing one noun differently are refused', () => {
   )
 })
 
+test('a noun described two ways is reported and left out, and the other lines still show', () => {
+  let reported: string[] = []
+  assertEquals(
+    nounsIn(
+      [{ nouns: { task: 'a', run: 'b' } }, { nouns: { task: 'c' } }],
+      (error) => reported.push(error.message),
+    ),
+    { run: 'b' },
+  )
+  assertEquals(reported, ["noun 'task' is described twice"])
+})
+
 test('a picked document keeps the nouns it describes', () => {
   let doc = {
     title: 'work',

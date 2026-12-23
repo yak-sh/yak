@@ -143,6 +143,7 @@ import { background, caught, failing } from '@yaks/workerd/defects'
 import { admitted, hearing } from './refusals.ts'
 import { isTestAddress } from '@yaks/platform/bots'
 import { apart, defaultSpace, reporter, seatIn } from './tool.ts'
+import { groupLines } from './vocab.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { inApp } from './attachment-core.ts'
 import { url as hostUrl } from '@yaks/platform/host'
@@ -821,6 +822,7 @@ let door = async (
       ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
     }),
     report: reporter(ctx, clientOf(session)),
+    nouns: groupLines(reporter(ctx, clientOf(session))),
     // A refusal is no defect, and reaches Shep in the hour's report
     // instead (refusals.ts), with the space the call was made in.
     refused: hearing(ctx.env, admitted(ctx)),
@@ -1021,6 +1023,9 @@ let stranger = async (
     scopeRequired: ['app'],
     queryGuide: hostUrl(env, QUERY_GUIDE),
     report: reporter(ctx, clientOf(req.headers.get('mcp-session-id') ?? '')),
+    nouns: groupLines(
+      reporter(ctx, clientOf(req.headers.get('mcp-session-id') ?? '')),
+    ),
     refused: hearing(env),
     ...connector(env),
   }

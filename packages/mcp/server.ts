@@ -217,6 +217,10 @@ export type Options = {
   answer?: { type: 'object'; [key: string]: unknown }
   /** tools to list beside the generic tier and the graph's plugins' */
   tools?: Tool[]
+  /** the one-line description of each command group the tools are typed under
+   * (`nouns`), when the host names them; absent, they are read from the graph's
+   * vocabulary */
+  nouns?: Record<string, string>
   /** the only tools this server offers, by name, out of those it would list:
    * what a door narrows one caller to (./mount.ts `offers`). A tool left out
    * is neither listed nor run, and a call to it is answered as a call to a
@@ -823,19 +827,13 @@ export let server = (
   // unchanged, and every tool is listed with the one answer schema, since
   // every tool answers bundles, unless it declared its own. A call's
   // arguments are the runner's to check, and it records every graph call.
-  // The group lines (`nouns`): one description per noun the tools are typed under,
-  // read from the vocabulary this server serves.
+  // The group lines (`nouns`): one description per noun the tools are typed
+  // under. The host names them when its documents are not all in this graph's
+  // vocabulary; otherwise they are read from the graph's own. A noun described
+  // two ways is reported here and left out, and every other line still shows.
   mcp.handle('tools/list', () => ({
-    nouns: (() => {
-      try {
-        return nounsIn(opts.graph.vocab.docs)
-      } catch (error) {
-        // A vocabulary that describes one group two ways is a defect, reported
-        // here; the listing itself still answers.
-        report(error)
-        return {}
-      }
-    })(),
+    nouns: opts.nouns ??
+      nounsIn(opts.graph.vocab.docs, (error) => void report(error)),
     tools: tools().map((t) => {
       let files = fileParams(inputSchemaOf(t), true)
       let input = opts.personSaid

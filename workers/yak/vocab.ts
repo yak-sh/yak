@@ -51,6 +51,7 @@ import {
 import { selected } from '@yaks/host/documents'
 import { dependencies, Unplanned } from '@yaks/esbuild/dependencies'
 import { vocabFacets } from './load.ts'
+import { nounsIn } from '@yaks/vocab/runtime'
 import { once } from '@yaks/fp'
 import {
   appDocs,
@@ -205,6 +206,22 @@ export let gone = (dropped: string[], manifest: VocabDoc): string[] => {
 export let coreDocs = () => storeWords('app').docs
 export let platformDocs = () => storeWords('directory').docs
 export let gitDocs = () => storeWords('git').docs
+// The one-line description of each command group a yaks.app tool is typed
+// under, from every document this worker loads: the stores' words and each
+// package's own (vocabFacets). A group described two ways is reported and left
+// out; every other line still shows.
+export let groupLines = (
+  report: (error: Error) => void,
+): Record<string, string> =>
+  nounsIn(
+    [
+      ...coreDocs(),
+      ...platformDocs(),
+      ...gitDocs(),
+      ...Object.values(vocabFacets).flatMap((f) => f.docs ?? []),
+    ],
+    report,
+  )
 export let platformVocab = (): Vocab => storeWords('directory').vocab
 export let gitVocab = (): Vocab => storeWords('git').vocab
 export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
