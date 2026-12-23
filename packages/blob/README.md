@@ -595,6 +595,29 @@ matching existing object needs no write; mismatched bytes cause another write
 and a verification failure throws. A backend that cannot overwrite corrupt
 content may still fail that repair.
 
+## Reading a zip
+
+`unzip(chunks, max, says?)` (`@yaks/blob/unzip`) reads a zip as it arrives and
+yields `{path, bytes}` per file, holding one file at a time. It refuses a path
+outside the folder it unpacks into, a password, a compression other than deflate
+and anything past `max` bytes. `says` words those refusals for the host's own
+people. `unfolded` strips a top folder every file shares. `@yaks/blob/reader` is
+the look-then-take byte reader it parses with.
+
+```ts
+import { unzip } from '@yaks/blob/unzip'
+import { zipped } from './zipped_fixture.ts'
+import { equal } from '@yaks/testing'
+
+let bytes = await zipped([{ path: 'index.html', content: 'hi' }])
+let paths = []
+for await (let file of unzip(new Blob([bytes]).stream(), 100)) {
+  paths.push(file.path)
+  await new Response(file.bytes.stream).arrayBuffer()
+}
+equal(paths, ['index.html'])
+```
+
 ## Attachments
 
 `artifactDoc` declares `artifact { address, media_type, size }` and an

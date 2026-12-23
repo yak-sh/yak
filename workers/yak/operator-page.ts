@@ -107,7 +107,7 @@ import { attachmentKey } from '@yaks/platform/attachment-key'
 import { mailFrom } from '@yaks/platform/host'
 import { subdomainMail } from './space-mail.ts'
 import { parts } from './form.ts'
-import { gathered } from './bytes.ts'
+import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
 import { MOVES } from '@yaks/platform/mascot'
@@ -776,7 +776,7 @@ export let operatorAnswer = async (
         panel && part.name == 'page_snapshot' && part.filename &&
         part.type == 'image/jpeg'
       ) {
-        snapshot = await gathered(
+        snapshot = await capped(
           part.body,
           SNAPSHOT_BYTES,
           () => refuse('arguments', 'The page snapshot is too large.'),
@@ -801,7 +801,7 @@ export let operatorAnswer = async (
           ),
         )
       } else if (!part.filename) {
-        let bytes = await gathered(
+        let bytes = await capped(
           part.body,
           1024 * 1024,
           () => refuse('arguments', 'The message is too long.'),

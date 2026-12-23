@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
-import { pdfDoor } from './pdf.ts'
-import type { Role } from '@yaks/platform/directory-types'
+import { pdfDoor } from './document-door.ts'
+import type { Role } from './directory-types.ts'
 
 let calls: Request[] = []
 let render = (page: string, role: Role | null = 'editor') =>
@@ -10,15 +10,13 @@ let render = (page: string, role: Role | null = 'editor') =>
       { method: 'POST', body: 'pdf-bytes' },
     ),
     path: '/pdf',
-    who: { person: 'customer', role },
-    env: {
-      RASTER: {
-        fetch: (req) => {
-          calls.push(req)
-          return Promise.resolve(
-            Response.json({ pages: 3, image: 'composed-page' }),
-          )
-        },
+    who: { role },
+    raster: {
+      fetch: (req) => {
+        calls.push(req)
+        return Promise.resolve(
+          Response.json({ pages: 3, image: 'composed-page' }),
+        )
       },
     },
     refuse: () => Promise.resolve(new Response('Not allowed', { status: 403 })),

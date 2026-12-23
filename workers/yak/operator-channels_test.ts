@@ -4,7 +4,7 @@ import { wholeAsked, wholeDoor, wholeOf } from './text-whole.ts'
 import { WHOLE_DAYS } from '@yaks/platform/operator-sent'
 import { wholed } from '@yaks/platform/routes'
 import { markOf } from '@yaks/mail/sent'
-import { base64 } from './bytes.ts'
+import { toBase64 } from '@yaks/fp'
 import { clock, test } from '@yaks/testing'
 import {
   assertAlmostEquals,
@@ -1282,14 +1282,14 @@ test('PDF pages and a JPEG photo are read through metered extraction before aski
     JSON.stringify(mediaAsks[0].items),
     'Forwarded PDF: meeting approved.',
   )
-  assertStringIncludes(JSON.stringify(ocrInputs), 'data:image/jpeg;base64,')
+  assertStringIncludes(JSON.stringify(ocrInputs), 'data:image/jpeg;toBase64,')
   assertEquals(afterMedia > beforeMedia, true)
   assertEquals((mediaAnswer as { text: string }).text, 'Read the documents.')
 })
 test('a HEIC photo reaches the vision model converted to JPEG', () => {
   assertStringIncludes(
     JSON.stringify(ocrInputs),
-    'data:image/jpeg;base64,' + base64(CONVERTED),
+    'data:image/jpeg;toBase64,' + toBase64(CONVERTED),
   )
 })
 test('a picture nothing can read is never sent to the model, and the person is told which formats it reads', () => {

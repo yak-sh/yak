@@ -8,7 +8,7 @@
 // it is a plain multipart form (pages.ts `dropZone`) and every no it answers is
 // a sentence on a page rather than a code in a body.
 //
-// What it does with what it took is not written here: form.ts and unzip.ts
+// What it does with what it took is not written here: form.ts and @yaks/blob/unzip
 // turn the bytes into files as they arrive, each pinned at its content address
 // and let go before the next (tools.ts `pinning`), so a drop is bounded by the
 // space's room and not the Worker's memory (T-124990). Then the three tools an
@@ -32,12 +32,12 @@ import { SLUG } from '@yaks/platform/names'
 import { whoIs } from './session.ts'
 import { call, pinning, wrotePinned } from './tools.ts'
 import { inAppCode } from './tool.ts'
-import { unfolded, unzip } from './unzip.ts'
+import { unfolded, unzip } from '@yaks/blob/unzip'
 import { FILES } from '@yaks/platform/plans'
 import { writes } from '@yaks/member'
 import { caught } from '@yaks/workerd/defects'
 import { holding, type Objects } from '@yaks/blob'
-import { type Bytes, gathered } from './bytes.ts'
+import { type Bytes, capped } from '@yaks/blob/reader'
 import { type Part, parts } from './form.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -111,7 +111,16 @@ let opened = async (
     }
     return await pins.pinned()
   }
-  for await (let entry of unzip(file.body, room)) await pins.pin(entry)
+  for await (
+    let entry of unzip(file.body, room, {
+      notZip: "That isn't a zip — drop a .zip of your app's files, or a " +
+        'single index.html.',
+      outside: (path) =>
+        `${path} in that zip points outside the app — a zip of the app's ` +
+        'own files, with no ../ and no absolute paths.',
+      tooBig: 'That unpacks to more than this space has room for.',
+    })
+  ) await pins.pin(entry)
   return unfolded(await pins.pinned())
 }
 
@@ -134,7 +143,7 @@ export let received = async (
   for await (let part of parts(req)) {
     if (part.name == 'slug') {
       asked = new TextDecoder().decode(
-        await gathered(part.body, 1024, () =>
+        await capped(part.body, 1024, () =>
           refuse(
             'arguments',
             'That name cannot be an address — letters, digits and hyphens.',
@@ -142,7 +151,7 @@ export let received = async (
       ).trim().toLowerCase()
     } else if (part.name == 'message') {
       message = new TextDecoder().decode(
-        await gathered(
+        await capped(
           part.body,
           16_384,
           () => refuse('arguments', 'The release message is too long.'),

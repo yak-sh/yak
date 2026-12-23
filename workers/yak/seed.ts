@@ -28,7 +28,7 @@
 // T-34392), so a dataset already written there goes into the store without
 // being a seed at all. A `.csv` at that path is the same reading of a
 // spreadsheet — one row per bundle, once the caller has said which component a
-// row is (csv.ts, T-34393).
+// row is (@yaks/platform/csv).
 //
 // One batch is one transaction, and a store answers nothing else while it
 // writes one: the runtime resets a Durable Object whose write outlasts its
@@ -39,14 +39,14 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { read } from '@yaks/yaml'
-import { type Sheet, sheet } from './csv.ts'
+import { type Sheet, sheet, type Sown } from '@yaks/platform/csv'
 import { refuse } from '@yaks/tools/arguments'
 import { seedy } from '@yaks/platform/files'
 import { Pending } from '@yaks/api/log'
 import { CARRIES, cut, PART } from '@yaks/platform/parts'
 
 /** What a seed is written in: YAML first — the warm path (M-34605) — then
- * JSON, which YAML reads anyway, and a spreadsheet (csv.ts). */
+ * JSON, which YAML reads anyway, and a spreadsheet (@yaks/platform/csv). */
 let DATA = ['.yml', '.json', '.csv']
 
 /** Whether `file` is one a load `path` names: the file itself, or any `*.json`
@@ -65,7 +65,7 @@ export type Text = { path: string; text: string }
 /** One bundle of a seed, remembering where it was written — a refusal names
  * the word that was wrong and never the entry that carried it, so the entry is
  * this side's to remember. */
-export type Sown = { file: string; index: number; bundle: Bundle }
+export type { Sown }
 
 /** A bundle's place, as a refusal names it. */
 export let at = (one: Sown) => `${one.file}[${one.index}]`
@@ -112,7 +112,7 @@ let bundles = (file: string, text: string): Bundle[] => {
  * together still have one order.
  *
  * A `.csv` is the same data written as a spreadsheet, and `as` is what turns
- * one row into one bundle (csv.ts). A file that is neither is refused as the
+ * one row into one bundle (@yaks/platform/csv). A file that is neither is refused as the
  * JSON it is not.
  */
 export let loaded = (files: Text[], as?: Sheet): Sown[] =>

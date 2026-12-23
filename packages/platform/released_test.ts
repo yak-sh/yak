@@ -220,6 +220,28 @@ test('a page uploads a file through its client at ./api/', async () => {
   equal(new Uint8Array(await got.arrayBuffer()), bytes)
 })
 
+test('an upload to a served release is read into cited pages', async () => {
+  let worked = await opened(dir, ['graph', 'effects', 'web'], {
+    db: ':memory:',
+  }, load)
+  cleanup(() => (worked.stop(), worked.close()))
+  void worked.duties()
+  await worked.handler!(
+    new Request(origin + '/api/blob', {
+      method: 'POST',
+      headers: { 'content-type': 'text/html', 'x-yak-name': 'tart.html' },
+      body: '<p>Lemon <b>tart</b></p>',
+    }),
+  )
+  let pages: unknown[] = []
+  while (!pages.length) {
+    await new Promise((r) => setTimeout(r, 5))
+    pages = (await worked.graph.read('.document_page&*'))
+      .map((row) => (row.document_page as Comp).text)
+  }
+  equal(pages, ['Lemon tart'])
+})
+
 test('a page’s vocab.json is its store’s documents', async () => {
   equal(Array.isArray(await (await door('/api/vocab.json')).json()), true)
 })

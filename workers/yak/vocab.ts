@@ -335,7 +335,7 @@ export let taught = (
 // The words that name a property's type, and the JSON Schema each is. A
 // manifest writes the schema; these are for reading one back in a sentence — a
 // refusal saying what a property already is, the types a CSV's cells are
-// coerced to (csv.ts).
+// coerced to (@yaks/platform/csv).
 export type Word =
   | 'text'
   | 'number'

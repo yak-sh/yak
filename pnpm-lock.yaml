@@ -4713,6 +4713,9 @@ importers:
 
   packages/platform:
     dependencies:
+      '@hyzyla/pdfium':
+        specifier: 3.0.0
+        version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
       '@types/ua-parser-js':
         specifier: 0.7.39
         version: 0.7.39
@@ -4944,6 +4947,9 @@ importers:
       '@yaks/yaml':
         specifier: 0.2.43
         version: link:../yaml
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
       entities:
         specifier: 6.0.1
         version: 6.0.1

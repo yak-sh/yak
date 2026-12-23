@@ -23,7 +23,7 @@ import { PROPOSAL_REVIEW } from './operator-proposal.ts'
 import type { Choice } from '@yaks/task'
 import { breakTask } from '@yaks/platform/task-rows'
 import { cancel } from '@yaks/wake'
-import { base64 } from './bytes.ts'
+import { toBase64 } from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
 import { directoryOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
@@ -359,7 +359,7 @@ export let fileText = async (env: Env, space: Space, file: File) => {
       file.name,
       seen.mime,
     )
-      .ocr(base64(seen.bytes))
+      .ocr(toBase64(seen.bytes))
   }
   let source = extractor(env, space, body, file.name, file.mime)
   if (isPdf(file.name, file.mime)) {

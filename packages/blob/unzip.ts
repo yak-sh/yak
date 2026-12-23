@@ -1,8 +1,5 @@
-// A zip, read in the Worker as it arrives (T-34230): the bytes somebody
-// dropped on their space's page, unpacked into the files an app is made of
-// (drop.ts). The request body flows through it, and each file comes out whole
-// and is let go before the next is read, so a drop of any size holds one file
-// at a time (T-124990).
+// A zip, read as it arrives: each file comes out whole and is let go before
+// the next is read, so a zip of any size holds one file at a time.
 //
 // It reads the local file headers, in order, because they come first and the
 // bytes follow them; the central directory at the end comes too late to help
@@ -15,10 +12,8 @@
 // data holds by chance, and reads no flags.
 //
 // Everything else here is a refusal, and each one answers a sentence, because
-// what reads it is a person who dragged a file onto a page (apps.ts `SAYS` is
-// the same rule one floor down). A zip may hold anything, and this door takes
-// exactly what an app is: files, under the app's own address, small enough to
-// serve.
+// what reads it is a person who sent a file. A zip may hold anything, and only
+// files under one folder, within the room given, are taken.
 //
 //   another compression method   only stored and deflate are read
 //   a password                   there is no password to give it
@@ -28,15 +23,13 @@
 //                                that never comes
 //
 // And two conveniences, because a zip made on a desktop is never bare: a
-// single top-level folder is stripped when every entry shares it (unzipping
-// `recipes.zip` gives you `recipes/index.html`, and the app is already
-// `recipes`), and macOS's own leavings — `__MACOSX/` and `.DS_Store` — are
-// dropped rather than deployed.
+// single top-level folder is stripped when every entry shares it (`unfolded`),
+// and macOS's own leavings — `__MACOSX/` and `.DS_Store` — are dropped.
 
-import type { Streamed } from '@yaks/blob'
 import { CallError } from '@yaks/tools/errors'
-import { type Bytes, exactly, type Reader, reader, until } from './bytes.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { type Bytes, exactly, type Reader, reader, until } from './reader.ts'
+import type { Streamed } from './stream.ts'
 
 /** A file in a zip: its path, and its bytes as they unpack, which are read to
  * their end before the next file is. */
@@ -66,10 +59,10 @@ let name = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 /// escapes('/etc/passwd') -> true
 /// escapes('a\\b') -> true
 /// escapes('C:/x') -> true
-/** A path that would land somewhere other than under the app's own address.
+/** A path that would land somewhere other than under the folder unpacked into.
  * Read as segments, so `..` is caught wherever it sits and a name that merely
  * starts with two dots (`..hidden`) is not. */
-export let escapes = (path: string) =>
+export let escapes = (path: string): boolean =>
   !path || path.startsWith('/') || path.includes('\\') ||
   /^[A-Za-z]:/.test(path) || path.split('/').includes('..')
 
@@ -97,11 +90,23 @@ export let unfolded = <T extends { path: string }>(files: T[]): T[] => {
     : files
 }
 
-let big = () =>
-  refuse(
-    'limit',
-    'That unpacks to more than this space has room for.',
-  )
+/** The refusals a host words for the people it serves. */
+export type Says = {
+  /** what was sent is no zip */
+  notZip: string
+  /** a file's path points outside the folder it unpacks into */
+  outside: (path: string) => string
+  /** it unpacks to more than `max` bytes */
+  tooBig: string
+}
+
+let SAYS: Says = {
+  notZip: "That isn't a zip.",
+  outside: (path) =>
+    `${path} in that zip points outside it — zip the files with no ../ and ` +
+    'no absolute paths.',
+  tooBig: 'That unpacks to more than there is room for.',
+}
 
 let cut = (path: string) => () =>
   refuse('arguments', `That zip stops in the middle of ${path}.`)
@@ -185,6 +190,7 @@ let flowing = (
   deflated: boolean,
   room: number,
   path: string,
+  tooBig: string,
 ) => {
   let from = packed[Symbol.asyncIterator]()
   let failed: unknown
@@ -212,7 +218,7 @@ let flowing = (
         let got = await out.read()
         if (got.done) return c.close()
         count += got.value.byteLength
-        if (count > room) throw big()
+        if (count > room) throw refuse('limit', tooBig)
         c.enqueue(got.value)
       } catch (e) {
         let why = failed ??
@@ -234,20 +240,18 @@ let flowing = (
  * unpacks to, counted as it inflates, so a small zip that claims to be a
  * large one is refused by what it produces; the space's exact accounting
  * follows at the write. Paths are the zip's own; `unfolded` takes off a
- * folder they all share.
+ * folder they all share. `says` words the refusals a host words itself.
  */
 export async function* unzip(
   chunks: AsyncIterable<Bytes>,
   max: number,
+  says: Partial<Says> = {},
 ): AsyncGenerator<Entry> {
+  let words = { ...SAYS, ...says }
   let r = reader(chunks)
   let first = await r.peek(30)
   if (first.length < 30 || u32(first, 0) != LOCAL) {
-    throw refuse(
-      'arguments',
-      "That isn't a zip — drop a .zip of your app's files, or a single " +
-        'index.html.',
-    )
+    throw refuse('arguments', words.notZip)
   }
   let total = 0
   let any = false
@@ -286,11 +290,7 @@ export async function* unzip(
       continue
     }
     if (escapes(path)) {
-      throw refuse(
-        'arguments',
-        `${path} in that zip points outside the app — a zip of the app's ` +
-          'own files, with no ../ and no absolute paths.',
-      )
+      throw refuse('arguments', words.outside(path))
     }
     if (method != 0 && method != 8) {
       throw refuse(
@@ -300,8 +300,8 @@ export async function* unzip(
       )
     }
     let room = max - total
-    if (!streamed && size > room) throw big()
-    let flow = flowing(data, method != 0, room, path)
+    if (!streamed && size > room) throw refuse('limit', words.tooBig)
+    let flow = flowing(data, method != 0, room, path, words.tooBig)
     any = true
     yield {
       path,

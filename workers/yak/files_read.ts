@@ -11,7 +11,8 @@ import { mediaTypeOf, mimeOf, type Opened, utf8 } from '@yaks/blob'
 import { digest } from '@yaks/graph/sha256'
 import { size } from '@yaks/fp'
 import type { Image } from '@yaks/tools/value'
-import { base64, type Bytes } from './bytes.ts'
+import { toBase64 } from '@yaks/fp'
+import type { Bytes } from '@yaks/blob/reader'
 
 /** The most bytes of file text one read of several files answers: well
  * inside what a client shows a model of one tool result. One path alone is
@@ -152,7 +153,7 @@ export let glance = async (
     return {
       text: `${said}; the picture is beside these words.`,
       value,
-      images: [{ data: base64(bytes), mime_type: image }],
+      images: [{ data: toBase64(bytes), mime_type: image }],
     }
   }
   return {

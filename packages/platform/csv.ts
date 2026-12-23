@@ -1,4 +1,4 @@
-// A spreadsheet as rows of one component (T-34393). Most of the bulk data a
+// A spreadsheet as rows of one component. Most of the bulk data a
 // person already has is a `.csv` — an export from a spreadsheet, a table off
 // the web — and nothing about it says which entity a row is or what its
 // columns mean. So the caller says it once: `store_load(app, path, as)` names
@@ -22,12 +22,14 @@
 // and newlines, CRLF); this file is only the mapping.
 import { parse } from 'csv-parse/sync'
 import type { Bundle } from '@yaks/graph'
-import type { Sown } from './seed.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** A component's properties, as the type each takes: the word that names each
  * property's type (vocab.ts `wordsOf`). */
 export type Props = Record<string, string>
+
+/** One row read from a file of rows: where it was written, and what it is. */
+export type Sown = { file: string; index: number; bundle: Bundle }
 
 /** What a CSV is read as: the component every row wears, that component's
  * properties, and any header the caller renamed. */
@@ -123,7 +125,7 @@ let landing = (file: string, spec: Sheet, header: string): Lands => {
 
 /**
  * One CSV file's bundles, in the file's own order, remembering where each row
- * was written so a refused batch names it (seed.ts `at`). Every refusal here
+ * was written so a refused batch names it (its `file` and `index`). Every refusal here
  * is the file's: the header that names nothing, the cell that will not coerce,
  * the row with more values than there are columns.
  */

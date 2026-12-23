@@ -157,7 +157,7 @@ import {
   type Version,
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { unbase64 } from './bytes.ts'
+import { fromBase64 } from '@yaks/fp'
 import { blobPrefix } from './blob-key.ts'
 import {
   type AppDraft,
@@ -1640,7 +1640,7 @@ let kept = async (
       `${space.slug}/${app.slug} v${app.version} has no release row`,
     )
   }
-  let bytes = unbase64(png)
+  let bytes = fromBase64(png)
   let sha = await digest(bytes)
   await r2Objects(ctx.env.BLOBS).put(blobPrefix(space, app) + sha, bytes)
   await ctx.dir.stamp({

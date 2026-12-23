@@ -12,7 +12,7 @@ import {
 } from '@std/assert'
 import * as io from '@yaks/file/io'
 import './html-rewriter.ts'
-import { ANSWER } from './documents.ts'
+import { ANSWER } from '@yaks/platform/document-door'
 import { embeds } from './testing.ts'
 import { client, connector, seed } from './probe.ts'
 import { appDoc } from './vocab.ts'

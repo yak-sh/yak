@@ -163,11 +163,12 @@ grouped approximately by function, **not** by dependency order.
   interface. The caller supplies a database driver; the adapter creates
   component tables from schemas.
 
-- **[@yaks/blob](./blob)** — Store text and binary content by hash. A marked
-  text property stores a hash while a table, directory or object store holds the
-  content. Text substitution requires both the graph plugin and read resolution.
-  SQL content and component writes share a transaction only on the same
-  connection; files and object-store writes cannot roll back with SQL.
+- **[@yaks/blob](./blob)** — Store text and binary content by hash, and read and
+  write zips. A marked text property stores a hash while a table, directory or
+  object store holds the content. Text substitution requires both the graph
+  plugin and read resolution. SQL content and component writes share a
+  transaction only on the same connection; files and object-store writes cannot
+  roll back with SQL.
 
 - **[@yaks/fts](./fts)** — Build SQLite FTS5 indexes and compile text search
   terms. By default it indexes stored scalar text properties marked
@@ -708,7 +709,8 @@ grouped approximately by function, **not** by dependency order.
   the kernel and `yak admin` share: `./names`, `./cookie`, `./bots`, `./budget`
   and `./mover`. Membership of a space is [@yaks/member](./member)'s `member`,
   and the access level on top of it is its `grant` — two separate facts, not one
-  enum.
+  enum. It reads uploaded documents into cited pages (`./document-*`) and a CSV
+  into rows (`./csv`).
 - **[@yaks/esbuild](./esbuild)** — compiles a web app's TypeScript and npm
   imports at deploy: `plan` reads an app's files and says what must be compiled
   (the server source, each page's module scripts), or nothing, and `./compile`

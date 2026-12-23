@@ -174,7 +174,7 @@ test('a load is one batch too, whatever chose the files', async () => {
 })
 
 // A spreadsheet is read the same way and takes its place in the same order —
-// what one row becomes is csv.ts's, and csv_test.ts holds that.
+// what one row becomes is @yaks/platform/csv's, and its test holds that.
 test('a CSV among the files is rows of the component `as` names', () => {
   let all = loaded([
     { path: 'data/02-menu.csv', text: 'id,serves\nsoup,4\n' },

@@ -2,15 +2,15 @@
 // file somebody dragged onto a page, so every no has to be a sentence they can
 // act on, and each one is asserted by the words a person would look for.
 //
-// The fixtures are built here rather than checked in (probe.ts `zipped`), so
+// The fixtures are built here rather than checked in (./zipped_fixture.ts), so
 // what makes a case what it is — the folder prefix, the escaping path, the
 // method nobody reads — is readable in the test. Each is read as a stream
 // hands it over, seven bytes at a time, so every header, size and descriptor
 // lands across a chunk's edge somewhere.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { zipped } from './probe.ts'
-import { gathered } from '@yaks/blob'
+import { gathered } from './stream.ts'
+import { zipped } from './zipped_fixture.ts'
 import { escapes, unfolded, unzip } from './unzip.ts'
 
 let text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)

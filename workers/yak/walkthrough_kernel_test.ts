@@ -24,13 +24,13 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { stepsOf, Walkthrough } from './site/home.tsx'
-import { base64 } from './bytes.ts'
+import { toBase64 } from '@yaks/fp'
 import { sourceReference } from '@yaks/platform/operator-source'
 
 // A picture of each render, told apart by the byte after its PNG signature.
 let renders = 0
 let png = () =>
-  base64(
+  toBase64(
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ++renders]),
   )
 let BROWSER = {

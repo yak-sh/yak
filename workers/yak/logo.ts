@@ -1,6 +1,6 @@
 // The Settings form and space_set share the space's logo writer.
 import { bodyOf, fromChunks } from '@yaks/blob'
-import { unbase64 } from './bytes.ts'
+import { fromBase64 } from '@yaks/fp'
 import {
   keepLogo,
   LOGO_TYPES,
@@ -108,9 +108,9 @@ export let logoBase64 = (text: string): LogoInput => ({
         let aligned = length - length % 4
         tail = piece.slice(aligned)
         if (tail.length > 4) throw new Error('invalid padding')
-        if (aligned) yield unbase64(piece.slice(0, aligned))
+        if (aligned) yield fromBase64(piece.slice(0, aligned))
       }
-      if (tail) yield unbase64(tail)
+      if (tail) yield fromBase64(tail)
     } catch {
       throw refuse('arguments', 'logo_base64 is not base64')
     }

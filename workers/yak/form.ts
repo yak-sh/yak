@@ -7,7 +7,7 @@
 // they are one stream, and whatever of a body is left is passed over on the
 // way to the next part.
 
-import { type Bytes, find, reader, until } from './bytes.ts'
+import { type Bytes, find, reader, until } from '@yaks/blob/reader'
 import { refuse } from '@yaks/tools/arguments'
 
 export type Part = {

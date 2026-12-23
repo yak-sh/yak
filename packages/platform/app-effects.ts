@@ -8,26 +8,33 @@ import type { Host } from '@yaks/host'
 import { preserve } from '@yaks/builders'
 import { maintenance, type Options } from './lent.ts'
 import { extractMetadata } from './metadata-effect.ts'
-import { extraction } from './document-index.ts'
+import { extraction, uploaded } from './document-index.ts'
 import { kernelDoc } from './app-vocab.ts'
 
 let metadataId = kernelDoc.$defs!.metadata.$id
+
+// Where this store's uploads are.
+let kept = (host: Host, store: Options['store']) =>
+  store.uploadBlobs ? store.uploadBlobs() : host.artifacts
 
 export let effects = (host: Host, { store }: Options): Handlers => ({
   ...((store.graph ?? host.graph).vocab.def('metadata')?.$id == metadataId)
     ? {
       metadata_extract: maintenance(
         extractMetadata(
-          () => store.uploadBlobs ? store.uploadBlobs() : host.artifacts,
+          () => kept(host, store),
           store.pdfMetadata,
         ),
       ),
     }
     : {},
-  ...store.documentSource
+  ...store.converter
     ? {
       document_extract: maintenance(
-        extraction(store.graph ?? host.graph, store.documentSource),
+        extraction(
+          store.graph ?? host.graph,
+          uploaded(() => kept(host, store), store.converter),
+        ),
       ),
     }
     : {},

@@ -4,7 +4,8 @@
 // upload withdrawal, death, refund and notice effects.
 import { directoryOf } from '../directory.ts'
 import { uploadBlobs } from '../uploads.ts'
-import { documentSource, rasterMetadata } from '../documents.ts'
+import { converter } from '../documents.ts'
+import { rasterMetadata } from '@yaks/platform/document-convert'
 import { effects as everywhere } from '@yaks/platform/app-effects'
 import type { Host } from '@yaks/host'
 import type { Handlers } from '@yaks/effects'
@@ -23,13 +24,13 @@ export let effects = (host: Host, options: Options): Handlers => {
       store: {
         ...at,
         pdfMetadata: at.env.RASTER && rasterMetadata(at.env.RASTER),
-        documentSource: documentSource(at),
+        converter: converter(at),
         uploadBlobs: async () => {
           let { env, app } = at
           let { STORE, BLOBS } = env
           let found = STORE && app && await directoryOf(STORE).appAt(app)
           if (!found || !BLOBS) {
-            throw new Error('Upload metadata has no bound app storage')
+            throw new Error('This store has no bound app storage')
           }
           return uploadBlobs(BLOBS, found.space, found.app)
         },

@@ -40,15 +40,6 @@ The root import exports `platformDoc`, `reloadLevel` and `status`.
 plugin loaders. Load the declarations into a graph and use its storage adapter
 to keep the rows:
 
-## Cited documents
-
-The app store indexes an upload as one
-`document_page{document, blob, page, location, text}` per cited page and records
-completion in `document_text{blob, pages}`. The host lends a converter through
-`documentSource` in `@yaks/platform/lent`. The platform effect resumes after
-pages it already saved. `@yaks/platform/document-search` combines the store's
-text and semantic results and uses the current attachment when citing a page.
-
 ```ts
 import { platformDoc } from '@yaks/platform'
 import { loadVocab } from '@yaks/vocab'
@@ -99,6 +90,44 @@ and `deploy.worker` are strings the application supplies: the vocabulary uploads
 no files, configures no DNS, sends no sign-in email, charges nobody and enforces
 no access rule. Code that does those is a separate export here or another
 package: @yaks/domains for DNS, @yaks/mail for email, @yaks/stripe for payments.
+
+## Cited documents
+
+A store indexes an upload as one
+`document_page{document, blob, page, location, text}` per cited page and records
+completion in `document_text{blob, pages}`. Extraction resumes after the pages
+it already saved. An upload it can't read keeps its bytes and carries
+`failed{reason}`.
+
+The host lends a `converter` (`@yaks/platform/lent`), and a store whose host
+lends none extracts nothing.
+
+| converter                                                      | what it reads                                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `converted(lending, file)` (`@yaks/platform/document-convert`) | what the host's rasterizer, vision model and file converter read, scans and pictures included |
+| `local` (`@yaks/platform/document-local`)                      | text, CSV, web pages and the text a PDF already holds; `yak serve` lends this one             |
+
+`@yaks/platform/document-search` combines the store's text and semantic results
+and cites each page from the current attachment. `@yaks/platform/document-door`
+answers `/documents/search`, `/documents/ask` and `/pdf` with the store, models
+and rasterizer its host lends.
+
+## Rows from a CSV
+
+`sheet(file, text, {as, props, map})` (`@yaks/platform/csv`) reads a CSV as one
+bundle per row. A header names a property of `as`, `title` and `body` land in
+`doc`, and an `id` column names the row, so loading the file again patches it.
+
+```ts
+import { sheet } from '@yaks/platform/csv'
+import { equal } from '@yaks/testing'
+
+let rows = sheet('cities.csv', 'name,pop\nOslo,709037\n', {
+  as: 'city',
+  props: { name: 'text', pop: 'number' },
+})
+equal(rows[0].bundle.city, { name: 'Oslo', pop: 709037 })
+```
 
 ## Live versions
 

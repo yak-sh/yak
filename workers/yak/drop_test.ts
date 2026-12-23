@@ -8,21 +8,13 @@
 // three refusals are sentences on a page rather than a stack trace — a path
 // out of the app, more than the ceiling, and nobody signed in.
 import { bucketObjects } from '@yaks/blob'
+import { type Packed, zipped } from '../../packages/blob/zipped_fixture.ts'
 import { memoryBucket } from '../../packages/blob/testing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { testing } from './app-tests-probe.ts'
 import { received } from './drop.ts'
-import {
-  connector,
-  fresh,
-  kernel,
-  type Packed,
-  seed,
-  signIn,
-  unique,
-  zipped,
-} from './probe.ts'
+import { connector, fresh, kernel, seed, signIn, unique } from './probe.ts'
 import { managePath } from '@yaks/platform/routes'
 import { addressed } from '@yaks/platform/versions'
 

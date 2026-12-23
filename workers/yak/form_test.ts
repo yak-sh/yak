@@ -2,7 +2,7 @@
 // at a time, so each boundary lands across a chunk's edge somewhere.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { gathered } from './bytes.ts'
+import { capped } from '@yaks/blob/reader'
 import { parts } from './form.ts'
 
 // A serialized request is fixture input; the subject reads its parts. A fixed
@@ -40,7 +40,7 @@ let sent = (size: number, cut = 0) => {
 }
 
 let text = async (body: AsyncIterable<Uint8Array<ArrayBuffer>>) =>
-  new TextDecoder().decode(await gathered(body, Infinity, () => new Error()))
+  new TextDecoder().decode(await capped(body, Infinity, () => new Error()))
 
 test('a form comes apart into its parts, whatever its chunks', async () => {
   for (let size of [5, 4096]) {

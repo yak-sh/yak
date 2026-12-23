@@ -5,7 +5,9 @@ import type { Handler } from '@yaks/effects'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import type { Blobs } from '@yaks/blob'
 import { isPdf, supported } from './documents.ts'
+import type { Upload } from './document-convert.ts'
 
 export type Page = { page: number; location: string; text: string }
 export type PdfPage = { pages: number; text: string; image?: string }
@@ -42,10 +44,38 @@ export let pageBundle = (
 
 type Store = Pick<Graph, 'read' | 'get' | 'apply'>
 
-/** An app host opens the current upload and lends a converter for its bytes. */
+/** A host's reading of one file's bytes (./document-convert.ts). */
+export type Converter = (file: Upload) => Extractor | Promise<Extractor>
+
+/** The current upload, opened for reading. */
 export type DocumentSource = (
   file: { blob: string; name: string; mime: string },
 ) => Promise<Extractor>
+
+// The most of one upload that is read for its text.
+let MOST = 16 * 1024 * 1024
+let missing = () => new UnreadableDocument('the upload bytes are missing')
+
+/** An upload's bytes from the store that keeps them, read by the host's
+ * converter. */
+export let uploaded = (
+  blobs: () => Blobs | Promise<Blobs>,
+  convert: Converter,
+): DocumentSource =>
+async ({ blob, name, mime }) => {
+  let store = await blobs()
+  let kept = store.open ? await store.open(blob) : await store.get(blob)
+  if (!kept) throw missing()
+  let size = kept instanceof Uint8Array ? kept.byteLength : kept.size
+  if (size > MOST) {
+    throw new UnreadableDocument('file exceeds the 16 MiB extraction limit')
+  }
+  // A fresh stream each time, so no page holds the upload while it is read.
+  let body = kept instanceof Uint8Array
+    ? () => Promise.resolve(new Blob([kept.slice()]).stream())
+    : () => kept.read()
+  return await convert({ name, mime, body })
+}
 
 /** Extract the current attachment through the host's converter. An unreadable
  * upload keeps its original bytes and a reason. Transient failures are retried

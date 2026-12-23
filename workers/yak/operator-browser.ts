@@ -9,7 +9,7 @@ import {
   type Said,
 } from '@yaks/platform/operator-browser'
 import type { Told, Tool, ToolContext } from '@yaks/session'
-import { unbase64 } from './bytes.ts'
+import { fromBase64 } from '@yaks/fp'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -38,7 +38,7 @@ let told = async (
     space,
     `screenshot.${a.image.mime.slice('image/'.length)}`,
     a.image.mime,
-    unbase64(a.image.base64),
+    fromBase64(a.image.base64),
   )
   return madeFiles(
     store,

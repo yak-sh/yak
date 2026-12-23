@@ -5,7 +5,7 @@ import {
 } from '@yaks/platform/managed-browser-wire'
 import { PILOT_ID } from '@yaks/platform/managed-browser-pilot'
 import type { BrowserNext, Download } from '@yaks/browser'
-import { unbase64 } from './bytes.ts'
+import { fromBase64 } from '@yaks/fp'
 import { apex, url } from '@yaks/platform/host'
 import {
   browserSite,
@@ -216,7 +216,7 @@ let keptDownload = async (ctx: Ctx, space: Space, file: unknown) => {
   let { name, type, base64 } = file as Download
   let { keepFile } = await import('./operator-channels.ts')
   let { attachmentId } = await import('@yaks/platform/operator-files')
-  let kept = await keepFile(ctx.env, space, name, type, unbase64(base64))
+  let kept = await keepFile(ctx.env, space, name, type, fromBase64(base64))
   return {
     attachment: attachmentId(kept),
     name: kept.name,

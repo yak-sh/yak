@@ -4,7 +4,7 @@ import type { PDFiumLibrary, PDFiumPage } from '@hyzyla/pdfium'
 import { decode, encode } from 'fast-png'
 import { holding } from '@yaks/blob/stream'
 import { needsScan, SCAN_BYTES, splitRows } from '@yaks/platform/document-ocr'
-import { base64 } from '../bytes.ts'
+import { toBase64 } from '@yaks/fp'
 
 /** Whether any drawn pixel's channels differ by more than 2: colored ink. */
 export let tinted = (rgba: Uint8Array) => {
@@ -34,7 +34,7 @@ let png = async (page: PDFiumPage, preview: boolean) => {
   if (!preview && image.data.byteLength > SCAN_BYTES) {
     image = await draw(960)
   }
-  return { image: base64(image.data), color }
+  return { image: toBase64(image.data), color }
 }
 
 export let split = async (req: Request): Promise<Response> => {
@@ -55,7 +55,7 @@ export let split = async (req: Request): Promise<Response> => {
   let halves = splitRows({ ...image, data: image.data })
   return halves
     ? Response.json(
-      halves.map((part) => base64(encode({ ...part, channels: 4 }))),
+      halves.map((part) => toBase64(encode({ ...part, channels: 4 }))),
     )
     : new Response(null, { status: 204 })
 }

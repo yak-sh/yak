@@ -39,6 +39,7 @@ import { commandsOf } from './app-commands.ts'
 import { appConfig } from './config.ts'
 import { resolved } from './facets.ts'
 import { bare, lends } from './lent.ts'
+import { local } from './document-local.ts'
 import { appDocs, manifest, owned, owns, VOCABS } from './manifest.ts'
 import { type Hashed, hashedModules, type Modules, packFor } from './hashed.ts'
 import { Unpacked } from './packs.ts'
@@ -273,6 +274,7 @@ export let opened = async (
     options: lends({
       ...bare(name, vocab),
       file: reader(dir),
+      converter: local,
       modules: modulesOf(
         dir,
         modules ?? disk.join(dir, KEPT, 'modules'),

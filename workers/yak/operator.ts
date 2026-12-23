@@ -239,7 +239,7 @@ import {
   UNTOLD,
 } from './operator-channels.ts'
 import { type Image, imagesIn } from '@yaks/tools/value'
-import { unbase64 } from './bytes.ts'
+import { fromBase64 } from '@yaks/fp'
 import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
@@ -1046,7 +1046,7 @@ let shownImages = async (
           image.mime_type.slice('image/'.length)
         }`,
         image.mime_type,
-        unbase64(image.data),
+        fromBase64(image.data),
       )
     ))
     await madeFiles(work, context, '', files)

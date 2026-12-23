@@ -314,7 +314,7 @@ test(
   },
 )
 
-// The spreadsheet half (csv.ts, T-34393): `as` is what a row IS, the headers
+// The spreadsheet half (@yaks/platform/csv): `as` is what a row IS, the headers
 // are its properties, and the id column names each row — which is what makes
 // the second load patch the same two rows rather than mint two more (T-34454).
 test('store_load reads a CSV as rows of one component', async () => {

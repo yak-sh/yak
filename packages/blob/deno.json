@@ -4,7 +4,8 @@
       "**/*_test.ts",
       "./testing.ts",
       "./workers.json",
-      "./conform.ts"
+      "./conform.ts",
+      "./zipped_fixture.ts"
     ]
   }
 }

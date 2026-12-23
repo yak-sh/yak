@@ -1,26 +1,13 @@
-// Bytes from a stream, read the way a parser reads them (unzip.ts, form.ts):
-// look at what comes next without taking it, then take what was understood.
-// A reader holds only what its parser has looked at and not yet taken (a
-// header, a delimiter's width, the chunk in hand), never the stream, so a
-// parser over one holds a chunk and a little more whatever the stream's
+// Bytes from a stream, read the way a parser reads them (./unzip.ts, a form's
+// body): look at what comes next without taking it, then take what was
+// understood. A reader holds only what its parser has looked at and not yet
+// taken (a header, a delimiter's width, the chunk in hand), never the stream,
+// so a parser over one holds a chunk and a little more whatever the stream's
 // length.
 
 /** Bytes on an ordinary buffer: what a request body, an inflate and a put
  * all take. */
 export type Bytes = Uint8Array<ArrayBuffer>
-
-/// base64(new TextEncoder().encode('Hello')) -> 'SGVsbG8='
-export let base64 = (bytes: Uint8Array) => {
-  let parts = []
-  for (let i = 0; i < bytes.length; i += 8192) {
-    parts.push(String.fromCharCode(...bytes.subarray(i, i + 8192)))
-  }
-  return btoa(parts.join(''))
-}
-
-/// new TextDecoder().decode(unbase64('SGVsbG8=')) -> 'Hello'
-export let unbase64 = (text: string): Bytes =>
-  Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 
 export type Reader = {
   /** The bytes held, at least `n` of them unless the stream ends first. */
@@ -30,7 +17,7 @@ export type Reader = {
 }
 
 /** Two runs of bytes as one. */
-export let joined = (a: Bytes, b: Bytes) => {
+export let joined = (a: Bytes, b: Bytes): Bytes => {
   let out = new Uint8Array(a.length + b.length)
   out.set(a)
   out.set(b, a.length)
@@ -59,7 +46,7 @@ export let reader = (chunks: AsyncIterable<Bytes>): Reader => {
 /// find(new Uint8Array([1, 2, 3, 2, 3]), new Uint8Array([2, 3])) -> 1
 /// find(new Uint8Array([1, 2]), new Uint8Array([2, 3])) -> -1
 /** Where `pattern` first sits whole in `bytes`, or -1. */
-export let find = (bytes: Bytes, pattern: Bytes) => {
+export let find = (bytes: Bytes, pattern: Bytes): number => {
   for (
     let i = bytes.indexOf(pattern[0]);
     i >= 0 && i + pattern.length <= bytes.length;
@@ -119,11 +106,11 @@ export async function* exactly(
 
 /** Every chunk of a run as one array, refused with `over` past `max` bytes,
  * counted as they come rather than as anything claimed. */
-export let gathered = async (
+export let capped = async (
   run: AsyncIterable<Bytes>,
   max: number,
   over: () => Error,
-) => {
+): Promise<Bytes> => {
   let parts: Bytes[] = []
   let n = 0
   for await (let part of run) {

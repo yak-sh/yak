@@ -22,7 +22,7 @@ import { FRIEND, friendTools, recipientOf } from './friends.ts'
 import { binnedDomain, trashedDomain } from './domain-trash.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
-import { base64 } from './bytes.ts'
+import { toBase64 } from '@yaks/fp'
 import { decodeHTML } from 'entities'
 import {
   appTest,
@@ -166,7 +166,7 @@ import {
 import { commandsOf } from '@yaks/platform/app-commands'
 import { mode, reads } from '@yaks/member'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
-import type { Props, Sheet } from './csv.ts'
+import type { Props, Sheet } from '@yaks/platform/csv'
 import {
   mimeOf,
   prefixOf,
@@ -687,7 +687,7 @@ let FILE = {
   properties: {
     path: str('path relative to the app root'),
     content: str('the file text'),
-    base64: str('the file bytes, base64, instead of content'),
+    base64: str('the file bytes, toBase64, instead of content'),
   },
   required: ['path'],
 }
@@ -1555,7 +1555,7 @@ let texts = (
 
 // `map {header: property}` as one argument: its shape, checked once, so a model
 // that sent a list or a nested object hears that rather than a header that
-// silently went nowhere. Whether a mapped name is a property is csv.ts's, which
+// silently went nowhere. Whether a mapped name is a property is @yaks/platform/csv's, which
 // is where the header it came from is still known.
 let mapping = (v: unknown): Record<string, string> | undefined => {
   if (v == null) return undefined
@@ -1570,7 +1570,7 @@ let mapping = (v: unknown): Record<string, string> | undefined => {
   )
 }
 
-// What a CSV is read as (csv.ts): the component a row becomes, and the type
+// What a CSV is read as (@yaks/platform/csv): the component a row becomes, and the type
 // each of its properties takes. The words are the platform's own plus this
 // app's, each property as the word that names its type (vocab.ts
 // `wordsOf`) — a core property that is a reference or a closed set holds the
@@ -4451,7 +4451,7 @@ export let fetched = async (said: string, send: typeof fetch = fetch) => {
   }
 }
 
-// The same digest a `<script integrity>` attribute wants: base64, not hex.
+// The same digest a `<script integrity>` attribute wants: toBase64, not hex.
 // So a page that goes on loading the file from a CDN can be pinned to the
 // bytes this fetch actually got.
 export let sri = (sha: string) =>
@@ -6372,7 +6372,7 @@ let OURS: Row[] = [
                 : ''),
             space,
             value: {
-              base64: base64(data),
+              base64: toBase64(data),
               size: data.byteLength,
               ...offset == null ? {} : {
                 offset,
@@ -6858,7 +6858,7 @@ let OURS: Row[] = [
         }.`,
         space,
         value: args.encoding == 'base64'
-          ? { base64: base64(bytes) }
+          ? { base64: toBase64(bytes) }
           : { text: attachmentText(bytes) },
       }
     },

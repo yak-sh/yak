@@ -5547,6 +5547,7 @@
       "packages/platform": {
         "packageJson": {
           "dependencies": [
+            "npm:@hyzyla/pdfium@3.0.0",
             "npm:@jsr/std__assert@1",
             "npm:@types/ua-parser-js@0.7.39",
             "npm:@xmldom/xmldom@0.9.12",
@@ -5627,6 +5628,7 @@
             "npm:@yaks/wake@0.2.43",
             "npm:@yaks/workerd@0.2.43",
             "npm:@yaks/yaml@0.2.43",
+            "npm:csv-parse@^7.0.3",
             "npm:entities@6.0.1",
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
