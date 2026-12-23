@@ -42,7 +42,7 @@ import { descriptor } from './catalog.ts'
 export const POPULATION = '_yaks_population'
 // In every store's print (./plan.ts): raised when the parts that keep the
 // counts change, so each store installs once and mends them ({@link torn}).
-export const POPULATION_VERSION = 2
+export const POPULATION_VERSION = 3
 const MEMBERSHIP = '_yaks_membership'
 
 let increment = (which: 'new' | 'old', n: number): Stmt => ({
@@ -85,11 +85,13 @@ export let tallying: CreateTrigger[] = (['insert', 'delete', 'update'] as const)
   }))
 
 // Which component tables each populated archetype holds: an archetype's
-// rows stand while a live entity wears it, and go when its last one leaves.
-// An archetype is never forgotten, so a store whose entities gain and lose
-// components keeps every set they ever wore: the directory held 674 for its
-// 404 apps, and a count of apps read each of them and its empty population
-// (T-4230). A count reads only the archetypes worn now.
+// rows come with its first live entity and stay when its last one leaves,
+// where its count of 0 adds nothing. A row written costs what a thousand
+// read do, and an archetype few entities wear empties and fills again all
+// day: with its rows taken out and put back each time, moving an entity's
+// archetype cost the platform's directory about 12 rows (T-9466). A count
+// reads the emptied ones too, a few rows each, until the membership is next
+// made from the counts.
 //
 // Archetype `id`'s rows, one for each of the tables a descriptor names,
 // read from `from`.
@@ -126,6 +128,27 @@ let wearing = (id: Expr) =>
     eq(col('entity', 'a'), id),
     table('archetype', 'a'),
   )
+// An archetype worn again after its last entity left. Its rows usually stand,
+// and are asked for rather than ignored on conflict: a trigger an upsert fires
+// takes the upsert's conflict policy, so `or ignore` here would refuse.
+let reworn: CreateTrigger = {
+  t: 'create trigger',
+  name: `${MEMBERSHIP}_reworn`,
+  timing: 'after',
+  event: 'update',
+  of: ['n'],
+  on: POPULATION,
+  when: and(
+    le(col('n', 'old'), lit(0)),
+    gt(col('n', 'new'), lit(0)),
+    not(exists(select({
+      cols: [lit(1)],
+      from: table(MEMBERSHIP),
+      where: eq(col('archetype'), col('archetype', 'new')),
+    }))),
+  ),
+  body: [wearing(col('archetype', 'new'))],
+}
 let membership: CreateTrigger[] = [
   // A descriptor written after the first entity to wear it.
   {
@@ -164,30 +187,16 @@ let membership: CreateTrigger[] = [
     when: gt(col('n', 'new'), lit(0)),
     body: [wearing(col('archetype', 'new'))],
   },
-  {
-    t: 'create trigger',
-    name: `${MEMBERSHIP}_reworn`,
-    timing: 'after',
-    event: 'update',
-    of: ['n'],
-    on: POPULATION,
-    when: and(le(col('n', 'old'), lit(0)), gt(col('n', 'new'), lit(0))),
-    body: [wearing(col('archetype', 'new'))],
-  },
-  {
-    t: 'create trigger',
-    name: `${MEMBERSHIP}_shed`,
-    timing: 'after',
-    event: 'update',
-    of: ['n'],
-    on: POPULATION,
-    when: and(gt(col('n', 'old'), lit(0)), le(col('n', 'new'), lit(0))),
-    body: [leave(col('archetype', 'new'))],
-  },
+  reworn,
 ]
 // What membership was before it followed populations: every archetype ever
 // described, kept by these two.
 let LEGACY = [`${MEMBERSHIP}_insert`, `${MEMBERSHIP}_delete`]
+// The trigger that took an emptied archetype's rows out, which a file made
+// before may hold. It goes, and `reworn` is made again beside it, since the
+// one made before expects no rows; the rows it left are true.
+let SHED = `${MEMBERSHIP}_shed`
+let shedding = (driver: Driver) => catalogue(driver).some((o) => o.name == SHED)
 
 // Graves can be written before classification (or by SQL extensions).
 // Their physical presence, not the eventual descriptor, decides liveness.
@@ -306,6 +315,12 @@ let clear = (driver: Driver, parts: Stmt[], legacy: string[] = []) => {
  * are seeded anew from the rows. A membership missing a part is made again
  * from the counts that stand. */
 export let population = (driver: Driver): void => {
+  if (shedding(driver)) {
+    for (let name of [SHED, reworn.name]) {
+      driver.query({ t: 'drop', kind: 'trigger', name, ifExists: true })
+    }
+    if (standing(driver, [MEMBERS, COUNTS])) driver.query(reworn)
+  }
   if (installed(driver)) return
   if (!standing(driver, COUNTING)) {
     clear(driver, PARTS, LEGACY)
@@ -352,12 +367,12 @@ export let population = (driver: Driver): void => {
 }
 
 /** Whether counts stand but a part that keeps them true does not, such as an
- * index or trigger added since: mended by install ({@link population}) rather
- * than by the first count asked, which a lazy store may never ask while its
- * every write runs what stands. Counts that do not stand are left to that
- * first count, which seeds them. */
+ * index or trigger added since, or one no longer kept still stands: mended by
+ * install ({@link population}) rather than by the first count asked, which a
+ * lazy store may never ask while its every write runs what stands. Counts that
+ * do not stand are left to that first count, which seeds them. */
 export let torn = (driver: Driver): boolean =>
-  !installed(driver) && standing(driver, COUNTING)
+  shedding(driver) || !installed(driver) && standing(driver, COUNTING)
 
 export type Population = { value: string; n: number; tables: string[] }
 /** Read buckets, never their owners. Tombstone sets are excluded exactly as

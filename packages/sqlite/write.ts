@@ -82,6 +82,7 @@ import {
   lit,
   not,
   oneOf,
+  op,
   type Param,
   parts,
   type Row,
@@ -1242,7 +1243,12 @@ export let patch = (
         t: 'update',
         table: 'entity',
         set: { archetype: val(to) },
-        where: oneOf(col('id'), owners.slice(i, i + POINTED)),
+        // One already there is not written again: a write is billed whether or
+        // not it changes anything.
+        where: and(
+          oneOf(col('id'), owners.slice(i, i + POINTED)),
+          op('is not', col('archetype'), val(to)),
+        ),
       })
     }
   }

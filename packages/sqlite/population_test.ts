@@ -342,13 +342,65 @@ let churned = (moves: number) => {
   }
 }
 let still = churned(0), moved = churned(120)
-test('a count reads the archetypes worn now, not every one worn before', () => {
+test('a count is of the entities living now, whatever they wore before', () => {
   for (let k of ['apps', 'real', 'tests'] as const) {
     assertEquals(moved[k].n, still[k].n)
-    // A page of the b-tree more or less, never a bucket per archetype worn.
-    assert(moved[k].steps < still[k].steps + 10, `${k}: ${moved[k].steps}`)
   }
   assertEquals([still.apps.n, still.real.n, still.tests.n], [8, 7, 1])
+})
+
+// An archetype emptied and worn again writes no membership either time.
+let members = (d: ReturnType<typeof mem>) =>
+  d.query(select({ cols: [col('archetype')], from: table('_yaks_membership') }))
+    .length
+let back = fixture()
+back.g.apply([{ entity: { eid: 'one' }, note: {} }])
+Number(back.store.rows('.note&.count')[0].n)
+back.g.apply([{ entity: { eid: 'one' }, mark: {} }])
+let kept2 = members(back.d)
+back.g.apply([{ entity: { eid: 'one' }, mark: null }])
+let shed = [members(back.d), Number(back.store.rows('.mark&.count')[0].n)]
+test('an archetype its last entity left keeps its membership and counts none', () => {
+  assertEquals(shed, [kept2, 0])
+})
+
+test('an archetype worn again after it emptied counts its entity', () => {
+  let { store, g } = fixture()
+  g.apply([{ entity: { eid: 'one' }, note: {} }])
+  let marks = () => Number(store.rows('.mark&.count')[0].n)
+  let seen = [marks()]
+  for (let mark of [{}, null, {}, null, {}]) {
+    g.apply([{ entity: { eid: 'one' }, mark }])
+    seen.push(marks())
+  }
+  assertEquals(seen, [0, 1, 0, 1, 0, 1])
+})
+
+// A file made before: a trigger empties the membership as an archetype does,
+// and the one that fills it expects it empty. Installing replaces both.
+test('a file that took emptied archetypes out stops when it installs', () => {
+  let { d, store, g } = fixture()
+  g.apply([{ entity: { eid: 'one' }, note: {} }])
+  Number(store.rows('.note&.count')[0].n)
+  g.apply([{ entity: { eid: 'one' }, mark: {} }])
+  d.query({ t: 'drop', kind: 'trigger', name: '_yaks_membership_reworn' })
+  for (let name of ['_yaks_membership_shed', '_yaks_membership_reworn']) {
+    d.query({
+      t: 'create trigger',
+      name,
+      timing: 'after',
+      event: 'update',
+      on: '_yaks_population',
+      body: [{ t: 'delete', from: '_yaks_membership' }],
+    })
+  }
+  let held = members(d)
+  let again = storage(d, vocab)
+  again.install()
+  let h = graph({ storage: again, vocab, plugins: [archetypes()] })
+  for (let mark of [null, {}]) h.apply([{ entity: { eid: 'one' }, mark }])
+  assertEquals(members(d), held)
+  assertEquals(Number(again.rows('.mark&.count')[0].n), 1)
 })
 
 // A membership that lost a part is made again from the counts that stand,
