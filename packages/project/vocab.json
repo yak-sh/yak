@@ -11,6 +11,18 @@
     "https://yak.sh/vocab/kernel": true
   },
   "title": "project",
+  "rankings": {
+    "queue": {
+      "reads": [
+        "filed",
+        "created",
+        "completed",
+        "cancelled",
+        "resurfaced"
+      ],
+      "across": ["requires", "completed", "cancelled"]
+    }
+  },
   "$defs": {
     "board": {
       "$id": "urn:uuid:ac3d34f3-adb9-4b01-8cf5-32b17551cb93",

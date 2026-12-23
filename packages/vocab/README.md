@@ -86,6 +86,12 @@ rule and effect entries and unmarked scalar schemas. An unmarked entry with
 `type: 'object'` or `properties` throws: it looks like a component whose marker
 was omitted.
 
+A document's top-level `rankings` says what each ordering its package compiles
+(`.order=<name>`) reads: `reads` on each entity it orders, `across` on other
+entities. A subscription ordered by a declared ranking is read again only for a
+write to one of those components; by an undeclared one, for every write.
+`vocab.ranking(name)` answers it.
+
 A document's top-level `nouns` gives each command group (noun) its one-line
 description, which a page draws in place of the group's verbs. `nounsIn` reads
 them. A group with no line shows `(no description)`, and a test fails on it.

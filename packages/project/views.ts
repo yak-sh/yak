@@ -36,7 +36,9 @@ export type Waiting = {
   words: string
   choices?: { label: string; description: string }[]
   recommended?: string
-  task?: { deadline?: string; blocks?: string[] }
+  task?: boolean
+  deadline?: string
+  blocks?: string[]
 }
 
 let str = (b: Bundle, comp: string, prop: string): string =>
@@ -87,8 +89,10 @@ let update = (b: Bundle, blocks: string[] | undefined): Waiting => {
       }
       : {
         words: str(b, 'doc', 'body'),
-        task: { deadline: str(b, 'deadline', 'on') || undefined, blocks },
+        task: true,
       },
+    deadline: str(b, 'deadline', 'on') || undefined,
+    blocks,
   }
 }
 
@@ -105,9 +109,11 @@ export let home = {
         asked(owner)
       }&.order=queue&?doc&?decision&?deadline&?created&?task`,
     }).tasks
+    // A refused read is said, never drawn as nothing waiting.
+    if (tasks?.error) throw new Error(tasks.error)
     let rows = tasks?.rows ?? []
     let blocks = blockers(io, rows.map((r) => r.entity.eid))
-    return tasks?.ready || tasks?.error
+    return tasks?.ready
       ? rows.map((r) => update(r, blocks.get(r.entity.eid)))
       : undefined
   },

@@ -66,9 +66,12 @@ export type Update = {
   resurfaced?: boolean
   choices?: Choice[]
   recommended?: string
-  /** It is a task that waits on them: when it is due, and the names of the
-   * open tasks that wait on it. */
-  task?: { deadline?: string; blocks?: string[] }
+  /** It is a task that waits on them. */
+  task?: boolean
+  /** When what waits on them is due. */
+  deadline?: string
+  /** The names of the open tasks that wait on it. */
+  blocks?: string[]
   /** What its choices show, in the order they show it. */
   shown?: Shown[]
 }

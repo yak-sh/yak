@@ -18,6 +18,8 @@ export type CommentHost = {
   markdown: (text: string, repo?: string) => ReactNode
   pending: (b: Bundle) => boolean
   has: (comp: string) => boolean
+  /** who is writing here, where the interface knows */
+  me?: () => string | undefined
   modelName: (model?: string) => string | undefined
   when: (at?: string) => string
   timestamp: (at?: string) => string

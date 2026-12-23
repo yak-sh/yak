@@ -45,6 +45,7 @@ import type {
 } from '@yaks/graph'
 import { type Asker, asker, asking } from '@yaks/graph/asker'
 import { namesBetween } from '@yaks/graph'
+import { sha256 } from '@yaks/graph/sha256'
 import { after, groupBy, isPromise, over } from '@yaks/fp'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
@@ -80,6 +81,7 @@ import {
   windowOf,
 } from '@yaks/query'
 import { paceOf, saveOf, syncOf } from '@yaks/vocab'
+import { stringify } from '@yaks/vocab/wire'
 import { published } from './publish.ts'
 import { cares, type Interest, interest, refers } from './interest.ts'
 import { peerPlan, peerTargets } from './peer_query.ts'
@@ -275,6 +277,9 @@ type Joint<T> = {
 type Sub = {
   /** the revision of the last frame sent ({@link Frame.since}) */
   said?: number
+  /** a hash of the last whole answer sent, while nothing sent since has
+   * changed what the page holds */
+  whole?: string
   loading?: boolean
   dirty?: boolean
   abort?: AbortController
@@ -1644,6 +1649,7 @@ export let subscriptions = (graph: Graph, opts: {
       sub.targets.delete(eid)
     }
     if (bundles.length || gone.length) {
+      sub.whole = undefined
       return sub.send({
         id: sub.id,
         ...framed(sub, bundles),
@@ -1662,6 +1668,19 @@ export let subscriptions = (graph: Graph, opts: {
     let fresh = new Set(joined)
     let now = peers.snapshot(sub.sink, (eid) => fresh.has(eid))
     return now.length ? { relay: now } : {}
+  }
+
+  // A whole answer asked again is often the one the page already holds: a
+  // ranking or a window is read again for a write that turns out to move
+  // nothing. Says whether it is, and remembers this one where it is not.
+  let unmoved = (sub: Sub, frame: Partial<Frame>, gone: Eid[]): boolean => {
+    // A scoped reader's frame is rewritten as it is sent, so an equal frame
+    // here may not reach the page equal.
+    if (graph.rewrites(sub.opts)) return false
+    let said = sha256(stringify(frame))
+    if (said == sub.whole && !gone.length) return true
+    sub.whole = said
+    return false
   }
 
   // A refresh runs against the affected entities where it can locate them.
@@ -1710,6 +1729,8 @@ export let subscriptions = (graph: Graph, opts: {
       }
       let frame = framed(sub, changed, answer)
       if (changed.length || gone.length || frame.peerGone) {
+        if (scope || joinsOnly) sub.whole = undefined
+        else if (unmoved(sub, frame, gone)) return
         return sub.send({
           id: sub.id,
           ...frame,
@@ -1786,9 +1807,11 @@ export let subscriptions = (graph: Graph, opts: {
       else if (s.routed) network(s).add(s, queryOf(s), ids)
       if (s.routed) join(s, s.ast ?? parse(s.query), set)
       rememberFields(s, set)
+      let frame = framed(s, set, answer)
+      if (unmoved(s, frame, gone) && !reset) return
       return s.send({
         id: s.id,
-        ...framed(s, set, answer),
+        ...frame,
         ...reset || s.window ? { reset: true } : {},
         gone,
         ...hail(s, joined),

@@ -97,6 +97,7 @@ configureComments({
   markdown: (text, repo) => <Markdown text={text} repo={repo} />,
   pending: (b) => pending(entity(b)),
   has: (comp) => !!vocab.comp(comp),
+  me: () => myActor(),
   modelName: (model) => nick(model) ?? undefined,
   when: ago,
   timestamp: pretty,

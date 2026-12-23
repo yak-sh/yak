@@ -151,7 +151,7 @@ test("an update's menu offers what its card does, sent by the card's form", () =
       sends: ['choose choice=Blue', 'choose choice=Red'],
     },
   )
-  equal(drawn({ needs: true, task: {} }), {
+  equal(drawn({ needs: true, task: true }), {
     menu: ['See the chat', 'View task', 'Copy link'],
     card: ['See the chat', 'View task'],
     sends: [],
@@ -164,10 +164,9 @@ test('a task card says its words, when it is due and what waits on it', () => {
     needs: true,
     subject: 'Order the flour',
     words: 'Two sacks of rye.',
-    task: {
-      deadline: '2026-11-06T00:00:00Z',
-      blocks: ['Bake Saturday', 'Open the stall'],
-    },
+    task: true,
+    deadline: '2026-11-06T00:00:00Z',
+    blocks: ['Bake Saturday', 'Open the stall'],
   }, apps)))
   equal(document.querySelector('.Card_Title')?.textContent, 'Order the flour')
   equal(

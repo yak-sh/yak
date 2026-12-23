@@ -3,7 +3,7 @@
 // moves under it, and — just as much the point — what it is never told.
 
 import { equal, test, tick, until } from '@yaks/testing'
-import { map as queryMap } from '@yaks/query'
+import { map as queryMap, parse } from '@yaks/query'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, derivedEid, type Graph, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -16,6 +16,7 @@ import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { journalDoc } from '@yaks/journal/vocab'
 import { comp, shop as shopVocab, shopGraph, unstamped } from './testing.ts'
 import { type Frame, type Sink, subscriptions } from './subs.ts'
+import { interest } from './interest.ts'
 
 let ADA = derivedEid('fixture:ada')
 
@@ -777,11 +778,8 @@ test('OR and absence keep births eligible for a window', () => {
     ['unequal', ['b1', 'r1']],
   ])
   g.apply([{ entity: { eid: 'note' }, doc: { title: 'Has doc' } }])
-  assertEquals(heard(), [
-    ['either', ['b1', 'r1']],
-    ['without', ['b1', 'r1']],
-    ['unequal', ['b1', 'note', 'r1']],
-  ])
+  // The other two windows did not move, so they are not sent again.
+  assertEquals(heard(), [['unequal', ['b1', 'note', 'r1']]])
 })
 
 // The shop again, where a book also counts its reviews: a computed property
@@ -1574,4 +1572,35 @@ test('a full window fills the place a deleted member leaves', () => {
   full.apply([{ entity: { eid: 'r3' }, $delete: true }])
   let [frame] = top.take()
   assertEquals([frame.gone, ids(frame).includes('r1')], [['r3'], true])
+})
+
+let unmoved = ownerWindow()
+
+test('a whole answer that did not move is not sent again', () => {
+  let { g, reads, take } = unmoved
+  // A review of the same book with fewer stars: the window is read again, and
+  // holds what it held.
+  g.apply([{ entity: { eid: 'r3' }, review: { book: 'b1', stars: 1 } }])
+  take()
+  reads.length = 0
+  g.apply([{ entity: { eid: 'r4' }, review: { book: 'b1', stars: 2 } }])
+  assert(reads.length > 0)
+  assertEquals(take(), [])
+
+  g.apply([{ entity: { eid: 'r4' }, review: { stars: 5 } }])
+  assertEquals(ids(take()[0]), ['r4'])
+})
+
+test('a declared ranking says what an ordered query reads', () => {
+  let job = { component: true, properties: {} }
+  let ranked = loadVocab({
+    rankings: { queue: { reads: ['filed'], across: ['requires'] } },
+    $defs: { job, filed: job, requires: job },
+  })
+  let reads = (query: string) => interest(parse(query), ranked, () => true)
+  let queue = reads('.job&.order=queue')!
+  assertEquals([...queue.near].sort(), ['filed', 'job'])
+  assertEquals([...queue.far], ['requires'])
+  // A ranking nobody declared may read anything.
+  assertEquals(reads('.job&.order=hot'), null)
 })

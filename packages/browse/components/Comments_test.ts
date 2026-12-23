@@ -71,6 +71,18 @@ test('graph-native prose is one ordered input entry', () => {
   )
 })
 
+test('words commented on a session also knock it', () => {
+  cache.value = {
+    held: { entity: { eid: 'held' }, session: { eid: 'held', id: 'held' } },
+  }
+  let names = (target: string, body: string) =>
+    composerChanges(target, body, false, 'said').map((c) => c.name)
+  assertEquals(names('held', 'why that one?'), ['doc', 'comment', 'knock'])
+  assertEquals(names('held', ':fix T-1'), ['doc', 'comment'])
+  assertEquals(names('page', 'why?'), ['doc', 'comment'])
+  cache.value = {}
+})
+
 test('byline reads actor and instrument from the created stamp', () => {
   cache.value = {
     actor: {

@@ -52,7 +52,9 @@ export let prompt = (b: Bundle, entry = false, model?: string): string => {
     ? 'comment… (the agent hears it on its next tool call)'
     : 'comment…'
 }
-/** The bundles words become. Commands remain comments, including on sessions. */
+/** The bundles words become. Commands remain comments, including on sessions.
+ * Words commented on a session are also a knock at it, in the one row, since no
+ * session hears a comment on itself (@yaks/session). */
 export let composerBundles = (
   target: string,
   body: string,
@@ -60,19 +62,26 @@ export let composerBundles = (
   eid: string = crypto.randomUUID(),
   using?: { provider: string; model?: string; effort?: string },
   replyTo?: string,
-): Bundle[] =>
-  entry && !commentHost().command(body.split('\n')[0])
-    ? [{
+): Bundle[] => {
+  let host = commentHost(), command = host.command(body.split('\n')[0])
+  if (entry && !command) {
+    return [{
       entity: { eid },
       entry: { session: target },
       content: { body },
       ...(using ? { using } : {}),
     }]
-    : [{
-      entity: { eid },
-      doc: { title: '', body },
-      comment: { target, ...(replyTo ? { reply_to: replyTo } : {}) },
-    }]
+  }
+  let knock = !command && host.has('knock') &&
+    !!comp(host.get(target), 'session')
+  let from = knock ? host.me?.() : undefined
+  return [{
+    entity: { eid },
+    doc: { title: '', body },
+    comment: { target, ...(replyTo ? { reply_to: replyTo } : {}) },
+    ...(knock ? { knock: { target, ...(from ? { from } : {}) } } : {}),
+  }]
+}
 
 export let commentPlace = (eid: string, entry = false, replyTo?: string) =>
   `${eid}.${replyTo ? `reply:${replyTo}` : entry ? 'input' : 'comment'}`

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { catalog, transport, usingOf } from '../../providers.ts'
 import { type Ent } from '../../types.ts'
-import { Composer } from '@yaks/kernel/Comments'
+import { Composer, composerBundles } from '@yaks/kernel/Comments'
 import { Entity } from '../Entity.tsx'
 import { load, providers } from '../Run.tsx'
 import { useModel } from '../subscriptions.ts'
@@ -12,8 +12,7 @@ import { block, Button, Select } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { answeredOf, retryOf } from '../answered.ts'
 import { usePage } from '../useQuery.ts'
-import { owner, subWindow } from '../../live.ts'
-import type { Bundle } from '@yaks/graph'
+import { subWindow } from '../../live.ts'
 
 let Frame = block('div', 'SessionManage', {
   Input: 'div',
@@ -25,17 +24,6 @@ let Frame = block('div', 'SessionManage', {
 })
 let { Input, Label, Related, Group, Gist, List } = Frame
 
-// Words for a session another harness runs, one row that is both: a comment on
-// the session, kept and shown here, and the knock its listener says to it.
-let knocked = (session: string, body: string, from?: string): Bundle[] => [{
-  entity: { eid: crypto.randomUUID() },
-  doc: { title: '', body },
-  comment: { target: session },
-  knock: { target: session, ...from ? { from } : {} },
-}]
-
-// A session read from a harness's own file takes words by knock: an entry
-// written here is never run, and no model picked here reaches that harness.
 export let SessionInput = ({ e }: { e: Ent }) =>
   e.session?.transcript && !e.process
     ? (
@@ -43,7 +31,7 @@ export let SessionInput = ({ e }: { e: Ent }) =>
         <Composer
           eid={e.eid}
           entry
-          make={(body) => knocked(e.eid, body, owner.value)}
+          make={(body) => composerBundles(e.eid, body, false)}
         />
       </Input>
     )

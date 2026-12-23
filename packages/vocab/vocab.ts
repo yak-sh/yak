@@ -24,6 +24,7 @@ import type {
   Namespace,
   Prop,
   PropSchema,
+  Ranking,
   Scalar,
   VocabDoc,
 } from './types.ts'
@@ -537,6 +538,8 @@ export type Vocab = {
   kinds: string[]
   /** One kind's declaration, loaded; undefined for a name no kind has. */
   kind: (name: string) => Kind | undefined
+  /** What the ranking `.order=<name>` reads, where a document declares it. */
+  ranking: (name: string) => Ranking | undefined
   /** A component, named as its reader writes it: by the name it is held
    * under, a bare label, a full label (`yourname/trip:cost`) or an identity.
    * Undefined for a name that means no component, or several. */
@@ -1613,6 +1616,7 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
   let dying = new Map<string, [string, string][]>()
 
   let kinds = orderKinds(kindsBy, mark)
+  let rankings = new Map(docs.flatMap((d) => Object.entries(d.rankings ?? {})))
 
   // Every identity a word here carries, to what it names. One identity on two
   // words is a mistake in whatever minted them, so it is refused.
@@ -1786,6 +1790,7 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
     comps: compNames,
     all: names,
     kinds,
+    ranking: (name) => rankings.get(name),
     comp: (name) => {
       let held = infoOf(name)
       if (held) return held
@@ -2090,6 +2095,13 @@ let relabeled = (v: Vocab, t: Turn): Vocab => {
     kinds: v.kinds.map(t.kind),
     kind: kindInfo,
     comp: info,
+    ranking: (name) => {
+      let got = v.ranking(name)
+      return got && {
+        reads: got.reads.map(t.comp),
+        across: got.across?.map(t.comp),
+      }
+    },
     held: (name) => {
       let h = t.held(name)
       return h && t.comp(h)

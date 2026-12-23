@@ -466,6 +466,30 @@ let shownChoices = (
     ),
   )
 
+// When it is due, and what waits on it.
+let stakes = (at: At, { deadline, blocks = [] }: Update): ReactNode =>
+  h(
+    Fragment,
+    null,
+    deadline
+      ? h(
+        'p',
+        { className: 'Update_Meta' },
+        'Due ',
+        h(Time, { ...at.times, at: deadline }),
+      )
+      : null,
+    blocks.length
+      ? h(
+        'p',
+        { className: 'Update_Meta' },
+        `Blocks ${blocks.length > 1 ? `${blocks.length}: ` : ''}${
+          blocks.join(' · ')
+        }`,
+      )
+      : null,
+  )
+
 // What needs a person: the Operator's question, its choices, a button for
 // each (the one it recommends first and filled), "Other" for an answer in
 // their own words, and below them a way to ask
@@ -477,6 +501,7 @@ export let question = (at: At, u: Update, actions: Actions): ReactNode => {
     Fragment,
     null,
     words(u.words),
+    stakes(at, u),
     h('p', { className: 'Update_Meta' }, leads(actions)),
     u.shown?.length
       ? shownChoices(at, u, choices, presses)
@@ -607,35 +632,17 @@ export let notice = (at: At, u: Update, actions: Actions): ReactNode =>
     replying(at, u),
   )
 
-/** A task that waits on the person: its words, when it is due, what waits
- * on it, and where it leads. */
-export let taskBody = (at: At, u: Update, actions: Actions): ReactNode => {
-  let { deadline, blocks = [] } = u.task ?? {}
-  return h(
+/** A task that waits on the person: its words, what is at stake, and where
+ * it leads. */
+export let taskBody = (at: At, u: Update, actions: Actions): ReactNode =>
+  h(
     Fragment,
     null,
     words(u.words),
-    deadline
-      ? h(
-        'p',
-        { className: 'Update_Meta' },
-        'Due ',
-        h(Time, { ...at.times, at: deadline }),
-      )
-      : null,
-    blocks.length
-      ? h(
-        'p',
-        { className: 'Update_Meta' },
-        `Blocks ${blocks.length > 1 ? `${blocks.length}: ` : ''}${
-          blocks.join(' · ')
-        }`,
-      )
-      : null,
+    stakes(at, u),
     h('p', { className: 'Update_Meta' }, leads(actions)),
     replying(at, u),
   )
-}
 
 /** A card as a kit names it: `card` over props. */
 export let UpdateCard = (

@@ -29,7 +29,7 @@ import { block } from '@yaks/ui'
 import { ago, Stamp } from '../Stamp.tsx'
 import { Dot } from '../Dot.tsx'
 import { Twig } from '@yaks/kernel/Comments'
-import { branches } from '@yaks/kernel/comments'
+import { branches, writers } from '@yaks/kernel/comments'
 import { Entity, resolve } from '../Entity.tsx'
 import { type Mention, mentions, parse } from '@yaks/markdown'
 import { commitUrl } from '../Markdown.tsx'
@@ -674,7 +674,11 @@ export let Session = (
     })
   let heard = (c: Ent) => c.created?.via == e.eid || cited.has(c.eid)
   let heardCs = cs.filter(heard)
-  let trees = branches(cs.map(domainBundle))
+  let said = cs.map(domainBundle)
+  // Each byline names its writer and instrument, so their rows are held.
+  let named = writers(said)
+  useQueryResult(named.length ? `.entity.eid=${named.join(',')}` : '')
+  let trees = branches(said)
   let nodes = new Map(trees.map((node) => [node.row.entity.eid, node]))
   let thread = weave(
     rows,

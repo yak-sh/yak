@@ -186,7 +186,12 @@ export let interest = (
         if (c.where) walk([c.where], far)
       } else if (c.kind == 'order') {
         whole = true
-        path(c.value.replace(/^-/, '').split('.'), false, into)
+        let name = c.value.replace(/^-/, '')
+        let ranked = v.ranking(name)
+        if (ranked) {
+          for (let comp of ranked.reads) into.add(comp)
+          for (let comp of ranked.across ?? []) far.add(comp)
+        } else path(name.split('.'), false, into)
       } else if (c.kind == 'tally' || c.kind == 'distinct') {
         whole = true
         path(c.path, false, into)

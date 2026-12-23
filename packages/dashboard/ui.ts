@@ -130,10 +130,9 @@ export let kits: Record<string, Kit> = {
             needs: true,
             subject: 'Order the flour',
             words: 'Two sacks of rye.',
-            task: {
-              deadline: '2026-11-06T00:00:00Z',
-              blocks: ['Bake Saturday', 'Open the stall'],
-            },
+            task: true,
+            deadline: '2026-11-06T00:00:00Z',
+            blocks: ['Bake Saturday', 'Open the stall'],
           }),
         ],
       ],

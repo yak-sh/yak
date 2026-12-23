@@ -234,6 +234,11 @@ export type Namespace = { id?: string; label?: string }
 // A vocabulary document, as authored: a JSON Schema whose `$defs` are the
 // components. Loose on purpose — the meta-schema and loadVocab() are what
 // validate it; this is just enough shape for the reader.
+/** What a ranking reads: the components on each entity it orders (`reads`),
+ * and on other entities (`across`). A ranking declared nowhere may read
+ * anything. */
+export type Ranking = { reads: string[]; across?: string[] }
+
 export type VocabDoc = {
   $id?: string
   /** the last change of this format the document holds, by package
@@ -262,6 +267,9 @@ export type VocabDoc = {
   /** the one-line description of each command group (noun) its tools are typed
    * under, by noun (./nouns.ts) */
   nouns?: Record<string, string>
+  /** what each ranking this document's package compiles (`.order=<name>`)
+   * reads, by name */
+  rankings?: Record<string, Ranking>
   [k: string]: unknown
 }
 
