@@ -326,6 +326,7 @@
           "ref": "entity",
           "death": "keep",
           "stamped": true,
+          "index": true,
           "description": "the person it writes for"
         }
       },
