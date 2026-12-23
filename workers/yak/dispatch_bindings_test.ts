@@ -8,7 +8,7 @@ import {
   secrets,
   setSecret,
 } from '@yaks/cloudflare/app-scripts'
-import { upload } from './deploy_worker.ts'
+import { upload } from '@yaks/platform/app-worker-upload'
 import type { Env } from './env.ts'
 
 let env = { CF_ACCOUNT: 'acct', CF_WORKERS_TOKEN: 'test-token' } as Env

@@ -1,4 +1,12 @@
 // Prepare upload policy and the generated entry independently of script I/O.
+import {
+  type AppAccount,
+  details,
+  type Module,
+  namespace,
+  uploadScript,
+} from '@yaks/cloudflare/app-scripts'
+import { WRAPPER } from './app-worker-config.ts'
 import { type Bound, type Config, metadata } from './app-worker-config.ts'
 import {
   archived,
@@ -47,4 +55,45 @@ export let preparedWorker = (
       retirementExports(archives),
     result: { retired, archives, tag: settings.migrations?.new_tag ?? tag },
   }
+}
+
+// The account's Workers API, and what the platform is allowed to say to it.
+// The token is the owner's (T-32781): Workers Scripts Edit for this account,
+// set with `wrangler secret put CF_WORKERS_TOKEN`. Until it is set, an app
+// with a worker deploys its files and is told what is missing — never a 400
+// and never a half-deploy.
+export let NEEDS_TOKEN: string =
+  'this app has a worker.js, and the platform has no token to ' +
+  'upload it with (CF_WORKERS_TOKEN) — the files are deployed and serving; ' +
+  'the worker is not'
+
+/** Upload an app's worker with its bindings and secrets, wrapped in the
+ * platform's own module. */
+export let upload = async (
+  env: AppAccount,
+  store: string,
+  modules: Module[],
+  config: Config = {},
+  bound: Bound[] = [],
+  durableOwner?: string,
+  secrets: Record<string, string> = {},
+): Promise<Uploaded> => {
+  let { worker, result } = await uploadScript(
+    env,
+    store,
+    modules,
+    WRAPPER,
+    async (typed) =>
+      preparedWorker(
+        config,
+        bound,
+        secrets,
+        typed,
+        durableOwner ? undefined : await details(env, store),
+        durableOwner
+          ? { script_name: durableOwner, dispatch_namespace: namespace(env) }
+          : undefined,
+      ),
+  )
+  return { worker, ...result }
 }

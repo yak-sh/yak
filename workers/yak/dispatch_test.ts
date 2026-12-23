@@ -36,7 +36,7 @@ import {
   secrets,
   setSecret,
 } from '@yaks/cloudflare/app-scripts'
-import { upload } from './deploy_worker.ts'
+import { upload } from '@yaks/platform/app-worker-upload'
 import {
   granted,
   granting,

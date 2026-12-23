@@ -1250,9 +1250,9 @@ module that draws them and a `-browser` module that runs it in the browser.
   `written`, `git-objects`, `app-bindings`, `ship`, `raster`, `release-index`,
   `release-seed`, `release-reads`, `asset-bytes`, `asset-response`,
   `fingerprint`, `preview-html`, `preview-audit`, `preview-fit`, `draft-choice`,
-  `draft-merge`, `copy-files`, `draft-frame`, `framed-draft`, `ladder`,
-  `directory-copy`, `regional-route`, `route-memory`, `reseed`, `store-merge`,
-  `parts`, `object-hosts`, `directory-route`.
+  `draft-merge`, `copy-files`, `declaration`, `draft-frame`, `framed-draft`,
+  `ladder`, `directory-copy`, `regional-route`, `route-memory`, `reseed`,
+  `store-merge`, `parts`, `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`, `file-operation`, `drawing`, `reference-files`,
