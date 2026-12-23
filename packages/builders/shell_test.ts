@@ -402,7 +402,7 @@ test('a file naming a variable the query does not bind fails its build as a refu
   assertEquals(made.failed, [])
 })
 
-test('a host with no workspace free is asked again under the same call, and fails its build once PATIENCE is spent', async () => {
+test('a host with no workspace free is asked again silently, and fails its build once PATIENCE is spent, which is reported', async () => {
   let reported: unknown[] = []
   let time = Date.now()
   let made = await shop({}, [], [shellTool(() => {
@@ -424,6 +424,7 @@ test('a host with no workspace free is asked again under the same call, and fail
     })
   await ask()
   assertEquals((await made.g.read('.build&.failed&*')).length, 0)
+  assertEquals(reported.length, 0)
   for (let i = 0; i < 30 && waits.length > i; i++) await ask()
   let [build] = await made.g.read('.build&.failed&*')
   assertEquals(
@@ -432,7 +433,7 @@ test('a host with no workspace free is asked again under the same call, and fail
   )
   assertEquals((await calls(made.g)).length, 1)
   assertEquals(waits.reduce((a, b) => a + b) >= PATIENCE - 1000, true)
-  assertEquals(reported, [])
+  assertEquals(reported.length, 1)
   assertEquals(made.failed, [])
 })
 
@@ -484,7 +485,13 @@ test('a newer revision stops the older process, and the older run ending cannot 
   let ran: Ran = { output: answer, running: true }
   let w = fake(ran)
   let wait = held()
-  let made = await shop({}, [], [shellTool(lent(w.ws), { clock: wait.clock })])
+  let reported: unknown[] = []
+  let made = await shop({}, [], [
+    shellTool(lent(w.ws), {
+      clock: wait.clock,
+      report: (err) => void reported.push(err),
+    }),
+  ])
   await made.g.apply([input('a'), ...compile(job())])
   let [older] = await calls(made.g)
   let first = made.runner.due(older.entity.eid)
@@ -499,6 +506,7 @@ test('a newer revision stops the older process, and the older run ending cannot 
   wait.pass()
   await first
   assertEquals((await made.g.read('.build&.failed&*')).length, 0)
+  assertEquals(reported.length, 0)
   assertEquals(
     (await made.g.read('.built.current=true&*')).map((b) =>
       comp(b, 'doc').body
@@ -577,6 +585,49 @@ test('a run cut off on every try fails its build after ASKS tries, and says so',
   assertStringIncludes(String(comp(build, 'failed').reason), `${ASKS} times`)
   assertEquals((await calls(g)).length, ASKS)
   assertEquals(failed, [])
+})
+
+test('a command that could not run (exit 127) fails its build with its cause, and is reported once', async () => {
+  let reported: unknown[] = []
+  let w = fake({
+    exit: 127,
+    tail: ['bash: elm: command not found'],
+    output: answer,
+  })
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(
+    String(comp(build, 'failed').reason),
+    ['The command exited 127', 'bash: elm: command not found'].join(NL),
+  )
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a command a signal killed (exit 137, an out-of-memory kill) fails its build and is reported once', async () => {
+  let reported: unknown[] = []
+  let w = fake({ exit: 137, output: answer })
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(String(comp(build, 'failed').reason), 'The command exited 137')
+  assertEquals(reported.length, 1)
+  assertEquals(made.failed, [])
+})
+
+test('a nonzero exit of 1 fails its build and reports nothing', async () => {
+  let reported: unknown[] = []
+  let w = fake({ exit: 1, output: answer })
+  let made = await lending(lent(w.ws), {
+    report: (err) => void reported.push(err),
+  })
+  let [build] = await made.g.read('.build&.failed&*')
+  assertEquals(String(comp(build, 'failed').reason), 'The command exited 1')
+  assertEquals(reported.length, 0)
+  assertEquals(made.failed, [])
 })
 
 test('work cut off while it runs fails no build', async () => {

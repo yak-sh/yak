@@ -280,8 +280,8 @@ processes its older attempts left running.
 
 A shell job whose host has no workspace free (`Busy`) keeps its call and asks
 again after a wait that doubles. The build fails with the host's words once the
-call has waited `PATIENCE` (30 minutes). A full host is expected, so it is never
-reported.
+call has waited `PATIENCE` (30 minutes), and that failure is reported. The waits
+before it report nothing.
 
 A model turn that ends any other way without an answer fails its build at once,
 and `failed{reason}` says why in the session's own words: a refusal's code and

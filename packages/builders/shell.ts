@@ -11,12 +11,15 @@
 // Nothing here knows a container, an account or a meter: the host lends a
 // workspace for as long as one job runs.
 //
-// A failure is reported unless it is a refusal or a full host (M-37965). The
-// job's own outcome answers its binding: a nonzero exit, a timeout, or an
-// outputs.json that is missing or off the contract is a CallError, which is
-// expected. A
-// setup serves no one binding, and a workspace that loses a process, cannot
-// learn an exit code or cannot read a tail is at fault: those are reported.
+// A failure is reported unless it is a refusal (M-37965). The job's own outcome
+// answers its binding: a nonzero exit, a timeout, or an outputs.json that is
+// missing or off the contract is a CallError, which is expected. An exit of 126
+// or 127 (the command could not run, or was not found) or above 128 (a signal
+// killed it) is a fault, not the job's outcome, and is reported. A host still
+// full after PATIENCE fails the build, and is reported too. A setup serves no
+// one binding, and a workspace that loses a process, cannot learn an exit code
+// or cannot read a tail is at fault: those are reported. A call its build has
+// moved on from reports nothing (see `run`).
 
 import { line } from '@yaks/query'
 import type { Binding, Bundle, Comp, Graph, Tool } from '@yaks/graph'
@@ -105,7 +108,8 @@ let fill = (template: string, binding: Binding): string => {
 
 // Runs one command to its end. Its name is a receipt, so a retry under the same
 // name finds the process it started rather than starting a second. Says why the
-// command failed, if it did, along with the process it ran as.
+// command failed, if it did, along with the process it ran as. `fault` says the
+// failure is the toolchain's or the workspace's, not the job's own outcome.
 let execute = async (
   ws: Workspace,
   command: string,
@@ -113,7 +117,7 @@ let execute = async (
   name: string,
   seconds: number,
   clock: Clock,
-): Promise<{ id: string; why?: string }> => {
+): Promise<{ id: string; why?: string; fault?: boolean }> => {
   let id = (await ws.receipt?.(name)) ?? await ws.start(command, cwd, name)
   let proc = await settle(ws, id, {
     ms: seconds * 1000,
@@ -131,7 +135,12 @@ let execute = async (
   if (proc.exit.code == null) {
     throw new Error('The workspace could not learn the exit code of a command')
   }
-  return { id, why: `The command exited ${proc.exit.code}` }
+  // 126 and 127 mean the command could not run or was not found; above 128 a
+  // signal killed it (137 is an out-of-memory kill). `work` fails the build with
+  // those as a fault, and with any other exit as the job's CallError.
+  let code = proc.exit.code
+  let fault = code == 126 || code == 127 || code > 128
+  return { id, why: `The command exited ${code}`, fault }
 }
 
 // The last lines a process printed. A tail that cannot be read is the
@@ -266,8 +275,8 @@ let superseded = async (
 
 /** The shell tool. A builder's call runs its job in the workspace `use` lends.
  * `clock` times the waits (a test gives a virtual one). `report` hears a fault
- * of ours or of the workspace's, never a refusal, a full host or the job's own
- * outcome. */
+ * of ours or of the workspace's, and a host still full after PATIENCE, never a
+ * refusal or the job's own outcome. */
 export let shellTool = (
   use: Lend,
   options: { clock?: Clock; report?: (err: unknown) => void } = {},
@@ -339,10 +348,9 @@ export let shellTool = (
     await superseded(ws, graph, build)
     let ran = await execute(ws, job.command, dir, attempt, seconds, clock)
     if (ran.why) {
-      throw new CallError(
-        'job',
-        [ran.why, ...await tailOf(ws, ran.id, options.report)].join(NL),
-      )
+      let reason = [ran.why, ...await tailOf(ws, ran.id, options.report)]
+        .join(NL)
+      throw ran.fault ? new Error(reason) : new CallError('job', reason)
     }
     let value = await outputsOf(ws, `${dir}/outputs.json`, max)
     try {
@@ -371,10 +379,17 @@ export let shellTool = (
       } catch (err) {
         // A cut-off run fails no build; the runner records it as interrupted.
         if (err instanceof Interrupted) throw err
+        // A host still full after PATIENCE fails the build, so it is reported;
+        // a wait before that is asked again and reports nothing.
         if (err instanceof Busy) {
           let wait = again(call, err, clock.now())
           if (wait) throw wait
-        } else if (!refusalOf(err)) options.report?.(err)
+        }
+        // A call its build has moved on from reports nothing: a newer attempt
+        // stops the process this call left running (`superseded`).
+        if (!refusalOf(err) && await current(call, graph)) {
+          options.report?.(err)
+        }
         return await failed(
           graph,
           call,
