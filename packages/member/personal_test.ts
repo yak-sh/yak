@@ -306,6 +306,9 @@ test('foreign conditional writes refuse before disclosing current private values
     }], { by: 'bob' }))
   )
   equal(error instanceof Error ? error.name : undefined, 'Denied')
+  // Somebody signed in is not told to sign in.
+  equal(String(error).includes("it is someone else's"), true)
+  equal(String(error).includes('sign in'), false)
 })
 
 let pending = ram(vocab)

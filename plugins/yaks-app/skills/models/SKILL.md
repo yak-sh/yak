@@ -823,6 +823,22 @@ In an `apply` or `query` template, `$session` identifies the transcript. An
 `apply` command writes with the caller's permissions and stamps the transcript
 in `created.via`.
 
+`created.via` reads as empty to anyone who can't read the transcript. When
+everyone needs to know which of your app's voices wrote a row, say so with a
+property the store fills. It is `"stamped": true`, so no page can write it, and
+`"turn"` names the property of the transcript to copy. Here each conversation
+has a `talk{villager}`, and a `move` a villager's turn writes says which
+villager's it was, without showing anyone the conversation:
+
+    "talk":  { "properties": { "villager": { "type": "string" } } },
+    "going": { "properties": {
+      "go": { "type": "string" },
+      "speaker": { "type": "string", "stamped": true, "turn": "talk.villager" } } }
+
+Only an `apply` command your app's model calls in a turn fills it. Any other
+write of `going`, a worker command's included, clears `speaker`, so a row a page
+wrote or changed never carries it.
+
 ## Who may call a model
 
 [Embedded Operator Chat](./chat.md) has its own per-app setting. Enabling it
