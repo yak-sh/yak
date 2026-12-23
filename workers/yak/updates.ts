@@ -3,7 +3,10 @@ import { friendHost } from './friends.ts'
 // (@yaks/platform/updates-across `Desk`): the Operator's store in its builder
 // object, the directory's offers, requests and messages, and a space's files
 // and drafts, which a choice on a card shows.
-import { answerTransfer, transferUpdates } from './app-transfer.ts'
+import {
+  answerTransfer,
+  transferUpdates,
+} from '@yaks/platform/app-transfer-tool'
 import { answerProposal, proposalUpdates } from './app-proposal-updates.ts'
 import {
   answerFriend,
@@ -92,7 +95,7 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
         reason,
       ),
     transfer: (space, who, transfer, answer) =>
-      answerTransfer(env, space, who, transfer, answer),
+      answerTransfer(friendHost(env).directory, space, who, transfer, answer),
     friend: (who, person, verdict, receipt) =>
       answerFriend(friendHost(env), who, person, verdict, receipt),
     message: (who, friend, words) =>

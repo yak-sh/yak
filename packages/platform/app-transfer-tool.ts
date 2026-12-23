@@ -1,38 +1,29 @@
-import { type Row } from '@yaks/platform/directory-row'
+// Offers of an app or a domain to another person or space: making one,
+// moving an app between an owner's own spaces, and what waits in Updates.
+import { type Row } from './directory-row.ts'
 import {
   type Answer,
   answers,
   type Request as TransferRequest,
   type Transfer,
-} from '@yaks/platform/app-transfer'
+} from './app-transfer.ts'
 import type {
   Answer as DomainAnswer,
   Request as DomainTransfer,
-} from '@yaks/platform/domain-transfer'
+} from './domain-transfer.ts'
 import { mint } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
 import { sendable } from '@yaks/mail'
-import { canon } from '@yaks/platform/signin'
-import {
-  type Directory,
-  directory,
-  fetch,
-  idOf,
-  type Walk,
-  walkTo,
-} from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import { bound, type Env } from './env.ts'
-import type { Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
-import { owner } from '@yaks/platform/tool-reach'
-import { APP, inApp, SPACE } from './tool.ts'
-import { EID, flag, refuse, str } from '@yaks/tools/arguments'
-import type { Update } from '@yaks/platform/operator-updates'
-import type { Row as ToolRow } from './tool-words.ts'
-import { FRIEND, recipientOf } from '@yaks/platform/friend-acts'
-
-let open = (env: Env) => directory(bound(env.DIRECTORY, fetch, env))
+import { canon } from './signin.ts'
+import { type Directory, idOf, type Walk, walkTo } from './directory.ts'
+import type { Space } from './directory-types.ts'
+import { vouched, type Who } from './caller.ts'
+import { owner, type Reach } from './tool-reach.ts'
+import type { Comp } from '@yaks/graph'
+import type { Answer as Said, AppWork } from './app-tools.ts'
+import { EID, flag, refuse } from '@yaks/tools/arguments'
+import type { Update } from './operator-updates.ts'
+import { recipientOf } from './friend-acts.ts'
 
 let apply = (
   dir: Directory,
@@ -44,13 +35,14 @@ let apply = (
     entities: [{ entity: { eid: key }, [key]: asked }],
   }, vouched(who))
 
+/** Offer a domain to another space, whose owner answers in Updates. */
 export let offerDomain = async (
   dir: Directory,
   space: Space,
   who: Who,
   hostname: string,
   destination: string,
-) => {
+): Promise<string> => {
   if (!who.person || who.role != 'owner') {
     throw refuse('access', 'Only an owner can offer this domain.')
   }
@@ -72,11 +64,12 @@ export let offerDomain = async (
   } can respond in Updates.`
 }
 
+/** The sign-in email a transfer names, by a friend or by the address. */
 export let transferEmail = async (
   dir: Directory,
   person: string,
   args: Record<string, unknown>,
-) => {
+): Promise<string> => {
   let email = canon(await recipientOf(dir, person, args))
   if (!sendable(email)) {
     throw refuse('arguments', 'Enter the recipient’s yaks.app sign-in email.')
@@ -84,61 +77,42 @@ export let transferEmail = async (
   return email
 }
 
-export let transferTool: ToolRow = {
-  name: 'app_transfer',
-  destructive: true,
-  idempotent: true,
-  role: 'owner',
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      app: APP,
-      to: str(
-        'the address of another space you own, to move the app there now instead of offering it to a person',
-      ),
-      friend: FRIEND,
-      email: str('the recipient’s yaks.app sign-in email, when not a friend'),
-      editor: {
-        type: 'boolean',
-        description:
-          'offer to remain an editor of this app if the recipient agrees',
-      },
+/** app_transfer: offer an app to a person, or move it between the caller's own
+ * spaces. */
+export let transferred = async (
+  reach: Pick<Reach, 'app'>,
+  { person, transfers: dir }: Pick<AppWork, 'person' | 'transfers'>,
+  args: Comp,
+): Promise<Said> => {
+  let { space, app, who } = owner(await reach.app(args, true))
+  if (args.to != null) return move(dir, person, who, space, app, args)
+  let email = await transferEmail(dir, person, args)
+  let recipient = await dir.personAt(email)
+  if (!recipient) {
+    throw refuse('missing', 'No yaks.app account has that sign-in email.')
+  }
+  let applied = await apply(dir, who, {
+    person,
+    at: new Date().toISOString(),
+    eid: mint(),
+    offer: {
+      app: app.eid,
+      from: space.eid,
+      recipient,
+      editor: args.editor == null ? false : flag(args.editor, 'editor'),
     },
-    required: ['app'],
-  },
-  run: async (ctx, args) => {
-    let { space, app, who } = owner(await inApp(ctx, args, true))
-    let dir = open(ctx.env)
-    if (args.to != null) return move(dir, ctx.person, who, space, app, args)
-    let email = await transferEmail(dir, ctx.person, args)
-    let recipient = await dir.personAt(email)
-    if (!recipient) {
-      throw refuse('missing', 'No yaks.app account has that sign-in email.')
-    }
-    let applied = await apply(dir, who, {
-      person: ctx.person,
-      at: new Date().toISOString(),
-      eid: mint(),
-      offer: {
-        app: app.eid,
-        from: space.eid,
-        recipient,
-        editor: args.editor == null ? false : flag(args.editor, 'editor'),
-      },
-    })
-    let offer = applied.find((b) => b.app_transfer) as Transfer | undefined
-    if (!offer) throw new Error('App transfer did not return its offer')
-    return {
-      text:
-        `${
-          app.title || app.slug
-        } was offered to ${email}. They can accept or decline it in their Updates. ` +
-        'If they accept, other apps attached to this app’s store will be detached.',
-      space,
-      value: { transfer: offer.entity.eid },
-    }
-  },
+  })
+  let offer = applied.find((b) => b.app_transfer) as Transfer | undefined
+  if (!offer) throw new Error('App transfer did not return its offer')
+  return {
+    text:
+      `${
+        app.title || app.slug
+      } was offered to ${email}. They can accept or decline it in their Updates. ` +
+      'If they accept, other apps attached to this app’s store will be detached.',
+    space,
+    value: { transfer: offer.entity.eid },
+  }
 }
 
 // An owner moving an app to another space of theirs: at once, keeping its
@@ -173,7 +147,7 @@ let move = async (
 /** The offers of apps and domains to the space at `walk` that `person` is
  * to answer, by the walk, so a page asks them beside the read that learns
  * the space (manage.ts `foresee`). */
-export let offered = (dir: Directory, walk: Walk, person: string) =>
+let offered = (dir: Directory, walk: Walk, person: string) =>
   Promise.all([
     dir.read(
       line`.app_transfer.to${
@@ -264,12 +238,13 @@ let domainUpdates = async (
   }))).filter((row) => row != null)
 }
 
+/** The offers waiting on, or answered by, this space's owner. */
 export let transferUpdates = async (
   dir: Directory,
   space: Space,
   who: Who,
   history = false,
-) => {
+): Promise<Update[]> => {
   if (!who.person || who.role != 'owner') return []
   let [apps, domains] = await offered(
     dir,
@@ -282,20 +257,20 @@ export let transferUpdates = async (
   ])).flat()
 }
 
+/** Accept or decline an offer; answers which kind it was. */
 export let answerTransfer = async (
-  env: Env,
+  dir: Directory,
   space: Space,
   who: Who,
   transfer: string,
   answer: string,
-) => {
+): Promise<'app' | 'domain'> => {
   if (!who.person || who.role != 'owner') {
     throw refuse('access', 'Only the recipient can answer this offer.')
   }
   if (!EID.test(transfer) || !answers.includes(answer as Answer)) {
     throw refuse('arguments', 'Choose an answer from the offer.')
   }
-  let dir = open(env)
   let domain = await dir.domainTransferAt(transfer)
   let request = {
     person: who.person,

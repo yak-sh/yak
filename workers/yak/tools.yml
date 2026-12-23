@@ -148,27 +148,6 @@ number_status:
     call directions the provider has shut off. With a number and login true,
     an owner gets a signed-in page to reveal their own softphone (SIP) username
     and password.
-app_transfer:
-  title: Offer an app transfer
-  step:
-    doing: 'Offering to hand %{app} over…'
-    done: 'Offered to hand %{app} over'
-    icon: send
-  description: >-
-    Offer to give an app you own to another yaks.app user. Use when the person
-    asks to give or transfer their app. Name a confirmed friend by friend
-    (their person id from friend_list); ask for the recipient’s sign-in email
-    only when they are not a friend. When an owner asks to give a named app to a named
-    recipient, call this tool directly to send the offer. The app stays
-    where it is until that person accepts in
-    their Updates. Acceptance moves the app, its data, files, releases and
-    future billing to their space. Offer to keep editing access only if the
-    giver asks for it. The recipient chooses whether to allow it. To move an
-    app to another space the person owns, pass to with that space's address
-    instead of a recipient: it moves at once, keeping its data, releases,
-    history and the connections its space held for it, and its old address,
-    QR codes included, forwards to the new one.
-
 app_propose:
   title: Propose an app change
   description: Send a requested app change and optional text files to the role’s reviewer. The proposal leaves the live app unchanged until approved.

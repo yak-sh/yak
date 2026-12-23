@@ -1,3 +1,4 @@
+import { transferred } from './app-transfer-tool.ts'
 import {
   machined,
   shellArgs,
@@ -95,6 +96,9 @@ export type AppWork = {
   ) => Promise<{ space: Space; app?: App; who: Who }>
   filing: Filing
   previews: Previews
+  /** the directory opened afresh: a transfer moves an app out from under a
+   * snapshot of it */
+  transfers: Directory
   listings: Listings
   sandbox: Sandboxed
   releases: Releases
@@ -138,6 +142,8 @@ export let runs = (
     answer(await installed(reach, apps, argsOf(call)), apps),
   app_list: async (call) => answer(await list(reach, apps, argsOf(call)), apps),
   app_new: async (call) => answer(await made(reach, apps, argsOf(call)), apps),
+  app_transfer: async (call) =>
+    answer(await transferred(reach, apps, argsOf(call)), apps),
   app_update: async (call) =>
     answer(await updated(reach, apps, argsOf(call)), apps),
   app_preview: async (call) => answer(await preview(apps, argsOf(call)), apps),

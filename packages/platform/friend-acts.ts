@@ -27,7 +27,7 @@ import type { Directory } from './directory.ts'
 import type { Seat } from './directory-decisions.ts'
 import type { Space } from './directory-types.ts'
 import { vouched, type Who } from './caller.ts'
-import { EID, refuse, str, text } from '@yaks/tools/arguments'
+import { EID, refuse, text } from '@yaks/tools/arguments'
 import type { Update } from './operator-updates.ts'
 import {
   accepted,
@@ -193,11 +193,6 @@ export let friendEmail = async (
   }
   return email
 }
-
-/** The input a tool takes a friend by, in place of an email. */
-export let FRIEND: { type: string; description: string } = str(
-  'a confirmed friend, by the person id friend_list gives them, in place of an email',
-)
 
 /** The address a call names: its `friend`'s, else its `email`. */
 export let recipientOf = (

@@ -402,6 +402,9 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
     unbranched: async (space, app, draft) =>
       (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
   },
+  get transfers() {
+    return friendHost(ctx.env).directory
+  },
   listings: {
     seats: (slug, seats) => seatIn(ctx, slug, seats),
     holding: (app, holding) => ownSpace(ctx, app, holding),

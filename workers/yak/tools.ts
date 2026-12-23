@@ -3,7 +3,6 @@ import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
 import { errorSelection } from '@yaks/platform/app-tools-vocab'
 import { managedBrowserTools } from './managed-browser-tools.ts'
-import { transferTool } from './app-transfer.ts'
 import { proposalTools } from './app-proposals.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
@@ -318,7 +317,6 @@ let scoped = async <T>(tool: Tool, ctx: Ctx, work: () => Promise<T>) => {
 export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
-  worded(transferTool),
   ...OURS.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
