@@ -274,6 +274,14 @@
       "target": "(.feedback_page .report.app|.comment.target.feedback_page .comment.target.report.app)",
       "description": "Tell the space's Operator when a visitor leaves feedback on an app or adds to that conversation."
     },
+    "support_title": {
+      "effect": true,
+      "created": [
+        "support"
+      ],
+      "target": ".conversation .report",
+      "description": "title a new support thread with a summary of its words, then send the platform its letter under that title"
+    },
     "support_reply": {
       "effect": true,
       "created": [

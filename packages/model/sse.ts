@@ -55,7 +55,9 @@ export let jsonFrames = async function* (
       try {
         part = await reader.read()
       } catch (error) {
-        if ((error as Error)?.name == 'AbortError') throw error
+        // The caller's own stop, or its deadline: neither is the connection.
+        let { name } = (error ?? {}) as Error
+        if (name == 'AbortError' || name == 'TimeoutError') throw error
         if (error instanceof Stalled) {
           throw fault('stalled', `stream stalled — ${error.message}`)
         }

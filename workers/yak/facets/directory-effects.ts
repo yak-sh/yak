@@ -20,7 +20,7 @@ import { DAILY as TRASH } from '../trash.ts'
 import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { sampleEffects } from '@yaks/platform/visits'
 import { cleared, sampled } from '../sample.ts'
 import { titling, vouched } from '../session.ts'
@@ -126,6 +126,10 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   if (!at.meta) return {}
   let dir = () => inStore(at)
   let stores = at.env.STORE
+  let threads: Pick<Meta, 'query' | 'apply'> = {
+    query: async (q) => await at.graph.read(q as Taken),
+    apply: async (rows) => await at.graph.apply(rows, { trusted: true }),
+  }
   let support = (send: typeof carry): Handler =>
   async (
     { entity },
@@ -136,10 +140,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     try {
       await send(
         at.env as Env,
-        {
-          query: async (q) => await at.graph.read(q as Taken),
-          apply: async (rows) => await at.graph.apply(rows, { trusted: true }),
-        },
+        threads,
         entity.eid,
         dir(),
       )
@@ -335,6 +336,16 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         support_reply: support(carry),
       } satisfies Handlers
       : {}),
+    support_title: async ({ entity }, _tx, _write, attempt) => {
+      let { entitle } = await import('../support-title.ts')
+      await entitle(
+        at.env as Env,
+        threads,
+        entity.eid,
+        dir(),
+        () => attempt?.last() ?? true,
+      )
+    },
     reward_referral: async (event) =>
       await rewarding(
         dir(),

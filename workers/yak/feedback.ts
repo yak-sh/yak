@@ -6,13 +6,6 @@ import {
   screenshot,
 } from '@yaks/feedback/page'
 import { canAnswer, pageLines } from '@yaks/feedback/routing'
-import { derivedEid } from '@yaks/graph/identity'
-import { listPrice } from '@yaks/model'
-import { summarizeAsk } from '@yaks/platform/operator-update-title'
-import { agents, operatorProviders } from './config.ts'
-import { accounted } from './meter.ts'
-import { keyed } from './platform-keys.ts'
-import { platform, ready, served } from './providers.ts'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import { line } from '@yaks/query'
@@ -38,7 +31,6 @@ import {
   read,
   signer,
   type Thread,
-  title,
   transcript,
   valueOf,
 } from './support.ts'
@@ -121,44 +113,6 @@ let receipt = (secret: string) => ({
       secret,
     ))?.eid ?? null,
 })
-
-// What the words ask, in a line, billed to the platform. Null work where it
-// cannot be written: the thread then takes its first sentence (support.ts).
-let summary = async (
-  ctx: Ctx,
-  words: string,
-): Promise<string | undefined> => {
-  let { person } = ctx
-  try {
-    let env = await keyed(ctx.env)
-    // The cheap model of the first provider yaks.app holds a key for.
-    let cheap = agents.free.find((c) =>
-      ready(env, c.provider, operatorProviders)
-    )
-    if (!cheap) throw new Error('no model provider holds a key')
-    let ask = accounted(
-      env,
-      // The whole directory: an Operator's own is narrowed to its space, where
-      // yaks.app's is not found.
-      (whole) => whole.platform(),
-      served(env, () => platform(env), operatorProviders)[cheap.provider],
-      () => Promise.resolve(listPrice(cheap.model)),
-      () => Promise.resolve({ visitor: person, person }),
-      cheap.provider,
-    )
-    let call = derivedEid(`support title|${ctx.call ?? words}`)
-    return await summarizeAsk(ask, cheap.model, call, words) || undefined
-  } catch (error) {
-    // Reported whatever it is, a refusal or a spent budget too: the thread is
-    // opened either way, so nothing else would ever say the title failed.
-    caught(
-      new Error(`A support thread got no summarized title: ${error}`, {
-        cause: error,
-      }),
-      { tool: 'feedback', request: 'title the thread' },
-    )
-  }
-}
 
 let support = (
   ctx: Ctx,
@@ -248,10 +202,9 @@ let support = (
       let where = app && space
         ? `${space.slug}/${app.slug}${app.version ? ` v${app.version}` : ''}`
         : space?.slug ?? ''
-      let named = me ? await summary(ctx, words) : undefined
       let eid = await open(
         store,
-        { words, ...named ? { title: named } : {}, ...evidence },
+        { words, ...evidence },
         {
           capture: picture,
           app: app?.eid ?? null,
@@ -261,25 +214,22 @@ let support = (
           yak,
           at,
         },
-        !me ? null : {
-          subject: `feedback: ${named ?? title(words)}`,
-          lines: [
-            me.from,
-            ...picture ? pageLines(picture.page, address) : [],
-            ...app && space
-              ? appLines(space, app, app.version, env)
-              : where
-              ? [`space ${where}`]
-              : [],
-            ...yak ? [`yak ${yak}`] : [],
-            `yaks.app ${VERSION} · ${at}`,
-            ...!met
-              ? []
-              : met.length
-              ? ['what reached them in the last day:', ...metLines(met)]
-              : ['nothing failed for them in the last day'],
-          ],
-        },
+        !me ? null : [
+          me.from,
+          ...picture ? pageLines(picture.page, address) : [],
+          ...app && space
+            ? appLines(space, app, app.version, env)
+            : where
+            ? [`space ${where}`]
+            : [],
+          ...yak ? [`yak ${yak}`] : [],
+          `yaks.app ${VERSION} · ${at}`,
+          ...!met
+            ? []
+            : met.length
+            ? ['what reached them in the last day:', ...metLines(met)]
+            : ['nothing failed for them in the last day'],
+        ],
         await headers(),
       )
       return { thread: (await read(store, eid))!, where }

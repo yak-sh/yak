@@ -3,14 +3,18 @@
 // from the thread's side owes a letter that waits out a mail outage.
 import { cleanup, equal, ok, test, until } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
+import { platform } from './directory-rows-probe.ts'
+import { entitle } from './support-title.ts'
 import {
   answering,
   type Asking,
+  open,
   opening,
   opens,
   read,
   relayed,
   saying,
+  sending,
   type Thread,
 } from './support.ts'
 import {
@@ -33,6 +37,7 @@ import { parseHTML } from 'linkedom'
 import { short } from '@yaks/id'
 import { type FeedbackInput, sendFeedback } from '@yaks/feedback/browser'
 import { mint } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { valueIn } from '@yaks/tools/value'
 
 // ---- who reads a thread ----------------------------------------------------
@@ -134,11 +139,16 @@ let letter = { subject: 'feedback: x', lines: ['someone'] }
 
 test('the same call opens the same thread and owes the same letter', () => {
   let said = { words: 'The board scrolls', call: 'call-1' }
-  let once = opening(said, where, letter)
-  equal(opening(said, where, letter), once)
+  let once = opening(said, where, letter.lines)
+  equal(opening(said, where, letter.lines), once)
   equal(once.length, 3)
   equal(once[2].mail, { from: 'hello@bot.yak.sh', target: once[0].entity.eid })
-  equal(once[2].deliver, { to: once[1].entity.eid })
+  // Addressed only with its title, which the thread waits for.
+  equal(once[2].deliver, undefined)
+  let sent = sending(once[0].entity.eid, 'Board scrolls')
+  equal(sent.map((b) => b.entity), [once[0].entity, once[2].entity])
+  equal(sent[1].doc, { title: 'feedback: Board scrolls' })
+  equal(sent[1].deliver, { to: once[1].entity.eid })
   ok(opening({ words: 'x' }, where, null).length == 1)
   ok(
     opening({ words: 'x' }, where, null)[0].entity.eid !=
@@ -441,11 +451,47 @@ test('a thread is titled by a summary of all its words', async () => {
       app: 'board',
       text: 'Hello. Printing from a phone cuts off the bottom margin.',
     })).value
+    let sent = await letterOf(thread)
+    equal(sent?.doc.title, 'feedback: Printing cuts off the margin')
+    ok(sent?.delivered)
     let { text } = await feedback(me.agent, { thread })
     assertStringIncludes(text, `Thread ${thread}: Printing cuts off the margin`)
   } finally {
     k.env.AI = was
   }
+})
+
+test('a thread opens before its title is written, and its letter goes when none can be', async () => {
+  let { env } = platform('support-title')
+  let store = env.META!
+  let words = 'Printing cuts off the margin. It is a phone.'
+  let eid = await open(
+    store,
+    { words },
+    { release: 'r', at: new Date().toISOString() },
+    ['someone, signed out'],
+    {},
+  )
+  let letter = async () =>
+    (await store.query(
+      line`.mail.target=${eid}&?deliver&?doc`,
+    ))[0] as unknown as Record<string, Record<string, unknown>>
+  equal((await read(store, eid))?.title, 'Printing cuts off the margin.')
+  equal((await letter()).deliver, undefined)
+  let dir = {
+    platform: () => Promise.reject(new Error('the model is unreachable')),
+  }
+  // Tried again while a try is left, the letter still waiting.
+  let error = await assertRejects(() =>
+    entitle(env, store, eid, dir, () => false)
+  )
+  ok((error as { retry?: unknown }).retry)
+  equal((await letter()).deliver, undefined)
+  await entitle(env, store, eid, dir, () => true)
+  let sent = await letter()
+  equal(sent.doc.title, 'feedback: Printing cuts off the margin.')
+  assertStringIncludes(String(sent.doc.body), words)
+  ok(sent.deliver.to, 'addressed, so the pool sends it')
 })
 
 test('a thread is opened, answered and read in the same place', async () => {

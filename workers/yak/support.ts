@@ -15,12 +15,14 @@
 // completed{at, by, via} on the thread.
 //
 // Each message from the thread's side owes Shep a letter, written in
-// the same batch as the words: @yaks/mail's mail_post sends it after the write
-// commits, from the platform's own sender (config.ts), and marks it delivered
-// only once the sender took it. So a mail outage leaves the letter waiting
-// beside words that were never at risk. A thread or message said in a recorded
-// tool call takes its eid from that call, and its letter from it, so the same
-// call run again lands on the same rows and owes no second letter.
+// the same batch as the words. A new thread's waits, unaddressed, for the title
+// `support_title` writes (support-title.ts), which sends it. @yaks/mail's
+// mail_post sends a letter once it is addressed, from the platform's own sender
+// (config.ts), and marks it delivered only once the sender took it. So a mail
+// outage leaves the letter waiting beside words that were never at risk. A
+// thread or message said in a recorded tool call takes its eid from that call,
+// and its letter from it, so the same call run again lands on the same rows and
+// owes no second letter.
 //
 // The bundles are made here as values; `open`, `say` (and `adding`, a
 // person's words with their letter), `answer` and `read` are the only doors
@@ -60,8 +62,6 @@ export type Said = {
    * connect: whose next tool result carries the platform's answers */
   agent?: string | null
   recipient?: string
-  /** what the words ask, in a line, where one was written for them */
-  title?: string
 }
 
 /** Where they stood when they opened a thread. */
@@ -167,7 +167,7 @@ let derived = (kind: string, of: string) =>
 
 /// title('The board scrolls sideways.\nAnd more.') -> 'The board scrolls sideways.'
 /// title('word '.repeat(30)).endsWith('word…') -> true
-/** A thread's title where no summary of it could be written
+/** A thread's title until a summary of it is written, and where none could be
  * (support-title.ts): its first sentence, cut between words. */
 export let title = (words: string) => {
   let line = words.trim().split(/\n|(?<=[.!?])\s/)[0]
@@ -188,6 +188,11 @@ let supportOf = (said: Said) => ({
   ...said.recipient ? { recipient: said.recipient } : {},
 })
 
+/** The letter owed for `about`, a thread or a message in one. */
+export let letterEid = (about: string) => derived('letter', about)
+
+let subjectOf = (title: string) => `feedback: ${title}`
+
 // The letter a message owes, its eid following the message's, ending with
 // the thread and how any agent working it answers there. Both are code, so
 // the letter keeps the thread's whole eid (@yaks/mail md.ts): the box that
@@ -204,27 +209,29 @@ let letterRows = (
     'Answer in this thread first. Give a direct answer if you have one, or say in one line what you will check before you start investigating. Then post progress as it matters. When fixed, explain the change and link the fix with --fix and --complete.',
     `answer: \`yak admin support ${thread} '<reply>'\` from a shell (once fixed, add \`--fix <task or commit> --complete\`), or \`admin_support(thread: '${thread}', text: '<reply>')\` where you hold that tool`,
   ]
-  return toPlatform(FEEDBACK, derived('letter', about), {
+  return toPlatform(FEEDBACK, letterEid(about), {
     subject: letter.subject,
     body: `${words.trim()}\n\n—\n${lines.join('\n')}`,
     about,
   })
 }
 
-/** The rows that open a thread, and the letter it owes unless `letter` is
- * null. */
+/** The rows that open a thread under its first sentence, and the letter it
+ * owes unless `lines`, what the letter says under the words, is null. The
+ * letter is addressed to nobody until `sending` gives it its subject. */
 export let opening = (
   said: Said,
   where: Standing,
-  letter: Letter | null,
+  lines: string[] | null,
 ): Bundle[] => {
   let eid = where.capture?.eid ??
     (said.call ? derived('thread', said.call) : mint())
+  let named = title(said.words)
   let thread: Bundle = {
     entity: { eid },
     conversation: {},
     ...where.capture ? { feedback_page: where.capture.page } : {},
-    doc: { title: said.title ?? title(said.words), body: said.words },
+    doc: { title: named, body: said.words },
     report: {
       app: where.app ?? null,
       space: where.space ?? null,
@@ -237,9 +244,23 @@ export let opening = (
   }
   return [
     thread,
-    ...letter && !(where.capture && where.app)
-      ? letterRows(eid, eid, said.words, letter)
+    ...lines && !(where.capture && where.app)
+      ? letterRows(eid, eid, said.words, { subject: subjectOf(named), lines })
+        .map(({ deliver: _, ...row }): Bundle => row)
       : [],
+  ]
+}
+
+/** The rows that title a thread and send the letter it owes under that
+ * title. */
+export let sending = (thread: string, title: string): Bundle[] => {
+  let [, { entity, deliver }] = toPlatform(FEEDBACK, letterEid(thread), {
+    subject: '',
+    body: '',
+  })
+  return [
+    { entity: { eid: thread }, doc: { title } },
+    { entity, doc: { title: subjectOf(title) }, deliver },
   ]
 }
 
@@ -495,17 +516,20 @@ export let listed = async (
 let write = (store: Meta, rows: Bundle[], headers: Record<string, string>) =>
   store.apply(rows, { ...headers, ...KERNEL })
 
-/** Open a thread; its eid. `headers` vouch for the writer. */
+/** Open a thread; its eid. `headers` vouch for the writer. A call run again
+ * finds the thread it opened, titled since, and leaves it as it is. */
 export let open = async (
   store: Meta,
   said: Said,
   where: Standing,
-  letter: Letter | null,
+  lines: string[] | null,
   headers: Record<string, string>,
 ): Promise<string> => {
-  let rows = opening(said, where, letter)
+  let rows = opening(said, where, lines)
+  let { eid } = rows[0].entity
+  if (said.call && await read(store, eid)) return eid
   await write(store, rows, headers)
-  return rows[0].entity.eid
+  return eid
 }
 
 /** Add a message from the thread's side; its eid. */
@@ -715,7 +739,7 @@ export let adding = async (
     t.eid,
     said,
     {
-      subject: `feedback: ${t.title}`,
+      subject: subjectOf(t.title),
       lines: [
         me.from,
         ...target

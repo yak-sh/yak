@@ -25,7 +25,6 @@ import { FENCE_WAIT } from './directory-copy.ts'
 import { servingCopy } from './serving-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'
-import { narrowed } from './grants.ts'
 import { invokePackage } from './package-tools.ts'
 import { phoneAddress, phoneNamed, phoneOf, textable } from './phones.ts'
 import { keyed, platformKeys } from './platform-keys.ts'
@@ -432,43 +431,30 @@ test('feedback titles and first answers use the Operator key held only by its co
       headers: { 'content-type': 'text/event-stream' },
     })
   }
-  let { hostedFeedback } = await import('./feedback.ts')
-  let { value } = await hostedFeedback.run(
-    { env, dir: k.dir, person: k.owner.person, source: 'vault-keys' },
-    { text: 'The board scrolls sideways on a phone.' },
-  )
-  let { read } = await import('./support.ts')
+  let { open, read } = await import('./support.ts')
+  let { summary } = await import('./support-title.ts')
+  let words = 'The board scrolls sideways on a phone.'
   let thread = (await read(
     meta(env),
-    (value as { thread: string }).thread,
-  ))!
-  assertEquals(thread.title, 'Board scrolls sideways')
-  let space = (await k.dir.own(k.owner.person))!
-  // An Operator's directory is narrowed to its own space, which is not the one
-  // that pays for the title.
-  let reported = await hostedFeedback.run(
-    {
-      env,
-      dir: narrowed(k.dir, space.slug, space.eid),
-      person: k.owner.person,
-      source: 'vault-keys',
-    },
-    { text: 'On a phone the board scrolls sideways.', space: space.slug },
-  )
-  assertEquals(
-    (await read(
+    await open(
       meta(env),
-      (reported.value as { thread: string }).thread,
-    ))!.title,
+      { words, person: k.owner.person },
+      { release: 'r', at: new Date().toISOString() },
+      null,
+      {},
+    ),
+  ))!
+  assertEquals(
+    await summary(env, k.dir, words, k.owner.person),
     'Board scrolls sideways',
   )
   let { firstAnswer } = await import('./app-feedback.ts')
+  let space = (await k.dir.own(k.owner.person))!
   assertEquals(
     await firstAnswer(env, space, 'board', thread, thread.eid),
     'Board scrolls sideways',
   )
   assertEquals(sent, [
-    { key: 'Bearer operator-key', model: 'gpt-6-luna' },
     { key: 'Bearer operator-key', model: 'gpt-6-luna' },
     { key: 'Bearer operator-key', model: 'gpt-6.2-sol' },
   ])
