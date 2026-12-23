@@ -991,6 +991,23 @@ test('a reference leading only a partial composite index gets its own index', ()
   ])
 })
 
+test('a partial composite index over the rows holding its reference leads it', () => {
+  let ref = { type: 'string', ref: 'entity', death: 'keep' }
+  let w = loadVocab({
+    $defs: {
+      created: {
+        component: true,
+        type: 'object',
+        index: [{ props: ['via', 'at'], present: ['via'] }],
+        properties: { via: ref, at: { type: 'string' } },
+      },
+    },
+  })
+  assertEquals(w.indexes('created'), [
+    { props: ['via', 'at'], unique: false, present: ['via'] },
+  ])
+})
+
 test('native constraints interrogate: integer, required, default', () => {
   let w = loadVocab({
     $defs: {
