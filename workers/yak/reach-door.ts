@@ -73,12 +73,7 @@ import {
   settingsSpace,
   settingsWrite,
 } from '@yaks/platform/operator-settings'
-import {
-  matchesAsked,
-  matchesRow,
-  pickOf,
-} from '@yaks/platform/operator-matches'
-import { matchesOf } from './matches.ts'
+import { matchesAsked, pickOf } from '@yaks/platform/operator-matches'
 import { dismissing, fixesSpace } from '@yaks/platform/dashboard'
 import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
 import { repairStatus } from './app-errors.ts'
@@ -126,6 +121,7 @@ import {
   seated,
   settingsAt,
   SPACE,
+  storeApply,
   storeQuery,
 } from './build-door.ts'
 import { choicesFor } from './operator-settings.ts'
@@ -461,7 +457,8 @@ export let reachDoor = async (
       let line = q.get('q') ?? ''
       let repairs = repairsSpace(line)
       if (repairs != undefined) return Response.json(await repairsOf(repairs))
-      let theirs = fixesSpace(line) ?? cardsSpace(line)
+      let theirs = fixesSpace(line) ?? cardsSpace(line) ??
+        matchesAsked(line)?.space
       if (theirs != undefined) {
         let seat = await seatIn(theirs)
         return Response.json(
@@ -495,24 +492,6 @@ export let reachDoor = async (
         let seat = await owning(page.space)
         if (!seat) return Response.json([])
         return Response.json(await connectionsAt(seat, page.ask))
-      }
-      let matching = matchesAsked(line)
-      if (matching) {
-        let seat = await seatIn(matching.space)
-        if (!seat) return Response.json([])
-        let { round } = matching
-        return Response.json([
-          matchesRow(
-            seat.space.eid,
-            round,
-            await matchesOf(
-              env,
-              seat.space,
-              { ...who, role: seat.role },
-              round ? { round } : {},
-            ),
-          ),
-        ])
       }
       let named = settingsSpace(line)
       if (named != undefined) {
@@ -656,14 +635,14 @@ export let reachDoor = async (
             { status: 403 },
           )
         }
-        let { space: _, ...pick } = picked
-        return Response.json([
-          matchesRow(
-            seat.space.eid,
-            pick.round,
-            await matchesOf(env, seat.space, { ...who, role: seat.role }, pick),
+        return Response.json(
+          await storeApply(
+            env,
+            seat.space,
+            { ...who, role: seat.role },
+            bundles,
           ),
-        ])
+        )
       }
       let space = spaceWrite(bundles)
       if (space) {

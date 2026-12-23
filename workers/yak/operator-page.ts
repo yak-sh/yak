@@ -144,7 +144,11 @@ import { within } from '@yaks/fp'
 import { visitDayRows } from './views.ts'
 import { drawnRows } from '@yaks/platform/page-graph'
 import { keepCard } from '@yaks/platform/page-parts'
-import { matchesRow } from '@yaks/platform/operator-matches'
+import {
+  matchesOf,
+  matchesPage as matchesLine,
+  matchesRow,
+} from '@yaks/platform/operator-matches'
 import {
   matchesAt,
   matchesSearch,
@@ -3088,9 +3092,15 @@ export let matchesPage = async (
   who: Who,
   beside: Beside = {},
 ) => {
-  let { matchesOf } = await import('./matches.ts')
   let round = new URL(req.url).searchParams.get('round') ?? ''
-  let read = await matchesOf(env, space, who, round ? { round } : {})
+  let read = matchesOf(
+    await storeQuery(
+      env,
+      space,
+      who,
+      matchesLine(space.eid, round),
+    ) as Bundle[],
+  ) ?? { rounds: [] }
   let person = who.person ?? ''
   let view: MatchesView = {
     person,

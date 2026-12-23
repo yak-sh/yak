@@ -40,6 +40,8 @@ import {
   type Matches,
   matchesAsked,
   matchesRow,
+  type Pick,
+  pickOf,
 } from '@yaks/platform/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
@@ -112,6 +114,16 @@ let lineIn = (body: string): string => {
     return String(said?.q ?? '')
   } catch {
     return ''
+  }
+}
+
+// The pick a posted `/apply` makes, or none for any other body.
+let pickIn = (body: string): Pick | undefined => {
+  try {
+    let said = JSON.parse(body)
+    return pickOf(Array.isArray(said) ? said : said?.bundles ?? [])
+  } catch {
+    return undefined
   }
 }
 
@@ -196,6 +208,19 @@ export let operatorApi = (
   // the Matches page draws them (@yaks/platform/operator-matches): read again
   // when a trial's rows move, a pick in the chat or the page among them.
   let trials = ['$delete', ...Object.keys(trialDoc.$defs ?? {})]
+  let matchesAt = async (
+    person: string,
+    space: string,
+    round: string,
+    pick: Partial<Pick> = {},
+  ) => {
+    let { matching } = await import('./operator-trials.ts')
+    let got = await matching(store, person, {
+      ...pick,
+      ...round ? { round } : {},
+    })
+    return [matchesRow(space, round, got as Matches)]
+  }
   let matches = computed(store.g, {
     affects: (bundles) => bundles.some((b) => trials.some((key) => key in b)),
     hold,
@@ -204,13 +229,7 @@ export let operatorApi = (
       let person = read?.person, space = await spaceOf(store)
       let page = matchesAsked(asked)
       if (!person || !space || page?.space != space) return []
-      let { matching } = await import('./operator-trials.ts')
-      let got = await matching(
-        store,
-        person,
-        page.round ? { round: page.round } : {},
-      )
-      return [matchesRow(space, page.round, got as Matches)]
+      return matchesAt(person, space, page.round)
     },
     tags: { request: 'Operator matches' },
   })
@@ -415,9 +434,29 @@ export let operatorApi = (
         ? fixesRead
         : undefined
       if (read) return Response.json(await read(line, { person: who.person }))
+      // Asked by the space the kernel vouched for, which a store nobody has
+      // talked in yet does not name.
+      let page = matchesAsked(line)
+      if (page) {
+        return Response.json(
+          page.space == who.space
+            ? await matchesAt(who.person, who.space, page.round)
+            : [],
+        )
+      }
     }
     let wait = /\b(attachment|artifact)\b/.test(said) && await owned()
     return wait || await as(who)(request)
+  }
+  // A pick on the Matches page is made as the person, and answered with the
+  // round as it then stands.
+  let apply = async (request: Request, who: Asker): Promise<Response> => {
+    let said = who.contentApp ? undefined : pickIn(await request.clone().text())
+    if (said?.space != who.space) return as(who)(request)
+    let { space, round, pair, chose, why } = said
+    return Response.json(
+      await matchesAt(who.person, space, round, { pair, chose, why }),
+    )
   }
   let as = (who: Asker): Handler =>
     api({
@@ -454,7 +493,11 @@ export let operatorApi = (
       }
       if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
         let asked = new Request(url, request)
-        return url.pathname == '/query' ? query(asked, who) : as(who)(asked)
+        return url.pathname == '/query'
+          ? query(asked, who)
+          : url.pathname == '/apply'
+          ? apply(asked, who)
+          : as(who)(asked)
       }
       if (level === undefined) return live.accept(request, read)
       let held: Seated = { ...read, level, seated: clock.now() }

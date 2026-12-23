@@ -684,3 +684,47 @@ test('a socket accepted while a seat moves reads its seat once more', async () =
     seats.set(bea.person, 'editor')
   }
 })
+
+test('the Matches page is read and picked in through the store’s /query and /apply, by its own space’s writers alone', async () => {
+  // A store nobody has talked in yet, which names no space of its own.
+  let fresh = operatorMemory()
+  let host = operatorApi(fresh, state(), {
+    seat: () => Promise.resolve('owner'),
+  })
+  let post = async (path: string, said: unknown, who: Asker = ada) =>
+    await host.answer(
+      new Request('https://builder/api/' + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(said),
+      }),
+      who,
+    )
+  let rows = async (q: string, who?: Asker) =>
+    await (await post('query', { q }, who)).json() as Bundle[]
+  let pick = (at: string, chose = 'first') => [{
+    entity: { eid: id() },
+    pickMatch: { space: at, round: 'covers', pair: 1, chose },
+  }]
+  equal(matchesOf(await rows(matchesPage(space))), { rounds: [] })
+  await fresh.g.apply(
+    matched({ key: 'covers', title: 'Covers', sides: [id(), id()] }),
+    { trusted: true },
+  )
+  let round = async () =>
+    matchesOf(await rows(matchesPage(space, 'covers'))) as Tapping
+  equal((await round()).left, 1)
+  equal(await rows(matchesPage(id())), [])
+  let picks = async () => (await fresh.g.read('.preference')).length
+  let refused = async (said: unknown, who?: Asker) =>
+    await Promise.resolve(post('apply', said, who))
+      .then((r) => !r.ok, () => true)
+  equal(await refused(pick(id())), true)
+  equal(await refused(pick(space), { ...ada, contentApp: id() }), true)
+  equal(await refused(pick(space, 'third')), true)
+  equal(await picks(), 0)
+  let after = matchesOf(
+    await (await post('apply', pick(space))).json() as Bundle[],
+  ) as Tapping
+  equal([after.left, after.picked, await picks()], [0, 1, 1])
+})
