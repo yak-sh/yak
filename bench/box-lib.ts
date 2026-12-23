@@ -17,6 +17,46 @@ export let PERMS = [
   '--no-prompt',
 ]
 
+/** Build the CLI cases and the setup they need. Rows and graph are write
+ * sections in their own right; the HTTP door seeds its own fixture. */
+export let boxPlan = (
+  sections: string[],
+  show: string,
+  target: string,
+  writes: boolean,
+) => {
+  let cliWrites = writes && sections.includes('cli')
+  let startupWrites = writes && sections.includes('startup')
+  let seed = cliWrites || startupWrites || sections.includes('rows') ||
+    sections.includes('graph')
+  let comment = ['comment', 'new', target, 'box bench comment']
+  let commands: [string, string[]][] = [
+    ['help', ['help']],
+    ['task list', ['task', 'list']],
+    ['graph show', ['graph', 'show', show]],
+    ['query .project', ['graph', 'query', '.project']],
+    ['query .session.status=running', [
+      'graph',
+      'query',
+      '.session.status=running',
+    ]],
+    ['query .task .count', ['graph', 'query', '.task .count']],
+  ]
+  if (cliWrites) {
+    commands.push(
+      ['comment new', comment],
+      ['graph apply 1', ['graph', 'apply', '--bundles', '@BUNDLES1']],
+      ['graph apply 100', ['graph', 'apply', '--bundles', '@BUNDLES100']],
+    )
+  }
+  let probed: [string, string[]][] = [
+    ['help', ['help']],
+    ['read', ['graph', 'show', show]],
+  ]
+  if (startupWrites) probed.push(['write', comment])
+  return { commands, probed, seed, cliWrites }
+}
+
 /** The variables a child never inherits: which session a command speaks for
  * (a fleet agent's own, here), credentials, and anything that would point it
  * at another graph or host. */

@@ -325,10 +325,20 @@ deno task bench box -- --config ~/.cache/yak-bench/yak.json \
 memory and disk caps. A bare `sqlite3 .backup` starts over at every commit on
 the box. Reuse `base.db` across runs that compare the same data. Without
 `--base`, the working copy keeps what earlier runs wrote. Local children run
-this checkout's code without network permission and with no session, token or
-other graph in their environment; the CLI serves no effects, and the in-process
-pool runs a no-op for every declared effect. The suite's sections, each one
-selectable with `--only`:
+this checkout's CLI directly, excluding the installed launcher's runtime-slot
+setup. They have no network access and can spawn only Git. CLI duties are
+disabled, and the in-process pool runs a no-op for every declared effect.
+
+To measure reads without seeding or writing benchmark rows:
+
+```sh
+deno task bench box -- --config ~/.cache/yak-bench/yak.json \
+  --only cli,startup --show T-1
+```
+
+With `--only`, `cli` and `startup` omit write commands unless you also pass
+`--writes`. With no `--only`, the default suite includes write commands.
+Selecting `rows`, `graph`, or `door` still writes to the scratch database.
 
 | Section   | Benches                                                                                                                                                                                                                                                                                               |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

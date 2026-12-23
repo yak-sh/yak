@@ -45,6 +45,7 @@ export let door = async (
   scratch: string,
   port: number,
   timed: Clock,
+  sqlitePath: string,
 ) => {
   // Bind first: an occupied port fails before any graph write or reset.
   let reservation = Deno.listen({ hostname: '127.0.0.1', port })
@@ -69,11 +70,12 @@ export let door = async (
   let host = `127.0.0.1:${port}`
   let perms = [...PERMS, `--allow-net=127.0.0.1:${port}`]
   let yak = (argv: string[]) =>
-    timed([`${ROOT}packages/cli/yak.ts`, '--host', host, ...argv], env, perms)
+    timed([`${ROOT}bench/box-yak.ts`, '--host', host, ...argv], env, perms)
   await timed([
-    `${ROOT}packages/cli/yak.ts`,
+    `${ROOT}bench/box-yak.ts`,
     '--config',
     serverConfig,
+    '--no-duties',
     'graph',
     'apply',
     '--bundles',
@@ -103,7 +105,10 @@ export let door = async (
       ready,
       records,
     ],
-    env: childEnv({ YAKS_HOME: `${scratch}/server` }),
+    env: childEnv({
+      YAKS_HOME: `${scratch}/server`,
+      DENO_SQLITE_PATH: sqlitePath,
+    }),
     clearEnv: true,
     stdout: 'null',
     stderr: 'piped',

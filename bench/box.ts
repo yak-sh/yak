@@ -10,8 +10,9 @@
  * `apply()` and the effect pool (./box-graph.ts); and once, after the rounds,
  * what the database holds. `--door-port <unused port>` adds the explicit HTTP
  * door, served only on its own loopback port. Other children run without
- * network permission. The copy's database is written to: `--base` copies a
- * snapshot over it first, so every run starts from the same bytes.
+ * network permission. `--only cli,startup` measures reads without seeding
+ * the database. Add `--writes` to include those sections' writes; the default
+ * suite includes them. `--base` resets the copy from a snapshot first.
  *
  * Flags: `--config` (required), `--base`, `--rounds` (3), `--runs` (7 timed
  * runs of each command a round), `--show` (the entity `graph show` reads,
@@ -31,6 +32,7 @@ import {
 import { derivedEid } from '@yaks/graph'
 import { read } from '@yaks/cli'
 import {
+  boxPlan,
   charge,
   childEnv,
   GRAPH,
@@ -43,7 +45,7 @@ import type { Event } from '@yaks/trace'
 
 let ROOT = new URL('..', import.meta.url).pathname
 let DENO = `${ROOT}deno.json`
-let YAK = `${ROOT}packages/cli/yak.ts`
+let YAK = `${ROOT}bench/box-yak.ts`
 /** The entity the bench's comments are written on: its own, so no task the
  * commands read gains any. */
 let TARGET = derivedEid('@yaks/bench box target')
@@ -55,33 +57,12 @@ type Flags = {
   runs: number
   show: string
   only: string[]
+  writes: boolean
   doorPort?: number
 }
 let SECTIONS = ['cli', 'startup', 'rows', 'graph', 'db', 'door']
 let DEFAULT = ['cli', 'startup', 'rows', 'graph']
 
-/** The commands timed end to end, by name: what an agent types. */
-let commands = (f: Flags): [string, string[]][] => [
-  ['help', ['help']],
-  ['task list', ['task', 'list']],
-  ['graph show', ['graph', 'show', f.show]],
-  ['query .project', ['graph', 'query', '.project']],
-  ['query .session.status=running', [
-    'graph',
-    'query',
-    '.session.status=running',
-  ]],
-  ['query .task .count', ['graph', 'query', '.task .count']],
-  ['comment new', ['comment', 'new', TARGET, 'box bench comment']],
-  ['graph apply 1', ['graph', 'apply', '--bundles', '@BUNDLES1']],
-  ['graph apply 100', ['graph', 'apply', '--bundles', '@BUNDLES100']],
-]
-/** The commands whose phases are timed from inside. */
-let probed = (f: Flags): [string, string[]][] => [
-  ['help', ['help']],
-  ['read', ['graph', 'show', f.show]],
-  ['write', ['comment', 'new', TARGET, 'box bench comment']],
-]
 let PHASES = [
   'boot',
   'import',
@@ -98,13 +79,15 @@ let ROWS: [string, string[]][] = [
 ]
 let TABLES = ['entity', 'journal_change', 'effect']
 
-let names = (f: Flags): Record<string, string[]> => ({
-  cli: ['deno', ...commands(f).map(([n]) => n)].map((n) => `cli/${n}`),
+let names = (
+  { commands, probed }: ReturnType<typeof boxPlan>,
+): Record<string, string[]> => ({
+  cli: ['deno', ...commands.map(([n]) => n)].map((n) => `cli/${n}`),
   startup: [
-    ...probed(f).flatMap(([n]) =>
+    ...probed.flatMap(([n]) =>
       [...PHASES, 'total'].map((p) => `startup/${n}/${p}`)
     ),
-    ...probed(f).filter(([n]) => n != 'help').map(([n]) => `compose/${n}`),
+    ...probed.filter(([n]) => n != 'help').map(([n]) => `compose/${n}`),
   ],
   rows: ROWS.flatMap(([n]) => TABLES.map((t) => `rows/${n}/${t}`)),
   graph: GRAPH,
@@ -113,24 +96,39 @@ let names = (f: Flags): Record<string, string[]> => ({
 export let main = async (action: string, args: string[]): Promise<number> => {
   let f = flags(args)
   let config = read(f.config)
-  let db = config.db!
+  let db = config.db
+  if (!db) throw new Error('box: --config must name a scratch database')
   await refuse(db)
+  let plan = boxPlan(f.only, f.show, TARGET, f.writes)
   if (f.only.includes('door')) {
     let socket = Deno.listen({ hostname: '127.0.0.1', port: f.doorPort! })
     socket.close()
   }
+  let sections = f.only.filter((s) => s != 'db')
+  // Resolve the checkout's SQLite pin in the parent; a child cannot build it.
+  let sqlitePath = sections.length
+    ? Deno.env.get('DENO_SQLITE_PATH') ??
+      await (await import('../bin/sqlite.ts')).library()
+    : undefined
   if (f.base) await reset(f.base, db)
   let scratch = await Deno.makeTempDir({ prefix: 'box-bench-' })
   let door:
     | Awaited<ReturnType<typeof import('./box-door.ts')['door']>>
     | undefined
+  let child: typeof timed = (argv, env, perms) =>
+    timed(argv, {
+      YAKS_HOME: `${scratch}/client`,
+      ...(sqlitePath ? { DENO_SQLITE_PATH: sqlitePath } : {}),
+      ...env,
+    }, perms)
   try {
     if (f.only.includes('door')) {
       door = await (await import('./box-door.ts')).door(
         f.config,
         scratch,
         f.doorPort!,
-        timed,
+        child,
+        sqlitePath!,
       )
     }
     let bundles = async (n: number) => {
@@ -147,36 +145,40 @@ export let main = async (action: string, args: string[]): Promise<number> => {
       )
       return path
     }
-    let files: Record<string, string> = {
-      '@BUNDLES1': '@' + await bundles(1),
-      '@BUNDLES100': '@' + await bundles(100),
-    }
+    let files: Record<string, string> = plan.cliWrites
+      ? {
+        '@BUNDLES1': '@' + await bundles(1),
+        '@BUNDLES100': '@' + await bundles(100),
+      }
+      : {}
     let yak = (argv: string[]) =>
-      timed([
+      child([
         YAK,
         '--config',
         f.config,
+        '--no-duties',
         ...argv.map((a) => files[a] ?? a),
       ])
-    // The comments' target, written once through the command line.
-    await yak([
-      'graph',
-      'apply',
-      '--bundles',
-      JSON.stringify([{
-        entity: { eid: TARGET },
-        doc: { title: 'box bench' },
-      }]),
-    ])
-    let sections = f.only.filter((s) => s != 'db')
+    if (plan.seed) {
+      await yak([
+        'graph',
+        'apply',
+        '--bundles',
+        JSON.stringify([{
+          entity: { eid: TARGET },
+          doc: { title: 'box bench' },
+        }]),
+      ])
+    }
+    let listed = names(plan)
     let wanted = sections.flatMap((s) =>
-      s == 'door' ? door!.names : names(f)[s] ?? []
+      s == 'door' ? door!.names : listed[s] ?? []
     )
     let suite: CollectedSuite = {
       name: 'box',
       metric: 'median-of-round-medians',
       workload: JSON.stringify([
-        3,
+        4,
         f.base ?? 'unpinned',
         f.show,
         ...(door ? ['door-v1'] : []),
@@ -191,10 +193,10 @@ export let main = async (action: string, args: string[]): Promise<number> => {
         if (sections.includes('cli')) {
           let list: [string, string[] | null][] = [
             ['deno', null],
-            ...commands(f),
+            ...plan.commands,
           ]
           let once = (argv: string[] | null) =>
-            argv ? yak(argv) : timed([`${ROOT}bench/box-empty.ts`])
+            argv ? yak(argv) : child([`${ROOT}bench/box-empty.ts`])
           for (let [, argv] of list) await once(argv)
           for (let i = 0; i < f.runs; i++) {
             for (let [name, argv] of list) {
@@ -209,8 +211,8 @@ export let main = async (action: string, args: string[]): Promise<number> => {
         }
         if (sections.includes('startup')) {
           for (let i = 0; i < 2; i++) {
-            for (let [name, argv] of probed(f)) {
-              let p = await probe('phases', f.config, argv)
+            for (let [name, argv] of plan.probed) {
+              let p = await probe(child, 'phases', f.config, argv)
               for (let [phase, ms] of Object.entries(p.phases)) {
                 add(`startup/${name}/${phase}`, {
                   value: ms,
@@ -221,7 +223,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
                 })
               }
               if (name == 'help') continue
-              let c = await probe('compose', f.config, argv)
+              let c = await probe(child, 'compose', f.config, argv)
               add(`compose/${name}`, {
                 value: c.compose,
                 cpu: c.composeCpu,
@@ -264,7 +266,7 @@ export let main = async (action: string, args: string[]): Promise<number> => {
         }
         if (sections.includes('graph')) {
           let out = `${scratch}/graph-${round}.json`
-          await timed([`${ROOT}bench/box-graph.ts`, f.config, TARGET, out])
+          await child([`${ROOT}bench/box-graph.ts`, f.config, TARGET, out])
           let measured = JSON.parse(await Deno.readTextFile(out))
           for (let name of GRAPH) got[name] = measured[name]
         }
@@ -281,7 +283,8 @@ export let main = async (action: string, args: string[]): Promise<number> => {
         output: `${ROOT}bench/box.results.json`,
         baseline: `${ROOT}bench/box.baseline.json`,
         tolerance: mode == 'accept' ? .25 : undefined,
-        coverage: sections.length == DEFAULT.length && !door
+        coverage: f.writes && DEFAULT.every((s) => sections.includes(s)) &&
+            !door
           ? 'exact'
           : 'subset',
         lock: '/tmp/yaks-throughput-bench.lock',
@@ -306,6 +309,10 @@ let flags = (args: string[]): Flags => {
   let said: Record<string, string> = {}
   for (let i = 0; i < args.length; i++) {
     let [key, value] = args[i].split(/=(.*)/s)
+    if (key == '--writes' && value === undefined) {
+      said.writes = 'yes'
+      continue
+    }
     if (!key.startsWith('--')) throw new Error(`box: unexpected ${args[i]}`)
     said[key.slice(2)] = value ?? args[++i]
   }
@@ -333,6 +340,7 @@ let flags = (args: string[]): Flags => {
     runs: Number(said.runs ?? 7),
     show: said.show ?? 'T-65275',
     only,
+    writes: !said.only || said.writes == 'yes',
     doorPort,
   }
 }
@@ -344,7 +352,12 @@ let absolute = (path: string) =>
 let refuse = async (db: string) => {
   let home = Deno.env.get('HOME')
   let real = await Deno.realPath(db).catch(() => db)
-  if (db == ':memory:' || (home && real.startsWith(`${home}/.yak/`))) {
+  let live = home &&
+    await Deno.realPath(`${home}/.yak/yak.db`).catch(() => undefined)
+  if (
+    db == ':memory:' || real == live || (home &&
+      [db, real].some((p) => p.startsWith(`${home}/.yak/`)))
+  ) {
     throw new Error(`box: ${db} is a live graph; point --config at a copy`)
   }
 }
@@ -436,11 +449,23 @@ type Probe = {
   waste: number
   cpuWaste: number
 }
-let probe = async (mode: string, config: string, argv: string[]) => {
+let probe = async (
+  child: typeof timed,
+  mode: string,
+  config: string,
+  argv: string[],
+) => {
   let out = await Deno.makeTempFile()
   try {
-    let t = await timed(
-      [`${ROOT}bench/box-probe.ts`, mode, '--config', config, ...argv],
+    let t = await child(
+      [
+        `${ROOT}bench/box-probe.ts`,
+        mode,
+        '--config',
+        config,
+        '--no-duties',
+        ...argv,
+      ],
       { BOX_PROBE_OUT: out },
     )
     let p: Probe & { spans: (Event & { cpu?: number })[] } = JSON.parse(

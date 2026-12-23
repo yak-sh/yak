@@ -1,6 +1,6 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { channel } from '@yaks/trace'
-import { collector } from './box-lib.ts'
+import { boxPlan, collector } from './box-lib.ts'
 
 test('box trace samples keep each span CPU interval across nested work', () => {
   let cpu = 0
@@ -23,4 +23,37 @@ test('box trace samples keep each span CPU interval across nested work', () => {
     { name: 'inner', cpu: 7 },
   ])
   equal(events.take(), [])
+})
+
+test('read-only CLI and startup select no write cases or seed', () => {
+  let plan = boxPlan(['cli', 'startup'], 'T-1', 'target', false)
+  equal(plan.seed, false)
+  equal(plan.cliWrites, false)
+  ok(plan.commands.some(([, argv]) => argv.join(' ') == 'graph show T-1'))
+  equal(
+    plan.commands.filter(([, argv]) =>
+      argv[0] == 'comment' || argv[1] == 'apply'
+    ),
+    [],
+  )
+  ok(plan.probed.some(([name]) => name == 'read'))
+  equal(plan.probed.some(([name]) => name == 'write'), false)
+})
+
+test('write sections and opted-in cases still seed the comment target', () => {
+  let plan = boxPlan(['cli', 'startup'], 'T-1', 'target', true)
+  equal(plan.seed, true)
+  equal(plan.cliWrites, true)
+  ok(plan.commands.some(([, argv]) => argv.includes('@BUNDLES100')))
+  ok(
+    plan.probed.some(([name, argv]) =>
+      name == 'write' && argv.includes('target')
+    ),
+  )
+  for (let section of ['rows', 'graph']) {
+    equal(boxPlan([section], 'T-1', 'target', false).seed, true)
+  }
+  for (let section of ['db', 'door']) {
+    equal(boxPlan([section], 'T-1', 'target', false).seed, false)
+  }
 })
