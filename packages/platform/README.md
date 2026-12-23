@@ -790,8 +790,8 @@ its callers use. Three documents only point at another package's words:
   kept under `packKey` and read with `keptPack` (`./packs`, with `pagePacks`, a
   host's memory of them), which the page loads in place of its modules once kept
   (./asset-url `withPack`); `Modules` is how a host compiles and keeps them
-  (yaks.app's compiler Worker and bucket, workers/yak/esbuild.ts `compiling`;
-  this machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
+  (yaks.app's compiler Worker and bucket, `./app-compiler` `compiling`; this
+  machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
 - `files-routes`: the `yak/files` routes facet: the release's files at its own
   addresses by `./files`' rules, read through the `file` its host lends
   (`Lent.file`), its pages dressed by `./woven` with their base and the

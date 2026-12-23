@@ -155,7 +155,7 @@ one. A page loads a script at `moduleHref`, beside its own path and ending in
 `.js` (a filter on media refuses `.ts`, a video extension), naming both, so a
 page open before a later release still finds every module it names. yaks.app
 keeps them in its bucket and compiles through its compiler Worker
-(@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).
+(@yaks/platform/hashed, with @yaks/platform/app-compiler `compiling`).
 
 ```ts
 import { compiled } from '@yaks/esbuild/strip'
@@ -515,10 +515,11 @@ packages it depends on, small enough to keep beside the catalog, and
 `toolkitOf(packageJson, toolkits)` is the digest of each one a package.json
 reaches. yaks.app records the latter with every compile and compiles a release
 again when a page of it is served by a toolkit whose digests differ
-(workers/yak/toolkit.ts). An absent toolkit package or browser export refuses
-compilation with the missing specifier in its error. App files cannot use the
-reserved `node_modules/` namespace, and shared builds read only compiler-owned
-package files, so an app's private source cannot enter public shared output.
+(@yaks/platform/compiler-toolkit). An absent toolkit package or browser export
+refuses compilation with the missing specifier in its error. App files cannot
+use the reserved `node_modules/` namespace, and shared builds read only
+compiler-owned package files, so an app's private source cannot enter public
+shared output.
 
 ```ts
 import { seed, toolkitOf, toolkits } from '@yaks/esbuild'

@@ -1,8 +1,8 @@
-// Deploy hooks prove changed-bundle activation and reporting without account
-// credentials, paid resources, or waiting for deployment propagation.
+// A deploy's canary against the tracker's own doors: published, grouped,
+// refused to strangers, and reported when it never arrives.
+import { deploy } from '@yaks/cloudflare/confirm'
 import { line } from '@yaks/query'
 import { clock, equal, ok, test, throws } from '@yaks/testing'
-import { deploy, fingerprint, type Hooks } from './deploy.ts'
 import { canary, Failed } from '../../packages/tracker/hosted/canary.ts'
 import {
   canary as receipt,
@@ -18,89 +18,6 @@ import { canaryHeaders, sign } from '../../packages/tracker/hosted/auth.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { system } from '@yaks/fp'
 
-let fixture = (step = 15_000) => {
-  let calls: string[] = []
-  let time = clock()
-  // What the hooks read is what is deployed, and from which commit: this
-  // build's is `mine`, and a newer commit's build deploys through `another`.
-  let live = { hash: 'old', ahead: false }
-  let another = (hash: string, ahead = true) => live = { hash, ahead }
-  let hooks: Hooks = {
-    current: () => Promise.resolve(live),
-    seen: () =>
-      Promise.resolve({
-        head: 'mine',
-        live: [{ sha: 'live', ahead: live.ahead }],
-      }),
-    deploy: (hash) => {
-      calls.push('deploy')
-      another(hash, false)
-      return Promise.resolve()
-    },
-    canary: () => Promise.resolve(false),
-    report: () => Promise.resolve(void calls.push('report')),
-    note: () => {},
-    now: time.now,
-    wait: () => time.advance(step),
-  }
-  return { hooks, calls, another }
-}
-test('unchanged bundle does not deploy; changed bundle requires a canary', async () => {
-  let { hooks, calls } = fixture()
-  equal(await deploy('old', hooks), false)
-  equal(calls, [])
-  hooks.canary = () => Promise.resolve(true)
-  equal(await deploy('new', hooks), true)
-  equal(calls, ['deploy'])
-})
-test('a missing or unavailable canary is reported after ten minutes, never rolled back', async () => {
-  for (
-    let probe of [
-      () => Promise.resolve(false),
-      () => Promise.reject(Error('tracker unavailable')),
-    ]
-  ) {
-    let { hooks, calls } = fixture()
-    hooks.canary = probe
-    await throws(() => deploy('new', hooks))
-    equal(calls, ['deploy', 'report'])
-    equal(hooks.now(), 600_000)
-  }
-})
-test('a failed canary is reported at once', async () => {
-  let { hooks, calls } = fixture()
-  hooks.canary = () => Promise.reject(new Failed('tracker canary failed'))
-  await throws(() => deploy('new', hooks))
-  equal(calls, ['deploy', 'report'])
-  equal(hooks.now(), 0)
-})
-test('deployment waits for object convergence beyond one minute', async () => {
-  let { hooks, calls } = fixture()
-  hooks.canary = () => Promise.resolve(hooks.now() >= 360_000)
-  equal(await deploy('new', hooks), true)
-  equal(hooks.now(), 360_000)
-  equal(calls, ['deploy'])
-})
-test('a build superseded by a newer deployment reports nothing', async () => {
-  // A newer commit's build can deploy the same bundle again after an older
-  // one replaced it, so the hash alone cannot tell.
-  for (let bundle of ['newer', 'new']) {
-    let { hooks, calls, another } = fixture()
-    let wait = hooks.wait
-    hooks.wait = () => (another(bundle), wait())
-    equal(await deploy('new', hooks), false)
-    equal(calls, ['deploy'])
-  }
-})
-test('a build deploys unless a newer commit is already live', async () => {
-  for (let ahead of [false, true]) {
-    let { hooks, calls, another } = fixture()
-    another('newer', ahead)
-    hooks.canary = () => Promise.resolve(true)
-    await deploy('new', hooks)
-    equal(calls, ahead ? [] : ['deploy'])
-  }
-})
 let hash = 'a'.repeat(64)
 let authenticated = (
   w: ReturnType<typeof worker>,
@@ -362,12 +279,24 @@ test('build republishes its canary and reports it missing if it never arrives', 
     },
     time.now,
   )
-  let { hooks, calls } = fixture(300_000)
-  hooks.now = time.now
-  hooks.wait = () => time.advance(300_000)
-  hooks.canary = probe.arrived
-  hooks.report = () => (calls.push('report'), probe.report())
-  await throws(() => deploy(hash, hooks))
+  let calls: string[] = []
+  await throws(() =>
+    deploy(hash, {
+      current: () => Promise.resolve({ hash: 'old' }),
+      seen: () =>
+        Promise.resolve({
+          head: 'mine',
+          live: [{ sha: 'live', ahead: false }],
+        }),
+      deploy: () => Promise.resolve(void calls.push('deploy')),
+      canary: probe.arrived,
+      failed: (error) => error instanceof Failed,
+      report: () => (calls.push('report'), probe.report()),
+      note: () => {},
+      now: time.now,
+      wait: () => time.advance(300_000),
+    })
+  )
   equal(calls, ['deploy', 'report'])
   let publish = ['POST /canary', 'GET /canary']
   equal(methods, [...publish, ...publish, 'POST /canary/missing'])
@@ -548,15 +477,6 @@ test('an arrived canary is not reported missing', () => {
 })
 test('a grouped canary is no bug and owes no letter', () => {
   equal(filed.map((row) => row.entity.eid), [opened.entity.eid])
-})
-
-test('a deployment is its bundle and its configuration together', async () => {
-  let bytes = (s: string) => new TextEncoder().encode(s)
-  let code = bytes('bundle')
-  let base = await fingerprint(code, bytes('MAIL_VIA = "binding"'))
-  ok(base != await fingerprint(code, bytes('MAIL_VIA = "resend"')))
-  ok(base != await fingerprint(bytes('bundleMAIL_VIA'), bytes(' = "binding"')))
-  equal(base, await fingerprint(code, bytes('MAIL_VIA = "binding"')))
 })
 
 test('knowing a bundle hash grants no canary access', async () => {

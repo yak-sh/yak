@@ -370,7 +370,7 @@ instance whose own storage lost its connection reports nothing it meets, since
 its replacement redoes the work (defects.ts `redone`). A reset that still
 outlasts the retries files under one bug per wording (defects.ts `defect`),
 whichever caller and deploy it names. The tracker's own deploy waits for its
-object (`workers/tracker/deploy.ts`).
+object (@yaks/cloudflare/confirm).
 
 The sandbox names a prebuilt toolchain image in `sandbox/wrangler.toml`, tagged
 with `sandbox/base/Dockerfile`'s hash. Provision a changed image before landing

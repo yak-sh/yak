@@ -341,9 +341,10 @@ Intake preserves an already scheduled earlier alarm. Repeated queue deliveries
 must not move grouping's return later; otherwise continuous intake can admit
 captures while indefinitely postponing the effects that group them.
 
-`deploy.ts` hashes the dry-run bundle with wrangler.toml and skips an unchanged
-deployment, so a changed var deploys like changed code. Builds run one per push
-and finish in any order, so, like the yak Worker's deploy door (`superseded` in
+`deploy.ts` (@yaks/cloudflare/confirm) hashes the dry-run bundle with
+wrangler.toml and skips an unchanged deployment, so a changed var deploys like
+changed code. Builds run one per push and finish in any order, so, like the yak
+Worker's deploy door (`superseded` in
 [@yaks/cloudflare/guard](../../packages/cloudflare/guard.ts)), a build deploys
 only while main's tip has no newer tracker source (the watched paths above) and
 no live version comes from a newer commit; each version's message names its

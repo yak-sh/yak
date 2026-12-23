@@ -4,7 +4,7 @@
 import { command } from '@yaks/process/command'
 import * as io from '@yaks/file/io'
 import { parse } from 'smol-toml'
-import { withoutPins, WRANGLER_VERSION } from './wrangler.ts'
+import { withoutPins, WRANGLER_VERSION, wrangling } from './wrangler.ts'
 
 /** A service the release cannot run without, as wrangler.toml binds it. */
 export type Needs = { binding: string; service: string; entrypoint: string }
@@ -16,16 +16,7 @@ export type Release = { root: string; tag: string; needs: Needs }
 // Another Worker's Workers Builds build publishes a release too, so wrangler
 // runs here without that build's pins: with them, a deploy goes up as a
 // version of that Worker, not of this release.
-let wrangling = (root: string) => (args: string[], piped = false) => {
-  let [cmd, ...wrangler] = withoutPins()
-  return command(cmd, {
-    args: [...wrangler, ...args],
-    cwd: root,
-    stdin: piped ? 'null' : 'inherit',
-    stdout: piped ? 'piped' : 'inherit',
-    stderr: piped ? 'piped' : 'inherit',
-  })
-}
+let without = (root: string) => wrangling(root, withoutPins())
 type Execute = ReturnType<typeof wrangling>
 
 let decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
@@ -141,7 +132,7 @@ export let release = async (
   { root, tag, needs }: Release,
   args: string[],
 ): Promise<number> => {
-  let execute = wrangling(root)
+  let execute = without(root)
   if (args[0] !== 'deploy' || args.includes('--dry-run')) {
     return (await execute(args).spawn().status).code
   }

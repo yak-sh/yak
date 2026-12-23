@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import pinned from 'wrangler/package.json' with { type: 'json' }
 import * as io from '@yaks/file/io'
+import { command as program } from '@yaks/process/command'
 import { backoff, sleep } from '@yaks/fp'
 
 export let WRANGLER_VERSION = pinned.version
@@ -43,6 +44,23 @@ export let withoutPins = (wrangler: string[] = WRANGLER): string[] => [
   ...PINNED.flatMap((v) => ['-u', v]),
   ...wrangler,
 ]
+
+/** Runs `wrangler` in a Worker's directory, its output shown, or `piped` to be
+ * read. */
+export let wrangling = (root: string, wrangler: string[] = WRANGLER) =>
+(
+  args: string[],
+  piped = false,
+): ReturnType<typeof program> => {
+  let [cmd, ...before] = wrangler
+  return program(cmd, {
+    args: [...before, ...args],
+    cwd: root,
+    stdin: piped ? 'null' : 'inherit',
+    stdout: piped ? 'piped' : 'inherit',
+    stderr: piped ? 'piped' : 'inherit',
+  })
+}
 
 export let command = (args: string[]): string | undefined => {
   for (let i = 0; i < args.length; i++) {

@@ -597,6 +597,14 @@ nothing for an unchanged one, and refuses a changed bundle under a published
 name. The bundle's hash rides in the version's message after `tag`, and `needs`
 is the service binding a release must have before it is published.
 
+## Confirming a deploy
+
+`./confirm`: `confirm({root, name, canary, failed})` deploys a Worker whose
+bundle or wrangler.toml changed, unless a newer commit is live, then asks its
+`canary` every thirty seconds until it arrives. One that failed, or is missing
+after ten minutes, is reported and fails the build; the new version stays live.
+workers/tracker deploys with it.
+
 ## Source maps
 
 `./source-maps`: a Worker version's source maps after Cloudflare stops answering

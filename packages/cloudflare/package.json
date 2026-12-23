@@ -35,7 +35,8 @@
     "./view-queries": "./view-queries.ts",
     "./oauth-provider": "./oauth-provider.ts",
     "./grant-rows": "./grant-rows.ts",
-    "./release": "./release.ts"
+    "./release": "./release.ts",
+    "./confirm": "./confirm.ts"
   },
   "license": "Apache-2.0",
   "description": "Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks and the pinned wrangler, as every Worker door and the box's admin share them.",
