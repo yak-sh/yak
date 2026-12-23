@@ -221,12 +221,13 @@ equal(letters.map((l) => [l.name, l.from, l.to]), [
 
 A Worker that holds no `full_access` key can leave that work to a machine that
 does, the **box**. `queue(bucket)` (`./box-queue`) is the Worker's side: mail
-domains and arriving letters that wait in an object bucket as **jobs**, each
-rejecting with `MailPending` until its job is done. The box's side is
-`./service` with `box: {url, secret, token}`: it polls the Worker at
-`/mail/resend-box` (`./box-wire` signs each request), does each job with `token`
-and posts the result back. It also mints a sending key for a domain whose
-records have arrived (`sendingKeys()` from `./domains`).
+domains and arriving letters that wait in an object bucket as **jobs**. `setup`
+and `read` reject with `MailPending` until the box has answered; `remove` is
+done once its job is kept, and a later setup of that name waits for it. The
+box's side is `./service` with `box: {url, secret, token}`: it polls the Worker
+at `/mail/resend-box` (`./box-wire` signs each request), does each job with
+`token` and posts the result back. It also mints a sending key for a domain
+whose records have arrived (`sendingKeys()` from `./domains`).
 
 ```ts
 import { MailPending, queue } from '@yaks/resend/box-queue'

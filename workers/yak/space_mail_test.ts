@@ -4,8 +4,10 @@
 // record in the zone (probe.ts `zoneRecords`). A free space keeps
 // `<space>@yaks.app`. Where a letter there lands, and the address a reply
 // leaves from, are inbox_test.ts's.
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
+import { MailPending, queue } from '@yaks/resend/box-queue'
+import { memoryBucket } from '../../packages/blob/testing.ts'
 import { domainsApi } from '../../packages/resend/testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
@@ -21,6 +23,7 @@ import {
   unique,
   zoneRecords,
 } from './probe.ts'
+import type { Env } from './env.ts'
 import { mailDomains } from './mail-domains.ts'
 import { unmailSpace } from './space-mail.ts'
 import { written } from './zone.ts'
@@ -151,4 +154,36 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
   await unmailSpace(env, dir, ada)
   assertEquals([...api.held.values()].map((d) => d.name), ['taken.yaks.app'])
   assertEquals(await zoneRecords(k), recordsOf('taken.yaks.app'))
+})
+
+test('erasing a space leaves its mail removals with the box, a former name without mail included', async () => {
+  let cf = cloudflare(), { bucket } = memoryBucket()
+  let env = {
+    CF_ZONE: 'zone',
+    CF_DNS_TOKEN: 'a-token',
+    HOSTNAMES_API: cf.url,
+    RESEND_BOX_BRIDGE_SECRET: 'the box bridge key',
+    BLOBS: bucket,
+  } as unknown as Env
+  let box = queue(bucket), name = 'eve.yaks.app'
+  let record = { type: 'MX', name, value: 'in.example.org', arrived: true }
+  await assertRejects(() => box.domains.setup(name), MailPending)
+  await box.complete(
+    { id: `setup/${name}`, result: { domain: { name, records: [record] } } },
+    () => Promise.reject(new Error('No mail expected')),
+    () => written(env, [{ type: 'MX', name, content: record.value }]),
+  )
+  let eve = {
+    eid: 'eve',
+    slug: 'eve',
+    slugs: ['before'],
+    tier: 'plus',
+    mail: { name, via: 'resend' },
+  } as unknown as Space
+  await unmailSpace(env, { space: () => Promise.resolve(null) }, eve)
+  assertEquals((await box.work()).jobs.map(({ id }) => id).sort(), [
+    'remove/before.yaks.app',
+    `remove/${name}`,
+  ])
+  assertEquals(await zoneRecords({ cloudflare: cf.url }), [])
 })

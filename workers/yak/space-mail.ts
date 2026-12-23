@@ -166,9 +166,13 @@ export let unmailSpace = async (
     let holder = slug == space.slug ? space : await dir.space(slug)
     if (holder && holder.eid != space.eid) continue
     let name = spaceHost(env, slug)
-    let got = await provider.read(name)
-    if (!got) continue
+    // A name whose records the box has yet to answer has had none written.
+    let got = await provider.read(name).catch((why) => {
+      if (!(why instanceof MailPending)) throw why
+    })
+    // The records go first: once the domain is removed, a retry cannot read
+    // which they were.
+    await unwritten(env, zoned(name, got?.records ?? []))
     await provider.remove(name)
-    await unwritten(env, zoned(name, got.records))
   }
 }

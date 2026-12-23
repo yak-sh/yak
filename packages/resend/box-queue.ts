@@ -16,6 +16,8 @@ let validId = /^[a-z0-9.%_-]+\/[a-z0-9.%_-]+$/i
 
 type Source = { body: string; url: string; headers: [string, string][] }
 type Entry = { job: Job; source?: Source; after?: number }
+// `records: null` is a domain removed here. One the provider no longer has is
+// forgotten instead, so the next read sets it up again.
 type Domain = { records: DomainRecord[] | null; readAt: number }
 type Arrival = Pick<Request, 'text' | 'headers' | 'url'>
 type Page = { jobs: Work[]; cursor?: string }
@@ -96,18 +98,32 @@ export class MailPending extends Error {
 
 /** Operations stay in the bucket until the provider and the platform have
  * both accepted them. Domain operations are idempotent by name and delivery
- * is idempotent by Message-ID and recipient in the existing inbox. */
+ * is idempotent by Message-ID and recipient in the existing inbox.
+ *
+ * A setup or a read rejects with `MailPending` until the box has answered,
+ * since its caller needs the records. A removal has nothing to answer, so it
+ * is done once its job is kept: it replaces the name's waiting work, and a
+ * later setup of the name waits for it. */
 export let queue = (
   raw: Bucket,
   now: () => number = Date.now,
   pause: Pause = sleep,
 ): Queue => {
   let bucket = patiently(raw, pause)
+  let keyOf = (op: Job['op'], of: string) =>
+    jobs + op + '/' + encodeURIComponent(of)
   let enqueue = async (entry: Entry) => {
     let { job } = entry
-    let id = job.op + '/' +
-      encodeURIComponent('name' in job ? job.name : job.email)
-    if (!await bucket.has(jobs + id)) await bucket.put(jobs + id, entry)
+    let key = keyOf(job.op, 'name' in job ? job.name : job.email)
+    if (!await bucket.has(key)) await bucket.put(key, entry)
+  }
+  // The job kept at `key`, or none while its name's removal goes first.
+  let waiting = async (key: string, signal?: AbortSignal) => {
+    let entry = await bucket.get<Entry>(key, signal)
+    let job = entry?.job
+    let held = job && 'name' in job && job.op !== 'remove' &&
+      await bucket.has(keyOf('remove', job.name))
+    return held ? undefined : entry
   }
   let state = (name: string) => bucket.get<Domain>(domainKey(name))
   let domains: MailDomains = {
@@ -119,6 +135,9 @@ export let queue = (
     },
     read: async (name) => {
       let found = await state(name)
+      if (found?.records === null && !await bucket.has(keyOf('setup', name))) {
+        return
+      }
       if (!found?.records) return await domains.setup(name)
       if (now() - found.readAt > 60_000) {
         await enqueue({ job: { op: 'read', name } })
@@ -126,10 +145,13 @@ export let queue = (
       return { name, records: found.records }
     },
     remove: async (name) => {
-      let found = await state(name)
-      if (found?.records === null) return
       await enqueue({ job: { op: 'remove', name } })
-      throw new MailPending()
+      await bucket.delete(keyOf('setup', name))
+      await bucket.delete(keyOf('read', name))
+      await bucket.put(
+        domainKey(name),
+        { records: null, readAt: now() } satisfies Domain,
+      )
     },
   }
 
@@ -162,7 +184,7 @@ export let queue = (
       let ready = Array<Work | undefined>(page.objects.length).fill(undefined)
       await Promise.race([
         Promise.all(page.objects.map(async ({ key }, index) => {
-          let entry = await bucket.get<Entry>(key, signal).catch((error) => {
+          let entry = await waiting(key, signal).catch((error) => {
             if (!(error instanceof BucketUnavailable)) throw error
           })
           if (signal.aborted || !entry || (entry.after ?? 0) > now()) return
@@ -195,7 +217,7 @@ export let queue = (
   ) => {
     if (!validId.test(id)) throw new Error('Invalid Resend box job id')
     let key = jobs + id
-    let entry = await bucket.get<Entry>(key)
+    let entry = await waiting(key)
     if (!entry) return
     let { job } = entry
     if (job.op === 'receive') {
@@ -213,16 +235,17 @@ export let queue = (
       if (job.op !== 'read' || (await state(job.name))?.records !== null) {
         let records = result.domain?.records ?? null
         await save(job.name, records, result.token)
-        await bucket.put(
-          domainKey(job.name),
-          {
-            records,
-            readAt: now(),
-          } satisfies Domain,
-        )
+        if (!records && job.op === 'read') {
+          await bucket.delete(domainKey(job.name))
+        } else {
+          await bucket.put(
+            domainKey(job.name),
+            { records, readAt: now() } satisfies Domain,
+          )
+        }
         if (records?.some((r) => !r.arrived)) {
           await bucket.put(
-            jobs + 'read/' + encodeURIComponent(job.name),
+            keyOf('read', job.name),
             {
               job: { op: 'read', name: job.name },
               after: now() + 60_000,

@@ -185,3 +185,60 @@ test('a stalled listing is asked again and the poll answers in time', async () =
   assertEquals(lists, 2)
   await time.advance(3_000)
 })
+
+test('a removal is done once kept, and a later setup waits for it', async () => {
+  let { bucket } = memoryBucket()
+  let box = queue(bucket)
+  let name = 'mail.example.org'
+  let records = [{ type: 'MX', name, value: 'in.example.org', arrived: true }]
+  let ids = async () => (await box.work()).jobs.map(({ id }) => id)
+  let finish = (id: string, domain: { records: typeof records } | null) =>
+    box.complete(
+      { id, result: { domain: domain && { name, ...domain } } },
+      () => Promise.reject(new Error('No mail expected')),
+      () => Promise.resolve(),
+    )
+  await assertRejects(() => box.domains.setup(name), MailPending)
+
+  // It replaces the setup still waiting, and reading does not undo it.
+  await box.domains.remove(name)
+  assertEquals(await box.domains.read(name), undefined)
+  assertEquals(await ids(), [`remove/${name}`])
+
+  // Set up again before the box has removed it: the removal goes first.
+  await assertRejects(() => box.domains.setup(name), MailPending)
+  await assertRejects(() => box.domains.read(name), MailPending)
+  // So an answer to the setup it replaced, arriving late, changes nothing.
+  await finish(`setup/${name}`, { records })
+  await assertRejects(() => box.domains.read(name), MailPending)
+  assertEquals(await ids(), [`remove/${name}`])
+  await finish(`remove/${name}`, null)
+  assertEquals(await ids(), [`setup/${name}`])
+  await finish(`setup/${name}`, { records })
+  assertEquals(await box.domains.read(name), { name, records })
+  assertEquals(await ids(), [])
+})
+
+test('a domain the provider no longer has is set up again when read', async () => {
+  let { bucket } = memoryBucket()
+  let now = 0
+  let box = queue(bucket, () => now)
+  let name = 'mail.example.org'
+  let records = [{ type: 'MX', name, value: 'in.example.org', arrived: true }]
+  let finish = (
+    id: string,
+    domain: { name: string; records: typeof records } | null,
+  ) =>
+    box.complete(
+      { id, result: { domain } },
+      () => Promise.reject(new Error('No mail expected')),
+      () => Promise.resolve(),
+    )
+  await assertRejects(() => box.domains.setup(name), MailPending)
+  await finish(`setup/${name}`, { name, records })
+  now += 60_001
+  await box.domains.read(name)
+  await finish(`read/${name}`, null)
+  await assertRejects(() => box.domains.read(name), MailPending)
+  assertEquals((await box.work()).jobs.map(({ id }) => id), [`setup/${name}`])
+})

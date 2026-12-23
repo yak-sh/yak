@@ -20,6 +20,7 @@ import {
   seed,
   unique,
 } from './probe.ts'
+import { boxMail } from './resend-box.ts'
 
 test('a domain takes mail at itself, or at mail.<domain> when it already takes mail', async () => {
   let k = await kernel()
@@ -168,6 +169,32 @@ test('a domain is released for good where the mail provider has no key', async (
     assertEquals(purged.status, 200)
     assertStringIncludes(await purged.text(), 'permanently released')
     assertEquals(await k.dir.trash([host.eid]), [])
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a domain is released for good where the box removes its mail', async () => {
+  let k = await fresh({ RESEND_BOX_BRIDGE_SECRET: 'the box bridge key' })
+  try {
+    let ada = unique('ada')
+    let { cookie, eids } = await seed(k, [{ slug: ada, apps: ['recipes'] }])
+    await onPlus(k, eids[ada])
+    let agent = connector(k, cookie)
+    let name = unique('boxed') + '.org'
+    await agent.tool('domain_attach', { space: ada, hostname: name })
+    await agent.tool('domain_detach', { space: ada, hostname: name })
+    let host = (await k.dir.hosts((await k.dir.space(ada))!)).find((h) =>
+      h.name == name
+    )!
+    let purged = await purging(k, cookie, ada, host.eid)(name)
+    assertEquals(purged.status, 200)
+    assertStringIncludes(await purged.text(), 'permanently released')
+    assertEquals(await k.dir.trash([host.eid]), [])
+    assertEquals(
+      (await boxMail(k.env).work()).jobs.map(({ job }) => job),
+      [{ op: 'remove', name }],
+    )
   } finally {
     await k.stop()
   }
