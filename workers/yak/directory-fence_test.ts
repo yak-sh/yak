@@ -52,7 +52,7 @@ import {
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
 import { db, keep, slot, state } from './testing.ts'
-import { mint, spend } from './signin.ts'
+import { mint, spend } from '@yaks/platform/signin'
 import { metaKeywords } from './vocab.ts'
 import { vaultOf } from '@yaks/platform/vault'
 

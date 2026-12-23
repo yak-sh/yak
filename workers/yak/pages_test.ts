@@ -11,7 +11,7 @@ import {
   askEmail,
   askLink,
 } from './signin-pages.ts'
-import { codeText } from './signin.ts'
+import { codeText } from '@yaks/platform/signin'
 import { desk } from './desk-pages.ts'
 import type {
   Borrowed,

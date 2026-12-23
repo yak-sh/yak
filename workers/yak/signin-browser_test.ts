@@ -19,7 +19,7 @@ import {
   SENDS,
   spend,
   TRIES,
-} from './signin.ts'
+} from '@yaks/platform/signin'
 import { held } from './signin-fixture.ts'
 
 let a = crypto.randomUUID(), b = crypto.randomUUID()

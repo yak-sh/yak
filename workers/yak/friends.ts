@@ -251,7 +251,7 @@ let otherOf = async (dir: Directory, args: Record<string, unknown>) => {
     }
     return person
   }
-  let { canon } = await import('./signin.ts')
+  let { canon } = await import('@yaks/platform/signin')
   let email = canon(text(args.email, 'email'))
   if (!sendable(email)) {
     throw refuse('arguments', 'Give their yaks.app sign-in email.')

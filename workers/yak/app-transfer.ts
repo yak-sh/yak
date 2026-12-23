@@ -12,7 +12,7 @@ import type {
 import { mint } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
 import { sendable } from '@yaks/mail'
-import { canon } from './signin.ts'
+import { canon } from '@yaks/platform/signin'
 import {
   type Directory,
   directory,

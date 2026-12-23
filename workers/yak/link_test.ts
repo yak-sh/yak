@@ -19,7 +19,7 @@ import {
   whose,
 } from './link.ts'
 import { held } from './signin-fixture.ts'
-import { mac, mint, spend } from './signin.ts'
+import { mac, mint, spend } from '@yaks/platform/signin'
 
 let SECRET = 'a probe secret'
 let ELSE = 'somebody else’s secret'

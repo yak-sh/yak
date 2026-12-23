@@ -11,7 +11,7 @@ import {
   type Signin,
   standing,
   type Via,
-} from '@yaks/platform/signin-rules'
+} from './signin-rules.ts'
 // A sign-in code's whole life (D-32318 §Auth), over the meta store and
 // nothing else: ask for one, spend it, and find or mint the person behind the
 // address. An address is where a code goes: an email address, mailed, or a US
@@ -41,15 +41,15 @@ import { type Line } from '@yaks/query'
 import { type Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 
-import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { minted } from '@yaks/platform/page-wire'
+import { KERNEL, type Meta } from './meta.ts'
+import { minted } from './page-wire.ts'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { network } from '@yaks/workerd/rate'
-import { type NameSource, nameVersion } from '@yaks/platform/named'
-import { type Host, signupAddress } from '@yaks/platform/host'
-import type { Letter } from './mail.ts'
-import type { SessionSeed } from './browser-sessions.ts'
+import { type NameSource, nameVersion } from './named.ts'
+import { type Host, signupAddress } from './host.ts'
+import type { Letter } from './directory-letter.ts'
+import type { SessionSeed } from './browser-session-rows.ts'
 
 // Five texted codes an hour from any one visitor. A text costs us and lands on
 // a stranger's phone, and the form texts whatever number is typed into it, so
@@ -500,4 +500,4 @@ export {
   TRIES,
   type Via,
   WINDOW,
-} from '@yaks/platform/signin-rules'
+} from './signin-rules.ts'

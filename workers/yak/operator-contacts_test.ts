@@ -21,7 +21,7 @@ import { handleChannels, letterFor } from './operator-channels.ts'
 import { operatorPost } from './metered.ts'
 import { consentEid } from '@yaks/phone'
 import { meta } from './speaks.ts'
-import { mac, mint, spend } from './signin.ts'
+import { mac, mint, spend } from '@yaks/platform/signin'
 import { contactBackfill } from './contact-move.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 

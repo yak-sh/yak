@@ -279,7 +279,7 @@ let owning = <K extends Door>(k: K, close = () => Promise.resolve()) => ({
 let account =
   (env: Env, host: string) => async (email = `${unique('probe')}@${host}`) => {
     let [{ arrive }, { meta }, { minted, sessionStart }] = await Promise.all([
-      import('./signin.ts'),
+      import('@yaks/platform/signin'),
       import('./speaks.ts'),
       import('./session.ts'),
     ])

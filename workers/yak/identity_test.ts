@@ -37,7 +37,7 @@ import {
   unique,
 } from './probe.ts'
 import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
-import { SENDS } from './signin.ts'
+import { SENDS } from '@yaks/platform/signin'
 import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
 import { INVITE_CODE } from '@yaks/platform/site-nav'
 import { ours } from '@yaks/platform/authorization'

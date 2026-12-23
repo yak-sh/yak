@@ -5,7 +5,14 @@ import { platform } from './directory-rows-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { consentPhone, provePhone } from './phone-contact.ts'
 import { meta } from './speaks.ts'
-import { codeText, LIFE, lodge, mint, spend, TRIES } from './signin.ts'
+import {
+  codeText,
+  LIFE,
+  lodge,
+  mint,
+  spend,
+  TRIES,
+} from '@yaks/platform/signin'
 import { costOf } from './text-spend.ts'
 import { consentEid } from '@yaks/phone'
 import { REPLIES } from './operator-texts.ts'

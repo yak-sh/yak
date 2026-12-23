@@ -415,7 +415,7 @@ import {
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
-import { addressee, canon, texted } from './signin.ts'
+import { addressee, canon, texted } from '@yaks/platform/signin'
 import { nameOf } from './names.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'

@@ -14,7 +14,7 @@ import { Sky } from '@yaks/platform/home/sky'
 import { Idle } from '@yaks/platform/mascot'
 import { shown } from '@yaks/phone'
 import type { Failed } from '@yaks/platform/signin-page'
-import { CODE_NOTE, texted } from './signin.ts'
+import { CODE_NOTE, texted } from '@yaks/platform/signin'
 import { beginPath, type Offered } from './oidc.ts'
 import {
   MANAGE,

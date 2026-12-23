@@ -8,7 +8,7 @@ import { platformVocab } from './vocab.ts'
 import { plugins } from '@yaks/platform/signin-graph'
 import { bare } from '@yaks/platform/lent'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { type Signin, signinLine } from './signin.ts'
+import { type Signin, signinLine } from '@yaks/platform/signin'
 
 export let held = async (rows: Bundle[], now = () => Date.now()) => {
   let vocab = platformVocab()

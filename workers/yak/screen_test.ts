@@ -7,7 +7,7 @@ import { platform } from './directory-rows-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import { LIFE } from './signin.ts'
+import { LIFE } from '@yaks/platform/signin'
 import {
   code,
   LENGTH,

@@ -34,7 +34,7 @@ import { opened, seal } from '@yaks/platform/token'
 import { sessionAt } from './session.ts'
 import { place, within } from '@yaks/workerd/rate'
 import { failing } from '@yaks/workerd/defects'
-import { LIFE } from './signin.ts'
+import { LIFE } from '@yaks/platform/signin'
 import { pairing, screenCode, watching } from './pages.ts'
 
 /** The letters a code is made of: RFC 8628 §6.1's, no vowels, so no code

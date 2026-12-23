@@ -413,7 +413,7 @@ let guestMail = async (
 ): Promise<string | null> => {
   let from = author(mail).trim().toLowerCase()
   if (!mail.vouched || machine(mail, from)) return null
-  let { personOf } = await import('./signin.ts')
+  let { personOf } = await import('@yaks/platform/signin')
   return await asked(
     mail,
     env,
@@ -504,7 +504,7 @@ let replied = async (
     return !!person && !!await dir.role(space, person)
   }
   let told = machine(m, from) || unproven && await seated()
-  let { personOf } = await import('./signin.ts')
+  let { personOf } = await import('@yaks/platform/signin')
   return await asked(
     m,
     env,

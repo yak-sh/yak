@@ -276,7 +276,7 @@ import {
   texted,
   type Via,
   visitor,
-} from './signin.ts'
+} from '@yaks/platform/signin'
 import { system } from '@yaks/fp'
 import { textable } from './phones.ts'
 import { place, RETRY, source, within } from '@yaks/workerd/rate'

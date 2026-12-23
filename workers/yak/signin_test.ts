@@ -31,7 +31,7 @@ import {
   visitor,
   VISITS,
   WINDOW,
-} from './signin.ts'
+} from '@yaks/platform/signin'
 import { chose, nameOf } from './names.ts'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
