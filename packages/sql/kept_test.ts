@@ -15,7 +15,7 @@ import {
   present,
   time,
 } from '@yaks/query'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type Presence } from '@yaks/vocab'
 import { bind, type BindOpts, sourceScreen as unkept } from './bind.ts'
 import {
   as,
@@ -519,6 +519,58 @@ test('a kept statement stops standing when the catalog answers otherwise', () =>
     ids = next
     same(q, { archetypes })
   }
+})
+
+test('a kept statement binds the rows each open write moved', () => {
+  // Each write's moved rows and the tables each now holds: the same shape
+  // with other rows, then another row matching, none, and another count.
+  let writes: [number, string[]][][] = [
+    [[11, ['one']], [12, ['two']]],
+    [[21, ['one']], [22, ['two']]],
+    [[31, ['one']], [32, ['two']]],
+    [[41, ['two']], [42, ['one']]],
+    [[51, ['two']], [52, ['two']]],
+    [[61, ['one']]],
+    [[71, ['one']]],
+    [[81, ['one']]],
+    [],
+    Array.from({ length: 40 }, (_, k) => [100 + k, ['one']]),
+  ]
+  let q = and(present('one'), eq('two', ''))
+  for (let stable of [true, false]) {
+    for (let rows of writes) {
+      let archetypes = Object.assign(() => [1, 2], {
+        held: true,
+        pending: rows.length
+          ? {
+            ids: rows.map(([id]) => id),
+            matching: (p: Presence) =>
+              rows.filter(([, held]) =>
+                (p.all ?? []).every((c) => held.includes(c)) &&
+                !(p.none ?? []).some((c) => held.includes(c))
+              ).map(([id]) => id),
+          }
+          : undefined,
+      })
+      let { sql, params } = same(q, { archetypes, stable })
+      // The write's own rows are what is asked, bound or in the text.
+      let said = sql + JSON.stringify(params)
+      for (let [id] of rows) ok(said.includes(String(id)))
+    }
+  }
+})
+
+test('a read in an open write is lowered no more once its shape is kept', () => {
+  let q = and(present('one'), eq('two', ''))
+  let lowered = lowerings()
+  let asked = [11, 21, 31, 41].map((id) => {
+    let archetypes = Object.assign(() => [1, 2], {
+      held: true,
+      pending: { ids: [id, id + 1], matching: () => [id] },
+    })
+    return lowered(q, { archetypes, stable: true })
+  })
+  equal(asked, [1, 1, 0, 0])
 })
 
 test('a host that keeps statements by their text reads a list in one text', () => {

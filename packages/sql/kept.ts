@@ -13,9 +13,10 @@
 // answers, the file's schema, and the census's choices of road (./bind.ts
 // `walks`, `sorts`, `crowded`, `numbered`, `rarest`).
 // The values a kept statement binds anew are the clock, the root candidates
-// (`eids`), those ids and numbers, the integer ids the ids resolve to, and the
-// store's tags (./derived.ts `Tags`), so one statement serves every store of a
-// vocabulary.
+// (`eids`), those ids and numbers, the integer ids the ids resolve to, the
+// store's tags (./derived.ts `Tags`), and the rows an open write moved
+// (./archetype.ts `pending`), so one statement serves every store of a
+// vocabulary, and every write that moves as many rows into the same shapes.
 //
 // Where each value lands is proved, never inferred from the binder's code: a
 // shape seen a second time is lowered twice more, at two fixed instants, with
@@ -87,6 +88,8 @@ type Call = {
   refs: (number | null | undefined)[]
   /** the store's tags, in its registry's order */
   tags: string[]
+  /** the rows an open write moved off their stored shapes */
+  moved: readonly number[]
 }
 // A parameter a call supplies.
 type Bind = (call: Call) => Param
@@ -94,6 +97,8 @@ type Bind = (call: Call) => Param
 type Asked =
   | { held: boolean | undefined }
   | { presence: Presence; ids: readonly number[] | undefined }
+  // Which of the open write's rows match, by their places in it.
+  | { moving: Presence; places: readonly number[] }
   | { walks: string; page?: number; answer: boolean }
   | { sorts: string; page: number; answer: boolean }
   | { crowded: string; n: number; answer: boolean | undefined }
@@ -132,6 +137,10 @@ type Begin = (ast: And, opts: BindOpts, heard: Heard) => Prepared
 let SHELF = 512
 let SHELVES = 16
 let VARIANTS = 8
+// The most rows an open write moves for its reads to be kept. Each count is a
+// shape of its own, so a large batch, whose count seldom comes again, is
+// lowered on every call rather than push the common shapes off the shelf.
+let MOVED = 16
 let shelves = new Map<Vocab, Shelf>()
 // Text written with the names `v` stores its words under (./render.ts).
 let render = (n: Stmt | Expr, v: Vocab): Raw =>
@@ -163,26 +172,50 @@ let identify = (o: object | undefined): number => {
   return n
 }
 
-// The catalog as the lowering asks it, each question written down.
+type Pending = NonNullable<ArchetypeSet['pending']>
+
+// The places, among the rows an open write moved, of those matching.
+let placed = (pending: Pending, presence: Presence): number[] => {
+  let at = firsts(pending.ids)
+  return pending.matching(presence).map((id) => at.get(id)!)
+}
+
+// The catalog as the lowering asks it, each question written down. The rows
+// an open write moved are said as `moved` names them.
 let recorded = (
   set: ArchetypeSet | undefined,
   log: Asked[],
-): ArchetypeSet | undefined =>
-  set && Object.defineProperty(
+  moved: readonly number[],
+): ArchetypeSet | undefined => {
+  if (!set) return
+  let pending = set.pending
+  return Object.defineProperties(
     (presence: Presence) => {
       let ids = set(presence)
       log.push({ presence, ids })
       return ids
     },
-    'held',
     {
-      get: () => {
-        let held = set.held
-        log.push({ held })
-        return held
+      held: {
+        get: () => {
+          let held = set.held
+          log.push({ held })
+          return held
+        },
+      },
+      pending: {
+        value: pending && {
+          ids: moved,
+          matching: (presence: Presence) => {
+            let places = placed(pending, presence)
+            log.push({ moving: presence, places })
+            return places.map((k) => moved[k])
+          },
+        },
       },
     },
   ) as ArchetypeSet
+}
 
 // The census's choices of road as the lowering asks them, written down: the
 // choices, not the counts, which move with every entity born.
@@ -284,6 +317,7 @@ let alike = (a?: readonly number[], b?: readonly number[]) =>
 let stands = (asked: Asked[], opts: BindOpts): boolean => {
   let file = schemaOf(opts)
   let census = filed(opts.census, file.absent)
+  let pending = opts.archetypes?.pending
   return asked.every((a) =>
     'absent' in a
       ? file.absent(a.absent) === a.answer
@@ -303,6 +337,8 @@ let stands = (asked: Asked[], opts: BindOpts): boolean => {
       ? tablesOf(census?.counts?.()) === a.counts
       : 'presence' in a
       ? !!opts.archetypes && alike(opts.archetypes(a.presence), a.ids)
+      : 'moving' in a
+      ? !!pending && alike(placed(pending, a.moving), a.places)
       : opts.archetypes?.held === a.held
   )
 }
@@ -337,6 +373,9 @@ let agree = (a: Asked[], b: Asked[]) =>
       : 'presence' in x
       ? 'presence' in y && alike(x.ids, y.ids) &&
         JSON.stringify(x.presence) == JSON.stringify(y.presence)
+      : 'moving' in x
+      ? 'moving' in y && alike(x.places, y.places) &&
+        JSON.stringify(x.moving) == JSON.stringify(y.moving)
       : 'held' in y && x.held === y.held
   })
 
@@ -562,6 +601,7 @@ let called = (
   }
   spelled.sort(([a], [b]) => a < b ? -1 : 1)
   let ext = opts.extend ?? []
+  let pending = opts.archetypes?.pending
   let key = JSON.stringify([
     kind,
     shape,
@@ -586,11 +626,18 @@ let called = (
       !!e.order,
     ]),
     !!opts.archetypes,
+    pending ? pending.ids.length : null,
     !!opts.census,
   ])
   return {
     key,
-    call: { roots: roots ?? [], operands, refs, tags },
+    call: {
+      roots: roots ?? [],
+      operands,
+      refs,
+      tags,
+      moved: pending?.ids ?? [],
+    },
   }
 }
 
@@ -644,6 +691,8 @@ let slot = (
     if (k >= 0 && typeof v == 'string') return (c) => c.roots[k]
     k = firsts(call.refs).get(v) ?? -1
     if (k >= 0 && typeof v == 'number') return (c) => c.refs[k] ?? null
+    k = firsts(call.moved).get(v) ?? -1
+    if (k >= 0) return (c) => c.moved[k]
     k = firsts(call.tags).get(v) ?? -1
     if (k >= 0 && typeof v == 'string') return (c) => c.tags[k]
   }
@@ -718,6 +767,7 @@ let proven = (
       r === undefined || r === null ? r : marker(family, k)
     )
     let tags = call.tags.map((_, k) => standTag(family, k))
+    let moved = call.moved.map((_, k) => marker(family, refs.length + k))
     let named = Object.keys(opts.backed ?? {}).filter((c) => opts.tags?.[c])
     let references = opts.references && { ...opts.references }
     if (references) {
@@ -740,7 +790,7 @@ let proven = (
             tags: Object.fromEntries(named.map((c, k) => [c, tags[k]])),
           }, asked),
           {
-            archetypes: recorded(opts.archetypes, asked),
+            archetypes: recorded(opts.archetypes, asked, moved),
             extend: watched(opts.extend, false),
             ...choosing(filed(opts.census, schemaOf(opts).absent), asked),
           },
@@ -750,7 +800,7 @@ let proven = (
     if (touched.any || !agree(asked, seen.asked) || out.sql != seen.first.sql) {
       return null
     }
-    probes.push({ out, call: { now, roots, operands, refs, tags } })
+    probes.push({ out, call: { now, roots, operands, refs, tags, moved } })
     params = probes.length > 1 || apart ? located(probes) : undefined
     if (params) break
   }
@@ -860,9 +910,8 @@ let kept = (
   opts: BindOpts,
   begin: Begin,
 ): Raw => {
-  // An open writer's overlay names owners and table sets unique to this
-  // read. A statement retained by query shape cannot stand for that data.
-  if (opts.archetypes?.pending) {
+  let moved = opts.archetypes?.pending?.ids ?? []
+  if (moved.length > MOVED) {
     return render(
       begin(ast, opts, {
         archetypes: opts.archetypes,
@@ -886,7 +935,7 @@ let kept = (
     touched,
     () =>
       begin(ast, questioned(opts, asked), {
-        archetypes: recorded(opts.archetypes, asked),
+        archetypes: recorded(opts.archetypes, asked, moved),
         extend: watched(opts.extend, true),
         ...choosing(filed(opts.census, schemaOf(opts).absent), asked),
       }),

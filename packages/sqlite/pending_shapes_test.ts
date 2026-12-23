@@ -1,3 +1,5 @@
+import type { Bundle } from '@yaks/graph'
+import { parse } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { col, eq, val } from '@yaks/sql'
 import { loadVocab } from '@yaks/vocab'
@@ -84,4 +86,31 @@ test('pending shapes hear driver writes and their rollback without ledger moves'
     d.query({ t: 'release', name: 'rename' })
     equal(names(), [['doc', 'task']])
   })
+})
+
+test('a query asked again in each open write answers for the rows that write moved', () => {
+  let store = storage(mem(), vocab)
+  store.install()
+  let asked = (eids: string[]) =>
+    store.tx((tx) => {
+      let found = () =>
+        (tx.read(parse('.doc !task'), { eids }) as Bundle[])
+          .map((b) => b.entity.eid).sort()
+      tx.patch(eids.map((eid) => ({ entity: { eid }, doc: {} })))
+      let born = found()
+      tx.patch([{ entity: { eid: eids[0] }, task: {} }])
+      let moved = found()
+      tx.patch([{ entity: { eid: eids[0] }, task: null }])
+      return [born, moved, found()]
+    })
+  for (let n of [1, 2, 3, 4]) {
+    let eids = [`x${n}`, `y${n}`]
+    equal(asked(eids), [eids, [eids[1]], eids])
+  }
+  // Committed rows answer from their stored shapes again.
+  equal(
+    (store.read(parse('.doc !task')) as Bundle[]).map((b) => b.entity.eid)
+      .sort(),
+    [1, 2, 3, 4].flatMap((n) => [`x${n}`, `y${n}`]).sort(),
+  )
 })
