@@ -1011,6 +1011,7 @@ export let operatorAnswer = async (
       headers: { location: to },
     })
   }
+  // Asked by pages opened before the count went to the store's `/apply`.
   if (q.has('counts')) {
     let { updates } = await operatorDoor(env, space, who, 'conversation', {
       open: q.get('counts'),
@@ -3221,7 +3222,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, approvalPress, asideDrawn, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { actedOf, afterPaint, approvalPress, asideDrawn, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3254,11 +3255,11 @@ ${
       ? `requestAnimationFrame(() => requestAnimationFrame(async () => {
   if (signal.aborted) return
   try {
-    let response = await fetch(${
-        JSON.stringify(`${at}?counts=${counts}`)
-      }, { signal })
-    if (!response.ok) throw new Error('The Operator’s Update counts could not be read: ' + response.status)
-    let got = await response.json()
+    // The conversation opened, or the person's own where none has begun.
+    let opened = updateAct({ update: ${
+        JSON.stringify(counts)
+      } || root, act: 'opened' })
+    let got = actedOf((await store.apply([opened], { wait: null })).bundles).counts
     if (signal.aborted) return
     ${addWaiting(null, 'got.needs')}
     if (offer) offer.dataset.badge = String(Number(offer.dataset.badge) + got.needs)

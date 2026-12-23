@@ -675,7 +675,7 @@ test('a dashboard page reads the directory in one trip', async () => {
     null,
   )
   let script = streamed.querySelector('script[data-operator-chat]')!
-  assertMatch(script.textContent!, /\?counts=/)
+  assertMatch(script.textContent!, /act: 'opened'/)
   // Pending, and silent, until its script mounts the conversation.
   let mount = streamed.querySelector(
     `[data-operator-mount="${script.getAttribute('data-operator-chat')}"]`,
