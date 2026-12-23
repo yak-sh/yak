@@ -18,9 +18,11 @@ import { UPDATE_WAITING, waitingCounts } from '@yaks/platform/update-waiting'
 import { countAcross } from '@yaks/platform/side-browser'
 import type { Bundle } from '@yaks/graph'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import type { Env } from './env.ts'
+import { createElement as h, Fragment } from 'react'
 import type { Space } from '@yaks/platform/directory-types'
-import { updates } from './updates.ts'
+import { updatesPage } from '@yaks/dashboard/updates-page'
+import { spotOf } from '@yaks/dashboard/updates-view'
+import { cards } from '@yaks/platform/views'
 import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
 import type { Telling } from '@yaks/platform/operator-updates'
 import { updatesAt } from '@yaks/dashboard/updates-view'
@@ -109,39 +111,34 @@ test('a person’s release tells other members what changed with or without a me
 test('an update’s words, and a question that needs the person, are drawn from their Markdown', () => {
   let at = new Date().toISOString()
   let space = { slug: 'told', operator: 'Elihu' } as Space
-  let page = parseHTML(renderToString(updates(
-    {} as Env,
-    space,
+  let { main } = updatesPage(
+    { cards, apex: 'yaks.app', person: '', space: spotOf(space) },
     {
-      person: '',
-      friends: false,
-      lists: null,
-      news: {
-        waiting: 1,
-        updates: [
-          {
-            eid: 'n',
-            needs: false,
-            unread: false,
-            dismissed: false,
-            at,
-            words: 'Fixed **Chores**:\n\n- `due` dates',
-            space,
-          },
-          {
-            eid: 'd',
-            needs: true,
-            unread: false,
-            dismissed: false,
-            at,
-            words: 'Keep *both*?',
-            choices: [],
-            space,
-          },
-        ],
-      },
+      base: talkPath('updates', space.slug),
+      updates: [
+        {
+          eid: 'n',
+          needs: false,
+          unread: false,
+          dismissed: false,
+          at,
+          words: 'Fixed **Chores**:\n\n- `due` dates',
+          space,
+        },
+        {
+          eid: 'd',
+          needs: true,
+          unread: false,
+          dismissed: false,
+          at,
+          words: 'Keep *both*?',
+          choices: [],
+          space,
+        },
+      ],
     },
-  ))).document
+  )
+  let page = parseHTML(renderToString(h(Fragment, null, main))).document
   let drawn = (eid: string, css: string) =>
     page.querySelector(`#u-${eid} .Update_Words ${css}`)?.textContent
   assertEquals(drawn('n', 'strong'), 'Chores')

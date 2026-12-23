@@ -3122,8 +3122,12 @@ export class Store extends Durable {
                 this.#bind as Env,
               )
             }
-            let { waitingSeats } = await import('./updates.ts')
-            return (await waitingSeats(this.#bind as Env, dir, read.person))
+            let { updatesDesk } = await import('./updates.ts')
+            let { waitingSeats } = await import('@yaks/platform/updates-across')
+            return (await waitingSeats(
+              updatesDesk(this.#bind as Env, dir),
+              read.person,
+            ))
               .map(({ bundle }) => bundle)
           }
         },

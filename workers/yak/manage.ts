@@ -109,7 +109,8 @@ import { codeAhead } from '@yaks/platform/referral'
 import { within } from '@yaks/fp'
 import { browserLanguages } from '@yaks/copy'
 import { waitingCounts } from '@yaks/platform/update-waiting'
-import { waitingRows } from './updates.ts'
+import { updatesDesk } from './updates.ts'
+import { updatesAnswer, waitingRows } from '@yaks/platform/updates-across'
 import { listedRows } from '@yaks/platform/space-apps'
 import { agentsIn } from './agent-rows.ts'
 import {
@@ -639,8 +640,10 @@ export let manage = async (
   }
   if (view == 'updates' && gate == 'page') {
     if (req.method == 'POST') {
-      let { updatesAnswer } = await import('./updates.ts')
-      return c.time('updates_form', () => updatesAnswer(req, env, space, who))
+      return c.time(
+        'updates_form',
+        () => updatesAnswer(updatesDesk(env, dir), req, space, who),
+      )
     }
     if (!reading) return nothingHere(env)
     let { shownAnswer } = await import('./updates.ts')
@@ -1244,7 +1247,7 @@ let loading = (req: Request) =>
   (req.headers.get('sec-fetch-mode') == 'navigate' || req.headers.has(FRESH))
 
 // The person's Updates counts by space, as the page graph says them
-// (updates.ts `waitingRows`), or none when they are not in within
+// (@yaks/platform/updates-across `waitingRows`), or none when they are not in within
 // `WAITING_WAIT`.
 let waitingIn = async (
   env: Env,
@@ -1252,7 +1255,10 @@ let waitingIn = async (
   who: Owner,
 ) => {
   try {
-    let rows = await within(waitingRows(env, dir, who), WAITING_WAIT)
+    let rows = await within(
+      waitingRows(updatesDesk(env, dir), who),
+      WAITING_WAIT,
+    )
     return rows ? waitingCounts(rows) : undefined
   } catch (e) {
     caught(e, { request: 'Updates count' })

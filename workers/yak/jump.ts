@@ -8,7 +8,8 @@ import type { Env } from './env.ts'
 import { sessionAt } from './session.ts'
 import { meta } from './speaks.ts'
 import { connectionResults, directoryResults, picks } from './side.ts'
-import { updatesAcross } from './updates.ts'
+import { updatesDesk } from './updates.ts'
+import { updatesAcross } from '@yaks/platform/updates-across'
 import { operatorDoor } from './build-door.ts'
 import { admin } from './tool.ts'
 import { supportFor } from './support-contracts.ts'
@@ -63,7 +64,9 @@ export let search = async (
             Destination[]
           >,
         updates: (seats, q) =>
-          updatesAcross(env, seats.map(seat), { filter: { q }, dir }),
+          updatesAcross(updatesDesk(env, dir), seats.map(seat), {
+            filter: { q },
+          }),
       }
       : undefined,
   })

@@ -35,7 +35,7 @@
 // store's: it is read here (canvas-read.ts), and read again as the rows it is
 // read from move.
 //
-// Some writes are not rows: an Updates card's action (updates.ts `acting`),
+// Some writes are not rows: an Updates card's action (@yaks/platform/updates-across `acting`),
 // the person's own account, messages and friend asks (account-writes.ts),
 // who is in a space they own (people-writes.ts), and what they change of a
 // space they own (space-pages.ts), are done here and answered with what they
@@ -153,7 +153,12 @@ import { reachWrite } from './agent.ts'
 import { admin, inAppRows } from './tool.ts'
 import { nobody, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
-import { acting, updatesApply, waitingRows } from './updates.ts'
+import { updatesDesk } from './updates.ts'
+import {
+  acting,
+  updatesApply,
+  waitingRows,
+} from '@yaks/platform/updates-across'
 import { accountApply, accountWrites } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/platform/people-rows'
@@ -482,7 +487,9 @@ export let reachDoor = async (
         return Response.json(await personRows(dir, person, line, env))
       }
       if (line == UPDATE_WAITING) {
-        return Response.json(await waitingRows(env, dir, { ...who, person }))
+        return Response.json(
+          await waitingRows(updatesDesk(env, dir), { ...who, person }),
+        )
       }
       return Response.json(
         await read(
@@ -674,7 +681,13 @@ export let reachDoor = async (
         )
       }
       if (acting(bundles)) {
-        return await updatesApply(bundles, env, dir, person, who.until, c)
+        return await updatesApply(
+          updatesDesk(env, dir),
+          bundles,
+          person,
+          who.until,
+          c,
+        )
       }
       if (accountWrites(bundles)) {
         return Response.json(await accountApply(bundles, env, dir, person))

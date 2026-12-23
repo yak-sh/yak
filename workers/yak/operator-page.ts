@@ -127,7 +127,14 @@ import {
   FRIENDS,
   friendsOf,
 } from '@yaks/platform/account-rows'
-import { dayLine, friendsLine, type Said } from '@yaks/platform/updates-day'
+import {
+  DAY_WAIT,
+  dayLine,
+  daySlot,
+  friendsLine,
+  type Said,
+} from '@yaks/platform/updates-day'
+import { cards } from '@yaks/platform/views'
 import { dayOf } from '@yaks/platform/visit-counts'
 import { within } from '@yaks/fp'
 import { visitDayRows } from './views.ts'
@@ -176,22 +183,16 @@ import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
 import { DOCUMENTS } from '@yaks/platform/documents'
 import { phoneAddress } from './phones.ts'
 import { icons } from '@yaks/platform/icons'
+import { updatesDesk } from './updates.ts'
 import {
   ALL,
-  allLater,
-  allUpdatesCards,
-  allUpdatesIntro,
-  type Apps,
   archiveRead,
-  archiveUnavailable,
-  DAY_WAIT,
-  historyCards,
-  type Seat,
+  type Seat as SeatOf,
   type Updates,
-  updates,
   updatesAcross,
+  updatesDrawn,
   updatesOf,
-} from './updates.ts'
+} from '@yaks/platform/updates-across'
 import {
   CONVERSATION,
   PART,
@@ -242,7 +243,14 @@ import {
 } from '@yaks/platform/dashboard-view'
 import { offerRows } from '@yaks/platform/update-rows'
 import { type UpdateFilter, updateRows } from '@yaks/dashboard/update-rows'
-import { updatesAt, updatesControls } from '@yaks/dashboard/updates-view'
+import { type Apps, spotOf, updatesAt } from '@yaks/dashboard/updates-view'
+import {
+  allUpdatesCards,
+  allUpdatesPage as allUpdatesColumn,
+  archiveUnavailable,
+  type Page as UpdatesPage,
+  updatesPage as updatesColumn,
+} from '@yaks/dashboard/updates-page'
 
 // What this page draws, as markup: the edge where its parts become text.
 let html = (node: Node) => renderToString(h(Fragment, null, node))
@@ -1179,7 +1187,7 @@ export let conversationOf = async (
   // A Builder on the previous version still returns the full Updates.
   let news = async (read?: UpdateCounts | Updates) => {
     if (!updates) return
-    read ??= await updatesOf(env, space, who)
+    read ??= await updatesOf(updatesDesk(env), space, who)
     if ('needs' in read) return read
     return {
       waiting: read.waiting,
@@ -1916,7 +1924,7 @@ let reading = (env: Env, space: Space, who: Who) => {
  * about an app asks what should change in it, and the words sent say which
  * page and app are open (operator-view.ts `onPage`). With `from`, it draws
  * its entries past that seq too, so a link to an old entry (`#row-<entry>`,
- * updates.ts `chatAt`) finds it on the page.
+ * @yaks/platform/views `chatAt`) finds it on the page.
  */
 export let chatPage = async (
   env: Env,
@@ -2578,29 +2586,18 @@ let canvasOf = (
   ]
 }
 
-let updateColumn = (
-  space: Space,
-  who: Who,
-  base: string,
-  content: Node,
-  filter?: UpdateFilter,
-) => {
-  return {
-    ...updatesControls(base, filter),
-    main: h(
-      'div',
-      {
-        className: 'Talk_Column Updates',
-        'data-inbox-actions': '',
-        'data-inbox-scope': who.person,
-        'data-inbox-home': space.slug,
-      },
-      content,
-    ),
-  }
-}
+type Seat = SeatOf<Who>
 
-/** Updates from the Operator (updates.ts), beside the chat app's side.
+// Who reads a space's Updates page, and what its cards are drawn with.
+let updatesFor = (env: Env, space: Space, who: Who): UpdatesPage => ({
+  cards,
+  apex: apex(env),
+  person: who.person ?? '',
+  space: spotOf(space),
+  column: 'Talk_Column',
+})
+
+/** Updates from the Operator (@yaks/dashboard/updates-page), beside the chat app's side.
  * Opening the inbox reads it. Looking through history leaves it unread. */
 export let updatesPage = async (
   env: Env,
@@ -2620,10 +2617,10 @@ export let updatesPage = async (
   // the day's lines are the visible Updates', never drawn here.
   if (filter.q || filter.archived || filter.snoozed) {
     let [found, beside] = await Promise.all([
-      updatesAcross(env, [{ space, who }], { filter, dir }),
+      updatesAcross(updatesDesk(env, dir), [{ space, who }], { filter }),
       filter.archived
         ? archiveRead(
-          env,
+          env.CLOCK,
           Promise.resolve(side),
           'Archived updates sidebar',
           space.slug,
@@ -2640,24 +2637,19 @@ export let updatesPage = async (
         here,
         snapshot: true,
         skip: ['#content', 'Skip to content'],
-        ...updateColumn(
-          space,
-          who,
+        ...updatesColumn(updatesFor(env, space, who), {
           base,
-          found.missed.length
-            ? archiveUnavailable()
-            : historyCards(env, found, () => beside?.apps ?? [], {
-              here,
-              filter,
-            }),
           filter,
-        ),
+          updates: found.updates,
+          missed: !!found.missed.length,
+          apps: () => beside?.apps ?? [],
+        }),
       }))
   }
   // The rows of their lists that wait on them stand above their Updates, so
   // the page waits for them: drawn after, they would push every Update down.
   let [news, beside, day, listed] = await Promise.all([
-    updatesOf(env, space, who, opened, dir),
+    updatesOf(updatesDesk(env, dir), space, who, opened),
     side,
     opened
       ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
@@ -2674,19 +2666,22 @@ export let updatesPage = async (
       current: ['updates'],
       here,
       skip: ['#content', 'Skip to content'],
-      ...updateColumn(
-        space,
-        who,
+      ...updatesColumn(updatesFor(env, space, who), {
         base,
-        updates(env, space, {
+        updates: news.updates,
+        apps: () => beside.apps ?? [],
+        carried: updatesDrawn(
+          who.person ?? '',
           news,
-          lists: besides(listed, at, here, true),
-          apps: beside.apps,
-          friends: ownSpace(space, who, beside),
+          () => beside.apps ?? [],
+        ),
+        day: daySlot({
           person: who.person ?? '',
-          day,
-        }),
-      ),
+          space: space.eid,
+          friends: ownSpace(space, who, beside),
+        }, day),
+        lists: besides(listed, at, here, true),
+      }),
     }, [chat]))
 }
 
@@ -2709,16 +2704,15 @@ let updatesBeside = (
     current: ['updates'],
     here,
     skip: ['#content', 'Skip to content'],
-    ...updateColumn(
-      space,
-      who,
-      here,
-      updates(env, space, {
-        lists: listed ? besides(listed, at, here, true) : later('waits'),
+    ...updatesColumn(updatesFor(env, space, who), {
+      base: here,
+      day: daySlot({
         person: who.person ?? '',
+        space: space.eid,
         friends: ownSpace(space, who, beside),
       }),
-    ),
+      lists: listed ? besides(listed, at, here, true) : later('waits'),
+    }),
   }
 }
 
@@ -2764,8 +2758,8 @@ let ownSpace = (space: Space, who: Who, beside: Beside) => {
 }
 
 // Every space's Updates as a view of a page opened at another of its views:
-// their cards drawn in the browser from the tab's page graph (updates.ts
-// `allLater`), for each space the side offers.
+// their cards drawn in the browser from the tab's page graph, for each space
+// the side offers.
 let allBeside = (
   env: Env,
   space: Space,
@@ -2780,26 +2774,18 @@ let allBeside = (
     current: ['all'],
     here,
     skip: ['#content', 'Skip to content'],
-    ...updateColumn(
-      space,
-      who,
-      here,
-      allLater(
-        env,
-        (beside.spaces ?? []).map(({ eid, slug, title, operator }) => ({
-          eid,
-          slug,
-          title,
-          operator: operator ?? space.operator,
-        })),
-        who.person ?? '',
+    ...allUpdatesColumn(updatesFor(env, space, who), {
+      base: here,
+      back: ALL,
+      spaces: (beside.spaces ?? []).map((s) =>
+        spotOf({ ...s, operator: s.operator ?? space.operator })
       ),
-    ),
+    }),
   }
 }
 
 /** The person's Updates from every space's Operator together
- * (updates.ts `allUpdatesCards`), sent in the same response as the opening
+ * (@yaks/dashboard/updates-page `allUpdatesCards`), sent in the same response as the opening
  * frame beside the side of `home`, the space they came from. Opening them reads
  * them in every space, where
  * `opened` says the person did. `apps` are each space's the person may
@@ -2822,9 +2808,9 @@ export let allUpdatesPage = async (
     ? { here, filter }
     : undefined
   let cards = Promise.all([
-    updatesAcross(env, seats, { seen: opened, filter, dir }),
+    updatesAcross(updatesDesk(env, dir), seats, { seen: opened, filter }),
     filter.archived
-      ? archiveRead(env, apps, 'Archived updates app links', space.slug)
+      ? archiveRead(env.CLOCK, apps, 'Archived updates app links', space.slug)
       : apps,
   ]).then(([news, shelves]) => {
     if (!filter.archived) {
@@ -2837,15 +2823,19 @@ export let allUpdatesPage = async (
     let waiting = history
       ? 0
       : news.updates.filter((u) => u.needs && u.space.eid == space.eid).length
+    let shelf = (s: { slug: string }) => shelves?.get(s.slug) ?? []
     return html([
-      allUpdatesCards(
-        env,
-        news,
-        shelves ?? new Map(),
-        news.missed.map((m) => m.space),
-        who.person ?? '',
-        history,
-      ),
+      allUpdatesCards(updatesFor(env, space, who), {
+        spaces: news.read.map((r) => r.space),
+        updates: news.updates,
+        apps: shelf,
+        missed: news.missed.map((m) => m.space),
+        back: ALL,
+        filtered: history,
+        carried: history
+          ? undefined
+          : updatesDrawn(who.person ?? '', news, shelf),
+      }),
       waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
   }).catch((error) => {
@@ -2861,7 +2851,7 @@ export let allUpdatesPage = async (
   })
   let beside = filter.archived
     ? await archiveRead(
-      env,
+      env.CLOCK,
       Promise.resolve(side),
       'Archived updates sidebar',
       space.slug,
@@ -2883,13 +2873,12 @@ export let allUpdatesPage = async (
         here,
         snapshot: !!history,
         skip: ['#content', 'Skip to content'],
-        ...updateColumn(
-          space,
-          who,
+        ...allUpdatesColumn(updatesFor(env, space, who), {
           base,
-          [history ? null : allUpdatesIntro, slot],
+          back: ALL,
           filter,
-        ),
+          slot,
+        }),
       },
       [chat],
       { marker: html(slot), contents: cards },
@@ -2989,7 +2978,11 @@ export let dashboardPage = async (
         operatorDoor(env, space, who, 'fixes', {}) as Promise<Fix[]>,
         [],
       ),
-      spared('updates', updatesOf(env, space, who, false, dir), null),
+      spared(
+        'updates',
+        updatesOf(updatesDesk(env, dir), space, who, false),
+        null,
+      ),
     ])
     : null
   reached('dashboard_apps', apps)

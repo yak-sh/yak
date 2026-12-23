@@ -9,6 +9,7 @@
     "./Sidebar": "./Sidebar.ts",
     "./*.css": "./*.css",
     "./ui": "./ui.ts",
+    "./updates-page": "./updates-page.ts",
     "./updates-view": "./updates-view.ts",
     "./views": "./views.ts",
     "./updates-browser": "./updates-browser.ts",
@@ -28,6 +29,9 @@
       "browser"
     ],
     "./ui": [
+      "browser"
+    ],
+    "./updates-page": [
       "browser"
     ],
     "./updates-view": [

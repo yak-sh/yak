@@ -99,7 +99,7 @@ import {
   matchesPage,
   matchesRow,
 } from '@yaks/platform/operator-matches'
-import { ALL } from './updates.ts'
+import { ALL } from '@yaks/platform/updates-across'
 import { sessionRow } from './browser-sessions.ts'
 import { referralEid } from '@yaks/platform/referral'
 import { client } from '@yaks/client'

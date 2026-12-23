@@ -1014,9 +1014,11 @@ module that draws them and a `-browser` module that runs it in the browser.
   `consent`.
 - Administration: `admin-nav`, `admin-visits`, `admin-visits-view`.
 - Updates and tasks: `views` (yaks.app's own cards and where cards lead, over
-  `@yaks/dashboard/updates-view`), `updates-day`, `update-rows`,
-  `update-waiting`, `updates-browser`, `updates-list-browser`, `tasks-view`,
-  `task-rows`, `talk-views`, `talk-views-browser`, `work-standing`.
+  `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates read and
+  answered across their spaces, through a `Desk` the host hands in),
+  `updates-day`, `update-rows`, `update-waiting`, `updates-browser`,
+  `updates-list-browser`, `tasks-view`, `task-rows`, `talk-views`,
+  `talk-views-browser`, `work-standing`.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
   `side-browser`, `sidecar-view`, `app-sidecar`, `app-sidecar-view`,
   `app-canvas`, `app-canvas-view`, `app-canvas-browser`, `app-window-view`,

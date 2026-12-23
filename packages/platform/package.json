@@ -173,6 +173,7 @@
     "./app-canvas-browser": "./app-canvas-browser.ts",
     "./edit-mode": "./edit-mode.ts",
     "./updates-day": "./updates-day.ts",
+    "./updates-across": "./updates-across.ts",
     "./views": "./views.ts",
     "./tasks-view": "./tasks-view.ts",
     "./task-rows": "./task-rows.ts",

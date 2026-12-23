@@ -81,7 +81,8 @@ import {
 } from '@yaks/platform/people-rows'
 import { ranked } from './people.ts'
 import { offerRows, offersSpace } from '@yaks/platform/update-rows'
-import { offersIn } from './updates.ts'
+import { updatesDesk } from './updates.ts'
+import { offersIn } from '@yaks/platform/updates-across'
 import { shelf } from './apps.ts'
 import { kernels } from '@yaks/platform/ladder'
 import { part as readPart } from '@yaks/effects/progress'
@@ -600,7 +601,13 @@ let sideRows = async (
   if (offered) {
     return suggestionRows(person, eid, await suggestionsFor(dir, space, who))
   }
-  if (!apps) return offerRows(person, eid, await offersIn(env, dir, space, who))
+  if (!apps) {
+    return offerRows(
+      person,
+      eid,
+      await offersIn(updatesDesk(env, dir), space, who),
+    )
+  }
   // Read again on every commit that may move it, so it starts none of them:
   // the page that draws the side does (manage.ts `warmRoster`).
   return appRows(person, eid, sideApps(await appsFor(dir, space, who)))

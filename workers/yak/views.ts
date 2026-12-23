@@ -728,7 +728,7 @@ let lastDays = new Map<
 >()
 
 /** Each app's views by people over the last day, for a space's Updates
- * (updates.ts),
+ * (@yaks/platform/updates-across),
  * held for {@link FRESH}; `null` where analytics are not switched on. */
 export let lastDay = (
   env: Env,

@@ -33,6 +33,11 @@ export let DAY = 'data-updates-day'
 export type Said = { visits?: string; friends?: string }
 
 /** The slot of `day`'s lines, holding what the page `said` of them. */
+/** How long a page waits on the day's lines beyond its other reads before it
+ * is drawn without them, for the browser to say once their rows answer: they
+ * are a curiosity, never worth a slow page. */
+export let DAY_WAIT: number = 500
+
 export let daySlot = (day: Day, said: Said = {}) =>
   h(
     'div',

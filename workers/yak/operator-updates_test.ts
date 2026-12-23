@@ -30,11 +30,11 @@ import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import {
   ARCHIVE_WAIT,
-  chatAt,
-  shownAnswer,
   updatesAnswer,
   updatesApply,
-} from './updates.ts'
+} from '@yaks/platform/updates-across'
+import { chatAt } from '@yaks/platform/views'
+import { shownAnswer, updatesDesk } from './updates.ts'
 import { clock } from './timing.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
@@ -341,11 +341,11 @@ test('the Updates page shows what needs the person, counts it in the side, and a
   assertEquals(mark(await page(updatesPage(p.env, space, who))), space.slug)
   assertEquals((await read(ada)).waiting, 1)
   let sent = await updatesAnswer(
+    updatesDesk(p.env),
     new Request('https://yaks.app' + talkPath('updates', 'club'), {
       method: 'POST',
       body: new URLSearchParams({ choose: 'ask', choice: 'Send', id: 'r1' }),
     }),
-    p.env,
     space,
     who,
   )
@@ -382,6 +382,7 @@ test('"Other" answers a question in the person\'s own words, which the Operator 
     'Your own answer…',
   )
   let sent = await updatesAnswer(
+    updatesDesk(p.env),
     new Request('https://yaks.app' + talkPath('updates', 'club'), {
       method: 'POST',
       body: new URLSearchParams({
@@ -390,7 +391,6 @@ test('"Other" answers a question in the person\'s own words, which the Operator 
         id: 'r2',
       }),
     }),
-    p.env,
     space,
     who,
   )
@@ -1046,11 +1046,11 @@ test('dismissing from every space’s Updates comes back there, and never off ya
     })
     let [u] = (await read(ada)).updates.filter((u) => u.words == back)
     let sent = await updatesAnswer(
+      updatesDesk(p.env),
       new Request('https://yaks.app' + talkPath('updates', 'club'), {
         method: 'POST',
         body: new URLSearchParams({ dismiss: u.eid, back }),
       }),
-      p.env,
       space,
       who,
     )
@@ -1148,12 +1148,11 @@ test('Updates shown in place are read, as opening their page reads them', async 
   assertEquals(await unread() > 0, true)
   let entity = { eid: crypto.randomUUID() }
   let seen = await updatesApply(
+    updatesDesk(p.env, directoryOf(p.env.STORE)),
     [{
       entity,
       inboxAction: { space: eid, kind: 'seen', target: eid, answer: '' },
     }],
-    p.env,
-    directoryOf(p.env.STORE),
     ada,
     undefined,
     clock(),
@@ -1168,6 +1167,7 @@ test("words sent from an update's card reach the Operator, and the card opens th
   )!
   let entity = { eid: crypto.randomUUID() }
   let sent = await updatesApply(
+    updatesDesk(p.env, directoryOf(p.env.STORE)),
     [{
       entity,
       inboxAction: {
@@ -1177,8 +1177,6 @@ test("words sent from an update's card reach the Operator, and the card opens th
         answer: 'See you Monday!',
       },
     }],
-    p.env,
-    directoryOf(p.env.STORE),
     ada,
     undefined,
     clock(),
