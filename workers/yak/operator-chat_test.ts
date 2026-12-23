@@ -907,9 +907,9 @@ test('a lost chat receipt preserves the message and newer typing', async () => {
     get: (name) => ({
       fetch: async (req: Request) => {
         let response = await service.binding.get(name).fetch(req)
-        if (new URL(req.url).pathname != '/operator/receive') return response
+        if (new URL(req.url).pathname != '/api/apply') return response
         if (++sends != 1) return response
-        assertEquals(response.status, 202)
+        assertEquals(response.status, 200)
         await response.body?.cancel()
         await writeDraft('New words', '', 3)
         lost.resolve()

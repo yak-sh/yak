@@ -1495,21 +1495,20 @@ let begun = async (
   if (site) await previewed(env, space, site)
   let request = crypto.randomUUID()
   let chat = hostUrl(env, chatPath(space.slug, request))
-  let { operatorDoor } = await import('./build-door.ts')
+  let { storeSend } = await import('./build-door.ts')
   let held = { person, role: 'owner' as const }
   let stepped = walk
     ? await steppedIn(env, space, held, walk).catch(failed)
     : null
-  await operatorDoor(env, space, held, 'receive', {
+  await storeSend(env, space, held, {
+    id: request,
     say: words,
     request: {
       channel: 'chat',
-      files: [],
       page: hostUrl(env, chatPath(space.slug)),
       ...site ? { rebuild: true } : {},
       ...stepped ? { stepped } : {},
     },
-    options: { id: request },
   })
   // A build by somebody signed in, whose box builds in their own space, is
   // no stranger's (funnel.ts `STEPS`). One by somebody the directory says is

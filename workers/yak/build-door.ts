@@ -430,15 +430,14 @@ export let forwarded = async (
   let say = String(form.get('say') ?? '').trim()
   let request = crypto.randomUUID()
   if (say) {
-    await operatorDoor(env, space, who, 'receive', {
+    await storeSend(env, space, who, {
+      id: request,
       say,
       request: {
         channel: 'chat',
-        files: [],
         page: url(env, managePath('new', space.slug)),
         new_app: true,
       },
-      options: { id: request },
     })
   }
   return new Response(null, {

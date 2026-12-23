@@ -21,6 +21,7 @@
 // words would reach the owners' Operator, so whatever a page may ask goes
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
+import { attachedOf } from '@yaks/platform/operator-files'
 import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
 import { derivedEid } from '@yaks/graph/identity'
 import { wholeObject } from '@yaks/blob'
@@ -268,18 +269,18 @@ let deliverRecord = async (
   }
   let thread = recordThread(space.eid, app.eid, actor.person!, item)
   let request = recordInput(thread, event ?? item)
-  let { operatorDoor } = await import('./build-door.ts')
-  await operatorDoor(env, space, actor, 'receive', {
+  let { storeSend } = await import('./build-door.ts')
+  await storeSend(env, space, actor, {
+    id: request,
     say,
+    files: files.map(attachedOf),
     request: {
       channel: PAGE,
       resume: thread,
-      files,
       app: app.slug,
       page,
       context: { ...context, record: item, event },
     },
-    options: { id: request },
   })
   return request
 }
@@ -400,21 +401,20 @@ export let send: Answer = async (
     )
   }
   let request = crypto.randomUUID()
-  let [{ operatorDoor }, author] = await Promise.all([
+  let [{ storeSend }, author] = await Promise.all([
     import('./build-door.ts'),
     authorOf(env, space, app),
   ])
-  await operatorDoor(env, space, who, 'receive', {
+  await storeSend(env, space, who, {
+    id: request,
     say,
     request: {
       channel: PAGE,
-      files: [],
       app: app.slug,
       page: req.headers.get('referer') || req.url,
       context,
       ...author ? { author } : {},
     },
-    options: { id: request },
   })
   return Response.json({
     request,

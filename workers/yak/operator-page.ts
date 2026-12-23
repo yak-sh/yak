@@ -58,7 +58,7 @@ import type { App, Panes, Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
 import { reachOf } from './operator-reach.ts'
 import { background, caught } from '@yaks/workerd/defects'
-import type { File as Kept } from '@yaks/platform/operator-files'
+import { attachedOf, type File as Kept } from '@yaks/platform/operator-files'
 import { reached } from '@yaks/workerd/hops'
 import {
   builderOf,
@@ -68,6 +68,7 @@ import {
   settingsAt,
   storeApply,
   storeQuery,
+  storeSend,
 } from './build-door.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -937,7 +938,8 @@ export let operatorAnswer = async (
     let zone = timeZone(req.headers.get(BROWSER_ZONE))
     // Whichever page it is sent from, it goes to the person's conversation.
     let sent = Date.now()
-    let received = await operatorDoor(env, space, who, 'receive', {
+    let [, ...spent] = await storeSend(env, space, who, {
+      id: request,
       // A domain typed on Domains is the person's request to connect it
       // (@yaks/platform/domain-pages `CONNECT`).
       say: form.has('connect_domain')
@@ -945,7 +947,6 @@ export let operatorAnswer = async (
         : String(form.get('say') ?? ''),
       request: {
         channel: 'chat',
-        files,
         page: page.href,
         ...thread ? { resume: thread } : {},
         ...SLUG.test(app) ? { app, ...pane ? { pane } : {} } : {},
@@ -954,10 +955,8 @@ export let operatorAnswer = async (
         // Sent from the New app screen (desk-pages.ts `asking`).
         ...form.has('new_app') ? { new_app: true } : {},
       },
-      options: {
-        id: request,
-        replyTo: replyReference(String(form.get('replyTo') ?? '')),
-      },
+      files: files.map(attachedOf),
+      replyTo: replyReference(String(form.get('replyTo') ?? '')),
       ...(form.has('draft')
         ? { draft: JSON.parse(String(form.get('draft'))) }
         : {}),
@@ -980,7 +979,12 @@ export let operatorAnswer = async (
         ).catch((e) => caught(e, { request: 'operator located' })),
       )
     }
-    if (panel || form.has('draft')) return Response.json(received)
+    if (panel || form.has('draft')) {
+      return Response.json({
+        request,
+        ...form.has('draft') ? { bundles: spent } : {},
+      })
+    }
     let to = thread && SLUG.test(app)
       ? aboutPath(space.slug, app, request)
       : chatPath(space.slug, request)
