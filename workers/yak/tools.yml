@@ -585,7 +585,7 @@ app_preview:
     age. Retry with the chosen ID as draft.
     When no current draft is open, the preview shows the released app at its
     own address with its live data and says so. Pass draft: null or
-    released: true to open the released app directly. To check a new release,
+    released: true to open the released app directly. A draft whose wrangler config binds d1_databases, r2_buckets, vectorize, durable_objects or migrations cannot be previewed as a draft: the refusal names the bindings it finds. Release it with app_deploy, then preview the release with released: true. To check a new release,
     wait for app_deploy to report success, then call app_preview in a separate
     step. During deployment the previous release may still serve. Released or
     discarded draft ids are closed. When no draft is open, an app_files write

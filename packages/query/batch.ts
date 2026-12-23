@@ -18,7 +18,7 @@ import {
   type Value,
 } from './ast.ts'
 import { map } from './map.ts'
-import { parse, type ParseOpts, tokens, valued } from './parse.ts'
+import { parse, type ParseOpts, QuerySyntax, tokens, valued } from './parse.ts'
 
 // A bundle opens with a clause. A line whose part opens with a word is a
 // search that holds a semicolon (`don't stop; now`), as it always was.
@@ -63,15 +63,24 @@ let SPINE = ['entity', 'eid']
 let variableIn = (v?: Value | null): string | undefined =>
   v?.kind == 'scalar' ? v.raw.match(/^\$([A-Za-z_]\w*)$/)?.[1] : undefined
 
-let misplaced = (name: string) =>
-  new SyntaxError(
-    `$${name} stands inside an alternative or a nested test. Write a ` +
-      `variable as a clause of its own, beside the group: $${name} (.a|.b)`,
+// A variable refused where it is written. The summary is fixed grammar
+// guidance, as a query's is; the message names the variable, the bundle it is
+// written in (`at`) and what is allowed there.
+let refusing = (summary: string, name: string, at: string, allowed: string) =>
+  new QuerySyntax(`$${name} in ${at}: ${allowed}`, summary)
+
+let misplaced = (name: string, at: string) =>
+  refusing(
+    'A variable stands inside an alternative or a nested test.',
+    name,
+    at,
+    'it stands inside an alternative or a nested test: write it as a clause ' +
+      `of its own, beside the group, as $${name} (.a|.b)`,
   )
 
 // One bundle with its variables lifted out. A property a variable reads must
 // hold a value, which is what is left of its clause.
-let lifted = (query: And): Joined => {
+let lifted = (query: And, at: string): Joined => {
   let slots: Slot[] = []
   let clauses = query.clauses.flatMap((c): Clause[] => {
     if (c.kind == 'var' && !c.value) {
@@ -84,16 +93,19 @@ let lifted = (query: And): Joined => {
         let inner = x.kind == 'var'
           ? x.name
           : x.kind == 'pred' && variableIn(x.value)
-        if (inner) throw misplaced(inner)
+        if (inner) throw misplaced(inner, at)
         return x
       })
       return [c]
     }
     if (c.op != '=') {
-      throw new SyntaxError(
-        `a variable joins on =, not ${c.op}: ${
+      throw refusing(
+        'A variable joins on =.',
+        name,
+        at,
+        `a variable joins on =, not ${c.op}: write .${
           c.path.join('.')
-        }${c.op}$${name}`,
+        }=$${name}`,
       )
     }
     slots.push({ name, path: c.path })
@@ -135,6 +147,10 @@ let reached = (parts: Joined[], from: Joined): Joined[] => {
  * written twice is an equality; written once it constrains nothing. A
  * directive shapes its own bundle's answer, after the join.
  *
+ * A variable refused here is a {@link QuerySyntax}: its summary is fixed
+ * grammar guidance, and its message names the variable, the bundle it is
+ * written in and what is allowed there.
+ *
  * ```ts
  * import { batch, parse } from '@yaks/query'
  * import { equal } from '@yaks/testing'
@@ -156,14 +172,16 @@ let reached = (parts: Joined[], from: Joined): Joined[] => {
  * ```
  */
 export let batch = (q: string | string[], opts: ParseOpts = {}): And[] => {
-  let asts = (typeof q == 'string' ? bundles(q) : q).map((b) => parse(b, opts))
+  let texts = typeof q == 'string' ? bundles(q) : q
+  let asts = texts.map((b) => parse(b, opts))
   // A line of one bundle is read as it always was, but for a `$name` of its
   // own, which no query could hold.
   if (
     asts.length == 1 &&
     !asts[0].clauses.some((c) => c.kind == 'var' && !c.value)
   ) return asts
-  let parts = asts.map(lifted)
+  let where = (i: number) => `bundle ${i + 1} of ${texts.length}, '${texts[i]}'`
+  let parts = asts.map((ast, i) => lifted(ast, where(i)))
   let said = parts.flatMap((p) => p.slots.map((s) => s.name))
   let shared = (s: Slot) => said.indexOf(s.name) != said.lastIndexOf(s.name)
   let chosen = (c: Clause) => chooses(c) && c.kind != 'var'
@@ -172,9 +190,12 @@ export let batch = (q: string | string[], opts: ParseOpts = {}): And[] => {
     if (!slots.length) {
       let [only] = part.slots
       if (only && !asts[i].clauses.some(chosen)) {
-        throw new SyntaxError(
-          `$${only.name} alone selects every entity: add a clause that ` +
-            'chooses some, or use the same name in another bundle',
+        throw refusing(
+          'A variable alone selects every entity.',
+          only.name,
+          where(i),
+          'it alone selects every entity: add a clause that chooses some, ' +
+            'or use the same name in another bundle',
         )
       }
       return part.query
