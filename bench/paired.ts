@@ -44,6 +44,7 @@ import {
   configured,
   exported,
   support,
+  unasked,
 } from './driver.ts'
 import { throughput } from './throughput.ts'
 import { combined, grouped, references } from './references.ts'
@@ -51,11 +52,13 @@ import { combined, grouped, references } from './references.ts'
 /** A suite's committed baseline and its collector over the code at `root`. */
 export let registered = (suite: string): {
   baseline: string
+  file: string
   collector: (root: string, names?: readonly string[]) => CollectedSuite
 } => {
   if (suite == 'throughput') {
     return {
       baseline: 'bench/throughput.baseline.json',
+      file: 'bench/apply_bench.ts',
       collector: (root, names) => throughput({ root, names }),
     }
   }
@@ -63,6 +66,7 @@ export let registered = (suite: string): {
   if (!entry) throw Error(`Unknown suite: ${suite}`)
   return {
     baseline: entry.baseline,
+    file: entry.file,
     collector: (root, names) => {
       let suite = entry.suite([], root, names)
       if (!names) return suite
@@ -135,6 +139,8 @@ export type Evidence = {
   comparisons: Comparison[]
   /** What kept the comparison from being made. */
   error?: string
+  /** The older code could not run today's bench. */
+  unrunnable?: boolean
 }
 
 /** What bench/paired.ts writes: the evidence, the runs it judged and the two
@@ -349,6 +355,32 @@ export let staged = async (
   }
   return evidence
 }
+
+/** A comparison against the banked reference or, where that code cannot run
+ * today's bench, against the code as it was when the bench last changed, which
+ * ran it then. A suite whose benches outgrew their reference is still judged,
+ * over a shorter reach. */
+export let reached = async (
+  measure: (reference?: string) => Promise<Judgement>,
+  changed: () => Promise<string>,
+): Promise<Judgement> => {
+  let evidence = await measure()
+  return (evidence.groups ?? [evidence]).some((group) => group.unrunnable)
+    ? await measure(await changed())
+    : evidence
+}
+
+/** The commit that last changed the suite's benches. */
+export let changed = async (root: string, suite: string): Promise<string> =>
+  text.decode(
+    await command(root, 'git', [
+      'log',
+      '-1',
+      '--format=%H',
+      '--',
+      registered(suite).file,
+    ]),
+  ).trim()
 
 /** The bracket keeps code selection and cleanup independent of the host clock. */
 export let bracket = async <T>(
@@ -580,7 +612,8 @@ let captureDriver = async (root: string): Promise<Driver> => {
         '--exclude-standard',
       ]),
     ).trim().split('\n').filter((file) =>
-      file.endsWith('_bench.ts') || support(file)
+      file.endsWith('_bench.ts') || file.endsWith('.baseline.json') ||
+      support(file)
     )
     for (let file of files) await copy(`${root}/${file}`, `${target}/${file}`)
     let read = (file: string) => {
@@ -695,6 +728,25 @@ let collectAt = async (
       for (let file of driver.files) {
         await copy(`${driver.root}/${file}`, `${target}/${file}`)
       }
+      if (
+        await Deno.stat(`${target}/pnpm-workspace.yaml`).then(
+          () => false,
+          () => true,
+        )
+      ) {
+        for (
+          let file of ['packages/benchmark/package.json', ...driver.files]
+            .filter((file) => file.endsWith('/package.json'))
+        ) {
+          let manifest = JSON.parse(
+            await Deno.readTextFile(`${target}/${file}`),
+          )
+          await Deno.writeTextFile(
+            `${target}/${file}`,
+            JSON.stringify(unasked(manifest)),
+          )
+        }
+      }
       // The modules the driver reaches that this revision predates travel
       // with it, beside the revision's own tree rather than over it.
       let config = JSON.parse(await Deno.readTextFile(`${target}/deno.json`))
@@ -805,6 +857,7 @@ let collectAt = async (
       slower: [],
       comparisons: [],
       error: error.message,
+      unrunnable: true,
       reference,
       revision,
     }
@@ -826,14 +879,19 @@ if (import.meta.main) {
   let evidence: Judgement
   try {
     let root = new URL('..', import.meta.url).pathname
-    evidence = await staged((rounds, names, current) =>
-      collect(suite, root, {
-        reference: flag('reference'),
-        current: current ?? flag('current'),
-        rounds,
-        names,
-      })
-    )
+    evidence = await staged((rounds, names, current) => {
+      let against = (reference?: string) =>
+        collect(suite, root, {
+          reference,
+          current: current ?? flag('current'),
+          rounds,
+          names,
+        })
+      let asked = flag('reference')
+      return asked
+        ? against(asked)
+        : reached(against, () => changed(root, suite))
+    })
   } catch (error) {
     // The current code's bench failed, or the judge itself did.
     evidence = {

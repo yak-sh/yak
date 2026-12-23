@@ -441,10 +441,11 @@ thirty rounds are enough to call one slower. The figure is CPU time in every
 suite (@yaks/benchmark `stopwatch`); missing CPU never falls back to wall time.
 Collectors include CPU from long-lived processes through external counters or
 server reports. A bench with no CPU readings makes the comparison inconclusive.
-So does older code that cannot run today's driver; a failure of the current
-code's bench is a failure. The comparison banks nothing. The monitor reports a
-slowdown only after every reference group completes under the same collection
-contract.
+Where the banked reference cannot run today's bench, the comparison is against
+the commit that last changed the bench; if that cannot run it either, it is
+inconclusive; a failure of the current code's bench is a failure. The comparison
+banks nothing. The monitor reports a slowdown only after every reference group
+completes under the same collection contract.
 
 To inspect one directly while holding the shared measurement lock:
 

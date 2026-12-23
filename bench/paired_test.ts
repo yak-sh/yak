@@ -7,6 +7,7 @@ import {
   compare,
   type Judgement,
   linkDependencies,
+  reached,
   staged,
   STAGES,
   WORST,
@@ -335,6 +336,23 @@ test('a resumed group remeasures insufficient CPU observations', async () => {
   }, { resume: saved })
   equal(called, 1)
   equal(resumed.verdict, 'same')
+})
+
+test('a reference that cannot run the bench gives way to the last change to it', async () => {
+  let asked: (string | undefined)[] = []
+  let answer = (unrunnable: boolean): Judgement => ({
+    verdict: 'inconclusive',
+    slower: [],
+    comparisons: [],
+    unrunnable,
+  })
+  for (let old of [true, false]) {
+    await reached((reference) => {
+      asked.push(reference)
+      return Promise.resolve(answer(old && !reference))
+    }, () => Promise.resolve('changed'))
+  }
+  equal(asked, [undefined, 'changed', undefined])
 })
 
 // pnpm keeps a package's own dependencies beside it, so a copy of an older

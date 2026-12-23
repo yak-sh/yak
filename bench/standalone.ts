@@ -25,6 +25,8 @@ let measured = (
 
 export type Registration = {
   baseline: string
+  /** The file holding the suite's benches. */
+  file: string
   /** The suite, measuring the code checked out at `root`, this checkout's by
    * default: bench/paired.ts measures an older revision's beside it. */
   suite: (
@@ -45,6 +47,7 @@ let registration = (
   deno: boolean,
 ): Registration => ({
   baseline: `bench/${name}.baseline.json`,
+  file,
   suite: (args = [], root, selected) => {
     let worker = collector(
       deno ? denoWorker(file) : ['bench/standalone-worker.ts', file, ...args],

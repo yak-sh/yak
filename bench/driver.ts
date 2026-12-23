@@ -48,10 +48,23 @@ export let configured = (
 /** Where a revision keeps the driver's copies of the modules it lacks. */
 export let CARRIED = '.carried'
 
-/** The specifiers a module's source imports or re-exports. */
+/** The specifiers a module's source imports or re-exports when it runs: a
+ * type-only statement is erased, so it asks nothing of the revision.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { imported } from './driver.ts'
+ *
+ * equal(imported("import type { A } from './a.ts'\\nimport b from './b.ts'"), [
+ *   './b.ts',
+ * ])
+ * ```
+ */
 export let imported = (source: string): string[] =>
-  [...source.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]
-    .map((match) => match[1])
+  [
+    ...source.replace(/^(?:import|export) type\b[^'"]*['"][^'"]*['"]/gm, '')
+      .matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g),
+  ].map((match) => match[1])
 
 type Manifest = { name?: string; exports?: string | Record<string, string> }
 
@@ -107,6 +120,14 @@ export let boundaries = (
       return files ? [[specifier, files]] : []
     }).sort(),
   )
+}
+
+/** A manifest without the packages it asks for. A revision that predates npm
+ * manifests resolves by its import map alone, and the driver's manifests would
+ * have it fetch releases nobody published. */
+export let unasked = (manifest: Record<string, unknown>) => {
+  let { dependencies: _, devDependencies: __, ...rest } = manifest
+  return rest
 }
 
 /** The import map entries pointing each boundary a revision does not export
