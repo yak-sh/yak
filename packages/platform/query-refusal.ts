@@ -420,7 +420,7 @@ export let queryRefusal = async (
   if (word == 'face_index_batch') {
     return explain(
       'Read .face_index_batch in the same app where face_index_photos queued the batch. ' +
-        'Use graph_show with the batch eid from that call to see scheduling progress. ' +
+        'Read the batch eid from that call to see scheduling progress. ' +
         'Query .face_index_request.batch=<batch-eid> ?completed ?failed to see individual photo jobs.',
     )
   }
@@ -510,21 +510,21 @@ export let queryRefusal = async (
   if (word == 'app') {
     return explain(
       'This space has no component named app. To list the space’s apps, call ' +
-        `${appList(space)}. graph_schema lists the components and ` +
+        `${appList(space)}. The schema lists the components and ` +
         'properties you can query.',
     )
   }
   if (word == 'is' && testsPresence(line, word)) {
     return explain(
-      '.is names no component or kind in this graph. Call graph_schema to ' +
+      '.is names no component or kind in this graph. Read the schema to ' +
         'list its components and kinds. Filter by the kind name, for example ' +
         '.recipe if the schema lists recipe.',
     )
   }
   if (word == 'id' || /^\.id is a property, not a component/.test(message)) {
     return explain(
-      'To find an entity by its id, use id=<eid> in graph_query or call ' +
-        'graph_show with ids: ["<eid>"]. Call graph_schema() for the declared ' +
+      'To find an entity by its id, query .entity.eid=<eid> or read it by id. ' +
+        'The schema lists the declared ' +
         `components and properties. ${message}`,
     )
   }

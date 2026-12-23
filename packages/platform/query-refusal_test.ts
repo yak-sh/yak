@@ -25,3 +25,16 @@ test('asking the directory for .chat_account names the stores that hold it', asy
   equal(advice?.message.includes('app: "<space slug>/<app slug>"'), true)
   equal(advice?.message.includes('self: true'), true)
 })
+
+test('query advice describes reads without a transport-specific tool name', async () => {
+  for (let word of ['face_index_batch', 'is', 'id', 'app']) {
+    let advice = await queryRefusal(
+      new Error(`unknown prop: .${word}`),
+      `.${word}`,
+      'acme/recipes',
+    )
+    equal(advice?.message.includes('graph_show'), false)
+    equal(advice?.message.includes('graph_schema'), false)
+    equal(advice?.message.includes('graph_query'), false)
+  }
+})
