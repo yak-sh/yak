@@ -213,7 +213,11 @@ export let accepted = async (
   let scan = found ?? await finds(a, id)
   if (!scan.length) return []
   let said = await post(a, records(id, '/scan/review'), {
-    accepts: scan.map(writable),
+    // Unproxied: the zone answers what the domain's old DNS answered.
+    accepts: scan.map((r) => ({
+      ...writable(r),
+      ...['A', 'AAAA', 'CNAME'].includes(r.type) ? { proxied: false } : {},
+    })),
   }) as { accepts?: Listed[] } | null
   return said?.accepts ?? []
 }

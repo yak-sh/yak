@@ -1402,7 +1402,9 @@ domain_connect:
     keeps working. Check with domain_status until it is live, and set a wake
     to look again if they stop partway.
     Once the switch is seen, yaks.app writes the site and mail records itself:
-    www.<domain> serves the place and the bare domain sends visitors to it.
+    www.<domain> serves the place and the bare domain sends visitors to it, or
+    the other way round where the old site did that. The old site stays up
+    until both names have certificates.
     Calling it again is safe and answers where things stand. A setup left
     waiting 25 days is put away and the owners are told; connecting again
     remakes it. Use domain_attach only when the person wants to keep managing

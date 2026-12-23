@@ -158,6 +158,13 @@ export let reachable = (env: Env) => {
  * from. */
 export let customOf = (env: Env, host: string) => custom(zone(env), host)
 
+/** `host`'s custom hostname with its certificate validated by TXT, which is
+ * issued while the name still shows another site, or null. */
+export let byTxt = async (env: Env, host: string) => {
+  let found = await customOf(env, host)
+  return found && await validatedBy(zone(env), found, 'txt')
+}
+
 /** Ask Cloudflare for the hostname `host`. */
 export let provision = (env: Env, host: string) => provisioned(zone(env), host)
 

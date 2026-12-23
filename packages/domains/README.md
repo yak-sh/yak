@@ -371,25 +371,31 @@ fills.
 - `lacking(live, zone, domain)`: the live records the zone does not hold,
   compared as DNS compares them (names by `plain`, TXT without its quotes). The
   addresses and alias at the bare name and `www` are left out, because the site
-  moves to yaks.app.
+  moves to yaks.app; `connected` carries those across itself.
 - `stands({ zone, live, lacking, dnssec, host })`: `prepare`, `dnssec`,
   `switch`, `finishing`, `live` or `held`. `live` is the nameservers DNS answers
   now, and `host` whether the site answers at the domain.
 - `said(stands, { domain, registrar })`: that as one sentence for a person.
 - `connected(ports, { name, space, eid? })`: the whole prepare step: find or
   make the zone, write `domain_zone` (on `eid`, the domain's own row, where
-  there is one), scan, survey, and write what is lacking. It answers
-  `{ stands,
-  nameservers, registrar, email, lacking }`, `lacking` being what
-  the zone could not be given. A second run makes and writes nothing. A domain
-  another space connected is refused. No zone is removed to make room: where the
-  account takes no more, `Full` is thrown, and which zone makes way is a
-  person's to decide.
+  there is one), scan, survey, and write what is lacking. While the zone is
+  pending it copies the addresses and alias at the bare name and `www` too,
+  unproxied, so the old site still answers after the nameservers change. It
+  answers `{ stands,
+  nameservers, registrar, email, lacking }`, `lacking`
+  being what the zone could not be given. A second run makes and writes nothing.
+  A domain another space connected is refused. No zone is removed to make room:
+  where the account takes no more, `Full` is thrown, and which zone makes way is
+  a person's to decide.
 
 - `settled(ports, {name, space}, zone, records)`: once the zone is active,
-  attach each hostname the domain has, take the addresses it answered before out
-  of the zone and write its own records. A hostname whose CNAME already points
-  at `ports.origin` is left alone.
+  attach each hostname the domain has and write its proofs. While either name
+  still shows the old site, neither moves until both would serve over HTTPS at
+  once, since one can be an alias of the other; their certificates are validated
+  by TXT meanwhile. Then the name that serves moves before the one that sends to
+  it: the old records come out of the zone and our CNAME goes in, the old ones
+  going back if that write fails. A domain that shows nothing moves at once. A
+  hostname whose CNAME already points at `ports.origin` is left alone.
 - `checked(ports, {name, space})`: a look at a connected domain, which
   `domain_status` reads out: `stands` and `said`, the nameservers to set and the
   ones `seen`, whether `https://<domain>/` and `https://www.<domain>/` answer,
@@ -405,10 +411,12 @@ fills.
   (`dropped`). Either way, hostnames still pending that nobody was asked to
   prove are deleted with it; any other stays, and the note names it.
 - `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
-  rows `planned` gives: `www.<domain>` serving and the bare name sending to it.
-  Where the account takes no more zones, the caller is told so and the host's
-  tracker hears. `domain_detach` of a connected domain takes `domain_zone` off
-  and leaves the zone until the hostname is purged.
+  rows: `www.<domain>` serving and the bare name sending to it, or the other way
+  round where `https://www.<domain>/` redirects to the bare name today, since a
+  browser that kept that redirect would loop. Where the account takes no more
+  zones, the caller is told so and the host's tracker hears. `domain_detach` of
+  a connected domain takes `domain_zone` off and leaves the zone until the
+  hostname is purged.
 
 ```ts
 import { lacking, said, stands } from '@yaks/domains/zone'

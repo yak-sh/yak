@@ -82,6 +82,27 @@ await agent.tool('domain_connect', { space: slug, hostname: idle })
 let again = (await k.dir.hosts({ eid: eids[slug] }))
   .filter((h) => h.name.endsWith(idle)).map((h) => h.name).sort()
 
+// A domain whose old host sends www to the bare name.
+let naked = `${unique('naked')}.com`
+await dnsNs(k, naked, 'dns1.registrar-servers.com.')
+let fetched = env.SITE_FETCH
+env.SITE_FETCH = ((url: string) =>
+  Promise.resolve(
+    url == `https://www.${naked}/`
+      ? Response.redirect(`https://${naked}/`, 301)
+      : new Response('their old site'),
+  )) as typeof fetch
+let told = await agent.tool('domain_connect', { space: slug, hostname: naked })
+env.SITE_FETCH = fetched
+let sent = (await k.dir.hosts({ eid: eids[slug] }))
+  .filter((h) => h.name.endsWith(naked)).map((h) => [h.name, h.to ?? null])
+  .sort()
+
+test('a domain whose old site sends www to the bare name keeps that direction', () => {
+  equal(sent, [[naked, null], [`www.${naked}`, naked]])
+  ok(told.includes(`${naked} will serve it and www.${naked} will send`), told)
+})
+
 test('connecting a domain answers its registrar and nameservers, and copies its mail', () => {
   ok(connect.includes('Registrar: namecheap, inc.'), connect)
   ok(

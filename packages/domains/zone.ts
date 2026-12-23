@@ -321,6 +321,12 @@ export type Connected = {
   lacking: Rec[]
 }
 
+let SITE = ['A', 'AAAA', 'CNAME']
+
+// Whether `records` hold anything a visitor to `name` reaches.
+let sited = (records: Rec[], name: string): boolean =>
+  records.some((r) => SITE.includes(r.type) && plain(r.name) == name)
+
 /** Prepare `name` for its nameservers to be switched: make its zone where the
  * account has none, write `domain_zone` (on `eid`, the domain's own row, where
  * there is one), have the provider scan, and write the live records the zone
@@ -361,9 +367,18 @@ export let connected = async (
     }])
   }
   if (!had) await p.zones.scan(zone.id)
-  let missing = lacking(survey.records, await p.zones.list(zone.id), domain)
-  if (missing.length) {
-    await p.zones.write(zone.id, missing)
+  let held = await p.zones.list(zone.id)
+  let missing = lacking(survey.records, held, domain)
+  // The old site's records too, unproxied: from the switch until ours is
+  // ready ({@link settled}) both names answer as they did.
+  let old = zone.active ? [] : survey.records
+    .filter((r) =>
+      SITE.includes(r.type) && [domain, `www.${domain}`].includes(r.name) &&
+      !sited(held, r.name)
+    )
+    .map((r) => ({ ...r, proxied: false }))
+  if (missing.length || old.length) {
+    await p.zones.write(zone.id, [...missing, ...old])
     missing = lacking(survey.records, await p.zones.list(zone.id), domain)
   }
   return {
@@ -388,6 +403,8 @@ export type Served = {
   eid: string
   name: string
   serves?: string | null
+  /** the name it sends its visitors to */
+  to?: string | null
   stage?: string | null
   verification?: { value?: string } | null
   verified?: unknown
@@ -399,25 +416,32 @@ export type SettlePorts = ZonePorts & {
   origin: string
   /** the live hostnames the host keeps at a domain and its `www` */
   hosts: (domain: string) => Promise<Served[]>
-  /** attach a hostname to the place it serves, as a bought one is, and answer
-   * the records its DNS needs */
+  /** attach a hostname to the place it serves and answer the records its DNS
+   * needs now: its proofs, mail and the site record at `origin`. While the
+   * domain still `showing`s its old site, its certificate is validated ahead
+   * of the move, and the site record is answered only once it would serve over
+   * HTTPS at once */
   attach: (
     name: string,
     serves: string | undefined,
     space: string,
+    showing: boolean,
   ) => Promise<Rec[]>
   /** whether a site answers at a URL */
   answers: (url: string) => Promise<boolean>
+  /** where a URL redirects, or null where it does not or gives no answer */
+  sends: (url: string) => Promise<string | null>
 }
 
-let SITE = ['A', 'AAAA', 'CNAME']
-
 /** Put a connected domain's site on its zone, once the zone is active: each
- * hostname the domain has is attached, the addresses its name answered before
- * are taken out of the zone, and its own records written. `records` is what
- * the zone holds. A hostname whose site record already points at the origin is
- * left alone, so run again it does nothing. Answers whether every hostname is
- * in place. */
+ * hostname the domain has is attached and its proofs written, which changes
+ * nothing a visitor sees. While any of them still shows its old site, none
+ * moves until all would serve over HTTPS at once, since one can be an alias of
+ * the other; then the name that serves moves before the one that sends to it.
+ * A domain that shows nothing moves at once. `records` is what the zone holds. A
+ * hostname whose site record already points at the origin is left alone, so
+ * run again it goes on from where it was. Answers whether every hostname is in
+ * place. */
 export let settled = async (
   p: SettlePorts,
   { name, space }: { name: string; space: string },
@@ -425,19 +449,32 @@ export let settled = async (
   records: Rec[],
 ): Promise<boolean> => {
   let hosts = (await p.hosts(plain(name))).filter((h) => h.serves)
+    .sort((a, b) => Number(!!a.to) - Number(!!b.to))
   let ours = (r: Rec, host: string) =>
     r.type == 'CNAME' && plain(r.name) == host &&
     plain(r.content) == plain(p.origin)
+  let old = (host: string) =>
+    records.filter((r) =>
+      SITE.includes(r.type) && plain(r.name) == host && !ours(r, host)
+    )
+  let showing = hosts.some((h) => old(h.name).length)
+  let asked: { host: string; site?: Rec; old: Rec[] }[] = []
   for (let h of hosts) {
     if (records.some((r) => ours(r, h.name))) continue
-    let needed = await p.attach(h.name, h.serves ?? undefined, space)
-    await p.zones.unwrite(
-      zone.id,
-      records.filter((r) =>
-        SITE.includes(r.type) && plain(r.name) == h.name && !ours(r, h.name)
-      ),
-    )
-    await p.zones.write(zone.id, needed)
+    let needed = await p.attach(h.name, h.serves ?? undefined, space, showing)
+    let proofs = needed.filter((r) => !ours(r, h.name))
+    if (proofs.length) await p.zones.write(zone.id, proofs)
+    let site = needed.find((r) => ours(r, h.name))
+    asked.push({ host: h.name, site, old: old(h.name) })
+  }
+  if (asked.some((a) => !a.site)) return false
+  for (let { site, old } of asked) {
+    await p.zones.unwrite(zone.id, old)
+    // A name left with no record answers nobody, so the old ones go back.
+    await p.zones.write(zone.id, [site!]).catch(async (e) => {
+      await p.zones.write(zone.id, old.map((r) => ({ ...r, proxied: false })))
+      throw e
+    })
   }
   return hosts.length > 0
 }

@@ -441,7 +441,9 @@ export let connectedText = (
   domain: string,
   where: string,
   c: Connected & { dnssec?: boolean },
+  serving: string = `www.${domain}`,
 ): string => {
+  let sending = serving == domain ? `www.${domain}` : domain
   let at = c.registrar ? ` at ${c.registrar}` : ''
   if (c.stands == 'held') {
     return `${sentence(said('held', { domain }))} Ask that company, often ` +
@@ -450,9 +452,9 @@ export let connectedText = (
   }
   let switched = c.stands == 'finishing' || c.stands == 'live'
   return [
-    `${domain} is ready. It will open ${where}: www.${domain} will serve it ` +
-    `and ${domain} will send its visitors there. Nothing changes for its ` +
-    'visitors or its mail until the nameservers change.',
+    `${domain} is ready. It will open ${where}: ${serving} will serve it ` +
+    `and ${sending} will send its visitors there. Its mail does not change, ` +
+    'and its old site stays up until ours is ready to take its place.',
     c.registrar
       ? `Registrar: ${c.registrar}.`
       : `Registrar: not known. Ask where ${domain} was bought.`,
@@ -584,6 +586,7 @@ export let domainTools = <
         }
         p.reachable()
         let eid = held[1]?.eid ?? mint()
+        let serving = www
         let c = await connected(
           { ...p.connecting, zones: p.zones, resolve: p.resolve },
           { name: domain, space: space.eid, eid },
@@ -616,9 +619,24 @@ export let domainTools = <
             ...had?.trashed ? { trashed: null } : {},
             ...name == domain && !had?.mail ? { mail_domain: mail } : {},
           })
-          await p.apply([row(www, null, held[0]), row(domain, www, held[1])])
+          // A domain that sends www to the bare name keeps that direction:
+          // browsers remember the redirect, so the other one would loop.
+          let base = `https://${www}/`
+          let sent = await p.connecting.sends(base)
+          let bare = held[0]?.to == domain ||
+            !!sent && URL.canParse(sent, base) &&
+              new URL(sent, base).hostname == domain
+          serving = bare ? domain : www
+          await p.apply(
+            bare
+              ? [row(domain, null, held[1]), row(www, domain, held[0])]
+              : [row(www, null, held[0]), row(domain, www, held[1])],
+          )
         }
-        return { text: connectedText(domain, place(space, app), c), space }
+        return {
+          text: connectedText(domain, place(space, app), c, serving),
+          space,
+        }
       },
     },
     {

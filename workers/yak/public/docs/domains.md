@@ -124,8 +124,10 @@ and answers:
 Calling it again is safe. It makes nothing twice and answers where the domain
 stands.
 
-Once the nameservers have switched, `www.<domain>` serves the space or app and
-the bare domain sends its visitors there.
+Once the nameservers have switched, the old site stays up until both names have
+certificates. Then `www.<domain>` serves the space or app and the bare domain
+sends its visitors there, or the other way round where the old site sent `www`
+to the bare domain.
 
 ### DNSSEC is turned off first
 

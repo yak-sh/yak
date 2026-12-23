@@ -288,11 +288,20 @@ let domainRoute = async (req: Request, env: Env, host: string) => {
     // Provisioning just changed. Route using the committed attachment.
     domain = await dir.domain(host)
   }
-  if (domain?.target && domain.host.to) {
+  // A browser keeps a permanent redirect, so a name is sent on only once the
+  // one it goes to serves. Until then it shows the place itself.
+  let next = domain?.target && domain.host.to
+    ? await dir.domain(domain.host.to)
+    : null
+  if (
+    next?.target && !next.host.trashed &&
+    (ready({ ...next.target, host: next.host }) ||
+      !await settling(env, next.host.name, next.host))
+  ) {
     let url = new URL(req.url)
     return apps.moved(
       req,
-      `https://${domain.host.to}${url.pathname}${url.search}`,
+      `https://${next.host.name}${url.pathname}${url.search}`,
     )
   }
   return domain?.target ?? null

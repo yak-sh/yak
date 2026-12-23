@@ -23,7 +23,9 @@ import type { MailDomain } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { stamp } from './directory.ts'
 import { meta } from './speaks.ts'
+import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
 import {
+  byTxt,
   customOf,
   lookup,
   provision,
@@ -130,6 +132,47 @@ export let attachOwned =
     ]
   }
 
+// While a connected domain still shows its old site, a name is pointed here
+// only once its certificate is issued (@yaks/domains/zone `settled`), so it is
+// validated by TXT. A domain that shows nothing is pointed here at once, and
+// validated over HTTP, which needs no record we could miss writing.
+let attachMoving = (env: Env, graph: Graph) =>
+async (
+  name: string,
+  serves: string | undefined,
+  space: string,
+  showing: boolean,
+) => {
+  let needed = await attachOwned(env, graph)(name, serves, space)
+  if (!showing) return needed
+  let custom = await byTxt(env, name)
+  return [
+    ...needed.filter((r) =>
+      r.type != 'CNAME' || r.name != name || certified(custom)
+    ),
+    // A type in capitals, as a zone lists it.
+    ...certificateRecords(custom).map((r): Rec => ({
+      type: r.type.toUpperCase(),
+      name: r.name,
+      content: r.value,
+    })),
+  ]
+}
+
+// What one look at a URL gets, its redirect unfollowed, or null for none.
+let got = async (env: Env, url: string) => {
+  try {
+    let r = await (env.SITE_FETCH ?? fetch)(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    await r.body?.cancel()
+    return r
+  } catch {
+    return null
+  }
+}
+
 /** What looking after a connected domain reaches here, beside its zones and
  * DNS: the graph, the origin a site record points at, the hostnames at a
  * domain, attaching one, and whether a site answers. */
@@ -150,6 +193,7 @@ export let connecting = (
         let h = b.hostname as {
           name: string
           serves?: unknown
+          to?: string | null
           stage?: string | null
           verification?: { value?: string } | null
         }
@@ -157,23 +201,19 @@ export let connecting = (
           eid: b.entity.eid,
           name: h.name,
           serves: idOf(h.serves) ?? null,
+          to: h.to ?? null,
           stage: h.stage,
           verification: h.verification,
           verified: b.verified,
         }
       }),
-  attach: attachOwned(env, graph),
-  answers: async (url) => {
-    try {
-      let r = await (env.SITE_FETCH ?? fetch)(url, {
-        redirect: 'manual',
-        signal: AbortSignal.timeout(5000),
-      })
-      await r.body?.cancel()
-      return r.status < 500
-    } catch {
-      return false
-    }
+  attach: attachMoving(env, graph),
+  answers: async (url) => ((await got(env, url))?.status ?? 500) < 500,
+  sends: async (url) => {
+    let r = await got(env, url)
+    return r && r.status >= 300 && r.status < 400
+      ? r.headers.get('location')
+      : null
   },
 })
 

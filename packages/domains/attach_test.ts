@@ -177,6 +177,7 @@ let opened = (
         ])
       },
       answers: (url) => Promise.resolve(world.up.has(url)),
+      sends: () => Promise.resolve(null),
     },
     caught: () => {},
     renewal: '',

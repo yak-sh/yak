@@ -327,6 +327,7 @@ let connect = (
         read: () => Promise.resolve([]),
         apply: () => Promise.resolve(),
       },
+      sends: () => Promise.resolve(null),
     },
     caught,
   } as unknown as Opened<Named, Named, null>

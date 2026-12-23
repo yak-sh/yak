@@ -11,6 +11,7 @@ import {
   nextStep,
   said,
   type Served,
+  settled,
   type Standing,
   stands,
   surveyed,
@@ -269,11 +270,18 @@ let again = await connected(w.p, { name: 'ada.com', space: 'space-a' })
 
 test('a domain with mail at another host keeps its MX, SPF and DKIM', () => {
   equal(lacking(mail, w.zones.get('ada.com')!.records, 'ada.com'), [])
+})
+
+test('the zone holds the old site until ours can take its place', () => {
   equal(
-    w.zones.get('ada.com')!.records.some((r) =>
-      r.type == 'A' || r.name == 'www.ada.com'
-    ),
-    false,
+    w.zones.get('ada.com')!.records
+      .filter((r) => ['ada.com', 'www.ada.com'].includes(r.name))
+      .filter((r) => ['A', 'CNAME'].includes(r.type))
+      .map((r) => `${r.type} ${r.name} ${r.content} ${r.proxied}`),
+    [
+      'A ada.com 203.0.113.7 false',
+      'CNAME www.ada.com sites.example.net false',
+    ],
   )
 })
 
@@ -281,7 +289,7 @@ test('preparing makes the zone, scans and writes what it lacks', () => {
   equal(after, [
     'make ada.com',
     'scan ada.com',
-    'write ada.com _dmarc.ada.com google._domainkey.ada.com s1._domainkey.ada.com',
+    'write ada.com _dmarc.ada.com google._domainkey.ada.com s1._domainkey.ada.com ada.com www.ada.com',
   ])
   equal(first, {
     stands: 'switch',
@@ -368,6 +376,7 @@ let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
           { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
         ]),
       answers: () => Promise.resolve(false),
+      sends: () => Promise.resolve(null),
       tell: (space: string, note: { subject: string; body: string }) => {
         notes.push(note.body)
         return Promise.resolve(void told.push(`${space}: ${note.subject}`))
@@ -453,4 +462,107 @@ test('an active zone has its site written with nobody looking', async () => {
     'write www.ada.com',
   ])
   equal(k.told, [])
+})
+
+// The switch, step by step, for a domain whose old host sends www to the bare
+// name and has www as an alias of it. What a visitor to a name gets is read off
+// the zone: the old site, ours, a certificate error, or nothing.
+let switching = async () => {
+  let origin = 'origin.saas.yaks.app'
+  let certified = new Set<string>()
+  let held: Rec[] = [
+    { type: 'A', name: 'ada.com', content: '203.0.113.7' },
+    { type: 'CNAME', name: 'www.ada.com', content: 'ada.com' },
+  ]
+  let gets = (name: string, asked = name): string => {
+    let at = held.find((r) => r.name == name && ['A', 'CNAME'].includes(r.type))
+    if (!at) return 'nothing'
+    if (at.type == 'A') return 'old'
+    if (at.content != origin) return gets(at.content, asked)
+    return certified.has(asked) ? 'ours' : 'certificate error'
+  }
+  let steps: string[] = []
+  let look = () => steps.push(`${gets('ada.com')} | ${gets('www.ada.com')}`)
+  let k = keeping({ ...zone, active: true }, { to: 'ada.com' })
+  let p = {
+    ...k.p,
+    zones: {
+      ...k.p.zones,
+      unwrite: (_id: string, gone: Rec[]) => {
+        held = held.filter((r) => !gone.includes(r))
+        return Promise.resolve()
+      },
+      // Each site record written is a step a visitor can see.
+      write: (_id: string, records: Rec[]) => {
+        for (let r of records) {
+          held.push(r)
+          if (r.content == origin) look()
+        }
+        return Promise.resolve()
+      },
+    },
+    attach: (name: string, _: unknown, __: unknown, showing: boolean) =>
+      Promise.resolve(
+        !showing || certified.has(name)
+          ? [{ type: 'CNAME', name, content: origin }]
+          : [{ type: 'TXT', name: `_acme-challenge.${name}`, content: 'x' }],
+      ),
+  }
+  let run = () =>
+    settled(p, { name: 'ada.com', space: 'space-a' }, zone, [...held])
+  let placed: boolean[] = []
+  for (let name of [undefined, 'ada.com', 'www.ada.com']) {
+    if (name) certified.add(name)
+    placed.push(await run())
+    look()
+  }
+  return { placed, steps }
+}
+let walked = await switching()
+
+test('neither name leaves the old site until both have certificates', () => {
+  equal(walked.placed, [false, false, true])
+  equal(walked.steps.slice(0, 2), ['old | old', 'old | old'])
+})
+
+test('the name that serves moves first, and no step shows an error', () => {
+  // www is an alias of the bare name, so it follows it until its own record.
+  equal(walked.steps.slice(2), ['ours | ours', 'ours | ours', 'ours | ours'])
+})
+
+// The same domain with nothing at either name: there is no old site to keep up,
+// so both are written at once, with no certificate waited for.
+let bare = async () => {
+  let k = keeping({ ...zone, active: true }, { to: 'ada.com' })
+  let asked: boolean[] = []
+  let written: string[] = []
+  let placed = await settled(
+    {
+      ...k.p,
+      zones: {
+        ...k.p.zones,
+        write: (_id: string, records: Rec[]) =>
+          Promise.resolve(void written.push(...records.map((r) => r.name))),
+      },
+      attach: (name, _, __, showing) => {
+        asked.push(showing)
+        return Promise.resolve([
+          { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
+        ])
+      },
+    },
+    { name: 'ada.com', space: 'space-a' },
+    zone,
+    [],
+  )
+  return { placed, asked, written }
+}
+let fresh = await bare()
+
+test('a domain that shows nothing moves at once', () => {
+  equal(fresh, {
+    placed: true,
+    asked: [false, false],
+    written: ['ada.com', 'www.ada.com'],
+  })
 })
