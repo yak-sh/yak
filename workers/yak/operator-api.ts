@@ -160,7 +160,10 @@ export let operatorApi = (
     read: async (asked, read) => {
       let space = await spaceOf(store)
       if (!read?.person || !space || settingsSpace(asked) != space) return []
-      let { personaFor, settingsIn } = await import('./operator-persona.ts')
+      let [{ personaFor }, { settingsIn }] = await Promise.all([
+        import('@yaks/platform/operator-model'),
+        import('./operator-persona.ts'),
+      ])
       persona = personaFor(space)
       let settings = choices
         ? await choices(space)

@@ -27,7 +27,11 @@ import { startingContext } from '@yaks/platform/operator-start'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
-import { inputBody, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
+import {
+  inputBody,
+  SYSTEM_CHANNELS,
+  UNASKED,
+} from '@yaks/platform/operator-source'
 import { chatFork } from './operator-chat.ts'
 import { questionNotice } from './operator-helpers.ts'
 import {
@@ -93,25 +97,18 @@ import {
   modelResults,
   onward,
   type Price,
-  windows,
   withheld as withheldFrom,
   type Withholds,
 } from '@yaks/model'
-import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
+import { MACHINE, MACHINE_ONLY, onMachine } from '@yaks/model/machine'
 import {
-  falling,
-  MACHINE,
-  MACHINE_ONLY,
-  machineTurns,
-  namesFor,
-  onMachine,
-} from '@yaks/model/machine'
-import {
-  homeOf,
   hostedLine,
   machineFor,
-  wholeTurn,
+  machineLegs,
+  machinesOf,
+  machineSteps,
+  unasked,
 } from '@yaks/platform/operator-machine'
 import {
   BudgetError,
@@ -244,7 +241,6 @@ import {
   speaker,
   speakersOf,
   TAKING,
-  UNASKED,
   UNPROVEN,
   UNTOLD,
 } from './operator-channels.ts'
@@ -263,7 +259,7 @@ import {
 } from '@yaks/platform/operator-files'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
-import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import { payerOf, rootAt, spaceOf } from '@yaks/platform/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -322,13 +318,7 @@ import {
   type Watching,
 } from './operator-schedules.ts'
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
-import {
-  based,
-  bases,
-  heldBases,
-  personaFor,
-  spaced,
-} from './operator-persona.ts'
+import { based, bases, heldBases, spaced } from './operator-persona.ts'
 import type { Reads } from '@yaks/persona'
 import {
   BASE,
@@ -343,6 +333,7 @@ import {
   listingOf,
   longForFork,
   namedBy,
+  personaFor,
   usingFamily,
   usingForDesign,
   workWords,
@@ -1875,28 +1866,6 @@ export let unseated = async (
 let conversed = async ({ g }: Store, session: string) =>
   Number((await g.rows(q`.entity.eid=${session}&.session&.count`))[0]?.n ?? 0) >
     0
-// The session an ask is charged for, and its space: its own, or for an
-// exchange a session has on its own behalf (a compaction's summary, whose
-// session is sourced by a call from an entry of the one it compacts), that
-// session.
-let payerOf = async ({ g }: Store, ask?: string) => {
-  let asking: string | undefined
-  for (let eid = ask, hops = 0; eid && hops < 4; hops++) {
-    let [row] = await g.get([eid], ['entry'])
-    let session = comp(row, 'entry')?.session
-    if (typeof session != 'string') break
-    asking ??= session
-    let [held] = await g.read(
-      q`.entity.eid=${session}&.fields=operator_session.space,session.source`,
-    )
-    let o = comp(held, 'operator_session') as Working | undefined
-    if (o) return { asking, paying: { space: o.space, session } }
-    let source = comp(held, 'session')?.source
-    let [call] = source ? await g.get([String(source)], ['call']) : []
-    eid = comp(call, 'call')?.source as string | undefined
-  }
-  return { asking }
-}
 let working = async (
   env: Env,
   store: Store,
@@ -2290,116 +2259,33 @@ export let operating = (
     model,
     ...effort ? { effort } : {},
   })
-  // The session an ask is an entry of.
-  let sessionOf = async (ask?: string) => {
-    let [row] = ask ? await g.get([ask], ['entry']) : []
-    let session = comp(row, 'entry')?.session
-    return session ? String(session) : undefined
-  }
-  // The machine a step is asked of: the one that serves the person its
-  // session works for, read as the step is asked, so a session is never
-  // answered by a machine its person has no claim to.
-  // Only explicit machine-only work may use the caller's personal tunnel
-  // from another space. This fetch is used solely by the model step relay.
-  let localMachine = async (
-    space: Space,
-    person: string,
-    via?: Calling['via'],
-  ) => {
-    let there = await reachMachine(space, person, via)
-    if (there) return there
-    let home = homeOf(await dir().seats(person, 'owner'), space.eid)
-    return home ? reachMachine(home, person, via) : null
-  }
-  let machineAt = async (session?: string, only = false) => {
-    let o = session ? await workingOf(store, session) : undefined
-    let space = o ? await dir().at(o.space) : undefined
-    if (!session || !o || !space || space.trashed) return null
-    let reach = only ? localMachine : reachMachine
-    return reach(space, o.person, () => topOf(g, session))
-  }
-  // Whether the turn a session takes was started without its person asking
-  // at that moment: the newest words of its conversation are routine news
-  // (operator-channels.ts `UNASKED`), or it is scheduled
-  // work's helper (operator-schedules.ts). Such a turn never falls to a hosted
-  // model, which would spend the space's money nobody chose to spend: it
-  // waits for its person's machine.
-  let unasked = async (session?: string) => {
-    if (!session) return false
-    let top = await topOf(g, session)
-    let [[work], [said]] = await Promise.all([
-      g.get([top], ['occurrence']),
-      g.read(
-        q`.entry.session=${top}&.content&.using&!ask&.order=-entry.seq&.limit=1&.fields=channel.name,operator_channel.channel`,
-      ),
-    ])
-    let channel = said && cameBy(said).name
-    return !!work?.occurrence || UNASKED.has(String(channel ?? ''))
-  }
-  // The windows a machine serves its models with (config.ts
-  // `agents.machine`), which the machine, answering only steps, never lists.
-  let sized = agents.machine.map(({ model, context }) => ({
-    name: model,
-    context,
-  }))
-  let machine = (only = false): Model => async (req) => {
-    let session = only
-      ? (await payerOf(store, req.call)).paying?.session
-      : await sessionOf(req.call)
-    let fetch = reached('machine', await machineAt(session, only))
-    if (!fetch) {
-      throw new ModelError(
-        'unreachable',
-        'No machine serves the person this conversation is with',
-      )
-    }
-    // Its model's row takes that window for the conversation's next step.
-    await windows(g, sized)
-    return forwarding({ fetch })(req)
-  }
+  // Which machine a step reaches and whom one serves, on this space's store.
+  let machines = machinesOf({
+    g,
+    dir,
+    admin: (person) => admin({ dir: dir(), person }),
+    reach: reachMachine,
+    mine: mine.name,
+  })
   let implementations: Record<string, Model> = {
     ...options.model ? { [provider]: options.model } : served(
       env,
       () => platform(env),
       operatorSocketProviders,
     ),
-    [MACHINE]: machine(),
-    [MACHINE_ONLY]: machine(true),
+    ...machineSteps({ g, at: machines.at, lends: agents.machine }),
     ...options.providers,
   }
   let available = (from: string) =>
     !!options.providers?.[from] ||
     advertised(env, operatorSocketProviders, from)
-  // Whether a machine serves this person in this space.
-  let servedTo = (held: Asker, space: Space) => async (from: string) =>
-    !!await (from == MACHINE_ONLY ? localMachine : reachMachine)(
-      space,
-      held.person,
-    )
-  // The model a machine answers this person's words with before any other,
-  // where the space's persona chose its owner's machine (`using` naming the
-  // provider `machine`) and a machine serves them: the model `using` names,
-  // else the first `agents.machine` lends. No persona chooses it unless its
-  // owner sets it, so every Operator answers on the hosted model.
-  let firstTo = (held: Asker, space: Space, background = false) => async () => {
-    let [row] = await g.get([personaFor(space.eid)], ['using'])
-    let using = comp(row, 'using')
-    if (using?.provider != machined) return undefined
-    if (
-      !await reachMachine(space, held.person) &&
-      !(background && await admin({ dir: dir(), person: held.person }) &&
-        (await dir().seat(space.eid, held.person)).role == 'owner')
-    ) return undefined
-    let [named] = using.model ? await g.get([String(using.model)]) : []
-    return String(comp(named, 'model')?.name ?? mine.name)
-  }
   let reads: Operator['reads'] = async (model, from, held, space) => {
     let selected = await chosen(
       await current(space?.eid),
       model,
       from,
-      held && space ? servedTo(held, space) : undefined,
-      held && space ? firstTo(held, space) : undefined,
+      held && space ? machines.serves(space, held.person) : undefined,
+      held && space ? machines.first(space, held.person) : undefined,
     )
     let served = implementations[selected.provider]
     return {
@@ -2617,7 +2503,7 @@ export let operating = (
         }).catch(async (error) => {
           if (
             error instanceof BudgetError && session &&
-            (await unasked(String(session)) ||
+            (await unasked(g, String(session)) ||
               FUNDED.has(
                 String((await workingOf(store, String(session)))?.channel),
               ))
@@ -2751,7 +2637,7 @@ export let operating = (
       ? usingForDesign(g, using)
       : using
   }
-  let { fell, returned } = hostedLine(g, sessionOf)
+  let { fell, returned } = hostedLine(g)
   let charged = Object.fromEntries(
     Object.entries(implementations).filter(([p]) => !onMachine(p))
       .map(([p, m]) => [p, accounting(m, p)]),
@@ -2788,21 +2674,6 @@ export let operating = (
       ),
     ]),
   )
-  // A step asked of the machine goes to each provider it lends and then to
-  // the hosted model (@yaks/model/machine), which is charged as any hosted
-  // step is.
-  let lent = accounting(implementations[MACHINE], MACHINE, true)
-  // The person's own conversation asks the machine for the whole turn first
-  // (@yaks/model/machine `machineTurns`).
-  let turn = accounting(
-    machineTurns(
-      async (req) =>
-        reached('machine', await machineAt(await sessionOf(req.call))),
-      (error) => caught(error, { request: 'operator machine turn' }),
-    ),
-    MACHINE,
-    true,
-  )
   // A file goes to the machine as it is where the hosted model a step falls
   // to reads it so: the box's own providers read the same pictures and PDFs,
   // and the agent carrying the person's conversation is shown them beside
@@ -2815,42 +2686,25 @@ export let operating = (
     let model = models[hosted.provider]
     return model ? await modelReads(model, hosted.model) : {}
   }
-  // A turn nobody asked for at that moment has no hosted leg, so it waits
-  // for the machine (`unasked`, `away`).
-  models[MACHINE] = Object.assign(
-    falling(async (req) => {
-      let hosted = await current()
-      let session = await sessionOf(req.call)
-      let own = [
-        ...await wholeTurn(g, session, req)
-          ? [{ model: turn, name: req.model }]
-          : [],
-        ...namesFor(req.model, agents.machine)
-          .map((name) => ({ model: lent, name })),
-      ]
-      return await unasked(session) ? own : [
-        ...own,
-        { model: models[hosted.provider], name: hosted.model, hosted: true },
-      ]
-    }, fell),
-    {
-      result: resultOf(env, modelResults(g), implementations),
+  // The machine's legs, each step of them free to the space, and the hosted
+  // model they fall to, charged as any hosted step is.
+  Object.assign(
+    models,
+    machineLegs({
+      g,
+      at: machines.at,
+      steps: implementations,
+      lends: agents.machine,
+      free: (model, from) => accounting(model, from, true),
+      hosted: async () => {
+        let { provider, model } = await current()
+        return { model: models[provider], name: model }
+      },
+      fell,
       reads: machineReads,
-    },
-  )
-  let locally = accounting(implementations[MACHINE_ONLY], MACHINE_ONLY, true)
-  models[MACHINE_ONLY] = Object.assign(
-    falling(
-      (req) =>
-        namesFor(req.model, agents.machine)
-          .map((name) => ({
-            model: locally,
-            name,
-          })),
-      undefined,
-      { wait: false },
-    ),
-    { reads: machineReads },
+      result: resultOf(env, modelResults(g), implementations),
+      report: (error) => caught(error, { request: 'operator machine turn' }),
+    }),
   )
   // The base persona as plugins/yaks-app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
@@ -3143,7 +2997,7 @@ export let operating = (
       if (
         comp(using, 'using')?.provider == identityEid('provider', [MACHINE])
       ) {
-        return machineAt(session)
+        return machines.at(session)
       }
     }).catch(() => {})
     let [
@@ -4284,7 +4138,7 @@ export let operating = (
       let { stopOnMachine } = await import(
         '@yaks/platform/operator-machine-helper'
       )
-      await stopOnMachine(store, machineAt, event.entity.eid)
+      await stopOnMachine(store, machines.at, event.entity.eid)
     },
   })
 
@@ -4516,8 +4370,8 @@ export let operating = (
       await current(space.eid),
       asked,
       from,
-      servedTo(held, space),
-      firstTo(held, space, background),
+      machines.serves(space, held.person),
+      machines.first(space, held.person, background),
     )
 
   let preparing = async (held: Asker, space: Space) => {
@@ -5043,8 +4897,8 @@ export let operating = (
           await current(space.eid),
           asked.model,
           asked.provider,
-          servedTo(held, space),
-          firstTo(held, space),
+          machines.serves(space, held.person),
+          machines.first(space, held.person),
         )
         if (asked.model && selected.model != asked.model) {
           throw await unknown(asked.model, selected.provider)

@@ -16,13 +16,8 @@ import {
 } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import {
-  BASE,
-  BASE_HELD,
-  bases,
-  heldBases,
-  personaFor,
-} from './operator-persona.ts'
+import { BASE, BASE_HELD, bases, heldBases } from './operator-persona.ts'
+import { personaFor } from '@yaks/platform/operator-model'
 import { spaced } from './operator-persona.ts'
 import { link } from '@yaks/edge'
 import { KERNEL } from '@yaks/platform/meta'

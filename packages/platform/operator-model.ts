@@ -191,6 +191,11 @@ export let designWork = async (
 /** The persona every Operator is worn on, kept in the directory. */
 export let BASE: Eid = derivedEid('operator-persona|base')
 
+/** The Operator is a persona; the space it works for is a topic. Their
+ * contains edges serve different purposes. */
+export let personaFor = (space: Eid): Eid =>
+  derivedEid('operator-persona|space|' + space)
+
 /** What reads rows by eid: a graph, or the directory as the Operator reads
  * it. */
 export type Rows = Pick<Storage, 'get'>

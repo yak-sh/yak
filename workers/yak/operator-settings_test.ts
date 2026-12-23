@@ -11,9 +11,13 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { BASE, bases, held, personaFor, setting } from './operator-persona.ts'
+import { BASE, bases, held, setting } from './operator-persona.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { DESIGN_MODEL, designModelOf } from '@yaks/platform/operator-model'
+import {
+  DESIGN_MODEL,
+  designModelOf,
+  personaFor,
+} from '@yaks/platform/operator-model'
 import { meta } from './speaks.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 

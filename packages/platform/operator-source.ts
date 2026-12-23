@@ -112,6 +112,21 @@ export let SYSTEM_CHANNELS = new Set([
   'subscription',
 ])
 
+/** The channels whose words bring routine news nobody asked for at that
+ * moment, so their turn waits for the person's machine: an answer to
+ * feedback, what the machine told, what an app told, a wake-up that fired and
+ * a subscription that matched. A break to fix (`error`) and what another
+ * conversation raised (`escalated`) run at once, as the person's own words
+ * do. */
+export let UNASKED: Set<string> = new Set([
+  'support',
+  'machine',
+  'app',
+  'wake',
+  'subscription',
+  'tasks',
+])
+
 /** A firing's public text. Its instructions and results are model context. */
 export let scheduledText = (name: unknown): string | undefined => {
   if (name == 'subscription') return 'A watch fired.'

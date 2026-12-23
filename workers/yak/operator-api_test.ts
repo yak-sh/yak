@@ -12,7 +12,7 @@ import { appRepairs } from '@yaks/platform/space-apps'
 import { operatorSettings } from '@yaks/platform/operator-settings'
 import { operatorTalk, stand, type Told } from '@yaks/platform/operator-talk'
 import { toolEid } from '@yaks/tools/result'
-import { personaFor } from './operator-persona.ts'
+import { personaFor } from '@yaks/platform/operator-model'
 import {
   matchesOf,
   matchesPage,

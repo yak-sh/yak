@@ -22,9 +22,12 @@ import {
 } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating, operatorChoice } from './operator.ts'
-import { personaFor } from './operator-persona.ts'
 import { resumeWaiting } from '@yaks/platform/operator-wait'
-import { DESIGN_FAMILY, DESIGN_MODEL } from '@yaks/platform/operator-model'
+import {
+  DESIGN_FAMILY,
+  DESIGN_MODEL,
+  personaFor,
+} from '@yaks/platform/operator-model'
 import { gatewayOf } from '@yaks/tunnel/hosted'
 
 // The machine: what it was asked for, the models it has no allowance left for

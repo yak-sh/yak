@@ -6,6 +6,7 @@ import {
   replyContext,
   replyMark,
   SYSTEM_CHANNELS,
+  UNASKED,
 } from '@yaks/platform/operator-source'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
@@ -1943,20 +1944,6 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files?: FileSource) =>
 // the group. Their conversation has only their permissions (operator.ts
 // `roster`), and the space's guest helper answers it (operator.ts `outside`).
 export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
-
-/** The channels whose words bring routine news nobody asked for at that
- * moment, so their turn waits for the person's machine: what the machine told,
- * what an app told, a wake-up that fired and a subscription that matched. A
- * break to fix (`error`) and what another conversation raised (`escalated`)
- * run at once, as the person's own words do. */
-export let UNASKED = new Set([
-  SUPPORT_CHANNEL,
-  'machine',
-  'app',
-  'wake',
-  'subscription',
-  'tasks',
-])
 
 /** The channels whose turn's answer alerts nobody: what it tells its person
  * it sends with notification_send, so it holds that tool from its first ask

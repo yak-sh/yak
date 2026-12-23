@@ -180,3 +180,31 @@ export let writerOf = async (
       part(row, 'mail')?.from ?? 'someone',
   )
 }
+
+/** The session an ask is charged for, and its space: its own, or for an
+ * exchange a session has on its own behalf (a compaction's summary, whose
+ * session is sourced by a call from an entry of the one it compacts), that
+ * session. `asking` is the session the ask is an entry of. */
+export let payerOf = async (
+  { g }: Pick<Store, 'g'>,
+  ask?: string,
+): Promise<
+  { asking?: string; paying?: { space: string; session: string } }
+> => {
+  let asking: string | undefined
+  for (let eid = ask, hops = 0; eid && hops < 4; hops++) {
+    let [row] = await g.get([eid], ['entry'])
+    let session = part(row, 'entry')?.session
+    if (typeof session != 'string') break
+    asking ??= session
+    let [held] = await g.read(
+      line`.entity.eid=${session}&.fields=operator_session.space,session.source`,
+    )
+    let o = part(held, 'operator_session') as { space: string } | undefined
+    if (o) return { asking, paying: { space: o.space, session } }
+    let source = part(held, 'session')?.source
+    let [call] = source ? await g.get([String(source)], ['call']) : []
+    eid = part(call, 'call')?.source as string | undefined
+  }
+  return { asking }
+}

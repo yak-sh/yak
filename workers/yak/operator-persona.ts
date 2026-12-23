@@ -41,7 +41,7 @@ import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
-import { BASE } from '@yaks/platform/operator-model'
+import { BASE, personaFor } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
 import { type Clock, expiring, type Kept, system } from '@yaks/fp'
 import { refreshing } from './lib/shared.ts'
@@ -50,11 +50,6 @@ import { refreshing } from './lib/shared.ts'
  * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and
  * the model every Operator runs on (@yaks/platform/operator-model). */
 export { BASE }
-
-/** The Operator is a persona; the space it works for is a topic. Their
- * contains edges serve different purposes. */
-export let personaFor = (space: Eid) =>
-  derivedEid('operator-persona|space|' + space)
 
 /** The directory, read as a persona's bases are (@yaks/persona `wear`). */
 export let bases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => ({

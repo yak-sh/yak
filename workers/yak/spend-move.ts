@@ -69,8 +69,8 @@ export let attributed = (
 
 // The person each session works for: its own `operator_session`, else, for an
 // exchange a session has on its own behalf (a compaction's summary, sourced
-// by a call from an entry of the one it compacts), that session's (operator.ts
-// `payerOf`). An investigation is no person's.
+// by a call from an entry of the one it compacts), that session's
+// (@yaks/platform/operator-root `payerOf`). An investigation is no person's.
 let personOf = async (g: Graph, space: string, session: string) => {
   for (
     let eid: string | undefined = session, hops = 0;

@@ -64,7 +64,7 @@ import {
 } from './operator-calls_fixture.ts'
 import { parseHTML } from 'linkedom'
 import { operators } from './operator-service-probe.ts'
-import { personaFor } from './operator-persona.ts'
+import { personaFor } from '@yaks/platform/operator-model'
 import { setupOf } from './speech.ts'
 import { sourceWords } from '@yaks/platform/operator-source'
 

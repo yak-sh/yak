@@ -8,7 +8,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { personaFor } from './operator-persona.ts'
+import { personaFor } from '@yaks/platform/operator-model'
 import {
   handleChannels,
   receive,
