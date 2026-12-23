@@ -3,8 +3,8 @@
 
 import { platform } from './core.ts'
 
-import { type Access, opened, sign } from '@yaks/tracker/ticket'
-export { type Access, sign } from '@yaks/tracker/ticket'
+import { type Access, opened, sign } from '../ticket.ts'
+export { type Access, sign } from '../ticket.ts'
 export let authorize = async (
   request: Request,
   secret: string | undefined,
@@ -31,8 +31,8 @@ export let authorize = async (
 export let canaryHeaders = async (
   secret: string,
   hash: string,
-  now = Date.now(),
-) => ({
+  now: number = Date.now(),
+): Promise<{ authorization: string }> => ({
   authorization: `Bearer ${await sign({
     scope: `canary:${hash}`,
     person: 'build',

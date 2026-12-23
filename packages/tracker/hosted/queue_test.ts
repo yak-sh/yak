@@ -2,7 +2,7 @@
 // multiplying reports; preserving them remains a retryable transport boundary.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { capture } from '@yaks/tracker/report'
+import { capture } from '../report.ts'
 import { type Stub, worker } from './worker.ts'
 
 let fixture = () => {

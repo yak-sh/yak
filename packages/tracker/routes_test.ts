@@ -2,7 +2,7 @@
  * carrying a platform ticket. The Worker itself opens the shared ticket. */
 import { equal, ok, test } from '@yaks/testing'
 import { derivedEid } from '@yaks/graph'
-import { authorize } from '../../workers/tracker/auth.ts'
+import { authorize } from './hosted/auth.ts'
 import { read, routes } from './routes.ts'
 import { sign } from './ticket.ts'
 let secret = 'test-only-tracker-secret'

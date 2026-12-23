@@ -10,14 +10,15 @@ handoff retries with the same occurrence and repair request IDs.
 Each object says in the Worker's logs what an invocation's SQL read and wrote
 when one costs 500 rows or more, line `tracker rows`: its entry point
 (`GET /bugs`, `POST /errors`, `alarm`, `monitor`, …), its rows and its costliest
-statement shapes, with no values (./bill.ts; `wrangler tail yak-tracker` shows
-them live). A row bill reads as the work that ran it.
+statement shapes, with no values (@yaks/tracker/hosted `billing`;
+`wrangler tail yak-tracker` shows them live). A row bill reads as the work that
+ran it.
 
 ## Run and build
 
 ```sh
 deno run -A workers/tracker/wrangler.ts deploy --dry-run
-deno task test workers/tracker packages/effects/pool_test.ts
+deno task test workers/tracker packages/tracker/hosted packages/effects/pool_test.ts
 deno run -A workers/tracker/scratch.ts
 ```
 
@@ -32,13 +33,13 @@ workspace with pnpm before a cold build.
 ## Access and RPC
 
 `TRACKER_SECRET` is a dedicated tracker signing secret, not a session secret. An
-authorized host issues a short-lived ticket using `auth.ts` `sign()` only after
-checking the caller's platform administration or space membership. A ticket
-names exactly one global scope and cannot cross into another store. Platform
-tickets also require `admin: true`. No directory lookup runs here.
+authorized host issues a short-lived ticket using `sign()` only after checking
+the caller's platform administration or space membership. A ticket names exactly
+one global scope and cannot cross into another store. Platform tickets also
+require `admin: true`. No directory lookup runs here.
 
 ```ts ignore
-import { sign } from './auth.ts'
+import { sign } from '@yaks/tracker/hosted'
 let ticket = await sign({
   scope: spaceEid,
   person: personEid,
@@ -213,11 +214,11 @@ failure: nothing reports it, and nothing spends an attempt on it.
   available over the hour, so a burst pauses until it earns enough capacity for
   more work. A paused delivery preserves grouping's earlier alarm.
 - Intake that must wait is put back on `yak-errors` as a new message, delayed
-  until capacity returns (queue.ts `consume`, `later`), and the message is
-  acknowledged. So a stop spends none of a message's hundred deliveries, never
-  lengthens its next failure's wait, and never makes it a dead letter. The rest
-  of a batch for that object waits as long without asking it. A message the
-  queue can't take back is retried after the same wait.
+  until capacity returns (packages/tracker/hosted/queue.ts `consume`, `later`),
+  and the message is acknowledged. So a stop spends none of a message's hundred
+  deliveries, never lengthens its next failure's wait, and never makes it a dead
+  letter. The rest of a batch for that object waits as long without asking it. A
+  message the queue can't take back is retried after the same wait.
 - A report the consumer tells the platform's object (above) that meets a stop is
   put on `yak-errors` delayed until the window ends, one message, and is taken
   then. The object's own runaway report travels the queue the same way.
@@ -295,15 +296,16 @@ report errors; ordinary tracker work handles notifications independently.
 Platform-only `POST /heartbeat` renews the box heartbeat. Each minute the cron
 probes the home page, the MCP endpoint, an app's `api/me`, which reads the
 directory on every request, so a stalled directory fails it, and that app's
-`api/query?.recipe&.limit=1`, which reads its store (`PROBES` in monitor.ts). A
-door that answers any status but the one it serves with (a 4xx included), or
-sends nothing within 10 s, files a fatal occurrence on that door's own bug
-(`tracker|platform-uptime|MCP`, `…|app`, `…|query`), and an activated box
-heartbeat older than five minutes files one on `tracker|box-heartbeat`. A door
-that answers again resolves nothing: the bug stays open until an agent finds why
-it failed and fixes it, and its last occurrence says when it stopped. No tracker
-writes a letter about one bug: agents hear of each from the box's open-bug watch
-(@yaks/heal). The platform tracker sends `MAIL_TO` one digest a morning
+`api/query?.recipe&.limit=1`, which reads its store (`PROBES` in
+packages/tracker/hosted/monitor.ts). A door that answers any status but the one
+it serves with (a 4xx included), or sends nothing within 10 s, files a fatal
+occurrence on that door's own bug (`tracker|platform-uptime|MCP`, `…|app`,
+`…|query`), and an activated box heartbeat older than five minutes files one on
+`tracker|box-heartbeat`. A door that answers again resolves nothing: the bug
+stays open until an agent finds why it failed and fixes it, and its last
+occurrence says when it stopped. No tracker writes a letter about one bug:
+agents hear of each from the box's open-bug watch (@yaks/heal). The platform
+tracker sends `MAIL_TO` one digest a morning
 ([@yaks/tracker](../../packages/tracker/README.md#the-daily-digest)). Space bugs
 stream through their store's graph subscription and remain unseen until their
 caller marks notification in the platform integration.

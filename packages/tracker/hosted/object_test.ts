@@ -2,13 +2,13 @@
 // read outage cannot affect trusted intake into another independently held DO.
 import { equal, test } from '@yaks/testing'
 import { ram } from '@yaks/ram'
-import { capture } from '@yaks/tracker/report'
+import { capture } from '../report.ts'
 import { type State, Tracker } from './object.ts'
 import { options, store, vocab } from './core.ts'
 import { sign } from './auth.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { platform } from './core.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { durable } from '../../durable-object/testing.ts'
 
 let space = '00000000-0000-4000-8000-000000000001'
 

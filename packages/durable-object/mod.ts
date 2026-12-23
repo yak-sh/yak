@@ -155,7 +155,7 @@ export {
   starved,
   vacating,
 } from './resets.ts'
-export { profile, type Summary } from './profile.ts'
+export { type Cost, profile, type Summary } from './profile.ts'
 export {
   bounded,
   type Ceiling,

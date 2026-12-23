@@ -12,8 +12,8 @@ import { comp } from '../tracker/model.ts'
 import { delivery } from '@yaks/tracker/remote'
 import { CallError } from '@yaks/tools/errors'
 import { ram } from '@yaks/ram'
-import { door } from '../../workers/tracker/door.ts'
-import { options, platform, store, vocab } from '../../workers/tracker/core.ts'
+import { door } from '../tracker/hosted/door.ts'
+import { options, platform, store, vocab } from '../tracker/hosted/core.ts'
 import { recall } from '@yaks/session'
 
 export let trackerConfig = (dir: string) => ({

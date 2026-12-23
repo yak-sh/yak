@@ -2,8 +2,8 @@
 // space's the platform lists, through the same signed doors.
 import { equal, ok, test } from '@yaks/testing'
 import { ram } from '@yaks/ram'
-import { door } from '../../workers/tracker/door.ts'
-import { options, platform, store, vocab } from '../../workers/tracker/core.ts'
+import { door } from './hosted/door.ts'
+import { options, platform, store, vocab } from './hosted/core.ts'
 import { CallError } from '@yaks/tools/errors'
 import { errors, windowStart } from './errors.ts'
 

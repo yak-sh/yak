@@ -1,33 +1,28 @@
 // Tracker stores compose the portable graph and downstream effect pool. Intake
 // preserves reporter eids; bounded passes leave unfinished effects recoverable.
 
-import type { Bundle, Comp, Plugin, Storage } from '@yaks/graph'
+import type { Bundle, Comp, Graph, Plugin, Storage } from '@yaks/graph'
 import { graph } from '@yaks/graph'
+import type { Vocab } from '@yaks/vocab'
 import { PROVENANCE } from '@yaks/graph/provenance'
-import { loadVocab } from '@yaks/vocab'
 import { CallError } from '@yaks/tools/errors'
-import { kernelDoc, kernelKeywords } from '@yaks/kernel'
-import { archetypeDoc } from '@yaks/archetype'
-import { provenanceDoc } from '@yaks/provenance'
-import { toolsDoc } from '@yaks/tools/vocab'
-import { apiDoc } from '@yaks/api/vocab'
-import { docDoc } from '@yaks/doc'
-import { mailDoc } from '@yaks/mail/vocab'
 import { type Sender, sending } from '@yaks/mail'
-import { tick, wakeDoc } from '@yaks/wake'
-import { effectDoc, effects } from '@yaks/effects'
+import { tick } from '@yaks/wake'
+import { effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
-import { computed, derived, trackerDoc } from '@yaks/tracker/vocab'
-import { effects as handlers, type Options } from '@yaks/tracker/effects'
-import { attemptEid } from '@yaks/tracker'
-import { ingest } from '@yaks/tracker/intake'
-import { timingDoc } from '@yaks/timing/vocab'
-import { caught, origin, type Sink, withheld } from '@yaks/tracker/report'
-import { bug, bugs, runs } from '@yaks/tracker/tools'
-import { survivor } from '@yaks/tracker/merge'
-import { send, wake } from '@yaks/tracker/digest'
+import { computed } from '../vocab.ts'
+import { configured } from '@yaks/host/config'
+import { wordsOf } from '@yaks/host/words'
+import { config as speaks, facets } from './config.ts'
+import { effects as handlers, type Options } from '../effects.ts'
+import { attemptEid } from '../mod.ts'
+import { ingest } from '../intake.ts'
+import { caught, origin, type Sink, withheld } from '../report.ts'
+import { bug, bugs, runs } from '../tools.ts'
+import { survivor } from '../merge.ts'
+import { send, wake } from '../digest.ts'
 import { derivedEid } from '@yaks/graph/identity'
-import { type Explanation, resolutions } from '@yaks/tracker/resolution'
+import { type Explanation, resolutions } from '../resolution.ts'
 import {
   after,
   and,
@@ -40,21 +35,21 @@ import {
   present,
 } from '@yaks/query'
 
-export { platform } from '@yaks/tracker/remote'
-export let vocab = loadVocab([
-  kernelDoc,
-  archetypeDoc,
-  provenanceDoc,
-  toolsDoc,
-  apiDoc,
-  docDoc,
-  mailDoc,
-  wakeDoc,
-  effectDoc,
-  trackerDoc,
-  timingDoc,
-], [kernelKeywords])
-export let options = { computed, derived: derived() }
+export { platform } from '../remote.ts'
+let words = wordsOf(
+  configured(speaks).map(([plugin, options]) => [
+    facets[plugin],
+    options,
+    plugin,
+  ]),
+  undefined,
+  { implicit: false },
+)
+export let vocab: Vocab = words.vocab
+export let options: {
+  computed: typeof computed
+  derived: typeof words.derived
+} = { computed, derived: words.derived }
 /** Where a store keeps a few facts of its own beside the graph (@yaks/sqlite
  * `meta`): the tracker keeps its bugs' tag there. */
 export type Kept = {
@@ -221,7 +216,70 @@ let tagging = (kept: Kept = memory()) => {
   }
 }
 
-export let store = (storage: Storage, config: Config) => {
+/** What a mark says beside its bug. */
+export type Said = Partial<Explanation> & {
+  task?: string
+  reason?: string
+  settle?: boolean
+  session?: string
+  outcome?: string
+  commits?: string
+}
+
+/** One scope's tracker: its graph, and what its doors and alarm do with it. */
+export type TrackerStore = {
+  graph: Graph
+  tag: () => string
+  since: (tag: string) => string[] | undefined
+  ingest: (rows: Bundle[]) => ReturnType<typeof ingest>
+  drain: (now?: number, capacity?: () => boolean) => Promise<void>
+  markErrors: (
+    app: string,
+    eids: string[],
+    mark: 'notified' | 'archived',
+    remove?: boolean,
+    fixed?: string[],
+  ) => Promise<number>
+  settle: (
+    eids: string[],
+    reason?: string,
+    said?: Explanation,
+  ) => Promise<number>
+  scrub: (eids: string[]) => Promise<number>
+  schedule: (now?: number) => Promise<void>
+  digest: (address: string, now?: number) => Promise<void>
+  next: (now?: number) => Promise<number | null>
+  traces: (
+    app?: string,
+    count?: number,
+    cursor?: string,
+  ) => Promise<{ rows: Bundle[]; next?: string }>
+  trace: (
+    eid: string,
+    count?: number,
+    cursor?: string,
+  ) => Promise<{ trace: Bundle; spans: Bundle[]; next?: string } | undefined>
+  bugs: (
+    app?: string,
+    query?: string,
+    count?: number,
+  ) => ReturnType<typeof bugs>
+  bug: (
+    eid: string,
+    size?: number,
+    cursor?: string,
+  ) => ReturnType<typeof bug>
+  unseen: (app?: string) => Promise<Bundle[]>
+  mark: (
+    bug: string,
+    name: 'resolved' | 'archived' | 'taken' | 'reopened' | 'fix_attempt',
+    said?: Said,
+  ) => Promise<void>
+  retry: (of: string) => Promise<number>
+  drop: (of: string) => Promise<number>
+}
+
+export let store = (storage: Storage, config: Config): TrackerStore => {
   let tags = tagging(config.kept)
   let report = (error: unknown) => {
     if (config.report) void config.report(error)
@@ -273,14 +331,7 @@ export let store = (storage: Storage, config: Config) => {
   let mark = async (
     bug: string,
     name: 'resolved' | 'archived' | 'taken' | 'reopened' | 'fix_attempt',
-    said: Partial<Explanation> & {
-      task?: string
-      reason?: string
-      settle?: boolean
-      session?: string
-      outcome?: string
-      commits?: string
-    } = {},
+    said: Said = {},
   ): Promise<void> => {
     // A fixer's mark has no tool: only heal writes it, through this door.
     if (name == 'taken' || name == 'fix_attempt') {
@@ -478,7 +529,8 @@ export let store = (storage: Storage, config: Config) => {
       bugs(g, parse(conjoin(query, app ? `.bug.app=${app}` : '')), count),
     bug: (eid: string, size?: number, cursor?: string) =>
       bug(g, eid, size, cursor),
-    unseen: (app?: string) => read(app, '.bug.status=open !notified'),
+    unseen: async (app?: string) =>
+      await read(app, '.bug.status=open !notified'),
     mark,
     // Failed runs `of` names (a handler, or one run's id) back to pending with
     // a fresh allowance, once their cause is fixed: the write @yaks/effects'
@@ -489,4 +541,3 @@ export let store = (storage: Storage, config: Config) => {
     drop: (of: string) => rewrite('drop', of),
   }
 }
-export type TrackerStore = ReturnType<typeof store>

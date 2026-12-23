@@ -4,9 +4,8 @@
 // invocation is said, so a row bill reads as the work that ran it.
 
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Observe } from '@yaks/durable-object'
+import type { Cost, Observe } from '@yaks/durable-object'
 
-export type Cost = { calls: number; rowsRead: number; rowsWritten: number }
 export type Bill = Cost & {
   kind: string
   /** The costliest reads and writes, with no values. */

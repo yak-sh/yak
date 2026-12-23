@@ -1,9 +1,10 @@
 // A signed provider callback can reach only the tracker scope its sender named.
 import { equal, test } from '@yaks/testing'
 import { webhook } from '../../packages/resend/testing.ts'
-import { type Env, worker } from './worker.ts'
-import { authorize } from './auth.ts'
-import { platform } from './core.ts'
+import { type Env, worker } from '../../packages/tracker/hosted/worker.ts'
+import { authorize } from '../../packages/tracker/hosted/auth.ts'
+import { platform } from '../../packages/tracker/hosted/core.ts'
+import { post } from './config.ts'
 
 let secret = 'whsec_' + btoa('a receiver key for these fixtures')
 let requests: Request[] = []
@@ -42,7 +43,13 @@ test('tracker receipts use a vouched intake ticket and do not need a caller scop
       },
     },
   }
-  let response = await worker(env).fetch(await webhook(body, secret))
+  let response = await worker(
+    env,
+    undefined,
+    undefined,
+    undefined,
+    post,
+  ).fetch(await webhook(body, secret))
   equal(response.status, 200)
   equal(requests.length, 1)
   equal(await requests[0].json(), {

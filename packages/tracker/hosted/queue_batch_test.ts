@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { capture } from '@yaks/tracker/report'
+import { capture } from '../report.ts'
 import { Stopped } from '@yaks/durable-object/ceiling'
 import { interactionRows } from '@yaks/timing/interaction'
 import { consume, type Later, type Message } from './queue.ts'

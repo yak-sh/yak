@@ -4,7 +4,7 @@
 import type { Bundle } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
 import { platform } from './core.ts'
-import { traceBatch } from '@yaks/tracker/intake'
+import { traceBatch } from '../intake.ts'
 import { stopped } from '@yaks/durable-object/ceiling'
 import { waits } from '@yaks/api'
 import { INTERACTION, OPEN } from '@yaks/timing/interaction'

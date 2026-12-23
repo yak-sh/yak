@@ -1,24 +1,24 @@
 // The independent Worker routes authenticated reads/RPC, a public deployment
 // canary, and trusted queue deliveries.
-import { appReports } from '@yaks/tracker/intake'
+import { appReports } from '../intake.ts'
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
 import { Unsigned } from '@yaks/host/senders'
 import { authorize, sign } from './auth.ts'
-import { capture, caught, origin, queue, type Sink } from '@yaks/tracker/report'
+import { capture, caught, origin, queue, type Sink } from '../report.ts'
 import { jittered, stopped } from '@yaks/durable-object'
 import { waits } from '@yaks/api'
 import { type Clock, system } from '@yaks/fp'
 import { platform } from './core.ts'
 import { consume, type Later, type Message } from './queue.ts'
 import { json } from './door.ts'
-import { lent } from './mail.ts'
+import { lent, none, type Post } from './mail.ts'
 import type { Settings } from './object.ts'
-import type { Explanation } from '@yaks/tracker/resolution'
+import type { Explanation } from '../resolution.ts'
 import { calling } from './rpc.ts'
-import { serve } from '@yaks/tracker/chart'
+import { serve } from '../chart.ts'
 
 export type Stub = {
   fetch: (request: Request) => Promise<Response>
@@ -178,7 +178,7 @@ export let reporting = (
   entrypoint: string,
   request?: Request,
   eid?: string,
-) => {
+): ReturnType<typeof caught> => {
   console.error(entrypoint, error)
   let context = origin(
     'yak-tracker',
@@ -202,7 +202,12 @@ export let worker = (
   ticket: typeof sign = sign,
   clock: Clock = system,
   behind: Behind = (work) => void work,
-) => {
+  post: Post = none,
+): {
+  fetch: (request: Request) => Promise<Response>
+  queue: (messages: Message[]) => ReturnType<typeof consume>
+  scheduled: () => Promise<void>
+} => {
   let now = clock.now
   let wait = jittered(clock)
   let report = reporting(env)
@@ -312,7 +317,7 @@ export let worker = (
       // A provider's notice about a letter, at `/mail/<via>`, is read by the
       // notices that provider lends (config.ts).
       let via = url.pathname.match(/^\/mail\/([a-z0-9-]+)$/)?.[1]
-      let notices = via ? lent(env, 'notices') : {}
+      let notices = via ? lent(env, post, 'notices') : {}
       let noticed = via && Object.hasOwn(notices, via) ? notices[via] : null
       let scope = noticed ? platform : scopeOf(url)
       if (!scope) return json({ error: 'tracker global scope required' }, 400)

@@ -3,9 +3,9 @@ import { changes, directory, type Index, index, moved } from './changes.ts'
 import { type State, Tracker } from './object.ts'
 import { platform } from './core.ts'
 import type { Wire } from '@yaks/durable-object'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { durable } from '../../durable-object/testing.ts'
 import { sign } from './auth.ts'
-import { everywhere } from '@yaks/tracker/everywhere'
+import { everywhere } from '../everywhere.ts'
 
 let secret = 'scratch', scope = '00000000-0000-4000-8000-000000000001'
 // A socket following the platform's feed, and what it was told.

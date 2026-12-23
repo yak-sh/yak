@@ -13,15 +13,15 @@ import {
   WINDOWS,
 } from '@yaks/durable-object/ceiling'
 import type { Bundle } from '@yaks/graph'
-import { capture } from '@yaks/tracker/report'
+import { capture } from '../report.ts'
 import { type Clock, system } from '@yaks/fp'
-import { crossed, durable } from '../../packages/durable-object/testing.ts'
+import { crossed, durable } from '../../durable-object/testing.ts'
 import { DRAIN, INTAKE, type State, Tracker } from './object.ts'
 import { type Stub, worker } from './worker.ts'
 import type { Message } from './queue.ts'
 import { platform } from './core.ts'
 import { sign } from './auth.ts'
-import { canary as deployCanary } from './deploy.ts'
+import { canary as deployCanary } from './canary.ts'
 
 let MINUTE = 60_000
 let SECRET = 'scratch'

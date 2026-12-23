@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { platform } from './core.ts'
 import { type State, Tracker } from './object.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { durable } from '../../durable-object/testing.ts'
 
 let fixture = async (error: Error, failures: number) => {
   let held = new Map<string, unknown>(), sent: Bundle[][] = []

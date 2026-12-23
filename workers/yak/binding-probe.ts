@@ -7,11 +7,11 @@ import {
   options as trackerOptions,
   store as trackerStore,
   vocab as trackerVocab,
-} from '../tracker/core.ts'
-import { door as trackerDoor } from '../tracker/door.ts'
+} from '../../packages/tracker/hosted/core.ts'
+import { door as trackerDoor } from '../../packages/tracker/hosted/door.ts'
 import { appReports } from '@yaks/tracker/intake'
-import { batch as trackerBatch } from '../tracker/queue.ts'
-import { scopeOf } from '../tracker/worker.ts'
+import { batch as trackerBatch } from '../../packages/tracker/hosted/queue.ts'
+import { scopeOf } from '../../packages/tracker/hosted/worker.ts'
 import type { Env, Vars } from './env.ts'
 import { Wire as Wired } from './stream.ts'
 import { durable as raw } from '../../packages/durable-object/testing.ts'

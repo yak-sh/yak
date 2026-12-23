@@ -17,7 +17,7 @@ import {
   type Wire,
 } from '@yaks/durable-object'
 import { refuse, subscriptions } from '@yaks/api'
-import { caught, origin, queue, report, type Sink } from '@yaks/tracker/report'
+import { caught, origin, queue, report, type Sink } from '../report.ts'
 import {
   type Config,
   options,
@@ -34,10 +34,10 @@ import { recovery } from './recovery.ts'
 import { monitor } from './monitor.ts'
 import { directory } from './changes.ts'
 import { calling } from './rpc.ts'
-import { activate, type Mailbox, sender } from './mail.ts'
+import { activate, type Mailbox, none, type Post, sender } from './mail.ts'
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import type { Explanation } from '@yaks/tracker/resolution'
+import type { Explanation } from '../resolution.ts'
 import {
   FIT,
   follow,
@@ -57,7 +57,7 @@ import {
   traceBatch,
   type TraceBudget,
   traceBudget,
-} from '@yaks/tracker/intake'
+} from '../intake.ts'
 
 export type State = Hibernation & {
   id: { name?: string }
@@ -196,6 +196,7 @@ export class Tracker extends Durable {
     private now: () => number = Date.now,
     windows?: Window[],
     private wait?: (ms: number) => Promise<void>,
+    private post: Post = none,
   ) {
     // A statement of this tracker's that scans, and the tracker past the rows
     // it may read or write, told where the statement ran: a scan is a warning
@@ -226,7 +227,7 @@ export class Tracker extends Durable {
         get: (k) => this.#traceMeta().get(k),
         set: (k, v) => this.#traceMeta().set(k, v),
       },
-      sender: sender(env, this.scope),
+      sender: sender(env, post, this.scope),
       // The platform resolves the bugs of breaks in people's apps; each
       // space's tracker archives its own record of them.
       ...this.scope == platform && env.TRACKERS
@@ -332,7 +333,7 @@ export class Tracker extends Durable {
     }
     return saved
   }
-  boot = async (install = true) => {
+  boot = async (install = true): Promise<TrackerStore> => {
     if (this.tracker) {
       if (install) await this.#mail()
       return this.tracker
@@ -384,7 +385,7 @@ export class Tracker extends Durable {
     if (this.scope == platform) {
       Object.assign(
         this.#config,
-        await activate(this.tracker!.graph, this.env),
+        await activate(this.tracker!.graph, this.env, this.post),
       )
       if (this.#config.to) await this.tracker!.schedule(this.now())
     }
@@ -408,7 +409,11 @@ export class Tracker extends Durable {
       })
   // What the store outlives and repairs (@yaks/sqlite `report`).
   #stored = (error: Error) => void this.#report(error, 'Tracker.store')
-  recover = async (error: unknown, entrypoint: string, request?: Request) => {
+  recover = async (
+    error: unknown,
+    entrypoint: string,
+    request?: Request,
+  ): Promise<void> => {
     console.error(entrypoint, error)
     await this.#report(error, entrypoint, request)
     await this.#soon()
@@ -571,7 +576,13 @@ export class Tracker extends Durable {
     await tracker.ingest(rows)
     return true
   }
-  traceBudget = () => {
+  traceBudget = (): {
+    ceiling: number
+    reserved: number
+    pending: boolean
+    dropped: number
+    initialized: boolean
+  } => {
     let budget: TraceBudget | undefined
     try {
       budget = traceBudget(this.#traceMeta().get('trace-budget'))
@@ -778,7 +789,11 @@ export class Tracker extends Durable {
       return json({ error: 'tracker temporarily unavailable' }, 503)
     }
   }
-  rpc = async (ticket: string, path: string, body?: unknown) => {
+  rpc = async <T>(
+    ticket: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> => {
     let request = new Request(`https://tracker.internal${path}`, {
       method: body ? 'POST' : 'GET',
       headers: { authorization: `Bearer ${ticket}` },
@@ -788,15 +803,21 @@ export class Tracker extends Durable {
     if (!response.ok) throw Error(`tracker RPC refused: ${response.status}`)
     return await response.json()
   }
-  bugs = (ticket: string, app: string) =>
+  bugs = (ticket: string, app: string): Promise<Bundle[]> =>
     this.rpc(ticket, `/bugs?app=${encodeURIComponent(app)}`)
-  resolve = (ticket: string, bug: string, said: Explanation) =>
-    this.rpc(ticket, '/resolve', { bug, ...said })
-  archive = (ticket: string, bug: string, reason: string) =>
-    this.rpc(ticket, '/archive', { bug, reason })
-  unseen = (ticket: string, app: string) =>
+  resolve = (
+    ticket: string,
+    bug: string,
+    said: Explanation,
+  ): Promise<unknown> => this.rpc(ticket, '/resolve', { bug, ...said })
+  archive = (
+    ticket: string,
+    bug: string,
+    reason: string,
+  ): Promise<unknown> => this.rpc(ticket, '/archive', { bug, reason })
+  unseen = (ticket: string, app: string): Promise<Bundle[]> =>
     this.rpc(ticket, `/unseen?app=${encodeURIComponent(app)}`)
-  monitor = () => this.#run('monitor', this.#monitor)
+  monitor = (): Promise<void> => this.#run('monitor', this.#monitor)
   #monitor = async () => {
     try {
       let tracker = await this.boot()

@@ -1,7 +1,7 @@
 import { whole } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
-import { stepping } from '../../packages/sqlite/testing.ts'
+import { stepping } from '../../sqlite/testing.ts'
 import { options, store, vocab } from './core.ts'
 
 // The newest errors, whatever their level, are a read of the tracker's front:

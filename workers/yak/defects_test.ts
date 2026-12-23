@@ -3,14 +3,14 @@
 import { clock, equal, ok, test } from '@yaks/testing'
 import { type Bundle, Refused } from '@yaks/graph'
 import { capture, faultOf, origin } from '@yaks/tracker/report'
-import { batch } from '../tracker/queue.ts'
+import { batch } from '../../packages/tracker/hosted/queue.ts'
 import {
   options as trackerOptions,
   platform,
   store as trackerStore,
   vocab as trackerVocab,
-} from '../tracker/core.ts'
-import { door as trackerDoor } from '../tracker/door.ts'
+} from '../../packages/tracker/hosted/core.ts'
+import { door as trackerDoor } from '../../packages/tracker/hosted/door.ts'
 import { ram } from '@yaks/ram'
 import { stalled } from '@yaks/workerd/stalls'
 import { CallError } from '@yaks/tools/errors'

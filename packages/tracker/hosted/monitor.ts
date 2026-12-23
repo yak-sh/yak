@@ -4,7 +4,7 @@
 // (M-37965). Its last occurrence says when it stopped.
 
 import type { TrackerStore } from './core.ts'
-import { capture, type Context, origin } from '@yaks/tracker/report'
+import { capture, type Context, origin } from '../report.ts'
 
 /** A door of yaks.app the cron asks each minute, and the status it answers
  * when it serves. */

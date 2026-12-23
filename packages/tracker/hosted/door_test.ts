@@ -1,12 +1,12 @@
 // Scope tickets cannot cross stores or impersonate platform administration.
 import { equal, ok, test } from '@yaks/testing'
 import { ram } from '@yaks/ram'
-import { capture } from '@yaks/tracker/report'
+import { capture } from '../report.ts'
 import { options, platform, store, vocab } from './core.ts'
 import { sign } from './auth.ts'
 import { door } from './door.ts'
 import { monitor, PROBES } from './monitor.ts'
-import { delivery } from '@yaks/tracker/remote'
+import { delivery } from '../remote.ts'
 import type { Comp } from '@yaks/graph'
 
 let space = '00000000-0000-4000-8000-000000000001'

@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
-import { capture } from '@yaks/tracker/report'
-import { mem } from '../../packages/sqlite/testing.ts'
+import { capture } from '../report.ts'
+import { mem } from '../../sqlite/testing.ts'
 import { options, store, vocab } from './core.ts'
 
 let reports: Error[] = []

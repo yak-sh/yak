@@ -14,7 +14,7 @@ import {
 } from '@yaks/sql'
 import { labelStored } from '@yaks/vocab'
 import { bounded, storage } from '@yaks/durable-object'
-import { asked, durable } from '../../packages/durable-object/testing.ts'
+import { asked, durable } from '../../durable-object/testing.ts'
 import { options, platform, vocab } from './core.ts'
 import { type State, Tracker } from './object.ts'
 

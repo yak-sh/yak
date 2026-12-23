@@ -1585,6 +1585,16 @@ an isolated spool and use a scratch graph and transport. Do not rename, delete,
 or manually replay the live backlog to infer unattended health. Prove the live
 path with a fresh reporter occurrence and read back its remote bug receipt.
 
+## Hosted in a Worker
+
+`@yaks/tracker/hosted` is a tracker run by a Worker of its own. `Tracker` is one
+scope's store as a Durable Object, `worker(env, …)` the doors, queue consumer
+and minute monitor in front of them, and `canary` a deploy's side of its canary.
+The Worker lends both its mail providers as a `Post`: the plugins its letters
+leave through, their graph facets, and the sender used by default. What the
+store speaks is a plugin list, `hosted/config.ts`.
+[workers/tracker](../../workers/tracker/README.md) is one.
+
 ## Limits
 
 This package opens no database and creates no Worker: the host supplies the

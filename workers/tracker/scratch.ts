@@ -5,13 +5,14 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { equal, ok, until } from '@yaks/testing'
 import { capture } from '@yaks/tracker/report'
-import { canaryHeaders, sign } from './auth.ts'
-import { platform } from './core.ts'
+import { canaryHeaders, platform, sign } from '@yaks/tracker/hosted'
 import { ready, root } from './wrangler.ts'
 
 await ready()
 let require = createRequire(
-  fileURLToPath(new URL('../yak/package.json', import.meta.url)),
+  fileURLToPath(
+    new URL('../../packages/cloudflare/package.json', import.meta.url),
+  ),
 )
 let { createTestHarness } = require('wrangler')
 let scratch = await Deno.makeTempDir({ prefix: 't59076-workerd-' })

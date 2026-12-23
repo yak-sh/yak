@@ -6790,12 +6790,21 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/archetype':
+        specifier: 0.2.43
+        version: link:../archetype
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -6820,12 +6829,21 @@ importers:
       '@yaks/inspect':
         specifier: 0.2.43
         version: link:../inspect
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -6838,6 +6856,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
       '@yaks/timing':
         specifier: 0.2.43
         version: link:../timing
@@ -6863,30 +6884,15 @@ importers:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
     devDependencies:
-      '@yaks/doc':
-        specifier: 0.2.43
-        version: link:../doc
-      '@yaks/kernel':
-        specifier: 0.2.43
-        version: link:../kernel
-      '@yaks/mail':
-        specifier: 0.2.43
-        version: link:../mail
       '@yaks/preact':
         specifier: 0.2.43
         version: link:../preact
-      '@yaks/provenance':
-        specifier: 0.2.43
-        version: link:../provenance
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
-      '@yaks/sqlite':
-        specifier: 0.2.43
-        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

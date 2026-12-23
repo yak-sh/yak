@@ -1,8 +1,8 @@
 import { whole } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
-import { stepping } from '../../packages/sqlite/testing.ts'
-import { capture } from '@yaks/tracker/report'
+import { stepping } from '../../sqlite/testing.ts'
+import { capture } from '../report.ts'
 import { options, store, vocab } from './core.ts'
 
 let meter = stepping(), saved = storage(meter.driver, vocab, options)

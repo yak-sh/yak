@@ -2,15 +2,19 @@
 // credentials, paid resources, or waiting for deployment propagation.
 import { line } from '@yaks/query'
 import { clock, equal, ok, test, throws } from '@yaks/testing'
-import { canary, deploy, Failed, fingerprint, type Hooks } from './deploy.ts'
-import { canary as receipt, worker } from './worker.ts'
+import { deploy, fingerprint, type Hooks } from './deploy.ts'
+import { canary, Failed } from '../../packages/tracker/hosted/canary.ts'
+import {
+  canary as receipt,
+  worker,
+} from '../../packages/tracker/hosted/worker.ts'
 import { grouped } from '@yaks/tracker'
-import { json } from './door.ts'
+import { json } from '../../packages/tracker/hosted/door.ts'
 import { matcher } from '@yaks/match'
 import type { Bundle, Comp } from '@yaks/graph'
-import { platform, vocab } from './core.ts'
-import { Tracker } from './object.ts'
-import { canaryHeaders, sign } from './auth.ts'
+import { platform, vocab } from '../../packages/tracker/hosted/core.ts'
+import { Tracker } from '../../packages/tracker/hosted/object.ts'
+import { canaryHeaders, sign } from '../../packages/tracker/hosted/auth.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { system } from '@yaks/fp'
 

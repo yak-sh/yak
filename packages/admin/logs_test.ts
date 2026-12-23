@@ -13,13 +13,13 @@ import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc/vocab'
 import { marksDoc } from '@yaks/kernel/vocab'
 import { mailDoc } from '@yaks/mail/vocab'
-import { door as trackerDoor } from '../../workers/tracker/door.ts'
+import { door as trackerDoor } from '../tracker/hosted/door.ts'
 import {
   options as trackerOptions,
   platform,
   store as trackerStore,
   vocab as trackerVocab,
-} from '../../workers/tracker/core.ts'
+} from '../tracker/hosted/core.ts'
 import { capture } from '@yaks/tracker/report'
 import { duration, errors, eventLine, faultsOf, records, tail } from './logs.ts'
 

@@ -4,10 +4,10 @@ import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { capture } from '@yaks/tracker/report'
 import type { Bundle } from '@yaks/graph'
-import { options, store, vocab } from './core.ts'
-import { canary } from './deploy.ts'
-import { json } from './door.ts'
-import { type Stub, worker } from './worker.ts'
+import { options, store, vocab } from '../../packages/tracker/hosted/core.ts'
+import { canary } from '../../packages/tracker/hosted/canary.ts'
+import { json } from '../../packages/tracker/hosted/door.ts'
+import { type Stub, worker } from '../../packages/tracker/hosted/worker.ts'
 
 // A deploy's publication, queue delivery and confirmation over the tracker
 // graph. Reading when grouping is due must leave room for intake even behind

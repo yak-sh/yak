@@ -4,7 +4,7 @@ import { graph } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
 import { seed, stepping } from '../sqlite/testing.ts'
-import { vocab } from '../../workers/tracker/core.ts'
+import { vocab } from './hosted/core.ts'
 import { turnParts } from './tools.ts'
 
 let id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`

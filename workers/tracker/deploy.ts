@@ -10,12 +10,10 @@
 // Workers Builds runs one build per push and they finish in any order, so a
 // build deploys unless a newer commit is already live, as the yak
 // Worker's deploy door decides it (@yaks/cloudflare/guard `superseded`).
-import { canaryHeaders } from './auth.ts'
+import { canary, Failed } from '@yaks/tracker/hosted'
 import { root, run } from './wrangler.ts'
 import { type Seen, seen, superseded } from '@yaks/cloudflare/guard'
 
-/** The tracker's answer that this build's canary failed, not still on its way. */
-export class Failed extends Error {}
 export type Hooks = {
   current: () => Promise<{ hash?: string }>
   /** This build's commit and the commits live now. */
@@ -70,69 +68,6 @@ export let deploy = async (hash: string, hooks: Hooks): Promise<boolean> => {
   if ((await hooks.seen()).live.some((live) => live.ahead)) return false
   await hooks.report()
   throw Error('tracker canary missing; reported, and this build stays live')
-}
-// A fresh receipt proves this publication reached grouping, not an older one.
-export let canary = (
-  url: string,
-  hash: string,
-  secret: string,
-  send: typeof fetch = fetch,
-  timeout: (ms: number) => AbortSignal = AbortSignal.timeout,
-  now: () => number = Date.now,
-) => {
-  let eid: string | undefined
-  let nonce = crypto.randomUUID()
-  let at: string | undefined
-  let next = -Infinity
-  let door = (path: string) => {
-    let address = new URL(path, url)
-    address.searchParams.set('scope', 'platform')
-    address.searchParams.set('hash', hash)
-    return address
-  }
-  return {
-    arrived: async (): Promise<boolean> => {
-      if (now() >= next) {
-        at ??= new Date(now()).toISOString()
-        next = now() + 30_000
-        let publication = door('/canary')
-        publication.searchParams.set('nonce', nonce)
-        publication.searchParams.set('at', at)
-        let response = await send(publication, {
-          method: 'POST',
-          headers: await canaryHeaders(secret, hash, now()),
-          signal: timeout(5000),
-        })
-        if (response.ok) eid = (await response.json()).eid
-      }
-      if (!eid) return false
-      let probe = door('/canary')
-      probe.searchParams.set('eid', eid)
-      let response = await send(probe, {
-        headers: await canaryHeaders(secret, hash, now()),
-        signal: timeout(5000),
-      })
-      if (!response.ok) return false
-      let answer = await response.json()
-      if (answer.failed) throw new Failed('tracker canary failed')
-      return answer.arrived === true
-    },
-    // The tracker reads why itself; the build says only which canary.
-    report: async () => {
-      let missing = door('/canary/missing')
-      missing.searchParams.set('nonce', nonce)
-      let response = await send(missing, {
-        method: 'POST',
-        headers: await canaryHeaders(secret, hash, now()),
-        signal: timeout(30_000),
-      })
-      if (!response.ok) {
-        throw Error(
-          `tracker canary missing, and reporting it failed: ${response.status}`,
-        )
-      }
-    },
-  }
 }
 let command = async (...args: string[]) => {
   let process = new Deno.Command('deno', {

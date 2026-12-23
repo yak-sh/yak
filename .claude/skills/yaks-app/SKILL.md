@@ -861,7 +861,7 @@ is how T-161675 measured 80 of them.
   by resets saying "instance is no longer active" or "internal error; reference
   = …", are the runtime stalling that object, not our code. Every app door reads
   its app row from the directory, so a stalled directory hangs the whole
-  platform; the tracker's minute probe (workers/tracker/monitor.ts `PROBES`)
+  platform; the tracker's minute probe (packages/tracker/hosted/monitor.ts `PROBES`)
   asks such a door and files a bug.
 - Row profiles (packages/durable-object/profile.ts) count SQL statements, not
   invocation events, and their labels follow asynchronous work, timers from a

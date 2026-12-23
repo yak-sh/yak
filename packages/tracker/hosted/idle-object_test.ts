@@ -1,12 +1,23 @@
 // Idle object incarnations use durable readiness and leave SQL, KV and alarms alone.
+import type { Post } from './mail.ts'
 import { equal, ok, test } from '@yaks/testing'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { durable } from '../../durable-object/testing.ts'
 import { type State, Tracker } from './object.ts'
 import { platform } from './core.ts'
 import { canary } from './worker.ts'
 import type { Comp } from '@yaks/graph'
-import { wake } from '@yaks/tracker/digest'
+import { wake } from '../digest.ts'
 
+// A provider that takes every letter.
+let post: Post = {
+  via: 'binding',
+  plugins: ['post'],
+  facets: {
+    post: {
+      senders: () => ({ binding: { send: () => Promise.resolve({}) } }),
+    },
+  },
+}
 let now = Date.parse('2026-10-10T00:00:00Z')
 let env = {
   MAIL: { send: () => Promise.resolve({}) },
@@ -36,7 +47,7 @@ let fixture = async (clock: () => number = () => now) => {
     getWebSockets: () => [],
     acceptWebSocket: () => {},
   }
-  let object = () => new Tracker(ctx, env, clock)
+  let object = () => new Tracker(ctx, env, clock, undefined, undefined, post)
   await object().boot()
   writes.length = 0
   return { db, object, writes }

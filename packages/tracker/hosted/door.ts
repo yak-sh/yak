@@ -1,7 +1,7 @@
 // Authenticated tracker RPC is narrow: readers never get a general graph
 // writer. Intake and bug marks each need their own signed capability.
 
-import { regroup } from '@yaks/tracker/merge'
+import { regroup } from '../merge.ts'
 import type { TrackerStore } from './core.ts'
 import { authorize } from './auth.ts'
 import { api } from '@yaks/api'

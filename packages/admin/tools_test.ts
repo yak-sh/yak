@@ -10,13 +10,13 @@ import { ramVault, reveal, secretEid } from '@yaks/secrets'
 import { CallError, Interrupted } from '@yaks/tools'
 import { ADMIN } from '@yaks/platform/bots'
 import { firstsLines, weekly } from '@yaks/platform/firsts'
-import { door as trackerDoor } from '../../workers/tracker/door.ts'
+import { door as trackerDoor } from '../tracker/hosted/door.ts'
 import {
   options as trackerOptions,
   platform,
   store as trackerStore,
   vocab as trackerVocab,
-} from '../../workers/tracker/core.ts'
+} from '../tracker/hosted/core.ts'
 import { ended, errorLines, Refused, review, runs } from './tools.ts'
 import { adminDoc } from './vocab.ts'
 import { effects } from './effects.ts'
