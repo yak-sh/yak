@@ -382,6 +382,89 @@ test('a bucket put that hangs is reported once and restarts the store, which put
   await after.settled()
 })
 
+// A started store reading a new upload for its metadata, whose bytes come one
+// chunk at a time, as `feed` sends them.
+let scanning = async (errors: ReturnType<typeof tracker>) => {
+  let { ctx, open, request, app, expected, owner } = await cookbook()
+  let time = clock(Date.now()), photo = 'b'.repeat(64), space = mint()
+  let rows = [
+    { entity: { eid: space }, space: { slug: 'ada', store: 'ada' } },
+    {
+      entity: { eid: app },
+      app: { space, slug: 'cookbook', store: name, access: 'public' },
+    },
+  ]
+  let feed = resolvers<ReadableStreamDefaultController<Uint8Array>>()
+  let held = { size: 1_000, etag: 'one' }
+  let store = open({
+    ...testVersion('listing'),
+    CLOCK: time,
+    ERRORS: errors.ERRORS,
+    STORE: namespace(() => Response.json(rows, { headers: { [EPOCH]: '1' } })),
+    BLOBS: {
+      put: () => Promise.resolve(null),
+      head: (key: string) => Promise.resolve(key.endsWith(photo) ? held : null),
+      get: (key: string) =>
+        Promise.resolve(
+          key.endsWith(photo)
+            ? { ...held, body: new ReadableStream({ start: feed.resolve }) }
+            : null,
+        ),
+    },
+  } as unknown as ReturnType<typeof testVersion>)
+  let kept = await store.fetch(
+    request('/apply', { 'x-yak-kernel': '1' }, [
+      { entity: { eid: photo }, blob: { bytes: held.size } },
+    ]),
+  )
+  equal(kept.status, 200, await kept.text())
+  await ctx.settled()
+  // The scan is an effect, which a store runs from its alarm.
+  await ctx.storage.deleteAlarm()
+  let rung = errors.run(() => store.alarm())
+  let next = async () => {
+    let r = await open().fetch(request(listing, owner))
+    equal([r.status, await r.text()], [200, expected])
+  }
+  return { ctx, time, photo, rung, feed: await feed.promise, next }
+}
+
+test('an upload whose bytes stop arriving is reported once and restarts the store', async () => {
+  let errors = tracker()
+  let { ctx, time, photo, rung, feed, next } = await scanning(errors)
+  using _db = ctx.storage
+  feed.enqueue(new Uint8Array(100))
+  await time.advance(9_000)
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  await time.advance(1_000)
+  await rung
+  await ctx.settled()
+  equal(ctx.pitr.aborts, 1)
+  let [stall, ...more] = errors.filed()
+  equal([stall.fault, stall.store, stall.call], [
+    STORE_STALL,
+    name,
+    'BLOBS.get body',
+  ])
+  ok(stall.key.endsWith(photo), stall.key)
+  equal(more, [])
+  await next()
+})
+
+test('an upload that keeps arriving, however slowly, restarts nothing', async () => {
+  let errors = tracker()
+  let { ctx, time, rung, feed, next } = await scanning(errors)
+  using _db = ctx.storage
+  for (let n = 0; n < 10; n++) {
+    await time.advance(9_000)
+    feed.enqueue(new Uint8Array(100))
+  }
+  await rung
+  await ctx.settled()
+  equal([ctx.pitr.aborts, errors.filed()], [0, []])
+  await next()
+})
+
 test('a stalled store restarts though the report of it hangs too', async () => {
   let errors = tracker(() => new Promise(() => {}))
   let { ctx, time, answer, next } = await erasing(errors)

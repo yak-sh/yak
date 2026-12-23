@@ -11,7 +11,7 @@
 // out of retries, and that is a failure; so is a reset our own code caused: a
 // storage operation over its timeout, or a kill for the CPU or memory limit.
 
-import { type Clock, pause, system } from '@yaks/fp'
+import { type Clock, pause, resolvers, system } from '@yaks/fp'
 import { lit, render, select } from '@yaks/sql/core'
 
 let MOVED = [
@@ -283,7 +283,8 @@ export let stalled = (e: unknown): boolean => says(e, [STALLED])
 /** How long each named call may take, in ms. `answer` may be worked out from
  * the call's arguments, so a large write is given longer than a small one, and
  * a call it gives no number has no limit. `body` bounds the calls made on what
- * a call answers, such as reading a stored object's bytes, told the answer.
+ * a call answers, such as reading a stored object's bytes, told the answer. A
+ * name there that holds a stream bounds each read of it, not the whole.
  * `hedged` says callers ask again beside a call still unanswered and take
  * whichever answers first, as `loadObject` does. */
 export type Waits = Record<
@@ -305,18 +306,64 @@ export type Lapse = (
   error: Error,
 ) => void | Promise<void>
 
+/** `source`, whose every read brings a chunk or the end within `ms`, or `lapse`
+ * hears it and the stream then fails with the same error. The wait runs only
+ * while a read is out, so neither a long stream that keeps arriving nor a
+ * reader slow to ask again is cut. */
+let paced = (
+  source: ReadableStream<unknown>,
+  ms: number,
+  clock: Clock,
+  lapse: (error: Error) => void | Promise<void>,
+): ReadableStream<unknown> => {
+  let reader: ReadableStreamDefaultReader<unknown> | undefined
+  let due = resolvers<void>(), over = false, rest = () => {}
+  let cancel = (reason: unknown) => {
+    over = true
+    rest()
+    return reader ? reader.cancel(reason) : source.cancel(reason)
+  }
+  return new ReadableStream({
+    // Followed from here, in the async context of whoever asked for the
+    // stream: a later read can run in another's, which files no report.
+    start: (controller) => {
+      due.promise.then(async () => {
+        let error = new Error(STALLED)
+        await lapse(error)
+        if (over) return
+        controller.error(error)
+        await cancel(error)
+      }).catch(() => {})
+    },
+    pull: async (controller) => {
+      reader ??= source.getReader()
+      rest = clock.after(ms, due.resolve)
+      try {
+        let got = await reader.read()
+        if (over) return
+        if (got.done) controller.close()
+        else controller.enqueue(got.value)
+      } finally {
+        rest()
+      }
+    },
+    cancel,
+  }, { highWaterMark: 0 })
+}
+
 /**
  * Every method of `target` named in `waits` answers within its wait or the
  * object is reset: `lapse` hears the call, its first argument and the `STALLED`
  * error the call fails with once `lapse` is done, in the async context of the
  * caller, so a report it files carries the caller's tags. A bucket can answer a
  * read and never send its bytes, so the calls on an answer are bounded too,
- * under the key that was read. Where a call is `hedged`, a sibling for the
+ * under the key that was read, and so is each read of a stream it holds
+ * ({@link paced}). Where a call is `hedged`, a sibling for the
  * same key that answers after this call began means its caller already has the
  * answer, so the stray call is left pending and no reset follows. Any other
  * call has a caller of its own still waiting, whatever its siblings did. A
- * method with no wait, and a value that is not a function, pass through
- * unchanged.
+ * method with no wait, and a value that is neither a function nor a stream,
+ * pass through unchanged.
  */
 export let fenced = <T extends object>(
   target: T,
@@ -337,15 +384,30 @@ export let fenced = <T extends object>(
     target: T,
     waits: Waits,
     read?: { call: string; key: unknown; hedged: boolean },
-  ): T =>
-    new Proxy(target, {
+  ): T => {
+    let streams = new WeakMap<object, ReadableStream<unknown>>()
+    return new Proxy(target, {
       get(binding, name) {
         let value: unknown = Reflect.get(binding, name, binding)
-        if (typeof value != 'function') return value
-        let method = value as (...args: unknown[]) => unknown
         let wait = typeof name == 'string' && Object.hasOwn(waits, name)
           ? waits[name]
           : undefined
+        if (value instanceof ReadableStream && typeof wait == 'number') {
+          let stream = streams.get(value)
+          if (!stream) {
+            let call = read ? `${read.call} ${String(name)}` : String(name)
+            stream = paced(
+              value,
+              wait,
+              clock,
+              (error) => lapse(call, read?.key, error),
+            )
+            streams.set(value, stream)
+          }
+          return stream
+        }
+        if (typeof value != 'function') return value
+        let method = value as (...args: unknown[]) => unknown
         if (wait == null) return method.bind(binding)
         let { answer, body, hedged = read?.hedged ?? false } =
           typeof wait == 'number' ? { answer: wait } as Limit : wait
@@ -387,6 +449,7 @@ export let fenced = <T extends object>(
         }
       },
     })
+  }
   return fence(target, waits)
 }
 

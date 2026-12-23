@@ -696,14 +696,17 @@ let REWIND_WAIT = 5_000
 // instead of holding its callers (`fenced`). A read is asked again after a
 // second (@yaks/blob `HEDGE`) and a caller waits 10 s in all.
 // A body has the same wait, and the time its bytes take at 1 MB a second, so a
-// large file still arriving is not taken for a hang.
+// large file still arriving is not taken for a hang. One read as a stream has
+// 10 s for each chunk, however long the whole takes.
 let bodyWaits = ({ size = 0 }: { size?: number }) => {
   let ms = 10_000 + size / 1_000
-  return { arrayBuffer: ms, text: ms, json: ms }
+  return { arrayBuffer: ms, text: ms, json: ms, body: 10_000 }
 }
 // A put that lands can be slow: one took 13 s in a Store, and ones queued
 // behind others in the `yak` Worker 22 s (December 2026). So it has 30 s, and
-// the time its bytes take. One whose body is a stream has no wait yet (T-9684).
+// the time its bytes take. One whose body is a stream has no wait of its own:
+// a source read from the bucket has one for each chunk (`bodyWaits`), and a
+// bucket that stops taking bytes has none.
 //
 // A restart can cut a put or delete whose bytes land anyway, or never do. Each
 // one the Store makes is safe to make again, and its rows say it is owed:

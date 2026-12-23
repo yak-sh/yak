@@ -227,3 +227,74 @@ test('bytes a second read of the key delivered excuse the first', async () => {
   await time.advance(300)
   equal(lapses, [])
 })
+
+// A bucket whose one object is the stream `feed` writes to, 100 ms a chunk.
+let streams = () => {
+  let time = clock(1_000), lapses: unknown[][] = [], ended: unknown[] = []
+  let feed!: ReadableStreamDefaultController<string>
+  let body = new ReadableStream<string>({
+    start: (controller) => void (feed = controller),
+    cancel: (reason) => void ended.push(reason),
+  })
+  let bucket = fenced(
+    { get: (_key: string) => Promise.resolve({ size: 3, body }) },
+    { get: { answer: 100, body: () => ({ body: 100 }), hedged: true } },
+    time,
+    (call, key) => void lapses.push([call, key]),
+  )
+  return { time, lapses, ended, feed, bucket }
+}
+
+test('a stream that stops arriving is one stall at its bound, and is let go', async () => {
+  let { time, lapses, ended, feed, bucket } = streams()
+  let reader = (await bucket.get('a')).body.getReader()
+  feed.enqueue('one')
+  equal(await reader.read(), { done: false, value: 'one' })
+  let next = reader.read().catch((e) => e.message)
+  await time.advance(99)
+  equal(lapses, [])
+  await time.advance(1)
+  equal(lapses, [['get body', 'a']])
+  equal(await next, STALLED)
+  equal((ended[0] as Error).message, STALLED)
+  await time.advance(1_000)
+  equal([lapses.length, time.pending()], [1, 0])
+})
+
+test('a stream slow to arrive but never past its bound is read whole', async () => {
+  let { time, lapses, feed, bucket } = streams()
+  let reader = (await bucket.get('a')).body.getReader()
+  let got: unknown[] = []
+  for (let n = 0; n < 20; n++) {
+    let next = reader.read()
+    await time.advance(99)
+    feed.enqueue(String(n))
+    got.push((await next).value)
+  }
+  feed.close()
+  equal((await reader.read()).done, true)
+  equal([got.length, lapses, time.pending()], [20, [], 0])
+})
+
+test('a reader slow to ask for the next chunk is no stall', async () => {
+  let { time, lapses, feed, bucket } = streams()
+  let object = await bucket.get('a')
+  await time.advance(1_000)
+  let reader = object.body.getReader()
+  feed.enqueue('one')
+  await reader.read()
+  await time.advance(1_000)
+  feed.enqueue('two')
+  equal((await reader.read()).value, 'two')
+  equal(lapses, [])
+})
+
+test('a stream its reader cancels is cancelled at its source and never a stall', async () => {
+  let { time, lapses, ended, bucket } = streams()
+  let reader = (await bucket.get('a')).body.getReader()
+  let next = reader.read()
+  await reader.cancel('enough')
+  equal((await next).done, true)
+  await time.advance(1_000)
+  equal([ended, lapses], [['enough'], []])
+})

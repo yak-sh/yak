@@ -33,6 +33,7 @@ import {
   voicing,
 } from './speech.ts'
 import { blobKey } from './uploads.ts'
+import { fixed } from '@yaks/blob'
 import { useOf } from '@yaks/blob/upload'
 import { keyed } from './platform-keys.ts'
 
@@ -205,7 +206,8 @@ export let hearWhole = async (
     got = await hearing(
       env,
       found.space,
-      file.body,
+      // A provider sent the recording as it stands is told its length.
+      fixed(file.body, head.size).body,
       type,
       guessed(head.size),
       person,
