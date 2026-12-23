@@ -1,6 +1,7 @@
 // An app's own worker tells its space's Operator something, once a key; a
 // page's code sends words into its signed-in reader's own conversation as the
 // app's, and the corner's note, yaks.app's own page, sends theirs as them.
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { present } from './whereabouts.ts'
 import { draftEid } from '@yaks/draft'
 import { draftRows } from '@yaks/platform/operator-drafts'
@@ -71,18 +72,17 @@ test("an app's worker tells its Operator, and a key told again is one request", 
   )
   for (let owner of await k.dir.owners(space)) {
     let response = await k.builder(space.eid).fetch(
-      new Request('https://builder/operator/updates', {
+      new Request('https://builder/api/query', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-yak-person': owner,
           'x-space-eid': space.eid,
         },
-        body: '{}',
+        body: JSON.stringify({ q: updatesRead({ space: space.eid }) }),
       }),
     )
-    let { updates } = await response.json()
-    assertEquals(updates, [])
+    assertEquals(updatesFound(await response.json())?.updates, [])
   }
 })
 

@@ -5,6 +5,8 @@
 // tool runner writes each answer as a request of its own (@yaks/tools
 // runner.ts), at generation zero, so each step starts the count again. Steps
 // that require none of each other run at once.
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { actedOf, updateAct } from '@yaks/platform/updates-act'
 import { cleanup, test, until } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { toolEid } from '@yaks/tools'
@@ -19,7 +21,6 @@ import { appArrived } from './app-texts.ts'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { SPACE } from './build-door.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import type { Update } from '@yaks/platform/operator-updates'
 import { plainAddress } from '@yaks/platform/open-script'
 import { alertsRow, pushRow } from '@yaks/notify/alerts'
 import { vapidKey } from '@yaks/push'
@@ -163,8 +164,18 @@ let workflow = async (
     rows,
     takes,
     text,
-    updating: (args: object = {}) =>
-      operator<{ updates: Update[] }>('/operator/updates', args),
+    updates: async () =>
+      updatesFound(
+        await operator<Bundle[]>('/api/query', {
+          q: updatesRead({ space: space.eid }),
+        }),
+      )!.updates!,
+    choose: async (update: string, choice: string) => {
+      let acted = await operator<Bundle[]>('/api/apply', [
+        updateAct({ update, act: 'choose', choice }),
+      ])
+      assertEquals(actedOf(acted).refused, undefined)
+    },
     questions: () => operator<Bundle[]>('/api/query?q=.app_decision%26*'),
     dir,
     space,
@@ -253,7 +264,7 @@ for (let from of ['Updates', 'the app']) {
     await w.text('msg-1', 'lunch?')
     let asked = await until(async () => {
       let [app] = await w.rows('.decision&*')
-      let { updates } = await w.updating()
+      let updates = await w.updates()
       let question = updates.find((u) => u.needs)
       return app && question ? { app, question } : null
     }, { label: 'the question in Updates' })
@@ -261,7 +272,7 @@ for (let from of ['Updates', 'the app']) {
     assertEquals(await w.rows('.built.slot=reply'), [])
 
     if (from == 'Updates') {
-      await w.updating({ choose: asked.question.eid, choice: 'Reply' })
+      await w.choose(asked.question.eid, 'Reply')
     } else {
       await w.apply([{
         entity: asked.app.entity,
@@ -280,7 +291,7 @@ for (let from of ['Updates', 'the app']) {
     }, { label: 'the decision in Updates' })
     assertEquals(copies.map((copy) => copy.entity.eid), [asked.question.eid])
     assertEquals(copies[0].decided, row.decided)
-    let { updates } = await w.updating()
+    let updates = await w.updates()
     assertEquals(updates.filter((u) => u.needs), [])
   })
 }
@@ -346,7 +357,7 @@ test('only the customer receives a review link, and their alert opens inside the
   await w.settled()
   assertEquals(w.received.length, 1)
   assertEquals(plainAddress((await w.notice(0)).url), page)
-  assertEquals((await w.updating()).updates.filter((u) => u.needs), [])
+  assertEquals((await w.updates()).filter((u) => u.needs), [])
   assertEquals(await w.dir.role(w.space, customer), null)
   let letters: Parameters<Mail['send']>[0][] = []
   w.env.MAIL = {
@@ -391,7 +402,7 @@ test('an app decision alerts its assignee and clears the push after they answer'
   assertEquals(notice.body, question)
   assertEquals(new URL(notice.url).hash, `#u-${copy.entity.eid}`)
 
-  await w.updating({ choose: copy.entity.eid, choice: 'Print' })
+  await w.choose(copy.entity.eid, 'Print')
   await w.settled()
   let closed = await w.notice(1)
   assertEquals(closed.close, [copy.entity.eid])

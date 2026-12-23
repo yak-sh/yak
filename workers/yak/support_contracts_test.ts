@@ -5,7 +5,9 @@ import { managePath } from '@yaks/platform/routes'
 import { REACH } from '@yaks/platform/page-graph'
 import { billedLine, payerOf } from '@yaks/platform/payment-rows'
 import { test } from '@yaks/testing'
-import { operatorDoor } from './build-door.ts'
+import type { Bundle } from '@yaks/graph'
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { storeQuery } from './build-door.ts'
 import type { Env } from './env.ts'
 import { fresh, signIn } from './probe.ts'
 
@@ -204,15 +206,16 @@ test('support billing uses the space plan, and members ask Jeff privately', asyn
     assertEquals(sent.status, 303)
     await sent.body?.cancel()
   }
-  let { updates } = await operatorDoor(
-    env,
-    jeff,
-    { person: k.owner.person, role: 'owner' },
-    'updates',
-    {},
-  ) as { updates: { needs: boolean; words: string }[] }
+  let { updates } = updatesFound(
+    await storeQuery(
+      env,
+      jeff,
+      { person: k.owner.person, role: 'owner' },
+      updatesRead({ space: jeff.eid }),
+    ) as Bundle[],
+  )!
   assertEquals(
-    updates.filter((u) => u.words.includes(words.message)).map((u) => u.needs),
+    updates!.filter((u) => u.words.includes(words.message)).map((u) => u.needs),
     [true],
   )
   let admin = await read(k.owner.cookie, '/admin/support-contracts')

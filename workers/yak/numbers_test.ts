@@ -6,6 +6,7 @@
 // is erased. The
 // provider is Telnyx in memory: what is on offer, what is held, and every
 // call, so nothing is bought.
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { line as q } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import {
@@ -796,17 +797,18 @@ test('a space buys a local voip.ms number by area code at its price and our marg
     assertEquals(answered.get('did'), '2692015487')
     let home = (await k.dir.space(slug))!
     let [owner] = await k.dir.owners(home)
-    let updates = (await (await k.builder(home.eid).fetch(
-      new Request('https://builder/operator/updates', {
+    let read = await k.builder(home.eid).fetch(
+      new Request('https://builder/api/query', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-yak-person': owner,
           'x-space-eid': home.eid,
         },
-        body: '{}',
+        body: JSON.stringify({ q: updatesRead({ space: home.eid }) }),
       }),
-    )).json()).updates as { words: string }[]
+    )
+    let updates = updatesFound(await read.json())!.updates!
     assertEquals(
       updates.filter((u) => u.words.includes('When is the meeting')),
       [],

@@ -773,7 +773,6 @@ let askedBy = async (page: () => Promise<Response>) => {
       return {
         fetch: async (req: globalThis.Request) => {
           let path = new URL(req.url).pathname
-          if (path == '/operator/updates') asked.push(await req.clone().json())
           if (path == '/api/query') {
             let { q } = await req.clone().json()
             let { space: _, ...read } = updatesAsked(q) ?? {}

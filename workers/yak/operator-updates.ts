@@ -1,5 +1,5 @@
-// The door body of a person's Updates in their space's Operator store
-// (operator-host.ts `/operator/updates`): the reads are
+// A person's Updates in their space's Operator store, as its `/query` and
+// `/apply` answer them (operator-api.ts): the reads are
 // @yaks/platform/operator-updates'; a press, which answers an approval or
 // takes words into the conversation, reaches this Worker's approvals and
 // channels.

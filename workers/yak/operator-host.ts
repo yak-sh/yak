@@ -34,7 +34,6 @@ import {
   updateCounts,
   updatesOf,
 } from '@yaks/platform/operator-updates'
-import { updating } from './operator-updates.ts'
 import { elapsed } from '@yaks/workerd/hops'
 import {
   addressed,
@@ -3112,14 +3111,6 @@ export let operatorRequest = async (
       if (!(error instanceof Stale)) throw error
     }
     return Response.json({ eid: ask.entity.eid })
-  }
-  // Their Updates from the Operator, and what they do there.
-  if (path == '/operator/updates') {
-    let answer = await updating(store, held, args)
-    if (
-      'request' in answer || 'answered' in answer || 'snoozed' in answer
-    ) await armed()
-    return Response.json(answer)
   }
   // The conversation open, or with none named the person's own, which
   // `root` names either way, begun or not. With `updates`, the person's

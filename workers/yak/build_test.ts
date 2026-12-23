@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { operatorInspect } from '@yaks/platform/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
 import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
@@ -348,17 +349,15 @@ test('a cold Builder reads Updates with the seat it was given and no directory r
   })
   let directory = holding(o, Infinity)
   let response = await o.object.fetch(
-    new Request('https://builder/operator/updates', {
+    new Request('https://builder/api/query', {
       method: 'POST',
       headers: seated(o.space, o.held),
-      body: JSON.stringify({ seen: true }),
+      body: JSON.stringify({ q: updatesRead({ space: o.space.eid }) }),
     }),
   )
   assertEquals(response.status, 200)
-  assertEquals(await response.json(), {
-    updates: [],
-    waiting: 0,
-  })
+  let found = updatesFound(await response.json())
+  assertEquals([found?.updates, found?.waiting], [[], 0])
   assertEquals(directory.reads(), 0)
 })
 
