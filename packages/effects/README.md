@@ -616,6 +616,11 @@ finite delay leaves the same run pending until it is due again, releases its
 claim and slot, and spends no retry attempt. An optional reason is recorded in
 `effect.waiting` for callers checking progress.
 
+Each deferral writes the run's claim and its release, so a short one repeated is
+a steady load on the store. `attempt.stays` is true on a standing worker with no
+`max`, where a waiting run keeps no other from starting: a handler there can
+wait in place and defer only when `attempt.leaving` aborts.
+
 A handler can expose `waiting()` to report a dependency this worker still lacks.
 A pending run deferred with that reason stays in the queue without another
 claim. A worker that sees the dependency available can pick up the run when its

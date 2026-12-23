@@ -362,3 +362,93 @@ test('a waiting call answers a stopped session without reopening it', () => {
     last: 'settled',
   })
 })
+
+// A tool waiting on a worker that stays holds its claim and writes nothing
+// until that worker leaves, which hands the call to the next one.
+let staying = await (async () => {
+  let session = 'stays', ready = false, deferrals = 0
+  let told: (boolean | undefined)[] = []
+  let waiting = Promise.withResolvers<void>()
+  let leaving = new AbortController()
+  let h = (stopping?: AbortSignal) =>
+    running(g, {
+      holder: 'worker',
+      model,
+      ...stopping ? { stopping } : {},
+      tools: [{
+        name: 'read',
+        description: '',
+        parameters: {},
+        defers: () => true,
+        run: async (args, ctx) => {
+          told.push(ctx?.deferred)
+          if (ready) return `FINAL_${args.n}`
+          waiting.resolve()
+          return await new Promise<string>((_, no) =>
+            ctx!.signal!.addEventListener(
+              'abort',
+              () => no(ctx!.signal!.reason),
+              { once: true },
+            )
+          )
+        },
+      }],
+    })
+  let attempt = {
+    stays: true,
+    defer: () => {
+      deferrals++
+      return Promise.resolve()
+    },
+  } as unknown as Parameters<ReturnType<typeof h>[string]>[3]
+  let run = (
+    handlers: ReturnType<typeof h>,
+    handler: string,
+    target: string,
+    name = 'session',
+  ) =>
+    handlers[handler](
+      { kind: 'matched', entity: { eid: target }, name },
+      g.outside,
+      (rows) => g.apply(rows),
+      attempt,
+    )
+  await g.apply([
+    { entity: { eid: session }, session: { id: session } },
+    {
+      entity: { eid: `input-${session}` },
+      entry: { session },
+      content: { body: 'read both' },
+      using: { model: M, provider: P },
+    },
+  ])
+  let first = h(leaving.signal)
+  await run(first, 'session_run', `input-${session}`, 'using')
+  let [call] = (await entries(session)).filter((b) => b.call)
+  let holder = async () =>
+    ((await g.get([call.entity.eid]))[0].execution as { by?: string }).by
+  let held = run(first, 'session_tool', call.entity.eid)
+  await waiting.promise
+  let during = { by: await holder(), deferrals }
+  leaving.abort(new Error('leaving'))
+  await held
+  let left = { by: await holder(), deferrals }
+  ready = true
+  await run(h(), 'session_tool', call.entity.eid)
+  let results = (await entries(session)).filter((b) => b.result)
+  return {
+    told,
+    during,
+    left,
+    results: results.map((b) => (b.content as { body: string }).body),
+  }
+})()
+
+test('a tool waits in place on a worker that stays, and is handed on when it leaves', () => {
+  equal(staying, {
+    told: [false, false],
+    during: { by: 'worker', deferrals: 0 },
+    left: { by: undefined, deferrals: 1 },
+    results: ['FINAL_1'],
+  })
+})

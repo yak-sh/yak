@@ -316,6 +316,37 @@ test('a worker that stays up starts no more than max, and fills a freed slot at 
   }
 })
 
+// What a run is told of waiting in its handler, by how its pool is worked.
+let staying = async (opts: Partial<Opts>, standing = true) => {
+  let a = proc(store(), { defer: true, ...opts })
+  let told: (boolean | undefined)[] = []
+  a.fx.handle({
+    post_note: (_e, _tx, _write, run) => void told.push(run?.stays),
+  })
+  if (!standing) {
+    await a.g.apply([post('p1')])
+    await a.fx.work(a.g)
+    return told
+  }
+  let up = new AbortController()
+  let serving = a.fx.work(a.g, up.signal)
+  await a.g.apply([post('p1')])
+  await until(() => told.length == 1)
+  up.abort()
+  await serving
+  await a.fx.idle()
+  return told
+}
+let stays = {
+  standing: await staying({}),
+  bounded: await staying({ max: 2 }),
+  passing: await staying({}, false),
+}
+
+test('a run may wait in its handler only on a standing worker with no max', () => {
+  assertEquals(stays, { standing: [true], bounded: [false], passing: [false] })
+})
+
 test('a worker told no max takes runs a page a turn while its turns come back on time', async () => {
   // Turns come back `late` ms behind: a full event loop, by the pool's clock.
   let late = LATE + 1, skew = 0, turns = 0

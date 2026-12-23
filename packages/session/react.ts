@@ -191,7 +191,8 @@ export type ToolContext = {
   call: Bundle
   entries: Bundle[]
   signal?: AbortSignal
-  /** This call can yield its claim and check for its durable answer later. */
+  /** This call should yield its claim and check for its durable answer later,
+   * rather than wait for it here. */
   deferred?: boolean
 }
 
@@ -2036,7 +2037,8 @@ export let react = async (
                   call,
                   entries,
                   signal: halting(deps),
-                  deferred: call.entity.eid == deferredCall,
+                  deferred: call.entity.eid == deferredCall &&
+                    !deps.attempt?.stays,
                 })
               } finally {
                 let ask = deps.observe &&

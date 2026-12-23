@@ -221,6 +221,11 @@ export type Attempt = {
   /** Wait for a dependency without spending an attempt. The same run remains
    * pending for at least this delay, with the reason alongside it. */
   defer?: (delay: number, reason?: string) => Promise<void>
+  /** Whether a wait may stay in the handler: this worker stands until
+   * `leaving` aborts and bounds no slots, so a waiting run keeps no other from
+   * starting. Each `defer` is several commits, so a handler that can wait here
+   * defers only once `leaving` aborts. */
+  stays?: boolean
   /** The run got somewhere: a failure after this counts as its first attempt,
    * not one more in a row. For a run that does many steps, where one success
    * should give the next failure its full tries back. */
@@ -673,6 +678,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         ? AbortSignal.any([held.lost.signal, loop.signal])
         : held.lost?.signal ?? loop?.signal,
       last: () => tries >= limit(s),
+      stays: !!loop && max == Infinity && !opts.singleOwner,
       defer: (delay, reason) => {
         if (!Number.isFinite(delay) || delay <= 0) {
           throw new RangeError('an effect deferral needs a positive delay')
