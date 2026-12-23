@@ -1177,6 +1177,19 @@ export let hostOf = (req: Request, env: Host = {}): string => {
     : host
 }
 
+/** The cookie's Domain: the platform's own apex, so one sign-in serves every
+ * space's hostname. On a dev host there is no domain to share — an IP takes
+ * no Domain attribute at all — so the cookie stays host-only.
+ * The cookie names the host the browser addressed. A custom domain's request
+ * is carried to its space's address (@yaks/platform/routes `aim`), which
+ * leaves the browser's own host in ADDRESS; a cookie for `yaks.app` set from
+ * there is one the browser drops. */
+export let domainOf = (req: Request, env: Host): string => {
+  let address = req.headers.get(ADDRESS)
+  let host = address ? new URL(address).hostname : hostOf(req, env)
+  return host == apex(env) || host.endsWith(`.${apex(env)}`) ? apex(env) : ''
+}
+
 // A hostname that is neither ours nor a dev host — someone else's domain,
 // which the directory may know as a customer's (T-33037). Everything the
 // platform already answers on is not foreign, so every route that exists

@@ -212,7 +212,6 @@ import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
-  domainOf,
   newcomer,
   SESSION,
   sessionPerson,
@@ -221,6 +220,7 @@ import {
   type Who,
   whoIs,
 } from './session.ts'
+import { domainOf } from '@yaks/platform/routes'
 import { nobody, vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'

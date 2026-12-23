@@ -29,7 +29,6 @@ import { GRANT, tokenOf } from './grants.ts'
 import {
   browserOf,
   browsing,
-  domainOf,
   minted,
   SESSION,
   sessionAt,
@@ -37,6 +36,7 @@ import {
   slid,
   whoIs,
 } from './session.ts'
+import { domainOf } from '@yaks/platform/routes'
 import { vouched } from '@yaks/platform/caller'
 import { paged, paging } from './page-token.ts'
 import { instrumentEid } from '@yaks/platform/instrument'

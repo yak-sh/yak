@@ -4860,6 +4860,9 @@ importers:
       '@yaks/harness':
         specifier: 0.2.43
         version: link:../harness
+      '@yaks/hook':
+        specifier: 0.2.43
+        version: link:../hook
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host

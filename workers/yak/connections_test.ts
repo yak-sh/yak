@@ -37,8 +37,6 @@ import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { barred, type Hold } from '@yaks/connections/hold'
 import {
-  APPROVE,
-  backTo,
   callback,
   connecting,
   connectionNamed,
@@ -48,9 +46,11 @@ import {
   hook as receiveHook,
   outsiders,
   own,
-  type Said,
   spaceKeeps,
 } from './connections.ts'
+import { APPROVE } from '@yaks/platform/connection-settling'
+import { type Said } from '@yaks/platform/connection-acts'
+import { backTo } from '@yaks/platform/connection-signin'
 import { CALLBACK, CLIENT, comp } from '@yaks/platform/connection-reads'
 import { TOOLS } from './tools.ts'
 import { operating } from './operator.ts'

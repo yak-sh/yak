@@ -282,12 +282,12 @@ import {
   browserOf,
   browsing,
   type Caller,
-  domainOf,
   minted,
   sessionAt,
   sessionStart,
   signedOut,
 } from './session.ts'
+import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
 import { DASHBOARD, PENCIL } from '@yaks/platform/site-nav'
 import { versionOf } from '@yaks/platform/running'

@@ -5597,6 +5597,7 @@
             "npm:@yaks/goal@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/harness@0.2.43",
+            "npm:@yaks/hook@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/html@0.2.43",
             "npm:@yaks/id@0.2.43",
