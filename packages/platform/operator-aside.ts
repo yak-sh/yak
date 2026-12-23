@@ -132,15 +132,14 @@ export let showing = (doing: Doing, helpers: HelperLine[]): Doing =>
  * fold, closed unless `open`. The page puts a newer drawing of a helper in
  * place of each by its session (`[data-help]`). */
 export let Work = (
-  { work: x, about = [], now = Date.now(), fold = false, open = false, report }:
-    {
-      work: Work
-      about?: Node[]
-      report?: string
-      now?: number
-      fold?: boolean
-      open?: boolean
-    },
+  { work: x, about = [], now, fold = false, open = false, report }: {
+    work: Work
+    about?: Node[]
+    report?: string
+    now?: number
+    fold?: boolean
+    open?: boolean
+  },
 ) => {
   let recap = !report && x.recap && !going(x)
     ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
