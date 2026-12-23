@@ -916,8 +916,9 @@ export let storeOf = (
     // caller's own cap ends it (bug 9e9b3e3e). A write is bounded with an app,
     // as before. A wake or a warm keeps its own timing (store-wake.ts).
     let read = req.method == 'GET' || req.method == 'HEAD'
+    let upgrade = req.headers.has('upgrade')
     if (
-      app?.base != null || path == WAKE || path == WARM ||
+      app?.base != null || path == WAKE || path == WARM || upgrade ||
       (path != '/query' && path != '/apply' && !read) ||
       (path == '/apply' && !app)
     ) {

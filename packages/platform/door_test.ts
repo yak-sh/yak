@@ -4,6 +4,7 @@ import { equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 import { doorOf, type Served, storeOf } from './door.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DEADLINE } from '@yaks/platform/store-wake'
 import type { Namespace } from '@yaks/durable-object/door'
 
 test('a traced store read names what was asked and none of the values', async () => {
@@ -69,4 +70,35 @@ test('a directory read no answer comes back for is answered 504', async () => {
   )
   let answer = await directory('/eids?apps=printbound')
   equal(answer.status, 504)
+})
+
+// A socket upgrade is held open for its whole life, so the read wait does not
+// bound it: the door sends it on with no read deadline.
+test('a socket upgrade is sent on without a read deadline', async () => {
+  let sent: Headers | undefined
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: (req: Request) => {
+        sent = req.headers
+        return Promise.resolve(new Response('accepted'))
+      },
+    }),
+  } as unknown as Namespace
+  let clock = { now: () => 0, after: () => () => {} }
+  let app = { eid: 'printbound', access: 'public' } as unknown as Served
+  let door = storeOf(
+    ns,
+    'checks/printbound.c0b772',
+    app,
+    undefined,
+    undefined,
+    clock,
+  )
+  let socket = new Request('http://store/api/ws', {
+    headers: { upgrade: 'websocket' },
+  })
+  let answer = await door('/api/ws', socket)
+  equal(answer.status, 200)
+  equal(sent?.has(DEADLINE), false)
 })
