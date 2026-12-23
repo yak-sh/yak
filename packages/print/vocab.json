@@ -202,6 +202,11 @@
             "type": "string"
           }
         },
+        "dispatch": {
+          "$id": "urn:uuid:82776468-626b-4147-ab94-a22796955a9d",
+          "type": "object",
+          "description": "The provider's estimate of when this job leaves the printer: its earliest and latest dates."
+        },
         "arrival": {
           "$id": "urn:uuid:1f31f445-6f2b-4d66-a4e6-cf01f1383927",
           "type": "object",

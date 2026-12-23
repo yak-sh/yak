@@ -1,6 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import {
   cadence,
+  expected,
   fulfill,
   type Fulfillment,
   type Order,
@@ -201,6 +202,34 @@ test('a new arrival estimate is recorded when nothing else changed', async () =>
   let arrival = { earliest: '2026-11-20', latest: '2026-11-24' }
   f.jobs[0] = { ...f.jobs[0], arrival }
   equal((await fulfill(f.ports, 'order')).print_receipt?.arrival, arrival)
+})
+
+test('a new ship date is recorded when nothing else changed', async () => {
+  let f = setup()
+  await fulfill(f.ports, 'order')
+  let dispatch = { earliest: '2026-11-19', latest: '2026-11-19' }
+  f.jobs[0] = { ...f.jobs[0], dispatch }
+  equal((await fulfill(f.ports, 'order')).print_receipt?.dispatch, dispatch)
+})
+
+test('a buyer reads the ship date until the book ships, and no date once an order ends', () => {
+  let dispatch = { earliest: '2026-12-25', latest: '2026-12-26' }
+  let arrival = { earliest: '2026-12-28', latest: '2026-12-30' }
+  let delivery = ['Estimated delivery', 'Mon, Dec 28 to Wed, Dec 30']
+  let said = (status: string, given = arrival) =>
+    expected({ status, dispatch, arrival: given })
+  let ships = ['Expected to ship', 'Fri, Dec 25 to Sat, Dec 26']
+  equal(said('IN_PRODUCTION'), [ships, delivery])
+  equal(said('SHIPPED'), [delivery])
+  equal(said('CANCELED'), [])
+  equal(said('REJECTED'), [])
+  // An arrival wholly before the ship date is out of date.
+  equal(
+    said('IN_PRODUCTION', { earliest: '2026-12-20', latest: '2026-12-23' }),
+    [
+      ships,
+    ],
+  )
 })
 
 test('accepted-but-timeout recovers the receipt without a second submission', async () => {

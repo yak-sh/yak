@@ -452,6 +452,27 @@ test('a return from Stripe alone never confirms a payment', async () => {
   ok(!text.includes('Get shipping prices'))
 })
 
+test('a paid link shows when the printer expects the book to ship and arrive', async () => {
+  let { ask, share, status, rows } = setup()
+  status.payment = 'paid'
+  let [, paid] = [...rows].find(([, row]) =>
+    (row.print_quote as { checkout?: string })?.checkout === share
+  )!
+  paid.print_receipt = {
+    status: 'IN_PRODUCTION',
+    dispatch: { earliest: '2026-12-25', latest: '2026-12-25' },
+    arrival: { earliest: '2026-12-28', latest: '2026-12-30' },
+  }
+  let page = await (await ask(`checkout?book=${share}`)).text()
+  let said = parseHTML(page).document.querySelector('main')!.firstElementChild!
+    .textContent!
+  ok(said.includes('Expected to shipFri, Dec 25'))
+  ok(said.includes('Estimated deliveryMon, Dec 28 to Wed, Dec 30'))
+  ok(said.includes('not a promise'))
+  // The quote's own estimate gives way to the job's.
+  ok(!said.includes('Dec 16'))
+})
+
 test('a refunded checkout shows the refund and cannot start another payment', async () => {
   let { ask, share, status, calls } = setup(), at = `checkout?book=${share}`
   status.payment = 'refunded'

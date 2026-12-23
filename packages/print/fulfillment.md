@@ -78,6 +78,12 @@ tracking links and the estimated arrival (the job's, else the quote's). That is
 how the seller's operator hears of every shipment; a sandbox or preview seller
 keeps the letter without sending it.
 
+The job's `estimated_shipping_dates` are kept on `print_receipt` as Lulu gives
+them: `dispatch{earliest, latest}`, when it leaves the printer, and
+`arrival{earliest, latest}`. The hourly look records a changed estimate even
+when nothing else changed. Every page an order is followed on shows both through
+`expected`, as estimates.
+
 Provider status is preserved verbatim: `CREATED` and `UNPAID` do not mean that a
 book entered production. Cancellation is confirmed by the provider before
 requesting a refund. Rejected files remain in the receipt while their buyer is

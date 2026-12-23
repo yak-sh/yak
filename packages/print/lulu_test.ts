@@ -242,6 +242,25 @@ test('Lulu rejects malformed quote costs instead of silently quoting zero', asyn
   await failed(() => printer.quote(print))
 })
 
+test('a job keeps when Lulu expects it to ship and to arrive', async () => {
+  let printer = adapter(() =>
+    json({
+      ...job(1, 'order'),
+      estimated_shipping_dates: {
+        dispatch_min: '2026-12-25',
+        dispatch_max: '2026-12-25',
+        arrival_min: '2026-12-23',
+        arrival_max: '2026-12-28',
+      },
+    })
+  )
+  let { dispatch, arrival } = await printer.status('1')
+  equal([dispatch, arrival], [
+    { earliest: '2026-12-25', latest: '2026-12-25' },
+    { earliest: '2026-12-23', latest: '2026-12-28' },
+  ])
+})
+
 test('Lulu reconciles exact references through every search page', async () => {
   let pages = 0
   let printer = adapter((url) => {

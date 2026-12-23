@@ -769,6 +769,19 @@ test('the receipt survives an edited draft, with tracking but no further charge 
   equal(card.querySelector('[data-act=cancel]'), null)
 })
 
+test('the receipt says when the book is expected to ship and arrive', () => {
+  let receipt = {
+    status: 'in_production',
+    dispatch: { earliest: '2026-12-25', latest: '2026-12-25' },
+    arrival: { earliest: '2026-12-28', latest: '2026-12-30' },
+  }
+  let said = drawn({
+    book: book('dated', { book_print_receipt: { receipt } }),
+  }).querySelector('[aria-label="Your print order"]')!.textContent!
+  ok(said.includes('Expected to ship: Fri, Dec 25'))
+  ok(said.includes('Estimated delivery: Mon, Dec 28 to Wed, Dec 30'))
+})
+
 test('an older receipt with a single tracking address stays read-only', () => {
   let tracking = 'https://shipping.test/older'
   let receipt = { historical: true, status: 'in_production', tracking }

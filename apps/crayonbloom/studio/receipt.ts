@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { Button, Card, Notice } from '@yaks/ui/parts'
-import { said, settled } from '@yaks/print/fulfillment'
+import { expected, said, settled } from '@yaks/print/fulfillment'
 import { Desk } from '../look/parts/Desk.ts'
 import { press } from './kit.ts'
 import type { Receipt as Order } from './rows.ts'
@@ -26,6 +26,7 @@ export let Receipt = ({ receipt: r }: { receipt?: Order }) => {
     r.shipping && `${r.shipping} shipping`,
     total && `${total} total`,
   ].filter(Boolean)
+  let dates = expected(r)
   let cancel = !r.historical && !r.cancellation && !r.canceling &&
     !settled(status)
   return h(
@@ -48,6 +49,13 @@ export let Receipt = ({ receipt: r }: { receipt?: Order }) => {
       ),
     details.length > 0 && h(Card.Sub, {}, details.join(' · ')),
     h('strong', { role: 'status' }, said(status)),
+    dates.map(([name, days]) => h(Card.Sub, {}, `${name}: ${days}`)),
+    dates.length > 0 &&
+      h(
+        Card.Sub,
+        {},
+        'These dates are the printer’s estimates, not a promise.',
+      ),
     r.canceling && h(Card.Sub, {}, 'We’ve received your request to cancel.'),
     r.cancellation &&
       h(

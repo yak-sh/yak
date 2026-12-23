@@ -6,7 +6,13 @@ import type {
 } from '@yaks/host/payments'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Order } from './fulfillment.ts'
-import { type Address, type Arrival, type Print, validPrint } from './lulu.ts'
+import {
+  type Address,
+  type Arrival,
+  type Print,
+  type Receipt,
+  validPrint,
+} from './lulu.ts'
 import {
   leveled,
   levelQuotes,
@@ -55,7 +61,7 @@ export type SharedCheckout =
 
 /** A paid order as its buyer reads it: the total, the shipping they chose
  * and its delivery estimate in days from `at`, when they paid, and where the
- * book goes. */
+ * book goes. `job` is how its print job stands, once the printer has it. */
 export type Paid = {
   total: number
   currency: string
@@ -63,7 +69,9 @@ export type Paid = {
   estimate?: DeliveryEstimate
   at?: string
   destination?: Shipping
+  job?: Job
 }
+type Job = Pick<Receipt, 'status' | 'dispatch' | 'arrival'>
 
 /** A level a book ships to the buyer's address at, bought by its quote id:
  * the books, shipping, and the sales tax the seller collects (./tax.ts). */
@@ -139,22 +147,23 @@ let sales = (ports: Reader, id: string) =>
   )
 
 // The receipt of a link's order that stands: its shipping read from the
-// quote it was paid on.
+// quote it was paid on, its print job from the order under the same id.
 let receipt = async (
   ports: Reader,
   sale: Awaited<ReturnType<typeof sales>>[number],
 ): Promise<Paid> => {
   let { order } = sale, quote = order.quote
   let [row] = quote && uuid(quote)
-    ? await ports.store.query<{ service_quote?: { snapshot: string } }>(
-      `.entity.eid=${quote}&.service_quote`,
-    )
+    ? await ports.store.query<
+      { service_quote?: { snapshot: string }; print_receipt?: Job }
+    >(`.entity.eid=${quote}&.service_quote&?print_receipt`)
     : []
   let snapshot = row?.service_quote
     ? JSON.parse(row.service_quote.snapshot) as Quote
     : undefined
   let rate = snapshot?.shipping ??
     snapshot?.shippingOptions?.find((r) => r.id === order.shipping_level)
+  let job = row?.print_receipt
   return {
     total: order.total_cents,
     currency: order.currency,
@@ -162,6 +171,13 @@ let receipt = async (
     estimate: rate?.estimate,
     at: sale.created?.at,
     destination: order.destination,
+    ...job && {
+      job: {
+        status: job.status,
+        dispatch: job.dispatch,
+        arrival: job.arrival,
+      },
+    },
   }
 }
 

@@ -150,6 +150,11 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
     (await store.query<{ print_fixture: { receipt: Receipt } }>(
       `.entity.eid=${id}`,
     ))[0]?.print_fixture?.receipt
+  let days = ([from, to]: [number, number]) => {
+    let day = (n: number) =>
+      new Date(Date.parse(now()) + n * 86_400_000).toISOString().slice(0, 10)
+    return { earliest: day(from), latest: day(to) }
+  }
   return {
     quote: (print): Promise<Cost> => {
       let shipping = FIXTURE[print.shipping]?.cents ?? 500
@@ -162,12 +167,10 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
       })
     },
     levels: () => {
-      let day = (n: number) =>
-        new Date(Date.parse(now()) + n * 86_400_000).toISOString().slice(0, 10)
       return Promise.resolve(
-        Object.entries(FIXTURE).map(([level, { days: [from, to] }]) => ({
+        Object.entries(FIXTURE).map(([level, { days: taken }]) => ({
           level,
-          arrival: { earliest: day(from), latest: day(to) },
+          arrival: days(taken),
         })),
       )
     },
@@ -175,7 +178,7 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
       let receipt = await read(reference)
       return receipt ? { found: receipt } : { absent: true }
     },
-    submit: async (reference) => {
+    submit: async (reference, print) => {
       let receipt: Receipt = {
         id: reference,
         reference,
@@ -183,6 +186,8 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
         changed: now(),
         message: 'Preview simulation',
         tracking: [],
+        dispatch: days([1, 2]),
+        arrival: days((FIXTURE[print.shipping] ?? FIXTURE.MAIL).days),
       }
       await store.apply([{
         entity: { eid: reference },

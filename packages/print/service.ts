@@ -8,6 +8,7 @@ import {
   prepareStep,
 } from './preparation-service.ts'
 import type { Quote, QuoteReceipt } from '@yaks/host/payments'
+import type { Dates } from './lulu.ts'
 import {
   cadence,
   CADENCE_MS,
@@ -127,6 +128,9 @@ export type Summary = {
   preview: boolean
   provider?: string
   tracking: string[]
+  /** The printer's estimates of when the book ships and arrives. */
+  dispatch?: Dates
+  arrival?: Dates
   cancellation?: string
   quote: string
 }
@@ -150,6 +154,8 @@ let summary = (order: Order): Summary => ({
   preview: order.print_order.preview === true,
   provider: order.print_receipt?.status,
   tracking: order.print_receipt?.tracking ?? [],
+  dispatch: order.print_receipt?.dispatch,
+  arrival: order.print_receipt?.arrival,
   cancellation: order.print_cancel_denied?.status,
   quote: order.print_order.quote,
 })

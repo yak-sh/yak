@@ -26,6 +26,8 @@ export type Receipt = {
   status: string
   checkout?: string
   tracking?: string[] | string
+  dispatch?: { earliest: string; latest: string }
+  arrival?: { earliest: string; latest: string }
   quote?: string
 }
 

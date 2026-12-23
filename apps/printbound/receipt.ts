@@ -1,6 +1,12 @@
 import { h } from 'preact'
 import { Button, Card, Notice } from '@yaks/ui/parts'
-import { type Order, progress, said, settled } from '@yaks/print/fulfillment'
+import {
+  expected,
+  type Order,
+  progress,
+  said,
+  settled,
+} from '@yaks/print/fulfillment'
 import { store } from '@yaks/store'
 import { seller } from './request.ts'
 import { root, signIn } from '@yaks/store/request'
@@ -9,7 +15,7 @@ import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
-import { extra, money } from './offer.ts'
+import { ESTIMATES, extra, money } from './offer.ts'
 import { catalogued } from '@yaks/print/products'
 
 let denied = () =>
@@ -62,6 +68,7 @@ export let receiptPage = async (
   let links = (order.print_receipt?.tracking ?? []).filter((value) =>
     /^https?:\/\//.test(value)
   )
+  let dates = expected({ ...order.print_receipt, status })
   let base = root(request).href
   let line = (name: string, value: string | number) =>
     h(Slip.Line, {}, h(Slip.Name, {}, name), h(Slip.Value, {}, value))
@@ -82,9 +89,11 @@ export let receiptPage = async (
         Slip,
         {},
         line('Status', said(status)),
+        dates.map(([name, days]) => line(name, days)),
         line('Quantity', order.print_order.print.quantity),
         line('Order number', id),
       ),
+      dates.length > 0 && h(Notice, {}, ESTIMATES),
       !preview && h(
         Notice,
         {},

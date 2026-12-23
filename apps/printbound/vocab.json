@@ -606,8 +606,8 @@
     },
     "order_status": {
       "tool": true,
-      "description": "Read a paid order: its status (`awaiting_review` while PrintBound checks it by hand, then printing, shipped with tracking) and the last status from the printer. `order` is the quote id purchase answered.",
-      "revision": "1",
+      "description": "Read a paid order: its status (`awaiting_review` while PrintBound checks it by hand, then printing, shipped with tracking), the last status from the printer, and once it gives them the printer's estimates of when the book ships (`dispatch`) and arrives (`arrival`). Tell the customer both, as estimates and never a promise. `order` is the quote id purchase answered.",
+      "revision": "2",
       "floor": "person",
       "readOnly": true,
       "input": {

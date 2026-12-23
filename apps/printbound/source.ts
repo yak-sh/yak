@@ -50,6 +50,8 @@ export type Receipt = {
   seller: string
   status: string
   tracking?: string[]
+  dispatch?: { earliest: string; latest: string }
+  arrival?: { earliest: string; latest: string }
   checkout?: string
   historical?: boolean
 }

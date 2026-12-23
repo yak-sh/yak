@@ -7,6 +7,7 @@ import {
   type ShippingLevel,
 } from '@yaks/print/shared-checkout'
 import type { Address } from '@yaks/print/lulu'
+import { expected } from '@yaks/print/fulfillment'
 import {
   Button,
   Card,
@@ -18,7 +19,7 @@ import {
 } from '@yaks/ui/parts'
 import { h } from 'preact'
 import type { progress } from './custom.ts'
-import { extra, money } from './offer.ts'
+import { ESTIMATES, extra, money } from './offer.ts'
 import type { readPreview } from './preview.ts'
 import { previewPath } from './preview-links.ts'
 import { type BookPage, Preview } from './preview-view.ts'
@@ -365,7 +366,9 @@ let Received = ({ paid, stage, at, each, error }: {
   each: string
   error?: string
 }) => {
-  let when = paid && arrives(paid)
+  // The print job's own estimates, once it has them, replace the quote's.
+  let dates = paid?.job ? expected(paid.job) : []
+  let when = paid && !paid.job?.arrival && arrives(paid)
   return h(
     Card,
     { role: 'status' },
@@ -402,7 +405,9 @@ let Received = ({ paid, stage, at, each, error }: {
       line('Paid', money(paid.total, paid.currency), 'total'),
       paid.shipping && line('Shipping', paid.shipping),
       paid.destination && line('Ships to', where(paid.destination)),
+      dates.map(([name, days]) => line(name, days)),
     ),
+    dates.length > 0 && h(Notice, {}, ESTIMATES),
     error && h(ErrorNotice, {}, error),
     (!stage || stage.approved) && h(More, { at, each }),
     h(

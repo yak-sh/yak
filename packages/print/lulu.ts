@@ -35,7 +35,9 @@ export type Receipt = {
   changed: string
   message: string
   tracking: string[]
-  /** The printer's estimate for this job, where it gives one. */
+  /** The printer's estimates for this job, where it gives them: when it
+   * leaves the printer, and when it arrives. */
+  dispatch?: Dates
   arrival?: Arrival
 }
 export type Cost = {
@@ -47,9 +49,10 @@ export type Cost = {
   shipping: number
   fee?: number
 }
-/** Lulu's estimate of when a book sent at one shipping level arrives:
- * the earliest and latest delivery dates, as ISO dates. */
-export type Arrival = { earliest: string; latest: string }
+/** An estimate's earliest and latest days, as ISO dates. */
+export type Dates = { earliest: string; latest: string }
+/** Lulu's estimate of when a book sent at one shipping level arrives. */
+export type Arrival = Dates
 /** A shipping level Lulu ships a book at to an address, and its estimate. */
 export type Level = { level: string; arrival: Arrival }
 export type Lookup = { found: Receipt } | { absent: true }
@@ -74,7 +77,12 @@ type Wire = {
   id?: string | number
   external_id?: string
   status?: { name?: string; changed?: string; message?: string }
-  estimated_shipping_dates?: { arrival_min?: string; arrival_max?: string }
+  estimated_shipping_dates?: {
+    dispatch_min?: string
+    dispatch_max?: string
+    arrival_min?: string
+    arrival_max?: string
+  }
   line_items?: { tracking_urls?: string[] }[]
   items?: { tracking_urls?: string[] }[]
   count?: number
@@ -122,14 +130,21 @@ export let cents = (value: unknown): number => {
   return amount
 }
 
+let dates = (earliest?: string, latest?: string): Dates | undefined =>
+  earliest && latest
+    ? { earliest: earliest.slice(0, 10), latest: latest.slice(0, 10) }
+    : undefined
+
 let receipt = (body: Wire): Receipt => {
   if (body.id == null || !body.status?.name || !body.external_id) {
     throw new ProviderError('Lulu returned an incomplete print receipt')
   }
-  let { arrival_min: earliest, arrival_max: latest } =
-    body.estimated_shipping_dates ?? {}
+  let said = body.estimated_shipping_dates
+  let dispatch = dates(said?.dispatch_min, said?.dispatch_max)
+  let arrival = dates(said?.arrival_min, said?.arrival_max)
   return {
-    ...earliest && latest && { arrival: { earliest, latest } },
+    ...dispatch && { dispatch },
+    ...arrival && { arrival },
     id: String(body.id),
     reference: body.external_id,
     status: body.status.name,

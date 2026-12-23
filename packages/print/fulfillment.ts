@@ -2,9 +2,15 @@
 // supplies atomic writes, provider calls, fresh file URLs and refunds.
 import { type Bundle } from '@yaks/graph'
 import { InputError } from './refusal.ts'
-import { type Files, type Print, type Printer, type Receipt } from './lulu.ts'
+import {
+  type Dates,
+  type Files,
+  type Print,
+  type Printer,
+  type Receipt,
+} from './lulu.ts'
 
-export { over, said, settled } from './status.ts'
+export { expected, over, said, settled } from './status.ts'
 
 export type Manifest = {
   revision: string
@@ -124,6 +130,12 @@ export let CADENCE_MS: Record<string, number> = {
   '1h': 3_600_000,
 }
 
+// Whether an answer's estimate says anything new: one with none leaves the
+// stored one.
+let same = (kept?: Dates, given?: Dates) =>
+  !given ||
+  (kept?.earliest === given.earliest && kept?.latest === given.latest)
+
 // The receipt is written guarded on the one `order` holds: written, it is the
 // order's now; lost, another step wrote first, and the order is read again.
 let received = async (
@@ -141,10 +153,8 @@ let received = async (
     previous && previous.status === value.status &&
     previous.changed === value.changed && previous.message === value.message &&
     JSON.stringify(previous.tracking) === JSON.stringify(value.tracking) &&
-    // An answer with no estimate leaves the stored one, so it is no news.
-    (!value.arrival ||
-      (previous.arrival?.earliest === value.arrival.earliest &&
-        previous.arrival?.latest === value.arrival.latest))
+    same(previous.dispatch, value.dispatch) &&
+    same(previous.arrival, value.arrival)
   ) return order
   let print_receipt = { ...value, observed: ports.now() }
   // The seller hears of a shipment in the write that records it: the order's

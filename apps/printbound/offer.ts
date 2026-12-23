@@ -38,3 +38,6 @@ export let custom = {
   pages: 32,
   subtotal: 9900,
 }
+
+/** Said under an order's ship and delivery dates. */
+export let ESTIMATES = 'These dates are the printer’s estimates, not a promise.'

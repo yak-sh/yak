@@ -22,9 +22,9 @@ import {
   Select,
 } from '@yaks/ui/parts'
 import { Desk, Proof, Slip } from './site/parts.ts'
-import { said, settled } from '@yaks/print/fulfillment'
+import { expected, said, settled } from '@yaks/print/fulfillment'
 import { previewPath, seen } from './preview-links.ts'
-import { extra, money } from './offer.ts'
+import { ESTIMATES, extra, money } from './offer.ts'
 import { menus } from './menus.ts'
 
 type File = { blob: string }
@@ -51,6 +51,8 @@ type Ordered = {
   status: string
   checkout?: string
   tracking?: string[]
+  dispatch?: Level['arrival']
+  arrival?: Level['arrival']
 }
 
 /** A saved book, as the studio's door answers it. */
@@ -564,8 +566,9 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
   )
 
 // The order once bought: how it stands, and what can still be done about it.
-let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
-  h(
+let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) => {
+  let dates = expected(r)
+  return h(
     Card,
     {},
     head(r.preview ? 'Your order (simulated)' : 'Your order'),
@@ -573,7 +576,9 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
       Slip,
       {},
       line('Status', said(r.status)),
+      dates.map(([name, days]) => line(name, days)),
     ),
+    dates.length > 0 && h(Notice, {}, ESTIMATES),
     h(
       Card.Actions,
       {},
@@ -588,6 +593,7 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
         h(Button, { href: r.checkout, mod: 'go' }, 'Go to payment'),
     ),
   )
+}
 
 /** The line the desk says back, a refusal in the negative. The line is there
  * whether or not anything is said, so what comes to be said in it is heard. */
