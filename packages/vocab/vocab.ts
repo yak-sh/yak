@@ -642,7 +642,8 @@ let identityOf = (comp: PropSchema | undefined): Identity => {
 // are the composites. Property flags come first, in declaration order, then
 // the composites; a pair of properties declared twice is one index, unique if
 // either form asked for uniqueness. Every stored reference is indexed too,
-// unless it already leads a declared index (including a composite identity).
+// unless a whole index (not a partial one, which covers only its present rows)
+// already leads it (including a composite identity).
 let indexesOf = (
   comp: PropSchema | undefined,
   read: (prop: string) => Prop | undefined,
@@ -672,7 +673,11 @@ let indexesOf = (
   // be one entity — so the index states what the derivation already
   // guarantees, and a store that somehow held two rejects the second one.
   add(identityOf(comp).filter((p) => read(p)?.computed === false), true)
-  let leading = new Set([...out.values()].map((i) => i.props[0]))
+  // A partial index holds only the rows its `present` names, so it cannot seek
+  // a reference's other rows: only a whole index counts as leading one.
+  let leading = new Set(
+    [...out.values()].filter((i) => !i.present).map((i) => i.props[0]),
+  )
   for (let prop of Object.keys(comp.properties ?? {})) {
     let p = read(prop)
     if (p && !p.computed && p.category == 'ref' && !leading.has(prop)) {

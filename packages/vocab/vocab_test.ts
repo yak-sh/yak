@@ -973,6 +973,24 @@ test('only the leading reference is covered by a composite index', () => {
   }
 })
 
+test('a reference leading only a partial composite index gets its own index', () => {
+  let ref = { type: 'string', ref: 'entity', death: 'cascade' }
+  let w = loadVocab({
+    $defs: {
+      knock: {
+        component: true,
+        type: 'object',
+        index: [{ props: ['from', 'at'], present: ['at'] }],
+        properties: { from: ref, at: { type: 'string' } },
+      },
+    },
+  })
+  assertEquals(w.indexes('knock'), [
+    { props: ['from', 'at'], unique: false, present: ['at'] },
+    { props: ['from'], unique: false },
+  ])
+})
+
 test('native constraints interrogate: integer, required, default', () => {
   let w = loadVocab({
     $defs: {
