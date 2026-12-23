@@ -12,7 +12,13 @@ test('a completed command over a second reports by name and keeps its answer', a
   }
   for (let ms of [999, 1000, 1001]) {
     equal(
-      await slow('graph_show', {}, () => Promise.resolve(0), tell, ticks(5000, 5000 + ms)),
+      await slow(
+        'graph_show',
+        {},
+        () => Promise.resolve(0),
+        tell,
+        ticks(5000, 5000 + ms),
+      ),
       0,
     )
   }
@@ -27,7 +33,13 @@ test('a command is timed from its own start, not from process start', async () =
   }
   // The process has run for 60 s; the command takes 200 ms.
   equal(
-    await slow('graph_show', {}, () => Promise.resolve(0), tell, ticks(60_000, 60_200)),
+    await slow(
+      'graph_show',
+      {},
+      () => Promise.resolve(0),
+      tell,
+      ticks(60_000, 60_200),
+    ),
     0,
   )
   equal(sent, [])
@@ -62,7 +74,10 @@ test('intentional waits complete without reporting slowness', async () => {
       ['session_send', { wait: false }],
     ] as const
   ) {
-    equal(await slow(name, args, () => Promise.resolve(7), tell, ticks(0, 1250)), 7)
+    equal(
+      await slow(name, args, () => Promise.resolve(7), tell, ticks(0, 1250)),
+      7,
+    )
   }
   equal(sent, ['session_peek', 'session_send'])
 })
