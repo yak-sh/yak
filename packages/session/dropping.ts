@@ -28,7 +28,11 @@ let DROPPED = [CALL, 'result', 'tool_progress', 'delivery', 'attention']
  * wear bases kept elsewhere reads those too (./react.ts `Deps.drops`). */
 export let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
   if (!g.vocab.comp('drops')) return false
-  let [row] = await g.get([session], ['session', 'drops'])
+  // The persona alone: a whole session{} computes its status from the
+  // transcript, most of a second on the longest.
+  let [row] = await g.read(
+    and(eq('entity.eid', session), fields('session.persona', 'drops')),
+  )
   if (row?.drops) return true
   let persona = (row?.session as Comp | undefined)?.persona
   let [worn] = persona == null ? [] : await g.get([String(persona)], ['drops'])
