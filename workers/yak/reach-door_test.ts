@@ -110,6 +110,7 @@ import { parseHTML } from 'linkedom'
 import { PAGE } from '@yaks/ui/navigate'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
+import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { SEAT, seated, seatOf } from './build-door.ts'
@@ -1098,6 +1099,83 @@ test('a tab’s socket is held by its person’s object, for whom its session sa
     equal(held, [[ADA, ADA]])
     let unsigned = await pageGraph(env).fetch(upgrade({ [WHO]: '' }))
     equal(unsigned.status, 401)
+  } finally {
+    undo()
+  }
+})
+
+test('the kernel holds a tab’s socket while the runtime cannot reach its person’s object', async () => {
+  await using runtime = platform()
+  await seeded(runtime.env)
+  let undo = installPair()
+  let refusal = (words: string, flags = {}) =>
+    Object.assign(new Error(words), flags)
+  let opened = async (fetch: () => Promise<Response>) => {
+    let time = clock(), sends = 0, reports: Bundle[] = []
+    let env = {
+      ...runtime.env,
+      CLOCK: time,
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+      PAGE_GRAPH: {
+        idFromName: (name: string) => name,
+        get: () => ({ fetch: () => (sends++, fetch()) }),
+      },
+    }
+    let req = new Request(`https://yaks.app${REACH}/ws`, {
+      headers: { upgrade: 'websocket', cookie: await as(ADA) },
+    })
+    let answer: Response | undefined
+    let asked = within(env, {}, () => manage(req, env), time)
+      .then((r) => answer = r)
+    let waited = 0
+    while (!answer && waited < 20_000) {
+      await time.advance(250)
+      waited += 250
+    }
+    let { status } = await asked
+    // Past every pause a resend could still be waiting out.
+    await time.advance(60_000)
+    return {
+      status,
+      waited,
+      sends,
+      levels: reports.flatMap((r) =>
+        r.error ? [(r.error as { level: string }).level] : []
+      ),
+    }
+  }
+  try {
+    let reference = 'internal error; reference = tm433b2b43sk8pqard3h8vhe'
+    for (
+      let refused of [
+        refusal(reference, { overloaded: true }),
+        refusal(reference),
+      ]
+    ) {
+      let held = await opened(() => Promise.reject(refused))
+      equal([held.status, held.levels], [101, ['warning']])
+      // Sooner than the page gives a handshake up.
+      ok(held.waited < 10_000, `answered after ${held.waited} ms`)
+    }
+
+    // An object that says nothing, then takes the socket the kernel now holds.
+    let late = Promise.withResolvers<Response>()
+    let silent = await opened(() => late.promise)
+    equal([silent.status, silent.sends, silent.levels], [101, 1, ['warning']])
+    let closed = Promise.withResolvers<number>(), accepted = false
+    late.resolve(Object.assign(new Response(null), {
+      webSocket: {
+        accept: () => void (accepted = true),
+        close: (code: number) => closed.resolve(code),
+      },
+    }))
+    equal([await closed.promise, accepted], [1000, true])
+
+    // A failure of the object's own code is still a bug, never held over.
+    let broken = await opened(() => Promise.reject(refusal('boot failed')))
+    equal([broken.status, broken.sends, broken.levels], [503, 1, ['error']])
   } finally {
     undo()
   }

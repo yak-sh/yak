@@ -4,8 +4,9 @@
 // reaches (reach.ts), as the browser's own session. A read is the reach's one
 // answer, a write is the agent door's (agent.ts `reachWrite`, `$app` and all),
 // and a watch is the reach's live watch, each subscription on the tab's one
-// socket. That socket is held by its person's object (`pageGraph`), never by
-// the kernel's invocation, which Cloudflare sheds when it is held for long.
+// socket. That socket is held by its person's object (`pageGraph`), since
+// Cloudflare sheds a kernel invocation held for long; the kernel holds it only
+// while the runtime cannot reach that object (`socketHeld`).
 //
 // The person's side (@yaks/platform/side-rows) and their Updates badges are
 // reads of the person the directory answers, live on its `/person/ws`; their
@@ -128,7 +129,7 @@ import {
   storeQuery,
 } from './build-door.ts'
 import { choicesFor } from './operator-settings.ts'
-import { caught, defect } from '@yaks/workerd/defects'
+import { caught, defect, filed } from '@yaks/workerd/defects'
 import {
   type Directory,
   directoryAt,
@@ -138,7 +139,8 @@ import {
 import type { Role } from '@yaks/platform/directory-types'
 import { fetchOf } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { jittered } from '@yaks/durable-object/resets'
+import { jittered, opaque, unserved } from '@yaks/durable-object/resets'
+import { within } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -314,6 +316,59 @@ let signIn = () =>
  * browser's own `x-yak-` words (build-door.ts `carried`). */
 export let WHO = 'x-yak-who'
 
+// How long a tab's socket waits for its person's object. The page gives up a
+// handshake after 10 s (@yaks/sync `quiet`), so the kernel must answer sooner.
+let HELD_WAIT = 5_000
+
+// A socket answered after the kernel took the tab itself: nobody reads it.
+let unheard = async (answer: Response) => {
+  let socket = (answer as {
+    webSocket?: { accept(): void; close?(code: number, why: string): void }
+  }).webSocket
+  if (!socket) return await answer.body?.cancel()
+  socket.accept()
+  socket.close?.(1000, 'answered elsewhere')
+}
+
+// The tab's socket, held by its person's object. The runtime can refuse calls
+// into one object for a minute or leave them waiting (bug e1871a99), while the
+// stores behind the page answer. The object keeps nothing but its sockets, so
+// the kernel then holds this one itself; when Cloudflare sheds it, the page
+// connects again, by then to the object.
+let socketHeld = async (
+  env: Env,
+  person: string,
+  make: () => Request,
+): Promise<Response> => {
+  let left = false
+  let asked = fetchOf(env.PAGE_GRAPH, person, jittered(env.CLOCK))(() => {
+    // Ends the resends of a call nobody waits for.
+    if (left) throw new Error('the kernel holds this socket')
+    return make()
+  })
+  let failure: unknown
+  try {
+    let answer = await within(asked, HELD_WAIT, env.CLOCK)
+    if (answer) return answer
+    asked.then(unheard).catch(() => {})
+  } catch (e) {
+    if (!unserved(e) && !opaque(e)) throw e
+    failure = e
+  }
+  left = true
+  filed(
+    new Error(
+      'A page graph object did not take a socket; the kernel holds it',
+      {
+        cause: failure,
+      },
+    ),
+    TAGS,
+    { level: 'warning' },
+  )
+  return await pageGraph(env).fetch(make())
+}
+
 /** The page graph's door for `who`, signed in with the browser's session. */
 export let reachDoor = async (
   req: Request,
@@ -342,11 +397,11 @@ export let reachDoor = async (
     connectionsAt,
   } = reading(env, dir, who, person)
   try {
-    // The tab's socket is held by its person's object, never by this
+    // The tab's socket is held by its person's object, not by this
     // invocation: Cloudflare sheds a stateless one held for minutes, and
     // every shed dropped the tab's whole page graph (T-4523).
     if (door == '/ws' && upgrading(req)) {
-      return await fetchOf(env.PAGE_GRAPH, person, jittered(env.CLOCK))(() => {
+      return await socketHeld(env, person, () => {
         let out = carried(req.url, req)
         out.headers.set(WHO, encodeURIComponent(JSON.stringify(who)))
         return out
