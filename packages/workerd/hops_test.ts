@@ -14,6 +14,7 @@ import {
   HELD,
   holding,
   hop,
+  outside,
   recall,
   routed,
   spansOf,
@@ -270,4 +271,16 @@ test('a trip traces the wait its store did not hold, begun with the trip', async
     ],
   )
   assertEquals(spans.every(([, at]) => at <= -900), true)
+})
+
+test('a gate the store names is its own, and the rest of the way there is reach', () => {
+  assertEquals(outside('20,5000,60', 100), { gate_wait: 60, reach_wait: 20 })
+  assertEquals(outside('20,30,60', 100), {
+    gate_wait: 60,
+    reach_wait: 20,
+    reach_confirming_wait: 80,
+  })
+  assertEquals(outside('20,5000,500', 100), { gate_wait: 80 })
+  assertEquals(outside('20,5000', 100), { reach_wait: 80 })
+  assertEquals(outside('100,0,0', 100), {})
 })

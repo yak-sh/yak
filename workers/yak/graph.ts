@@ -6490,6 +6490,14 @@ export class Store extends Durable {
             let forget = this.#leaving(request)
             let slow = this.#slow(request)
             let taken = this.#now(), since = this.#unsynced()
+            // The wait from this request's send to its being taken, once this
+            // object had started: its input gate's queue and the way there.
+            // The caller takes it as `gate` in HELD (hops.ts `outside`).
+            let queued = lateness(
+              Number(request.headers.get(SENT) ?? NaN),
+              this.#born,
+              taken,
+            ).late
             try {
               let answer = await this.#fetch(request)
               // A read or write can arrange the filter's first publication.
@@ -6563,7 +6571,7 @@ export class Store extends Durable {
               let headers = new Headers(answer.headers)
               headers.set(
                 HELD,
-                `${this.#now() - taken},${this.#syncing ? 0 : since}`,
+                `${this.#now() - taken},${this.#syncing ? 0 : since},${queued}`,
               )
               return headed(answer, headers)
             } finally {

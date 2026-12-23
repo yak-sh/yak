@@ -315,9 +315,12 @@ export let printable = (text: string): string =>
 /** The header a store's answer names its waits in, `name=ms,…`. */
 export let WAITS = 'x-yak-waits'
 
-/** The header a store's answer says how long it held the request in, and how
- * long before that a write of its own was last unconfirmed: `held,since`, both
- * on the store's clock (`outside`). */
+/** The header a store's answer says how long it held the request in, how long
+ * before that a write of its own was last unconfirmed, and how long the
+ * request waited from its send to the store taking it, once the store had
+ * started: `held,since,gate`. `held` and `since` are on the store's clock; `gate`
+ * is the caller's send stamp read against it (`outside`). An answer from a
+ * store that predates `gate` has two fields, and reads as no gate. */
 export let HELD = 'x-yak-held'
 
 /** The part of a round trip the store did not hold: the way there and back,
@@ -329,6 +332,12 @@ export let REACH = 'reach_wait'
  * write may have held it: the most it can have, never a measure of how much. */
 export let REACH_CONFIRMING = 'reach_confirming_wait'
 
+/** The part of the way there that a store's gate held the request for: from the
+ * send to the store taking it, once it had started, including any queue behind
+ * its writes that its input gate kept it in. The store reports it as `gate` in
+ * {@link HELD}, and the caller takes it out of {@link REACH}. */
+export let GATE = 'gate_wait'
+
 /**
  * The waits of a round trip of `trip` ms the store did not hold, from what its
  * answer's {@link HELD} says. The caller's clock and the store's can stand a
@@ -338,6 +347,8 @@ export let REACH_CONFIRMING = 'reach_confirming_wait'
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(outside('20,5000', 100), { reach_wait: 80 })
+ * // 60 ms of the way there was the store's gate, and the rest is reach.
+ * assertEquals(outside('20,5000,60', 100), { gate_wait: 60, reach_wait: 20 })
  * // A write was confirmed 30 ms before the store took the request.
  * assertEquals(outside('20,30', 100), { reach_wait: 80, reach_confirming_wait: 80 })
  * assertEquals(outside('100,0', 100), {})
@@ -348,10 +359,15 @@ export let outside = (
   header: string | null,
   trip: number,
 ): Record<string, number> => {
-  let [held, since] = (header ?? '').split(',').map(Number)
+  let [held, since, gate] = (header ?? '').split(',').map(Number)
   let ms = trip - held
   if (!header || !(ms > 0)) return {}
-  return { [REACH]: ms, ...since < ms ? { [REACH_CONFIRMING]: ms } : {} }
+  let queued = Math.min(ms, gate > 0 ? gate : 0)
+  return {
+    ...queued ? { [GATE]: queued } : {},
+    ...ms > queued ? { [REACH]: ms - queued } : {},
+    ...since < ms ? { [REACH_CONFIRMING]: ms } : {},
+  }
 }
 
 /** How long a directory's answer, already made, waited for its serving copy
@@ -361,7 +377,7 @@ export let LOWER = 'lower_wait'
 // The waits a store names that are traced as spans where they are heard, so a
 // turn part's stages say them (operator-timing.ts `waitedSince`): the others
 // are already inside the round trip's own span.
-let TRACED = new Set([REACH, REACH_CONFIRMING, LOWER])
+let TRACED = new Set([GATE, REACH, REACH_CONFIRMING, LOWER])
 
 /** The waits a store's answer names, onto this request's tally, and those of
  * the round trip begun at `from` that it did not hold (`outside`). The waits
