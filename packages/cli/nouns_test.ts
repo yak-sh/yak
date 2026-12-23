@@ -42,6 +42,27 @@ let cliFiles = [
   'platform/cli.ts',
   'trial/cli.ts',
   'harness/cli.ts',
+  // The yaks.app server's tools, typed under the groups its vocabulary describes.
+  '../workers/yak/tools.ts',
+  '../workers/yak/friends.ts',
+  '../workers/yak/managed-browser-tools.ts',
+  '../workers/yak/attach-tools.ts',
+  '../workers/yak/merge-tools.ts',
+  '../workers/yak/gmail-mailbox.ts',
+  '../workers/yak/published.ts',
+  '../workers/yak/operator-tools.ts',
+  '../workers/yak/operator-channels.ts',
+  '../workers/yak/operator-handoff.ts',
+  '../workers/yak/library-tools.ts',
+  '../workers/yak/connection-tools.ts',
+  '../workers/yak/connected-mcp.ts',
+  '../workers/yak/numbers.ts',
+  '../workers/yak/places.ts',
+  '../workers/yak/search-console.ts',
+  '../workers/yak/result-tools.ts',
+  'platform/app-role-tools.ts',
+  'extension/tools.ts',
+  'domains/attach.ts',
 ]
 
 test('every command group has a one-line description', async () => {

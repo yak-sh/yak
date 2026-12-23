@@ -28,6 +28,9 @@ export type Roster = {
   protocol?: string
   tools: Listed[]
   vocab?: VocabDoc
+  /** The one-line description of each command group (noun) the server's tools
+   * are typed under, as the server listed them. */
+  nouns?: Record<string, string>
 }
 
 /** Where a variable is read from: this process's environment by default, or

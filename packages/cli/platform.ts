@@ -53,6 +53,7 @@ export let rosterOf = async (
     ...version ? { version } : {},
     protocol: String(hello.protocolVersion ?? ''),
     tools: (listed.tools ?? []) as Listed[],
+    nouns: (listed.nouns ?? {}) as Record<string, string>,
   }
   await remember(host, roster, state)
   return roster

@@ -2,6 +2,7 @@ import type { NamedTool } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { offered, toolName } from '@yaks/graph/call'
 import { nearest } from '@yaks/vocab'
+import { nounsIn } from '@yaks/vocab/runtime'
 import { errorsText, legacyOptions, toolCheck } from '@yaks/vocab/tools'
 // The server: a graph, its tools, and the protocol (./protocol.ts) that lists
 // and calls them. Everything transport-specific lives in ./mount.ts; this file
@@ -822,7 +823,19 @@ export let server = (
   // unchanged, and every tool is listed with the one answer schema, since
   // every tool answers bundles, unless it declared its own. A call's
   // arguments are the runner's to check, and it records every graph call.
+  // The group lines (`nouns`): one description per noun the tools are typed under,
+  // read from the vocabulary this server serves.
   mcp.handle('tools/list', () => ({
+    nouns: (() => {
+      try {
+        return nounsIn(opts.graph.vocab.docs)
+      } catch (error) {
+        // A vocabulary that describes one group two ways is a defect, reported
+        // here; the listing itself still answers.
+        report(error)
+        return {}
+      }
+    })(),
     tools: tools().map((t) => {
       let files = fileParams(inputSchemaOf(t), true)
       let input = opts.personSaid

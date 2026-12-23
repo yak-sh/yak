@@ -4,6 +4,28 @@
     "https://yak.sh/vocab/core": true,
     "https://yak.sh/vocab/fence": true
   },
+  "nouns": {
+    "space": "Spaces: list them, make one, set its name or slug, sell, delete or restore it, and read its mailbox and donation account.",
+    "browser": "The managed browser: start it, navigate, read or act on a page, and take screenshots.",
+    "friend": "Friends of an app: add or remove one, list them, send a message, and read messages and presence.",
+    "attachment": "Read a file attached to a record.",
+    "store": "An app's store: attach one, load it, merge or restore it, retry its effects, read its writes and trace, and save or recall memories in it.",
+    "domain": "Domains: search for one, attach, connect or detach it, and read its status.",
+    "member": "The members of a space: add one, list them, and read their roles.",
+    "screen": "A paired screen: read it, take a screenshot, highlight something on it, or pair one.",
+    "role": "The roles a space's members hold: set one, or remove it.",
+    "operator": "The Operator of a space: chat with it, read it, run, stop, retry or settle its work, list its spaces and handoffs, or remove it.",
+    "helper": "Helpers: spawn one.",
+    "library": "A space's library of files: add one, list them, read one, or remove one.",
+    "platform": "Platform tools: report a bug, or import a connection.",
+    "service": "Services a space connects to: connect one.",
+    "integration": "Integrations: list them, set one, or publish one.",
+    "mcp": "MCP servers a space connects to: connect one, or remove one.",
+    "number": "Phone numbers: find one, buy, assign, verify or release it, and read its status.",
+    "search": "The search console: inspect a page, read the sitemap, and read search stats.",
+    "place": "Places: find one, or set one.",
+    "result": "Results of a run: query them, or wait for one."
+  },
   "title": "directory",
   "$defs": {
     "app_role_review": {

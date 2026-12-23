@@ -2,7 +2,7 @@
   "$id": "urn:uuid:fb059283-e594-4313-9607-ddd3a2917b7c",
   "nouns": {
     "bug": "Bugs the platform tracker has recorded: list, show, resolve, archive or reopen them.",
-    "tracker": "The platform tracker's runs: read an Operator turn's timings, retry failed runs, or drop the ones no one owes."
+    "tracker": "The platform tracker's runs: read an Operator turn's timings, retry failed runs, or drop the runs nobody is waiting on."
   },
   "title": "tracker",
   "$defs": {

@@ -151,9 +151,19 @@ export let YAK: Opts = {
   nowhere: 'not signed in to yaks.app, and no graph on this machine: ' +
     '`yak auth yaks.app` signs you in, or `yak init` starts a graph here',
   more: table,
-  nouns: async (c) => (await import('./subcommands.ts')).nouns(c),
+  // The box's own groups win over a roster's group of the same name.
+  nouns: async (c) => ({
+    ...(await cached(c.host, c.state))?.nouns,
+    ...await (await import('./subcommands.ts')).nouns(c),
+  }),
   elsewhere: async (c) => {
     let kept = await cached(c.host, c.state)
+    // A roster cached before the server sent its group lines is listed again once.
+    if (kept && !kept.nouns) {
+      kept = await (await import('./platform.ts'))
+        .rosterOf(c.host, c.ask, c.state, true)
+        .catch(() => kept)
+    }
     return kept ? commands(kept) : undefined
   },
   account: (c) =>

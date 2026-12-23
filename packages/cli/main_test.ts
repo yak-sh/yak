@@ -310,6 +310,9 @@ test('yak lists the host from the list kept on disk, and asks it nothing', async
       none,
     )
     await remember('yaks.test', {
+      nouns: Object.fromEntries(
+        Array.from({ length: 20 }, (_, i) => ['noun' + i, 'Does a thing.']),
+      ),
       tools: Array.from({ length: 200 }, (_, i) => ({
         name: `noun${i % 20}_verb_${i}`,
         description: 'Does a thing. '.repeat(20),
@@ -321,6 +324,31 @@ test('yak lists the host from the list kept on disk, and asks it nothing', async
     assert(lines.length < 70, `${lines.length} lines`)
     assertEquals(lines.filter((l) => l.length > 80), [])
     assertEquals(asked, [])
+  } finally {
+    Deno.removeSync(home, { recursive: true })
+  }
+})
+
+test('a list cached before the server sent its group lines is listed again once', async () => {
+  let home = Deno.makeTempDirSync()
+  let asked: string[] = []
+  let ask = (
+    method: string,
+  ) => (asked.push(method), Promise.resolve({ tools: [] }))
+  try {
+    await remember('yaks.test', { tools: [] }, home)
+    for (let _ of [1, 2]) {
+      await cli(own, {
+        ...YAK,
+        argv: [],
+        env: (name) => name == 'YAKS_HOME' ? home : undefined,
+        host: 'yaks.test',
+        out: () => {},
+        note: () => {},
+        ask,
+      })
+    }
+    assertEquals(asked.filter((m) => m == 'tools/list').length, 1)
   } finally {
     Deno.removeSync(home, { recursive: true })
   }
