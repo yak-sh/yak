@@ -125,7 +125,7 @@ import {
   type Worked,
 } from '@yaks/platform/operator-view'
 import { going, type Standing } from '@yaks/platform/work-standing'
-import { type Spending, spent } from '@yaks/platform/operator-spending'
+import { type Spending, spent } from '@yaks/spend/ledger'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
@@ -1137,7 +1137,7 @@ let ASKED =
  * What this space's Operator spent over the last thirty days, for the
  * platform's admin (`everyone`): every conversation and task with its helpers
  * rolled up into it, each day's dollars by provider, and what each piece of
- * its requests cost (operator-spending.ts `spent`). It reads only the
+ * its requests cost (@yaks/spend/ledger `spent`). It reads only the
  * properties it counts, never what a request was sent.
  */
 export let spendingOf = async (

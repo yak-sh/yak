@@ -56,11 +56,11 @@ import type { Vars } from './env.ts'
 import type { Host } from '@yaks/platform/host'
 import { counted, countedRealtime, countedSpend, weighed } from './meter.ts'
 import { size } from '@yaks/fp'
+import { count } from '@yaks/text/money'
 import {
   appsFull,
   atCeiling,
   atStored,
-  count,
   gauged,
   level,
   refusedSpend,

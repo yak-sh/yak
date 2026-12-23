@@ -29,7 +29,8 @@ import {
   usesFreeBudget,
 } from './meter.ts'
 import { paid, planTier } from './plans.ts'
-import { dollars, unaffordable } from './standing.ts'
+import { dollars } from '@yaks/text/money'
+import { unaffordable } from './standing.ts'
 
 let props = (c: unknown): Record<string, unknown> =>
   c && typeof c == 'object' ? Object.fromEntries(Object.entries(c)) : {}

@@ -5962,12 +5962,18 @@ importers:
       '@yaks/spawn':
         specifier: 0.2.43
         version: link:../spawn
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/topic':
         specifier: 0.2.43
         version: link:../topic
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
@@ -5984,9 +5990,15 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/sql:
     dependencies:

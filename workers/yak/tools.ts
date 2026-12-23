@@ -434,11 +434,11 @@ import { said as sentence } from '@yaks/api/log'
 import { archive, countedIn, folds, line, serve } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
+import { count } from '@yaks/text/money'
 import {
   appsFull,
   billing,
   buildPaused,
-  count,
   domainsFull,
   extraSaid,
   FILE_PRICE_SAID,

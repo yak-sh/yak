@@ -138,3 +138,19 @@ Markdown parser are used only in tests.
 `deno task test packages/text` runs an example for every element kind, covers
 the control ranges and formatting edges, and compares one fixture renderer
 mounted through React with the same renderer emitted as Markdown.
+
+## Counts and dollars
+
+`@yaks/text/money` writes numbers as a person reads them. A sum under a cent
+keeps two figures.
+
+```ts
+import { count, dollars } from '@yaks/text/money'
+import { equal } from '@yaks/testing'
+
+equal([count(12345), dollars(4.216), dollars(0.00123)], [
+  '12,345',
+  '$4.22',
+  '$0.0012',
+])
+```

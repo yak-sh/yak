@@ -138,8 +138,11 @@ let paid = (u: Usage): Paid => {
   ]
 }
 
-// The fixed part spread over its pieces, by their sizes.
-let spread = (p: Paid, pieces?: Record<string, number>): [string, Paid][] => {
+/** The fixed part spread over its pieces, by their sizes. */
+export let spread = (
+  p: Paid,
+  pieces?: Record<string, number>,
+): [string, Paid][] => {
   let total = sum(Object.values(pieces ?? {}))
   return total
     ? Object.entries(pieces!).map((

@@ -1,4 +1,4 @@
-import { count, dollars } from './standing.ts'
+import { count, dollars } from '@yaks/text/money'
 
 export type SubscriptionCredits = {
   used: number

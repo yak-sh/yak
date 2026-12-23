@@ -108,7 +108,8 @@ grouped approximately by function, **not** by dependency order.
 
 - **[@yaks/spend](./spend)** — Where model tokens go: each day's requests
   tallied by part of the context, session, task, model and large entry, beside
-  each plan limit's pace, and a page that reads the tallies.
+  each plan limit's pace, a page that reads the tallies, and a hosting
+  platform's dollars by seller and payer.
 
 - **[@yaks/trace](./trace)** — Subscriber-only, bounded, value-free runtime
   activity and causal spans, keyed by the observed graph. Unsubscribed producers

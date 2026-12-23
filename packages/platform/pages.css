@@ -764,12 +764,6 @@
     font-weight: 700;
     color: var(--muted);
   }
-  /* The Spending page's notes on what its rows record. */
-  .Spending_Note {
-    margin: 0.5rem 0 0;
-    font-size: var(--small);
-    color: var(--muted);
-  }
   @media (max-width: 700px) {
     .Directory_Uses {
       grid-template-columns: repeat(2, minmax(0, 1fr));

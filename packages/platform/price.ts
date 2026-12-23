@@ -4,7 +4,7 @@
 // app. The app's page, its gallery card and the checkout that sells it all
 // say it through `priceTag`, so a buyer reads one price in all three; the
 // button that buys it says `buyWords`, and the gallery's JSON-LD `offerLd`.
-import { count } from './standing.ts'
+import { count } from '@yaks/text/money'
 import { PRICE, type Tier, YEARLY } from './plans.ts'
 
 /** How often a recurring price is charged, in the payment provider's words. */

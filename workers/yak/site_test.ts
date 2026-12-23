@@ -41,7 +41,8 @@ import {
   YEARLY,
 } from '@yaks/platform/plans'
 import { size } from '@yaks/fp'
-import { count, plans as refused } from '@yaks/platform/standing'
+import { count } from '@yaks/text/money'
+import { plans as refused } from '@yaks/platform/standing'
 import { GET_PLAN, installAt } from '@yaks/platform/routes'
 import { DEEPGRAM } from '@yaks/speech'
 import * as townships from './site/townships.tsx'

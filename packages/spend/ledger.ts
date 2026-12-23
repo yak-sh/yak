@@ -1,16 +1,22 @@
-// What a space's Operator spent, as the admin's Spending page reads it
-// (yaks.app's admin.ts `spendingPage`), counted from the rows its store records for
-// each model request (@yaks/session): the ask's `using{provider, model}`,
-// its `usage` and `cost`, and `context_parts{parts}`, where its tokens went.
-// Nothing here is estimated past what those rows say, but for one split
-// the store itself makes: a request's fixed part (`fixed`, everything it
-// carries before its conversation) is one part of `context_parts`, and it
-// is shared among its pieces (the harness's system prompt, each tool, each
-// part of the persona) by their sizes in the session's `fixed{parts}`.
-//
-// It is pure: the host reads the rows (yaks.app's operator-host.ts `spendingOf`) and
-// this counts them.
+/**
+ * What the conversations of one store spent, counted from the rows it records
+ * for each model request (@yaks/session): the ask's `using{provider, model}`,
+ * its `usage` and `cost`, and `context_parts{parts}`, where its tokens went.
+ * Nothing here is estimated past what those rows say, but for one split the
+ * store itself makes: a request's fixed part (`fixed`, everything it carries
+ * before its conversation) is one part of `context_parts`, and it is shared
+ * among its pieces (the harness's system prompt, each tool, each part of the
+ * persona) by their sizes in the session's `fixed{parts}`.
+ *
+ * It is pure: a host reads the rows and this counts them. A day's tally
+ * (./tally.ts) ranks requests by part, task and model; this rolls each
+ * conversation's helpers up into it, with its wall time and what is held.
+ *
+ * @module
+ */
 import type { Bundle } from '@yaks/graph'
+import type { Paid } from '@yaks/model'
+import { spread } from './tally.ts'
 
 /** What some model requests came to: dollars, requests, tokens (input
  * sent fresh, read from the provider's cache, and generated), how long they
@@ -30,8 +36,7 @@ export type Usage = {
   until: string
 }
 
-/** A session of the Operator's, what it opens on in the admin, what it is
- * called, and what its requests came to. */
+/** A session, what it opens on, what it is called, and what its requests came to. */
 export type Ran = Usage & {
   open: string
   title: string
@@ -60,7 +65,7 @@ export type Part = {
   uncached: number
 }
 
-/** Everything the page reads of one space's Operator. */
+/** Everything the page reads of one store. */
 export type Spending = {
   runs: Run[]
   /** Local request receipts, when an admin asks for an audit. */
@@ -216,21 +221,13 @@ let add = (into: Record<string, Part>, key: string, part: Part) => {
   into[key] = joined(into[key] ?? nothing(), part)
 }
 
-// A fixed part's tokens shared among its pieces by their sizes.
-let shared = (tokens: number[], pieces: Record<string, number>) => {
-  let all = Object.values(pieces).reduce((s, c) => s + c, 0)
-  return Object.entries(pieces).map(([piece, size]) =>
-    [piece, tokens.map((t) => t * size / all)] as const
-  )
-}
-
 /**
- * What one space's Operator spent: each conversation and task with its
+ * What one store's conversations spent: each conversation and task with its
  * helpers rolled up into it, newest first; the dollars of each day by
  * provider; and what each piece of its requests cost.
  *
  * ```ts
- * import { spent } from './operator-spending.ts'
+ * import { spent } from '@yaks/spend/ledger'
  * import { equal } from '@yaks/testing'
  *
  * let ask = (eid: string, session: string, at: string, dollars: number) => ({
@@ -359,11 +356,12 @@ export let spent = (rows: Rows): Spending => {
       | Record<string, number>
       | undefined
     for (let [name, tokens] of Object.entries(parts)) {
-      if (name == 'fixed' && pieces && Object.keys(pieces).length) {
-        for (let [piece, t] of shared(tokens, pieces)) {
+      if (name != 'fixed') add(rest, name, priced(tokens, price))
+      else {
+        for (let [piece, t] of spread(tokens as Paid, pieces)) {
           add(prompt, piece, priced(t, price))
         }
-      } else add(name == 'fixed' ? prompt : rest, name, priced(tokens, price))
+      }
     }
   }
   // A started helper counts even if it was stopped before its first request.

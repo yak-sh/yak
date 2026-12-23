@@ -2,6 +2,7 @@
 // the line an agent hears near a ceiling, and every refusal a spend or a
 // write meets there. The arithmetic is ./meter.ts's and the figures
 // ./plans.ts's; each line ends at the page that describes the plans.
+import { count, dollars } from '@yaks/text/money'
 import { size } from '@yaks/fp'
 import type { Host } from './host.ts'
 import { planSettings } from './routes.ts'
@@ -377,28 +378,6 @@ export let level = (
   )
   return worst >= 1 ? 'over' : worst >= WARN ? 'near' : 'ok'
 }
-
-// Whole counters need grouping, not locale data on the first request.
-export let count = (n: number): string =>
-  Number.isSafeInteger(n) && !Object.is(n, -0)
-    ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    : n.toLocaleString('en-US')
-
-/** Dollars as a person reads them: cents, and two figures of a cent where a
- * month has spent less than one.
- *
- * ```ts
- * import { dollars } from '@yaks/platform/standing'
- * import { equal } from '@yaks/testing'
- * equal(dollars(-52.02), '−$52.02')
- * ```
- */
-export let dollars = (n: number): string =>
-  n < 0
-    ? `−${dollars(-n)}`
-    : n >= 0.01 || n == 0
-    ? `$${n.toFixed(2)}`
-    : `$${n.toFixed(1 - Math.floor(Math.log10(n))).replace(/0+$/, '')}`
 
 /** A share of the model and voice budget as a person reads it, a percent:
  * the budget's dollars are ours to allocate, never shown (T-138720). */

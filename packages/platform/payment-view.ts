@@ -57,10 +57,9 @@ import {
   planAmount,
   planPrice,
 } from './price.ts'
+import { count, dollars } from '@yaks/text/money'
 import {
   type Ceiling,
-  count,
-  dollars,
   FILE_PRICE_SAID,
   PAST_RATE_SAID,
   share,

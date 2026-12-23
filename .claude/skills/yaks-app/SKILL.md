@@ -259,8 +259,8 @@ package each area goes to; the move for your area is the one to do or to follow.
   goes; `models.ts` and `meter.ts` are the Worker's older half (T-163670). A
   spend names its source (a provider, `voice`, `texts`, `browser`;
   @yaks/platform/meter `SOURCES`), which the space's `trend` keeps by the day
-  beside what a paying plan covered; /admin/spending (admin-spending.ts) reads
-  those and each Operator's ask rows (operator-spending.ts). A new thing that
+  beside what a paying plan covered; /admin/spending (@yaks/spend/ui) reads
+  those and each Operator's ask rows (@yaks/spend/ledger). A new thing that
   costs money names its source too. An app's builders are `builders-and-builds`.
 - **A person's machine**: a space's tunnel (`tunnel.ts`) reaches its owner's
   machine. `machineFor` connects a platform admin's Operator to their model

@@ -7,9 +7,9 @@
 import { size } from '@yaks/fp'
 import { type Metered, monthOf } from './meter.ts'
 import { planName, STORES_MORE, type Tier, WARN } from './plans.ts'
+import { count } from '@yaks/text/money'
 import {
   type Ceiling,
-  count,
   type Gauge,
   gauges,
   type Held,

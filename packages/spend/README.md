@@ -268,6 +268,20 @@ that billed two plans says each share apart; one paid by the token says so. A
 `call <tool>` or `result <tool>` part links to the calls or results it was made
 of in the span (`partQuery`, @yaks/session/parts).
 
+## A platform's spending
+
+A platform that hosts spaces, each paying for its own model calls from a budget,
+draws where all their dollars went over thirty days with `SpendingPage` from
+`@yaks/spend/ui`: dollars a day by seller, by who covered them (a paying plan,
+or the platform) and by person, then the spaces and conversations that spent
+most. The host reads the rows and hands in its own words: each seller's name,
+each space's plan, and any credit a provider granted.
+
+`@yaks/spend/ledger` counts one space's conversations for it. `spent` rolls each
+conversation's helpers up into it and prices each piece its requests carried;
+`reconciled` adds the costs and holds the platform's own receipts know of for
+requests whose rows have no cost.
+
 ## Exports
 
 | export                | what it holds                                                                                                            |
@@ -278,6 +292,8 @@ of in the span (`partQuery`, @yaks/session/parts).
 | `@yaks/spend/tools`   | `yak spend show`, `tally` and `backfill`, and `shared`                                                                   |
 | `@yaks/spend/routes`  | `/spend`                                                                                                                 |
 | `@yaks/spend/views`   | the `Spend` page                                                                                                         |
+| `@yaks/spend/ledger`  | `spent`, `reconciled`: what one store's conversations spent                                                              |
+| `@yaks/spend/ui`      | `SpendingPage`, `spendingSearch`: a platform's spending across its spaces                                                |
 | `@yaks/spend/vocab`   | the components it keeps and the tools' declarations                                                                      |
 
 ## Limits

@@ -22,7 +22,7 @@ import {
   type Writers,
 } from './stamps.ts'
 import { size } from '@yaks/fp'
-import { count, dollars } from './standing.ts'
+import { count, dollars } from '@yaks/text/money'
 
 /** What one row uses, as the page counted it. */
 export type Uses = {

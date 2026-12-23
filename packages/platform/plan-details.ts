@@ -17,7 +17,8 @@ import {
 } from './plans.ts'
 import { amount, perUnit } from './price.ts'
 import { OVERAGE } from './meter.ts'
-import { count, FILE_PRICE_SAID } from './standing.ts'
+import { count } from '@yaks/text/money'
+import { FILE_PRICE_SAID } from './standing.ts'
 
 /** The limits as displayed in the plan comparison. */
 export let planLimits = (tier: Tier) => {

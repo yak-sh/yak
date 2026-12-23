@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
-    "./possessive": "./possessive.ts"
+    "./possessive": "./possessive.ts",
+    "./money": "./money.ts"
   },
   "license": "Apache-2.0",
   "description": "Serializes portable renderer trees as Markdown or plain text without a DOM, removing control bytes from text and link destinations.",

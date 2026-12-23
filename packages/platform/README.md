@@ -705,16 +705,16 @@ its callers use. Three documents only point at another package's words:
   lists a model (its `price`, window and longest reply), and `choosing` the rows
   that make a model, whole with its price, the one `BASE` names
 - `operator-store`, `operator-view`, `operator-files`, `attachment-key`,
-  `operator-metadata`, `operator-spending`, `operator-remove`, `channel-move`,
-  `phone-move`, `operator-updates`: the Operator's store as a graph whatever
-  keeps its rows (`operatorGraph`, bound to what a host lends it,
-  `OperatorStore`); the frames its page is sent as a conversation moves
-  (`frame`, `helperFrame`, `talk`); the files a conversation was sent and where
-  a space keeps them (`drawnFiles`, `attachmentKey`); a turn's checkpoints and
-  spend for an administrator (`metadata`, `spent`); removing what a person asks
-  (`remove`); and the passes that move each line's channel and a text's source
-  to one shape (`channeled`, `phoneTexts`); a person's Updates read and answered
-  in the store (`updatesOf`, `updating`, `notification`)
+  `operator-metadata`, `operator-remove`, `channel-move`, `phone-move`,
+  `operator-updates`: the Operator's store as a graph whatever keeps its rows
+  (`operatorGraph`, bound to what a host lends it, `OperatorStore`); the frames
+  its page is sent as a conversation moves (`frame`, `helperFrame`, `talk`); the
+  files a conversation was sent and where a space keeps them (`drawnFiles`,
+  `attachmentKey`); a turn's checkpoints and spend for an administrator
+  (`metadata`, `spent`); removing what a person asks (`remove`); and the passes
+  that move each line's channel and a text's source to one shape (`channeled`,
+  `phoneTexts`); a person's Updates read and answered in the store (`updatesOf`,
+  `updating`, `notification`)
 - `outreach`, `outreach-trial`: what every space's Operator would email its
   people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's

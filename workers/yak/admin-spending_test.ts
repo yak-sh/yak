@@ -1,4 +1,4 @@
-// The admin's Spending page (admin.ts `spendingPage`, admin-spending.ts):
+// The admin's Spending page (admin.ts `spendingPage`, @yaks/spend/ui):
 // each day's dollars by source and by who covered them, as the directory's
 // spend rule keeps them, and each conversation and piece of a request as the
 // space's Operator recorded them; for the admin alone.
@@ -115,7 +115,7 @@ let [sources, operator, people, spaces, top, runs, fixed] = tables(
 test('the spending page says what each day spent, by source and by who covered it', () => {
   assertEquals(page.status, 200)
   let facts = Object.fromEntries(
-    [...page.document.querySelectorAll('.Directory_Facts > div')].map((
+    [...page.document.querySelectorAll('.Pairs_Row')].map((
       f,
     ) => [
       f.querySelector('dt')!.textContent,

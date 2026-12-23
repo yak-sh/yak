@@ -25,12 +25,8 @@ import {
   pressPeople,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import {
-  atCeiling,
-  dollars,
-  unaffordable,
-  UNKEPT,
-} from '@yaks/platform/standing'
+import { dollars } from '@yaks/text/money'
+import { atCeiling, unaffordable, UNKEPT } from '@yaks/platform/standing'
 import {
   added,
   left as creditLeft,

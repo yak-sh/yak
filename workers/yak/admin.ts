@@ -61,7 +61,7 @@ import { detailRow, linkedRow, listCard } from '@yaks/platform/page-parts'
 // newest first, each opening on that same page.
 
 import { bound, type Env } from './env.ts'
-import { dollars } from '@yaks/platform/standing'
+import { dollars } from '@yaks/text/money'
 import {
   appAbout,
   type Census,
@@ -79,12 +79,13 @@ import {
   testIs,
 } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { paid, planTier } from '@yaks/platform/plans'
+import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import { type Tally, tally } from '@yaks/platform/trial'
 import {
   budget,
   byPerson,
   monthOf,
+  SOURCES,
   starterOf,
   type WorkSpend,
 } from '@yaks/platform/meter'
@@ -162,6 +163,7 @@ import {
 import { type ByDay, series } from '@yaks/ui/chart'
 import { caught } from '@yaks/workerd/defects'
 import {
+  creditFacts,
   creditPools,
   subscriptionCredits,
 } from '@yaks/platform/provider-credits'
@@ -200,11 +202,11 @@ import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { brand } from '@yaks/platform/mascot'
 import {
   type Asked,
-  type Counted,
-  spendingBody,
+  type Payer,
+  SpendingPage,
   spendingSearch,
-} from './admin-spending.ts'
-import { reconciled, type Spending } from '@yaks/platform/operator-spending'
+} from '@yaks/spend/ui'
+import { reconciled, type Spending } from '@yaks/spend/ledger'
 import { receiptEid } from './model-spend.ts'
 import { type Clock, clock } from './timing.ts'
 
@@ -1723,7 +1725,7 @@ let providerCredits = async (env: Env) => {
 }
 
 // Where the platform's dollars went over the last thirty days
-// (admin-spending.ts): every space's and every person's days from the
+// (@yaks/spend/ui): every space's and every person's days from the
 // directory, and the conversations and requests of the Operators of the spaces
 // that spent most.
 // Every space counts, a test one too: its dollars were spent all the same.
@@ -1746,18 +1748,21 @@ let spendingPage = async (
     [...workOf(work), ...d.ready ? [] : legacyWork(read)],
     read.map((r) => r.trend?.spend),
   )
-  let spaces: Counted[] = read.map((r) => ({
+  let spaces: Payer[] = read.map((r) => ({
     eid: r.entity.eid,
     slug: r.space!.slug,
-    test: !!r.space!.test,
-    tier: spaceOf(r).tier ?? 'free',
-    paying: paid(planTier(r.plan, now)),
+    plan: PLANS[spaceOf(r).tier ?? 'free'],
+    about: [
+      r.space!.test && 'Test space',
+      paid(spaceOf(r).tier) && !paid(planTier(r.plan, now)) &&
+      'Plan granted without payment',
+    ].filter(Boolean).join('. ') || undefined,
     ...(({ spent, held, estimated }) => ({ month: spent, held, estimated }))(
       split(budget(spaceOf(r)).spent, unsure.get(r.entity.eid)),
     ),
     trend: r.trend,
   }))
-  let spent = (s: Counted) =>
+  let spent = (s: Payer) =>
     series(s.trend?.spend, DAYS, now).values.reduce((a, b) => a + b, 0)
   let top = spaces.filter((s) => spent(s) > 0)
     .sort((a, b) => spent(b) - spent(a))
@@ -1790,15 +1795,20 @@ let spendingPage = async (
     d,
     { title: 'Spending', search: spendingSearch() },
     'spending',
-    spendingBody(
+    h(SpendingPage, {
       spaces,
       asked,
-      PATH,
+      base: PATH,
       now,
-      new Map(named.map((r) => [r.entity.eid, personName(r)])),
+      names: new Map(named.map((r) => [r.entity.eid, personName(r)])),
       attributed,
-      pools,
-    ),
+      sellers: SOURCES,
+      grants: pools.map((pool) => ({
+        name: pool.name,
+        facts: creditFacts(pool, new Date(now).toISOString().slice(0, 10)),
+        note: pool.note,
+      })),
+    }),
   )
 }
 
