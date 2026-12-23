@@ -8307,26 +8307,32 @@ export class Store extends Durable {
       return Response.json({ ok: true })
     }
     // The mover's door (mover.ts), a sweep's one question of each store:
-    // `?rehearse=1` moves every rule's rows inside a transaction it rolls
-    // back and says what it found; otherwise the store is woken to move what
-    // it owes, and says where each rule stands. Kernel only, like the alarm.
+    // `?rehearse=1` moves one rule's rows (`rule`, else the first) inside a
+    // transaction it rolls back, and says what it found and the `next` rule.
+    // One a request, since a rehearsal holds the store's thread: every rule in
+    // one held the directory for 9 s, its callers waiting (T-9221). Otherwise
+    // the store is woken to move what it owes, and says where each rule
+    // stands. Kernel only, like the alarm.
     if (path == '/move' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       let store = this.#get('name') ?? ''
-      if (new URL(request.url).searchParams.get('rehearse') == '1') {
-        let rules = this.#moves().flatMap((rule) =>
-          this.#copyBatch.run(
-            -1,
-            () =>
-              rehearse(
-                this.#mover([], rule),
-                [rule],
-                this.#ctx.work?.moveRows ?? SIZE,
-              ),
-          )
+      let asked = new URL(request.url).searchParams
+      if (asked.get('rehearse') == '1') {
+        let moves = this.#moves(), mark = asked.get('rule')
+        let at = mark ? moves.findIndex((r) => r.mark == mark) : 0
+        let rule = moves[at]
+        if (!rule) return Response.json({ store, rules: [] })
+        let rules = this.#copyBatch.run(
+          -1,
+          () =>
+            rehearse(
+              this.#mover([], rule),
+              [rule],
+              this.#ctx.work?.moveRows ?? SIZE,
+            ),
         )
         this.#kv.clear()
-        return Response.json({ store, rules })
+        return Response.json({ store, rules, next: moves[at + 1]?.mark })
       }
       this.#mourned()
       if (this.#owing().length || this.#credentialDraftsOwed()) {

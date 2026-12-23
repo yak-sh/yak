@@ -117,7 +117,7 @@ import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
 import { erase } from './erase.ts'
-import { select, sweep } from './move.ts'
+import { marked, select, sweep } from './move.ts'
 import { relocate } from './relocate.ts'
 import {
   homeOf,
@@ -1462,6 +1462,11 @@ export let runs = (
       if (!Number.isFinite(pace) || pace < 0) {
         throw new CallError('pace', `not a number of stores a minute: ${pace}`)
       }
+      let named = word(a, 'rule')
+      if (named && !rehearse) {
+        throw new CallError('rule', 'only a rehearsal names one rule')
+      }
+      let rule = named ? marked(named) : undefined
       let where = word(a, 'where')
       let at = await acting(a)
       let stores = select(await storesNow(at.bearer), where)
@@ -1472,8 +1477,9 @@ export let runs = (
       let each = kept()
       let summary = await sweep({
         stores,
-        ask: (store) => moveIn(at.bearer, store, rehearse),
+        ask: (store) => moveIn(at.bearer, store, rehearse, rule),
         pace,
+        rule,
         out: each.out,
         stopping: host.stopping,
       })

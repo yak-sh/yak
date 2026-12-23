@@ -11,6 +11,7 @@ import { Store } from './graph.ts'
 import { doorOf } from '@yaks/platform/door'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { rehearsal } from '@yaks/platform/mover'
 import { state } from './testing.ts'
 import { socketDirectory } from './socket-fixture.ts'
 import {
@@ -147,13 +148,14 @@ test('the app lens mover rehearses, consumes its source, and is idempotent', asy
   }], KERNEL)
   let deployed = await declare(next)
   assert(deployed.ok, await deployed.text())
-  let rehearsal =
-    await (await door('/move?rehearse=1', { method: 'POST' }, KERNEL)).json()
+  let rehearsed =
+    await (await rehearsal((path) => door(path, { method: 'POST' }, KERNEL)))
+      .json()
   let rule = lensRule(name, next)!
-  let lens = rehearsal.rules.find((r: { mark: string }) => r.mark == rule.mark)
+  let lens = rehearsed.rules.find((r: { mark: string }) => r.mark == rule.mark)
   assertEquals([lens.rows, lens.moved], [1, 1])
   for (
-    let other of rehearsal.rules.filter((r: { mark: string }) =>
+    let other of rehearsed.rules.filter((r: { mark: string }) =>
       r.mark != rule.mark
     )
   ) {
@@ -198,7 +200,8 @@ test('the app lens mover rehearses, consumes its source, and is idempotent', asy
     'Seed again',
   )
   assertEquals(
-    (await (await door('/move?rehearse=1', { method: 'POST' }, KERNEL)).json())
+    (await (await rehearsal((path) => door(path, { method: 'POST' }, KERNEL)))
+      .json())
       .rules.find((r: { mark: string }) => r.mark == rule.mark).moved,
     0,
   )

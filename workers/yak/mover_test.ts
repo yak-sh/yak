@@ -10,7 +10,7 @@ import { loadVocab, pick, Unknown, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { doorOf } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { type Rehearsal, type Standing } from '@yaks/platform/mover'
+import { type Rehearsal, rehearsal, type Standing } from '@yaks/platform/mover'
 import { commitRule } from './git-move.ts'
 import { lit, revision } from '@yaks/sql'
 import { shapeOf, Store } from './graph.ts'
@@ -163,7 +163,16 @@ let movingStore = async (
     },
     moves: async () => (await post('/move')).rules as Standing[],
     held: async () => (await post('/move')).alarm as string | null,
-    rehearse: async () => (await post('/move?rehearse=1')).rules as Rehearsal[],
+    /** One request's rehearsal, as the store answers it. */
+    rehearseOne: (rule = '') =>
+      post(`/move?rehearse=1${rule && `&rule=${rule}`}`) as Promise<
+        { rules: Rehearsal[]; next?: string }
+      >,
+    rehearse: async (rule?: string) =>
+      (await (await rehearsal(
+        (path) => door(path, { method: 'POST' }, KERNEL),
+        rule,
+      )).json()).rules as Rehearsal[],
   }
 }
 
@@ -658,6 +667,22 @@ test('mover contraction waits for the last value and rehearsal restores the colu
     [eid],
   )
   assertEquals((await move())[0].moved, 1)
+})
+
+test('a store rehearses one rule a request and names the next', async () => {
+  let marks = ['yak/store/one/1', 'yak/store/two/1'] as const
+  let s = await store(1, ...marks.map((mark) => rule({ mark })))
+  let first = await s.rehearseOne()
+  assertEquals(first.rules.map((r) => r.mark), [marks[0]])
+  assertEquals(first.next, marks[1])
+  let all = await s.rehearse()
+  assertEquals(all.slice(0, 2).map((r) => [r.mark, r.moved]), [
+    [marks[0], 1],
+    [marks[1], 1],
+  ])
+  assertEquals(new Set(all.map((r) => r.mark)).size, all.length)
+  assertEquals((await s.rehearse(marks[1])).map((r) => r.mark), [marks[1]])
+  assertEquals(await s.rehearse('yak/store/none/1'), [])
 })
 
 test('a refused contraction unwinds its data batch and retries after wake', async () => {

@@ -838,11 +838,15 @@ export let moveIn = (
   session: string,
   store: string,
   rehearse: boolean,
+  rule?: string,
 ): Promise<Asked> =>
   said(sent(
     apex(
-      `${MOVE}?store=${encodeURIComponent(store)}` +
-        (rehearse ? '&rehearse=1' : ''),
+      `${MOVE}?${new URLSearchParams({
+        store,
+        ...rehearse ? { rehearse: '1' } : {},
+        ...rule ? { rule } : {},
+      })}`,
     ),
     session,
     { method: 'POST' },

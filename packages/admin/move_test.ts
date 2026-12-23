@@ -77,6 +77,26 @@ test('a mover reports forwarded records apart from rows it visited', async () =>
   ])
 })
 
+test('a named rule no store rehearsed is said, never read as clean', async () => {
+  let named = async (rule: string) =>
+    (await sweep({
+      stores: [{ store: 'a.1', at: 'a' }, { store: 'b.1', at: 'b' }],
+      ask: (store) =>
+        Promise.resolve({
+          store,
+          rules: store == 'b.1' && rule == 'yak/store/now/1'
+            ? [{ mark: rule, rows: 0, moved: 0, batches: 1 }]
+            : [],
+        }),
+      pace: 0,
+      rule,
+      out: () => {},
+      stopping: new AbortController().signal,
+    })).includes(`no store asked rehearsed ${rule}`)
+  assertEquals(await named('yak/store/now/1'), false)
+  assertEquals(await named('yak/store/nwo/1'), true)
+})
+
 test('mover selection keeps a physical handle reachable after display deduplication', () => {
   let directory = { store: 'yak/platform', at: 'directory' }
   let app = { store: 'ada/notes.123456', at: 'ada/notes' }

@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { rehearsal } from '@yaks/platform/mover'
 import { DIRECT_CAP, messageEid, type Said } from '@yaks/chat'
 import { clock, test } from '@yaks/testing'
 import { line } from '@yaks/query'
@@ -151,7 +152,7 @@ test('a copied directory rehearses dating only its legacy held DMs', async () =>
     store.fetch(
       new Request(`http://store${path}`, { method: 'POST', headers }),
     )
-  let response = await request('/move?rehearse=1')
+  let response = await rehearsal(request)
   assertEquals(response.status, 200)
   let { rules } = await response.json()
   let { rows, moved, failed } = rules.find((r: { mark: string }) =>

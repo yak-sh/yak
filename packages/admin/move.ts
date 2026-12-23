@@ -31,6 +31,12 @@ export let select = (stores: Swept[], where?: string): Swept[] => {
   )
 }
 
+/** A rule's mark from what a sweep's line calls it, or the mark itself. */
+/// marked('frozen/1') -> 'yak/store/frozen/1'
+/// marked('yak/store/frozen/1') -> 'yak/store/frozen/1'
+export let marked = (rule: string): string =>
+  rule.startsWith('yak/store/') ? rule : `yak/store/${rule}`
+
 let ms = (n: number) =>
   n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(1)}s`
 
@@ -80,16 +86,19 @@ let wait = (ms: number, stopping: AbortSignal) =>
 
 /** Every store asked in turn, each line said as it comes; answers the
  * summary. `pace` is stores a minute, 0 for each as soon as the last one
- * answers. A sweep that `stopping` cuts short is not a summary but an
+ * answers. A `rule` no store answered for, as when it is mistyped, is said. A
+ * sweep that `stopping` cuts short is not a summary but an
  * Interrupted naming the stores never asked, as a `where` to ask them. */
 export let sweep = async (o: {
   stores: Swept[]
   ask: (store: string) => Promise<Asked>
   pace: number
+  rule?: string
   out: (line: string) => void
   stopping: AbortSignal
 }): Promise<string[]> => {
   let asked = 0
+  let answered = false
   let failed: string[] = []
   let rows: number | null = null
   let forwarded: number | null = null
@@ -104,6 +113,7 @@ export let sweep = async (o: {
       let took = performance.now() - start
       for (let l of lines(s.at, a, took)) o.out(l)
       if (took > slow.ms) slow = { at: s.at, ms: took }
+      if (a.rules.length) answered = true
       if (a.rules.some((r) => r.failed)) failed.push(s.at)
       for (let r of a.rules) {
         if ('rows' in r) rows = (rows ?? 0) + r.rows
@@ -127,6 +137,7 @@ export let sweep = async (o: {
   return [
     `${asked} of ${o.stores.length} stores asked, ${failed.length} failed` +
     (failed.length ? `: ${failed.join(', ')}` : ''),
+    ...(o.rule && !answered ? [`no store asked rehearsed ${o.rule}`] : []),
     ...(rows == null ? [] : [`${rows} rows found`]),
     ...(forwarded == null ? [] : [`${forwarded} records forwarded`]),
     ...(slow.at ? [`slowest answer ${ms(slow.ms)}, from ${slow.at}`] : []),

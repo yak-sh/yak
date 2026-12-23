@@ -41,5 +41,30 @@ export type Rehearsal = {
   failed?: string
 }
 
+/** A store's rehearsal, of every rule or the one `rule` marks, through `ask`,
+ * which posts a path to it. A store rehearses one rule a request and names the
+ * `next`, so its other callers are answered between them. A refusal is
+ * answered as it came. */
+export let rehearsal = async (
+  ask: (path: string) => Promise<Response>,
+  rule?: string | null,
+): Promise<Response> => {
+  let rules: Rehearsal[] = []
+  for (let mark = rule;;) {
+    let r = await ask(
+      '/move?rehearse=1' + (mark ? `&rule=${encodeURIComponent(mark)}` : ''),
+    )
+    if (!r.ok) return r
+    let said = await r.json() as {
+      store: string
+      rules: Rehearsal[]
+      next?: Mark
+    }
+    rules.push(...said.rules)
+    if (rule || !said.next) return Response.json({ store: said.store, rules })
+    mark = said.next
+  }
+}
+
 /** One store a sweep asks: its name, and what a person calls it. */
 export type Swept = { store: string; at: string }

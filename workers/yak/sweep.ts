@@ -10,7 +10,8 @@ import { door as confirmationDoor } from './confirm.ts'
 //                                         samples and their visitors' stores,
 //                                         the git object store, then the
 //                                         directory
-//   POST /api/move?store=<name>&rehearse=1  that store's rehearsal
+//   POST /api/move?store=<name>&rehearse=1  that store's rehearsal, of every
+//                                         rule or the one `rule` names
 //   POST /api/move?store=<name>           that store woken to move what it
 //                                         owes, and where each rule stands
 //   GET  /api/account?address=<address>     what erasing that test account
@@ -48,7 +49,7 @@ import { mode } from '@yaks/member'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import type { Swept } from '@yaks/platform/mover'
+import { rehearsal, type Swept } from '@yaks/platform/mover'
 import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -545,9 +546,11 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let rehearse = url.searchParams.get('rehearse') == '1'
   await audit(env, who, { operation: 'move', store: name, rehearse })
-  return await storeOf(env.STORE, name)(
-    `/move${rehearse ? '?rehearse=1' : ''}`,
-    { method: 'POST' },
-    KERNEL,
-  )
+  let store = storeOf(env.STORE, name)
+  return rehearse
+    ? await rehearsal(
+      (path) => store(path, { method: 'POST' }, KERNEL),
+      url.searchParams.get('rule'),
+    )
+    : await store('/move', { method: 'POST' }, KERNEL)
 }

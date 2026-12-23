@@ -813,9 +813,11 @@ is data, the rows still in the old shape and the patch that moves one, and lands
 rehearsal-only: `yak admin move --rehearse` moves every rule's rows in every
 store inside a transaction the store rolls back, up to twenty batches, and says
 what each found and moved, any failure, and how long each store took to answer.
-A clean rule goes `live: 'apps'`, then `'all'`, the directory last, and its mark
-joins `BOUNDARIES` in that release. `yak admin move` wakes the dormant stores a
-few a minute and says where each rule stands in each.
+A store rehearses one rule a request, so its callers are answered between them,
+and `--rule <name>` rehearses that rule alone. A clean rule goes `live: 'apps'`,
+then `'all'`, the directory last, and its mark joins `BOUNDARIES` in that
+release. `yak admin move` wakes the dormant stores a few a minute and says where
+each rule stands in each.
 
 A rule can declare retired source properties for its migration reads. Those
 properties remain private to the mover and contract after the final batch; the
