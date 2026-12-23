@@ -6497,6 +6497,16 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     driven && tested && !sought && !pending && !stops &&
     ctx.sorts?.(driven, limit.n)
   ) {
+    // Finding the newest few in another component's order reads and sorts every
+    // owner. Where archetypes answer every test, the owners passing them are
+    // read by shape, which is never more: the box's 2,669 open tasks, not its
+    // 19,848 tasks.
+    let plain = flattened(
+      filters.filter((c) => !wanted(c)).map((c) => rungs(ctx, c) ?? c),
+    )
+    if (driven != comp && answering(ctx, plain)?.none.length) {
+      return sparse(render(page({ walk: null }, [], limit.n), ctx.v))
+    }
     let few = lower(
       {
         kind: 'and',
@@ -6767,6 +6777,27 @@ let indexedPresence = (ctx: Ctx, cs: Clause[], ordered: string, n: number) => {
   }
 }
 
+// The archetypes that alone answer every one of `clauses`, each a presence or
+// an absence, or undefined where a row must be read to test one.
+let answering = (
+  ctx: Ctx,
+  clauses: Clause[],
+): { all: string[]; none: string[]; shape: Cond } | undefined => {
+  if (
+    ctx.d.scoped || ctx.archetypes?.pending || !ctx.d.archetypeSource ||
+    ctx.visibility
+  ) return
+  let all: string[] = [], none: string[] = []
+  for (let c of clauses) {
+    let facet = facetOf(ctx, c)
+    if (!facet) return
+    let named = facet.present ? all : none
+    named.push(facet.comp)
+  }
+  let shape = byArchetype(ctx, { all, none })
+  return shape ? { all, none, shape } : undefined
+}
+
 // An ordered page of pending work can seek the shapes that still wear it.
 // Test the size of that set, not the history already marked as finished.
 let pendingPresence = (
@@ -6775,23 +6806,12 @@ let pendingPresence = (
   ordered: string,
   n: number,
 ) => {
-  if (
-    ctx.d.scoped || ctx.archetypes?.pending || !ctx.d.archetypeSource ||
-    ctx.visibility
-  ) return
-  let all: string[] = [], none: string[] = []
-  for (let c of flattened(filters)) {
-    let facet = facetOf(ctx, c)
-    if (!facet) return
-    let named = facet.present ? all : none
-    named.push(facet.comp)
-  }
-  if (!all.includes(ordered) || !none.length) return
-  let shape = byArchetype(ctx, { all, none })
-  if (!shape) return
+  let found = answering(ctx, flattened(filters))
+  if (!found?.all.includes(ordered) || !found.none.length) return
+  let { shape } = found
   let crowded = exists(select({
     cols: [lit(1)],
-    from: raw(ctx.d.archetypeSource(ctx.v)),
+    from: raw(ctx.d.archetypeSource!(ctx.v)),
     where: and(shape, cond(ctx.d.live())),
     limit: lit(1),
     offset: lit(Math.min(Math.max(64, n * FEW), PREFIX)),
