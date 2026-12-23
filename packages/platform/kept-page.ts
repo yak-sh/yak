@@ -6,7 +6,7 @@
 // the front Worker's upload stays small.
 import { matches } from '@yaks/blob/serve'
 import { copyVariant, languageAt, LANGUAGES } from '@yaks/copy'
-import { EDGE_REGION, edgeRegion } from '@yaks/platform/regional-route'
+import { EDGE_REGION, edgeRegion } from './regional-route.ts'
 import { hit } from '@yaks/workerd/cache'
 import {
   BROWSER,
@@ -25,13 +25,13 @@ import {
   TAGS,
   UNKEPT,
   uploaded,
-} from '@yaks/platform/kept'
-import type { Fetcher } from './env.ts'
-import { PATHS } from '@yaks/platform/variant'
-import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
-import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
-import { appReferralLink } from '@yaks/platform/app-referral'
-import { url } from '@yaks/platform/host'
+} from './kept.ts'
+import type { Fetcher } from './door.ts'
+import { PATHS } from './variant.ts'
+import { COOKIE, HOST_COOKIE } from './cookie.ts'
+import { ADDRESS, PICTURES, signInAppAt, signInAt } from './routes.ts'
+import { appReferralLink } from './app-referral.ts'
+import { url } from './host.ts'
 import { claimed, SPACE } from './site-data.ts'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
@@ -39,7 +39,7 @@ import { claimed, SPACE } from './site-data.ts'
 let PICK = 'Cloudflare-Workers-Version-Overrides'
 
 /** The front already gave Site its chance to answer this request. */
-export let SITE_CHECKED = 'x-yak-site-checked'
+export let SITE_CHECKED: string = 'x-yak-site-checked'
 
 // What the caller serves itself lately, per binding (one per isolate in the
 // runtime, one per test platform): an address Site passed, or every address
@@ -48,7 +48,7 @@ export let SITE_CHECKED = 'x-yak-site-checked'
 let PASS_MS = 30_000
 let PASSES = 1_000
 let passing = new WeakMap<object, Map<string, number>>()
-export let remember = (site: object, key: string) => {
+export let remember = (site: object, key: string): void => {
   let held = passing.get(site)
   if (!held) passing.set(site, held = new Map())
   held.delete(key)
@@ -102,7 +102,7 @@ export let asked = async (
   session: string | null = null,
   signal?: AbortSignal,
   data?: { browser?: { via: string; apex: string } },
-) => {
+): Promise<Response | null> => {
   let path = new URL(req.url).pathname
   if (!shareable(req, path)) return null
   let read = dataAtEdge(req, path) ? publicRead(path) : null
@@ -259,13 +259,15 @@ export let asked = async (
 
 /** The apex's pages Site keeps, each home page variant's among them
  * (variant.ts); the review and identity doors stay uncached. */
-export let LISTINGS = [...new Set([...PATHS, '/gallery', '/integrations'])]
+export let LISTINGS: string[] = [
+  ...new Set([...PATHS, '/gallery', '/integrations']),
+]
 
 /** The apex's own pages that are the same for every visitor of a release: the
  * site's files (site/mod.ts `PAGES`), the manifest its pages link (the home
  * app's, apps/home), and the guide's pages (docs.ts). Site keeps them too, so
  * a visit never waits on the kernel's placement. */
-export let STATICS = [
+export let STATICS: string[] = [
   '/pricing',
   '/help',
   '/terms',
@@ -279,7 +281,7 @@ let GUIDE = /^\/docs(?:\/[\w-]+)?$/
 
 /** Whether this apex path is a page of the documentation (docs.ts), drawn
  * from the deploy's own markdown and nothing the directory holds. */
-export let isGuide = (path: string) => GUIDE.test(path)
+export let isGuide = (path: string): boolean => GUIDE.test(path)
 
 /** Whether this apex path is a page the home app answers (site.ts `HOME`):
  * each home page variant and the static pages, not the files beside them.
@@ -289,21 +291,22 @@ export let homed = (path: string) =>
   (PATHS.includes(path) || STATICS.includes(path)) && !/\.\w+$/.test(path)
 
 /** Whether this apex path is one of those pages. */
-export let isStatic = (path: string) => STATICS.includes(path) || isGuide(path)
+export let isStatic = (path: string): boolean =>
+  STATICS.includes(path) || isGuide(path)
 
 /** The sign-in card (identity.ts `GET /login`). A stranger's is the same for
  * everyone, so Site keeps it; a request that could be somebody's, or carries
  * an address to go back to, is identity.ts's to answer (@yaks/platform/kept
  * `stranger`). */
-export let LOGIN = '/login'
+export let LOGIN: string = '/login'
 
 /** Where @yaks/ui's own guide stands at the apex (ui-guide.ts), beside the
  * site's style guide, as the box serves it at `/ui`. */
-export let UI_GUIDE = '/style-guide/ui'
+export let UI_GUIDE: string = '/style-guide/ui'
 
 /** Whether Site keeps this apex path: a listing, a picture one shows, a
  * static page, or the stranger's sign-in card. */
-export let isListing = (path: string) =>
+export let isListing = (path: string): boolean =>
   LISTINGS.includes(path) || path.startsWith(PICTURES) || isStatic(path) ||
   path == LOGIN
 
@@ -316,7 +319,7 @@ export let listing = async (
   apex: string,
   path: string,
   uncopied = false,
-) => {
+): Promise<Response> => {
   // A deploy probe selects a version at the gateway and at its cached Site
   // entrypoint. Without the override here the body can come from the previous
   // deployment even while the gateway runs the requested version.

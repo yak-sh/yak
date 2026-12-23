@@ -21,7 +21,7 @@ import {
   streamed,
   WIRE,
 } from '@yaks/platform/browser-wire'
-import { actions } from './browser/testing.ts'
+import { actions } from '@yaks/platform/browser-testing'
 import { fetch as visitDoor } from './browse.ts'
 import { bearerFor, fresh, type Kernel, owned, signIn } from './probe.ts'
 import { fetch as directoryDoor } from './directory.ts'

@@ -364,7 +364,7 @@ export type Env = AdSettings & AiBindings & {
   // and unanswered under `wrangler dev`, where yak-sandbox is not running.
   WORKBENCH?: Sandboxes
   // yak-browser, which renders a draft for app_preview in Cloudflare's
-  // browser (browser.ts), including under local dev. Absent in a test run and
+  // browser (@yaks/platform/browser-render), including under local dev. Absent in a test run and
   // the workerd probes.
   BROWSER?: Fetcher
   // yak-browser's `Session`: Cloudflare's browser as it is, lent to a script
@@ -483,7 +483,7 @@ export type Env = AdSettings & AiBindings & {
   MEDIA?: Media
   POSTERS?: PosterJobs
   STREAM?: Stream
-  // yak-raster, which draws an app's icon.svg as its icon.png (raster.ts).
+  // yak-raster, which draws an app's icon.svg as its icon.png (@yaks/platform/raster).
   // Absent in a test run and the workerd probes.
   RASTER?: Fetcher
   ONNX?: Fetcher

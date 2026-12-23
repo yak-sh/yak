@@ -957,6 +957,24 @@ equal(Object.keys(commandsOf(source, doc, 'recipes', [])), [
 ])
 ```
 
+## Edge gateway, drawing and browser rendering
+
+Each runs in a small Worker of its own, whose entry in workers/yak only hands it
+the runtime's bindings and compiled WebAssembly.
+
+- `./front`: `serve(req, env, ctx)` answers what Site's cache holds and forwards
+  everything else to the kernel. It opens no graph and holds no secret, so what
+  it imports must stay small. `./kept-page` asks Site for a kept page or
+  listing, `./view-point` writes the page view as an analytics point, and
+  `./site-data` clears an origin's storage when its address changes spaces.
+- `./raster-draw`: `draw(req)` turns a posted SVG into a PNG, or answers 422
+  with the reason it cannot. `./raster-pdf`: `pdf(req, library)` reads a PDF
+  page's text and draws a scanned one; `split(req)` cuts a tall scan. `./raster`
+  is the caller's side, over the `RASTER` binding.
+- `./browser-render`: `render`, `seen` and `browseStream` ask the browser Worker
+  behind the `BROWSER` binding for a page (`./browser-visit` is that Worker's
+  side). `./browser-testing` has the page actions a test's fake browser needs.
+
 ## Local release server
 
 ```sh

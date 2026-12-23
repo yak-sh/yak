@@ -1,11 +1,12 @@
-// A page rendered for app_preview: a draft, or the released app. The rendering is yak-browser's (browser/),
+// A page rendered for app_preview: a draft, or the released app. The rendering is yak-browser's (workers/yak/browser),
 // the Worker behind the BROWSER binding, so puppeteer and axe-core are never
 // in this Worker's script: every isolate compiles that, a page view's included.
-import { system } from '@yaks/fp'
+import { type Clock, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
-import type { Env } from './env.ts'
+import type { Fetcher } from './door.ts'
+import type { Bucket } from '@yaks/blob'
 import { background, caught } from '@yaks/workerd/defects'
-import type { Checked } from '@yaks/platform/preview-audit'
+import type { Checked } from './preview-audit.ts'
 import {
   bounded,
   type BrowseFrame,
@@ -19,7 +20,7 @@ import {
   type Reply,
   type Result,
   type Visit,
-} from '@yaks/platform/browser-visit'
+} from './browser-visit.ts'
 
 import {
   BROWSE_ID,
@@ -30,13 +31,15 @@ import {
   packet,
   PROGRESS,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from './browser-wire.ts'
+
+type Env = { BROWSER?: Fetcher; CLOCK?: Clock; BLOBS: Pick<Bucket, 'put'> }
 
 // A failure yak-browser answered, raised here with the stack it had there.
 let relayed = ({ failed, stack, timeout }: Fault) =>
   Object.assign(new Error(failed), { timeout }, stack ? { stack } : {})
 
-export let timedOut = (error: unknown) =>
+export let timedOut = (error: unknown): boolean =>
   error instanceof BrowserTimeout ||
   (error instanceof Error && 'timeout' in error && error.timeout === true)
 
@@ -119,14 +122,15 @@ let report = (said: Result, where: Record<string, string>) => {
 // expires them (README.md, "Everything set by hand").
 let KEPT = 'browse-replies/'
 let KEPT_BYTES = 16 * 1024 * 1024
-export let keptKey = (person: string, id: string) => `${KEPT}${person}/${id}`
+export let keptKey = (person: string, id: string): string =>
+  `${KEPT}${person}/${id}`
 
 export let browseStream = async (
   env: Pick<Env, 'BROWSER' | 'CLOCK' | 'BLOBS'>,
   visit: Frame<BrowseVisit>,
   where: Record<string, string>,
   progress: boolean,
-) => {
+): Promise<Response> => {
   if (!env.BROWSER) {
     throw new Error('No browser is set up on this platform')
   }

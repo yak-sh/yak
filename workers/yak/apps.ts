@@ -16,7 +16,7 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { decodedPath } from './request-path.ts'
-import { serves, stamped } from './site-data.ts'
+import { serves, stamped } from '@yaks/platform/site-data'
 import { BINARY } from '@yaks/vocab/wire'
 import {
   anonymousPage,
@@ -269,7 +269,7 @@ import {
   told,
   unkept,
 } from './page-cache.ts'
-import { SITE_CHECKED } from './kept-page.ts'
+import { SITE_CHECKED } from '@yaks/platform/kept-page'
 import {
   type Alone,
   assetKept,

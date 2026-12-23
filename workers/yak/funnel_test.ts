@@ -15,7 +15,7 @@ import {
 import { CTAS, STAGES } from '@yaks/platform/funnel'
 import { funnelLines, stopped } from '@yaks/platform/funnel'
 import { funnelDoor } from './admin.ts'
-import { FUNNEL, isHome, type Visited } from './view-point.ts'
+import { FUNNEL, isHome, type Visited } from '@yaks/platform/view-point'
 import { VARIANTS } from '@yaks/platform/variant'
 import { analytics, dataset } from './testing.ts'
 import { page } from './site/mod.ts'

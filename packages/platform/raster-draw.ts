@@ -7,10 +7,10 @@
 // Drawing has no fonts here, so `<text>` would come out as nothing at all: a
 // blank icon, and nobody told. An SVG that cannot be drawn as asked (it does not
 // parse, it is not square, it has text) is answered 422 with the reason, which
-// the kernel hands its author as a refusal (../raster.ts). Anything else that
+// the kernel hands its author as a refusal (raster.ts). Anything else that
 // goes wrong is this Worker's fault and answers 500.
 import { Resvg } from '@resvg/resvg-wasm'
-import { framedIcon } from '@yaks/platform/install-icons'
+import { framedIcon } from './install-icons.ts'
 
 let MAX = 2048
 // The largest screen a splash is drawn for is 2868 pixels tall.

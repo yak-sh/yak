@@ -4752,6 +4752,9 @@ importers:
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
+      '@resvg/resvg-wasm':
+        specifier: 2.6.2
+        version: 2.6.2
       '@types/ua-parser-js':
         specifier: 0.7.39
         version: 0.7.39
@@ -5025,6 +5028,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd

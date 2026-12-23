@@ -1,6 +1,6 @@
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { createRequire } from 'node:module'
-import { pdf } from '../../workers/yak/raster/pdf.ts'
+import { pdf } from '@yaks/platform/raster-pdf'
 import { type DocumentIO, hash } from './document.ts'
 import { font } from './font_fixture.ts'
 import { type Product } from './layout.ts'

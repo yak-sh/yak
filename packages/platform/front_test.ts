@@ -10,19 +10,19 @@ import {
 import { within } from '@yaks/fp'
 import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
-import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
-import type { Conversion } from '@yaks/platform/platform-arrival'
+import { immutable, packageAt, pageAt, SEEN } from './kept.ts'
+import type { Conversion } from './platform-arrival.ts'
 import {
   ADMIN_BROWSE,
   BROWSE,
   DASHBOARD_WARM_VERSION,
   previewWait,
-} from '@yaks/platform/routes'
-import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
+} from './routes.ts'
+import { BROWSE_ID, WIRE } from './browser-wire.ts'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
-import { SITE_CHECKED } from '../kept-page.ts'
-import { FRONT_VIEW } from '../view-point.ts'
+import { SITE_CHECKED } from './kept-page.ts'
+import { FRONT_VIEW } from './view-point.ts'
 
 let body = (claims: unknown) => `${btoa(JSON.stringify(claims))}.mac`
 let days = (n: number) => Date.now() / 1000 + n * 24 * 60 * 60

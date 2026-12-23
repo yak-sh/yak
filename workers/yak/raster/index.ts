@@ -1,12 +1,12 @@
 // Each renderer's WebAssembly is uploaded as a compiled module and started
 // on its first request. Deno has no such import, so this runtime entry is
-// excluded from its check; draw.ts and pdf.ts take the renderers in process.
+// excluded from its check; @yaks/platform/raster-draw and raster-pdf take the renderers in process.
 import { initWasm } from '@resvg/resvg-wasm'
 import wasm from '@resvg/resvg-wasm/index_bg.wasm'
-import { draw } from './draw.ts'
+import { draw } from '@yaks/platform/raster-draw'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import pdfWasm from '@hyzyla/pdfium/pdfium.wasm'
-import { pdf, split } from './pdf.ts'
+import { pdf, split } from '@yaks/platform/raster-pdf'
 import { pdfMetadata } from '@yaks/platform/documents'
 
 let ready: Promise<void> | undefined

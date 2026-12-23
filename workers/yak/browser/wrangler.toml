@@ -1,4 +1,4 @@
-# yak-browser renders a draft for app_preview (../browser.ts), and a page of
+# yak-browser renders a draft for app_preview (@yaks/platform/browser-render), and a page of
 # ours for a test account checking it live (../browse.ts): puppeteer drives
 # Cloudflare's browser to the address, takes the steps it was given, its
 # screenshots, console, errors and status, and runs axe-core's accessibility

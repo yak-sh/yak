@@ -1,4 +1,4 @@
-import { preferSite } from '@yaks/platform/public-site-choice'
+import { preferSite } from './public-site-choice.ts'
 // yak-front takes yaks.app's routes and answers what Site's cache holds, so a
 // request answered from the edge never waits for the kernel to start (T-133886,
 // D-133933). A Worker's isolate pays for everything uploaded with it, used or
@@ -15,8 +15,8 @@ import { preferSite } from '@yaks/platform/public-site-choice'
 // custom domain is asked of Site by its own hostname, and Site reads the
 // directory for it on a miss.
 import { caught, origin, queue, type Sink } from '@yaks/tracker/report'
-import type { Fetcher } from '../env.ts'
-import { apex, type Host } from '@yaks/platform/host'
+import type { Fetcher } from './door.ts'
+import { apex, type Host } from './host.ts'
 import {
   asked,
   homed,
@@ -26,8 +26,8 @@ import {
   remember,
   SITE_CHECKED,
   type Timer,
-} from '../kept-page.ts'
-import { page as documentPath } from '@yaks/platform/files'
+} from './kept-page.ts'
+import { page as documentPath } from './files.ts'
 import {
   dataAtEdge,
   fixed,
@@ -44,8 +44,8 @@ import {
   stranger,
   UNKEPT_AT,
   uploaded,
-} from '@yaks/platform/kept'
-import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
+} from './kept.ts'
+import { cookieValue, HOST_COOKIE } from './cookie.ts'
 import {
   badgeFollowed,
   FRONT_VIEW,
@@ -55,12 +55,8 @@ import {
   pointOf,
   stepOf,
   type Visited,
-} from '../view-point.ts'
-import {
-  type Conversion,
-  conversionOf,
-  keep,
-} from '@yaks/platform/platform-arrival'
+} from './view-point.ts'
+import { type Conversion, conversionOf, keep } from './platform-arrival.ts'
 import {
   ADMIN_BROWSE,
   apexMark,
@@ -85,8 +81,8 @@ import {
   spaced,
   spaceDoor,
   timedOut,
-} from '@yaks/platform/routes'
-import { BROWSE_ID, relayBrowseBody, WIRE } from '@yaks/platform/browser-wire'
+} from './routes.ts'
+import { BROWSE_ID, relayBrowseBody, WIRE } from './browser-wire.ts'
 import { type Clock, within } from '@yaks/fp'
 import { VERSION } from '@yaks/workerd/worker'
 import {
@@ -98,12 +94,12 @@ import {
   readWithFallback,
   resending,
 } from '@yaks/workerd/fetch'
-import { workerWaits } from '@yaks/platform/app-worker'
+import { workerWaits } from './app-worker.ts'
 import { gzipped } from '@yaks/workerd/gzip'
-import { ANSWERS, pageKind } from '@yaks/platform/interaction'
+import { ANSWERS, pageKind } from './interaction.ts'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
-import { wakeStore } from '@yaks/platform/store-wake'
-import { visitorLocation } from '@yaks/platform/visitor-location'
+import { wakeStore } from './store-wake.ts'
+import { visitorLocation } from './visitor-location.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import {
   browserRequestId,
@@ -113,7 +109,7 @@ import {
 } from '@yaks/trace/browser'
 
 /** The header the front's own deploy is said in, beside the kernel's. */
-export let FRONT_VERSION = 'x-yak-front-version'
+export let FRONT_VERSION: string = 'x-yak-front-version'
 
 export type Lent = { waitUntil: (work: Promise<unknown>) => void }
 
@@ -168,7 +164,11 @@ let routedCookie = (req: Request, env: Host) => {
   return (own ? cookieValue(header, HOST_COOKIE) : null) ?? cookieValue(header)
 }
 
-export let settled = (req: Request, now = Date.now(), env: Host = {}) => {
+export let settled = (
+  req: Request,
+  now: number = Date.now(),
+  env: Host = {},
+): boolean => {
   let token = routedCookie(req, env)
   if (!token) return true
   let claims = claimed(token)
@@ -585,7 +585,7 @@ let recoverModule = async (
 // to a save's budget (@yaks/platform/interaction `ANSWERS`). A Connections
 // save on staging took 2.6 s, nearly all of it the store's write, and filed a
 // bug against the 1 s a decision gets.
-export let REDIRECT_BUDGET = 1000
+export let REDIRECT_BUDGET: number = 1000
 let budgetFor = (req: Request) =>
   req.method == 'GET' || req.method == 'HEAD' ? REDIRECT_BUDGET : ANSWERS.saved
 let REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -596,7 +596,7 @@ export let slowRedirect = (
   ms: number,
   env: FrontEnv,
   ctx: Lent,
-) => {
+): void => {
   let budget = budgetFor(req)
   if (
     !REDIRECTS.has(res.status) || ms <= budget ||

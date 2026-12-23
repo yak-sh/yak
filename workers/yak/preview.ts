@@ -1406,7 +1406,7 @@ let rendering = async (
   beside?: Reads,
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
-  let { render } = await import('./browser.ts')
+  let { render } = await import('@yaks/platform/browser-render')
   // The budget's hold before the browser and its settlement after, each a
   // directory write, are stages of their own beside it.
   let holding = ctx.clock?.since()

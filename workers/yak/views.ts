@@ -68,7 +68,13 @@ import {
 import type { Answer } from './apps.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
-import { FUNNEL, isView, pointOf, ranOf, type Visited } from './view-point.ts'
+import {
+  FUNNEL,
+  isView,
+  pointOf,
+  ranOf,
+  type Visited,
+} from '@yaks/platform/view-point'
 import { all, isPerson, kindOf, split } from '@yaks/platform/visitor'
 import type { Tallied } from '@yaks/platform/admin-visits'
 import { appTag, type Seen } from '@yaks/platform/kept'

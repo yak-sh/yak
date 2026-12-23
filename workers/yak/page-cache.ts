@@ -5,7 +5,7 @@
 // @yaks/platform/kept's; this binds it to the directory and the Worker.
 //
 // yak-front (front/) asks Site first for a page any visitor could be sent,
-// so a kept page waits on no kernel to start (kept-page.ts holds that path).
+// so a kept page waits on no kernel to start (@yaks/platform/kept-page holds that path).
 // It asks a customer's own domain by its hostname, and Site reads whose it is
 // on a miss (site.ts `atDomain`). The gateway (apps.ts `served`) asks where
 // the front has not already tried the document. On a miss Site serves the address as an
@@ -43,7 +43,7 @@ import {
   type Seen,
   UNKEPT_AT,
 } from '@yaks/platform/kept'
-import { asked as askedOf, remember } from './kept-page.ts'
+import { asked as askedOf, remember } from '@yaks/platform/kept-page'
 import { apex } from '@yaks/platform/host'
 import { hostOf, MOUNT, platform, spaceDoor } from '@yaks/platform/routes'
 import type { Clock } from './timing.ts'
@@ -53,7 +53,7 @@ import { browserOf } from './session.ts'
 import { possiblePerson } from '@yaks/platform/directory-copy'
 import { background, caught } from '@yaks/workerd/defects'
 import { readWithFallback } from '@yaks/workerd/fetch'
-import { FRONT_VIEW, isView } from './view-point.ts'
+import { FRONT_VIEW, isView } from '@yaks/platform/view-point'
 
 /** What a page of an app owes as the gateway answers it: its count
  * (views.ts), and its store booted where a browser goes on to run it, since

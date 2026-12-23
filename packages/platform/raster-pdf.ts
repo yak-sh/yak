@@ -3,11 +3,11 @@
 import type { PDFiumLibrary, PDFiumPage } from '@hyzyla/pdfium'
 import { decode, encode } from 'fast-png'
 import { holding } from '@yaks/blob/stream'
-import { needsScan, SCAN_BYTES, splitRows } from '@yaks/platform/document-ocr'
+import { needsScan, SCAN_BYTES, splitRows } from './document-ocr.ts'
 import { toBase64 } from '@yaks/fp'
 
 /** Whether any drawn pixel's channels differ by more than 2: colored ink. */
-export let tinted = (rgba: Uint8Array) => {
+export let tinted = (rgba: Uint8Array): boolean => {
   for (let i = 0; i < rgba.length; i += 4) {
     let r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]
     if (Math.max(r, g, b) - Math.min(r, g, b) > 2) return true

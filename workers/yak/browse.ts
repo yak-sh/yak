@@ -62,7 +62,12 @@ import {
   mockupPath,
   mockupTooLarge,
 } from '@yaks/platform/browser-mockup'
-import { browseStream, keptKey, seen, timedOut } from './browser.ts'
+import {
+  browseStream,
+  keptKey,
+  seen,
+  timedOut,
+} from '@yaks/platform/browser-render'
 import {
   BROWSE_ID,
   browsePage,
@@ -267,7 +272,7 @@ let lookOf = async (env: Env, path: string, person: string) => {
 }
 
 // A reply whose stream was lost on its way to the caller, asked for again by
-// its visit's id once the visit has ended (browser.ts `keptKey`). Only the
+// its visit's id once the visit has ended (@yaks/platform/browser-render `keptKey`). Only the
 // caller who asked for the visit gets it.
 let keptReply = async (req: Request, env: Env, path: string, id: string) => {
   let caller = await callerOf(req, env, path, () => {})

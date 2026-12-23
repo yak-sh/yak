@@ -6,7 +6,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Env } from '../env.ts'
-import { type FrontEnv, serve } from '../front/front.ts'
+import { type FrontEnv, serve } from '@yaks/platform/front'
 import { handler } from '../kernel.ts'
 import { bearerFor, connector, fresh, signIn } from '../probe.ts'
 import { fetch, QUERY_VERSION } from './worker.ts'

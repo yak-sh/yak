@@ -18,7 +18,7 @@ import {
 } from '@yaks/platform/browser-visit'
 import { FIT } from '@yaks/platform/preview-fit'
 import { checking } from '@yaks/platform/bots'
-import { actions } from './browser/testing.ts'
+import { actions } from '@yaks/platform/browser-testing'
 import { connector, fresh, type Kernel, seed } from './probe.ts'
 import { verify } from '@yaks/platform/token'
 

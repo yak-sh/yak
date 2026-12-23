@@ -3,7 +3,7 @@ import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { decode } from 'fast-png'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
-import { pdf, split } from './pdf.ts'
+import { pdf, split } from './raster-pdf.ts'
 
 let wasm = await WebAssembly.compile(
   await Deno.readFile(

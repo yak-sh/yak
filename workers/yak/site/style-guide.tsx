@@ -2,7 +2,7 @@
 import { Button, Card, Chip, Chips, Form, kits, Select, Worn } from '@yaks/ui'
 import type { CSSProperties, ReactNode } from 'react'
 import { worn } from '../sheet-assets.ts'
-import { UI_GUIDE } from '../kept-page.ts'
+import { UI_GUIDE } from '@yaks/platform/kept-page'
 import { attr, said, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
 import { esc } from '../html.ts'

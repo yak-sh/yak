@@ -32,8 +32,8 @@ import {
   STEP,
   type Step,
 } from '@yaks/platform/browser-visit'
-import { render, seen } from './browser.ts'
-import { actions } from './browser/testing.ts'
+import { render, seen } from '@yaks/platform/browser-render'
+import { actions } from '@yaks/platform/browser-testing'
 import { type Audit, report } from '@yaks/platform/preview-audit'
 import { within } from '@yaks/workerd/defects'
 import type { Bundle } from '@yaks/graph'

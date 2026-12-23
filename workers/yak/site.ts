@@ -23,7 +23,7 @@ import {
   listing,
   LOGIN,
   STATICS,
-} from './kept-page.ts'
+} from '@yaks/platform/kept-page'
 import {
   cardTag,
   fixed,

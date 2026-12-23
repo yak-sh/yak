@@ -669,7 +669,16 @@
     "./operator-update-title": "./operator-update-title.ts",
     "./operator-updates": "./operator-updates.ts",
     "./mcp-repl": "./mcp-repl.ts",
-    "./mcp-repl-browser": "./mcp-repl-browser.ts"
+    "./mcp-repl-browser": "./mcp-repl-browser.ts",
+    "./raster": "./raster.ts",
+    "./raster-draw": "./raster-draw.ts",
+    "./raster-pdf": "./raster-pdf.ts",
+    "./kept-page": "./kept-page.ts",
+    "./view-point": "./view-point.ts",
+    "./site-data": "./site-data.ts",
+    "./front": "./front.ts",
+    "./browser-render": "./browser-render.ts",
+    "./browser-testing": "./browser-testing.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -813,7 +822,9 @@
     "@yaks/domains": "0.2.43",
     "@yaks/tunnel": "0.2.43",
     "@yaks/mcp-client": "0.2.43",
-    "@yaks/openai": "0.2.43"
+    "@yaks/openai": "0.2.43",
+    "@resvg/resvg-wasm": "2.6.2",
+    "@yaks/web": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

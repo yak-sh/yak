@@ -99,7 +99,7 @@ import { anonymousPage, copyOf } from '@yaks/platform/directory-copy'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
 import { conversionOf, keep } from '@yaks/platform/platform-arrival'
-import { badgeFollowed, isPage } from './view-point.ts'
+import { badgeFollowed, isPage } from '@yaks/platform/view-point'
 import {
   aim,
   appGuideRead,

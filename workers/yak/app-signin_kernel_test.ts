@@ -17,7 +17,7 @@ import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { arrivals } from '@yaks/platform/arrivals'
-import { FUNNEL } from './view-point.ts'
+import { FUNNEL } from '@yaks/platform/view-point'
 import { events } from './operator-event-probe.ts'
 
 // Google's token endpoint, stood in for: every code is `gina`'s.

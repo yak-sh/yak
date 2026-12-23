@@ -6,17 +6,19 @@
 // it is written, so one that cannot be an icon is refused while its author is
 // there to hear why (tools.ts `wrote`).
 //
-// The drawing is yak-raster's (raster/), the Worker behind the RASTER binding.
-import type { Env } from './env.ts'
+// The drawing is yak-raster's (workers/yak/raster), the Worker behind the RASTER binding.
+import type { Fetcher } from './door.ts'
 import { caught } from '@yaks/workerd/defects'
 
-export { ICON_SVG } from '@yaks/platform/app-icon'
+export { ICON_SVG } from './app-icon.ts'
+
+type Bound = { RASTER?: Fetcher }
 
 // The one size drawn: the manifest names the icon at 512 and 192, and iOS
 // scales the smallest icon larger than it wants (apps.ts `manifesting`).
 let SIZE = 512
 
-// What yak-raster answers for an SVG it cannot draw as asked (raster/draw.ts).
+// What yak-raster answers for an SVG it cannot draw as asked (raster-draw.ts).
 let REFUSED = 422
 
 /**
@@ -26,7 +28,7 @@ let REFUSED = 422
  * that failed, which is reported.
  */
 export let drawn = async (
-  env: Pick<Env, 'RASTER'>,
+  env: Bound,
   svg: string,
   app: string,
 ): Promise<Uint8Array<ArrayBuffer> | string | null> => {
@@ -46,7 +48,7 @@ export let drawn = async (
  * refusal is ours, and thrown like any failure for the effect drawing it to
  * report and retry. */
 export let pictured = async (
-  env: Env,
+  env: Bound,
   svg: string,
   width: number,
   height: number,
@@ -59,7 +61,7 @@ export let pictured = async (
 // fails rather than holding its caller.
 let PATIENCE = 60_000
 
-let rastered = (env: Pick<Env, 'RASTER'>, query: string, svg: string) =>
+let rastered = (env: Bound, query: string, svg: string) =>
   env.RASTER!.fetch(
     new Request(`https://raster.invalid/?${query}`, {
       method: 'POST',

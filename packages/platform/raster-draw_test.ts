@@ -3,11 +3,11 @@
 import { createRequire } from 'node:module'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { initWasm } from '@resvg/resvg-wasm'
-import { framedIcon } from '@yaks/platform/install-icons'
+import { framedIcon } from './install-icons.ts'
 import { decode, encode } from 'fast-png'
 import { broken, sizeOf } from '@yaks/blob'
 import { test } from '@yaks/testing'
-import { draw } from './draw.ts'
+import { draw } from './raster-draw.ts'
 
 // Once a runtime, as index.ts starts it: resvg refuses a second start, and
 // this file may be loaded twice in one (--twice, packages/testing/main.ts).

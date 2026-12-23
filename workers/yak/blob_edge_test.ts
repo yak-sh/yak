@@ -12,7 +12,7 @@ import { filed } from './uploads.ts'
 import * as apps from './apps.ts'
 import * as files from './files.ts'
 import * as site from './site.ts'
-import { type FrontEnv, serve } from './front/front.ts'
+import { type FrontEnv, serve } from '@yaks/platform/front'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 
 // The runtime's cache boundary, with expiry controlled by the caller. No

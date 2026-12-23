@@ -4,10 +4,10 @@
 // @yaks/platform/visitor and
 // variant.ts, which import at most @yaks/platform/cookie, isbot and
 // @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
-import { arrival, cameFrom, campaign } from '@yaks/platform/platform-arrival'
-import { type Arrival, referred, sourceOf } from '@yaks/platform/arrival'
-import { classed, isPerson, type Visited } from '@yaks/platform/visitor'
-import { PATHS } from '@yaks/platform/variant'
+import { arrival, cameFrom, campaign } from './platform-arrival.ts'
+import { type Arrival, referred, sourceOf } from './arrival.ts'
+import { classed, isPerson, type Visited } from './visitor.ts'
+import { PATHS } from './variant.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { clipped, point } from '@yaks/cloudflare/view-point'
 export { point, type View } from '@yaks/cloudflare/view-point'
@@ -16,10 +16,10 @@ export type { Visited }
 export { referred }
 
 /** A hedged kernel read returns the view's identity to the front. */
-export let FRONT_VIEW = 'x-yak-front-view'
+export let FRONT_VIEW: string = 'x-yak-front-view'
 
 /** Whether an answer is a page view: an HTML page answered 200. */
-export let isView = (res: Response) =>
+export let isView = (res: Response): boolean =>
   res.status == 200 &&
   (res.headers.get('content-type') ?? '').startsWith('text/html')
 
@@ -28,7 +28,7 @@ export let pointOf = (
   req: Visited,
   res: Response,
   at: { app: string; space: string; slug: string },
-) => {
+): ReturnType<typeof point> => {
   let url = new URL(req.url)
   return point({
     ...at,
@@ -56,7 +56,7 @@ export let ranOf = (
   said: { path?: unknown; from?: unknown },
   at: { app: string; space: string; slug: string },
   { visitor = '', first }: { visitor?: string; first?: Arrival | null } = {},
-) => {
+): ReturnType<typeof point> => {
   let p = point({
     ...at,
     path: typeof said.path == 'string' ? said.path : '',
@@ -84,7 +84,7 @@ export let ranOf = (
 
 /** The index yaks.app's own steps are written under. An app's index is its
  * eid, so no app's count ever reads one of these. */
-export let FUNNEL = 'yaks.app'
+export let FUNNEL: string = 'yaks.app'
 
 /**
  * The data point one step of yaks.app's funnel is written as: a view of the
@@ -110,7 +110,7 @@ export let stepOf = (
     came?: string
     page?: string
   } = {},
-) => {
+): ReturnType<typeof point> => {
   let url = req && new URL(req.url)
   let p = point({
     app: FUNNEL,
@@ -139,7 +139,7 @@ let opened = (req: Request, res: Response) =>
 
 /** Whether this answer at the apex is a person opening one of its pages
  * (`opened`), by a browser rather than a crawler. */
-export let isPage = (req: Request, res: Response) =>
+export let isPage = (req: Request, res: Response): boolean =>
   opened(req, res) && isPerson(req)
 
 /** The app whose badge, or whose paid space's line "Website by yaks.app",
@@ -158,6 +158,6 @@ export let badgeFollowed = (req: Request, res: Response): string | null =>
  * browser coming back to a page it holds, and is a visit too. Whose visit it
  * counts as, a person's, a test's or nobody's, is the funnel's to say
  * (funnel.ts `step`). */
-export let isHome = (req: Request, path: string, res: Response) =>
+export let isHome = (req: Request, path: string, res: Response): boolean =>
   PATHS.includes(path) && req.method == 'GET' && res.status < 400 &&
   !lookingAhead(req)

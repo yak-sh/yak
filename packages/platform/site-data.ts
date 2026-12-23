@@ -12,11 +12,11 @@
 // out. Cookies an app sets itself outlive the change, which is why the guide
 // has apps keep local data in local storage (public/docs/storage.md).
 // Imported by yak-front (kept-page.ts), so it reaches nothing else.
-import { cookieValue } from '@yaks/platform/cookie'
+import { cookieValue } from './cookie.ts'
 
 /** The cookie naming the space whose page this hostname last served the
  * browser: its handle (directory.ts `Space.store`), which no rename moves. */
-export let SPACE = 'yak_space'
+export let SPACE: string = 'yak_space'
 
 // As long as a browser keeps any cookie (Chrome's cap is 400 days).
 let KEEPS = 400 * 24 * 60 * 60
@@ -25,7 +25,11 @@ let KEEPS = 400 * 24 * 60 * 60
  * was where the browser saw that space here last, else telling it so, and
  * clearing the origin's storage where it saw another. Anything but an HTML
  * page, which is where an app's scripts start, is left alone. */
-export let claimed = (req: Request, res: Response, handle: string) => {
+export let claimed = (
+  req: Request,
+  res: Response,
+  handle: string,
+): Response => {
   let page = (res.status == 200 || res.status == 304) &&
     (res.headers.get('content-type') ?? '').startsWith('text/html')
   let held = cookieValue(req.headers.get('cookie'), SPACE)
@@ -45,11 +49,11 @@ export let claimed = (req: Request, res: Response, handle: string) => {
 let serving = new WeakMap<Request, string>()
 
 /** That `req` is answered by the space `handle`. */
-export let serves = (req: Request, handle: string) =>
+export let serves = (req: Request, handle: string): void =>
   void serving.set(req, handle)
 
 /** `res` claimed for the space `req` was answered by, if it was one. */
-export let stamped = (req: Request, res: Response) => {
+export let stamped = (req: Request, res: Response): Response => {
   let handle = serving.get(req)
   return handle ? claimed(req, res, handle) : res
 }

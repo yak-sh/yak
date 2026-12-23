@@ -146,7 +146,7 @@ import {
 import { entryPages, seedy } from '@yaks/platform/files'
 import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
-import { drawn, ICON_SVG } from './raster.ts'
+import { drawn, ICON_SVG } from '@yaks/platform/raster'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
   appStore,

@@ -138,7 +138,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   `defects.ts` `refusing`: a refusal or a relayed answer keeps its status, and a
   failure raised there is reported and thrown on, never answered as a 4xx.
 - **The front** (`front/`): yak-front holds the routes and answers what Site's
-  cache holds (`kept-page.ts`), so a request answered from the edge doesn't wait
+  cache holds (@yaks/platform/front and `kept-page`), so a request answered from the edge doesn't wait
   for the kernel to start: its upload is 11 KB against the kernel's 3.7 MB, and
   a hit through a service binding runs no code of the Worker behind it. It holds
   no secret and opens no store: everything else, and every failure of its own,
@@ -267,7 +267,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   admin's Operator to their model providers. `@yaks/model/machine` holds model
   routing for both `machine` and `machine-only`.
 - **Drawing**: yak-raster (`raster/`), the Worker behind RASTER, draws an app's
-  icon.svg as the icon.png a home screen reads (`raster.ts`). It is its own
+  icon.svg as the icon.png a home screen reads (@yaks/platform/raster). It is its own
   Worker because resvg is 2.4 MB of WebAssembly, which every isolate of the
   kernel, each waking Store included, would compile on start.
 - **Drafts**: a change to a live app, a makeover included, is a draft of that
@@ -279,7 +279,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   when its row is deleted, by `app_preview` with `revoke: true` or when its
   draft is discarded (preview.ts `issued`, written.ts `discarded`).
 - **Previews**: yak-browser (`browser/`), the Worker behind BROWSER, renders a
-  draft for app_preview with puppeteer and checks it with axe-core (`browser.ts`
+  draft for app_preview with puppeteer and checks it with axe-core (@yaks/platform/browser-render
   asks it; `capture` in @yaks/platform/browser-visit renders). Its own Worker
   for the same reason as yak-raster. Only a lab session draws WebGL, on the
   CPU: a preview takes one once its page is refused a context, and `yak admin

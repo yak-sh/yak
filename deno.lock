@@ -5561,6 +5561,7 @@
           "dependencies": [
             "npm:@hyzyla/pdfium@3.0.0",
             "npm:@jsr/std__assert@1",
+            "npm:@resvg/resvg-wasm@2.6.2",
             "npm:@types/ua-parser-js@0.7.39",
             "npm:@xmldom/xmldom@0.9.12",
             "npm:@yaks/alias@0.2.43",
@@ -5654,6 +5655,7 @@
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
+            "npm:@yaks/web@0.2.43",
             "npm:@yaks/workerd@0.2.43",
             "npm:@yaks/yaml@0.2.43",
             "npm:csv-parse@^7.0.3",
