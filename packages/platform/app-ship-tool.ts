@@ -1,13 +1,6 @@
-import {
-  holding as heldUpTo,
-  mimeOf,
-  PIECE,
-  type Put,
-  type Streamed,
-} from '@yaks/blob'
+import { holding as heldUpTo, mimeOf, PIECE, type Put } from '@yaks/blob'
 import { groupBy, size } from '@yaks/fp'
 import type { Comp } from '@yaks/graph'
-import type { SandboxRef } from '@yaks/sandbox'
 import { refuse, text } from '@yaks/tools/arguments'
 import { clock } from '@yaks/workerd/timing'
 import type { Answer, AppWork } from './app-tools.ts'
@@ -16,30 +9,16 @@ import { draftArg, landedIn, pinning, wrotePinned } from './draft-files.ts'
 import { appUrl } from './host.ts'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
 import type { AppAt, Reach } from './tool-reach.ts'
+import type { Opened } from './workbench.ts'
 import { refusal } from './upload-tools.ts'
 import { anew, type Change, draftsOf, shipping } from './written.ts'
 
 /** The space's sandbox, as a host lends it to a tool that copies out of it. */
 export type Sandboxed = {
   /** wake it for `body`, on the space's budget */
-  open: <T>(
-    space: Space,
-    body: (
-      box: {
-        provider: {
-          exec: (
-            ref: SandboxRef,
-            command: string,
-          ) => Promise<{ stdout: string }>
-          open: (
-            ref: SandboxRef,
-            path: string,
-          ) => Promise<Streamed & { size: number }>
-        }
-        ref: SandboxRef
-      },
-    ) => Promise<T>,
-  ) => Promise<T>
+  open: <T>(space: Space, body: (box: Opened) => Promise<T>) => Promise<T>
+  /** run the caller's own command, whose time is not the tool's */
+  ran: <T>(work: () => Promise<T>) => Promise<T>
   /** says what a call still running is doing now */
   doing?: (step: string) => void
 }

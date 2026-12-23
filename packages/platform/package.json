@@ -512,6 +512,7 @@
     "./seed": "./seed.ts",
     "./store-load-tool": "./store-load-tool.ts",
     "./screen-pair": "./screen-pair.ts",
+    "./sandbox-tools": "./sandbox-tools.ts",
     "./screen-tools": "./screen-tools.ts",
     "./screen-tools-vocab": "./screen-tools-vocab.ts",
     "./store-merge": "./store-merge.ts",

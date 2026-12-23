@@ -15,12 +15,14 @@ import {
 } from './browser-visit.ts'
 import { NOTES_LIMIT } from './files.ts'
 import { EXAMPLE } from './manifest.ts'
+import { BUILD_SECONDS } from './plans.ts'
 import raw from './vocab/app-tools.vocab.json' with { type: 'json' }
 
 let seconds = (ms: number) => String(ms / 1000)
 let { width, height, wait } = PREVIEW_VIEW
 let range = ({ minimum, maximum }: typeof width) => `${minimum} to ${maximum}`
 let values = {
+  budget: String(BUILD_SECONDS),
   widthDefault: String(width.default),
   heightDefault: String(height.default),
   sizeRange: range(width),

@@ -405,3 +405,6 @@ export let LIMITED: Limited[] = Object.keys(ALLOWANCE) as Limited[]
 /** What a tier allows of a spend in a month. */
 export let allowance = (what: Limited, tier: Tier | null): number =>
   ALLOWANCE[what][tier ?? 'free']
+
+/** The most sandbox seconds one build, or one call outside a build, may hold. */
+export let BUILD_SECONDS = 600

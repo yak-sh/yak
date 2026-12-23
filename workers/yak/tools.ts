@@ -2,7 +2,6 @@ export { writesFiles } from '@yaks/platform/file-operation'
 import { released } from '@yaks/platform/app-release'
 import { releaseHost } from './release-host.ts'
 import { errorSelection } from '@yaks/platform/app-tools-vocab'
-import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
 import { proposalTools } from './app-proposals.ts'
@@ -56,38 +55,21 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Caller } from './asking.ts'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
-import { BUDGET, paid, seconds, spending } from '@yaks/platform/workbench'
-import { workbench } from './sandbox.ts'
-import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
-import { attachmentBytes } from './attachments.ts'
-import {
-  machineDeclared,
-  machineTools,
-  shellReceipt,
-} from '@yaks/machine/tools'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import type { Who } from './session.ts'
-import { countedSpend } from './meter.ts'
-import { refusedSpend } from '@yaks/platform/standing'
 import { unfenced } from '@yaks/platform/release-record'
 import {
   accounted,
   type Args,
   type Ctx,
   inApp,
-  inSpace,
   type Out,
   reacquire,
-  runOf,
   type Shape,
-  SPACE,
   type Tool,
 } from './tool.ts'
-import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import type { Need } from '@yaks/platform/operator-route'
-import { background, caught } from '@yaks/workerd/defects'
-import { apart as behind } from '@yaks/workerd/hops'
 import { gmailMailboxTool } from './gmail-mailbox.ts'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
@@ -258,237 +240,7 @@ export let recover = (
   TOOLS.find((tool) => tool.name == name)?.recover?.(ctx, args) ??
     Promise.resolve(undefined)
 
-// ---- the workbench (sandbox.ts, T-34264) -----------------------------------
-
-/**
- * One turn at the build session's workbench: the container, and the seconds
- * it cost.
- *
- * A caller that holds its own `spend` pays for it itself. A call that arrives
- * with none mints one and pays for its own seconds here, leaving the
- * container to sleep on its own (sandbox.ts `SLEEP`), because the person may
- * well call again in a moment and a fresh container is a fresh `cargo build`.
- *
- * Two things are asked before the container is reached (T-37882, T-37883):
- * the month's sandbox seconds, the account's on a free space, with what this
- * build has held so far; then, in `workbench`, whether other members already
- * hold as many sandboxes awake in this space as its plan allows.
- */
-export let bench = async <T>(
-  ctx: Ctx,
-  space: Space,
-  body: (bench: Awaited<ReturnType<typeof workbench>>) => Promise<T>,
-): Promise<T> => {
-  let spend = ctx.spend ?? spending()
-  let no = refusedSpend(space, 'seconds', ctx.env, seconds(spend))
-  if (no) throw refuse('limit', no)
-  ctx.doing?.(WAKING)
-  let { clock } = ctx
-  let prepare = () =>
-    workbench(ctx.env, space, ctx.person, spend, clock && { time: clock.time })
-  let box = await (clock ? clock.time('workbench_prepare', prepare) : prepare())
-  try {
-    return await body(box)
-  } finally {
-    // The seconds are counted behind the answer: the count is a directory
-    // write, seconds on a busy directory, and none of the caller's latency
-    // (bug 860dea81). Counted on the request, it was still its write: the
-    // answer read the caller's seat again for it, and its wait was named
-    // among the call's stages, so it runs apart from the request's count.
-    if (!ctx.spend) {
-      background(
-        behind(() =>
-          paid(spend, (s) => countedSpend(ctx.env, space, 0, s)).then(
-            () => {},
-            (e) => caught(e, { request: 'sandbox spend', space: space.slug }),
-          )
-        ),
-      )
-    }
-  }
-}
-
-// What a sandbox call still running says while `workbench` wakes its
-// container: a sandbox that slept restores its kept files first.
-let WAKING = 'the sandbox is waking: starting its container and restoring ' +
-  'the files it kept, which takes longer the more it keeps'
-
-// Preparation is shared by every sandbox operation. The command's own timeout
-// can only start once the workbench can answer.
-export let sandboxJob = (args: Args, ctx: Ctx, fields?: unknown[]) => ({
-  key: runOf(args, ctx, fields),
-  progress: 'The sandbox is preparing to run your request.',
-})
-
-// The machine tools (@yaks/harness), declared there once and listed here as
-// sandbox_<name>, run on this space's container (sandbox.ts
-// `workbench`). The door adds the space to each one's arguments, says
-// what each may do to the world. The result boundary retains large answers.
-let HINTS: Record<
-  string,
-  Pick<Row, 'readOnly' | 'destructive' | 'idempotent' | 'openWorld' | 'slots'>
-> = {
-  // What a build may spend, out of the one place that decides it
-  // (sandbox.ts BUDGET).
-  shell: { destructive: true, openWorld: true, slots: { budget: `${BUDGET}` } },
-  wait: { readOnly: true },
-  // Stopping cancels the command's run.
-  stop: { destructive: true, idempotent: true },
-  read: { readOnly: true },
-  // A path that already holds something is overwritten.
-  write: { destructive: true, idempotent: true },
-}
-
-// sandbox_exec's arguments as sandbox_shell takes them: `cmd` and seconds.
-let shellArgs = (args: Args) => {
-  let secs = Number(args.timeout ?? 0)
-  return {
-    space: args.space,
-    command: text(args.cmd, 'cmd'),
-    cwd: args.cwd ?? CWD,
-    timeout: secs > 0 ? Math.min(secs * 1000, TIMEOUT) : TIMEOUT,
-  }
-}
-
-// sandbox_shell, under the name, arguments and seconds a directory still lists
-// it with, answering what sandbox_shell answers.
-// TODO: delete it, `shellArgs` and its words at the next directory listing.
-let LISTED_SHELL: Row = {
-  name: 'sandbox_exec',
-  destructive: true,
-  openWorld: true,
-  outlasts: sandboxJob,
-  resumablePreparation: true,
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      cmd: str('the command, run in a shell, e.g. cargo build --release'),
-      cwd: str(`the directory to run it in (default ${CWD})`),
-      timeout: {
-        type: 'number',
-        description: `seconds to allow it (default and maximum, ${
-          TIMEOUT / 1000
-        })`,
-      },
-    },
-    required: ['cmd'],
-  },
-  run: (ctx, args) => call(ctx, 'sandbox_shell', shellArgs(args)),
-  recover: (ctx, args) => recover(ctx, 'sandbox_shell', shellArgs(args)),
-}
-
-// What space_set's `logo` takes the logo off with.
-// A file the person attached in a conversation with their Operator, which
-// sandbox_write puts in the sandbox as its bytes in place of written text: a
-// spreadsheet export a script parses, an image a build embeds.
-let ATTACHMENT = {
-  type: 'string',
-  description:
-    'an attachment id from the conversation (64 hex characters), naming the bytes of a file',
-}
-
-// What sandbox_write writes from an attachment, refused where the space keeps
-// no file by that id; none where it writes the text sent as content.
-let attachedFile = async (ctx: Ctx, space: Space, args: Args, who: Who) => {
-  if ((args.content == null) == (args.attachment == null)) {
-    throw refuse('arguments', 'one of content or attachment')
-  }
-  if (args.attachment == null) return undefined
-  let id = text(args.attachment, 'attachment')
-  let bytes = await attachmentBytes(ctx.env, space, id, who)
-  return { path: text(args.path, 'path'), bytes }
-}
-
-let SANDBOX: Row[] = machineDeclared().map((t) => {
-  let shape = t.parameters as Omit<Shape, 'type'>
-  let writes = t.name == 'write'
-  let shell = t.name == 'shell'
-  return {
-    ...HINTS[t.name],
-    name: `sandbox_${t.name}`,
-    ...shell ? { resumablePreparation: true as const } : {},
-    // Keep the key of commands already running across a deploy.
-    outlasts: shell
-      ? (args, ctx) => ({
-        ...sandboxJob(args, ctx, [args.space, args.command, args.timeout]),
-        progress: 'The sandbox is preparing or running your command.',
-      })
-      : sandboxJob,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        ...shape.properties,
-        ...writes ? { attachment: ATTACHMENT } : {},
-      },
-      required: writes ? ['path'] : shape.required,
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
-      let file = writes ? await attachedFile(ctx, space, args, who) : undefined
-      let said = await bench(
-        ctx,
-        space,
-        async ({ workspace, provider, ref }) => {
-          ctx.doing?.(
-            shell
-              ? 'the sandbox is running the command'
-              : t.name == 'wait'
-              ? 'the sandbox is checking the process'
-              : 'the sandbox is handling your request',
-          )
-          if (!file) {
-            if (shell) await ctx.beforeEffect?.()
-            let run = async () =>
-              await machineTools(workspace, { cwd: () => CWD, call: ctx.call })
-                .find((m) => m.name == t.name)!.run(args)
-            return await (shell && ctx.clock ? ctx.clock.time(RAN, run) : run())
-          }
-          await provider.put(ref, file)
-          return `wrote ${file.path}`
-        },
-      )
-      return { text: said, space }
-    },
-    ...writes || t.name == 'shell'
-      ? {
-        recover: async (ctx: Ctx, args: Args) => {
-          let { space, who } = await inSpace(ctx, args, true)
-          let said = await bench(
-            ctx,
-            space,
-            async ({ workspace, provider, ref }) => {
-              if (!writes) return shellReceipt(workspace, ctx.call)
-              let file = await attachedFile(ctx, space, args, who)
-              let path = file?.path ?? text(args.path, 'path')
-              let bytes = file?.bytes ??
-                new TextEncoder().encode(String(args.content))
-              let [found] = await workspace.stat([path])
-              if (found?.kind != 'file') return
-              for await (let kept of provider.export(ref, [found.canonical])) {
-                if (
-                  kept.bytes.length == bytes.length &&
-                  kept.bytes.every((byte, index) => byte == bytes[index])
-                ) return `wrote ${path}`
-              }
-            },
-          )
-          return typeof said == 'string' ? { text: said, space } : undefined
-        },
-      }
-      : {},
-  }
-})
-
 let OURS: Row[] = [
-  // The workbench (sandbox.ts, T-34264): the machine tools, and shipping
-  // what they built. They are here rather than in a tier of their own because
-  // they are the platform's verbs like the rest: an owner or editor of the
-  // space calls them, the Operator calls them, and a person's own agent calls
-  // them over the connector.
-  ...SANDBOX,
-  worded(LISTED_SHELL),
   hostedFeedback,
   // And the tools anybody may call, signed in or not (preauth.ts, T-33030):
   // each says one fixed text to a stranger and reads nothing. They are lifted

@@ -12,6 +12,7 @@ export let {
   lent,
   swapped,
   workbench,
+  bench,
   destroyed,
   destroyedAll,
   purgedAll,

@@ -1,3 +1,9 @@
+import {
+  machined,
+  shellArgs,
+  shellRecovered,
+  writeRecovered,
+} from './sandbox-tools.ts'
 import { preview, type Previews } from './app-preview-tool.ts'
 import { tested } from './app-test-tool.ts'
 import { appFiles, type Filing } from './app-files-tool.ts'
@@ -139,6 +145,18 @@ export let runs = (
     answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>
     answer(await settings(reach, apps, argsOf(call)), apps),
+  sandbox_exec: async (call) =>
+    answer(await machined(reach, apps, 'shell', shellArgs(argsOf(call))), apps),
+  sandbox_read: async (call) =>
+    answer(await machined(reach, apps, 'read', argsOf(call)), apps),
+  sandbox_shell: async (call) =>
+    answer(await machined(reach, apps, 'shell', argsOf(call)), apps),
+  sandbox_stop: async (call) =>
+    answer(await machined(reach, apps, 'stop', argsOf(call)), apps),
+  sandbox_wait: async (call) =>
+    answer(await machined(reach, apps, 'wait', argsOf(call)), apps),
+  sandbox_write: async (call) =>
+    answer(await machined(reach, apps, 'write', argsOf(call)), apps),
   sandbox_ship: async (call) =>
     answer(await ship(reach, apps, argsOf(call)), apps),
   app_test: async (call) =>
@@ -178,4 +196,16 @@ export let recovers = (
   // A run changes nothing it keeps, so an interrupted one runs again.
   app_test: async (call) =>
     answer(await tested(reach, apps, argsOf(call)), apps),
+  sandbox_exec: async (call) => {
+    let said = await shellRecovered(reach, apps, shellArgs(argsOf(call)))
+    return said ? answer(said, apps) : []
+  },
+  sandbox_shell: async (call) => {
+    let said = await shellRecovered(reach, apps, argsOf(call))
+    return said ? answer(said, apps) : []
+  },
+  sandbox_write: async (call) => {
+    let said = await writeRecovered(reach, apps, argsOf(call))
+    return said ? answer(said, apps) : []
+  },
 })

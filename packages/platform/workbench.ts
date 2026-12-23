@@ -89,7 +89,7 @@ import { sentinel } from '@yaks/secrets'
 import { META_STORE } from './directory.ts'
 import type { Space } from './directory-types.ts'
 import type { Fetcher } from './door.ts'
-import { AWAKE } from './plans.ts'
+import { AWAKE, BUILD_SECONDS } from './plans.ts'
 import { WOKE } from './operator-timing.ts'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -98,8 +98,9 @@ import { type Grant, ledger, mint, type Rows, tokenOf } from './grants.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { refusedSpend, sandboxBusy } from './standing.ts'
-import { caught } from '@yaks/workerd/defects'
-import { elapsed, valuesOnly } from '@yaks/workerd/hops'
+import { background, caught } from '@yaks/workerd/defects'
+import type { Clock as Stopwatch } from '@yaks/workerd/timing'
+import { apart, elapsed, valuesOnly } from '@yaks/workerd/hops'
 import { type Meta } from './meta.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Workspace } from '@yaks/machine'
@@ -133,7 +134,7 @@ export let seconds = (s: Spend, now: number = Date.now()): number =>
 /** The most container time one build may spend. Ten minutes is a Rust
  * release build with room to spare, and a runaway loop stopped well before
  * it costs anything anybody would notice. */
-export let BUDGET: number = 600
+export let BUDGET: number = BUILD_SECONDS
 
 /** Where the `yaks` CLI and `curl` inside the container aim: this platform as
  * a whole origin, since what a script pastes into curl is `$YAKS_HOST/mcp`. */
@@ -318,6 +319,19 @@ export type Opened = Awaited<ReturnType<CloudflareProvider['connect']>> & {
   ref: { id: string }
 }
 
+/** The call a sandbox is opened for. */
+export type Turn = {
+  spend?: Spend
+  clock?: Stopwatch
+  /** says what a call still running is doing now */
+  doing?: (step: string) => void
+}
+
+// What a sandbox call still running says while its container wakes: a sandbox
+// that slept restores its kept files first.
+let WAKING = 'the sandbox is waking: starting its container and restoring ' +
+  'the files it kept, which takes longer the more it keeps'
+
 /** The sandboxes of one host's spaces. */
 export type Workbenches = {
   awake: (
@@ -350,6 +364,17 @@ export type Workbenches = {
       time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
     },
   ) => Promise<Opened>
+  /** One call's turn at this person's sandbox. A caller holding its own
+   * `spend` pays for it itself; one with none pays for its seconds here and
+   * leaves the container to sleep on its own, since the person may well call
+   * again in a moment. */
+  bench: <T>(
+    env: Bound & { STORE: Namespace },
+    space: Space,
+    person: string,
+    turn: Turn,
+    body: (box: Opened) => Promise<T>,
+  ) => Promise<T>
   destroyed: (env: Bound, space: Space, person: string) => Promise<boolean>
   destroyedAll: (env: Bound, space: Space) => Promise<boolean>
   purgedAll: (env: Bound, space: Space) => Promise<boolean>
@@ -553,6 +578,43 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     return { ...lent, provider, ref }
   }
 
+  // Two things are asked before the container is reached: the month's sandbox
+  // seconds, with what this build has held so far; then, in `workbench`,
+  // whether other members hold as many awake here as the plan allows.
+  let bench = async <T>(
+    env: Bound & { STORE: Namespace },
+    space: Space,
+    person: string,
+    { spend: held, clock, doing }: Turn,
+    body: (box: Opened) => Promise<T>,
+  ): Promise<T> => {
+    let spend = held ?? spending()
+    let no = refusedSpend(space, 'seconds', env, seconds(spend))
+    if (no) throw refuse('limit', no)
+    doing?.(WAKING)
+    let prepare = () =>
+      workbench(env, space, person, spend, clock && { time: clock.time })
+    let box =
+      await (clock ? clock.time('workbench_prepare', prepare) : prepare())
+    try {
+      return await body(box)
+    } finally {
+      // The seconds are counted behind the answer and apart from the
+      // request's own count: the count is a directory write, none of the
+      // caller's latency (bug 860dea81).
+      if (!held) {
+        background(
+          apart(() =>
+            paid(spend, (s) => host.count(env, space, s, new Date())).then(
+              () => {},
+              (e) => caught(e, { request: 'sandbox spend', space: space.slug }),
+            )
+          ),
+        )
+      }
+    }
+  }
+
   /**
    * This person's container in the space, destroyed. Answers whether there was a binding to
    * destroy one through at all.
@@ -660,6 +722,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     signed,
     lent,
     swapped,
+    bench,
     workbench,
     destroyed,
     destroyedAll,

@@ -1,3 +1,5 @@
+import { RAN } from '@yaks/platform/operator-timing'
+import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
 import { within as observing } from '@yaks/workerd/defects'
 import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
@@ -492,10 +494,9 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
     first: async () =>
       step(ctx.env, 'first_app', undefined, await ctx.dir.stepper(ctx.person)),
   },
-  // tools.ts loads this file, so what it still holds is asked for here.
   sandbox: {
-    open: async (space, body) =>
-      await (await import('./tools.ts')).bench(ctx, space, body),
+    open: (space, body) => bench(ctx.env, space, ctx.person, ctx, body),
+    ran: (work) => ctx.clock ? ctx.clock.time(RAN, work) : work(),
     doing: ctx.doing,
   },
   releases: {

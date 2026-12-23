@@ -1,0 +1,118 @@
+// The machine tools (@yaks/machine) on a person's sandbox in a space. A host
+// lends the sandbox, woken on the space's budget; what a command, a wait or a
+// file does there is the machine's own.
+import type { Comp } from '@yaks/graph'
+import { machineTools, shellReceipt } from '@yaks/machine/tools'
+import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
+import { refuse, text } from '@yaks/tools/arguments'
+import type { Answer, AppWork } from './app-tools.ts'
+import type { Who } from './caller.ts'
+import type { Space } from './directory-types.ts'
+import type { Reach } from './tool-reach.ts'
+
+type Work = Pick<
+  AppWork,
+  'sandbox' | 'attachmentBytes' | 'making' | 'deploying'
+>
+type Spaces = Pick<Reach, 'space'>
+
+// What a call still running says it is doing.
+let DOING: Record<string, string> = {
+  shell: 'the sandbox is running the command',
+  wait: 'the sandbox is checking the process',
+}
+
+// What sandbox_write writes from an attachment, refused where the space keeps
+// no file by that id; none where it writes the text sent as content.
+let attachedFile = async (work: Work, space: Space, args: Comp, who: Who) => {
+  if ((args.content == null) == (args.attachment == null)) {
+    throw refuse('arguments', 'one of content or attachment')
+  }
+  if (args.attachment == null) return undefined
+  let id = text(args.attachment, 'attachment')
+  let bytes = await work.attachmentBytes(space, id, who)
+  return { path: text(args.path, 'path'), bytes }
+}
+
+/** Run the machine tool `name` in the caller's sandbox. */
+export let machined = async (
+  reach: Spaces,
+  work: Work,
+  name: string,
+  args: Comp,
+): Promise<Answer> => {
+  let { space, who } = await reach.space(args, true)
+  let shell = name == 'shell'
+  let file = name == 'write'
+    ? await attachedFile(work, space, args, who)
+    : undefined
+  let { sandbox, making, deploying } = work
+  let said = await sandbox.open(
+    space,
+    async ({ workspace, provider, ref }) => {
+      sandbox.doing?.(DOING[name] ?? 'the sandbox is handling your request')
+      if (file) {
+        await provider.put(ref, file)
+        return `wrote ${file.path}`
+      }
+      if (shell) await deploying.beforeEffect?.()
+      let run = async () =>
+        await machineTools(workspace, { cwd: () => CWD, call: making.call })
+          .find((m) => m.name == name)!.run(args)
+      return await (shell ? sandbox.ran(run) : run())
+    },
+  )
+  return { text: said, space }
+}
+
+/** What an interrupted sandbox_shell printed, by the receipt it left. */
+export let shellRecovered = async (
+  reach: Spaces,
+  { sandbox, making }: Work,
+  args: Comp,
+): Promise<Answer | undefined> => {
+  let { space } = await reach.space(args, true)
+  let said = await sandbox.open(
+    space,
+    ({ workspace }) => shellReceipt(workspace, making.call),
+  )
+  return said == null ? undefined : { text: said, space }
+}
+
+/** Whether an interrupted sandbox_write landed: the file holds its bytes. */
+export let writeRecovered = async (
+  reach: Spaces,
+  work: Work,
+  args: Comp,
+): Promise<Answer | undefined> => {
+  let { space, who } = await reach.space(args, true)
+  let said = await work.sandbox.open(
+    space,
+    async ({ workspace, provider, ref }) => {
+      let file = await attachedFile(work, space, args, who)
+      let path = file?.path ?? text(args.path, 'path')
+      let bytes = file?.bytes ?? new TextEncoder().encode(String(args.content))
+      let [found] = await workspace.stat([path])
+      if (found?.kind != 'file') return
+      for await (let kept of provider.export(ref, [found.canonical])) {
+        if (
+          kept.bytes.length == bytes.length &&
+          kept.bytes.every((byte, index) => byte == bytes[index])
+        ) return `wrote ${path}`
+      }
+    },
+  )
+  return said == null ? undefined : { text: said, space }
+}
+
+/** sandbox_exec's arguments as sandbox_shell takes them: `cmd` and seconds.
+ * TODO: delete it with sandbox_exec at the next directory listing. */
+export let shellArgs = (args: Comp): Comp => {
+  let secs = Number(args.timeout ?? 0)
+  return {
+    space: args.space,
+    command: text(args.cmd, 'cmd'),
+    cwd: args.cwd ?? CWD,
+    timeout: secs > 0 ? Math.min(secs * 1000, TIMEOUT) : TIMEOUT,
+  }
+}
