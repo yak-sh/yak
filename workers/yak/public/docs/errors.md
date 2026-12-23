@@ -74,8 +74,9 @@ The codes an endpoint returns, and what each means:
   work. `app_list` says what each app holds as of the hourly reading, before a
   write is refused. Space-owned files in the trash still count until erased;
   shared version snapshots do not.
-- **`too_many_reports`** — 429. More than 30 reports from one app in one minute.
-  This usually means a page is reporting from a render loop; the endpoint is not
+- **`too_many_reports`** — 429. One app's pages posted more than 30 times in a
+  minute to `./api/report`, as counted by one running copy of the Worker. This
+  usually means a page is reporting from a render loop; the endpoint is not
   broken.
 - **`refused`** — the store’s status: 400 for invalid input, 403 for a forbidden
   write, 409 for a stale precondition, or 429 for a pace. The message is a
@@ -169,7 +170,7 @@ once, as an inline script: first inside `<head>`, else first inside `<body>`,
 else at the end of a document with neither. So the page waits on no request for
 it. There is nothing to import and no opt-in. A page whose worker answers with
 its own `Content-Security-Policy` has that policy admit the reporter by its
-hash. It catches four things:
+hash. It reports:
 
 - **A script error.** The message, the stack, the file and the line.
 - **A resource that never loaded** — a script, stylesheet, image, or a module in
@@ -182,19 +183,27 @@ hash. It catches four things:
   module script that fails to load is reported without that check, since the
   file that failed may be one it imports.
 - **An unhandled rejection.** Reported as `unhandled rejection: <the reason>`.
-- **A call to one of the app's own `./api/` endpoints that was refused.** It
-  wraps `fetch` and watches same-origin responses, passing everything through
-  untouched.
+- **A same-origin `fetch` that was refused or timed out.** It wraps `fetch` and
+  passes every answer through untouched. A server error or timeout is not
+  reported if the page asks again within moments and succeeds. A fetch that got
+  no answer for any other reason is a dropped connection, and is not reported.
+- **What the page logs with `console.error`**, and an error its code caught and
+  handed to the reporter.
 
-Two limits keep the reporter itself from causing problems. It reports at most 20
-things per page, so a render loop that throws every frame does not write a
-thousand rows. And it only reports what happened on **the app's own origin**: a
-404 for a script from another origin, or an analytics beacon an ad blocker
-blocked, is not a failure of the app's files.
+It reports at most 20 things per page, and separately at most 20 loading states
+that never finished, so a render loop that throws every frame does not write a
+thousand rows.
 
-It filters nothing else. It sends the response's status and body with each
-refusal, and the platform applies the rule above: a 4xx is a deliberate refusal
-and is not filed.
+A file or `fetch` from another origin that fails is not reported: a 404 for a
+script from elsewhere, or an analytics beacon an ad blocker blocked, is not a
+failure of the app's files. A script from another origin that _throws_ is
+reported. Loaded without `crossorigin`, the browser hides its details, so the
+report says only `Script error.` and lists the scripts the page held. When the
+page loaded no such script, that message came from a browser extension or the
+browser itself, and is ignored.
+
+It sends the response's status and body with each refusal, and the platform
+applies the rule above: a 4xx is a deliberate refusal and is not filed.
 
 When an error leaves the page blank, the page shows a full-page "Something went
 wrong. Try reloading the page." message in the platform's own colors. It does so
@@ -233,7 +242,10 @@ errors.
 Anyone may post, signed in or not: requiring sign-in would lose the errors that
 signed-out visitors hit, which nobody else sees. A malformed body gets a 204 and
 writes nothing, because it is the sender's bug, not an error in this app. Past
-30 in a minute, per app, it returns 429 `too_many_reports`.
+30 posts in a minute, per app, it returns 429 `too_many_reports`. Each running
+copy of the Worker counts on its own, so this is a brake on a looping page, not
+an exact quota. Reports from crawlers and other automated visitors are neither
+filed nor counted toward it.
 
 A page rarely needs this; the error reporter already sends everything it would.
 
@@ -246,7 +258,9 @@ broken app store cannot lose its own report. An error in a private preview link
 records that it came from the preview, and the draft it showed, instead of a
 live version: its line reads `recipes preview of draft <draft>` where a live
 error reads `recipes v3`, and its repair is made in that draft, never by
-deploying or rolling back the live app. Platform failures are filed in the
+deploying or rolling back the live app. A draft's preview files only what fails
+on the server: what breaks in the browser stays in that page, and is sent only
+if the visitor includes it in feedback. Platform failures are filed in the
 platform tracker, not as errors in the person’s app.
 
 The yaks.app iPhone shell does not report Expo's caught connection-loss error.
@@ -310,8 +324,9 @@ have already been told. Open means not archived.
 `fixed` accepts the ids you have fixed and archives them, which is what stops
 the errors visible in the list and in the unseen block. An id off a line
 (`#8c0ac745fe`) or a bare eid both work; a list, or a single one bare. If
-nothing matched, the call is refused and the message says so; that is how you
-learn an error was already archived.
+nothing matched while other errors are open, the call is refused and names the
+ids: they were already archived, or belong to another app. With no errors open,
+it answers `no open errors`.
 
 `seen` archives without recording a fix. Use it for errors you are done with
 whether or not you fixed them, and it also accepts a **bound**, so you do not
@@ -332,8 +347,11 @@ viewer of the space can still see what is broken.
 Each occurrence is kept, and the occurrences of one error (the same place and
 the same message) are shown as one line: the newest one's id and time, and how
 many times it happened since the first. A render loop that threw twenty times is
-one thing to fix, and archiving the line's id archives all twenty. The place is
-the app's own file and line, `/recipes/app.js:12`, the file you wrote.
+one thing to fix, and archiving the line's id archives all twenty. Errors from
+the live app and from each draft's preview get separate lines, and so does a
+file that failed to load in each version. Other errors share a line across
+versions. The place is the app's own file and line, `/recipes/app.js:12`, the
+file you wrote.
 
 Every `app_deploy`, `app_install` and `app_rollback` leaves open errors open,
 including errors from older versions and errors without a version. Fix the
@@ -580,11 +598,13 @@ version. Save the private receipt and use `yak feedback --thread <receipt>` to
 read replies in the same thread. Signed-out feedback sent directly through the
 hosted connector without a receipt can include an email address for a reply.
 
-Opening a thread is limited to three an hour, per person; adding to threads to
-twelve an hour. Past either, the call is deferred, not refused: the reply says
-so and gives the address to write to directly if it cannot wait. Feedback is not
-counted against the space's monthly email ceiling, so a space at its ceiling can
-still send feedback.
+Signed in, a person can open three threads an hour and add twelve messages an
+hour. Signed out, feedback is limited to one message a minute from one address,
+whether it opens a thread or adds to one. Past a limit, the call is refused with
+`limit` and that message is not kept: send it again later, or write to the
+address the refusal gives if it cannot wait. Feedback is not counted against the
+space's monthly email ceiling, so a space at its ceiling can still send
+feedback.
 
 **An error in the person's own app is not platform feedback.** It is already in
 `app_errors`, and fixing it is your job.
