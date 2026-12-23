@@ -229,29 +229,46 @@ type Pause = (ms: number) => Promise<void>
 /** How long a whole read waits before asking the bucket a second time. */
 export let HEDGE = 1000
 
+/** The connections a Worker's request holds at once. A read past them waits
+ * for one to end, so a read asked again then only joins the same queue. */
+export let CONNECTIONS = 6
+
+/** The whole reads one piece of work has sent and not yet had answered. */
+export type Flight = { open: number }
+
 /** Load a whole object, replaying a failed read from the start and asking
- * again beside one still unanswered after {@link HEDGE}. A body can fail
- * after GET has answered, so the read stays inside the retry. */
+ * again beside one still unanswered after {@link HEDGE}, once `flight` leaves
+ * a connection to ask on: a read queued behind {@link CONNECTIONS} others is
+ * no stall, and asking again for each doubled a burst of 340 (bug a3aabb6b).
+ * A body can fail after GET has answered, so the read stays inside the
+ * retry. */
 export let loadObject = (
   bucket: Pick<Bucket, 'get'>,
   key: string,
   pause: Pause = sleep,
   time: Clock = system,
+  flight: Flight = { open: 0 },
 ): Promise<Loaded | null> =>
   patient(
     () =>
       hedge(
         async (): Promise<Loaded | null> => {
-          let object = await bucket.get(key)
-          return object
-            ? {
-              bytes: new Uint8Array(await object.arrayBuffer()),
-              version: object.etag.replace(/^"|"$/g, ''),
-            }
-            : null
+          flight.open++
+          try {
+            let object = await bucket.get(key)
+            return object
+              ? {
+                bytes: new Uint8Array(await object.arrayBuffer()),
+                version: object.etag.replace(/^"|"$/g, ''),
+              }
+              : null
+          } finally {
+            flight.open--
+          }
         },
         HEDGE,
         time,
+        () => flight.open < CONNECTIONS,
       ),
     pause,
   ).catch((e) => unnamed(e, null))
@@ -668,7 +685,10 @@ let walk = async (
 }
 
 /**
- * An {@link Objects} over a bucket, key for key.
+ * An {@link Objects} over a bucket, key for key. `scope` names the work a read
+ * belongs to, whose connections it shares: a host keeping one store for many
+ * requests answers the request, so one cut off mid-read counts against no
+ * other. Unset, the store is one piece of work.
  *
  * ```ts
  * import { bucketObjects } from '@yaks/blob'
@@ -682,39 +702,52 @@ export let bucketObjects = (
   pause: Pause = sleep,
   discard: Discard = discardNow,
   time: Clock = system,
-): Objects => ({
-  has: async (key) =>
-    (await patient(() => bucket.head(key), pause)
-      .catch((e) => unnamed(e, null))) != null,
-  put: async (key, bytes) => {
-    if (!(bytes instanceof Uint8Array)) {
-      return streaming(bucket, pause, discard)(key, bytes)
-    }
-    await patient(() => bucket.put(key, bytes), pause)
-  },
-  publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
-    ? publishing(bucket, pause, discard)
-    : undefined,
-  read: async (key) =>
-    (await loadObject(bucket, key, pause, time))?.bytes ?? null,
-  load: (key) => loadObject(bucket, key, pause, time),
-  get: async (key) => {
-    let object = await loadObject(bucket, key, pause, time)
-    if (!object) throw new Error(`no object at ${key}`)
-    return object.bytes
-  },
-  open: (key) => open(bucket, key, pause),
-  delete: async (keys) => {
-    if (typeof keys == 'string') {
-      return void await patient(() => bucket.delete(keys), pause)
-    }
-    for (let at = 0; at < keys.length; at += DELETES) {
-      await patient(
-        () => bucket.delete(keys.slice(at, at + DELETES)),
-        pause,
-      )
-    }
-  },
-  list: async (prefix) => Object.keys(await walk(bucket, prefix, pause)).sort(),
-  uploaded: (prefix, keep) => walk(bucket, prefix, pause, keep),
-})
+  scope: () => object | undefined = () => undefined,
+): Objects => {
+  let whole: Flight = { open: 0 }
+  let flights = new WeakMap<object, Flight>()
+  let flight = () => {
+    let of = scope()
+    if (!of) return whole
+    let found = flights.get(of) ?? { open: 0 }
+    flights.set(of, found)
+    return found
+  }
+  let load = (key: string) => loadObject(bucket, key, pause, time, flight())
+  return {
+    has: async (key) =>
+      (await patient(() => bucket.head(key), pause)
+        .catch((e) => unnamed(e, null))) != null,
+    put: async (key, bytes) => {
+      if (!(bytes instanceof Uint8Array)) {
+        return streaming(bucket, pause, discard)(key, bytes)
+      }
+      await patient(() => bucket.put(key, bytes), pause)
+    },
+    publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
+      ? publishing(bucket, pause, discard)
+      : undefined,
+    read: async (key) => (await load(key))?.bytes ?? null,
+    load,
+    get: async (key) => {
+      let object = await load(key)
+      if (!object) throw new Error(`no object at ${key}`)
+      return object.bytes
+    },
+    open: (key) => open(bucket, key, pause),
+    delete: async (keys) => {
+      if (typeof keys == 'string') {
+        return void await patient(() => bucket.delete(keys), pause)
+      }
+      for (let at = 0; at < keys.length; at += DELETES) {
+        await patient(
+          () => bucket.delete(keys.slice(at, at + DELETES)),
+          pause,
+        )
+      }
+    },
+    list: async (prefix) =>
+      Object.keys(await walk(bucket, prefix, pause)).sort(),
+    uploaded: (prefix, keep) => walk(bucket, prefix, pause, keep),
+  }
+}

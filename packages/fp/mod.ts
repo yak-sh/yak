@@ -772,15 +772,18 @@ export let system: Clock = {
 
 /** An idempotent read asked a second time once `grace` passes unanswered;
  * the first answer wins. One stalled trip in a slow service's tail then
- * costs `grace`, not its own length. It fails only once every read it sent
- * has failed, with the first one's error. */
+ * costs `grace`, not its own length. Where a second asking could not be sent
+ * yet, `room` says so, and it is looked at again each `grace`. It fails only
+ * once every read it sent has failed, with the first one's error. */
 export let hedge = <T>(
   read: () => Promise<T>,
   grace: number,
   time: Clock = system,
+  room: () => boolean = () => true,
 ): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     let errors: unknown[] = [], flying = 0
+    let cancel = () => {}
     let fly = (n: number) => {
       flying++
       read().then((value) => {
@@ -791,7 +794,10 @@ export let hedge = <T>(
         if (--flying == 0) cancel(), reject(errors[0])
       })
     }
-    let cancel = time.after(grace, () => fly(1))
+    let wait = () => {
+      cancel = time.after(grace, () => room() ? fly(1) : wait())
+    }
+    wait()
     fly(0)
   })
 

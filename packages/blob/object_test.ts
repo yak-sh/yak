@@ -314,6 +314,56 @@ test('a whole read the bucket sits on is asked again, and the first answer wins'
   stalled.resolve()
 })
 
+// A bucket reached as a Worker reaches one: six reads at a time, each
+// answered when `answer` lets the oldest go.
+let queued = () => {
+  let bucket = fake(), get = bucket.get
+  let sent: string[] = [], held: PromiseWithResolvers<void>[] = []
+  bucket.get = async (key, options) => {
+    sent.push(key)
+    let turn = Promise.withResolvers<void>()
+    held.push(turn)
+    await turn.promise
+    return get(key, options)
+  }
+  return {
+    bucket,
+    sent,
+    answer: (n: number) => held.splice(0, n).forEach((t) => t.resolve()),
+  }
+}
+
+test('reads waiting for a connection are not asked again, and one the bucket sits on after them is', async () => {
+  let { bucket, sent, answer } = queued(), time = clock()
+  let objects = bucketObjects(bucket, immediate, undefined, time)
+  let keys = Array.from({ length: 20 }, (_, i) => `k${i}`)
+  await Promise.all(keys.map((key) => bucket.put(key, encode(key))))
+  let reading = Promise.all(keys.map((key) => objects.read(key)))
+  await time.advance(1000)
+  assertEquals(sent, keys)
+  answer(19)
+  await tick()
+  await time.advance(1000)
+  assertEquals(sent.slice(20), ['k19'])
+  answer(2)
+  assertEquals((await reading).map((bytes) => decode(bytes!)), keys)
+})
+
+test('one request’s unanswered reads do not hold back another’s', async () => {
+  let { bucket, sent, answer } = queued(), time = clock()
+  let request = {}
+  let objects = bucketObjects(bucket, immediate, undefined, time, () => request)
+  await bucket.put('late', encode('late'))
+  let cut = Array.from({ length: 6 }, (_, i) => objects.read(`cut${i}`))
+  request = {}
+  let reading = objects.read('late')
+  await time.advance(1000)
+  assertEquals(sent.slice(7), ['late'])
+  answer(8)
+  assertEquals(decode((await reading)!), 'late')
+  await Promise.all(cut)
+})
+
 test('a buffered PUT whose acknowledgment failed can safely be sent twice', async () => {
   let bucket = fake()
   let put = bucket.put, puts = 0

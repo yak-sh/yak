@@ -9,7 +9,12 @@ import {
 } from '@yaks/blob'
 import { assetBytes } from '@yaks/platform/asset-bytes'
 import { addressed } from '@yaks/platform/versions'
-import { background, failing, streaming } from '@yaks/workerd/defects'
+import {
+  background,
+  failing,
+  invocationKey,
+  streaming,
+} from '@yaks/workerd/defects'
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
 import { apart, elapsed, hop, type Tally } from '@yaks/workerd/hops'
@@ -95,7 +100,7 @@ let raw = new WeakMap<Bucket, Objects>()
 /** The bucket's physical keys, for staging and sweeping. */
 export let r2RawObjects = (bucket: Bucket, pause = sleep): Objects => {
   let objects = raw.get(bucket) ??
-    counted(bucketObjects(bucket, pause, discard))
+    counted(bucketObjects(bucket, pause, discard, undefined, invocationKey))
   raw.set(bucket, objects)
   return objects
 }
