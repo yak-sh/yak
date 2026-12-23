@@ -10,6 +10,7 @@
 // let it into is for whoever writes at home, and someone with no seat here
 // reaches none of it.
 import { writes } from '@yaks/member'
+import { platformSpace } from '@yaks/platform/names'
 import type { Directory, Walk } from './directory.ts'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
@@ -20,15 +21,17 @@ let RANK: Role[] = ['viewer', 'editor', 'owner']
  * admin, `over` it, is its owner), the spaces this space's Operator reaches
  * for them, its own left out, and whether it is their PA. Where a seat and an
  * `operator_reach` row both let it into one space, the greater role stands;
- * neither is anyone's who does not write here. The space is named by its
- * eid, or by a walk to it (directory.ts `Walk`). */
+ * neither is anyone's who does not write here. A seat in the platform's own
+ * space is a role there like any other, but makes its Operator nobody's PA
+ * and is not reached from a PA elsewhere. The space is named by its eid, or
+ * by a walk to it (directory.ts `Walk`). */
 export let readingReach = (
-  dir: Pick<Directory, 'seats' | 'reaches'>,
+  dir: Pick<Directory, 'seated' | 'reaches'>,
   space: Pick<Space, 'eid'> | Walk,
   person: string,
   over = false,
 ) => {
-  let seats = person ? dir.seats(person) : Promise.resolve([])
+  let seats = person ? dir.seated(person) : Promise.resolve([])
   let granted = dir.reaches('path' in space ? space : space.eid)
   // Billing needs the person's seat at home, not grants to other spaces.
   let standing = Promise.all([seats, space.eid]).then(([seats, eid]) => {
@@ -36,7 +39,10 @@ export let readingReach = (
       ? 'owner'
       : seats.find((s) => s.space.eid == eid && !s.space.trashed)?.role ?? null
     let pa = writes(role) &&
-      seats.some((s) => s.own && s.role == 'owner' && s.space.eid == eid)
+      seats.some((s) =>
+        s.own && s.role == 'owner' && s.space.eid == eid &&
+        !platformSpace(s.space)
+      )
     return { role, pa }
   })
   let reach = Promise.all([seats, granted, space.eid, standing]).then(
@@ -51,7 +57,10 @@ export let readingReach = (
       }
       granted.forEach(add)
       if (pa) {
-        for (let s of seats) add({ eid: s.seat, space: s.space, role: s.role })
+        for (let s of seats) {
+          if (platformSpace(s.space)) continue
+          add({ eid: s.seat, space: s.space, role: s.role })
+        }
       }
       all.delete(eid)
       return {
