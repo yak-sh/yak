@@ -363,6 +363,34 @@ test('a write’s words are drawn as said, never looked up as a row', async () =
   assertEquals(asked, [])
 })
 
+test('a page tool’s own words are said, and nothing is asked about what links to them', async () => {
+  let asked: unknown[] = []
+  let out: string[] = []
+  let content = { body: 'These references name nothing.' }
+  for (
+    let b of [
+      { entity: { eid: '$said' }, content },
+      {
+        entity: { eid: '3d3c54be-86a9-4f38-bde7-46193376ece5' },
+        $alias: '$said',
+        content,
+      },
+    ]
+  ) {
+    await show(
+      { tui: false, out: (line) => void out.push(line) },
+      views,
+      vocab,
+      [b] as never,
+      {},
+      { lookup: () => [], query: (q) => (asked.push(q), []) },
+      { readOnly: true, page: true },
+    )
+  }
+  assertEquals(asked, [])
+  assertEquals(out.map((line) => line.includes(content.body)), [true, true])
+})
+
 test('a new entity is a line, and what it was found near a line apiece', async () => {
   let made = { entity: { eid: t9.entity.eid }, doc: t9.doc, task: {} }
   let near = {

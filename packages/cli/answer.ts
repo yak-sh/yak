@@ -342,9 +342,14 @@ let shown = <Node>(
 export type Drawn = { readOnly?: boolean; page?: boolean }
 
 // The view each entity of an answer is drawn as: a `Page` for the lone entity
-// of an answer drawn as a page, a `Tile` otherwise.
+// of an answer drawn as a page, a `Tile` otherwise. A tool's own sentence
+// (`$said`: the ids asked for name nothing) is no entity, so it has no page,
+// and nothing is asked of the host about what links to it.
 export let viewOf = (them: Bundle[], page: boolean): 'Page' | 'Tile' =>
-  page && them.length == 1 ? 'Page' : 'Tile'
+  page && them.length == 1 && them[0].entity.eid[0] != '$' &&
+    them[0].$alias != '$said'
+    ? 'Page'
+    : 'Tile'
 
 // The relation an edge states: the component beside `edge` that the
 // vocabulary declares one (@yaks/edge).

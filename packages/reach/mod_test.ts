@@ -193,6 +193,60 @@ test('alternatives select across homes before counting, ordering or paging', asy
   )
 })
 
+test('an exclusion narrows what the other parts select, in every member, and is never asked alone', async () => {
+  let { fan, books, loans } = await setup()
+  await books.apply([
+    { entity: { eid: 'ivan' }, book: { pages: 7 }, doc: { title: 'x' } },
+    { entity: { eid: 'kim' }, book: { pages: 8 } },
+  ], false)
+  // `kim` is titled in the member that keeps no book of it.
+  await loans.apply([{ entity: { eid: 'kim' }, doc: { title: 'k' } }], false)
+  let asked: string[] = []
+  let told = (m: Member): Member => ({
+    ...m,
+    read: (line, ...rest) => (asked.push(line), m.read(line, ...rest)),
+    watch: (line, sink) => (asked.push(line), m.watch!(line, sink)),
+  })
+  let both = [told(books), told(loans)]
+  let cases: [string, string[]][] = [
+    ['.book&!doc', ['dune', 'emma']],
+    ['.book&!loan', ['emma', 'ivan', 'kim']],
+    ['.book&.loan.to!=Ann', ['emma', 'ivan', 'kim']],
+    ['(.book|.loan)&!doc', ['dune', 'emma']],
+    ['(.book.pages=300|.book.pages=8|.loan)&!doc&.limit=9&*', ['dune', 'emma']],
+    ['((.book&!loan)|.loan.to=Ann)&!doc', ['dune', 'emma']],
+  ]
+  let alone = (line: string) =>
+    /^(!\w+|\.loan\.to!=\w+)(&\.fields=.*)?$/.test(line)
+  for (let [line, want] of cases) {
+    asked = []
+    assertEquals(eids(await fan.read(both, line)).sort(), want, line)
+    let watch = watching(fan, both, line)
+    await until(() => watch.now().length == want.length)
+    watch.stop()
+    assertEquals(asked.filter(alone), [], line)
+  }
+  assertEquals(await fan.read(both, '.book&!doc&.count'), { count: 2 })
+  await assertRejects(
+    () => fan.read(both, '.book&!blocker'),
+    Error,
+    'unknown prop: .blocker',
+  )
+})
+
+test('a watch hears an exclusion come and go in another member', async () => {
+  let { fan, both, loans } = await setup()
+  let watch = watching(fan, both, '.book&!doc')
+  try {
+    await until(() => watch.now().length == 2)
+    await loans.apply([{ entity: { eid: 'dune' }, doc: { title: 'D' } }], false)
+    await until(() => watch.now().length == 1)
+    assertEquals(watch.now(), ['emma'])
+  } finally {
+    watch.stop()
+  }
+})
+
 test('one member answers alone, and a write lands each word in its member', async () => {
   let { fan, books, loans } = await setup()
   assertEquals(eids(await fan.read([books], '.book')).sort(), ['dune', 'emma'])

@@ -34,6 +34,7 @@ import {
   and,
   bareLine,
   type Clause,
+  conjoin,
   directive,
   parse,
   stringify,
@@ -614,8 +615,58 @@ type WriteOpts = {
 // across homes on entity ids. Top-level text and spine filters ride every
 // part, just as in an ordinary spanning conjunction.
 type Selection =
-  | { kind: 'ask'; name?: string; line: string }
+  | { kind: 'ask'; name?: string; line: string; no: Denial[] }
   | { kind: 'and' | 'or'; parts: Selection[] }
+  | { kind: 'but'; of: Selection; no: Denial[] }
+
+// A clause that leaves entities out (`!archived`, `.loan.to!=Ann`), and the
+// one selecting what it leaves out. Asked alone it selects nearly every entity
+// a member holds, and each member answers only for the pieces it holds, so it
+// is never a part of its own: it rides with the asks that do select, and the
+// eids they find are then asked of the members speaking its word.
+type Denial = { name: string; line: string; has: string }
+
+let denied = (c: Clause): Denial | undefined => {
+  let name = head(c)
+  if (!name || c.kind != 'pred' || c.where || c.not) return
+  let blank = c.value?.kind == 'scalar' && c.value.raw == ''
+  let has: Clause | undefined = c.op == '=' && blank
+    ? { ...c, op: '!', value: null }
+    : c.op == '!=' && !blank
+    ? { ...c, op: '=' }
+    : undefined
+  return has &&
+    { name, line: stringify(and(c)), has: stringify(and(has)) }
+}
+
+// A list's denials when it holds nothing else.
+let denials = (clauses: Clause[]): Denial[] | undefined => {
+  let no = clauses.flatMap((c) => denied(c) ?? [])
+  return no.length == clauses.length ? no : undefined
+}
+
+// A conjunction's parts that select, apart from its denials. A line of
+// nothing but denials has only them to select by, so they stay its parts.
+let selecting = (
+  parts: ReturnType<typeof split>['parts'],
+  filtered: boolean,
+) => {
+  let need = [...parts].filter(([, part]) => !part.asks)
+  let no = new Map(need.flatMap(([name, part]) => {
+    let said = denials(part.segs.flatMap((seg) => parse(seg).clauses))
+    return said ? [[name, said] as const] : []
+  }))
+  if (no.size == need.length && !filtered) no.clear()
+  return {
+    need: need.filter(([name]) => !no.has(name)),
+    no: [...no.values()].flat(),
+  }
+}
+
+// Whether a segment of the whole line's selects entities.
+let filters = (seg: string) =>
+  seg != '*' &&
+  (firstWord(seg) == 'near' || ![...RIDERS, ...AGGS].includes(firstWord(seg)))
 
 let optional = (c: Clause) =>
   c.kind == 'pred' && c.op == '?' &&
@@ -627,7 +678,11 @@ let oneWord = (c: Clause): string | undefined => {
   return first && rest.every((word) => word == first) ? first : undefined
 }
 
-let selectionOf = (clauses: Clause[], rides: Clause[] = []): Selection => {
+let selectionOf = (
+  clauses: Clause[],
+  rides: Clause[] = [],
+  riding: Denial[] = [],
+): Selection => {
   let by = new Map<string, Clause[]>()
   let global = [...rides]
   let mixed: Clause[][] = []
@@ -638,23 +693,35 @@ let selectionOf = (clauses: Clause[], rides: Clause[] = []): Selection => {
     else if (c.kind == 'or') mixed.push(c.clauses)
     else global.push(c)
   }
+  let no = [...by].flatMap(([name, cs]) => {
+    let said = denials(cs)
+    return said ? [[name, said] as const] : []
+  })
+  // Nothing but denials: they are all there is to select by.
+  if (no.length == by.size && !mixed.length && !global.length) no = []
+  for (let [name] of no) by.delete(name)
+  let left = no.flatMap(([, said]) => said)
+  let all = [...riding, ...left]
   let ask = (cs: Clause[], name?: string): Selection => ({
     kind: 'ask',
     name,
     line: stringify(and(...cs)),
+    no: all,
   })
+  let but = (of: Selection): Selection =>
+    left.length ? { kind: 'but', of, no: left } : of
   let parts = [...by].map(([name, cs]) => ask([...cs, ...global], name))
   for (let arms of mixed) {
     parts.push({
       kind: 'or',
       parts: arms.map((c) =>
-        selectionOf(c.kind == 'and' ? c.clauses : [c], global)
+        selectionOf(c.kind == 'and' ? c.clauses : [c], global, all)
       ),
     })
   }
-  if (parts.length == 1) return parts[0]
-  if (parts.length) return { kind: 'and', parts }
-  return ask(global.length ? global : parse('.entity').clauses)
+  if (parts.length == 1) return but(parts[0])
+  if (parts.length) return but({ kind: 'and', parts })
+  return but(ask(global.length ? global : parse('.entity').clauses))
 }
 
 let selectors = (clauses: Clause[]) =>
@@ -692,10 +759,22 @@ let intersect = ([first, ...rest]: string[][]): string[] =>
 
 let selected = async (
   selection: Selection,
-  ask: (name: string | undefined, line: string) => Promise<string[]>,
+  ask: (
+    name: string | undefined,
+    line: string,
+    no: Denial[],
+  ) => Promise<string[]>,
+  without: (eids: string[], no: Denial[]) => Promise<string[]>,
 ): Promise<string[]> => {
-  if (selection.kind == 'ask') return ask(selection.name, selection.line)
-  let sets = await Promise.all(selection.parts.map((p) => selected(p, ask)))
+  if (selection.kind == 'ask') {
+    return ask(selection.name, selection.line, selection.no)
+  }
+  if (selection.kind == 'but') {
+    return without(await selected(selection.of, ask, without), selection.no)
+  }
+  let sets = await Promise.all(
+    selection.parts.map((p) => selected(p, ask, without)),
+  )
   return selection.kind == 'or' ? [...new Set(sets.flat())] : intersect(sets)
 }
 
@@ -1236,26 +1315,93 @@ export let reach = (words: Words): Reach => {
     let sorted = sorting(orders, vocab)
     let p = planned(line, vocab)
     let speak = (name: string) => speakers(name, said, members)
-    let need = [...parts].filter(([, part]) => !part.asks)
+    let { need, no } = selecting(parts, plain.some(filters))
     let lines: [Member[], string][] = need.length
       ? need.map((
         [name, part],
       ) => [speak(name), [...part.segs, ...plain].join('&')])
       : [[members, plain.join('&')]]
     let ranks = new Map<string, unknown>()
-    let matches = async (who: Member[], query: string) => {
-      let heard = await asked(who, query, undefined, live)
+    // The eids each member answered under a denial, by the denial: it holds
+    // nothing the denial leaves them out for.
+    let cleared = new Map<string, Set<string>>()
+    let clearing = (d: Denial, at: string) => JSON.stringify([d.line, at])
+    let matches = async (
+      who: Member[],
+      query: string,
+      no: Denial[],
+      fields = '',
+    ) => {
+      // A member is asked only the words it speaks: it refuses any other.
+      let rides = no.map((d) => ({ d, line: d.line, by: speak(d.name) }))
+      let heard = await asked(
+        who,
+        (m) => {
+          let mine = rides.filter((d) => d.by.includes(m)).map((d) => d.line)
+          return (mine.length ? conjoin(query, ...mine) : query) + fields
+        },
+        undefined,
+        live,
+      )
+      for (let { d, by } of rides) {
+        for (let { at, bundles } of heard) {
+          if (!by.some((m) => m.at == at)) continue
+          let key = clearing(d, at)
+          let held = cleared.get(key) ?? new Set()
+          cleared.set(key, held)
+          for (let b of bundles) held.add(eidOf(b))
+        }
+      }
       for (let [eid, rank] of ranksIn(heard)) ranks.set(eid, rank)
       return ordered(heard)
+    }
+    // The eids less those a denial leaves out in any other member that may
+    // hold them, since that member can hold the piece it is about.
+    let without = async (eids: string[], no: Denial[]) => {
+      if (!eids.length || !no.length) return eids
+      let heard = await Promise.all(no.map(async (d) => {
+        let { name, has } = d
+        let who = speak(name)
+        let held = await Promise.all(
+          who.map((m) => m.holds?.().catch(() => undefined)),
+        )
+        return await asked(
+          who,
+          (m, i) => {
+            let clear = cleared.get(clearing(d, m.at))
+            let list = eids.filter((e) =>
+              !clear?.has(e) && (held[i]?.(e) ?? true)
+            )
+            return list.length
+              ? `.entity.eid=${list.join(',')}&${has}&.fields=entity.eid`
+              : null
+          },
+          undefined,
+          live,
+        )
+      }))
+      let out = new Set(heard.flat().flatMap((h) => h.bundles.map(eidOf)))
+      return eids.filter((e) => !out.has(e))
     }
     let eids = or
       ? await selected(
         selectors(or.clauses),
-        (name, query) =>
-          matches(name ? speak(name) : members, `${query}&.fields=entity.eid`),
+        (name, query, no) =>
+          matches(
+            name ? speak(name) : members,
+            query,
+            no,
+            '&.fields=entity.eid',
+          ),
+        without,
       )
-      : intersect(
-        await Promise.all(lines.map(([who, query]) => matches(who, query))),
+      : await without(
+        intersect(
+          await Promise.all(
+            lines.map(([who, query]) => matches(who, query, no)),
+          ),
+        ),
+        no,
       )
     let { limit, after } = or ? windowOf(or) : { limit: limitOf(line) }
     // An OR's window belongs to the union, not to any arm. An eid cursor
@@ -1657,6 +1803,11 @@ export let reach = (words: Words): Reach => {
     line: string,
   ): Promise<[Member, string][]> => {
     let live = members.filter((m) => m.watch)
+    // What a denial leaves out moves the answer as it comes and goes.
+    let leaving =
+      (homes: (name: string) => Member[]) =>
+      ({ name, has }: Denial): [Member, string][] =>
+        homes(name).map((m) => [m, has])
     let or = disjunction(line)
     if (or) {
       let said = await spoken(live)
@@ -1664,6 +1815,8 @@ export let reach = (words: Words): Reach => {
       let watch = (s: Selection): [Member, string][] =>
         s.kind == 'ask'
           ? homes(s.name).map((m) => [m, s.line])
+          : s.kind == 'but'
+          ? [...watch(s.of), ...s.no.flatMap(leaving(homes))]
           : s.parts.flatMap(watch)
       return [
         ...watch(selectors(or.clauses)),
@@ -1678,11 +1831,22 @@ export let reach = (words: Words): Reach => {
     )
     if (!parts.size) return live.map((m) => [m, rides.join('&') || '.entity'])
     let said = await spoken(live)
-    return [...parts].flatMap(([name, part]) => {
-      let segs = part.asks ? [`.${name}`] : part.segs
-      let one = [...segs, ...rides].join('&')
-      return speakers(name, said, live).map((m) => [m, one] as [Member, string])
-    })
+    let homes = (name: string) => speakers(name, said, live)
+    let { need, no } = selecting(parts, rides.some(filters))
+    let asks = [...parts].filter(([, part]) => part.asks)
+    return [
+      ...need.length
+        ? []
+        : no.length
+        ? live.map((m): [Member, string] => [m, rides.join('&')])
+        : [],
+      ...[...need, ...asks].flatMap(([name, part]) => {
+        let segs = part.asks ? [`.${name}`] : part.segs
+        let one = [...segs, ...rides].join('&')
+        return homes(name).map((m): [Member, string] => [m, one])
+      }),
+      ...no.flatMap(leaving(homes)),
+    ]
   }
 
   return { read, watch, composed, located, routed, written, spoken }
