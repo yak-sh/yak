@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import * as system from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
 import { runtimeTree } from './runtime.ts'
@@ -36,6 +38,8 @@ export type MemoOptions = {
   dir?: string
   files?: MemoFiles
   resolve?: (specifier: string) => string
+  /** Where a module finds a package only its own package depends on. */
+  resolveFrom?: (specifier: string, from: string) => string
   /** Function-valued fields excluded from each facet's derived data. */
   callbacks?: { [facet: string]: readonly string[] }
   /** Literal source dependencies; injected at the filesystem boundary in tests. */
@@ -97,6 +101,22 @@ let packageKey = (s: string): string => {
     : key
 }
 let pathOf = (s: string) => decodeURIComponent(new URL(s).pathname)
+// The conditions this runtime resolves a package's own imports under.
+let CONDITIONS = new Set([
+  ...['bun', 'deno', 'node'].filter((name) => name in system.version),
+  'import',
+  'default',
+])
+type Target = string | null | { [condition: string]: Target }
+/** What a package.json `imports` entry names here: the first condition, as
+ * written, that holds. */
+let targeted = (target: Target | undefined): string | undefined => {
+  if (typeof target == 'string') return target
+  for (let [condition, inner] of Object.entries(target ?? {})) {
+    let found = CONDITIONS.has(condition) ? targeted(inner) : undefined
+    if (found) return found
+  }
+}
 
 /** The memos a miss sweeps: those nothing has read for a day. A hit moves its
  * memo's time at most hourly, so a memo in use never ages out.
@@ -181,6 +201,9 @@ export let remember = async <T>(
   let io = opts.files ?? disk
   let digest = opts.digest ?? sha256
   let locate = opts.resolve ?? import.meta.resolve
+  let locateFrom = opts.resolveFrom ??
+    ((specifier: string, from: string) =>
+      pathToFileURL(createRequire(from).resolve(specifier)).href)
   let tree = 'tree' in opts ? opts.tree : runtimeTree()
   let resolved = new Map<string, string>()
   let resolve = (specifier: string): string => {
@@ -218,12 +241,18 @@ export let remember = async <T>(
         identities.push(spec)
       } else {
         let [plugin, facet] = root
-        // Even an absent export depends on its package's export map.
-        let owner = resolve(plugin)
-        if (!local(owner) && !packaged(owner) && !immutable(owner)) {
-          throw new Error('mutable module')
+        // Even an absent export depends on its package's export map. A package
+        // may have no main export (@yaks/monitor): its facets then stand for it.
+        let owner: string | undefined
+        try {
+          owner = resolve(plugin)
+        } catch { /* The derivation decides whether the package is missing. */ }
+        if (owner) {
+          if (!local(owner) && !packaged(owner) && !immutable(owner)) {
+            throw new Error('mutable module')
+          }
+          packages.push(owner)
         }
-        packages.push(owner)
         let spec: string | undefined
         try {
           spec = resolve(`${plugin}/${facet}`)
@@ -233,7 +262,10 @@ export let remember = async <T>(
         if (spec && !local(spec) && !packaged(spec) && !immutable(spec)) {
           throw new Error('mutable module')
         }
-        identities.push(owner, spec ?? `absent:${plugin}/${facet}`)
+        identities.push(
+          owner ?? `absent:${plugin}`,
+          spec ?? `absent:${plugin}/${facet}`,
+        )
         if (spec) {
           starts.push(spec)
           let excluded = opts.callbacks?.[facet] ?? []
@@ -519,7 +551,38 @@ export let remember = async <T>(
   }
   let ancestry = (specifier: string): Manifest[] =>
     local(specifier) ? governing(new URL('.', specifier)) : []
+  // The nearest package.json over a directory, watched.
+  let packageOver = (dir: URL): { file: URL; text: string | null } => {
+    let file = new URL('package.json', dir)
+    let text = watch(pathOf(file.href))
+    let up = new URL('../', dir)
+    return text === null && up.href != dir.href
+      ? packageOver(up)
+      : { file, text }
+  }
+  // A `#name` is private to the package whose module imports it, and its
+  // package.json says what it is (@yaks/sqlite's `#platform`).
+  let own = (name: string, from: string): string => {
+    let { file, text } = packageOver(new URL('.', from))
+    let target = targeted(JSON.parse(text ?? '{}').imports?.[name])
+    if (!target) throw new Error(`${name} is not an import of ${file.href}`)
+    return relative(target, file.href)
+  }
+  // A package the command does not depend on itself is found from the module
+  // that imports it, at the version that module's package.json names.
+  let depended = (specifier: string, from: string): string => {
+    try {
+      return resolve(specifier)
+    } catch (error) {
+      if (!local(from)) throw error
+      packageOver(new URL('.', from))
+      return locateFrom(specifier, from)
+    }
+  }
   let relative = (specifier: string, from: string): string => {
+    if (specifier.startsWith('#') && local(from)) {
+      return own(specifier, from)
+    }
     let address = (name: string, base: URL | string): string =>
       /^(?:\.?\.?\/|[a-z][\w+.-]*:)/i.test(name)
         ? new URL(name, base).href
@@ -555,7 +618,7 @@ export let remember = async <T>(
     return packaged(asked) || immutable(asked)
       ? asked
       : asked == specifier
-      ? resolve(specifier)
+      ? depended(specifier, from)
       : asked
   }
   let visit = async (specifier: string): Promise<void> => {

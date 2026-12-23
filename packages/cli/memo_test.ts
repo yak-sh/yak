@@ -96,6 +96,8 @@ let fixture = (
     dir: '/memo',
     files: io,
     resolve,
+    resolveFrom: (name: string, from: string) =>
+      new URL(`node_modules/${name}`, from).href,
     imports: (s: string) => Promise.resolve(sourceImports(s, parse(s)[0])),
   }
   let make = () => ({ ...JSON.parse(read('/source/words.json')), run: ++runs })
@@ -280,6 +282,53 @@ test('a command memo tracks dependencies resolved through a scoped import map', 
   equal((await f.get()).run, 1)
   f.files.set('/source/words.json', '{"title":"two"}')
   equal(await f.get(), { title: 'two', run: 2 })
+})
+
+let internal = start('import "#words"')
+internal.set(
+  '/source/package.json',
+  '{"imports":{"#words":{"other":"./none.json","deno":"./words.json"}}}',
+)
+let privately = await primed(internal)
+
+test('a command memo tracks a dependency its package imports by a private name', async () => {
+  equal(privately.first.run, 1)
+  let f = copy(privately.f)
+  equal((await f.get()).run, 1)
+  f.files.set('/source/words.json', '{"title":"two"}')
+  equal(await f.get(), { title: 'two', run: 2 })
+  f.files.set('/source/other.json', '{}')
+  f.files.set('/source/package.json', '{"imports":{"#words":"./other.json"}}')
+  equal((await f.get()).run, 3)
+  f.files.set('/source/other.json', '{"title":"three"}')
+  equal((await f.get()).run, 4)
+})
+
+let nested = start('import "wrench/data.json"')
+nested.set('/source/package.json', '{"dependencies":{"wrench":"1.0.0"}}')
+nested.set('/source/node_modules/wrench/data.json', '{}')
+let depending = await primed(nested)
+
+test('a command memo tracks a package only the importing package depends on', async () => {
+  equal(depending.first.run, 1)
+  let f = copy(depending.f)
+  equal((await f.get()).run, 1)
+  f.files.set('/source/node_modules/wrench/data.json', '{"size":2}')
+  equal((await f.get()).run, 2)
+  f.files.set('/source/package.json', '{"dependencies":{"wrench":"2.0.0"}}')
+  equal((await f.get()).run, 3)
+})
+
+let headless = start()
+headless.set('/source/deno.json', '{"exports":{"./cli":"./words.ts"}}')
+let mainless = await primed(headless, shop)
+
+test('a package with no main export keeps a command memo over its facets', async () => {
+  equal(mainless.first.run, 1)
+  let f = copy(mainless.f)
+  equal((await f.get(shop)).run, 1)
+  f.files.set('/source/words.json', '{"title":"two"}')
+  equal(await f.get(shop), { title: 'two', run: 2 })
 })
 
 let configured = await primed(undefined, undefined, { credential: 'first' })
