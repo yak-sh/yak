@@ -323,11 +323,13 @@ for (let singleOwner of [true, false]) {
   test(`pool capacity and overlapping drains run each owed handler once (${singleOwner})`, async () => {
     let a = proc(store(), { singleOwner, max: 2 })
     let release = Promise.withResolvers<void>()
+    let full = Promise.withResolvers<void>()
     let active = 0, peak = 0
     a.fx.handle({
       post_note: async (e) => {
         peak = Math.max(peak, ++active)
         a.ran.push(e.entity.eid)
+        if (active == 2) full.resolve()
         await release.promise
         active--
       },
@@ -336,7 +338,7 @@ for (let singleOwner of [true, false]) {
     })
     await a.g.apply([post('p1'), post('p2'), post('p3')])
     let draining = a.fx.work(a.g)
-    await until(() => active == 2)
+    await full.promise
     let other = a.fx.work(a.g)
     release.resolve()
     await Promise.all([draining, other])
